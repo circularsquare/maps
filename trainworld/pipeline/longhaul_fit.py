@@ -1,6 +1,6 @@
 """T-376 (T-362 stage 2): fit the long-haul tail and the border factor of the world market.
 
-    python pipeline/longhaul_fit.py [--write]      (about 3 minutes, 3 cores)
+    python pipeline/longhaul_fit.py      (about 3 minutes, 3 cores)
 
 Model (notes/T-376.md): a resident of site i makes two kinds of departures a weekday, each
 production constrained over the world field around i (never over the zone list):
@@ -17,7 +17,7 @@ and 1 at 50, ont() 0 at 300 and 1 at 700. Fitted: Rt, G, D1, b, THo, eps_b; TH a
 Targets: from survey_targets.json, NHTS 2017 trips by band (Northeast and US) and residents' trips abroad
 (US by region from NTTO, Japan, the UK, India); the flights project's segment passengers between 48
 metros over 1,000 km (x 0.6 for connections), NEC FUTURE 2012 pairs. FR24's raw rows are read offline and never written
-out; only model-against-target pair totals are. --write writes pipeline/longhaul.json; the full
+out; only model-against-target pair totals are. The full
 table goes to artifacts/trainworld/t376/fit_split.json."""
 import argparse, json, math, os, sys, time
 os.environ.setdefault("OMP_NUM_THREADS", "3")
@@ -33,7 +33,7 @@ import world_field as W
 
 TW = Path(__file__).resolve().parents[1]
 OUT = checkout.MAPS / "artifacts/trainworld/t376"
-PARAMS = Path(__file__).parent / "longhaul.json"
+
 ROUTES = checkout.MAPS / "flights/routes_fr24.json"
 R_GROUND, A_GROUND, ON0, ON1, D0, UREF, EPS = 0.107, 2.37, 25.0, 50.0, 25.0, 1e5, 0.7
 TH_GRID = [0.25, 0.5, 0.75]
@@ -420,7 +420,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--form", default="split", choices=["one", "split", "both"])
     ap.add_argument("--nhts-weight", type=float, default=3.0)
-    ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     global NHTS_WEIGHT
     NHTS_WEIGHT = args.nhts_weight
@@ -452,18 +451,6 @@ def main():
         tag = form + ("" if NHTS_WEIGHT == 3 else f"_w{NHTS_WEIGHT:g}")
         json.dump(summary, open(OUT / f"fit_{tag}.json", "w"), indent=1, default=float)
         print(json.dumps({k: v for k, v in summary.items() if k not in ("table", "checks_before")}, indent=1, default=float))
-        if args.write and args.form != "both":
-            out = {"task": "T-376", "date": time.strftime("%Y-%m-%d"), "form": form,
-                   "R": R_GROUND, "A": A_GROUND, "onset_km": [ON0, ON1], "d0_km": D0, "eps": EPS,
-                   "G": round(p["G"], 3), "D1_km": round(p["D1"], 1), "TH": p["TH"], "eps_t": p["eps_t"], "THo": round(p["THo"], 3),
-                   "tail_onset_km": list(TAIL_ON), "border_eps": round(p["eps_b"], 3),
-                   "u_mean_us": round(float(model.origin_u({"pop": np.array([UREF])}, p["THo"]) ** -1), 4),
-                   "u_ref_people": UREF, "border": round(p["b"], 3), "y_us": round(F.y_us, 1),
-                   "notes": "notes/T-376.md"}
-            key = "k" if form == "one" else "Rt"
-            out[key] = float(f"{p[key]:.4g}")
-            json.dump(out, open(PARAMS, "w"), indent=1)
-            print("wrote", PARAMS)
     print(f"done in {time.time() - t0:.0f} s")
 
 

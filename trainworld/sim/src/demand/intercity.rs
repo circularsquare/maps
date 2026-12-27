@@ -2,8 +2,8 @@
 //!
 //! T-377 (T-362 stage 3, docs/regional.md 5.1): one world market. Every registered zone is a
 //! *place*; its part of the market is its own pack (`data/packs/<id>.market.json`, written by
-//! pipeline/market_zones.py): its 600 m sites in its own frame, its 6 km zones and each zone's two
-//! normalisers against the world field (ground and tail, notes/T-376.md). The registry carries a
+//! pipeline/market_zones.py): its 600 m sites, its 6 km zones and their ground normalisers.
+//! The registry carries a
 //! row per place (the zones' sums, its centre, country, income and landmass, and the trips to each
 //! place under `near_km`), so any pair of places has its trips with no pack open. A market here is
 //! a *composition*: the world rows plus the packs of the places a worker has open; pairs are built
@@ -22,7 +22,7 @@ use super::{
     kernel::*,
     network::PERIODS,
     pack::City,
-    purpose::{count_crossing, everyday as everyday_purpose, kinds_crossing, Cross, LONGER, OUTWARD, RETURN, WORK},
+    purpose::{count_crossing, everyday as everyday_purpose, kinds_crossing, Cross, HOLIDAY_B, LONGER, OUTWARD, RETURN, WORK},
 };
 use crate::shared::{
     frame::{Frame, EARTH_R},
@@ -40,11 +40,7 @@ use drives::{Drive, Drives};
 
 pub const SHARES: [f32; PERIODS] = super::purpose::LONGER_ROW.out;
 
-/// T-377: the market's rule (pipeline/longhaul.json, notes/T-376.md), as the registry's
-/// `market.rule` carries it. Departures a weekday per resident: ground `r x s`, tail
-/// `rt x s x u^tho / u_mean_us`, each shared by its own normaliser; `s` the origin's income
-/// factor (`inc^eps`), `u` its r5 cell's people over `u_ref_people`.
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Clone, Debug)]
 struct Rule {
     #[serde(rename = "R")]
     r: f64,
@@ -53,74 +49,25 @@ struct Rule {
     onset_km: [f64; 2],
     d0_km: f64,
     eps: f64,
-    #[serde(rename = "G")]
-    g: f64,
-    #[serde(rename = "D1_km")]
-    d1_km: f64,
     #[serde(rename = "TH")]
     th: f64,
-    eps_t: f64,
-    #[serde(rename = "THo")]
-    tho: f64,
     tail_onset_km: [f64; 2],
-    border_eps: f64,
-    u_mean_us: f64,
     u_ref_people: f64,
-    border: f64,
-    #[serde(rename = "Rt")]
-    rt: f64,
     near_km: f64,
     min_trips: f64,
-    /// T-6732 (pipeline/market_pull.json): a resort destination place's far-part attraction times
-    /// `exp(gamma x px)`, `px` its resort excess (its row's); `gamma` is `pull_gamma` within its
-    /// country, `pull_gamma_x` across a border; none for residents of `pull_off`. Absent: none.
-    #[serde(default)]
-    pull_gamma: f64,
-    #[serde(default)]
-    pull_gamma_x: f64,
-    #[serde(default)]
-    pull_off: Vec<String>,
-    /// T-6732: domestic long-trip levels `[kR, kT]` multiplying ground and far parts of domestic
-    /// trips only (absent: `[1, 1]`, no scaling). Flattened from `pipeline/longhaul.json` by
-    /// `market_zones.assign_places`.
-    #[serde(default = "default_domestic")]
-    domestic: [f64; 2],
-    #[serde(default)]
-    domestic_by_country: BTreeMap<String, [f64; 2]>,
-    /// Countries in the open-border area (pipeline/longhaul.json); pairs of two member countries
-    /// take at least `open_area_border`. Defaults from `pipeline/longhaul.json` so an older
-    /// `registry.market.rule` that predates these fields keeps the 0.5 open-area floor.
-    #[serde(default = "default_open_area")]
-    open_area: Vec<String>,
-    #[serde(default = "default_open_area_border")]
-    open_area_border: f64,
-    /// Optional per-country-pair ("A|B", alphabetical) long-trip border floors, overriding
-    /// `open_area_border` when present.
-    #[serde(default = "default_border_floors")]
-    border_floors: BTreeMap<String, f64>,
+    domestic: f64,
+    domestic_fall: f64,
+    near_abroad: f64,
+    #[serde(deserialize_with = "border_table")]
+    border_table: BTreeMap<String, Vec<f64>>,
 }
-#[derive(Deserialize)]
-struct LonghaulDefaults {
-    open_area: Vec<String>,
-    open_area_border: f64,
-    #[serde(default)]
-    border_floors: BTreeMap<String, f64>,
-}
-fn longhaul_defaults() -> &'static LonghaulDefaults {
-    static DEFAULTS: std::sync::OnceLock<LonghaulDefaults> = std::sync::OnceLock::new();
-    DEFAULTS.get_or_init(|| serde_json::from_str(include_str!("../../../pipeline/longhaul.json")).expect("valid pipeline/longhaul.json"))
-}
-fn default_open_area() -> Vec<String> {
-    longhaul_defaults().open_area.clone()
-}
-fn default_open_area_border() -> f64 {
-    longhaul_defaults().open_area_border
-}
-fn default_border_floors() -> BTreeMap<String, f64> {
-    longhaul_defaults().border_floors.clone()
-}
-fn default_domestic() -> [f64; 2] {
-    [1., 1.]
+
+// Columns follow the sorted country keys, independent of JSON object order.
+fn border_table<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, Vec<f64>>, D::Error> {
+    BTreeMap::<String, String>::deserialize(d)?.into_iter().map(|(country, line)| {
+        let row = line.split_whitespace().map(str::parse).collect::<Result<Vec<f64>, _>>().map_err(serde::de::Error::custom)?;
+        Ok((country, row))
+    }).collect()
 }
 impl Rule {
     /// A closed world's rule (the old single pack): the ground curve at the pack's trip rate, no
@@ -132,57 +79,43 @@ impl Rule {
             onset_km: [ONSET_KM as f64, 2. * ONSET_KM as f64],
             d0_km: ONSET_KM as f64,
             eps: 0.,
-            g: 0.7,
-            d1_km: 171.,
             th: 0.,
-            eps_t: 0.,
-            tho: 0.,
-            tail_onset_km: [300., 700.],
-            border_eps: 0.,
-            u_mean_us: 1.,
+            tail_onset_km: [1e6, 2e6],
             u_ref_people: 1e5,
-            border: 1.,
-            rt: 0.,
             near_km: NEAR_KM,
             min_trips: MIN_TRIPS,
-            pull_gamma: 0.,
-            pull_gamma_x: 0.,
-            pull_off: vec![],
-            domestic: [1., 1.],
-            domestic_by_country: BTreeMap::new(),
-            open_area: vec![],
-            open_area_border: 0.,
-            border_floors: BTreeMap::new(),
+            domestic: 1.,
+            domestic_fall: 0.,
+            near_abroad: 1.,
+            border_table: BTreeMap::new(),
         }
     }
     fn ok(&self) -> bool {
-        let v = [self.r, self.a, self.d0_km, self.eps, self.g, self.d1_km, self.th, self.eps_t, self.tho, self.border_eps, self.u_mean_us, self.u_ref_people, self.border, self.rt, self.near_km, self.min_trips, self.pull_gamma, self.pull_gamma_x, self.open_area_border];
+        let v = [self.r, self.a, self.d0_km, self.eps, self.th, self.u_ref_people, self.near_km, self.min_trips, self.near_abroad];
         v.iter()
             .chain(&self.onset_km)
             .chain(&self.tail_onset_km)
-            .chain(&self.domestic)
-            .chain(self.domestic_by_country.values().flatten())
-            .chain(self.border_floors.values())
+            .chain([&self.domestic, &self.domestic_fall])
+            .chain(self.border_table.values().flatten())
             .all(|x| x.is_finite() && *x >= 0.)
             && self.onset_km[1] > self.onset_km[0]
             && self.tail_onset_km[0] > 0.
             && self.tail_onset_km[1] > self.tail_onset_km[0]
-            && self.u_mean_us > 0.
+            && self.border_table.values().all(|row| row.len() == self.border_table.len())
             && self.u_ref_people > 0.
     }
-    /// T-6732: the domestic `[kR, kT]` levels for a resident of country `c`.
+    /// Near totals exclude the tail even if the zones are farther apart than their places.
     #[inline(always)]
-    fn domestic_of(&self, c: &str) -> [f64; 2] {
-        self.domestic_by_country.get(c).copied().unwrap_or(self.domestic)
+    fn domestic_factors(&self, fh: f64, th: f64, km: f64) -> (f64, f64) {
+        (self.domestic, if km < self.near_km { 0. } else { fh * th })
     }
-    /// T-6732: the resort factor's gamma for a far trip from a resident of country `a` to a place in `b`; 0: none.
-    fn pull_gamma_of(&self, a: &str, b: &str) -> f64 {
-        if self.pull_off.iter().any(|c| c == a) {
-            0.
-        } else if a == b {
-            self.pull_gamma
+    #[inline(always)]
+    fn factors(&self, borders: &Borders, p: &Place, q: &Place, km: f64) -> (f64, f64) {
+        if p.country == q.country {
+            self.domestic_factors(p.fh, q.th, km)
         } else {
-            self.pull_gamma_x
+            let n = borders.long_b(p.country, q.country);
+            (n * self.near_abroad * p.near_open, if km < self.near_km { 0. } else { n * p.fx * q.tx })
         }
     }
     /// T-6732: the tail's share at `d` km: smoothstep `3x^2 - 2x^3` in log distance over `tail_onset_km`.
@@ -207,46 +140,21 @@ impl Rule {
         if on == 0. {
             return 0.;
         }
-        let keep = if self.rt == 0. { 1. } else { 1. - self.tail_on(d) };
+        let keep = 1. - self.tail_on(d);
         if keep == 0. {
             0.
         } else {
             on * keep / d.max(self.d0_km).powf(self.a)
         }
     }
-    /// The long-haul tail at `d` km: its onset times `max(d, D1)^-G`; 0 under the onset.
     #[inline(always)]
     fn tail(&self, d: f64) -> f64 {
         let on = self.tail_on(d);
-        if on == 0. || self.rt == 0. {
+        if on == 0. {
             0.
         } else {
-            on / d.max(self.d1_km).powf(self.g)
+            on / d.powf(self.domestic_fall)
         }
-    }
-}
-/// Per-country-pair long-trip border floor from `Rule`: `border_floors["A|B"]` when present,
-/// else `open_area_border` when both countries belong to `open_area`, else 0.
-fn pair_floor(rule: &Rule, a: &str, b: &str) -> f64 {
-    if !rule.border_floors.is_empty() {
-        let key = if a < b { format!("{a}|{b}") } else { format!("{b}|{a}") };
-        if let Some(&f) = rule.border_floors.get(&key) {
-            return f;
-        }
-    }
-    if rule.open_area.iter().any(|c| c == a) && rule.open_area.iter().any(|c| c == b) {
-        rule.open_area_border
-    } else {
-        0.
-    }
-}
-/// The border factor from a place in country `a` with income `inc` to one in country `b`.
-fn border_factor(rule: &Rule, a: &str, inc: f64, b: &str) -> f64 {
-    let general = rule.border * inc.powf(rule.border_eps);
-    if a == b {
-        1.
-    } else {
-        pair_floor(rule, a, b).max(general)
     }
 }
 /// T-276: the onset, where the market takes over from the local layer's outings (0 at
@@ -325,12 +233,10 @@ struct ZoneRaw {
     inc: f64,
     #[serde(default)]
     road: i64,
-    /// its 6 km zones' squares, and their ground and tail normalisers
+    /// its 6 km zones and their ground normalisers
     zones: Vec<[i32; 2]>,
     #[serde(default)]
-    zone_ng: Vec<f64>,
-    #[serde(default)]
-    zone_nt: Vec<f64>,
+    zone_nh: Vec<f64>,
     /// `[x, y, people, jobs, zone]`, x and y in `frame`
     sites: Vec<[f64; 5]>,
     #[serde(default)]
@@ -338,20 +244,13 @@ struct ZoneRaw {
     /// people of each site's H3 r5 cell (the tail's density)
     #[serde(default)]
     cell_pop: Vec<f64>,
-    /// T-3240: the place's pull excess (`Rule`'s pull)
-    #[serde(default)]
-    px: f64,
     /// T-7797: its nearby normaliser over the same sum with no border weights, over 0 and at most 1 (0: a
     /// file written before it)
     #[serde(default)]
     near_open: f64,
-    /// T-3280: each 6 km zone's resort-town attraction in people (none where the pack holds no resort town)
+    /// Pack-local zone, faraway and nearby people before income scaling, annual visits.
     #[serde(default)]
-    zone_tw: Vec<f64>,
-    /// T-6048: the beta (market_tourism.json's) `zone_tw` was made with, which turns it back into visits a
-    /// year; 0 in files written before it, whose resort towns then count as touristy no more than before
-    #[serde(default)]
-    tw_beta: f64,
+    hol: Vec<(usize, f64, f64, f64)>,
     /// commutes from this place: home zone, work place, work zone (that place's own), commuters a day
     #[serde(default)]
     commute_home: Vec<u32>,
@@ -525,15 +424,12 @@ struct ZoneIn {
     inc: f64,
     road: i64,
     zones: Vec<[i32; 2]>,
-    zone_ng: Vec<f64>,
-    zone_nt: Vec<f64>,
+    zone_nh: Vec<f64>,
     sites: Sites,
     site_park: Vec<f32>,
     cell_pop: Col,
-    px: f64,
     near_open: f64,
-    zone_tw: Vec<f64>,
-    tw_beta: f64,
+    hol: Vec<(usize, f64, f64, f64)>,
     commute_home: Ix,
     commute_place: Ix,
     commute_work: Ix,
@@ -583,15 +479,12 @@ impl From<ZoneRaw> for ZoneIn {
             inc: z.inc,
             road: z.road,
             zones: tight(z.zones),
-            zone_ng: z.zone_ng,
-            zone_nt: z.zone_nt,
+            zone_nh: z.zone_nh,
             sites,
             site_park: tight(z.site_park),
             cell_pop: Col::of(z.cell_pop),
-            px: z.px,
             near_open: z.near_open,
-            zone_tw: z.zone_tw,
-            tw_beta: z.tw_beta,
+            hol: z.hol,
             commute_home: Ix::of(z.commute_home),
             commute_place: Ix::of(z.commute_place),
             commute_work: Ix::of(z.commute_work),
@@ -620,10 +513,7 @@ pub struct Row {
     country: String,
     inc: f64,
     road: i64,
-    /// people times ground and tail departures over their normalisers (`sum O/N`), attraction for
-    /// each (ground, tail), people, 6 km zones
     g: f64,
-    t: f64,
     a: f64,
     ta: f64,
     pop: f64,
@@ -641,9 +531,20 @@ pub struct Row {
     air: Vec<(f64, Vec<u32>)>,
     #[serde(default)]
     park: f64,
-    /// T-3240: its pull excess (`Rule`'s pull); absent: 0
+    /// Holiday share of the faraway draw, for the domestic rate calculation.
     #[serde(default, skip_serializing_if = "is_zero")]
-    px: f64,
+    hh: f64,
+    /// Python adds the domestic far rate after the packer computes near totals.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    fh: f64,
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    th: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    fx: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    tx: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    hx: f64,
     /// T-7797: its zone file's `near_open`; absent where the file has none
     #[serde(default, skip_serializing_if = "is_zero")]
     near_open: f64,
@@ -663,6 +564,9 @@ pub struct Row {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fg: Vec<f64>,
 }
+fn is_one(v: &f64) -> bool {
+    *v == 1.
+}
 fn is_zero(v: &f64) -> bool {
     *v == 0.
 }
@@ -674,10 +578,6 @@ struct WorldIn {
     places: usize,
     #[serde(default)]
     rows: Option<Vec<Row>>,
-    /// T-4634: the country pairs closed to long trips ("AM|AZ"; game/cities.ts `CLOSED_BORDERS`), before the
-    /// attractions so the corridor file's key (`world_key`) holds them
-    #[serde(default)]
-    closed: Vec<String>,
     /// T-1374: the world's attractions as the app gives them (attractions.json): longitude,
     /// latitude, visitors a year
     #[serde(default)]
@@ -703,9 +603,7 @@ struct Place {
     country: u32,
     inc: f64,
     road: i64,
-    /// its row's `g`, `t`, `a` and `ta`, read through `pair_rates`
     rate_g: f64,
-    rate_t: f64,
     draw_a: f64,
     draw_ta: f64,
     pop: f64,
@@ -724,9 +622,14 @@ struct Place {
     ng: u8,
     /// T-1374: how touristy it is (`touristy`), 0 with no pack open
     tour: f32,
-    /// T-3240: its pull excess (its row's or pack's)
-    px: f64,
-    /// T-7797: its row's or pack's `near_open` (0: none)
+    /// the holiday part of `draw_a`, and its share of `draw_ta` for visitors from home (`hh`) and abroad (`hx`)
+    hol_a: f64,
+    hh: f64,
+    fh: f64,
+    th: f64,
+    fx: f64,
+    tx: f64,
+    hx: f64,
     near_open: f64,
 }
 /// T-1431: the most income groups a place's travellers come in.
@@ -742,13 +645,6 @@ struct PairRates {
     ta: f64,
 }
 impl PairRates {
-    /// The stored numbers as a pair takes them, `home`: within one country (`PairRule::home`). Every trip
-    /// figure reads them here, so a rate that differs by pair is set in one place; app/src/game/marketRule.ts
-    /// `pairRates` is the same.
-    #[inline(always)]
-    fn of(_home: bool, g: f64, t: f64, a: f64, ta: f64) -> PairRates {
-        PairRates { g, t, a, ta }
-    }
     fn plus(self, o: PairRates) -> PairRates {
         PairRates { g: self.g + o.g, t: self.t + o.t, a: self.a + o.a, ta: self.ta + o.ta }
     }
@@ -759,8 +655,13 @@ impl PairRates {
 }
 impl Place {
     #[inline(always)]
-    fn pair_rates(&self, home: bool) -> PairRates {
-        PairRates::of(home, self.rate_g, self.rate_t, self.draw_a, self.draw_ta)
+    fn pair_rates(&self) -> PairRates {
+        PairRates { g: self.rate_g, t: self.pop, a: self.draw_a, ta: self.draw_ta }
+    }
+    /// `pair_rates` with only the holiday part of what it draws, for visitors from its country or from `abroad`.
+    #[inline(always)]
+    fn holiday_rates(&self, abroad: bool) -> PairRates {
+        PairRates { a: self.hol_a, ta: if abroad { self.hx } else { self.hh } * self.draw_ta, ..self.pair_rates() }
     }
     /// Perceived minutes a dollar costs a rider of average income leaving here.
     fn w(&self) -> f32 {
@@ -823,14 +724,8 @@ impl Cost {
 /// the best pair of airports (`Cost::NONE` with none).
 #[derive(Clone, Copy, Default)]
 struct PairRule {
-    /// Ground and far pair factors: `[kR, kT]` within a country, the border factor `(b, b)` across one.
     bg: f64,
     bt: f64,
-    rel: f64,
-    /// T-6732: the second place's resort factor on far trips from the first, less 1 (0: none)
-    pull: f64,
-    /// both places in one country
-    home: bool,
     near: bool,
     km: f64,
     car: bool,
@@ -960,7 +855,7 @@ impl PairRule {
 }
 /// The ordered pair (i, j)'s rule (`PairRule`) as far as its trips go, its modes left out.
 #[inline]
-fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, i: usize, j: usize) -> PairRule {
+fn pair_trip_rule(places: &[Place], rule: &Rule, borders: &Borders, ground: bool, i: usize, j: usize) -> PairRule {
     let (p, q) = (&places[i], &places[j]);
     let km = if i == j {
         0.
@@ -969,23 +864,13 @@ fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: 
     } else {
         ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64
     };
-    let (pc, qc) = (&countries[p.country as usize], &countries[q.country as usize]);
-    let home = p.country == q.country;
-    let (bg, bt) = if home {
-        let [kr, kt] = rule.domestic_of(pc);
-        (kr, kt)
-    } else {
-        let b = borders.long_b(border_factor(rule, pc, p.inc, qc), p.country, q.country);
-        (b, b)
-    };
-    let rel = if p.inc > 0. { (q.inc / p.inc).min(1.).powf(rule.eps_t) } else { 1. };
-    let pull = if q.px > 0. { (rule.pull_gamma_of(pc, qc) * q.px).exp_m1() } else { 0. };
-    PairRule { bg, bt, rel, pull, home, near: km < rule.near_km, km, ..PairRule::default() }
+    let (bg, bt) = rule.factors(borders, p, q, km);
+    PairRule { bg, bt, near: km < rule.near_km, km, ..PairRule::default() }
 }
 /// The ordered pair (i, j)'s rule (`PairRule`).
 #[allow(clippy::too_many_arguments)]
 fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, drives: &Drives, i: usize, j: usize) -> PairRule {
-    let r = pair_trip_rule(places, countries, rule, borders, ground, i, j);
+    let r = pair_trip_rule(places, rule, borders, ground, i, j);
     pair_mode_rule(places, countries, drives, i, j, r.near, r.km, r)
 }
 /// `pair_rule`'s modes for the ordered pair (i, j), near or not, `km` apart, into `r`: whether a car
@@ -1040,11 +925,12 @@ struct Zone {
     pop: f64,
     w_attr: f64,
     jobs: f64,
-    /// people over the normalisers (ground, tail) and attraction (ground, tail), read through `pair_rates`
     rate_g: f64,
-    rate_t: f64,
     draw_a: f64,
     draw_ta: f64,
+    /// the holiday part of its two draws (`draw_ta`'s for visitors from its country)
+    hol_a: f64,
+    hol_ta: f64,
     place: usize,
     /// parking for a car arriving here, perceived minutes (its sites' `site_park`, jobs-weighted)
     park: f32,
@@ -1059,8 +945,13 @@ struct Zone {
 }
 impl Zone {
     #[inline(always)]
-    fn pair_rates(&self, home: bool) -> PairRates {
-        PairRates::of(home, self.rate_g, self.rate_t, self.draw_a, self.draw_ta)
+    fn pair_rates(&self) -> PairRates {
+        PairRates { g: self.rate_g, t: self.pop, a: self.draw_a, ta: self.draw_ta }
+    }
+    /// `Place::holiday_rates` of a zone, `hx` its place's.
+    #[inline(always)]
+    fn holiday_rates(&self, abroad: bool, hx: f64) -> PairRates {
+        PairRates { a: self.hol_a, ta: if abroad { hx * self.draw_ta } else { self.hol_ta }, ..self.pair_rates() }
     }
 }
 /// T-4721: a 6 km zone's streets where its commutes and everyday outings across a zone line start or
@@ -1190,8 +1081,6 @@ struct Corridors {
     table: std::cell::OnceCell<Table>,
     /// T-4199: the corridor book (`IntercityApi::table_summary`) as the corridor file holds it
     book: Option<Book>,
-    /// T-4199: what one corridor's trips are worked out from, alone (`Market::trips_alone`)
-    prep: std::cell::OnceCell<TripPrep>,
     /// T-1849: how many corridors have trips or commutes (`IntercityApi::table_rows`), once counted
     rows: std::cell::OnceCell<usize>,
 }
@@ -1260,6 +1149,8 @@ struct Pair {
     car: Cost,
     /// the station choice's band by the zones' distance (`Params::band`, T-718)
     band: u8,
+    /// the holiday share of both ways' trips together (`Market::holiday_parts`), of 65,535
+    hol: u16,
 }
 /// What a commute or everyday outing across a zone line chooses by, whoever makes it.
 #[derive(Clone)]
@@ -1347,3 +1238,5 @@ mod t4632;
 mod t4720;
 #[cfg(test)]
 mod t7789;
+#[cfg(test)]
+mod t7842;

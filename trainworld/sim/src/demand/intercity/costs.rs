@@ -34,10 +34,12 @@ impl Held<'_> {
         }
     }
 }
+/// The weighted copies of the longer trips' riders a pass loads beside them (`Pass::r_loads`).
+pub(super) const WEIGHTS: usize = 3;
 pub(super) struct Pass {
     pub(super) loads: Loads,
     pub(super) c_loads: Loads,
-    pub(super) r_loads: [Option<Loads>; 2],
+    pub(super) r_loads: [Option<Loads>; WEIGHTS],
     pub(super) rail: f64,
     pub(super) c_rail: f64,
     pub(super) c_frac: Vec<f32>,

@@ -3,9 +3,6 @@ use super::*;
 /// T-2653: tests turn the far-zone table's by-column filling off, to compare a pass without it.
 pub(super) static ST_BY_ZONE_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The weighted copies of the longer trips' riders a pass loads beside them (`odw`).
-const WEIGHTS: usize = 2;
-
 impl IntercityApi {
     pub(super) fn on(m: Rc<Market>) -> Self {
         IntercityApi {
@@ -460,7 +457,7 @@ impl IntercityApi {
                     let split = rule.split_car(from, to);
                     let (a, b) = (&self.access[za], &self.access_work[zb]);
                     let (ca, cb) = (nz + zcol[za] as usize, zcol[zb] as usize);
-                    let wts = lean_on.then(|| [m.zone_lean(&m.zones[za], &m.zones[zb]), Market::pair_tour(&m.zones[za], &m.zones[zb])]);
+                    let wts = lean_on.then(|| [m.zone_lean(&m.zones[za], &m.zones[zb]), Market::pair_tour(&m.zones[za], &m.zones[zb]), pair.hol as f32 / u16::MAX as f32]);
                     let mut r_all = 0f64;
                     // T-1431: each income group of the place the trip starts from, every mode's
                     // money at its riders' minutes a dollar; T-1520: rail for all of them from one
@@ -812,7 +809,7 @@ impl IntercityApi {
         });
         let one = |[l]: [Loads; 1]| l;
         let e_loads = ev.into_iter().zip(e_used).map(|(a, u)| a.filter(|_| u).map(|a| one(a.l))).collect();
-        let r_loads = wl.map_or([None, None], |a| a.l.map(Some));
+        let r_loads = wl.map_or([const { None }; WEIGHTS], |a| a.l.map(Some));
         let mut loads = one(all.l);
         loads.dropped += dropped;
         Pass { loads, c_loads: one(com.l), r_loads, rail, c_rail, c_frac, cor, c_cor, pair_rail, st, xfer, e_loads, e_rail, e_walk_lost, e_frac, rail_d }

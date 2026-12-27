@@ -5,7 +5,7 @@
 
 import { figuresFit } from "./lineRuns";
 import type { DemandView } from "./demand";
-import type { PurposeFilter } from "./purposes";
+import { splitFilter, type PurposeFilter, type PurposeKey } from "./purposes";
 
 /** What makes two stop ids the same place: the station itself, or its complex (game/complexView.ts). */
 export type StopKey = (id: string) => string;
@@ -66,15 +66,21 @@ export function carryLoads(loads: readonly Float32Array[], was: readonly string[
   });
 }
 
+/** The purpose a line's figures under `filter` are of (`splitFilter`, T-7842). */
+export function purposeOnLine<F extends PurposeFilter>(dv: DemandView | null, lineId: string, filter: F): F | "longer" {
+  const riders = (key: PurposeKey) => dv?.purposes?.get(key)?.lines.get(lineId)?.ridersPerDay ?? 0;
+  return splitFilter(filter, riders("holidays"), riders("longer"));
+}
+
 /** A line's riders per segment and period as the hover and the panels show them: one purpose's, or all. With
  * `now`, the line's stops as they are, and figures for other stops than those, the figures carried
  * onto `now` (T-1419, `carryLoads`) while demand solves for the edit; `key` makes a station and its
  * complex one place. */
 export function lineLoadsFor(dv: DemandView | null, lineId: string, purpose: PurposeFilter = "all", now?: readonly string[], key?: StopKey, back?: number): Float32Array[] | undefined {
   if (!dv) return undefined;
-  const d = dv.lines.get(lineId);
+  const d = dv.lines.get(lineId), shown = purposeOnLine(dv, lineId, purpose);
   // a purpose with no riders anywhere has no entry: zeros, not "unknown"
-  const loads = purpose === "all" ? d?.loads : dv.purposes?.get(purpose)?.lines.get(lineId)?.loads ?? d?.loads.map((p) => new Float32Array(p.length));
+  const loads = shown === "all" ? d?.loads : dv.purposes?.get(shown)?.lines.get(lineId)?.loads ?? d?.loads.map((p) => new Float32Array(p.length));
   if (!now || figuresFit(loads, now.length, back, d)) return loads;
   if (!loads?.length) return undefined;
   if (!d?.stops || d.backCount !== undefined || back !== undefined) return undefined;

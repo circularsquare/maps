@@ -71,8 +71,10 @@ class Root:
 
     def registry(self, ids):
         order = [z for z in "abcdefgh" if z in ids]
-        self.write("app/src/game/registry.json", {"cities": [city(z, i) for i, z in enumerate("abcdefgh") if z in ids]})
-        self.write("app/src/game/market-rows.json", {z: {"zone": z, "place": i, "zones": 0, "lon": i, "lat": 0.0}
+        self.write("app/src/game/registry.json", {"market": {"rule": {"border_table": {"GB": "0"}}},
+                                                  "cities": [city(z, i) for i, z in enumerate("abcdefgh") if z in ids]})
+        self.write("app/src/game/market-rows.json", {z: {"zone": z, "place": i, "zones": 0, "lon": i, "lat": 0.0,
+                                                         "country": "GB", "near_open": 1, "fx": 1, "tx": 1}
                                                      for i, z in enumerate("abcdefgh") if z in ids})
         for i, z in enumerate("abcdefgh"):
             if z not in ids:

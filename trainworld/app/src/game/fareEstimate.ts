@@ -9,7 +9,7 @@
 
 import { figuresFit, runsFit } from "./lineRuns";
 import { computed, signal } from "@preact/signals";
-import { demandUpdating, demandView, type DemandView, type PurposeDemand } from "./demand";
+import { allLong, demandUpdating, demandView, type DemandView, type PurposeDemand } from "./demand";
 import { fareAt, type FareNode } from "./fareCurve";
 import { lineGeo } from "./moneyRules";
 import { incomeByDay, moneyState, stopScales } from "./money";
@@ -92,7 +92,7 @@ export function estimateFares(to: FareNode[]): FareEstimate | null {
   const fin = (v: number, or = 0) => (Number.isFinite(v) ? v : or);
   // each layer's fare change at its trips as their sensitivity weighs them: a trip's length
   // stretched by the layer's reach (long trips weigh less a km than short ones, T-1300)
-  const longerLines = dv.purposes?.get("longer")?.lines;
+  const longerLines = allLong(dv);
   const all = curveChange(dv, dv.lines, from, to, fin(fs.localReach, 1));
   const longerLocal = curveChange(dv, longerLines, from, to, fin(fs.localReach, 1));
   const longer = curveChange(dv, longerLines, from, to, fin(fs.marketReach, 1));

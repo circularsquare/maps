@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 import shapely
 
-import market_pull
+from market_rows import ROOT
 import tier0
 
 POOLS = tier0.raw("campus", "pools.json")
@@ -49,7 +49,7 @@ _loaded, _index = {}, {}
 def world_sites(ids=None):
     """Universities and colleges whose representative point lies in their pack."""
     if ids is None:
-        with open(market_pull.ROOT / "app/src/game/registry.json", encoding="utf-8") as f:
+        with open(ROOT / "app/src/game/registry.json", encoding="utf-8") as f:
             ids = [c["id"] for c in json.load(f)["cities"]]
     columns = ["kind", "name", "lat", "lon", "m2", "wikidata"]
     frames, missing = [], []

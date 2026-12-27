@@ -10,9 +10,9 @@ file market_pack would refuse or whose neighbours would read it wrongly:
     ("invalid commute between zones", T-2702)
   - zones that the file's own sites do not give (the 6 km squares in first-seen order)
   - a `near_open` (T-7797) missing, or not over 0 and at most 1
-  - holiday fields (T-6846: `hol`, `hol_sq`, `zone_nh`) missing where other files have them (no file having them is
-    fine until the switch), of the wrong shape, made from another rooms file or list than today's (`hol_key`), or a
-    `hol` that doesn't add up to its place's extras (pipeline/holiday_places.py)
+  - a market row missing its domestic far rate (`fh`)
+  - holiday fields (T-6846: `hol`, `hol_sq`, `zone_nh`) missing, of the wrong shape, made from another rooms file or list than today's (`hol_key`), or a
+    `hol` that doesn't add up to its place's extras (pipeline/holiday_places.py) or agree with the row's faraway and nearby shares
   - with those, a row of pipeline/holiday_places.csv that is left out, whose point is in another place than its id
     says, or whose place's people are over 20% off the row's
 With --cells the zones are also worked out from the pack's cells as a later run without a rewrite would do
@@ -82,20 +82,32 @@ def check(tw, cells=False, only=None):
     for n in sorted(os.listdir(packs)):
         if n.endswith(".market.json") and n[:-12] not in live:
             bad.append((n[:-12], "market file of a zone not in the registry"))
-    filled, H = sum("hol_key" in m for m in files.values()), None
-    if filled:
-        sys.path.insert(0, os.path.join(tw, "pipeline"))
-        import holiday_places
-        import market_rows
-        H = holiday_places.load(reg, market_rows.load(tw))
-        bad += [("holiday_places.csv", why) for why in H.misplaced()]
-    else:
-        print("no market file has the holiday fields yet (market_zones.py --holidays)")
+    sys.path.insert(0, os.path.join(tw, "pipeline"))
+    import market_rows
+    rows = market_rows.load(tw)
+    totals = {}
+    for cid, row in rows.items():
+        th, ta = row.get("th", 1), row.get("ta", 0)
+        if not th > 0:
+            bad.append((cid, "domestic far draw th must be positive"))
+        country = row["country"]
+        if country not in reg["market"]["rule"].get("border_table", {}):
+            bad.append((cid, f"{country} missing from border_table"))
+        if fault := market_rows.abroad_fault(row):
+            bad.append((cid, fault))
+        base, adjusted = totals.get(country, (0, 0))
+        totals[country] = base + ta, adjusted + ta * th
+    for country, (base, adjusted) in totals.items():
+        if base > 0 and abs(adjusted / base - 1) > 1e-5:
+            bad.append((country, f"domestic far draw changed from {base} to {adjusted}"))
+    import holiday_places
+    filled = sum("hol_key" in m for m in files.values())
+    H = holiday_places.load(reg, rows)
+    bad += [("holiday_places.csv", why) for why in H.misplaced()]
     nz = {m["place"]: len(m["zones"]) for m in files.values()}
     snap = {}
     own = None
     if cells:
-        sys.path.insert(0, os.path.join(tw, "pipeline"))
         import market_zones as mz
         own = mz
     for cid, m in files.items():
@@ -103,12 +115,23 @@ def check(tw, cells=False, only=None):
             continue
         if m["place"] != live[cid]["place"]:
             bad.append((cid, f"place {m['place']} in the file, {live[cid]['place']} in the registry"))
+        if "fh" not in rows.get(cid, {}):
+            bad.append((cid, "market row missing fh (market_zones.py --rows)"))
         if not 0 < m.get("near_open", 0) <= 1:
             bad.append((cid, f"near_open {m.get('near_open', 'missing')}, not over 0 and at most 1 (market_zones.py --holidays)"))
-        if H:
-            bad += [(cid, why) for why in holiday_faults(m, H, cid, filled, len(files))]
+        faults = holiday_faults(m, H, cid, filled, len(files))
+        bad += [(cid, why) for why in faults]
+        if not faults and cid in rows:
+            row = rows[cid]
+            s = min(m["inc"], 1) ** reg["market"]["rule"]["eps"]
+            far = sum(h[1] for h in m["hol"]) * s
+            near = sum(h[2] for h in m["hol"]) * s
+            if abs(row.get("hh", 0) * row["ta"] - far) > 0.001 * row["ta"]:
+                bad.append((cid, "faraway holiday share hh differs from hol (market_zones.py --rows)"))
+            if abs(row["a"] - row["pop"] * s - near) > 0.001 * row["a"]:
+                bad.append((cid, "nearby holiday share differs from hol (market_zones.py --rows)"))
         z = len(m["zones"])
-        for k in ("zone_ng", "zone_nh", "zone_nt", "zone_parts", "zone_dg", "zone_dt"):
+        for k in ("zone_nh", "zone_parts"):
             if k in m and len(m[k]) != z:
                 bad.append((cid, f"{k} has {len(m[k])} entries for {z} zones"))
         ns = len(m["sites"])

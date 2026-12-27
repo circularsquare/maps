@@ -7,6 +7,7 @@ written by `market_zones.py` (from the sim's `market_pack`); its `country` is co
 index entry, which the new game sheet and the joint solve read.
 """
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,13 @@ def load(root=ROOT):
     """{zone id: row}; empty if the file is not there yet."""
     p = path(root)
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def abroad_fault(row):
+    for key in ("fx", "tx", "near_open"):
+        value = row.get(key)
+        if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
+            return f"{key} must be positive (market_zones.py --rows)"
 
 
 def save(reg, rows, root=ROOT):

@@ -24,7 +24,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
+import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
@@ -616,7 +616,7 @@ function runSetting(op: EditOp): Setting {
       // T-4617: a sandbox's border multiplier, a setting outside the undo history (game/fareUndo.ts keeps its steps);
       // demand is asked again by the page, which turns the values into the workers' table
       const { pair, value } = op;
-      const ok = mode === "sandbox" && isBorderPair(pair) && (value === null || (Number.isFinite(value) && value >= 0 && value <= 1));
+      const ok = mode === "sandbox" && isBorderPair(pair) && (value === null || isBorderValue(value));
       if (ok) {
         const next = { ...cs.borders };
         if (value === null) delete next[pair]; else next[pair] = value;

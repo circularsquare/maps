@@ -39,7 +39,7 @@ def run(closed=(), **figures):
 
 def tiny_field():
     """A field of five r3 cells, all beyond W.MID_KM of (0, 0) (so only the far branch), in countries 0 and 1
-    and one with no country (-1, as the world field marks it), with the pull off in both."""
+    and one with no country (-1, as the world field marks it)."""
     lon, lat, country = np.array([20.0, 30.0, 40.0, -25.0, -40.0]), np.array([0.0, 5.0, -5.0, 10.0, -8.0]), np.array([0, 1, 0, 1, -1])
     assert (W.km(0.0, 0.0, lon, lat) > W.MID_KM).all()
     empty = SimpleNamespace(lon=np.zeros(0), lat=np.zeros(0), country=np.zeros(0, np.int64), start=np.zeros(0, np.int64), end=np.zeros(0, np.int64))
@@ -51,7 +51,6 @@ def tiny_field():
     F.tb = [none, none, np.array([2e5, 7e5, 5e5, 1e5, 4e5])]
     F.inc = [none, none, np.array([0.4, 1.0, 0.7, 0.2, 0.5])]
     F.floor = np.array([[1.0, 0.3], [0.3, 1.0]])
-    F.off = np.array([True, True])
     return F
 
 
@@ -77,18 +76,9 @@ def cells(F):
 class Legs(unittest.TestCase):
     """The unit legs: a budget shared over the world as the trips' own curves share it."""
 
-    def test_a_country_inside_anothers_coarse_cell_keeps_its_trips(self):
-        F = shared_cell_field()
-        _, _, _, today = F.normalisers(0.0, 0.0, A, 0.5, by_country=True)
-        tp = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)[-1]
-        near = F._terms([(1, np.array([0]), np.array([BF.fit.W.km(0.0, 0.0, 3.0, 0.0)]))], A, 0.5)[2][0]
-        weight = F.border_weights(A, 0.5)[B]
-        self.assertAlmostEqual(today[B] / (weight * near), 1)   # the coarse cell counts as A's
-        self.assertGreater(tp[B], near)
-
     def test_ground_trips_stop_where_the_far_part_takes_over(self):
         F = shared_cell_field()
-        wg, gp, *_ = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)
+        wg, gp, *_ = F.trip_terms(cells(F), A, BF.overnight_share)
         self.assertEqual(gp[A], 0.0)         # 2,200 km away, though the sum counts it
         self.assertGreater(wg, gp.sum())
         self.assertGreater(gp[B], 0.0)
@@ -97,35 +87,32 @@ class Legs(unittest.TestCase):
         """B has a cell 334 km away and a small one at 2,280 km: its overnight share lies between theirs, and its ground
         trips, all to the near cell, take that cell's."""
         F = shared_cell_field()
-        _, gp, tp, gn, tn, _ = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)
+        _, gp, tp, gn, tn = F.trip_terms(cells(F), A, BF.overnight_share)
         near, far = (BF.overnight_share(BF.fit.W.km(0.0, 0.0, x, 0.0)) for x in (3.0, 20.5))
         self.assertAlmostEqual(gn[B] / gp[B], near)
         self.assertTrue(near < tn[B] / tp[B] < far)
 
     def test_legs_with_no_border_do_not_depend_on_the_border_weight(self):
-        """The same nearby trips under a loose and a tight border: today's legs abroad move, those with no border don't,
-        and the overnight ones take NEAR_ABROAD of the nearby ones."""
         got = []
         for floor in (0.9, 0.1):
             F = shared_cell_field()
             F.floor = np.array([[1.0, floor], [floor, 1.0]])
-            ng, nt = F.normalisers(0.0, 0.0, A, 0.5)
-            whole, gp, tp, gn, tn, _ = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)
-            m = SimpleNamespace(lon=[0.0], lat=[0.0], inc=[0.5], pop=[1000.0], g=[30.0 / ng], t=[70.0 / nt], day=1.0)
-            got.append(BF.field_legs(F, m, np.array([A]), np.zeros((2, 2), bool), [ng / whole]))
-        (Ug, Ut, Un, today, fx), (Ug2, Ut2, Un2, today2, _) = got
+            ng = F.ground_sum(0.0, 0.0, A, 0.5)
+            whole, gp, tp, gn, tn = F.trip_terms(cells(F), A, BF.overnight_share)
+            m = SimpleNamespace(lon=[0.0], lat=[0.0], pop=[1000.0], g=[30.0 / ng], day=1.0,
+                                fx=[0.5], near_open=[ng / whole])
+            got.append(BF.field_legs(F, m, np.array([A])))
+        (Ug, Ut, Un), (Ug2, Ut2, Un2) = got
         np.testing.assert_allclose((Ug, Ut, Un), (Ug2, Ut2, Un2))
         self.assertLess(Ug[A].sum(), 30.0)
-        self.assertAlmostEqual(Un[A, B], BF.NEAR_ABROAD * 30.0 / whole * gn[B] + 1000.0 * fx[0] * tn[B])
-        self.assertGreater(today[A, B], 1.1 * today2[A, B])
-        self.assertEqual(today[A, A], 0.0)
+        self.assertAlmostEqual(Un[A, B], BF.NEAR_ABROAD * 30.0 / whole * gn[B] + 1000.0 * m.fx[0] * tn[B])
 
 
 class Faraway(unittest.TestCase):
     def test_a_person_makes_the_pot_times_the_share_who_live_far_away(self):
         F = shared_cell_field()
         pot = MZ.FAR_W * 0.5 ** MZ.RULE["eps"]
-        far = F.trip_terms(cells(F), A, 0.5, np.ones_like)[2]
+        far = F.trip_terms(cells(F), A, np.ones_like)[2]
         near_b = MZ.handover(BF.fit.W.km(0.0, 0.0, 3.0, 0.0), MZ.RULE)
         self.assertAlmostEqual(MZ.far_rate(F, cells(F), 0.5) * far.sum() / pot, (4.1e5 + 2e5 * near_b) / 6.1e5)
         home = F.tb[0][1] * MZ.far_curve(BF.fit.W.km(0.0, 0.0, 20.0, 0.0), MZ.RULE)
@@ -170,7 +157,7 @@ class Zones(unittest.TestCase):
             np.testing.assert_allclose(got[B, A], 10 * 20 * c1 + (back if both else 0))
 
     def test_a_zone_files_sides(self):
-        z = {"inc": 0.5, "zones": [[0, 0], [1, 0]], "zone_ng": [4.0, 0.0], "zone_tw": [0.0, 7.0],
+        z = {"inc": 0.5, "zones": [[0, 0], [1, 0]], "zone_nh": [4.0, 0.0], "hol": [[1, 3.0, 7.0, 12.0]],
              "frame": {"lon": 10.0, "lat": 0.0},
              "sites": [[0.0, 0.0, 100.0, 50.0, 0], [6000.0, 0.0, 300.0, 50.0, 1]]}
         xyz, g, a = BF.zone_sides(z, MZ.RULE)

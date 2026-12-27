@@ -15,7 +15,7 @@ import { fareWeight } from "./income";
 import { stationNameNear } from "./places";
 import type { Flows } from "./demand";
 import { PERIODS } from "./periods";
-import { EVERYDAY_KEYS, LONG_LEGS, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "./purposes";
+import { EVERYDAY_KEYS, LONG_LEGS, PURPOSES, shownKey, type LongKey, type PurposeFilter, type PurposeKey } from "./purposes";
 import type { CommutersOneWay, Selection } from "./types";
 import { MARKET_TRIP_LAYOUT, TRIP_LAYOUT } from "../workers/demandProtocol";
 import { lineVehicle, stationNames, stationsById, world } from "./world";
@@ -300,6 +300,8 @@ export interface MarketPeriod {
   rail: number;
   air: number;
   car: number;
+  /** T-7842: of `trips`, the holidays */
+  holidays: number;
   /** rail's perceived cost over the zone pairs it can serve, the car's, and the reference mode's
    * (the car's, or the plane's where no car goes), trip weighted; NaN none */
   railPerceived: number;
@@ -349,7 +351,7 @@ export function readMarketPeriod(v: Float64Array, at: RouteNodes): MarketPeriod 
   }
   const nan = (x: number) => (x < 0 ? NaN : x);
   return {
-    round: v[1], trips: v[2], rail: v[3], air: v[4], car: v[5], railPerceived: nan(v[6]), carPerceived: nan(v[7]), refPerceived: v[17],
+    round: v[1], trips: v[2], rail: v[3], air: v[4], car: v[5], holidays: v[2] * Math.max(0, v[29]), railPerceived: nan(v[6]), carPerceived: nan(v[7]), refPerceived: v[17],
     km: v[8], zonePairs: v[18], served: v[15], baseFarePerceived: v[9], minPerUsd: v[10], why: MARKET_WHY[v[14]] ?? "noRail",
     pairs, routes: readRoutes(v, MT_HEAD + np * MT_PAIR_LEN, nr, at), cut: v[13],
     everyday: { legs: v[19], rail: v[20], walk: v[21], none: v[28] },
@@ -464,7 +466,7 @@ export function mergeMarketPeriods(xs: (MarketPeriod | null)[], label: (r: TripR
   const all = (p: MarketPeriod) => marketKinds([p]).total;
   const { pairs, routes, cut } = mergeRoutes([...ps].sort((a, b) => all(b) - all(a)).map((p) => ({ pairs: p.pairs, routes: p.routes, weight: riders(p) })), label);
   return {
-    ...top, trips, rail, everyday, commute, air: sum((p) => p.air), car: sum((p) => p.car),
+    ...top, trips, rail, everyday, commute, air: sum((p) => p.air), car: sum((p) => p.car), holidays: sum((p) => p.holidays),
     railPerceived: wmean((p) => p.railPerceived, (p) => p.trips * p.served),
     otherPerceived: wmean((p) => p.otherPerceived, (p) => p.trips * p.served),
     // T-991: ends with no trips worked out (not open) still carry a distance and a car, by place
@@ -772,6 +774,8 @@ export interface TripShown {
 export interface MarketShown {
   far: { place: number; gid: number };
   periods: (MarketPeriod | null)[];
+  /** T-7842: the purpose filter left one kind of longer trips alone in `periods` */
+  long?: LongKey;
   /** T-885: every far end merged (more than one: a group), and the near end when it is a place
    * or 6 km zone rather than cells */
   fars?: MarketEnd[];

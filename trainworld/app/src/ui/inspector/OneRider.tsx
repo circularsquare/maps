@@ -10,7 +10,7 @@ import { demandView } from "../../game/demand";
 import { exact } from "../../game/format";
 import { PERIODS } from "../../game/periods";
 import { lowerWord, t } from "../../i18n";
-import { asFilter, purposeColour, purposeName, type PurposeKey } from "../../game/purposes";
+import { asFilter, isLong, purposeColour, purposeName, type PurposeKey } from "../../game/purposes";
 import { pickPurpose, pickStops, purposeWeights, type LineAlight } from "../../game/riderSample";
 import { stationPoint, tripOpenedFrom, tripPeriod } from "../../game/trip";
 import type { LineInput, Selection } from "../../game/types";
@@ -61,8 +61,8 @@ export function OneRider({ line, riders, run, seg, p, vehicle }: { line: LineInp
     riderTrip(a, b, r.purpose, p).then((trip) => {
       if (!live) return;
       // an inter-city purpose between two stations of one zone is read as one of the local purposes
-      if (trip && !trip.market && r!.purpose === "longer") {
-        picked.current = { ...r!, purpose: pickPurpose(weights.filter((x) => x.key !== "longer"), Math.random) };
+      if (trip && !trip.market && isLong(r!.purpose)) {
+        picked.current = { ...r!, purpose: pickPurpose(weights.filter((x) => !isLong(x.key)), Math.random) };
         again((x) => x + 1);
       } else if (trip === null && tries.current < TRIES) {
         // no answer for this pair: draw another

@@ -55,10 +55,8 @@ PIPELINE_READS = {
     "realauto.py": ("report",),
     "border_fit.py": ("--dry",),   # her 12-17 yes
     "hotel_rooms.py": ("--dry",),
-    "market_pull.py": ("--dry",),
-    "market_tourism.py": ("--dry",),
     "zone_successors.py": ("--dry",),
-    "longtrip_fit.py": ("--check", "--fit"),   # her 12-12 yes; --write stays the orchestrator's (T-5960)
+    "longtrip_fit.py": ("--check",),
 }
 # A worker runs any script directly in tools/ and under board/ and checks/ (but the refused names); not tools/ subfolders,
 # whose country scripts download into data/raw with curl, outside the write guard, except NEW_ZONES_MAP.

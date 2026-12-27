@@ -71,8 +71,9 @@ export interface LengthLayers<K extends string = Layer> {
   far: Float64Array;
 }
 
-/** One corridor's trips a day: its two places, all trips, by rail, by plane (the rest by car). */
-export interface FarTrips { km: number; trips: number; rail: number; air: number }
+/** One corridor's trips a day: its two places, all trips, by rail, by plane (the rest by car), and (T-7842) the
+ * holidays among them. */
+export interface FarTrips { km: number; trips: number; holidays: number; rail: number; air: number }
 
 /** The local bins and the corridors' trips on one set of bins: local train, walking, driving and No
  * route as the kernel gives them; each corridor at its places' distance, its rail with the train,
@@ -112,7 +113,8 @@ export function purposeLayers(local: TripLengths | null, far: FarTrips[]): Lengt
   for (const f of far) {
     if (!(f.trips > 0)) continue;
     const b = binOf(L.edges, f.km);
-    L.n.longer[b] += f.trips;
+    L.n.holidays[b] += f.holidays;
+    L.n.longer[b] += f.trips - f.holidays;
     L.far[b] += f.trips;
   }
   return L;

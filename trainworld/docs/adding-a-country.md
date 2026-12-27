@@ -221,7 +221,9 @@ Done when: `world_run.py status` shows the gated rows shipped.
    `docs/orchestrator-world.md` "Before a region's run". Until a miss is accepted the country is held, and no freeze
    that has it can be published. If the reach was a guess, look at it first. Taking a new country out again has no
    standing command, so that goes to the orchestrator.
-2. `<tc>\stale.py`: 0 market packs name a freed place. `checks\market_check.py`: no problem.
+2. After the new country's market rows are in, run `pipeline/border_fit.py` and then
+   `pipeline/market_zones.py --rows` again. The first pass supplies places to fit, the second applies their border numbers.
+   `<tc>\stale.py`: 0 market packs name a freed place. `checks\market_check.py`: no problem.
 3. `checks\zone_origins.py`: none of the country's rows, and no "centre outside its outline". Fix a wrong centre for that
    row alone; `checks/town_centres.py --apply` rewrites the whole world's.
 4. With census totals, `admin_totals.py shipped <ISO2>`: units held whole sit near 1.00x.

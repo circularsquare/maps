@@ -11,6 +11,7 @@ from shapely.geometry import MultiPolygon, box
 
 import campus_pools as cp
 import osm_features
+import outlines
 import tier0
 
 
@@ -87,7 +88,7 @@ class CampusPools(unittest.TestCase):
                       ("university", "Kennesaw State University", 34.0, -84.6, 8e5, "Q2"),
                       ("school", "School", 24.4, 118.3, 1e4, "")])
         with patch.object(tier0, "osm_education", side_effect=[rows, rows, None]) as read, \
-                patch.object(cp.market_pull, "outlines", side_effect=[
+                patch.object(outlines, "outlines", side_effect=[
                     ([box(118, 24, 119, 25)], ["west"], None), ([box(119, 24, 120, 25)], ["east"], None)]):
             result = cp.world_sites(["west", "east", "missing"])
         read.assert_called_with("missing")

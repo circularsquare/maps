@@ -6,6 +6,7 @@ import type { WindowSums } from "./marketWindow";
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "" };
 const { dayViews } = await import("./demandSums");
 const { applyWindow } = await import("./marketWindow");
+const { lineLoadsFor } = await import("../game/carryLoads");
 const { DEMAND_DAYS } = await import("../game/days");
 const { PURPOSE_KEYS } = await import("../game/purposeTable");
 const { PERIODS } = await import("../game/periods");
@@ -28,8 +29,8 @@ const total = (r: Riders) => (r.work ?? 0) + (r.errands ?? 0) + (r.longer ?? 0);
 function population(riders: Riders, fareX: number, lean = 0): WindowSums {
   const at0 = (x: number, n = N) => { const v = new Float64Array(n); v[0] = x; return v; };
   const byKey = () => { const v = new Float64Array(KEYS.length * N); KEYS.forEach((k, i) => { v[i * N] = riders[k as keyof Riders] ?? 0; }); return v; };
-  const leans = new Float64Array(6 * N);
-  for (let b = 0; b < 6; b++) leans[b * N] = lean;
+  const leans = new Float64Array(9 * N);
+  for (let b = 0; b < 9; b++) leans[b * N] = lean;
   return { seg: at0(total(riders)), board: at0(total(riders)), alight: at0(total(riders)), loadOfCrush: at0(total(riders) / 2048), fareX: at0(fareX), baseX: at0(fareX / 4), parts: { keys: KEYS, seg: byKey(), board: byKey(), alight: byKey(), lean: leans } };
 }
 const plus = (a: Float32Array | Float64Array, b: Float32Array | Float64Array) => Float64Array.from(a, (x, k) => x + b[k]);
@@ -40,15 +41,19 @@ const added = (a: WindowSums, b: WindowSums): WindowSums => ({
 /** a window's blocks (every trip, commutes, errands) for a change of `all` riders, `work` and `errands` of them */
 const windowOf = (all: number, work = 0, errands = 0) => [all, work, errands].map((x) => { const v = new Float32Array(3 * N); for (let b = 0; b < 3; b++) v[b * N] = x; return v; });
 
-/** node 0 on each kind of day as the game shows it */
-function shown(s: WindowSums) {
+/** each kind of day's views of one line with `s`'s riders */
+function views(s: WindowSums) {
   const f = (v: Float32Array | Float64Array) => Float32Array.from(v), { parts: p } = s;
   const res = {
     summary: [3, 0, 0, 0, 0, 0], citySummary: {}, intercitySummary: [], seg: f(s.seg), board: f(s.board), alight: f(s.alight), arrive: f(s.board), loadOfCrush: f(s.loadOfCrush), fareX: f(s.fareX), baseX: f(s.baseX),
-    parts: { keys: p.keys, seg: f(p.seg), board: f(p.board), alight: f(p.alight), lean: f(p.lean!) },
+    parts: { keys: p.keys, seg: f(p.seg), board: f(p.board), alight: f(p.alight), ...(p.lean ? { lean: f(p.lean) } : {}) },
   } as unknown as DayResult;
   const input: DayInput = { version: 1, round: 3, final: false, layout: [{ id: "old", o: 0, n: 2, stops: ["a", "b"] }], res: [res], dayTable: TABLE, peakHourFactor: [1], solved: [], days: DEMAND_DAYS, noCorridors: true };
-  return dayViews(input).map(({ view }, i) => {
+  return dayViews(input);
+}
+/** node 0 on each kind of day as the game shows it */
+function shown(s: WindowSums) {
+  return views(s).map(({ view }, i) => {
     const l = view.lines.get("old")!;
     return { day: DEMAND_DAYS[i], riders: l.loads[0][0], fareX: l.fareX![0], baseX: l.baseX![0], arrive: l.arrive![0][0], board: l.board![0][0], fullest: l.fullestPct };
   });
@@ -96,6 +101,19 @@ const LEFT = 2 ** -14;
   for (const d of days) {
     expect(near(d.fareX, (4000 * d.riders) / 1300) && near(d.baseX, (1000 * d.riders) / 1300) && near(d.arrive, d.board), `day ${d.day}: ${d.fareX} dollars of fare extra on ${d.riders} riders`);
   }
+}
+
+// T-7842: Holidays and Long trips add up to the long trips, split as on the weekday; with no split all are Long trips
+for (const split of [true, false]) {
+  const s = population({ work: 100, longer: 900 }, 4000, 200);
+  if (!split) delete s.parts.lean;
+  views(s).slice(0, 2).forEach(({ view }, day) => {
+    const of = (key: "holidays" | "longer") => view.purposes!.get(key)!.lines.get("old")!;
+    const whole = (900 + (split && day === 1 ? 0.5 * 200 : 0)) * factorOf(day, "longer"), h = of("holidays").ridersPerDay;
+    expect(near(h + of("longer").ridersPerDay, whole) && near(h, split ? (whole * 200) / 900 : 0), `day ${day}: ${h} holidays and ${of("longer").ridersPerDay} long trips of ${whole}`);
+    const loads = lineLoadsFor(view, "old", "holidays")![0][0];
+    expect(near(loads, split ? h : of("longer").loads[0][0]), `day ${day}: ${loads} riders under Holidays`);
+  });
 }
 
 // riders a window adds bring no extra

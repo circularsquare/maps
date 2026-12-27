@@ -211,7 +211,7 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
   if (regional) keys.push("longer");
   const seg = newSum(keys.length * nr), board = newSum(keys.length * nr), alight = newSum(keys.length * nr);
   // T-1373: the market's longer trips times their lean (`IntercityApi.lean_loads`), seg, board and
-  // alight one after another; then (T-5958) the same three times their touristiness
+  // alight one after another; then (T-5958) the same three times their touristiness, and (T-7842) times their holiday share
   let lean: PartSum | undefined;
   for (const c of inOrder(clusters)) {
     // T-756: each population's route nodes go through its own view
@@ -248,9 +248,9 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
       const e = part.everyday_loads(q);
       if (e.length && e.length % (3 * m) === 0) for (let k = 0; k < Math.min(kinds, e.length / (3 * m)); k++) move(e, 3 * k * m, 1 + k);
       const l = part.lean_loads(q);
-      if (l.length === 6 * m) {
-        lean ??= newSum(6 * nr);
-        for (let k = 0; k < 6; k++) for (let r = 0; r < m; r++) lean[k * nr + map[r]] += termOf(l[k * m + r]);
+      if (l.length === 9 * m) {
+        lean ??= newSum(9 * nr);
+        for (let k = 0; k < 9; k++) for (let r = 0; r < m; r++) lean[k * nr + map[r]] += termOf(l[k * m + r]);
       }
     }
   }

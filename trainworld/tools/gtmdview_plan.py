@@ -103,7 +103,6 @@ def place_pairs(m, R, ci, iso2, log):
     n = len(m.ids)
     floor = borders.long_floor_matrix(R, iso2)
     gen = R["border"] * m.inc ** R["border_eps"]
-    off_c = set(R.get("pull_off", ()))
     vis = np.where(m.ta > 0, (m.ta + kappa * E) / np.where(m.ta > 0, m.ta, 1), 1.0)
     every = np.arange(n)
     Db, Da = np.zeros((n, n), np.float32), np.zeros((n, n), np.float32)
@@ -117,9 +116,7 @@ def place_pairs(m, R, ci, iso2, log):
             same = ci == ci[i]
             b_old = np.maximum(floor[ci[i], ci], gen[i])
             r = np.where(same, 1.0, np.where(b_old > 0, bA[ci[i], ci] / np.where(b_old > 0, b_old, 1), 0.0))
-            gam = 0.0 if m.codes[m.c[i]] in off_c else np.where(same, R.get("pull_gamma", 0.0), R.get("pull_gamma_x", 0.0))
-            pull = np.where(m.px > 0, np.expm1(gam * m.px), 0.0)
-            Da[i] = gr * r * sg[i] + tl / (1 + pull) * r * st[i] * vis
+            Da[i] = gr * r * sg[i] + tl * r * st[i] * vis
             near += [(i, int(j)) for j in np.nonzero((d < R["near_km"]) & (every > i))[0]]
     Pb, Pa = Db + Db.T, Da + Da.T
     del Db, Da
@@ -233,26 +230,27 @@ def places_json(m, wf, R, ci, iso2, log):
         order = np.argsort(-cx[x][1])
         airports.append([k, city, country, round(lon, 3), round(lat, 3), g3(pax[x]), int(nearest[x]),
                          [int(cx[x][0][o]) for o in order], [round(float(cx[x][1][o]), 3) for o in order]])
-    vis_rows = np.nonzero((E > 0) | (m.px > 0))[0]
-    gx, gh = R.get("pull_gamma_x", 0.0), R.get("pull_gamma", 0.0)
+    vis_rows = np.flatnonzero(E > 0)
     ta = m.ta[vis_rows]
     visitors = dict(
         place=[int(i) for i in vis_rows], arrivals=col(arr[vis_rows]), visitors=col(E[vis_rows]),
-        pull=col(np.where(ta > 0, 1 + kappa * E[vis_rows] / np.where(ta > 0, ta, 1), 1)),
-        abroad=col(np.exp(gx * m.px[vis_rows])), home=col(np.exp(gh * m.px[vis_rows])))
+        pull=col(np.where(ta > 0, 1 + kappa * E[vis_rows] / np.where(ta > 0, ta, 1), 1)))
     places = dict(id=list(m.ids), name=[names.get(z, z) for z in m.ids], lon=col(m.lon, lambda x: round(float(x), 3)),
                   lat=col(m.lat, lambda x: round(float(x), 3)), people=col(m.pop), country=[iso3[k] for k in ci])
     # six digits, so the page's past / near / ok counts come out as the plan's
     g6 = lambda x: float(f"{float(x):.6g}")
     explorer = dict(i=[i for i, _ in pairs], j=[j for _, j in pairs], real=col((pair_real[q] for q in pairs), g6),
                     today=col((Pb[i, j] for i, j in pairs), g6), after=col((Pa[i, j] for i, j in pairs), g6))
-    return dict(kappa=round(kappa, 1), pull_off=sorted(R.get("pull_off", ())), places=places, airports=airports,
+    return dict(kappa=round(kappa, 1), places=places, airports=airports,
                 routes=rows, pairs=explorer, visitors=visitors)
 
 
 def main():
     line_buffered()
     log = lambda *a: print(*a, flush=True)
+    terms = np.load(ROUND / "terms.npz")
+    if "fh" not in terms.files:
+        raise SystemExit("The saved preview uses the old rule for domestic trips. Both preview files were left unchanged.")
     m = fit.Market()
     wf = W.load()
     R = m.rule
@@ -264,7 +262,6 @@ def main():
         log(f"{name}: {path.stat().st_size:,} bytes")
 
     write("plan-countries.json", countries(m, log))
-    terms = np.load(ROUND / "terms.npz")
     if list(terms["ids"]) != m.ids:
         raise SystemExit("the market rows changed since the design round: its per-place outputs no longer line up, "
                          "so plan-places.json is left as it was")

@@ -8,7 +8,7 @@ import type { PurposeKey } from "../game/purposes";
 /** `DemandApi.trip`'s answer layout (sim/src/demand/trip.rs `HEAD`, `PAIR_LEN`, `LEG_LEN`). */
 export const TRIP_LAYOUT = { HEAD: 48, PAIR_LEN: 20, LEG_LEN: 16 } as const;
 /** `IntercityApi::market_trip`'s answer: `MT_HEAD` and `MT_PAIR_LEN` in market_trip.rs. */
-export const MARKET_TRIP_LAYOUT = { HEAD: 29, PAIR_LEN: 7 } as const;
+export const MARKET_TRIP_LAYOUT = { HEAD: 30, PAIR_LEN: 7 } as const;
 /** T-2879: the crowding round shown early before refining to `ROUNDS` (3). */
 export const EARLY_ROUND = 2;
 // Messages between the main thread and the demand workers (T-026, T-021; notes/T-026.md).
@@ -423,7 +423,8 @@ export type ToDemand =
   | { kind: "zoneSquares"; id: number; city: CityId; version: number; round: number }
   /** T-3503: the regional layer's legs with other places at the zone's squares (market metres) over
    * this worker's periods (`IntercityApi.zone_legs_day`); `kinds`: bit 0 longer trips, bit 1
-   * commutes, bit 2 + k everyday kind k */
+   * commutes, bit 2 + k everyday kind k, and past those (selection.rs `LONG_HOLIDAYS`, `LONG_REST`) bit 9 only the
+   * holidays of the longer trips, bit 10 only the rest */
   | { kind: "regLegs"; id: number; city: CityId; version: number; round: number; xy: Float32Array; kinds: number }
   /** T-4610: a zone place's everyday outings across its lines by partner place over this worker's periods
    * (`IntercityApi.everyday_partner_legs`) */
@@ -543,7 +544,7 @@ export type FromDemand =
        * `lean` (T-1373): the longer trips times their pair's lean, a block each of seg, board and
        * alight; a going-out day's longer trips are theirs plus it, a coming-back day's less it. Then
        * (T-5958) the same three blocks times their pair's touristiness, which a day's longer trips
-       * add times its tilt (`dayWeights`).
+       * add times its tilt (`dayWeights`). Then (T-7842) the same three times their pair's holiday share.
        */
       parts?: { keys: string[]; seg: Float32Array; board: Float32Array; alight: Float32Array; lean?: Float32Array };
       /** this stage in the worker, ms, and set_network's ms when this was the version's first stage */

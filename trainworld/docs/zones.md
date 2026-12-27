@@ -569,11 +569,10 @@ from both sides, so the everyday draw does not stop at the line.
 
 Every zone is a place of one world market (T-377; the rule in [regional.md](regional.md) 5.1):
 
-- **Normalisers over the world field** (T-375), never over the zone list: adding a zone leaves
-  trips between existing zones unchanged. Each zone's own pack carries its 6 km zones' two normalisers (ground and tail), so a new
-  zone needs only its own pack and the market rows rebuilt (`pipeline/market_zones.py`, seconds).
-- **The trip rate, the onset and the curve** from NHTS 2017 for the ground; the long-haul tail,
-  income and border factors fitted in T-376.
+- **Ground sums over the world field** (T-375). Each pack carries its 6 km zones' ground sums.
+  Each row pass updates the faraway rates for all places ([regional.md](regional.md) 5.1).
+- **The trip rate, the onset and the curve** for ground trips come from NHTS 2017.
+  Country-pair numbers come from `pipeline/border_fit.py`.
 - **Near and far**: places under 250 km apart (centre to centre) pair 6 km zone to 6 km zone; farther
   ones place to place, spread inside each end.
 - **The car pays more than time.** Running cost per km and the local layer's parking at the
@@ -765,8 +764,7 @@ packs change; `--tiers` re-cuts in seconds.
 
 Every rule above is per country: the unit (US county, Canadian census division, NUTS-3), the data
 adapters, the border factors. The joint commute gravity spans countries: a pair across the US-Canada border takes the national border factor, and
-the market's longer trips across any border T-376's factor (0.26 times the origin's income factor
-to the power 1.5; 0 across a border closed to crossings, T-4634, regional.md 5.1). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
+the market's longer trips use each country pair's directed numbers (regional.md 5.1). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
 needs nothing special: the commute gravity has no pairs between them, the market's longer trips
 between them are place to place, and clusters merge only through track (T-362 decision 6).
 

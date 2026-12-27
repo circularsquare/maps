@@ -127,7 +127,7 @@ impl IntercityApi {
                 let za = &m.zones[a];
                 m.zone_row_each(
                     a,
-                    |b, t, res, _kept| {
+                    |b, t, res, _hol, _kept| {
                         let zb = &m.zones[b];
                         let r = m.pr(place, zb.place);
                         let d = if r.near { m.zone_km(za, zb) } else { r.km };
@@ -157,7 +157,7 @@ impl IntercityApi {
                     continue;
                 }
             }
-            let ab = m.directed_by(&r, &pl.pair_rates(r.home), &ql.pair_rates(r.home), r.km);
+            let ab = m.directed_by(&r, &pl.pair_rates(), &ql.pair_rates(), r.km);
             if ab > 0.0 {
                 out.long[scope(q)][survey_band(r.km as f32)] += tw(pl.tour, ql.tour) * ab;
             }

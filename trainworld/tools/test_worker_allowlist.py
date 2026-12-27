@@ -57,6 +57,7 @@ ALLOWED = [venv(c) for c in [
     "venv\\Scripts\\python.exe -I trainworld\\pipeline\\world_plan.py airports",
     "python trainworld/pipeline/hotel_rooms.py --dry",
     "python trainworld/pipeline/zone_successors.py --dry",
+    "python trainworld/pipeline/longtrip_fit.py --check",
     "python trainworld/board/linecounts.py --dry-run",
     "python -u trainworld/checks/old/x.py",   # any script under board/ and checks/, any option
     "node trainworld/checks/line-limit.mjs",
@@ -86,6 +87,7 @@ DENIED = [venv(c) for c in [
     "python trainworld/pipeline/world_plan.py zones --countries FR",
     "python trainworld/pipeline/hotel_rooms.py",
     "python trainworld/pipeline/zone_successors.py",
+    "python trainworld/pipeline/longtrip_fit.py --fit",
     "python trainworld/notes/T-3455/kit/plan_edit.py x.json --go",
     "python trainworld/tools/../pipeline/world_run.py",
     "python trainworld/tools/country/cambodia_census.py",   # curl -o into data/raw

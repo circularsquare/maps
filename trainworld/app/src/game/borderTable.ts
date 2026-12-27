@@ -5,8 +5,8 @@
 // border as the rule has it.
 import { signal } from "@preact/signals";
 
-/** A pair's long trips' ratio, its commutes' and outings', and (T-4683) the factors that hand-listed pairs of zones across it were made at, which the commutes' ratio is held at 1 over */
-export type BorderRatio = readonly [k: number, kc: number, named?: Readonly<Record<string, number>>];
+/** All multipliers are final, including overrides keyed by the ordered pair of pack ids. */
+export type BorderRatio = readonly [k: number, kc: number, namedMultipliers?: Readonly<Record<string, number>>];
 export type BorderRatios = Record<string, BorderRatio>;
 export const borderRatios = signal<BorderRatios>({});
 /** The table is being worked out for the game's values (it needs market rows, so it is later than the money that asks for it):

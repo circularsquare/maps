@@ -179,9 +179,8 @@ pub fn water_fill(weights: &[(usize, f64)], cap_rem: &[f64], target: f64) -> (Ve
 
 /// Effective blended creation factor for a sliced cross-country pack pair, written to
 /// `market.national.named`. Balanced commuters were created at `base_factor` and slice commuters at
-/// `1.0` (un-damped); `Borders::of` scales sandbox commutes by `min(k, 1 / f_eff)`, so opening a
-/// border (`k >= 1`) holds slice-dominated pairs near `1x` instead of `1 / base_factor` (20x), while
-/// closing a border (`k = 0`) still scales them to `0`.
+/// 1. The page caps a named pair at 1 / f_eff, so opening a border keeps
+/// slice-dominated pairs near 1x even when the country ratio reaches 20x.
 pub fn blended_border_factor(t_bal: f64, base_factor: f64, t_slice: f64) -> Option<f64> {
     if t_slice <= 0.0 {
         return None;
@@ -658,7 +657,7 @@ mod tests {
         assert!(res.slice_out[1] <= 0.5 * o[1] + 1e-9);
     }
 
-    /// (d) Sandbox 20x national multiplier guard holds via `market.national.named` + `Borders::of`.
+    /// (d) Sandbox 20x national multiplier guard holds via `market.national.named` + `ratioOf`.
     #[test]
     fn named_sandbox_20x_multiplier_guard_holds() {
         let pack_ids = vec!["mol".into(), "lum".into(), "nan".into()];
@@ -680,8 +679,7 @@ mod tests {
         assert!(f_eff > 0.95 && f_eff <= 1.0, "expected f_eff near 1.0, got {f_eff}");
         assert!(!named.contains_key("lum|nan"), "unsliced pair must not get a named override");
 
-        // Apply the exact sandbox multiplier rule from intercity/borders.rs (`r.k.min(1.0 / f)`):
-        // open border (k = 1e6, kc = 1 / 0.05 = 20.0):
+        // At full opening ratioOf supplies the reciprocal of each creation factor.
         let sandbox_mult = |k: f64, kc: f64, pair: &str| -> f64 {
             match named.get(pair) {
                 Some(&f) if f > 0.0 => k.min(1.0 / f),

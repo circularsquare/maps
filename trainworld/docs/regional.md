@@ -20,103 +20,90 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   grouped into zones of 6 km, each zone's in its own pack, `data/packs/<id>.market.json`
   (`pipeline/market_zones.py`; the Northeast's in the market frame, every other zone's in its own
   pack frame).
-- **Inter-city trips** (T-376's rule, constants in `pipeline/longhaul.json`, copied into the
-  registry's `market.rule`): a resident makes two kinds of departures a weekday, each shared by its
-  own normaliser over the **world field** (T-375: Kontur H3 cells with country, GDP per head and
-  landmass), never over the zone list, so adding a zone moves only the trips that went where it now
-  is:
-  - *ground*: `0.107 x s` departures, weight
+- **Inter-city trips** (T-376, T-7600, constants in `pipeline/longhaul.json`). Each weekday's trips
+  depend on the world field (Kontur H3 cells with country, GDP per head and landmass). Write `s = min(y / y_US, 1)^0.7`
+  for the income factor (GDP per head at PPP), `u` for the people in a site's H3 r5 cell divided by
+  100,000 and `a_j` for people times `s_j` (inside a pack, population plus twice jobs rescaled to
+  the pack's people, times `s_j`), before holiday extras.
+  - *Ground* trips start at `0.107 x s` per person, shared over the world field with weight
     `a_j x b_g x onset(25-50 km) x (1 - handover(300-700 km)) x max(d, 25)^-2.37` (T-1603 / T-6732:
     `handover` is a smoothstep `3x^2 - 2x^3` in log distance over `tail_onset_km`, so the ground is
     gone past 700 km; its normaliser is the plain curve, so the dropped trips are not given back to
-    nearer places);
-  - *tail*: `0.00473 x s x u^0.503 / 1.2413` departures, weight
-    `a_j x u_j^0.75 x min(y_j / y_i, 1) x b_t x handover(300-700 km) x max(d, 171)^-0.703`;
-
-  with `s = min(y / y_US, 1)^0.7` (GDP per head at PPP), `u` the people of the site's H3 r5 cell
-  over 100,000, `a_j` people times `s_j` (inside a pack its `population + 2 x jobs`, rescaled to
-  the pack's people), and pair factors `(b_g, b_t)`:
-  - **within a country** (T-6732, `domestic` in `pipeline/longhaul.json`, flattened into
-    `registry.market.rule` as `domestic` and `domestic_by_country`): the origin country's `[kR, kT]`
-    multiplies the ground and far parts after the normalisers (US `[0.910, 2.001]`, Japan
-    `[0.802, 1.2]`, Europe's 32 `open_area` countries `[1.149, 3.899]`,
-    China, India, Indonesia, Pakistan, Bangladesh, Egypt and the Philippines `[0.856, 1.3]`,
-    and `[0.856, 1.917]` everywhere else, the mean of the US's and Japan's surveyed levels; the 1.2 and
-    1.3 are interim, near v0.4.7.4's trips past 300 km, until T-7600).
-  - **across a border**: `b_g = b_t = max(floor, 0.26 x min(y_i / y_US, 1)^1.5)`
-    where `floor` is `border_floors["A|B"]` if listed in `pipeline/longhaul.json`, else `open_area_border`
-    (0.5) between two countries of `open_area` (the EU 27, Norway, Iceland, Switzerland, Liechtenstein
-    and the UK, by the rows' `country`; all 32 codes in `pipeline/longhaul.json`, copied into
-    `registry.market.rule`), else 0. Each 6 km zone's two normalisers are computed offline at its centre.
-    Each place also stores `near_open` in its pack and its row (T-7797): at its people's centre, the ground
-    normaliser over the same sum with every `b` at 1 (New York 0.99, Singapore 0.26). No trip reads it yet.
-- **Holiday places** (T-6846; in the zone files, read by no trip yet): a place's hotel rooms beyond its country's usual
-  number a resident, times the country's share of guests from home, count as 100 extra people a room for faraway trips
-  and 50 for nearby ones. A place listed in `pipeline/holiday_places.csv` goes 70% of the way from that to its listed
-  faraway number and takes a listed nearby number whole. Japan's resort towns take their nearby number at the hotels
-  within 5 km, which leave the nearby count of the place they are in. `pipeline/holiday_places.py` has the rule,
-  `pipeline/hotel_rooms.py` the rooms. A zone file's `hol` has its zones' extras in people before the income factor
-  (faraway, nearby, a resort town's visits a year), `hol_sq` the rooms by 600 m square, `zone_nh` each zone's ground
-  normaliser with every place's nearby extra in it. `near_open` counts those extras too. `market_zones.py --holidays`
-  makes them again in the files as they are, after a change to the rooms or the list.
-- **Closed borders** (T-4634): `b` is 0 between two countries `pipeline/borders.json` gives a commute factor of
-  0 (the two Koreas, India and Pakistan, Ukraine with Russia and Belarus, Armenia with Azerbaijan and Turkey,
-  Azerbaijan with Georgia and Russia, Algeria and Morocco, Finland and Russia), which reach the market as the world's `closed`
-  (registry `market.national`, game/cities.ts `CLOSED_BORDERS`). The rows, near totals and normalisers are made
-  without it: the composition takes the near totals across a closed border to 0, and those trips are gone, not
-  sent elsewhere.
-- **A border table** (T-4632, `MarketPacks::set_borders`, game/borderTable.ts): per country pair two ratios. A
-  pair's `b` is times the first, held at 1 (on a closed pair the rule's `b`), and the near totals the rows carry
-  times what that does to the pair's trips both ways at the places' centres; its commutes and everyday outings
-  across a zone line are times the second. Every market part is composed again under a new table, without the
-  corridor file. The table is a sandbox's border multipliers (T-4617, game/borderMults.ts):
-  the player's long-trip factor v for a pair over the pair's own s (the share of its long trips with no border that
-  the rule keeps, both ways, weighed by trips, as if open on a closed pair) is the first ratio, 10^6 for v = 1 (no
-  border at all), and the same held at 1 / today's commute factor the second. A hand-listed pair of packs across the
-  border (`pipeline/border_pairs.json`, registry `market.national.named`, T-4683: the Jerusalem halves, made at 0.2
-  against Israel-Palestine's 0.01) has its commutes and outings held at 1 over its own factor instead, so no border
-  takes them 5x, not 100x; the table carries those factors as a third part of the pair's entry. A change composes
-  every part again, so every network's trips are calculated again, as after a fare change; one during that starts them
-  again at once.
-- **The resort factor** (T-6732, replacing T-3240's big-city pull and T-3254's Poland near pull;
-  `pipeline/market_pull.json`, `"on": true`): beach and resort towns (`pipeline/market_resorts.json`:
-  Wikidata's seaside resorts and resort towns and Wikipedia's seaside-resorts categories) give their
-  place an excess `px = 1.5 x min(1, resort towns' people / its people / 0.1)` (319 places in 64
-  countries). On the far (tail) part only, unfaded, a resort destination's attraction is times
-  `exp(gamma x px)`: `gamma` is `0.6` within a country and `0.25` across a border; residents of the
-  US, Japan, the UK, Korea, Russia and Turkey see none (`off`). The tail normaliser carries it over
-  the world field (each r5 cell its place's excess, by outline), so each origin's departures are
-  kept and only where far trips go changes. `pipeline/market_pull.py` rebuilds the excess table,
-  `pipeline/market_resorts.py` the resort list, and `pipeline/longtrip_fit.py` checks the domestic
-  levels and survey targets (`--check`, `--fit --levels`).
-- **Resort towns** (T-3280, Anita 2026-11-12, a local factor for Japan): 79 Japanese resort municipalities
-  (hot spring, mountain, lake and heritage towns: Hakone, Atami, Ito, Kusatsu, Karuizawa, Nikko, Beppu,
-  Noboribetsu and the like) carry their published visitors a year (`pipeline/market_tourism.csv`, each row its
-  prefecture's tourism report and year, mostly 2023). A town's visits a day times **beta 13** count as that
-  many more people in the ground attraction (`a_j`) of the pack's sites inside its N03 outline, shared by their
-  jobs (`market_zones.py` `site_tourism`, a zone file's `zone_tw`, added by intercity `build.rs` times the
-  income factor); the tail's attraction takes none. Where a merged municipality's resort lies away from its
-  jobs (19 rows: Kinosaki and Izushi in Toyooka, Miyajima in Hatsukaichi, Toshogu, Kinugawa and Chuzenji in
-  Nikko, Ikaho in Shibukawa, Hongu in Tanabe, Shuzenji in Izu, Kirishima Onsen and the like), the row's
-  `spots` name the resort's own places and only the sites within **3 km** (`spot_km`) of one share it
-  (T-5959). The world field counts the same people in the r5 cell of each town's point (its first spot, else
-  a point inside its outline), so every origin's normalisers carry it: departures are kept and only where they
-  go moves (Shinjuku's zone -3%). Beta is fitted on all modes (Anita 2026-12-09: never total trips against one
-  railway's riders): each town's arrivals into the zones carrying it, a weekday each way, against its visits a
-  day times 0.8 (the share assumed to come from 25 km or more, Hakone's survey, notes/T-3280.md) over 1.167
-  (an average day's long trips over a weekday's); 13 is the median of the 78 towns' own fits (quartiles 6 -
-  19), so Hakone 3,038 -> 32,556 against 36,638, Atami 2,586 -> 9,511 against 11,199. Towns that are cities
-  too (Kamakura, Otaru, Aizuwakamatsu) already run over on their own people. Trips from abroad see the towns
-  too (one rule); their zone files are not rebuilt for it, so their departures run a little over until their
-  next rebuild. A zone file also says the beta its `zone_tw` was made with (`tw_beta`, T-6048), so the sim
-  turns it back into the town's visits a year, which count towards the zone's touristiness beside its
-  attractions (docs/demand-market.md "Touristy zones"); a file written before then has none, and its towns
-  count as touristy only through attractions.json. Counts are mostly summed visits (延べ). `pipeline/market_tourism.py` rebuilds the outlines and
-  points from the table. Measured: notes/T-3280.md "Stage 2", notes/T-5959.md.
+    nearer places).
+    At home `b_g = L = 0.9993` (`domestic`) after dividing by the 6 km zone's ground sum
+    `zone_nh`. This sum counts domestic people at full weight and foreign neighbours at the border
+    weights below, even behind a closed border. Trips abroad take nothing from domestic trips.
+  - *Faraway trips at home* run only between places whose centres are at least 250 km apart.
+    A person makes `P = W x s x F x makes` trips, where `W = 0.00551` (`far_w`) and F is the share of the
+    country's people living far away, weighted by the same 300-700 km handover.
+    In `pipeline/place_income.csv`, `makes` starts with residents' mean income divided by the national
+    average, limited to 0.5 through 2.2 and raised to 0.7. Divide by the national mean of that result,
+    weighted by each place's domestic faraway trips before this adjustment, to keep the national total.
+    The stored factors stay fixed when places are added. An unlisted place takes the nearest listed
+    place's factor within its country, or 1 if there is none. A destination
+    weighs `ta_j x th_j x handover(d) x d^-1.4` at centre distance d in km (power `domestic_fall`).
+    Its `ta_j` sums each site's resident draw `a_j x u_j^0.75` and the faraway holiday draw below.
+    Both F and the resident part of the weight sum Q use the country's own 250 km² r5 cells.
+    Q also counts each domestic place's holiday draw `hh x ta` at its centre, with the same
+    distance curve. The initial rate is `fh = P / Q` (zero with no far draw), so the leaving weight is
+    population times fh. The destination factor `th` defaults to 1.
+    In countries listed in `longhaul.json` under `rich_draw` (China alone, code CN), richer places
+    draw more domestic faraway trips. Let D be relative income to the power 0.7 as above and M its
+    national mean weighted by `ta x (1 - hh)`. Then `th = (1 - hh) x D / M + hh`, or 1 with no
+    resident draw. This keeps the national draw and the holiday extras unchanged.
+    For each origin, sum destination weights over domestic places with th set to 1 (S0) and
+    with th applied (S1). Multiply fh by S0 / S1 when S1 is positive so each origin keeps its
+    faraway trip total. The same th applies across the destination's zones.
+  - *Faraway trips abroad* use the same 250 km cutoff and distance curve. Calculate `fx` like
+    `fh` over the whole world, splitting cells that span countries and using `makes_abroad`.
+    Each country's resident draw is the sum of `own = ta x (1 - hh)` scaled by the country's
+    income-weighted population divided by its resident density weight on the field.
+    Share this draw in proportion to `u = own + s x 100 x extra rooms x foreign guest share`.
+    Move each listed place's share 70% toward its `full_share` and divide the rest among
+    unlisted places in proportion to u. The result divided by ta is `tx`. Adjust the world
+    sum for fx at place centres by the difference from the scaled resident draw.
+    The holiday fraction `hx` is one minus own over u. For a listed place use its resident
+    share over its adjusted share in that subtraction, with a minimum hx of zero.
+  - **Trips across a border** use the number n from the origin country's row of
+    `registry.market.rule.border_table`, a required square table of finite nonnegative numbers with columns in sorted country order. The ground
+    factor is `n x 0.3 x near_open`. The foreign neighbours in the domestic ground sum
+    weigh `0.26 x min(y_i / y_US, 1)^1.503`, at least 0.5 within `open_area`.
+    The ratio `near_open` divides this ground sum at the place's population centre by the
+    sum with every neighbour at full weight. Faraway trips use `n x fx_i x tx_j`
+    in place of `fh_i x th_j`. Each zone uses its place's factors.
+  - A retune of trips abroad must leave domestic trips unchanged. Give any shared constant its own
+    value first. Shared inputs are income, the handover, 250 km and 0.01 cutoffs, the ground curve
+    and border weights, the arriving density weight and the holiday draw.
+- **Holiday places** (T-6846). For domestic trips, count the OpenStreetMap hotel rooms above
+  the usual number for a place's population in its country, times the country's share of guests
+  from home. Each such room counts as 100 extra people for faraway trips and 50 nearby. Where
+  `pipeline/holiday_places.csv` gives a faraway number, move 70% of the way from the room estimate
+  to that number. Use nearby counts in full for Jeju (6.3 million), Dalmatia (0.9 million) and
+  79 Japanese resort towns (13 people per visitor a day from published annual counts).
+  Share each extra by hotel rooms. For the Japanese towns use the rooms within 5 km of the
+  listed points and leave them out of the surrounding place's nearby count. Without rooms
+  use the listed point. `pipeline/holiday_places.py` applies the list to `pipeline/hotel_rooms.py`'s data.
+  - In a zone file, `hol` holds [zone index, faraway people, nearby people, annual visits].
+    Multiply each extra by s and add it to that zone's corresponding draw. Density applies only
+    to the resident part. The row's `hh` is the holiday share of `ta`, omitted when zero.
+    The annual visits go directly into touristiness ([demand-market.md](demand-market.md) "Touristy zones").
+  - `hol_sq` holds rooms by 600 m square. The ground sum `zone_nh` and `near_open` count nearby
+    extras in the nearest cells of their own country. After changing the rooms or list, refresh
+    these fields with `market_zones.py --holidays` before rebuilding the rows.
+- **Closed borders** have a commute factor of zero in `pipeline/borders.json`. Commutes
+  and everyday outings stay at zero. Long trips get only the extra trips from the lift.
+- **A border table** (`MarketPacks::set_borders`, game/borderTable.ts) applies a sandbox
+  value v to both directions. Divide v by the pair's own number, the mean of its two
+  numbers weighted by long trips at number one. Multiply long trips, including packed
+  near totals, by this ratio without a cap. Commutes and everyday outings made at a
+  positive factor f take the smaller of that ratio and 1/f below v = 1, and 1/f from
+  v = 1 up. The page sends the final multipliers, including each hand-listed pack pair's
+  own multiplier. A change recomposes every market without the corridor file and restarts
+  trip calculations in every network.
 - **Pairs**: places whose centres are under **250 km** apart pair 6 km zone to 6 km zone at their
   own distance; farther places pair at the distance between the places' centres, so their 6 km
-  pairs add up to the places' trips exactly, each end's share by its zones' departures over the
-  normalisers and its attraction (T-377). Opposite totals are averaged.
+  pairs add up to the places' trips exactly. Each zone contributes its leaving weight (population
+  for far trips) and its attraction (T-377). Opposite totals are averaged.
   Pairs under 0.01 trips a day each way are never solved (no rail) and are left out of near places'
   totals; far places' trips keep them, and so do the trip explorer, which adds a zone's such pairs
   with a far place as one lump priced centre to centre [T-4720], and a selection's far-end place
@@ -126,8 +113,9 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
 - **Market rows**: each place's row (`app/src/game/market-rows.json` by zone id, T-776: its zones' sums, centre, country, income,
   landmass, parking, its airports' drive times and direct flights, and its trips with every place
   under 250 km, every zone pair added up) gives any pair of places its trips and modes with no pack
-  open; `bin/market_pack.rs` writes them from the places' packs (a row reads its own and those under
-  250 km, so only the rows near a changed pack are written again, T-929).
+  open. `bin/market_pack.rs` reads the place's pack and its neighbours under 250 km (T-929).
+  After merging those rows, `market_zones.py` computes fh and, where applicable, th to seven significant digits for every
+  place, including places whose packs stayed the same.
 - **Commutes between zones**: the cross-pack part of the joint commute gravity
   ([demand-kernel.md](demand-kernel.md) 4.4, [zones.md](zones.md) 4), solved over each group of packs whose
   outlines come within 50 km of each other (T-539), spread from 2 km gravity zones to the
@@ -363,7 +351,7 @@ within the ride's reach. Player-built feeder lines take part in regional routing
 
 ## 5.4 Size
 
-A place's market pack holds its sites, its 6 km zones' normalisers and its commutes to other
+A place's market pack holds its sites, its 6 km zones' ground sums and its commutes to other
 places (sizes: notes/regional-history.md). The solving workers open it with the zone (viewed,
 beside the view, reached, or a station within 30 km of its box) and close it as they close the
 zone; a worker composes the market from the packs it holds. It runs in the same worker pool as the

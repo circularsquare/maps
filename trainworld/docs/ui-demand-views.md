@@ -49,8 +49,8 @@ are any: the hover bars, the top bar's and the Cities tab's transit share bars (
 length graph, a selection's rows and the trip explorer. No legend entry.
 
 **Purpose colours** [T-142, T-143, T-192]: work blue, school and university blue-green,
-social/leisure purple, shopping/errands red, airport olive, medical pink, attractions orange, Long trips dark green [T-7841] (CIEDE2000 22 apart at the
-closest pair), the same in the pie, bars, filter swatch and purpose split.
+social/leisure purple, shopping/errands red, airport olive, medical pink, attractions orange, Holidays yellow, Long trips dark green [T-7841] (CIEDE2000 16 apart at the
+closest pair, airport and Holidays), the same in the pie, bars, filter swatch and purpose split.
 
 ## The demand selector and purpose filter
 
@@ -83,14 +83,15 @@ closest pair), the same in the pie, bars, filter swatch and purpose split.
   (the bubbles are gray until then). Before that, and over dead space, Homes, Destinations and Total fade (their text
   only), keeping the stored choice; over dead space the hover says "Nothing modelled here" [T-318].
 - **Purpose filter** [T-158, T-192, T-305; `game/purposes.ts`]: a dropdown at the end of the bar (not shown on a phone, which has the settings tab's Purpose choice only [T-2548]):
-  All purposes (default), Work, School, Errands, Leisure, Medical, Airports, Attractions, Long trips
-  [T-7841]. School and university are one shown purpose everywhere, "School", though the model keeps
+  All purposes (default), Work, School, Errands, Leisure, Medical, Airports, Attractions, Holidays, Long trips
+  [T-7841, T-7842]. School and university are one shown purpose everywhere, "School", though the model keeps
   them apart (`membersOf`). With one chosen, a swatch in its colour sits before the name, the
   control takes the accent border, and every demand drawing counts that purpose only: line widths,
   the bubbles and their hovers ("12,400 school trips per day at
   homes here"), a selection's own and far-end bubbles, the track tag. Scales stay as they are, so
-  purposes stay comparable. Work includes commutes between zones. Long trips counts the regional
-  market's long trips there and back, including in the trip explorer. The everyday purposes
+  purposes stay comparable. Work includes commutes between zones. Holidays and Long trips together count the
+  regional market's long trips there and back, including in the trip explorer: Holidays the holidays among them,
+  Long trips the rest ([demand-market.md](demand-market.md) "The holiday share"). The everyday purposes
   include outings across a zone line [T-1229]. Station circles, train fill and crowding always
   count everyone.
   A selection's counts and far-end places follow the filter; its pie and timing charts keep every
@@ -392,10 +393,10 @@ riders counters keep their own smoothing (Live feel).
   split (Train, Walking, Driving, and Not traveling where it has any, its hover "No road joins their two ends", T-2215; the
   far-end bubbles show Not traveling the same way, T-2256); no list of far-end places and no inter-city trips by place (the far end is on the map only) [T-1668]; for a single area the closest stations from its trip-weighted centre
   [T-312, [ui-inspectors.md](ui-inspectors.md)]; purpose counts and shares for Work, School,
-  Errands, Leisure, Airports, Medical, Attractions and Long trips [T-142, T-192, T-263, T-1253,
+  Errands, Leisure, Airports, Medical, Attractions, Holidays and Long trips [T-142, T-192, T-263, T-1253,
   T-3510] that add up to the selection's trip legs under All purposes: each purpose with its
   trips with other places (Work the commutes across a zone line, the everyday purposes their
-  outings across one), Long trips the same legs as the filtered bubbles (`map/purposeRows.ts`).
+  outings across one), Holidays and Long trips the same legs as the filtered bubbles (`map/purposeRows.ts`).
   Not traveling counts with driving. The purpose pie and legend follow All modes / Train only (hover: "Work: 12,400 trip legs per day,
   48%"; a zero-trip scope shows an empty neutral disc); hovers state the scope (matched public
   schools and degree-granting colleges, commercial airports with connecting passengers and staff
@@ -404,7 +405,7 @@ riders counters keep their own smoothing (Live feel).
   hours ("06:00-10:00", ..., "00:00-06:00", T-2271), departures toward the destination drawn up from a baseline and departures home down, as
   departures an hour on one scale; each bar's hover gives count, hourly rate and share of that
   direction's day. Weekdays only. A purpose's trips with other places take the periods of its local
-  trips (the model times both by the same tables); Inter-city trips depart at the longer trips'
+  trips (the model times both by the same tables); Holidays and Long trips depart at the longer trips'
   shares (`longerShare`), all toward the destination.
 
 ## A selected station
@@ -419,7 +420,8 @@ inspector lists no commuters or inter-city riders [T-1812].
 
 - Neither a station's inspector [T-1812] nor a local bubble's [T-1668] has an "Inter-city trips"
   section.
-- On the map a bubble selection's far end shows only long trips under Long trips. Under a local purpose
+- On the map a bubble selection's far end shows only the holidays under Holidays and only the other long trips
+  under Long trips. Under a local purpose
   filter it shows only that purpose's outings across a zone line [T-1229] (none under Work,
   Airport and Attractions): the far end of its own end (Homes: where the trips go; Destinations:
   where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). Every kind

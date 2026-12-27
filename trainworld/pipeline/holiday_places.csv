@@ -1,88 +1,89 @@
 name,lon,lat,id,people,km,faraway,nearby,full_share,visits,source
-Bariloche,-71.31,-41.13,cof,895074,,,,0.0471,,abroad: T-6730 r16
-Salzburg state,13.04,47.8,saz,555037,,,,0.13,,abroad: T-6730 r16
-Cairns,145.775,-16.92,cis,238770,,4100000,,0.0248,,half of arriving domestic flyers; abroad: T-6730 r16
+Bariloche,-71.31,-41.13,cof,895074,,,,0.0459,,abroad: T-6730 r17
+Salzburg state,13.04,47.8,saz,555037,,,,0.1505,,abroad: T-6730 r17
+Cairns,145.775,-16.92,cis,238770,,4300000,,0.0276,,half of arriving domestic flyers; abroad: T-6730 r17
 Gold Coast,153.43,-28.0,gol,935303,,2300000,,,,half of arriving domestic flyers
 Foz do Iguacu,-54.585,-25.54,cav,1458754,,2100000,,,,half of arriving domestic flyers
-Florianopolis,-48.55,-27.596,flr,1287487,,2400000,,,,half of arriving domestic flyers
-Maceio,-35.735,-9.665,mao,1292660,,2900000,,,,half of arriving domestic flyers
-Natal,-35.21,-5.8,naa,1416148,,2400000,,,,half of arriving domestic flyers
-Porto Seguro,-39.064,-16.45,ted,857586,,2300000,,,,half of arriving domestic flyers
-Xishuangbanna,100.8,22.01,jgh,1280384,,9900000,,,,half of arriving domestic flyers
+Florianopolis,-48.55,-27.596,flr,1287487,,2600000,,,,half of arriving domestic flyers
+Maceio,-35.735,-9.665,mao,1292660,,3000000,,,,half of arriving domestic flyers
+Natal,-35.21,-5.8,naa,1416148,,2600000,,,,half of arriving domestic flyers
+Porto Seguro,-39.064,-16.45,ted,857586,,2500000,,,,half of arriving domestic flyers
+Xishuangbanna,100.8,22.01,jgh,1280384,,10300000,,,,half of arriving domestic flyers
 Lijiang,100.235,26.87,lpx,1230229,,11600000,,,,half of arriving domestic flyers
-Sanya,109.51,18.25,wag,2817782,,24300000,,,,half of arriving domestic flyers
-Cartagena,-75.548,10.423,crs,1674258,,9000000,,,,half of arriving domestic flyers
-Punta Cana,-68.4,18.58,svl,1106507,,,,0.7301,,abroad: T-6730 r16
-Hurghada,33.82,27.22,hud,391181,,,,0.3282,,abroad: T-6730 r16
-Sharm El Sheikh,34.32,27.91,shl,204011,,,,0.2286,,abroad: T-6730 r16
-Alicante and Benidorm,-0.13,38.54,alc,1896534,,,,0.0192,,abroad: T-6730 r16
-Cadiz,-6.29,36.53,cad,1250657,,,,0.0117,,abroad: T-6730 r16
-Ibiza and Formentera,1.43,38.91,eiv,142811,,,,0.0301,,abroad: T-6730 r16
-Gran Canaria and Fuerteventura,-15.58,27.76,gra,965857,,13900000,,0.1649,,half of arriving domestic flyers; abroad: T-6730 r16
-Lanzarote,-13.55,28.96,laz,132195,,4600000,,0.074,,half of arriving domestic flyers; abroad: T-6730 r16
-Malaga (Costa del Sol),-4.42,36.72,mal,1614141,,,,0.0427,,abroad: T-6730 r16
-Mallorca and Menorca,2.65,39.57,mll,1033682,,,,0.1255,,abroad: T-6730 r16
-Tenerife,-16.73,28.06,tee,1016766,,15700000,,0.1635,,half of arriving domestic flyers; abroad: T-6730 r16
-Corsica (northern part),9.45,42.7,htc,326487,,3400000,,,,half of arriving domestic flyers
-Nice and the Cote d'Azur,7.26,43.7,nic,1167275,,,,0.1608,,abroad: T-6730 r16
-Crete,25.14,35.34,irl,632533,,,,0.198,,abroad: T-6730 r16
-Corfu and Zakynthos,19.92,39.62,ker,172494,,,,0.072,,abroad: T-6730 r16
-"Rhodes, Kos, Santorini, Mykonos",28.22,36.44,klm,309556,,,,0.1916,,abroad: T-6730 r16
-Istria and Kvarner,13.85,44.87,pri,473151,,,,0.3624,,abroad: T-6730 r16
-Dalmatia,16.44,43.51,spi,872733,,,900000,0.4376,,counted visitors; abroad: T-6730 r16
-Bali,115.17,-8.72,den,2483869,,,,0.5525,,abroad: T-6730 r16
-Lombok,116.11,-8.58,mat,1155893,,,,0.0189,,abroad: T-6730 r16
-Andaman Islands,92.74,11.66,pru,281056,,7600000,,,,half of arriving domestic flyers
-Goa,73.76,15.54,slx,1554003,,53000000,,0.014,,"visitors, rough; abroad: T-6730 r16"
-Ladakh,77.58,34.16,tky,64424,,4200000,,,,half of arriving domestic flyers
+Sanya,109.51,18.25,wag,2817782,,24800000,,,,half of arriving domestic flyers
+Cartagena,-75.548,10.423,crs,1674258,,8300000,,,,half of arriving domestic flyers
+Punta Cana,-68.4,18.58,svl,1106507,,,,0.7639,,abroad: T-6730 r17
+Hurghada,33.82,27.22,hud,391181,,,,0.3374,,abroad: T-6730 r17
+Sharm El Sheikh,34.32,27.91,shl,204011,,,,0.2353,,abroad: T-6730 r17
+Alicante and Benidorm,-0.13,38.54,alc,1896534,,,,0.0196,,abroad: T-6730 r17
+Cadiz,-6.29,36.53,cad,1250657,,,,0.0121,,abroad: T-6730 r17
+Ibiza and Formentera,1.43,38.91,eiv,142811,,,,0.0309,,abroad: T-6730 r17
+Gran Canaria and Fuerteventura,-15.58,27.76,gra,965857,,14900000,,0.1697,,half of arriving domestic flyers; abroad: T-6730 r17
+Lanzarote,-13.55,28.96,laz,132195,,5300000,,0.076,,half of arriving domestic flyers; abroad: T-6730 r17
+Malaga (Costa del Sol),-4.42,36.72,mal,1614141,,,,0.0439,,abroad: T-6730 r17
+Mallorca and Menorca,2.65,39.57,mll,1033682,,,,0.1283,,abroad: T-6730 r17
+Tenerife,-16.73,28.06,tee,1016766,,16200000,,0.1681,,half of arriving domestic flyers; abroad: T-6730 r17
+Corsica (northern part),9.45,42.7,htc,326487,,3600000,,,,half of arriving domestic flyers
+Nice and the Cote d'Azur,7.26,43.7,nic,1167275,,,,0.1618,,abroad: T-6730 r17
+Crete,25.14,35.34,irl,632533,,,,0.1961,,abroad: T-6730 r17
+Corfu and Zakynthos,19.92,39.62,ker,172494,,,,0.075,,abroad: T-6730 r17
+"Rhodes, Kos, Santorini, Mykonos",28.22,36.44,klm,309556,,,,0.1935,,abroad: T-6730 r17
+Istria and Kvarner,13.85,44.87,pri,473151,,,,0.3966,,abroad: T-6730 r17
+Dalmatia,16.44,43.51,spi,872733,,,900000,0.4034,,counted visitors; abroad: T-6730 r17
+Bali,115.17,-8.72,den,2483869,,,,0.5704,,abroad: T-6730 r17
+Lombok,116.11,-8.58,mat,1155893,,,,0.0195,,abroad: T-6730 r17
+Andaman Islands,92.74,11.66,pru,281056,,9200000,,,,half of arriving domestic flyers
+Goa,73.76,15.54,slx,1554003,,57400000,,0.0137,,"visitors, rough; abroad: T-6730 r17"
+Ladakh,77.58,34.16,tky,64424,,4500000,,,,half of arriving domestic flyers
 Kish,53.98,26.54,bnb,710620,,800000,,,,half of arriving domestic flyers
-South Tyrol,11.35,46.5,boz,510230,,,,0.0855,,abroad: T-6730 r16
-Cagliari,9.12,39.22,cgr,753904,,2300000,,0.0139,,half of arriving domestic flyers; abroad: T-6730 r16
-Northern Sardinia,9.5,40.92,ssi,800271,,1400000,,0.028,,half of arriving domestic flyers; abroad: T-6730 r16
-Venice,12.336,45.436,ven,853373,,,,0.0752,,abroad: T-6730 r16
-Okinawa,127.68,26.21,oka,1467250,,32900000,,0.0362,,counted trips; abroad: T-6730 r16
-Sapporo,141.35,43.06,spk,3323237,,7800000,,0.0776,,counted trips; abroad: T-6730 r16
-Siem Reap,103.86,13.36,sip,990561,,,,0.1315,,abroad: T-6730 r16
-Jeju,126.53,33.5,jej,669262,,,6300000,0.091,,counted visitors; abroad: T-6730 r16
-Agadir,-9.6,30.42,agd,1330282,,,,0.2097,,abroad: T-6730 r16
-Marrakesh,-7.99,31.63,mae,1508067,,,,0.3687,,abroad: T-6730 r16
-Cancun,-86.83,21.16,bej,1459713,,24600000,,0.1654,,half of arriving domestic flyers; abroad: T-6730 r16
-Los Cabos,-109.91,22.89,loc,797132,,4800000,,0.0608,,half of arriving domestic flyers; abroad: T-6730 r16
-Puerto Vallarta,-105.23,20.62,puv,799940,,3100000,,0.0584,,half of arriving domestic flyers; abroad: T-6730 r16
-Langkawi,99.731,6.297,lna,102269,,,,0.0549,,abroad: T-6730 r16
-Queenstown,168.66,-45.03,dun,342897,,1200000,,0.1434,,half of arriving domestic flyers; abroad: T-6730 r16
-Cebu,123.89,10.31,ceb,3391235,,,,0.1698,,abroad: T-6730 r16
-Boracay,121.927,11.965,klb,984370,,19400000,,0.0176,,half of arriving domestic flyers; abroad: T-6730 r16
-Palawan,118.74,9.74,pty,1239942,,2800000,,0.0296,,half of arriving domestic flyers; abroad: T-6730 r16
-Bohol,123.86,9.65,tgr,645695,,,,0.0231,,abroad: T-6730 r16
-Algarve,-7.93,37.02,ala,462475,,,,0.1972,,abroad: T-6730 r16
-Madeira,-16.91,32.65,reu,259995,,,,0.1455,,abroad: T-6730 r16
-Mineral Waters (Pyatigorsk),43.06,44.04,pyt,1254188,,3200000,,,,half of arriving domestic flyers
-Sochi,39.73,43.59,res,801975,,10000000,,,,"visitors, rough"
-Mecca (pilgrims),39.826,21.422,mec,2367797,,31700000,,0.5089,,half of umrah performers; abroad: T-6730 r16
-Pattaya,100.88,12.93,bng,861966,,45400000,,0.0971,,half of guests staying; abroad: T-6730 r16
-Phuket,98.3,7.89,mgh,633577,,,,0.1244,,abroad: T-6730 r16
-Samui,100.05,9.53,mnu,998302,,1900000,,0.0419,,half of arriving domestic flyers; abroad: T-6730 r16
-Chiang Mai,98.99,18.79,mug,1646352,,,,0.0238,,abroad: T-6730 r16
-Antalya,30.71,36.89,anl,1768535,,4400000,,0.3896,,half of arriving domestic flyers; abroad: T-6730 r16
-Bodrum,27.43,37.04,bdm,998978,,5300000,,0.0815,,half of arriving domestic flyers; abroad: T-6730 r16
-Atlantic County,-74.43,39.36,ata,511869,,4700000,,,,counted trips
-Escambia County,-87.22,30.42,esa,1075425,,4700000,,,,counted trips
-Honolulu,-157.83,21.28,hoo,1009265,,5400000,,0.0309,,counted trips; abroad: T-6730 r16
-Hawaii County,-155.09,19.72,hwa,363507,,12400000,,,,counted trips
-Las Vegas,-115.17,36.11,lav,2250236,,15300000,,0.0605,,counted trips; abroad: T-6730 r16
-Lee County,-81.87,26.64,let,1259482,,12200000,,,,counted trips
-Miami,-80.13,25.79,mim,6093238,,22300000,,0.063,,counted trips; abroad: T-6730 r16
-Missoula County,-113.99,46.87,msu,632216,,6000000,,,,counted trips
-New Orleans,-90.07,29.95,neo,979145,,4000000,,,,counted trips
-Orlando,-81.47,28.43,orl,2653997,,23300000,,0.0858,,counted trips; abroad: T-6730 r16
-Sarasota County,-82.54,27.34,sst,1037361,,1900000,,,,counted trips
-Tampa,-82.46,27.95,tap,2954090,,9000000,,,,counted trips
-Da Nang,108.22,16.06,ann,1485223,,,,0.2063,,abroad: T-6730 r16
-Da Lat,108.44,11.94,dax,862865,,40200000,,,,half of overnight guests
-Nha Trang,109.19,12.24,nha,1233864,,5900000,,0.139,,half of arriving domestic flyers; abroad: T-6730 r16
-Phu Quoc,103.96,10.22,rah,1710420,,14600000,,0.0288,,half of arriving domestic flyers; abroad: T-6730 r16
-Cape Town,18.42,-33.92,cap,4704595,,,,0.4214,,abroad: T-6730 r16
+South Tyrol,11.35,46.5,boz,510230,,,,0.0807,,abroad: T-6730 r17
+Cagliari,9.12,39.22,cgr,753904,,1900000,,0.0137,,half of arriving domestic flyers; abroad: T-6730 r17
+Northern Sardinia,9.5,40.92,ssi,800271,,1200000,,0.0275,,half of arriving domestic flyers; abroad: T-6730 r17
+Venice,12.336,45.436,ven,853373,,,,0.0726,,abroad: T-6730 r17
+Okinawa,127.68,26.21,oka,1467250,,38500000,,0.0351,,counted trips; abroad: T-6730 r17
+Sapporo,141.35,43.06,spk,3323237,,8900000,,0.0753,,counted trips; abroad: T-6730 r17
+Siem Reap,103.86,13.36,sip,990561,,,,0.1791,,abroad: T-6730 r17
+Jeju,126.53,33.5,jej,669262,,,6300000,0.0796,,counted visitors; abroad: T-6730 r17
+Agadir,-9.6,30.42,agd,1330282,,,,0.2153,,abroad: T-6730 r17
+Marrakesh,-7.99,31.63,mae,1508067,,,,0.3777,,abroad: T-6730 r17
+Cancun,-86.83,21.16,bej,1459713,,24300000,,0.1716,,half of arriving domestic flyers; abroad: T-6730 r17
+Los Cabos,-109.91,22.89,loc,797132,,4700000,,0.0631,,half of arriving domestic flyers; abroad: T-6730 r17
+Puerto Vallarta,-105.23,20.62,puv,799940,,2900000,,0.0607,,half of arriving domestic flyers; abroad: T-6730 r17
+Langkawi,99.731,6.297,lna,102269,,,,0.0588,,abroad: T-6730 r17
+Queenstown,168.66,-45.03,dun,342897,,1200000,,0.1527,,half of arriving domestic flyers; abroad: T-6730 r17
+Cebu,123.89,10.31,ceb,3391235,,,,0.1802,,abroad: T-6730 r17
+Boracay,121.927,11.965,klb,984370,,19500000,,0.0187,,half of arriving domestic flyers; abroad: T-6730 r17
+Palawan,118.74,9.74,pty,1239942,,2700000,,0.0313,,half of arriving domestic flyers; abroad: T-6730 r17
+Bohol,123.86,9.65,tgr,645695,,,,0.0245,,abroad: T-6730 r17
+Algarve,-7.93,37.02,ala,462475,,,,0.2106,,abroad: T-6730 r17
+Madeira,-16.91,32.65,reu,259995,,,,0.1528,,abroad: T-6730 r17
+Mineral Waters (Pyatigorsk),43.06,44.04,pyt,1254188,,3100000,,,,half of arriving domestic flyers
+Sochi,39.73,43.59,res,801975,,9400000,,,,"visitors, rough"
+Mecca (pilgrims),39.826,21.422,mec,2367797,,37300000,,0.5324,,half of umrah performers; abroad: T-6730 r17
+Pattaya,100.88,12.93,bng,861966,,56900000,,0.0972,,half of guests staying; abroad: T-6730 r17
+Phuket,98.3,7.89,mgh,633577,,,,0.1239,,abroad: T-6730 r17
+Samui,100.05,9.53,mnu,998302,,2100000,,0.0421,,half of arriving domestic flyers; abroad: T-6730 r17
+Chiang Mai,98.99,18.79,mug,1646352,,,,0.0237,,abroad: T-6730 r17
+Antalya,30.71,36.89,anl,1768535,,4900000,,0.3802,,half of arriving domestic flyers; abroad: T-6730 r17
+Bodrum,27.43,37.04,bdm,998978,,5900000,,0.0795,,half of arriving domestic flyers; abroad: T-6730 r17
+Atlantic County,-74.43,39.36,ata,511869,,4200000,,,,counted trips
+Escambia County,-87.22,30.42,esa,1075425,,3500000,,,,counted trips
+Honolulu,-157.83,21.28,hoo,1009265,,15000000,,0.0322,,half of visitors from the mainland; abroad: T-6730 r17
+Hawaii County,-155.09,19.72,hwa,363507,,16300000,,,,half of visitors from the mainland
+Kauai,-159.37,21.98,kuc,72838,,5600000,,,,half of visitors from the mainland
+Las Vegas,-115.17,36.11,lav,2250236,,15100000,,0.0622,,counted trips; abroad: T-6730 r17
+Lee County,-81.87,26.64,let,1259482,,9900000,,,,counted trips
+Miami,-80.13,25.79,mim,6093238,,16000000,,0.0661,,counted trips; abroad: T-6730 r17
+Missoula County,-113.99,46.87,msu,632216,,5100000,,,,counted trips
+New Orleans,-90.07,29.95,neo,979145,,3200000,,,,counted trips
+Orlando,-81.47,28.43,orl,2653997,,21400000,,0.0892,,counted trips; abroad: T-6730 r17
+Sarasota County,-82.54,27.34,sst,1037361,,1200000,,,,counted trips
+Tampa,-82.46,27.95,tap,2954090,,6700000,,,,counted trips
+Da Nang,108.22,16.06,ann,1485223,,,,0.2153,,abroad: T-6730 r17
+Da Lat,108.44,11.94,dax,862865,,44200000,,,,half of overnight guests
+Nha Trang,109.19,12.24,nha,1233864,,6400000,,0.1461,,half of arriving domestic flyers; abroad: T-6730 r17
+Phu Quoc,103.96,10.22,rah,1710420,,17500000,,0.0302,,half of arriving domestic flyers; abroad: T-6730 r17
+Cape Town,18.42,-33.92,cap,4704595,,,,0.4638,,abroad: T-6730 r17
 Otaru,141.001449,43.198869,spk,3323237,5,,271115.890411,,7612100,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
 Furano,142.36171,43.342995,kmk,587117,5,,67293.69863,,1889400,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
 Noboribetsu,141.145,42.496,spk,3323237,5,,116398.082192,,3268100,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計; Noboribetsu Onsen"

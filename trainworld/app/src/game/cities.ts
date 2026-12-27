@@ -46,9 +46,6 @@ export const HOME_CITY: CityId = CITIES[0].id;
 export const NEW_GAME_FRAME: FrameSpec = REGISTRY.frame;
 /** The frame the market reports positions in. */
 export const MARKET_FRAME = makeFrame({ ...REGISTRY.market.frame, kind: "equirect" });
-/** T-4634: the country pairs closed to every crossing ("AM|AZ", in order): `market.national`'s zeros, which close a
- * border to the market's long trips as well as to commutes and everyday outings. */
-export const CLOSED_BORDERS: readonly string[] = Object.entries(REGISTRY.market.national?.pairs ?? {}).filter(([, f]) => f === 0).map(([k]) => k).sort();
 /** T-377: the world market's frame, rule, places and every registered zone's row in registry order,
  * as `MarketPacks` reads it; `rowsText` is market-rows.json ({zone id: row}, T-776). */
 export function marketWorld(rowsText: string): string {
@@ -61,7 +58,7 @@ export function marketWorld(rowsText: string): string {
   const att = attractionsLoaded();
   const attractions: [number, number, number][] = new Array(att.n);
   for (let i = 0; i < att.n; i++) attractions[i] = [att.lng[i], att.lat[i], att.visitors[i]];
-  return JSON.stringify({ frame: REGISTRY.market.frame, rule: REGISTRY.market.rule, places: REGISTRY.market.places.length, rows: CITIES.flatMap((c) => { const r = rows[c.id]; return r ? [withFw(r)] : []; }), closed: CLOSED_BORDERS, attractions });
+  return JSON.stringify({ frame: REGISTRY.market.frame, rule: REGISTRY.market.rule, places: REGISTRY.market.places.length, rows: CITIES.flatMap((c) => { const r = rows[c.id]; return r ? [withFw(r)] : []; }), attractions });
 }
 
 export const activeCity = signal<CityId>(HOME_CITY);

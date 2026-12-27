@@ -1110,7 +1110,7 @@ notes/T-420.md has the tables.
   towards the more touristy zone (up to 1.5 times on top of the places' lean, 90/10 at most),
   coming back the other way; a weekday's and the going-out and coming-back days' trips have no
   weekend tilt. From attractions.json (Wikidata, every country) and, in Japan, the resort towns'
-  table (T-6048, docs/regional.md "Resort towns"). Why it may not
+  annual counts (docs/regional.md "Holiday places"). Why it may not
   carry over: attractions.json shares a budget by
   Wikipedia page views, so a place few read about reads as untouristy (mainland China, where
   Wikipedia is blocked, reads low); beaches, ski resorts and most lakes are not attractions there
@@ -1277,34 +1277,20 @@ notes/T-420.md has the tables.
 
 ## Intercity
 
-- **The world market's long trips** (T-377, rule T-376, T-6732, docs/regional.md 5.1). Every zone joins one
-  market whose normalisers run over the world field: the NHTS ground curve (0.107 departures,
-  onset 25-50 km, max(d, 25)^-2.37, handing over smoothly via a log-distance smoothstep over 300-700 km)
-  and a long-haul tail (0.00473, rising over 300-700 km, d^-0.70, toward dense places), both scaled by
-  GDP per head^0.7, a poorer destination damped by its income over the origin's, per-country domestic
-  levels `[kR, kT]` multiplying domestic ground and far trips after the normalisers (US `[0.910, 2.001]`,
-  Japan `[0.802, 1.2]`, Europe's 32 open-area countries `[1.149, 3.899]`,
-  seven big countries `[0.856, 1.3]` (docs/regional.md names them; interim, T-7600), `[0.856, 1.917]` everywhere else; `pipeline/longhaul.json`), a border factor
-  `max(floor, 0.26 x origin income^1.5)` where `floor` comes from `pipeline/longhaul.json`
-  (`border_floors` per country pair if set, else `open_area_border` = 0.5 between two countries of
-  `open_area`: the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809), and 0 across
-  a border closed to crossings (those whose commute factor in `pipeline/borders.json` is 0, including
-  Finland-Russia; T-4634).
-  The big-city scalerank pull (T-3240) and Poland's near pull (T-3254) were dropped in T-6732; the
-  beach and resort factor stays on the far part only, unfaded (`pipeline/market_pull.json`, 319 places
-  from `pipeline/market_resorts.json`, excess `1.5 x min(1, resort share / 0.1)`, `exp(0.6 x px)`
-  domestic and `exp(0.25 x px)` abroad, off for residents of US, JP, GB, KR, RU, TR). Fitted on NHTS
-  2017, NextGen, Japan's Inter-Regional Travel Survey, France's EMP, European all-mode pairs,
-  and FR24 airport pairs (notes/T-376.md, notes/T-6732-plan.md); the area's 0.5 checked on
-  London - Paris, Paris - Brussels and Amsterdam - Brussels (notes/T-809.md). Why it may not carry over:
-  one factor for the whole area, island or land pair alike, so the land pairs come out low; every other
-  border, open or not (Mercosur, ASEAN, the US-Canada line), keeps the one general rule; Japan's
-  residents go abroad 6x too often (T-6730); the ground curve comes from one dense, car-owning region;
-  attraction is people, so a giant metro takes most of a smaller neighbour's 80-300 km trips (New York -
-  Philadelphia about 2.5-6x plausible, notes/T-379.md, T-438). Check: each country's national travel
-  survey by distance band (MiD Germany, ENTD/EMP France, NTS England, Japan's Inter-Regional Travel
-  Survey) and its cross-border counts; another open area, or a factor per country pair, where they
-  disagree (with country tailoring).
+- **The world market's long trips** (T-377, T-7600, docs/regional.md 5.1). All zones use the world field.
+  Income scales trips by GDP per head relative to the US, capped at 1 and raised to 0.7. The ground
+  curve (0.107 departures, onset 25-50 km, max(d, 25)^-2.37) hands over smoothly in log distance
+  over 300-700 km. Domestic ground trips take a factor of 0.9993 after counting foreign neighbours
+  at their border weights. Domestic far trips start at 5.51 per 1,000 residents a weekday times
+  income and the share of the country living far away, with that same handover. Places at least
+  250 km apart share them by attraction, density to the power 0.75, holiday draw, handover and d^-1.4.
+  Both levels fit country totals at 100-300 and over 300 km (notes/T-7600-plan.md).
+  Trips abroad follow the same curves over the world, with nearby trips at 30%.
+  Each directed country pair has a number fitted to travel counts with a lift toward
+  the trips without a border ([regional.md](regional.md) 5.1, [data-register.md](data-register.md)
+  ?Trips abroad by border?). Closed borders get only that lift for long trips.
+  Check country totals against national travel surveys and cross-border counts.
+  A single number for a country pair can leave trips between large neighbouring cities low.
 - **Trips within one zone** (T-3509, Anita 2026-11-18: "yes, all trips within should count"). The
   market's trips between two 6 km zones of one zone, its longer trips (25 km and more apart) and the
   long commutes that stay in their own zone (T-1000), count in that zone's Trips within, so in its
@@ -1312,15 +1298,14 @@ notes/T-420.md has the tables.
   other places (ui-demand-views.md "Local trip bubbles"). New York about 2.4M legs on the average
   day (3.5% of its local), driving unless by rail. Before a game's first line there is no market, and
   the figure is the local trips alone.
-- **Resort towns** (T-3280, docs/regional.md 5.1 "Resort towns"; Anita 2026-11-12, a local factor for Japan).
-  79 Japanese resort municipalities' published visitors a year, each visit a day counting as 13 people, join the
-  ground attraction of their sites; fitted on all modes (docs/regional.md). Why it may not carry over:
-  the counts are prefectures' own (mostly summed visits, a site visited twice counted twice; Yamanashi and
-  Nagasaki unique persons; Nagano a sum of its spots), so towns are not counted alike; only listed towns get
-  it, so an unlisted resort (Kaga, Wajima, Misasa, Onna) keeps the people rule; nothing outside Japan has a
-  table. Check: a resort station's riders against the game's on a drawn line (Hakone-Yumoto, Atami), and
-  another country's tourism counts by municipality before a table of its own.
-- **Attraction inside a pack** (T-377). `population + 2 x jobs` rescaled to the pack's people, so
+- **Holiday places** (docs/regional.md 5.1 "Holiday places"). Domestic trips go more often to
+  places with extra hotel rooms for their population. The game also uses visitor, trip and
+  flight counts from `pipeline/holiday_places.csv`. These extras change destinations within
+  the same trip total. Coverage depends on OpenStreetMap hotels. Japan's 79 listed resort
+  towns draw nearby trips from reported visits, which prefectures count differently. Some
+  count a person twice for two visits. Check a resort station's riders against the game's
+  on a drawn line (Hakone-Yumoto, Atami).
+- **Attraction inside a pack** (T-377). Before holiday extras, `population + 2 x jobs` is rescaled to the pack's people, so
   a pack counts as many people as the world field around it, its jobs only moving where in it trips
   end. Where Kontur and a pack's census differ (the Northeast's near pairs rose 2-7% on the switch
   from the zones' own normaliser) the pack's near pairs move by the gap.

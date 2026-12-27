@@ -7,11 +7,15 @@ How the regional layer's market is held and measured; its rules are in regional.
 ## The world market
 
 **The world market** (T-377, [regional.md](regional.md) 5.1, docs/zones.md 4-5). Longer trips
-follow T-376's rule: ground and tail departures, each over its own normaliser against the world
-field (T-1603 / T-6732: the ground curve hands over smoothly to the tail via a log-distance
-smoothstep over 300-700 km, so past 700 km only the tail carries trips; its normaliser stays the
-plain curve, and `Rule::ground` and marketRule.ts's `ground` do the same), both stored per 6 km zone
-in the place's pack. The car's perceived minutes add its country's fuel and tolls a road km (`carUsdPerKm`) and the destination zone's parking
+use the world field. The ground curve hands over to faraway trips via a log-distance smoothstep
+over 300-700 km. Each 6 km zone stores the ground sum before that fade. At home the ground factor is 0.9993 and the far rate `fh` in the place's row already
+includes the regional income adjustment for the people leaving that place.
+Both implementations use d^-1.4 in the tail at the places' centre distance, with no far part
+under 250 km. Each zone sends far trips by population (T-7600). At home the faraway part is population times the origin's
+`fh`, the distance curve and the destination's `ta x th`. Only in China does `th` adjust the
+resident part of the draw by regional income. The row pass rescales `fh` to keep each origin's
+total fixed. Far trips abroad use `fx`, `ta x tx` and the directed border number.
+The car's perceived minutes add its country's fuel and tolls a road km (`carUsdPerKm`) and the destination zone's parking
 (`site_park`: the local parking rule's mean over drivers at each site's 2 km zone, job-weighted), both halved for two occupants
 (`routed_car`, a `Cost` of minutes and dollars). T-378: the plane (`air_cost`, [regional.md](regional.md) 5.1) is priced per pair of
 places (`PairRule`: car or not, the flight's minutes and fare, the crossings, the routed drive, and
@@ -97,8 +101,7 @@ where a zone's touristiness `t` is 0 below 3 attraction visits a year per reside
 by the logarithm between (`touristy`, `TOUR_FROM`, `TOUR_TO`). Its visits are those of the
 attractions (attractions.json, which the app hands `MarketPacks` with the world) whose nearest site
 within two 600 m squares is in it, of any open place (`Market::set_tourism`), plus, in Japan, its
-resort towns' visits a year (T-6048: the zone file's `zone_tw` x 365 / `tw_beta`, docs/regional.md
-"Resort towns"); a place with no pack open counts as not touristy. So going out, trips into Kyoto's or Nara's zones from an ordinary one
+resort towns' annual visits from the zone file's `hol` (docs/regional.md "Holiday places"); a place with no pack open counts as not touristy. So going out, trips into Kyoto's or Nara's zones from an ordinary one
 are up to 1.5 times what they would be (on top of the places' lean), and their residents' trips
 out as much fewer; coming back the opposite. A pair's trips in all are kept.
 **On a weekend, a public holiday and a day away** (T-5958) a zone pair's longer trips are also
@@ -108,11 +111,11 @@ weekday and the rush days). Ends add up rather than taking the larger, so a zone
 place stay one sum per place plus one weighted by the far places' touristiness. The whole weight
 of a pair on a day, lean and tilt, is `Market::day_weight` (exactly 1 on a weekday).
 Each pass fills the longer trips' station to station trips times their pair's lean, and times its
-touristiness `t_a + t_b`, beside their own (two columns per station in the pass's window, T-1545;
+touristiness `t_a + t_b`, and times its holiday share ("The holiday share"), beside their own (three columns per station in the pass's window, T-1545;
 left out on networks of more than 8,192 stations, `LEAN_OD_BYTES`, T-1503) and walks each on the
 same strategies as their own assignment (`r_avg`, averaged over rounds and cut by capacity like
-the commutes'); `lean_loads(q)` gives six blocks, the lean's segment loads, boardings and
-alightings, then the touristiness'. Selections, a station's far zones (the station's end: the zone
+the commutes'); `lean_loads(q)` gives nine blocks, the lean's segment loads, boardings and
+alightings, then the touristiness', then the holidays'. Selections, a station's far zones (the station's end: the zone
 that reaches it most) and the trip explorer weigh each pair by `day_weight`; the trip counter
 (`place_trip_bands`) by the tilt alone; the explorer's answer between two places with no station
 (game/marketRule.ts `placeLean`) has the places' lean alone and no tilt.
@@ -141,6 +144,30 @@ out every place, then only the 6 km zones of the world they reach (global zone i
 each with its x, y and place; `station_flows_day` the same, T-2747), so the workers merge them by
 zone; a zone not open has no figures of its own and sits at its place's centre. Positions the
 app reads are in the market frame (the New York equirectangular one) whatever the place.
+
+## The holiday share
+
+Some of the longer trips to a zone are holidays (T-7842). This only labels trips: no trip count reads it. A
+destination's draw is partly holiday extra (hotel rooms beyond the usual, or a listed holiday place), and all the
+trips that extra draws are holidays. Of the rest, a flat part is too: `HOLIDAY_B`, 0.25 inside a country and 0.40
+across a border. So with `x` the extra's part of the trips one way, their holiday share is `b + (1 - b) x`
+(`holiday_share`), read at the end they visit; a pair's is both ways' together
+(`Market::holiday_parts`). An open zone's extras are its `hol` ([regional.md](regional.md) "Holiday places"), a place's
+its zones' or, known by its row alone, the row's `hh`. From abroad every zone of a place has the same `x`, the
+row's `hx`, as `tx` is one number a place.
+
+- **A selection** (`selection_all_day`, `selection_rail_day`) has the holiday part of its longer trips, all and rail,
+  per place and per far zone. `zone_legs_day` gives a square's holidays alone or the rest alone (`LONG_HOLIDAYS`,
+  `LONG_REST`), and the trip explorer's answer ends its head with the share, a pair of places' from the rows where
+  no trips are worked out.
+- **A line or station** has its riders times their pair's share (`lean_loads`), the weekday's on every day: the
+  weekend's lean towards touristy zones is not in it.
+- The app shows the part as **Holidays** and the rest as **Long trips**; the sim keeps one long-trip purpose. A
+  line's and a station's split comes from `lean`'s holiday blocks over the weekday's long trips (`demandSums.ts`
+  `holidayShares`), a selection's and the trip explorer's from the answers above, and the trip length graph's and
+  the explorer's rows answer from `marketRule.ts` `holidayShare`, the same rule (`checks/t1148-market-rule.mjs`).
+- A line with long trips and no Holidays was not split (a network over the station limit, or figures kept by an
+  older build): under Holidays it counts all its long trips and says Long trips (`splitFilter`).
 
 ## Distances and the regional API
 

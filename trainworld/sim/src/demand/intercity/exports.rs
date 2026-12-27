@@ -511,10 +511,11 @@ impl IntercityApi {
     /// `q`, each times its pair's lean (`Market::zone_lean`): a going-out day's longer trips are theirs
     /// plus these, a coming-back day's theirs less these, before the day's factor. Then (T-5958) the
     /// same three each times its pair's touristiness (`Market::pair_tour`): a day's longer trips also
-    /// add these times the day's `tour_tilt`. Six blocks; empty without.
+    /// add these times the day's `tour_tilt`. Then the same three each times its pair's holiday share
+    /// (`Pair::hol`): the part of the longer trips that are holidays. Nine blocks; empty without.
     pub fn lean_loads(&self, q: usize) -> Vec<f32> {
-        let Some([Some(l), Some(t)]) = self.per(q).map(|s| &s.r_avg) else { return vec![] };
-        self.svc().out_loads3([&l.seg[..], &l.rn_board[..], &l.rn_alight[..], &t.seg[..], &t.rn_board[..], &t.rn_alight[..]].concat())
+        let Some([Some(l), Some(t), Some(h)]) = self.per(q).map(|s| &s.r_avg) else { return vec![] };
+        self.svc().out_loads3([l, t, h].map(|w| [&w.seg[..], &w.rn_board[..], &w.rn_alight[..]].concat()).concat())
     }
     /// T-1175: the everyday outings across a zone line, as `commute_loads` per everyday purpose
     /// in `everyday` kind order (`KIND_COUNT` blocks of three, zeros for a purpose with none);
@@ -812,7 +813,8 @@ impl IntercityApi {
     /// T-377: `selection_flows_day`'s all-mode numbers alone (rail zero) over the periods in
     /// `mask`, solved or not: a market composed of every open pack answers them, its parts add
     /// their rail (`selection_rail_day`). T-2747: packed: the matched share, 8 per place, the
-    /// commutes 4 per place, then the far zones the
+    /// commutes 4 per place, the holiday part of the longer trips 4 per place (all, rail of those starting in the
+    /// selection, then of those ending there), then the far zones the
     /// selection reaches: their count, then each (global zone ascending) with its x, y and place and
     /// `SEL_Z` numbers.
     /// `air`: the selection's airport terminals (T-3500), as `selection` takes them.

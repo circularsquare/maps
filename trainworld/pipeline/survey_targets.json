@@ -408,6 +408,21 @@
    "known_gaps": "before the domestic air boom of the 2010s; the day type is not stated",
    "evidence": "openjicareport.jica.go.jp/pdf/11999943_02.pdf, Table 3.2.6 rank 18: Hanoi - Ho Chi Minh, 1,508 km, car 36, bus 1,606, rail 1,537, air 6,960, total 10,139, MC 0"
   },
+  "iata_vn_2025": {
+   "name": "IATA passenger count for Hanoi - Ho Chi Minh City, reported in the press",
+   "unit": "air passenger, both directions combined",
+   "who": "air travellers",
+   "where": "domestic, Hanoi - Ho Chi Minh City",
+   "purposes": "all",
+   "modes": "air",
+   "time_base": "passengers a year, 2025",
+   "distance": "none used: whole route",
+   "thresholds": "none",
+   "per_person_base": "none: a count between two places",
+   "year": 2025,
+   "known_gaps": "air only, rounded to 0.1 million",
+   "evidence": "IATA via the press, 8.9 million passengers in 2025 (notes/T-7600-pairs.md)"
+  },
   "halcrow_2008": {
    "name": "Rio de Janeiro - Sao Paulo - Campinas high-speed rail study, Vol 1 demand and revenue forecast (Halcrow-Sinergia), Table 6-7",
    "unit": "trip between two cities a year (both directions assumed)",
@@ -1156,6 +1171,8 @@
    "steps": "MTC to SANDAG 5,648 + SANDAG to MTC 4,465 = 10,113 a day; MTC is the game's snf, scy and smu"},
   {"id": "vn-vitranss2-hanoi-ho-chi-minh-city", "source": ["vitranss2_2008"], "places": [["hao"], ["hoc"]], "countries": ["VN", "VN"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 10139, "bound": "floor",
    "steps": "car 36 + bus 1,606 + rail 1,537 + air 6,960 = 10,139 a day both ways (motorcycle 0)"},
+  {"id": "vn-iata-hanoi-ho-chi-minh-city", "source": ["iata_vn_2025"], "places": [["hao"], ["hoc"]], "countries": ["VN", "VN"], "scope": "domestic", "modes": ["air"], "purposes": "all", "value": 24400, "bound": "floor",
+   "steps": "8,900,000 passengers a year both ways / 365, about 24,400 a day"},
   {"id": "br-halcrow-rio-sao-paulo", "source": ["halcrow_2008"], "places": [["rio"], ["sao"]], "countries": ["BR", "BR"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 20022, "bound": "floor",
    "steps": "7,308,000 a year / 365 = 20,022"},
   {"id": "br-halcrow-rio-campinas", "source": ["halcrow_2008"], "places": [["rio"], ["cam"]], "countries": ["BR", "BR"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 1323, "bound": "floor",

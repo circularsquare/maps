@@ -1,7 +1,7 @@
 import type { CellModes, PurposeTrips } from "../game/demand";
 import { longerShare } from "../game/marketRule";
 import { PERIODS } from "../game/periods";
-import { shownKey, type PurposeKey } from "../game/purposes";
+import { isLong, shownKey, type PurposeKey } from "../game/purposes";
 
 const NQ = PERIODS.length;
 const zeros = () => [0, 1, 2].map(() => new Array<number>(NQ).fill(0));
@@ -28,7 +28,7 @@ export function purposeRows(local: PurposeTrips[], legsOf: (m: CellModes, key: P
   const whole = shape(rows);
   for (const [key, m] of byPurpose) {
     const target = legsOf(m, key);
-    if (key === "longer") {
+    if (isLong(key)) {
       if (target[0] + target[1] + target[2] < 0.5) continue;
       const sh = PERIODS.map((_, q) => longerShare(day, q)), s = sh.reduce((a, b) => a + b, 0);
       if (s > 0) rows.push({ key, outward: target.map((v) => sh.map((x) => (v * x) / s)), returning: zeros() });

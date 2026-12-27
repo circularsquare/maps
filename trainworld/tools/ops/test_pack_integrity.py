@@ -27,8 +27,10 @@ class PackIntegrity(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.packs = Path(self.tmp.name)
-        self.reg = {"cities": [{"id": "bar", "place": 1}, {"id": "mad", "place": 2}]}
+        self.reg = {"market": {"rule": {"border_table": {"ES": "0"}}}, "cities": [{"id": "bar", "place": 1}, {"id": "mad", "place": 2}]}
         self.rows = {"bar": {"place": 1, "zones": 3, "lon": 2.1, "lat": 41.4}, "mad": {"place": 2, "zones": 0, "lon": -3.7, "lat": 40.4}}
+        for row in self.rows.values():
+            row.update(country="ES", fx=1, tx=1, near_open=1)
         for c in self.reg["cities"]:
             cid = c["id"]
             for x in pi.ZONE_FILES:
@@ -45,6 +47,14 @@ class PackIntegrity(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_missing_border_inputs(self):
+        for key in ("fx", "tx", "near_open"):
+            self.rows["bar"][key] = 0
+            self.assertIn(key, " ".join(pi.check(self.reg, self.rows, self.packs).mismatch))
+            self.rows["bar"][key] = 1
+        del self.reg["market"]["rule"]["border_table"]
+        self.assertIn("border_table", " ".join(pi.check(self.reg, self.rows, self.packs).mismatch))
 
     def test_fitting_packs_pass(self):
         r = pi.check(self.reg, self.rows, self.packs)

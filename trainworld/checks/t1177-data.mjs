@@ -11,8 +11,8 @@ export function pairData(homeId, awayId) {
   const homeMarket = JSON.parse(marketPacks([homeId])[0].pack), awayMarket = JSON.parse(marketPacks([awayId])[0].pack);
   // the zone nearest the pack's centre among the big ones, so a view there belongs to the pack
   const biggest = (m) => {
-    const top = Math.max(...m.zone_ng), d = (z) => Math.hypot(m.zones[z][0] + 0.5, m.zones[z][1] + 0.5);
-    return m.zones.map((_, z) => z).filter((z) => m.zone_ng[z] >= 0.7 * top).sort((x, y) => d(x) - d(y))[0];
+    const top = Math.max(...m.zone_nh), d = (z) => Math.hypot(m.zones[z][0] + 0.5, m.zones[z][1] + 0.5);
+    return m.zones.map((_, z) => z).filter((z) => m.zone_nh[z] >= 0.7 * top).sort((x, y) => d(x) - d(y))[0];
   };
   const [hz, az] = [biggest(homeMarket), biggest(awayMarket)];
   // a zone's middle: pack metres to lon, lat

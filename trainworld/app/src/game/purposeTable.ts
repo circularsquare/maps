@@ -7,6 +7,9 @@ export const PURPOSE_KEYS = ["work", "errands", "social", "school", "university"
 /** The everyday kinds whose outings cross zone lines, in the order of `IntercityApi.selection`'s blocks (`E_CROSS`). */
 export const CROSS_KINDS = [0, 1, 2, 3, 4, 5] as const;
 
+/** The part of a longer trip's ordinary draw that is a holiday: inside a country, across a border. */
+export const HOLIDAY_B = [0.25, 0.4] as const;
+
 /** By purpose: a weekday's outward period shares, a Saturday's and a Sunday's trips per weekday's and their
  * outward shares (null: the weekday's), an away day's trips per Sunday's. */
 export const PURPOSE_DAYS = {

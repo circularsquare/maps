@@ -15,7 +15,8 @@ class FreezeMoved(Scratch):
     def setUp(self):
         super().setUp()
         self.r.registry("abcde")
-        self.cities = self.r.read("app/src/game/registry.json")["cities"]
+        self.registry = self.r.read("app/src/game/registry.json")
+        self.cities = self.registry["cities"]
         self.rows = self.r.read("app/src/game/market-rows.json")
         for city in self.cities:
             city.update(country="GB", localTrips=100)
@@ -32,7 +33,7 @@ class FreezeMoved(Scratch):
                                         json.dumps({"totals": {"pop": pop, "jobs": jobs}}))
 
     def register(self, ids):
-        self.r.write("app/src/game/registry.json", {"cities": [c for c in self.cities if c["id"] in ids]})
+        self.r.write("app/src/game/registry.json", {**self.registry, "cities": [c for c in self.cities if c["id"] in ids]})
         self.r.write("app/src/game/market-rows.json", {z: self.rows[z] for z in ids})
         freeze.shared_lock.write_atomic(self.r.p / "data/packs/market-drives.bin", make_drives(ids))
 

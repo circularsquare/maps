@@ -193,7 +193,7 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
    * seen, never removed; a modded game's figures never reach the leaderboards. Absent for the published game's */
   modded?: string[];
   /** T-4617: a sandbox's border multipliers the player set, by country pair ("DE|FR", alphabetical ISO 3166 codes), each
-   * the long-trip factor chosen, 0 to 1 (`savedBorders`); absent for none, and never read outside a sandbox */
+   * the long-trip factor chosen, 0 to `BORDER_TOP` (`savedBorders`); absent for none, and never read outside a sandbox */
   borders?: Record<string, number>;
   /** T-7505: the zones the player made inactive (game/inactiveCities.ts); absent for none, so a build that would run them
    * refuses only a save that has some */
@@ -345,11 +345,12 @@ export function appendLineageHop(base: SaveLineage | undefined, hop: LineageHop)
 
 /** T-4617: a border pair as `SaveHeader.borders` keys it: two different codes, in order */
 export const isBorderPair = (k: string): boolean => /^[A-Z]{2}\|[A-Z]{2}$/.test(k) && k.slice(0, 2) < k.slice(3);
-/** T-4617: the well-formed pairs of a header's `borders` (a pair and a finite value 0 to 1) */
+export const BORDER_TOP = 100;
+export const isBorderValue = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= BORDER_TOP;
 export function savedBorders(v: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
-  for (const [k, x] of Object.entries(v)) if (isBorderPair(k) && typeof x === "number" && x >= 0 && x <= 1) out[k] = x;
+  for (const [k, x] of Object.entries(v)) if (isBorderPair(k) && isBorderValue(x)) out[k] = x;
   return out;
 }
 

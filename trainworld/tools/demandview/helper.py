@@ -79,7 +79,6 @@ class Explorer:
     def __init__(self):
         reg = read(fit.REG)
         m = self.m = fit.Market(rule=reg["market"]["rule"])
-        self.scenario = m.scenario()
         names = {c["id"]: c["name"] for c in reg["cities"]}
         self.places = [dict(id=z, name=names[z], country=m.codes[m.c[i]], lon=m.lon[i], lat=m.lat[i],
                             people=m.pop[i]) for i, z in enumerate(m.ids)]
@@ -147,7 +146,7 @@ class Explorer:
             ci = m.c[i]
             # Zero-trip neighbours count for the 300 km test too.
             np.minimum.at(self.nearest[ci], m.c, m.km(i, np.arange(n)))
-            js, km, domestic, parts, unassigned = self.scenario.legs(i)
+            js, km, domestic, parts, unassigned = self.m.legs(i)
             resident = parts * m.day
             for k in range(2):
                 self.dest[i, k] = np.bincount(m.c[js], weights=resident[k], minlength=nc)
@@ -204,7 +203,7 @@ class Explorer:
         for j, other in enumerate(self.m.ids):
             if i == j:
                 continue
-            parts, km = self.scenario.average_pair(i, j)
+            parts, km = self.m.average_pair(i, j)
             trips = parts.sum()
             if trips > 0 or other in observed:
                 pairs.append([other, km, trips])

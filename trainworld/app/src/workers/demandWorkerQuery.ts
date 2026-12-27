@@ -374,7 +374,7 @@ export function query(msg: Query) {
             if (v[0] !== 1) continue;
             if (!best || riders(v) > riders(best) || (riders(v) === riders(best) && v[12] > 0 && best[12] === 0)) { tripNodesGlobal(v, viewOf(c, c.part!).nodeGlobal, MARKET_TRIP_NODES); best = v; }
           }
-          if (!best) { best = new Float64Array(MARKET_TRIP_LAYOUT.HEAD); best[0] = 1; best[14] = mcs.length ? 7 : 6; best[13] = 1; best[6] = best[7] = best[24] = best[25] = best[26] = -1; }
+          if (!best) { best = new Float64Array(MARKET_TRIP_LAYOUT.HEAD); best[0] = 1; best[14] = mcs.length ? 7 : 6; best[13] = 1; best[6] = best[7] = best[24] = best[25] = best[26] = best[29] = -1; }
           answers.push(best);
           periods.push(q);
         }

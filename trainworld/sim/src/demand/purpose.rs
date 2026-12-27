@@ -10,6 +10,9 @@ use super::network::PERIODS;
 pub const PURPOSES: usize = 9;
 pub const WORK: usize = 0;
 pub const LONGER: usize = 8;
+/// The part of a longer trip's ordinary draw, its destination's holiday extra left out, that is a holiday all
+/// the same: inside a country, across a border (judgement, notes/T-7842.md "The rule").
+pub const HOLIDAY_B: [f64; 2] = [0.25, 0.40];
 /// The purpose index of an everyday kind (`TABLE`'s row).
 pub const fn everyday(kind: usize) -> usize {
     1 + kind
@@ -348,6 +351,7 @@ mod tests {
         let list = |v: &[f32]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ");
         let keys = TABLE.iter().map(|p| format!("\"{}\"", p.key)).collect::<Vec<_>>().join(", ");
         let cross = E_CROSS.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(", ");
+        let holiday = format!("{}, {}", HOLIDAY_B[0], HOLIDAY_B[1]);
         let days = TABLE
             .iter()
             .map(|p| {
@@ -362,6 +366,7 @@ mod tests {
              export const PURPOSE_KEYS = [{keys}] as const;\n\n\
              /** The everyday kinds whose outings cross zone lines, in the order of `IntercityApi.selection`'s blocks (`E_CROSS`). */\n\
              export const CROSS_KINDS = [{cross}] as const;\n\n\
+             /** The part of a longer trip's ordinary draw that is a holiday: inside a country, across a border. */\nexport const HOLIDAY_B = [{holiday}] as const;\n\n\
              /** By purpose: a weekday's outward period shares, a Saturday's and a Sunday's trips per weekday's and their\n \
              * outward shares (null: the weekday's), an away day's trips per Sunday's. */\n\
              export const PURPOSE_DAYS = {{\n{days}}} as const;\n"

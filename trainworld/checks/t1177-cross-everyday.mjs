@@ -116,9 +116,9 @@ const sel = async (id, end, day, version = 1) => {
   assert(r.packed, `icSel ${id} end ${end}`); assert.equal(r.mask, 31);
   return r.packed;
 };
-// T-2747: the far zones packed after the head, each gid, x, y, place and 44 numbers (T-3500 added airports) (the everyday ones from +12)
-const layout = (v) => { const h = 1 + 12 * P, nz = v[h]; assert(v.length === h + 1 + 48 * nz, `layout: ${v.length} numbers, ${P} places`); return { nz, r0: h + 1 }; };
-const block = (v, ki, dir) => { const { nz, r0 } = layout(v); const rows = []; for (let z = 0; z < nz; z++) { const o = r0 + 48 * z + 12 + 6 * ki + 3 * dir; if (v[o] > 0) rows.push([v[r0 + 48 * z], v[o], v[o + 1], v[o + 2]]); } return rows; };
+// T-2747: the far zones packed after the head, each gid, x, y, place and 48 numbers (T-3500 added airports, T-7842 holidays) (the everyday ones from +12)
+const layout = (v) => { const h = 1 + 16 * P, nz = v[h]; assert(v.length === h + 1 + 52 * nz, `layout: ${v.length} numbers, ${P} places`); return { nz, r0: h + 1 }; };
+const block = (v, ki, dir) => { const { nz, r0 } = layout(v); const rows = []; for (let z = 0; z < nz; z++) { const o = r0 + 52 * z + 12 + 6 * ki + 3 * dir; if (v[o] > 0) rows.push([v[r0 + 52 * z], v[o], v[o + 1], v[o + 2]]); } return rows; };
 const EK = CROSS_KINDS;
 for (const [id, end, dir] of [[homeId, 0, 0], [awayId, 1, 1]]) {
   const v = await sel(id, end, 0);

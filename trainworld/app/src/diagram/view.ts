@@ -51,7 +51,7 @@ import { complexTitle } from "../game/complexLead";
 import { display, purposeFilter, selection, shade, shownDayPhrase, theme as colourTheme, tool } from "../game/ui";
 import type { LineInput, Save, Selection } from "../game/types";
 import { lineGroups } from "../game/lineGroups";
-import { demandView } from "../game/demand";
+import { demandView, purposeOnLine } from "../game/demand";
 import { purposeBeforeTrips } from "../game/tripText";
 import { forecast } from "../game/format";
 import { activeCity } from "../game/cities";
@@ -653,7 +653,7 @@ function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
   if (day === null) return out;
   const count = t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() });
   out.push(count);
-  if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) }));
+  if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purposeOnLine(dv, l.id, purpose)) }));
   return out;
 }
 

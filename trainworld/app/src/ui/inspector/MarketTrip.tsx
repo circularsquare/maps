@@ -12,7 +12,7 @@ import {
 } from "../../game/marketRule";
 import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
-import { LONG_LEGS } from "../../game/purposes";
+import { LONG_LEGS, purposeName } from "../../game/purposes";
 import { intercityPlaceName } from "../../game/demand";
 import { baseFareOf, marketDay, marketKinds, plannedFirstWait, routeTerms, tripPeriod, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
 import { peopleOf, wholePeople } from "../../game/ridden";
@@ -23,7 +23,7 @@ import { routeRidden, shownPeriod } from "../../map/tripView";
 import { SegBar } from "../widgets";
 import { transitParts, tripTransit } from "../../game/transitModes";
 import { legRows, PeriodRows, routeRow, StationLink } from "./RouteParts";
-import { equation, minNum1, minRound, minText, modeName, nobodyRides, num1, pct1, pctShare, rideTip, roundTo, termLabel, usd, type ModeId, type Term } from "../../game/tripText";
+import { equation, minNum1, minRound, minText, modeName, nobodyRides, num1, pct1, pctShare, rideTip, roundTo, termLabel, tripsAmount, usd, type ModeId, type Term } from "../../game/tripText";
 
 // T-2798: cents in dollars, as ever; another currency says the price
 const perKm = (usdPerKm: number) => usingUsd()
@@ -381,15 +381,19 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const routeShares = roundTo([...top, Math.max(0, 1 - top.reduce((s, x) => s + x, 0))], riders, top.length);
   const far = marketFarName(m);
   // a single home's share of its area's trips is a fraction of one
-  const trips = others ? tr("marketTrip.count", { kind: "total", amount: count(total) }) : all >= 0.5 ? tr("marketTrip.count", { kind: "inter", amount: count(all) }) : tr("marketTrip.count", { kind: "under", amount: "" });
+  // T-7842: under Holidays the periods hold the holidays alone, and are named so
+  const holidays = m.long === "holidays";
+  const trips = others ? tr("marketTrip.count", { kind: "total", amount: count(total) })
+    : holidays ? (all >= 0.5 ? tripsAmount(count(all), all, "holidays") : tr("marketTrip.underHoliday"))
+      : all >= 0.5 ? tr("marketTrip.count", { kind: "inter", amount: count(all) }) : tr("marketTrip.count", { kind: "under", amount: "" });
   const where = m.near ? tr("marketTrip.bothWays") : m.end === "work" ? tr("marketTrip.whereFrom", { far }) : tr("marketTrip.whereTo", { far });
-  const longerTip = tr("marketTrip.longerTip", { amount: all >= 0.5 ? exact(all) : num1(all), day, where });
+  const longerTip = tr(holidays ? "marketTrip.holidayTip" : "marketTrip.longerTip", { amount: all >= 0.5 ? exact(all) : num1(all), day, where });
   const totalTip = tr("marketTrip.totalTip", {
     amount: exact(total), day, where,
     parts: tSeries(([["inter", all], ["commute", cLegs], ["everyday", eLegs]] as [string, number][]).filter(([, v]) => v >= 0.5).map(([k, v]) => tr("marketTrip.kindCount", { kind: k, amount: count(v) }))),
   });
   const commuters = m.near ? tr("marketTrip.bothWays") : m.end === "work" ? tr("marketTrip.whoWork", { far }) : tr("marketTrip.whoHome", { far });
-  const of = tr("marketTrip.of", { counted: all >= 0.5, amount: count(all), day });
+  const of = tr(holidays ? "marketTrip.ofHolidays" : "marketTrip.of", { counted: all >= 0.5, amount: count(all), day });
   // T-3695: with the setting on, the train part by the kinds of line its routes ride, by leg length
   const kinds = tripTransit(t.routes);
   const segs = shares.flatMap(([n, v, c]) => (n === "train" && kinds ? transitParts(v, kinds).map((p) => ({ name: p.name, share: p.n, colour: p.colour, why: "" })) : [{ name: modeName(n), share: v, colour: c, why: whyNone(n) }]))
@@ -401,7 +405,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   // T-3374: the routes are the longer trips' while any ride, else every kind's (the sim's
   // `market_trip`); with commutes or outings beside them the period is the one with most trips of all
   const pooled = others && !(t.rail > 0);
-  const repTip = tr("marketTrip.repTip", { period: periodLow, picked: tripPeriod.value !== null || others });
+  const repTip = tr(holidays ? "marketTrip.holidayRepTip" : "marketTrip.repTip", { period: periodLow, picked: tripPeriod.value !== null || others });
   // T-991: an end that is not open has no trips worked out, but the distance and the car are known
   // from the places' centres; with no distance at all, neither is shown
   const known = t.km > 0;
@@ -445,7 +449,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
           </ul>
         </div>
       )}
-      <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={pooled ? tr("marketTrip.trainOthersTip", { period: periodLow, picked: tripPeriod.value !== null }) : repTip}>{pooled ? period : tr("marketTrip.interCityPeriod", { period: periodLow })}</span></div>
+      <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={pooled ? tr("marketTrip.trainOthersTip", { period: periodLow, picked: tripPeriod.value !== null }) : repTip}>{pooled ? period : holidays ? tr("tripInspector.purposePeriod", { purpose: purposeName("holidays"), period: periodLow }) : tr("marketTrip.interCityPeriod", { period: periodLow })}</span></div>
       {!main || !tm ? <p class="muted">{noStation || noRailText(t.why)}</p> : (
         <>
           <Legs t={t} r={main} />
@@ -508,7 +512,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
       {!closed && inPlay && all >= 0.5 && (
         <PeriodRows
           train={(i) => (m.periods[i] ? trainShare(m.periods[i]!) : null)}
-          tip={(i) => { const x = m.periods[i]; return x ? tr("marketTrip.periodTip", { period: PERIODS[i].name, amount: exact(LONG_LEGS * x.trips), share: pctShare(trainShare(x)) }) : PERIODS[i].name; }} />
+          tip={(i) => { const x = m.periods[i]; return x ? tr(holidays ? "marketTrip.holidayPeriodTip" : "marketTrip.periodTip", { period: PERIODS[i].name, amount: exact(LONG_LEGS * x.trips), share: pctShare(trainShare(x)) }) : PERIODS[i].name; }} />
       )}
     </>
   );

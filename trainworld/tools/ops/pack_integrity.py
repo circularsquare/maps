@@ -25,6 +25,7 @@ from pathlib import Path
 
 TW = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TW / "pipeline"))
+import market_rows  # noqa: E402
 import freeze  # noqa: E402
 
 ZONE_FILES = freeze.ZONE_FILES
@@ -142,6 +143,13 @@ def check(reg, rows, packs, drives=None):
     market-drives.bin it ships (default packs/market-drives.bin)."""
     packs = Path(packs)
     r = Report(zones=len(reg["cities"]))
+    table = reg.get("market", {}).get("rule", {}).get("border_table")
+    if not isinstance(table, dict) or not table:
+        r.mismatch.append("market rule has no border_table")
+    else:
+        for cid, row in rows.items():
+            if row.get("country") in table and (fault := market_rows.abroad_fault(row)):
+                r.mismatch.append(f"{cid}: {fault}")
     ids = set()
     for c in reg["cities"]:
         cid = c["id"]

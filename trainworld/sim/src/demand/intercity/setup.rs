@@ -1,4 +1,5 @@
 use super::*;
+use super::market::PairEnd;
 use crate::demand::api::per_period;
 
 pub(super) fn cpair_of(pairs: &[CPair], c: usize) -> u32 {
@@ -196,8 +197,9 @@ impl IntercityApi {
                 let (a, b) = (a as u32, b as u32);
                 let band = self.base.band_of_d2(d * d * 1e6) as u8;
                 let zr = m.zone_ratios(&r, za, zb);
-                pairs.push(Pair { a, b, trips, corridor, car: r.zone_car(d, zb.park, zr), band });
-                pairs.push(Pair { a: b, b: a, trips, corridor, car: back.zone_car(d, za.park, zr), band });
+                let hol = (m.holiday_parts(PairEnd::Zone(za), PairEnd::Zone(zb)).1 * u16::MAX as f64).round() as u16;
+                pairs.push(Pair { a, b, trips, corridor, car: r.zone_car(d, zb.park, zr), band, hol });
+                pairs.push(Pair { a: b, b: a, trips, corridor, car: back.zone_car(d, za.park, zr), band, hol });
             }
         }
         self.pairs = pairs;

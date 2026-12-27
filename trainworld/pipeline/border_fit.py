@@ -8,12 +8,12 @@
 Long trips abroad are the domestic rule over the whole world as one country, times the pair's number. With no border,
 residents of place i make in place j, a weekday:
   nearby   g_i x near_open_i x ground(d) x a_j            its share of the trips to the people around it, foreigners whole
-  faraway  people_i x fx_i x far_curve(d) x ta_j x tx_B   (market_zones.far_rate, Field.country_draw), centres `near_km` apart
+  faraway  people_i x fx_i x far_curve(d) x ta_j x tx_j   (market_zones.far_rate, Field.country_draw), centres `near_km` apart
 A border lets NEAR_ABROAD of the nearby ones through, so the pair's unit trips U[A, B], its trips at number 1, are
 NEAR_ABROAD x nearby + faraway, and its trips with no border nearby + faraway in full. A number so moves its own pair's
 trips only, and trips at home stay as they are. Both are counted as the game makes them: places under `near_km` apart
 zone by zone from the zone files, with the zone pairs under `min_trips` at the pair's fitted numbers left out (`near_trips`;
-the rows' near totals leave them out at today's border weights), the rest place to place from the rows.
+the rows' near totals leave them out at the registry weights), the rest place to place from the rows.
 Every figure below is in legs on the average day, a weekday's times `m.day`.
 
 A pair's real number is its target / U, the target being the first that applies (`targets`; why each:
@@ -61,7 +61,7 @@ import survey_targets  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-OUT = HERE / "border_factors.json"
+OUT = zones.BORDER_FACTORS
 TARGETS = HERE / "border_targets.json"
 GTMD = ROOT / "data/raw/gtmd2/GTMD2_trips.csv"
 EUROSTAT = ROOT / "data/raw/eurostat/tour_dem_ttw_2019.json"
@@ -184,28 +184,21 @@ def at_level(f, room, share, floors=0.0):
 
 # --- the inputs ---
 
-def field_legs(F, m, ci, closed, near_open):
-    """(Ug, Ut, Un, M0, fx) at field level, from each place's centre: the nearby and faraway legs with no border by
-    country pair, those of the unit trips that `overnight_share` puts on a trip with a night away, today's legs abroad
-    (today's rates, border weight and far curve, 0 over a closed border), and each place's faraway rate."""
-    n, t0 = len(closed), time.monotonic()
-    Ug, Ut, Un, M0 = np.zeros((4, n, n))
-    fx = np.zeros(len(ci))
+def field_legs(F, m, ci):
+    """Country sums for the day-trip multiple, using each origin's rates from the rows."""
+    n, t0 = len(F.wf.countries), time.monotonic()
+    Ug, Ut, Un = np.zeros((3, n, n))
     for i, a in enumerate(ci):
         parts = F.cells(m.lon[i], m.lat[i], split=True)
         # the last bin is the cells with no country
-        g, t, gn, tn, old = (x[:n] for x in F.trip_terms(parts, a, m.inc[i], overnight_share)[1:])
-        fx[i] = zones.far_rate(F, parts, m.inc[i])
-        near, far = m.g[i] * near_open[i] * m.day, m.pop[i] * fx[i] * m.day
+        g, t, gn, tn = (x[:n] for x in F.trip_terms(parts, a, overnight_share)[1:])
+        near, far = m.g[i] * m.near_open[i] * m.day, m.pop[i] * m.fx[i] * m.day
         Ug[a] += near * g
         Ut[a] += far * t
         Un[a] += NEAR_ABROAD * near * gn + far * tn
-        border = np.where(closed[a], 0.0, F.border_weights(a, m.inc[i]))
-        border[a] = 0.0
-        M0[a] += border * m.day * (m.g[i] * g + m.t[i] * old)
         if i % 500 == 499:
             log(f"on the field: {i + 1} of {len(ci)} places ({time.monotonic() - t0:.0f}s)")
-    return Ug, Ut, Un, M0, fx
+    return Ug, Ut, Un
 
 
 def zone_sides(z, rule):
@@ -220,9 +213,9 @@ def zone_sides(z, rule):
     mid = [np.bincount(k, w * s[:, c], nz) / np.maximum(np.bincount(k, w, nz), 1e-12) for c in (0, 1)]
     _, to_ll = zones.equirect(z["frame"]["lon"], z["frame"]["lat"])
     a = np.bincount(k, draw, nz) * (people.sum() / draw.sum() * inc if draw.sum() > 0 else 0.0)
-    if z.get("zone_tw"):
-        a = a + np.array(z["zone_tw"], float) * inc
-    ng = np.array(z["zone_ng"], float)
+    for zone, _, nearby, _ in z["hol"]:
+        a[zone] += nearby * inc
+    ng = np.array(z["zone_nh"], float)
     g = np.divide(np.bincount(k, people, nz) * rule["R"] * inc, ng, out=np.zeros(nz), where=ng > 0)
     return fit.W._unit(*to_ll(*mid)), g, a
 
@@ -264,13 +257,16 @@ def country_km(r5, n):
 
 
 class Inputs:
-    """The market's legs with no border (nearby `Ug`, faraway `Ut`), unit trips and day-trip multiples and today's legs by
+    """The market's legs with no border (nearby `Ug`, faraway `Ut`), unit trips and day-trip multiples by
     country pair, income, people, land borders, closed borders and every figure, in legs a day of each origin's
     residents."""
 
     def __init__(self, m=None):
         t0 = time.monotonic()
         self.m = m = fit.Market() if m is None else m
+        for cid, row in m.rows.items():
+            if fault := fit.market_rows.abroad_fault(row):
+                raise SystemExit(f"{cid}: {fault}")
         F = m.field()
         self.wf = wf = F.wf
         # a country's key: its ISO-2 code, else (Northern Cyprus, Somaliland) its ISO-3
@@ -282,13 +278,9 @@ class Inputs:
         self.closed = np.array([[a != b and borders.national(a, b, bd) == 0.0 for b in self.iso2] for a in self.iso2])
         self.share = lift_share(np.minimum(np.array([c["gdp"] for c in wf.countries]) / F.rule["y_us"], 1.0))
         self.ci = np.array([self.of2[m.codes[c]] for c in m.c])
-        self.near_open = np.array([float(m.rows[z].get("near_open", 0.0)) for z in m.ids])
-        if not (self.near_open > 0).all():
-            raise SystemExit(f"{(self.near_open <= 0).sum()} market rows have no near_open: run market_zones.py --rows")
-        Fg, Ft, Un, self.M0, self.fx = field_legs(F, m, self.ci, self.closed, self.near_open)
+        Fg, Ft, Un = field_legs(F, m, self.ci)
         self.field_U = NEAR_ABROAD * Fg + Ft
         self.multiple = np.divide(self.field_U, Un, out=np.full((n, n), np.nan), where=Un > 0)
-        self.tx = F.country_draw[self.ci]
         self.read_near()
         self.far_legs()
         self.Ug = self.Ug_far + m.day * near_trips(self.sides, self.near, self.ci, n, m.rule)
@@ -329,7 +321,7 @@ class Inputs:
         need = sorted(set(self.near).union(*self.near.values()))
         for k, i in enumerate(need):
             xyz, g, a = zone_sides(shared_lock.read_json(zones.PACKS / f"{m.ids[i]}.market.json"), m.rule)
-            self.sides[i] = xyz, g * self.near_open[i], a
+            self.sides[i] = xyz, g * m.near_open[i], a
             if k % 500 == 499:
                 log(f"zone files near a border: {k + 1} of {len(need)} ({time.monotonic() - t0:.0f}s)")
 
@@ -337,8 +329,8 @@ class Inputs:
         """(Nearby, faraway) legs a weekday with no border from place i's residents to places js abroad, `d` km away, at
         least `near_km`."""
         m, R = self.m, self.m.rule
-        near = m.g[i] * self.near_open[i] * zones.ground(d, R) * (1.0 - zones.handover(d, R)) * m.a[js]
-        return near, m.pop[i] * self.fx[i] * zones.far_curve(d, R) * m.ta[js] * self.tx[js]
+        near = m.g[i] * m.near_open[i] * zones.ground(d, R) * (1.0 - zones.handover(d, R)) * m.a[js]
+        return near, m.pop[i] * m.fx[i] * zones.far_curve(d, R) * m.ta[js] * m.tx[js]
 
     def far_legs(self):
         """Nearby (`Ug_far`) and faraway (`Ut`) legs with no border by country pair, between places at least `near_km`
@@ -546,21 +538,20 @@ def table(inp, g, f, src, T, info):
             "factors": factors, "fitted": fitted, "floors": floors, "sources": sources, "targets": aims}
 
 
-def today_from_rows(inp):
-    """Today's legs abroad a day by country pair as the game makes them, place to place from the market rows: what the
-    fit's own today (`M0`, on the field) is checked against."""
+def game_from_rows(inp):
+    """Count both halves of a packed near pair even when its centres cannot assign residents."""
     m, P = inp.m, np.zeros((inp.n, inp.n))
-    base, t0 = m.scenario(), time.monotonic()
+    t0 = time.monotonic()
     for i, a in enumerate(inp.ci):
-        js, _, home, legs, _ = base.legs(i)
-        P[a] += np.bincount(inp.ci[js], np.where(home, 0.0, fit.whole(legs)), inp.n) * m.day
+        js, _, home, legs, unassigned = m.legs(i)
+        P[a] += np.bincount(inp.ci[js], np.where(home, 0.0, fit.whole(legs) + unassigned), inp.n) * m.day
         if i % 500 == 499:
             log(f"place to place: {i + 1} of {len(inp.ci)} places ({time.monotonic() - t0:.0f}s)")
     return P
 
 
 def report(inp, g, f, src, T, info, unknown=0):
-    U, M0, pp, nb = info["U"], inp.M0, inp.pp, inp.nb
+    U, pp, nb = info["U"], inp.pp, inp.nb
     off = ~np.eye(inp.n, dtype=bool)
     game = pp > 0
     G = off & game[:, None] & game
@@ -593,17 +584,17 @@ def report(inp, g, f, src, T, info, unknown=0):
     x = inp.multiple[counted & inp.land & G]
     log(f"day-trip multiples of the {len(x)} land pairs with an overnight count: {x.min():.2f} to {x.max():.2f}, median "
         f"{np.median(x):.2f}, quartiles {np.percentile(x, 25):.2f} to {np.percentile(x, 75):.2f}")
-    log("every figure below is before the last step (the multiplier), which only the written table has")
-    log("source: pairs, legs a day today, target, lifted")
-    row = lambda k, sel: log(f"  {k:22s} {sel.sum():6d} " + " ".join(f"{X[sel].sum():12,.0f}" for X in (M0, T, before)))
+    log("lifted figures are before the final multiplier. The rows comparison includes it.")
+    log("source: pairs, legs a day target, lifted")
+    row = lambda k, sel: log(f"  {k:22s} {sel.sum():6d} " + " ".join(f"{X[sel].sum():12,.0f}" for X in (T, before)))
     for k in SOURCES:
         for where, sel in ((", land", inp.land), (", no land", ~inp.land)):
             if (sel & G & (src == SRC[k])).any():
                 row(k + where, sel & G & (src == SRC[k]))
     row("all", G)
     tot = lambda X: X[G].sum()
-    log(f"world legs abroad a day: today {tot(M0):,.0f}, no border {tot(nb):,.0f}, targets {tot(T):,.0f}, lifted "
-        f"{tot(before):,.0f} ({tot(before) / tot(M0) - 1:+.1%})")
+    log(f"world legs abroad a day: no border {tot(nb):,.0f}, targets {tot(T):,.0f}, lifted "
+        f"{tot(before):,.0f}")
     want = T + inp.share[:, None] * np.maximum(0.0, nb - T)
     aimed = G & (want > 0) & (inp.U > 0)
     log(f"pairs {aimed.sum()} at target + lift, worst {np.abs(before[aimed] / want[aimed] - 1).max():.2%}")
@@ -613,7 +604,8 @@ def report(inp, g, f, src, T, info, unknown=0):
     log(f"counted again with the zone pairs left out at the final numbers: {tot(made):,.0f}; pairs over 1% off "
         f"{apart.sum()}, {np.abs(miss[apart]).sum():,.0f} legs a day in all: "
         + ", ".join(f"{name(*q)} {want[q]:,.1f} made {made[q]:,.1f}" for q in by_size(apart, np.abs(miss))[:12]))
-    more = number * inp.kept(g) - made
+    kept = inp.kept(g)
+    more = number * kept - made
     log(f"the last step keeps some of them in the game: {tot(more):,.0f} a day more, before it, most: "
         + ", ".join(f"{name(*q)} {more[q]:,.0f} ({more[q] / made[q]:.1%})" for q in by_size(made > 0, more)[:8]))
     shut = (src == SRC["closed"]) & G
@@ -621,10 +613,10 @@ def report(inp, g, f, src, T, info, unknown=0):
     above = G & (T > nb) & (U > 0)
     log(f"pairs at or above no border (no lift; jumps at the border): {above.sum()}, {before[above].sum():,.0f} legs a "
         f"day, of them land {(above & inp.land).sum()}, {before[above & inp.land].sum():,.0f}")
-    log("both ways, legs a day: today, target, lifted, no border")
+    log("both ways, legs a day: target, lifted, no border")
     for p in BOTH_WAYS:
         a, b = pair(p)
-        log(f"  {p}  " + "  ".join(num(X[a, b] + X[b, a]) for X in (M0, T, before, nb)))
+        log(f"  {p}  " + "  ".join(num(X[a, b] + X[b, a]) for X in (T, before, nb)))
     log("unit trips by zones and places, the same on the field, the zone pairs left out: into and out of a place, pairs")
     unit = lambda what, sel: log(f"  {what}  {inp.U[sel].sum():,.0f}  {inp.field_U[sel].sum():,.0f} "
                                  f"({inp.U[sel].sum() / max(inp.field_U[sel].sum(), 1e-9):.2f})  {1 - U[sel].sum() / max(inp.U[sel].sum(), 1e-9):.1%}")
@@ -641,47 +633,48 @@ def report(inp, g, f, src, T, info, unknown=0):
     log("countries with no number (no place in the rows): " + " ".join(np.array(inp.iso2)[~game]))
     lone = G & (inp.U <= 0)
     log(f"pairs with a number and no trips to set it by: {lone.sum()} " + " ".join(name(*q) for q in np.argwhere(lone)[:40]))
-    log("official counts: pair, kind, year, read, all visitors, overnight, no border, today, target, lifted")
+    log("official counts: pair, kind, year, read, all visitors, overnight, no border, target, lifted")
     for k, r in json.loads(TARGETS.read_text(encoding="utf8"))["official"].items():
         q = tuple(inp.of2[c] for c in k.split(">"))
-        cells = [inp.cap[q], inp.night[q], nb[q], M0[q], T[q], before[q]]
+        cells = [inp.cap[q], inp.night[q], nb[q], T[q], before[q]]
         log(f"  {k}  {r['kind']}  {r['year']}  {r['read']}  " + "  ".join(num(x) for x in cells) + f"  ({why(*q)})")
     for what, k in (("similar pairs", "similar"), ("pairs flights set", "air")):
         log(f"biggest {what}: " + ", ".join(f"{name(*q)} {T[q]:,.0f} ({why(*q)})" for q in by_size(src == SRC[k], T)[:15]))
     for rid, v, now1, now in info["survey"]:
         log(f"  survey pair {rid}: floor {v:,.0f}; real {now1:,.0f}, lifted {now:,.0f} ({now / v:.0%} of the floor)"
             + ("" if SURVEY_FLOORS else ", a check only"))
-    P = today_from_rows(inp)
-    log(f"today's place to place, from the rows: {tot(P):,.0f} (the field's is {tot(M0) / tot(P) - 1:+.1%})")
+    P = game_from_rows(inp)
+    expected = g * kept
+    rows, fitted = P + P.T, expected + expected.T
+    pairs = np.triu(G, 1)
+    delta = np.abs(rows - fitted)
+    misses = pairs & (np.maximum(rows, fitted) > 100) & (delta > 0.05 * fitted)
+    log(f"after the multiplier, world legs abroad: rows {tot(P):,.0f}, fit {tot(expected):,.0f}, "
+        f"gap {tot(P) / tot(expected) - 1:+.2%}")
+    log(f"pairs over 100 legs a day and over 5% apart: {misses.sum()} (rows, fit)")
+    for q in by_size(misses, delta) + [pair("LS>ZA"), pair("KH>VN")]:
+        log(f"  {name(*q)}  {rows[q]:,.1f}  {fitted[q]:,.1f}")
     lost = G & (U <= 0) & ((P > 0) | (np.fmax(np.nan_to_num(inp.gtmd), inp.air) > 0))
-    log(f"pairs with trips or a real figure and no unit legs: {lost.sum()}, {P[lost].sum():,.0f} legs a day today "
+    log(f"pairs with trips or a real figure and no unit legs: {lost.sum()}, {P[lost].sum():,.0f} legs a day from rows "
         + " ".join(name(*q) for q in np.argwhere(lost)[:40]))
-    log("small places' biggest pairs, legs a day: today from the rows, today on the field, no border, lifted")
-    for c in SMALL:
-        k = inp.of2[c]
-        log(f"  {c}: the rows' over the field's, into it {P[:, k].sum() / max((M0 * G)[:, k].sum(), 1e-9):.2f}, from it "
-            f"{P[k].sum() / max((M0 * G)[k].sum(), 1e-9):.2f}")
-        for q in [(a, k) for a in np.argsort(-P[:, k])[:6]] + [(k, b) for b in np.argsort(-P[k])[:6]]:
-            log(f"    {name(*q)}  {P[q]:9,.0f}  {M0[q]:9,.0f}  {nb[q]:9,.0f}  {before[q]:9,.0f}")
-    log("pairs, legs a day: today, lifted, target, GTMD, overnight count, no border (what set the target)")
+    log("pairs, legs a day: lifted, target, GTMD, overnight count, no border (what set the target)")
     for q in [pair(p) for p in REPORT_PAIRS] + by_size(inp.land, before)[:30]:
-        log(f"  {name(*q)}  " + "  ".join(num(X[q]) for X in (M0, before, T, inp.gtmd, inp.night, nb)) + f"  ({why(*q)})")
-    log("origin: legs abroad a day today, lifted (lifted over today); a person a year today, target, lifted, GTMD; top "
-        "destinations")
+        log(f"  {name(*q)}  " + "  ".join(num(X[q]) for X in (before, T, inp.gtmd, inp.night, nb)) + f"  ({why(*q)})")
+    log("origin: lifted legs abroad a day, annual target, lifted and GTMD per person, top destinations")
     for c in "NL FR GB NO US JP CN IN EG DE ES IT PL RS ME AL ID BD BR MX CA KR RU TR IR SG MY NG ZA SY JO LB".split():
         a = inp.of2[c]
         if not game[a]:
             continue
-        x, t, y = ((X[a] * G[a]).sum() for X in (M0, T, before))
+        t, y = ((X[a] * G[a]).sum() for X in (T, before))
         year = lambda v: f"{v / pp[a] * 365:6.2f}"
         top = np.argsort(-before[a] * G[a])[:4]
-        log(f"  {c}  {x:9,.0f}  {y:9,.0f} ({y / max(x, 1e-9):.2f})  {year(x)}  {year(t)}  {year(y)}  "
+        log(f"  {c}  {y:9,.0f}  {year(t)}  {year(y)}  "
             f"{np.nansum(inp.gtmd_visits[a]) * 2 / inp.popA[a]:6.2f}  "
             + " ".join(f"{inp.iso2[k]}:{before[a, k] / max(y, 1e-9):.0%}({SOURCES[src[a, k]]})" for k in top))
     if unknown:
-        log(f"\nthe {unknown} pairs with the most trips and no figure: legs a day today, lifted, no border")
+        log(f"\nthe {unknown} pairs with the most trips and no figure: legs a day lifted, no border")
         for q in by_size(src == SRC["none"], before)[:unknown]:
-            log(f"  {name(*q)}  {M0[q]:,.0f}  {before[q]:,.0f}  {nb[q]:,.0f}")
+            log(f"  {name(*q)}  {before[q]:,.0f}  {nb[q]:,.0f}")
 
 
 def main():

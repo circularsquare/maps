@@ -242,6 +242,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   A standalone gate builds it when needed. Weekday outings per resident come from the pack alone,
   without market trips or attractions. The gate sums each purpose across distance bands and divides
   by two legs and by the sum of the pack's population array.
+  Keep the world queue empty while switching long-trip rules and rows so an older run cannot write back its rule.
+  Changing L or the domestic distance power changes the registry rule hash and rebuilds every row.
+  A new border table also changes the hash. Changing W (`far_w`) leaves it alone.
+  Every row pass recalculates domestic and foreign faraway rates for all places after merging rows.
   The rest are registered with their market packs (`register.py
   --market`; the browser check needs them; only the rows within reach of the new packs are
   worked out again when the market rule and the build inputs match, T-929, and only the joint and everyday files with pairs from the new packs

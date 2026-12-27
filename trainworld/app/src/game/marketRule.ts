@@ -7,7 +7,7 @@
 // checks/t1148-market-rule.mjs holds it to the sim's figures on a few thousand pairs.
 
 import { signal } from "@preact/signals";
-import { CITIES, CLOSED_BORDERS, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
+import { CITIES, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
 import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
 import { EARTH_R } from "./frame";
@@ -16,11 +16,10 @@ import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
 import { LONG_LEGS } from "./purposes";
-import { PURPOSE_DAYS } from "./purposeTable";
+import { HOLIDAY_B, PURPOSE_DAYS } from "./purposeTable";
 import type { marketKinds, MarketEnd, MarketPeriod } from "./trip";
 import { patientFetch } from "../workers/patientFetch";
 import { gunzip, isGzip } from "../workers/packZip";
-import LONGHAUL from "../../../pipeline/longhaul.json";
 
 /** A place's market row, the fields read here. */
 export interface MarketRow {
@@ -31,11 +30,18 @@ export interface MarketRow {
   inc: number;
   road: number;
   g: number;
-  t: number;
+  near_open: number;
+  fx: number;
+  tx: number;
   a: number;
   ta: number;
+  /** T-7842: the holiday extra's part of `ta` for visitors from its country and from abroad (absent: none) */
+  hh?: number;
+  hx?: number;
   /** people and 6 km zones (T-1373's lean) */
   pop: number;
+  fh?: number;
+  th?: number;
   zones: number;
   /** trips a day each way with each place under `near_km` */
   near: [number, number][];
@@ -43,23 +49,20 @@ export interface MarketRow {
   air: [number, number[]][];
   /** perceived minutes to park, mean over the place's zones */
   park: number;
-  /** T-3240: its pull excess (absent: 0) */
-  px?: number;
   /** T-4617: commuters a weekday from it to each place they work in (absent: none) */
   commute?: [number, number][];
 }
 
 interface Rule {
-  R: number; A: number; onset_km: [number, number]; d0_km: number; G: number; D1_km: number; eps: number; eps_t: number;
-  tail_onset_km: [number, number]; border_eps: number; border: number; Rt: number; near_km: number;
-  pull_gamma?: number; pull_gamma_x?: number; pull_off?: string[];
-  domestic?: [number, number]; domestic_by_country?: Record<string, [number, number]>;
-  open_area?: string[]; open_area_border?: number; border_floors?: Record<string, number>;
+  A: number; onset_km: [number, number]; d0_km: number; eps: number;
+  tail_onset_km: [number, number]; near_km: number;
+  domestic: number; domestic_fall: number;
+  near_abroad: number; border_table: Record<string, string>;
 }
 const RULE = REGISTRY.market.rule as Rule;
-const DEFAULT_OPEN_AREA = new Set(LONGHAUL.open_area);
-const DEFAULT_OPEN_AREA_BORDER = LONGHAUL.open_area_border;
-const DEFAULT_BORDER_FLOORS = LONGHAUL.border_floors as Record<string, number>;
+const columns = new Map(Object.keys(RULE.border_table).sort().map((c, i) => [c, i]));
+const numbers = new Map(Object.entries(RULE.border_table).map(([c, row]) => [c, row.trim().split(/\s+/).map(Number)]));
+const borderNumber = (a: string, b: string) => numbers.get(a)?.[columns.get(b)!] ?? 0;
 
 export const ROAD_DETOUR = 1.25;
 export const CAR_KMH = 85;
@@ -436,76 +439,27 @@ const tailOn = (d: number) => {
 /** T-1603: the ground fades over the tail's onset window and is 0 from its end. */
 const ground = (d: number) => {
   const on = Math.min(1, Math.max(0, (d - RULE.onset_km[0]) / (RULE.onset_km[1] - RULE.onset_km[0])));
-  const keep = RULE.Rt === 0 ? 1 : 1 - tailOn(d);
+  const keep = 1 - tailOn(d);
   return on === 0 || keep === 0 ? 0 : (on * keep) / Math.max(d, RULE.d0_km) ** RULE.A;
 };
 const tail = (d: number) => {
   const on = tailOn(d);
-  return on === 0 || RULE.Rt === 0 ? 0 : on / Math.max(d, RULE.D1_km) ** RULE.G;
+  return on === 0 ? 0 : on / d ** RULE.domestic_fall;
 };
-const income = (r: MarketRow) => Math.min(r.inc, 1);
-/** Per-country-pair long-trip border floor from `RULE`, falling back to `pipeline/longhaul.json`
- * when `registry.market.rule` predates these fields (intercity.rs `pair_floor`). */
-function pairFloor(a: string, b: string): number {
-  const floors = RULE.border_floors ?? DEFAULT_BORDER_FLOORS;
-  const f = floors[a < b ? `${a}|${b}` : `${b}|${a}`];
-  if (f !== undefined) return f;
-  const area = RULE.open_area;
-  const inArea = area ? area.includes(a) && area.includes(b) : DEFAULT_OPEN_AREA.has(a) && DEFAULT_OPEN_AREA.has(b);
-  return inArea ? (RULE.open_area_border ?? DEFAULT_OPEN_AREA_BORDER) : 0;
-}
-/** The rule's border factor from place p to place q (intercity.rs `border_factor`). */
-function ruleBorder(p: MarketRow, q: MarketRow): number {
-  const general = RULE.border * income(p) ** RULE.border_eps;
-  if (p.country === q.country) return 1;
-  return Math.max(pairFloor(p.country, q.country), general);
-}
-const CLOSED = new Set(CLOSED_BORDERS);
-/** T-4632, T-4634: what the long trips' border factor between two countries is multiplied by (intercity.rs `Borders`):
- * a sandbox's ratio where it has one, else 0 across a closed border, else 1. */
 export function borderX(a: string, b: string): number {
   if (a === b) return 1;
   const key = a < b ? `${a}|${b}` : `${b}|${a}`;
-  const r = borderRatios.value[key];
-  return r ? r[0] : CLOSED.has(key) ? 0 : 1;
+  return borderRatios.value[key]?.[0] ?? 1;
 }
-/** The border factor from place p to place q: the rule's times `borderX`, held at 1. */
-function border(p: MarketRow, q: MarketRow): number {
-  const b = ruleBorder(p, q), x = borderX(p.country, q.country);
-  return x === 1 ? b : Math.min(1, b * x);
+function abroadFactors(p: MarketRow, q: MarketRow, km: number, n: number): [number, number] {
+  return [n * RULE.near_abroad * p.near_open, km < RULE.near_km ? 0 : n * p.fx * q.tx];
 }
-const domesticOf = (c: string): [number, number] => RULE.domestic_by_country?.[c] ?? RULE.domestic ?? [1, 1];
-function pairFactors(p: MarketRow, q: MarketRow, ruleOnly = false): [number, number] {
-  if (p.country === q.country) return domesticOf(p.country);
-  const b = ruleOnly ? ruleBorder(p, q) : border(p, q);
-  return [b, b];
+function pairFactors(p: MarketRow, q: MarketRow, km: number): [number, number] {
+  if (p.country === q.country) return [RULE.domestic, km < RULE.near_km ? 0 : (p.fh ?? 0) * (q.th ?? 1)];
+  return abroadFactors(p, q, km, borderNumber(p.country, q.country) * borderX(p.country, q.country));
 }
-/** T-6732: q's resort factor on far trips from p (intercity.rs `PairRule::pull`). */
-function pullOf(p: MarketRow, q: MarketRow): number {
-  const px = q.px ?? 0;
-  if (!(px > 0) || RULE.pull_off?.includes(p.country)) return 1;
-  const g = p.country === q.country ? (RULE.pull_gamma ?? 0) : (RULE.pull_gamma_x ?? 0);
-  return g > 0 ? 1 + Math.expm1(g * px) : 1;
-}
-/** What a place brings to its longer trips with one other, `home`: both in one country (intercity.rs `PairRates::of`).
- * Every trip figure reads a row's `g`, `t`, `a` and `ta` here. */
-const pairRates = (r: MarketRow, _home: boolean): Pick<MarketRow, "g" | "t" | "a" | "ta"> => r;
-/** Trips a day from place p to q's attraction at `d` km (`Market::directed`), at ground/far factors `[bg, bt]`. */
-function directed(p: MarketRow, q: MarketRow, d: number, [bg, bt]: [number, number] = pairFactors(p, q)): number {
-  const home = p.country === q.country, from = pairRates(p, home), to = pairRates(q, home);
-  const rel = income(p) > 0 ? Math.min(income(q) / income(p), 1) ** RULE.eps_t : 1;
-  const gr = from.g > 0 ? bg * from.g * ground(d) * to.a : 0;
-  const tl = from.t > 0 ? bt * pullOf(p, q) * from.t * tail(d) * to.ta * rel : 0;
-  return gr + tl;
-}
-/** T-4632: what a near pair's trips from the rows (made with the rule's border factor) are multiplied by: both ways at
- * the centres, with the factor now against the rule's (`Market::near_scale`). */
-function nearScale(p: MarketRow, q: MarketRow, km: number): number {
-  const at = (d: number) => [directed(p, q, d) + directed(q, p, d), directed(p, q, d, pairFactors(p, q, true)) + directed(q, p, d, pairFactors(q, p, true))];
-  let [now, was] = at(km);
-  // (centres nearer than the ground's onset: the curve is common to both ways, so judged where it is on)
-  if (!(was > 0)) [now, was] = at(Math.max(km, RULE.onset_km[1]));
-  return was > 0 ? now / was : 1;
+function directed(p: MarketRow, q: MarketRow, [bg, bt]: [number, number], gr: number, tl: number): number {
+  return (p.g > 0 ? bg * p.g * gr * q.a : 0) + (p.pop > 0 ? bt * p.pop * tl * q.ta : 0);
 }
 /** Two places' longer trips a weekday each way: near ones from the rows, far ones by the rule at
  * their centres (`place_eachway`). */
@@ -515,64 +469,66 @@ export function placeTrips(a: number, b: number): number {
   const km = placeKm(p, q);
   if (km < RULE.near_km) {
     const t = (p.near.find((x) => x[0] === b) ?? q.near.find((x) => x[0] === a))?.[1] ?? 0;
-    return t > 0 && borderX(p.country, q.country) !== 1 ? t * nearScale(p, q, km) : t;
+    return t * borderX(p.country, q.country);
   }
-  return 0.5 * (directed(p, q, km) + directed(q, p, km));
+  const gr = ground(km), tl = tail(km);
+  return 0.5 * (directed(p, q, pairFactors(p, q, km), gr, tl) + directed(q, p, pairFactors(q, p, km), gr, tl));
+}
+
+/** The share of two places' longer trips, both ways together, that are holidays (sim `holiday_parts`): `HOLIDAY_B` of
+ * a trip's ordinary draw and all of its destination's holiday extra; 0 where either has no row. */
+export function holidayShare(a: number, b: number): number {
+  const p = marketRow(a), q = marketRow(b);
+  if (!p || !q) return 0;
+  const abroad = p.country !== q.country, least = HOLIDAY_B[abroad ? 1 : 0];
+  const km = placeKm(p, q), near = km < RULE.near_km;
+  const gr = near ? 1 : ground(km), tl = near ? 0 : tail(km);
+  const part = (v = 0) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+  // one direction's trips and the holiday share of them
+  const way = (from: MarketRow, to: MarketRow): [number, number] => {
+    const f = pairFactors(from, to, km), whole = directed(from, to, f, gr, tl);
+    const extra = { ...to, a: Math.max(0, to.a - to.pop * Math.min(to.inc, 1) ** RULE.eps), ta: to.ta * part(abroad ? to.hx : to.hh) };
+    return [whole, whole > 0 ? least + ((1 - least) * directed(from, extra, f, gr, tl)) / whole : least];
+  };
+  const [ab, out] = way(p, q), [ba, home] = way(q, p);
+  const res = ab + ba > 0 ? ab / (ab + ba) : 0.5;
+  return res * out + (1 - res) * home;
 }
 
 // ---------------------------------------------------------------- T-4617: trips across a border
 
-/** Two countries' long trips both ways a weekday, made of one entry per place on either side with trips across: its
- * trips there with no border at all (`free`: far pairs by the rule at the centres, near ones the rows' over the rule's
- * factor, split by direction at the centres as `nearScale` splits them) and the rule's factor from it (`b`, the border
- * as if open), so the rule's factors times k give sum(min(1, b k) free); and the commuters between the two a weekday,
- * both ways (the rows'), and (T-4683) those of them on a hand-listed pair of zones, by the factor it was made at. */
-export interface BorderSums { b: Float64Array; free: Float64Array; commuters: number; named: [factor: number, commuters: number][] }
+/** Long trips at number 1, in country key order so either country's cached sums work. */
+export interface BorderSums { out: number; back: number; commuters: number; named: Map<string, number> }
 
 /** The hand-listed pairs of zones (pipeline/border_pairs.json, `market.national.named`) made at a factor above 0, each with
  * its zones' countries and places; ones naming a zone this world lacks are left out */
 const NAMED = Object.entries(REGISTRY.market.national?.named ?? {}).flatMap(([key, f]) => {
   const [x, y] = key.split("|");
-  return f > 0 && isCity(x) && isCity(y) ? [{ key, f, cx: zoneCountry(x), cy: zoneCountry(y), px: cityById(x).place, py: cityById(y).place }] : [];
+  return f > 0 && isCity(x) && isCity(y) ? [{ key, f, cx: zoneCountry(x), cy: zoneCountry(y), placeX: cityById(x).place, placeY: cityById(y).place }] : [];
 });
-/** The factor places `p` and `q` (market places) were made at as a hand-listed pair; 0 if they are not one */
-const namedFactor = (p: number, q: number) => NAMED.find((n) => (n.px === p && n.py === q) || (n.px === q && n.py === p))?.f ?? 0;
-/** The hand-listed pairs of zones with one in country `a` and one in `b`, by their factors, as the sim's table takes them */
+const namedKey = (p: number, q: number) => NAMED.find((n) => (n.placeX === p && n.placeY === q) || (n.placeX === q && n.placeY === p))?.key;
 export function namedAcross(a: string, b: string): Record<string, number> {
   return Object.fromEntries(NAMED.filter((n) => (n.cx === a && n.cy === b) || (n.cx === b && n.cy === a)).map((n) => [n.key, n.f]));
 }
 
-/** The pair's long trips a weekday both ways with the rule's factor times `k` (`borderX`), held at 1. */
-export function borderLong(s: BorderSums, k: number): number {
-  let t = 0;
-  for (let i = 0; i < s.b.length; i++) t += (k === 1 ? s.b[i] : Math.min(1, s.b[i] * k)) * s.free[i];
-  return t;
+export function borderLong(key: string, s: BorderSums, k: number): number {
+  const [a, b] = key.split("|");
+  return k * (borderNumber(a, b) * s.out + borderNumber(b, a) * s.back);
 }
-/** The share of the pair's long trips with no border that the rule's factors keep, weighed by trips: the border's own
- * long-trip factor, as if open; NaN with no trips. */
-export function borderShare(s: BorderSums): number {
-  let free = 0;
-  for (const f of s.free) free += f;
-  return free > 0 ? borderLong(s, 1) / free : NaN;
+export function borderShare(key: string, s: BorderSums): number {
+  const free = s.out + s.back;
+  return free > 0 ? borderLong(key, s, 1) / free : NaN;
 }
 
 /** Per row, what every pair across a border reads (the rows in registry order) */
-interface Across { all: MarketRow[]; u: Float64Array; inc: Float64Array; ie: Float64Array; gen: Float64Array; pullX: Float64Array; byPlace: Map<number, number>; near: (Map<number, number> | undefined)[] }
+interface Across { all: MarketRow[]; u: Float64Array; byPlace: Map<number, number>; near: (Map<number, number> | undefined)[] }
 let across: { of: Map<number, MarketRow>; a: Across } | null = null;
 function acrossOf(r: Map<number, MarketRow>): Across {
   if (across?.of === r) return across.a;
   const all = [...r.values()], n = all.length;
-  const u = new Float64Array(3 * n), inc = new Float64Array(n), ie = new Float64Array(n), gen = new Float64Array(n), pullX = new Float64Array(n);
-  all.forEach((p, i) => {
-    u.set(unit(p), 3 * i);
-    inc[i] = income(p);
-    ie[i] = inc[i] ** RULE.eps_t;
-    gen[i] = RULE.border * inc[i] ** RULE.border_eps;
-    // (`pullOf` across a border: the resort factor's unfaded excess on the far part)
-    const full = (p.px ?? 0) > 0 ? Math.expm1((RULE.pull_gamma_x ?? 0) * p.px!) : 0;
-    pullX[i] = full > 0 ? full : 0;
-  });
-  const a: Across = { all, u, inc, ie, gen, pullX, byPlace: new Map(all.map((p, i) => [p.place, i])), near: new Array(n) };
+  const u = new Float64Array(3 * n);
+  all.forEach((p, i) => u.set(unit(p), 3 * i));
+  const a: Across = { all, u, byPlace: new Map(all.map((p, i) => [p.place, i])), near: new Array(n) };
   across = { of: r, a };
   return a;
 }
@@ -598,63 +554,54 @@ const countRows = (c: string) => { let n = 0; for (const r of rows!.values()) if
 
 async function workSums(a: string): Promise<Map<string, BorderSums>> {
   if (!(await loadMarketRows()) || !rows) throw new Error("market rows");
-  const x = acrossOf(rows), { all, u, inc, ie, gen, pullX, byPlace } = x, n = all.length;
+  const x = acrossOf(rows), { all, u, byPlace } = x, n = all.length;
   const nearOf = (i: number) => (x.near[i] ??= new Map(all[i].near.map(([q, t]) => [q, t])));
   const codes = [...new Set(all.map((r) => r.country))], ci = new Map(codes.map((c, i) => [c, i]));
   const cOf = Int32Array.from(all, (r) => ci.get(r.country)!), me = ci.get(a) ?? -1;
-  const floorWithMe = Float64Array.from(codes, (c) => (me >= 0 && c !== a ? pairFloor(a, c) : 0));
-  const rb = (i: number, other: number) => Math.max(floorWithMe[other], gen[i]);
-  const off = new Set(RULE.pull_off ?? []);
-  const pullOff = Uint8Array.from(all, (r) => (off.has(r.country) ? 1 : 0));
-  // trips a day from row i to row j's attraction at d km with no border (`directed` at b = 1)
-  const free = (i: number, j: number, gr: number, tl: number) => {
-    const p = pairRates(all[i], false), q = pairRates(all[j], false);
-    const pull = pullOff[i] || !(pullX[j] > 0) ? 1 : 1 + pullX[j];
-    const rel = inc[i] > 0 ? (inc[j] >= inc[i] ? 1 : ie[j] / ie[i]) : 1;
-    return (p.g > 0 ? p.g * gr * q.a : 0) + (p.t > 0 ? pull * p.t * tl * q.ta * rel : 0);
-  };
-  const lists = codes.map(() => ({ b: [] as number[], free: [] as number[], commuters: 0, named: new Map<number, number>() }));
-  const work = (l: (typeof lists)[number], from: number, to: number, k: number) => {
+  const outN = codes.map((b) => borderNumber(a, b)), backN = codes.map((b) => borderNumber(b, a));
+  const free = (p: MarketRow, q: MarketRow, km: number, gr: number, tl: number) => directed(p, q, abroadFactors(p, q, km, 1), gr, tl);
+  const lists: BorderSums[] = codes.map(() => ({ out: 0, back: 0, commuters: 0, named: new Map() }));
+  const work = (l: BorderSums, from: number, to: number, k: number) => {
     l.commuters += k;
-    const f = namedFactor(from, to);
-    if (f > 0) l.named.set(f, (l.named.get(f) ?? 0) + k);
+    const key = namedKey(from, to);
+    if (key) l.named.set(key, (l.named.get(key) ?? 0) + k);
   };
-  const fromHere = new Float64Array(codes.length), toHere = new Float64Array(n);
   let t0 = performance.now();
   for (let i = 0; i < n; i++) {
     if (cOf[i] !== me) continue;
-    fromHere.fill(0);
     for (let j = 0; j < n; j++) {
       const cj = cOf[j];
       if (cj === me) continue;
       const c = Math.hypot(u[3 * i] - u[3 * j], u[3 * i + 1] - u[3 * j + 1], u[3 * i + 2] - u[3 * j + 2]);
       const km = ((2 * EARTH_R) / 1000) * Math.asin(Math.min(c / 2, 1));
+      const p = all[i], q = all[j], sum = lists[cj];
       if (km < RULE.near_km) {
         const t = nearOf(i).get(all[j].place) ?? nearOf(j).get(all[i].place) ?? 0;
         if (!(t > 0)) continue;
-        let d = km, dpq = free(i, j, ground(d), tail(d)), dqp = free(j, i, ground(d), tail(d));
-        let w = rb(i, cj) * dpq + rb(j, cj) * dqp;
-        if (!(w > 0)) (d = Math.max(km, RULE.onset_km[1])), (dpq = free(i, j, ground(d), tail(d))), (dqp = free(j, i, ground(d), tail(d))), (w = rb(i, cj) * dpq + rb(j, cj) * dqp);
+        // The ground curve cancels in the split, even for centres below its onset.
+        const dpq = free(p, q, km, 1, 0), dqp = free(q, p, km, 1, 0);
+        const w = outN[cj] * dpq + backN[cj] * dqp;
         if (!(w > 0)) continue;
-        fromHere[cj] += (2 * t * dpq) / w;
-        toHere[j] += (2 * t * dqp) / w;
+        sum.out += (2 * t * dpq) / w;
+        sum.back += (2 * t * dqp) / w;
       } else {
         const gr = ground(km), tl = tail(km);
-        fromHere[cj] += free(i, j, gr, tl);
-        toHere[j] += free(j, i, gr, tl);
+        sum.out += free(p, q, km, gr, tl);
+        sum.back += free(q, p, km, gr, tl);
       }
     }
-    for (let c = 0; c < codes.length; c++) if (fromHere[c] > 0) lists[c].b.push(rb(i, c)), lists[c].free.push(fromHere[c]);
     for (const [w, k] of all[i].commute ?? []) { const j = byPlace.get(w); if (j !== undefined && cOf[j] !== me) work(lists[cOf[j]], all[i].place, w, k); }
     if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
   for (let j = 0; j < n; j++) {
     if (cOf[j] === me) continue;
-    if (toHere[j] > 0) lists[cOf[j]].b.push(rb(j, cOf[j])), lists[cOf[j]].free.push(toHere[j]);
     for (const [w, k] of all[j].commute ?? []) { const i = byPlace.get(w); if (i !== undefined && cOf[i] === me) work(lists[cOf[j]], all[j].place, w, k); }
   }
   const out = new Map<string, BorderSums>();
-  lists.forEach((l, c) => { if (c !== me && (l.b.length || l.commuters > 0)) out.set(codes[c], { b: Float64Array.from(l.b), free: Float64Array.from(l.free), commuters: l.commuters, named: [...l.named] }); });
+  lists.forEach((l, c) => {
+    if (a > codes[c]) [l.out, l.back] = [l.back, l.out];
+    if (c !== me && (l.out + l.back > 0 || l.commuters > 0)) out.set(codes[c], l);
+  });
   return out;
 }
 
@@ -679,14 +626,14 @@ export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number, kinds?: 
   const c = corridorOf(from.place, to.place);
   if (!c) return null;
   const trips = placeTrips(from.place, to.place) * (1 + leanSign(day) * placeLean(from.place, to.place));
-  const car = carBetween(from.place, to.place);
+  const car = carBetween(from.place, to.place), holidays = holidayShare(from.place, to.place);
   const wholeDay = PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
   return PERIODS.map((_, q) => {
     // `kinds` are the day's legs; a period's longer trips are one way
     const part = longerShare(day, q) / wholeDay;
     const n = kinds ? (kinds.long / LONG_LEGS) * part : trips * longerShare(day, q);
     return {
-      round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare,
+      round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare, holidays: n * holidays,
       railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin, driveMin: car ? car.driveMin : NaN, roadKm: car ? car.roadKm : NaN,
       km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: (kinds?.everyday ?? 0) * part, rail: 0, walk: (kinds?.walk ?? 0) * part, none: 0 }, commute: { legs: (kinds?.commute ?? 0) * part, rail: 0, none: 0 },
     };

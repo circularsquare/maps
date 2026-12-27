@@ -2,7 +2,7 @@
 // against the sim's (sim/src/demand/intercity.rs) on the world's rows: for a few thousand pairs of
 // places (near ones, far ones by road, across the Channel, to and from Hokkaido, across seas), the
 // distance, the car's minutes to the far place, the reference minutes, the corridor's plane and car
-// shares and the trips a day; and the longer trips' period shares on every kind of day. Run after
+// shares, the trips a day and the share of them that are holidays; and the longer trips' period shares on every kind of day. Run after
 // any change to the market's rule on either side.
 //   node trainworld/checks/t1148-market-rule.mjs
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import init, { MarketPacks, day_factors } from '../app/src/wasm/demand/sim.js';
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/demand/sim_bg.wasm', import.meta.url)) });
 // game/cities.ts reads the view from the URL as it loads
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
-const rule = await loadApp("export * from '@app/src/game/marketRule.ts'; export { marketWorld, REGISTRY } from '@app/src/game/cities.ts';");
+const rule = await loadApp("export * from '@app/src/game/marketRule.ts'; export { borderRatios, bordersJson } from '@app/src/game/borderTable.ts'; export { marketWorld } from '@app/src/game/cities.ts';");
 const reg = registry();
 const rowsText = marketRows();
 const rows = JSON.parse(rowsText);
@@ -28,6 +28,7 @@ function open(byZone) {
   rule.setMarketRows(byZone);
   // T-1277: the world as the game gives it the sim, its rows carrying each country's fare weight
   const packs = new MarketPacks(rule.marketWorld(JSON.stringify(byZone)));
+  if (rule.bordersJson()) packs.set_borders(rule.bordersJson());
   routed = drives ? packs.set_drives(drives) : 0;
   api = packs.market();
   // a market with no network, so `market_trip_between` answers from the rows
@@ -63,7 +64,7 @@ for (let tries = 0; tries < 4e6 && Object.values(kinds).some((k) => k.length < w
 }
 pairs = [...fixed, ...Object.values(kinds).flat()];
 function compare(what) {
-worst = { car: 0, ref: 0, air: 0, trips: 0 };
+worst = { car: 0, ref: 0, air: 0, trips: 0, holiday: 0 };
 const before = fails;
 for (const [a, b] of pairs) {
   const h = api.market_trip_between(0, 0, a, -1, 0, b, -1);
@@ -80,40 +81,51 @@ for (const [a, b] of pairs) {
   if (!near(air, modes[2 * k], 1e-4) || !near(carShare, modes[2 * k + 1], 1e-4)) fail(`${label}: plane ${air} car ${carShare} against the sim's ${modes[2 * k]} ${modes[2 * k + 1]}`);
   const t = rule.placeTrips(a, b);
   if (!near(2 * t, trips[k], 1e-6, 1e-5)) fail(`${label}: ${t} trips each way against the sim's ${trips[k] / 2}`);
+  const holiday = rule.holidayShare(a, b);
+  if (!near(holiday, h[29], 1e-4)) fail(`${label}: holiday share ${holiday} against the sim's ${h[29]}`);
+  worst.holiday = Math.max(worst.holiday, Math.abs(holiday - h[29]));
   if (car) worst.car = Math.max(worst.car, Math.abs(car.total - simCar));
   if (Number.isFinite(ref)) worst.ref = Math.max(worst.ref, Math.abs(ref - h[17]));
   worst.air = Math.max(worst.air, Math.abs(air - modes[2 * k]));
   worst.trips = Math.max(worst.trips, trips[k] > 0 ? Math.abs(2 * t - trips[k]) / trips[k] : 0);
 }
 const nRouted = pairs.filter(([a, b]) => rule.driveOf(a, b) !== rule.RULE_DRIVE).length;
-console.log(`${fails > before ? 'FAIL' : 'PASS'} t1148 place pairs${what}: ${pairs.length} (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')}; ${nRouted} routed, of ${routed} in the drives table), worst car ${worst.car.toFixed(4)} min, reference ${worst.ref.toFixed(4)} min, plane share ${worst.air.toExponential(1)}, trips ${worst.trips.toExponential(1)} of theirs`);
+console.log(`${fails > before ? 'FAIL' : 'PASS'} t1148 place pairs${what}: ${pairs.length} (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')}; ${nRouted} routed, of ${routed} in the drives table), worst car ${worst.car.toFixed(4)} min, reference ${worst.ref.toFixed(4)} min, plane share ${worst.air.toExponential(1)}, trips ${worst.trips.toExponential(1)} of theirs, holiday share ${worst.holiday.toExponential(1)}`);
 }
 compare('');
-// T-5538: per-pair border_floors on both sides (overrides open_area_border for FR|GB and DE|FR)
-{
-  const lh = JSON.parse(readFileSync(new URL('../pipeline/longhaul.json', import.meta.url), 'utf8'));
-  const prev = { open_area: rule.REGISTRY.market.rule.open_area, open_area_border: rule.REGISTRY.market.rule.open_area_border, border_floors: rule.REGISTRY.market.rule.border_floors };
-  Object.assign(rule.REGISTRY.market.rule, { open_area: lh.open_area, open_area_border: lh.open_area_border, border_floors: { 'FR|GB': 0.75, 'DE|FR': 0.8 } });
-  open(rows);
-  compare(' with border_floors (FR|GB=0.75, DE|FR=0.8)');
-  for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete rule.REGISTRY.market.rule[k]; else rule.REGISTRY.market.rule[k] = v; }
-  open(rows);
+// countrySums loads its own rows and drives. Give it the same files as the sim.
+const fetchBefore = globalThis.fetch;
+globalThis.fetch = async (url) => String(url).endsWith('market-drives.bin')
+  ? new Response(drives, { status: drives ? 200 : 404 }) : new Response(rowsText);
+try {
+  if (!await rule.loadMarketRows()) throw new Error('could not load local market rows');
+} finally {
+  globalThis.fetch = fetchBefore;
 }
-// T-6732: per-country domestic levels from longhaul.json (flattened as assign_places does) on both sides
-{
-  const lh = JSON.parse(readFileSync(new URL('../pipeline/longhaul.json', import.meta.url), 'utf8'));
-  const dom = lh.domestic;
-  const byCountry = {};
-  if (dom.open_area) for (const c of lh.open_area) byCountry[c] = dom.open_area;
-  for (const [k, v] of Object.entries(dom)) if (k !== 'default' && k !== 'open_area') byCountry[k] = v;
-  const prev = { domestic: rule.REGISTRY.market.rule.domestic, domestic_by_country: rule.REGISTRY.market.rule.domestic_by_country };
-  Object.assign(rule.REGISTRY.market.rule, { domestic: dom.default, domestic_by_country: byCountry });
-  open(rows);
-  compare(' with domestic levels (longhaul.json)');
-  for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete rule.REGISTRY.market.rule[k]; else rule.REGISTRY.market.rule[k] = v; }
-  open(rows);
+const norway = await rule.countrySums('NO');
+const totals = new Map();
+for (const p of row.values()) if (p.country === 'NO') {
+  for (const q of row.values()) if (q.country !== 'NO') {
+    totals.set(q.country, (totals.get(q.country) ?? 0) + 2 * rule.placeTrips(p.place, q.place));
+  }
 }
-
+if (!norway.size) fail('no country sums for Norway');
+for (const [cc, total] of totals) {
+  const sum = norway.get(cc);
+  const long = sum ? rule.borderLong(['NO', cc].sort().join('|'), sum, 1) : 0;
+  if (!near(long, total, 1e-6)) fail('NO-' + cc + ': country ' + long + ' vs places ' + total);
+}
+const sandbox = {};
+for (const [key, value] of [['FR|GB', 5], ['DE|FR', 0.2]]) {
+  const [a, b] = key.split('|');
+  const sums = await rule.pairSums(a, b);
+  sandbox[key] = [value / rule.borderShare(key, sums), 1];
+  const place = (cc) => places.find((p) => row.get(p).country === cc);
+  pairs.push([place(a), place(b)]);
+}
+rule.borderRatios.value = sandbox;
+open(rows);
+compare(' with FR|GB at 5 and DE|FR at 0.2');
 // the longer trips' period shares (days.rs share_out = SHARES x load factor for them)
 // day_factors is [7 days][purposes][5 periods] then [7 days][purposes] rates (weekday, Saturday, Sunday, away, going out, coming back, average: days.rs DAY_KINDS),
 // then [7 days] the longer trips' lean sign and touristy tilt (T-5958); the longer trips are the last purpose

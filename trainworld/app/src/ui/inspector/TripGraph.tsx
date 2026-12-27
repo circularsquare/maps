@@ -14,6 +14,7 @@ import { purposeColour, purposeName, type PurposeKey } from "../../game/purposes
 import { axisSpan, bandAt, binSums, LAYERS, layerCurves, lengthLayers, purposeLayers, type Layer, type LengthLayers } from "../../game/tripLengths";
 import { shownDay } from "../../game/ui";
 import { farTrips, lengthsOf, wantLengths } from "../../game/zoneLengths";
+import { loadMarketRows, marketRowsReady } from "../../game/marketRule";
 import { tipBullet, tipGrid } from "../tip";
 import { Segmented } from "../widgets";
 import { pct1 } from "../../game/tripText";
@@ -160,6 +161,9 @@ export function TripGraph({ city }: { city: City }) {
   const by = layersBy.value;
   // T-2136: the zone's rows, asked of the workers; the graph waits for them
   const rows = market ? rowsOf(market.corridors, city.place) : null;
+  // T-7842: the holidays among the trips to other places need the places' rows
+  const placeRows = marketRowsReady.value;
+  if (by === "purpose") void loadMarketRows();
   const g = useMemo(() => {
     const far = market ? farTrips(city.place, market.corridors) : [];
     if (!local || !far) return null;
@@ -169,7 +173,7 @@ export function TripGraph({ city }: { city: City }) {
     }
     const Ls = lengthLayers(local, far);
     return drawGraph(Ls, modeColour, (km) => modeTip(Ls, km));
-  }, [local, market, rows, city.place, by]);
+  }, [local, market, rows, placeRows, city.place, by]);
   if (!g) return null;
   const { edges, u0, u1, hx, drawn, tip } = g;
   const hb = hoverKm === null ? null : bandAt(edges, hoverKm);

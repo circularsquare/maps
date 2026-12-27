@@ -35,6 +35,7 @@ import { noteEditSolve } from "../game/editLeft";
 import { takesMarketless } from "../game/fareInEffect";
 import type { Fares } from "../game/fareCurve";
 import type { ToDemand } from "./demandProtocol";
+import type { ModelPurpose } from "../game/purposes";
 import { foldedLayout, dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
@@ -764,7 +765,7 @@ export class DemandClientPublish {
     const b = (this.h.packs.bareOpen.get(id) ?? this.h.packs.bareKept.get(id))!;
     let trips = 0, rail = 0, walk = 0, none = 0;
     const trainShareByPeriod: [string, number][] = PERIODS.map((period, q) => {
-      const s = day !== 0 && this.h.solver.dayTable.length ? summaryOnDay(b.summary[q], b.parts[q], b.keys, (key) => dayFactor(this.h.solver.dayTable, day, key, q)) : b.summary[q];
+      const s = day !== 0 && this.h.solver.dayTable.length ? summaryOnDay(b.summary[q], b.parts[q], b.keys, (key) => dayFactor(this.h.solver.dayTable, day, key as ModelPurpose, q)) : b.summary[q];
       const [, t, ra, wa] = s;
       trips += t; rail += ra; walk += wa; none += s[13] ?? 0;
       return [period.name, t > 0 ? 100 * ra / t : 0];

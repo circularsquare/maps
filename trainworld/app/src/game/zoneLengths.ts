@@ -6,6 +6,7 @@ import { CITIES, type City, type CityId } from "./cities";
 import { greatCircleM } from "./frame";
 import { demandAskTurn, demandView, eachCorridor, rowsOf, zoneTripLengths, type Corridors } from "./demand";
 import type { FarTrips, TripLengths } from "./tripLengths";
+import { holidayShare } from "./marketRule";
 import { shownDay } from "./ui";
 
 /** Each zone's newest answer; one of an older solve or day stays until the next lands. */
@@ -64,7 +65,7 @@ export function farTrips(place: number, c: Corridors): FarTrips[] | null {
   eachCorridor(c, r, (from, to) => from !== to && (from === place || to === place), (from, to, v) => {
     const other = from === place ? to : from;
     const there = placeCity(other)?.center;
-    out.push({ km: here && there ? km(here, there) : Infinity, trips: v.trips, rail: v.rail, air: v.air });
+    out.push({ km: here && there ? km(here, there) : Infinity, trips: v.trips, holidays: holidayShare(place, other) * (v.trips - v.commutes), rail: v.rail, air: v.air });
   });
   return out;
 }

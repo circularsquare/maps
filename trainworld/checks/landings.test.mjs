@@ -118,7 +118,7 @@ test('external source inputs restart checks except stamped Rust world tables', (
     }
   }
   for (const input of ['sim trainworld/pipeline/readsave.py', 'sim trainworld/pipeline/borders.json',
-    'sim trainworld/app/src/game/countryIncome.json', 'app trainworld/pipeline/longhaul.json', 'app trainworld/app/src/game/registry.json'])
+    'sim trainworld/app/src/game/countryIncome.json', 'app trainworld/app/src/game/registry.json'])
     assert.ok(seen.has(input), input);
 });
 

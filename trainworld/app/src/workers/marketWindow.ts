@@ -45,7 +45,7 @@ export function applyWindow(to: WindowSums, market: OnRiders, delta: readonly Fl
       for (let i = 0; i < kinds; i++) { const j = (1 + i) * N + k, x = term(ev[i][b * N + k]); v[j] = Math.max(0, v[j] + x); rest -= x; }
       const at = last * N + k, was = v[at];
       v[at] = Math.max(0, was + rest);
-      if (lean) for (const j of [b * N + k, (3 + b) * N + k]) lean[j] = term(lean[j] * shareLeft(was, v[at]));
+      if (lean) for (const j of [b * N + k, (3 + b) * N + k, (6 + b) * N + k]) lean[j] = term(lean[j] * shareLeft(was, v[at]));
     }
   });
 }

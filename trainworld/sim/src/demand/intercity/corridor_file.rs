@@ -60,101 +60,25 @@ pub(super) fn src_key() -> u64 {
     hash64(SRC_HASH.as_bytes())
 }
 
-/// What `Market::corridor_table` reads of each place, worked out once a place (and the income ratio's
-/// power once a pair of incomes, a few hundred incomes against millions of pairs), so the table's loop and
-/// a corridor worked out alone (`Market::trips_alone`) give the same bits.
-pub(super) struct TripPrep {
-    /// the border factor's general part, as `pair_trip_rule`'s
-    general: Vec<f64>,
-    /// dense nc x nc country-pair border floor matrix (`pair_floor`)
-    floor: Vec<f64>,
-    nc: usize,
-    /// T-6732: each country's domestic `[kR, kT]` levels
-    dom: Vec<[f64; 2]>,
-    /// by country (ids name one country each): its residents see no resort factor
-    off: Vec<bool>,
-    /// T-6732: a place's resort factor on far trips from its own country and from abroad
-    pull_home: Vec<f64>,
-    pull_abroad: Vec<f64>,
-    inc_id: Vec<u32>,
-    rels: Vec<f64>,
-    ni: usize,
-}
-impl TripPrep {
-    pub(super) fn of(m: &Market) -> TripPrep {
-        let rule = &m.rule;
-        let general: Vec<f64> = m.places.iter().map(|p| rule.border * p.inc.powf(rule.border_eps)).collect();
-        let nc = m.countries.len();
-        let mut floor = vec![0.0; nc * nc];
-        for i in 0..nc {
-            for j in 0..nc {
-                if i != j {
-                    floor[i * nc + j] = pair_floor(rule, &m.countries[i], &m.countries[j]);
-                }
-            }
-        }
-        let dom: Vec<[f64; 2]> = m.countries.iter().map(|c| rule.domestic_of(c)).collect();
-        let home_gamma: Vec<f64> = m.countries.iter().map(|c| rule.pull_gamma_of(c, c)).collect();
-        let off: Vec<bool> = m.countries.iter().map(|c| rule.pull_off.contains(c)).collect();
-        let pull_of = |q: &Place, gamma: f64| if q.px > 0. { (gamma * q.px).exp_m1() } else { 0. };
-        let pull_home: Vec<f64> = m.places.iter().map(|q| if q.has { pull_of(q, home_gamma[q.country as usize]) } else { 0. }).collect();
-        let pull_abroad: Vec<f64> = m.places.iter().map(|q| if q.has { pull_of(q, rule.pull_gamma_x) } else { 0. }).collect();
-        let mut incs: Vec<f64> = m.places.iter().filter(|p| p.has).map(|p| p.inc).collect();
-        incs.sort_by(f64::total_cmp);
-        incs.dedup_by(|a, b| a.to_bits() == b.to_bits());
-        let inc_id: Vec<u32> = m.places.iter().map(|p| if p.has { incs.binary_search_by(|x| x.total_cmp(&p.inc)).map_or(u32::MAX, |k| k as u32) } else { u32::MAX }).collect();
-        let ni = incs.len();
-        let rels: Vec<f64> = (0..ni * ni)
-            .map(|k| {
-                let (pi, qi) = (incs[k / ni], incs[k % ni]);
-                // a ratio of 1 or more is held at 1, and 1 to any power is 1
-                if pi > 0. {
-                    let x = (qi / pi).min(1.);
-                    if x == 1. { 1. } else { x.powf(rule.eps_t) }
-                } else {
-                    1.
-                }
-            })
-            .collect();
-        TripPrep { general, floor, nc, dom, off, pull_home, pull_abroad, inc_id, rels, ni }
-    }
-    /// `pair_trip_rule`'s factors from place i to place j: ground, far, income ratio, resort factor; `home`: in one
-    /// country.
+impl Market {
+    /// Near totals already include both directions. Far trips share the curves at the centres.
     #[inline(always)]
-    fn factors(&self, m: &Market, i: usize, j: usize, home: bool) -> (f64, f64, f64, f64) {
-        let (p, q) = (&m.places[i], &m.places[j]);
-        let (bg, bt) = if home {
-            let [kr, kt] = self.dom[p.country as usize];
-            (kr, kt)
-        } else {
-            let b = self.floor[p.country as usize * self.nc + q.country as usize].max(self.general[i]);
-            let b = m.borders.long_b(b, p.country, q.country);
-            (b, b)
-        };
-        let rel = self.rels[self.inc_id[i] as usize * self.ni + self.inc_id[j] as usize];
-        let pull = if q.px > 0. && !self.off[p.country as usize] { if home { self.pull_home[j] } else { self.pull_abroad[j] } } else { 0. };
-        (bg, bt, rel, pull)
-    }
-    /// Places i <= j (both with zones): their longer trips a day each way, as `place_eachway` gives them.
-    #[inline(always)]
-    pub(super) fn trip(&self, m: &Market, i: usize, j: usize) -> f64 {
-        let (p, q, rule) = (&m.places[i], &m.places[j], &m.rule);
+    pub(super) fn corridor_eachway(&self, i: usize, j: usize) -> f64 {
+        let (p, q, rule) = (&self.places[i], &self.places[j], &self.rule);
         let km = if i == j {
             0.
-        } else if m.ground {
+        } else if self.ground {
             chord_km(&p.u, &q.u)
         } else {
             ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64
         };
         if km < rule.near_km {
             let k = (i as u32, j as u32);
-            m.near.get(&k).copied().unwrap_or(0.)
+            self.near.get(&k).copied().unwrap_or(0.)
         } else {
-            let home = p.country == q.country;
-            let (p, q) = (p.pair_rates(home), q.pair_rates(home));
-            // the curves at the pair's distance once for both directions (`directed_by`'s, to the bit)
             let curves = (rule.ground(km), rule.tail(km));
-            (Market::directed_with(self.factors(m, i, j, home), &p, &q, curves) + Market::directed_with(self.factors(m, j, i, home), &q, &p, curves)) * 0.5
+            let one = |from: &Place, to: &Place| Market::directed_with(rule.factors(&self.borders, from, to, km), &from.pair_rates(), &to.pair_rates(), curves);
+            (one(p, q) + one(q, p)) * 0.5
         }
     }
 }
@@ -256,14 +180,13 @@ impl Market {
         if f.book.sums.len() != 5 * np {
             return None;
         }
-        let prep = TripPrep::of(self);
         let directs = Directs::of(&self.places);
         for s in &f.samples {
             let (a, b) = (s.a as usize, s.b as usize);
             if a > b || b >= np {
                 return None;
             }
-            let t = if self.places[a].has && self.places[b].has { prep.trip(self, a, b) } else { 0. };
+            let t = if self.places[a].has && self.places[b].has { self.corridor_eachway(a, b) } else { 0. };
             let t = if t > 0. { (2. * t) as f32 as f64 } else { 0. };
             let mode = self.corridor_mode_with(&directs, a, b, false);
             if t.to_bits() != s.trips.to_bits() || mode.map(f32::to_bits) != s.mode.map(f32::to_bits) {
@@ -271,7 +194,7 @@ impl Market {
             }
         }
         let (commute, commuters) = self.corridor_commutes(Some(commute_rows));
-        Some(Corridors { id: next_corridors_id(), daily: f.daily, table: Default::default(), book: Some(f.book.clone()), prep: prep.into(), commute, commuters, place_pairs: f.place_pairs, rows: Default::default() })
+        Some(Corridors { id: next_corridors_id(), daily: f.daily, table: Default::default(), book: Some(f.book.clone()), commute, commuters, place_pairs: f.place_pairs, rows: Default::default() })
     }
 }
 
@@ -335,7 +258,7 @@ impl MarketPacks {
         if w.rows.is_none() {
             return Err("a corridor file needs the world's rows".into());
         }
-        let borders = BorderIn { closed: self.borders.closed.clone(), table: BTreeMap::new() };
+        let borders = BorderIn::default();
         let b = Built { zones: vec![], rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, legacy_commutes: vec![], drives: self.drives.clone(), attractions: vec![], borders };
         let api = IntercityApi::on(Rc::new(build_for(b, None, None, None)?));
         let m = &*api.m;

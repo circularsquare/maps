@@ -110,6 +110,16 @@ export interface PurposeDemand {
   stations: Map<string, StationDemand>;
 }
 
+/** Each line's longer trips, Holidays and Long trips together (T-7842). */
+export function allLong(dv: DemandView): Map<string, PurposeLine> | undefined {
+  const a = dv.purposes?.get("longer")?.lines, b = dv.purposes?.get("holidays")?.lines;
+  if (!a || !b) return a ?? b;
+  return new Map([...a].map(([id, x]) => {
+    const y = b.get(id);
+    return [id, y ? { ...x, ridersPerDay: x.ridersPerDay + y.ridersPerDay, boardings: x.boardings.map((v, i) => v + y.boardings[i]), loads: x.loads.map((p, q) => p.map((v, k) => v + y.loads[q][k])) } : x];
+  }));
+}
+
 /** T-1279: whether `dv` has riders for the line as its stops are now; until it does, the boarding
  * account runs its trains empty, so their crowding is not known (the map draws them striped). */
 export function lineFiguresIn(dv: DemandView | null, lineId: string, stops: number, back?: number): boolean {
@@ -117,7 +127,7 @@ export function lineFiguresIn(dv: DemandView | null, lineId: string, stops: numb
   return figuresFit(d?.loads, stops, back, d);
 }
 
-export { lineLoadsFor } from "./carryLoads";
+export { lineLoadsFor, purposeOnLine } from "./carryLoads";
 
 /** The regional layer (T-117, T-276): trips a day include the commutes between zones; each
  * corridor's trips and rail are both parts together, `commutes` and `commuteRail` the commute legs;

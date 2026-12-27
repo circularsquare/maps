@@ -75,10 +75,12 @@ class File(unittest.TestCase):
 
 
 class Purposes(unittest.TestCase):
-    """T-6742: purpose rows and shares cite full cards and name purposes; rows() keeps them apart from the all-purpose
-    rows unless a purpose is asked for."""
+    """Survey cards retain the original purpose breakdowns alongside the all-purpose targets."""
 
-    US = [0.0, 25.0, 50.0, 100.0, 150.0, 200.0, 300.0, 500.0, 1000.0, None]
+    def assert_purposes(self, key, extra=()):
+        names = ("social", "business", "tourism", "outings") + extra
+        parts = key.split("+")
+        self.assertEqual(parts, [name for name in names if name in parts])
 
     def test_ids_are_unique_across_every_list(self):
         data = ST.load()
@@ -90,7 +92,7 @@ class Purposes(unittest.TestCase):
         for r in data["by_purpose"]:
             self.assertIn(r["source"], data["sources"], r["id"])
             self.assertIn(r["scope"], ST.SCOPES, r["id"])
-            ST.purpose_key(r["purpose"])
+            self.assert_purposes(r["purpose"])
             lo, hi = r["band"]
             self.assertTrue(hi is None or lo < hi, r["id"])
             self.assertGreater(r["value"], 0, r["id"])
@@ -106,7 +108,7 @@ class Purposes(unittest.TestCase):
             self.assertIn(r["scope"], ST.SCOPES, r["id"])
             self.assertTrue(r["steps"], r["id"])
             for k, v in r["shares"].items():
-                ST.purpose_key(k, extra=("other",))
+                self.assert_purposes(k, extra=("other",))
                 self.assertGreater(v, 0, (r["id"], k))
             self.assertAlmostEqual(sum(r["shares"].values()), 1, delta=0.005, msg=r["id"])
 
@@ -115,31 +117,6 @@ class Purposes(unittest.TestCase):
         for cc, scope in sorted({(r["country"], r["scope"]) for r in data["targets"] if not r.get("region")}):
             for r in ST.rows(cc, scope, edges=GAME_EDGES, by_dest=True, data=data):
                 self.assertNotIn("purpose", r, r["id"])
-
-    def test_a_purpose_reads_its_own_rows(self):
-        social = ST.rows("US", "domestic", edges=self.US, purpose="social")
-        self.assertEqual([r["band"][0] for r in social], [25, 50, 100, 150, 200, 300, 500, 1000])
-        self.assertEqual({r["purpose"] for r in social}, {"social"})
-        self.assertEqual(len(ST.rows("GB", "domestic", edges=GAME_EDGES, purpose="social+tourism")), 2)
-        with self.assertRaisesRegex(ST.Mismatch, "scope: no JP social rows"):
-            ST.rows("JP", "domestic", edges=GAME_EDGES, purpose="social")
-
-    def test_a_bad_purpose_key_is_refused_before_any_row_is_read(self):
-        for bad in ("visits", "tourism+social", "social+social", ""):
-            with self.assertRaises(ValueError, msg=bad):
-                ST.purpose_key(bad)
-        with self.assertRaisesRegex(ValueError, "purpose 'visits'"):
-            ST.rows("US", "domestic", edges=self.US, purpose="visits", data={"targets": [], "by_purpose": []})
-
-    def test_shares_are_read_by_scope(self):
-        (jp,) = ST.shares("JP", "domestic")
-        self.assertEqual(sorted(jp["shares"]), ["business", "social+outings", "tourism"])
-        with self.assertRaisesRegex(ST.Mismatch, r"scope: no BR share rows in scope domestic \(br-pnad-shares is both\)"):
-            ST.shares("BR", "domestic")
-        with self.assertRaisesRegex(ST.Mismatch, "scope: no XX share rows"):
-            ST.shares("XX", "both")
-        with self.assertRaisesRegex(ValueError, "scope 'abroad'"):
-            ST.shares("JP", "abroad")
 
 
 class Pairs(unittest.TestCase):

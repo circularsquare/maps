@@ -7,7 +7,7 @@
 // total sums, so the parts add up to the number shown above them.
 
 import { demandView, type DemandView } from "../../game/demand";
-import { PURPOSES, purposeColour, type PurposeKey } from "../../game/purposes";
+import { PURPOSES, purposeColour, splitFilter, type PurposeKey } from "../../game/purposes";
 import { purposeFilter } from "../../game/ui";
 import { t } from "../../i18n";
 import { SegBar } from "../widgets";
@@ -46,7 +46,8 @@ export function PurposeSplit({ scope, unit }: { scope: SplitScope; unit: string 
   if (!split) return null;
   const all = split.parts.reduce((a, p) => a + p.n, 0);
   if (all <= 0) return null;
-  const shown = purposeFilter.value;
+  const of = (key: PurposeKey) => split.parts.find((p) => p.key === key)!.n;
+  const shown = splitFilter(purposeFilter.value, of("holidays"), of("longer"));
   // T-293: shares only; the panels count today's riders, not a whole day's forecast
   const words = (p: { key: PurposeKey; n: number }) =>
     t("purposeSplit.words", { name: PURPOSES.find((q) => q.key === p.key)!.name, share: pctOf(p.n, all), unit });

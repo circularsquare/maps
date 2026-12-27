@@ -1,5 +1,4 @@
-//! T-4632, T-4634 (notes/T-4617.md): a border table scales a pair's long trips by its ratio (its commutes and outings by
-//! theirs) and a closed border carries no long trips; no table, or one naming no country here, gives today's bits.
+//! docs/regional.md 5.1 The total travel market, then rail's share.
 
 use super::tests::{rows_json, world_packs, RULE};
 use super::*;
@@ -29,8 +28,8 @@ fn packs() -> Vec<String> {
     packs[0] = v.to_string();
     packs
 }
-fn world(rows: &str, closed: &str) -> String {
-    format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows},"closed":{closed},"attractions":[]}}"#)
+fn world(rows: &str) -> String {
+    format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows},"attractions":[]}}"#)
 }
 fn held(world: &str, packs: &[String], table: Option<&str>) -> (MarketPacks, IntercityApi) {
     let mut h = MarketPacks::new(world).unwrap();
@@ -66,21 +65,17 @@ fn near(x: f64, y: f64, tol: f64) -> bool {
 fn no_table_or_one_of_absent_countries_gives_todays_bits() {
     let p = packs();
     let rows = rows_json(&p);
-    let base = figures(&held(&world(&rows, "[]"), &p, None).1);
-    // (a world written before T-4634, with no closed list)
-    let old = format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows},"attractions":[]}}"#);
-    assert_eq!(figures(&held(&old, &p, None).1), base);
+    let base = figures(&held(&world(&rows), &p, None).1);
     for t in ["{}", r#"{"XX|YY":[3,2]}"#, r#"{"AA|XX":[0,0]}"#] {
-        assert_eq!(figures(&held(&world(&rows, "[]"), &p, Some(t)).1), base, "{t}");
+        assert_eq!(figures(&held(&world(&rows), &p, Some(t)).1), base, "{t}");
     }
-    assert_eq!(figures(&held(&world(&rows, r#"["XX|YY","AA|XX"]"#), &p, None).1), base);
 }
 
 #[test]
 fn a_pairs_trips_scale_by_its_ratios() {
     let p = packs();
     let rows = rows_json(&p);
-    let w = world(&rows, "[]");
+    let w = world(&rows);
     let (_, a) = held(&w, &p, None);
     // AA-BB far (places 0 and 3 with 2), AA-CC near (0 and 3 with 1); CC-BB keeps the rule's
     let (_, b) = held(&w, &p, Some(r#"{"AA|BB":[2,1],"AA|CC":[0.5,3]}"#));
@@ -116,9 +111,11 @@ fn a_pairs_trips_scale_by_its_ratios() {
         }
     }
     assert!(mb.cw.daily != ma.cw.daily);
-    // a huge ratio: the border factor held at 1
     let (_, h) = held(&w, &p, Some(r#"{"AA|BB":[1e6,1]}"#));
-    assert_eq!((h.m.pr(0, 2).bg, h.m.pr(0, 2).bt, h.m.pr(2, 0).bg, h.m.pr(2, 0).bt), (1., 1., 1., 1.));
+    for (i, j) in [(0, 2), (2, 0)] {
+        let (old, new) = (ma.pr(i, j), h.m.pr(i, j));
+        assert!(near(new.bg, 1e6 * old.bg, 1e-15) && near(new.bt, 1e6 * old.bt, 1e-15));
+    }
 }
 
 #[test]
@@ -127,7 +124,7 @@ fn a_hand_listed_pack_pair_is_held_at_one_over_its_own_factor() {
     // that takes the country's to 1 would take p0-p1's to 5 times that, so it is held at 1 over 0.2
     let p = packs();
     let rows = rows_json(&p);
-    let w = world(&rows, "[]");
+    let w = world(&rows);
     let (_, a) = held(&w, &p, None);
     let base = (a.m.commutes[0].2, a.m.everyday[0].trips);
     let row = |t: &str| {
@@ -137,51 +134,87 @@ fn a_hand_listed_pack_pair_is_held_at_one_over_its_own_factor() {
     };
     // a country ratio of 20 (1 over 0.05): the named pair takes 5, the rest of the pair 20 (none here), a pair of another
     // country its own
-    let (c, e, on) = row(r#"{"AA|CC":[1e6,20,{"p0|p1":0.2}]}"#);
+    let (c, e, on) = row(r#"{"AA|CC":[1e6,20,{"p0|p1":5}]}"#);
     assert_eq!((c, e), (base.0 * 5., base.1 * 5.));
     assert_eq!(on, 8000. * 5.);
     // the ids read in either order, the factor of a pair listed beside it does not matter
-    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p1|p0":0.2,"p0|p3":0.5}]}"#), row(r#"{"AA|CC":[1e6,20,{"p0|p1":0.2}]}"#));
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p1|p0":5,"p0|p3":0.5}]}"#), row(r#"{"AA|CC":[1e6,20,{"p0|p1":5}]}"#));
     // a ratio under the cap is the ratio: k 2 gives 2
-    assert_eq!(row(r#"{"AA|CC":[2,2,{"p0|p1":0.2}]}"#).0, base.0 * 2.);
+    assert_eq!(row(r#"{"AA|CC":[2,2,{"p0|p1":2}]}"#).0, base.0 * 2.);
     // a pair with no list, or whose packs are not in the pair's countries, keeps the country's ratio
     assert_eq!(row(r#"{"AA|CC":[1e6,20]}"#).0, base.0 * 20.);
-    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p2|p1":0.2}]}"#).0, base.0 * 20.);
-    // a pair made at 0 has no trips to scale: the country's ratio
-    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p0|p1":0}]}"#).0, base.0 * 20.);
-    // a factor of 1 caps at 1
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p2|p1":5}]}"#).0, base.0 * 20.);
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p0|p1":0}]}"#).0, 0.);
     assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p0|p1":1}]}"#).0, base.0);
 }
 
+// docs/regional.md "Sites, pairs and what is solved"
 #[test]
-fn closed_borders_carry_no_long_trips() {
+fn directed_border_numbers_scale_only_their_pair() {
+    let mut p = packs();
+    // CC has both a near place and a far place across the same border.
+    p.push(p[2].replace(r#""country":"BB""#, r#""country":"CC""#).replace(r#""place":2"#, r#""place":4"#).replace("p2", "p4"));
+    let build = |k: f64| {
+        // Exclude threshold crossings when comparing two sets of packed near totals.
+        let rule = RULE.replace(r#""min_trips":0.01"#, r#""min_trips":0"#)
+            .replace("0 0.4 0.2", &format!("0 0.4 {}", 0.2 * k))
+            .replace("0.6 0.5 0", &format!("{} 0.5 0", 0.6 * k));
+        let rows = t7789::home_rows(&tests::composition(&p, None).replace(RULE, &rule), 0.0001);
+        held(&world(&rows).replace(RULE, &rule), &p, None).1
+    };
+    let (base, raised) = (build(1.), build(5.));
+    for (i, j) in [(0, 1), (0, 4)] {
+        let t = base.m.place_eachway(i, j);
+        assert!(t > 0. && near(raised.m.place_eachway(i, j), 5. * t, 1e-12));
+    }
+    for (i, j) in [(0, 3), (1, 2), (0, 2), (0, 0)] {
+        assert_eq!(base.m.place_eachway(i, j).to_bits(), raised.m.place_eachway(i, j).to_bits());
+    }
+}
+
+// docs/regional.md "Sites, pairs and what is solved"
+#[test]
+fn only_neighbors_abroad_keep_their_border_weight() {
     let p = packs();
-    let rows = rows_json(&p);
-    let (_, open) = held(&world(&rows, "[]"), &p, None);
-    let (_, shut) = held(&world(&rows, r#"["AA|BB","AA|CC"]"#), &p, None);
-    let (mo, ms) = (&open.m, &shut.m);
-    assert_eq!((ms.pr(0, 2).bg, ms.pr(0, 2).bt, ms.pr(2, 0).bg, ms.pr(2, 0).bt, ms.pr(1, 3).bg, ms.pr(1, 3).bt), (0., 0., 0., 0., 0., 0.));
-    for (i, j) in [(0, 2), (2, 3), (0, 1), (1, 3)] {
-        assert!(mo.place_eachway(i, j) > 0. && ms.place_eachway(i, j) == 0., "{i}-{j}");
+    let (_, a) = held(&world(&rows_json(&p)), &p, None);
+    let m = &a.m;
+    let from = m.places[1].pair_rates();
+    for j in [0, 3] {
+        let r = m.pr(1, j);
+        let to = m.places[j].pair_rates();
+        let want = 0.6 * 0.3 * 0.8 * from.g * m.rule.ground(r.km) * to.a;
+        assert!(want > 0. && near(m.directed_by(&r, &from, &to, r.km), want, 1e-12));
+        assert_eq!(r.bt, 0.);
     }
-    assert_eq!(ms.near[&(0, 1)], 0.);
-    // every other pair, the commutes and outings: as open
-    for (i, j) in [(1, 2), (0, 3), (0, 0), (2, 2)] {
-        assert_eq!(mo.place_eachway(i, j).to_bits(), ms.place_eachway(i, j).to_bits(), "{i}-{j}");
+}
+
+// docs/regional.md "Sites, pairs and what is solved"
+#[test]
+fn small_border_numbers_survive_composition() {
+    let p = packs();
+    let w = world(&rows_json(&p)).replace("0 0.4 0.2", "0 0.00001 0.2");
+    let (_, a) = held(&w, &p, None);
+    let r = a.m.pr(0, 2);
+    assert!(near(r.bt, 0.00001 * 0.0001 * 1.2, 1e-15));
+}
+
+// docs/regional.md "Sites, pairs and what is solved"
+#[test]
+fn border_rule_requires_both_keys_and_square_nonnegative_numbers() {
+    let w = world("[]");
+    for bad in ["0 0.4", "0 -1 0.2", "0 NaN 0.2"] {
+        assert!(MarketPacks::new(&w.replace("0 0.4 0.2", bad)).is_err());
     }
-    assert_eq!((mo.commutes[0].2, mo.everyday[0].trips), (ms.commutes[0].2, ms.everyday[0].trips));
-    // a sandbox's ratio on a closed pair scales the rule's factor
-    let (_, again) = held(&world(&rows, r#"["AA|BB"]"#), &p, Some(r#"{"AA|BB":[2,1]}"#));
-    assert!(near(again.m.pr(0, 2).bg, 2. * mo.pr(0, 2).bg, 1e-15) && near(again.m.pr(0, 2).bt, 2. * mo.pr(0, 2).bt, 1e-15));
-    assert!(near(again.m.place_eachway(0, 2), 2. * mo.place_eachway(0, 2), 1e-12));
+    for key in ["border_table", "near_abroad"] {
+        assert!(MarketPacks::new(&w.replace(key, "missing")).is_err());
+    }
 }
 
 #[test]
 fn a_table_is_composed_without_the_corridor_file() {
     let p = packs();
     let rows = rows_json(&p);
-    let w = world(&rows, r#"["AA|BB"]"#);
-    // (made under the closed border: the world's key holds it)
+    let w = world(&rows).replace("0 0.4 0.2", "0 0.3 0.2");
     let file = MarketPacks::new(&w).unwrap().corridor_file().unwrap();
     let t1 = r#"{"AA|CC":[0.5,3]}"#;
     let t2 = r#"{"AA|CC":[0.25,2]}"#;
@@ -207,8 +240,7 @@ fn a_table_is_composed_without_the_corridor_file() {
     m.set_borders("{}").unwrap();
     assert_eq!(figures(&m.market().unwrap()), plain);
     assert_eq!(m.corridors_state(), FILE_USED);
-    // a file made with the border open is another world's
-    let open = MarketPacks::new(&world(&rows, "[]")).unwrap().corridor_file().unwrap();
+    let open = MarketPacks::new(&world(&rows)).unwrap().corridor_file().unwrap();
     let mut m = MarketPacks::new(&w).unwrap();
     m.set_corridors(&open);
     m.add(&p[0], &[]).unwrap();
@@ -216,17 +248,15 @@ fn a_table_is_composed_without_the_corridor_file() {
     assert_eq!(m.corridors_state(), FILE_OTHER_WORLD);
 }
 
+// docs/regional.md "Sites, pairs and what is solved"
 #[test]
-fn bad_tables_and_closed_lists_are_refused() {
+fn bad_tables_are_refused() {
     let p = packs();
     let rows = rows_json(&p);
-    let mut m = MarketPacks::new(&world(&rows, "[]")).unwrap();
+    let mut m = MarketPacks::new(&world(&rows)).unwrap();
     m.set_borders(r#"{"AA|CC":[0.5,3]}"#).unwrap();
     for bad in ["", "[]", r#"{"AA":[1,1]}"#, r#"{"AA|AA":[1,1]}"#, r#"{"|BB":[1,1]}"#, r#"{"AA|BB|CC":[1,1]}"#, r#"{"AA|BB":[-1,1]}"#, r#"{"AA|BB":[1,-0.5]}"#, r#"{"AA|BB":[1]}"#, r#"{"AA|BB":[1,1],"BB|AA":[2,2]}"#, r#"{"AA|BB":[1,1,{"p0":0.2}]}"#, r#"{"AA|BB":[1,1,{"p0|p1":-1}]}"#, r#"{"AA|BB":[1,1,1]}"#] {
         assert!(m.set_borders(bad).is_err(), "{bad}");
     }
     assert_eq!(m.borders.table.len(), 1, "a refused table leaves the one held");
-    for bad in [r#"["AA"]"#, r#"["AA|AA"]"#, r#"["AA|"]"#] {
-        assert!(MarketPacks::new(&world(&rows, bad)).is_err(), "{bad}");
-    }
 }

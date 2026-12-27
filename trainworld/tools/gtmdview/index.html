@@ -119,7 +119,7 @@ footer {border-top:1px solid #d9e2e0; padding-top:14px; line-height:1.65}
 </main>
 
 <main id="visitors" class="stack" hidden>
-<div class="controls"><nav id="vsort"><button>Most added pull</button><button>Most visitors</button><button>Resort factor today</button></nav><select id="vcountry" aria-label="Country" style="font-size:16px;width:220px"></select></div>
+<div class="controls"><nav id="vsort"><button>Most added pull</button><button>Most visitors</button></nav><select id="vcountry" aria-label="Country" style="font-size:16px;width:220px"></select></div>
 <p id="vnote"></p>
 <table id="vtable"></table>
 </main>
@@ -518,15 +518,14 @@ function renderVisitors() {
   }
   document.querySelectorAll('#vsort button').forEach((b,i) => b.setAttribute('aria-pressed', i === S.vsort))
   $('#vnote').textContent = `Visitors are a place's air arrivals a day over what its country's rate a resident would give it; arrivals are spread over the places near each airport. ` +
-    `Far pull after is how much more a place draws far trips: (its pull + ${air.kappa} x visitors) / its pull, the same for domestic trips and trips from abroad. ` +
-    `It replaces today's resort factor, which residents of ${air.pull_off.join(', ')} never get. Japan's resort towns (Hakone and the others) are a separate rule and stay as they are.`
-  const key = [k => V.pull[k], k => V.visitors[k], k => V.home[k]][S.vsort]
+    `Far pull after is how much more a place draws far trips: (its pull + ${air.kappa} x visitors) / its pull, the same for domestic trips and trips from abroad.`
+  const key = [k => V.pull[k], k => V.visitors[k]][S.vsort]
   const ks = V.place.map((_,k) => k).filter(k => !S.vcountry || P.country[V.place[k]] === S.vcountry)
     .sort((a,b) => key(b) - key(a)).slice(0, 150)
-  tableOf($('#vtable'), ['Place','People','Air arrivals a day','Visitors a day','Far pull after','Resort factor today, trips from abroad','domestic trips'], ks.map(k => {
+  tableOf($('#vtable'), ['Place','People','Air arrivals a day','Visitors a day','Far pull after'], ks.map(k => {
     const i = V.place[k]
     return row([el('td', placeName(i), 'name'), count(P.people[i]), count(V.arrivals[k]), count(V.visitors[k]),
-      times(V.pull[k]), V.abroad[k] > 1 ? times(V.abroad[k]) : '', V.home[k] > 1 ? times(V.home[k]) : ''])
+      times(V.pull[k])])
   }))
 }
 document.querySelectorAll('#vsort button').forEach((b,i) => b.onclick = () => { S.vsort = i; renderVisitors() })

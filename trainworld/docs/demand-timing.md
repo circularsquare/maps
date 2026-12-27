@@ -83,7 +83,7 @@ opposite, so a pair's trips in all are kept; trips into touristy zones lean furt
 ([demand-market.md](demand-market.md) has the lean).
 The market's loading pass fills two more columns for these, the longer trips' loads times their
 pair's lean and times its touristiness (`t_a + t_b`), on the same routes and modes
-(`IntercityApi::lean_loads`); a going-out day's longer trips are theirs plus the lean's, a
+(`IntercityApi::lean_loads`, whose third column, the holidays', no day reads); a going-out day's longer trips are theirs plus the lean's, a
 coming-back day's theirs less it, and a weekend's theirs plus the day's tilt times the
 touristiness column, before the day's factor. Queries (selections, a station's far zones, the trip
 explorer, the trip counter's long trips) weigh each pair by the same weight (`Market::day_weight`;

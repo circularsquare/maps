@@ -58,6 +58,11 @@ All data was adapted for this game. Credits as shown on the game's about page:
 - IBGE. Metro de Sao Paulo origin and destination survey 2017. Ministry of the Interior and Safety (Korea). Census of
   India 2011. Shanghai Municipal Statistics Bureau.
 - World Bank (CC BY 4.0), Maddison Project Database 2023 (CC BY 4.0), Eurostat, Wikidata (CC0) and OurAirports.
+- Regional incomes in `trainworld/pipeline/place_income.csv` were processed into place averages and trip factors
+  from the World Bank Subnational Poverty and Inequality Database (CC BY 4.0), Eurostat (nama_10r_2hhinc, 2022),
+  UK Office for National Statistics (2024, Open Government Licence v3.0), US Bureau of Economic Analysis (CAINC1, 2025),
+  Japan Ministry of Internal Affairs and Communications municipal tax survey (J51-25-b, 2025, Public Data License 1.0),
+  Chinese provincial and city bulletins (2022 to 2024) and Statistics Korea (2024).
 - Large lakes from Natural Earth. Terrain classes from GEDTM30 (OpenGeoHub, CC BY 4.0). Hill shading from Terrain
   Tiles on AWS Open Data.
 - Satellite imagery layer: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified

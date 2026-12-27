@@ -7,7 +7,7 @@
 // other places count those alone.
 
 import { runsOf } from "./lineRuns";
-import type { DemandView } from "./demand";
+import { allLong, type DemandView } from "./demand";
 import type { CityId } from "./cities";
 import { stationZone } from "./listScope";
 import { display } from "./ui";
@@ -61,7 +61,7 @@ function sumsOf(v: DemandView): { within: Sums; between: Sums } | null {
   const had = memo.get(v.lines);
   if (had?.at === at) return had;
   const byStop = stopsById(w), byLine = linesById(w);
-  const longer = v.purposes?.get("longer")?.lines;
+  const longer = allLong(v);
   const within: Sums = new Map(), between: Sums = new Map();
   const add = (m: Sums, zone: CityId, k: number, n: number) => {
     let a = m.get(zone);

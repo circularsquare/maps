@@ -6,12 +6,13 @@
 //! then the station pairs and the routes the rail riders take through the period's strategies
 //! (`trip::routes`). Nothing here changes any state.
 
+use super::market::PairEnd;
 use super::*;
 use crate::demand::trip::routes;
 
 /// Numbers in the answer's head and per station pair (`IntercityApi::market_trip`); a leg is
 /// `trip::LEG_LEN` numbers.
-pub const MT_HEAD: usize = 29;
+pub const MT_HEAD: usize = 30;
 #[allow(dead_code)]
 pub const MT_PAIR_LEN: usize = 7;
 /// Station pairs under this share of the rail riders are not walked for routes, and routes under
@@ -169,7 +170,9 @@ impl IntercityApi {
     /// (the reference less ln(rest) over the scale), trip weighted over the same pairs and income
     /// groups as rail's cost (-1 none); then (T-4742) the car's real minutes on the road and its road km, each zone
     /// pair's own detour included, trip weighted (-1 no car); then (T-5906) the commutes' and the outings' legs with no
-    /// way to go (`everyday_apart`, not by rail). The trips, rail, plane and car above are the longer trips alone; so
+    /// way to go (`everyday_apart`, not by rail); then the holiday share of the longer trips counted
+    /// (`Market::holiday_parts`, theirs this way, or both ways' between two places; where a place has no zones here,
+    /// the two places' from their rows; else -1 with none). The trips, rail, plane and car above are the longer trips alone; so
     /// are the station pairs and routes while any longer trip goes by rail, else they carry the
     /// commutes' and everyday outings' rail riders (T-3374). Where nobody rides and a path exists, the station pairs
     /// are weighted by every kind's trips and one route is listed, at share 0 (T-5906, `unridden`).
@@ -198,6 +201,7 @@ impl IntercityApi {
         }
         let r = m.pr(a, b);
         h[8] = r.km;
+        h[29] = m.holiday_parts(PairEnd::Place(a), PairEnd::Place(b)).1;
         h[17] = r.refm(&m.places[a], &m.places[b]) as f64;
         if r.car {
             let (from, to) = if dir == 0 { (a, b) } else { (b, a) };
@@ -223,6 +227,7 @@ impl IntercityApi {
         h[24] = -1.;
         h[25] = -1.;
         h[26] = -1.;
+        h[29] = -1.;
         let m = &self.m;
         let near: Vec<usize> = (0..w.len()).filter(|&z| w[z] > 0.).collect();
         let fars = self.zones_of(far, far_gid);
@@ -299,6 +304,7 @@ impl IntercityApi {
         let (mut all, mut rail, mut air, mut car) = (0f64, 0f64, 0f64, 0f64);
         let (mut rc, mut rc_w, mut cc, mut cc_w, mut ref_c, mut km, mut served, mut n) = (0f64, 0f64, 0f64, 0f64, 0f64, 0f64, 0f64, 0f64);
         let (mut drive_m, mut road_km) = (0f64, 0f64);
+        let mut holidays = 0f64;
         // (access, egress) -> rail trips, rail trips x access minutes, x egress minutes: the longer
         // trips' in `by`, the commutes' and everyday outings' in `by_o`; and every kind's trips where
         // none of them ride in `by_idle`, listed only when nobody rides at all
@@ -391,17 +397,24 @@ impl IntercityApi {
                 // are those of the residents of the end they start at, as `selection` counts them
                 let theirs = || if both { 1. } else { m.residents(za, zb) };
                 let t = || w[z] * trips * theirs() * sh * m.day_weight(day as usize, 0, za, Some(zb), zb.place);
+                let share = || {
+                    let ([out, _], both_ways) = m.holiday_parts(PairEnd::Zone(za), PairEnd::Zone(zb));
+                    if both { both_ways } else { out }
+                };
                 if trips < m.rule.min_trips {
                     if m.lumped(za, zb, trips) {
-                        lump += t();
+                        let t = t();
+                        holidays += t * share();
+                        lump += t;
                         lump_at.get_or_insert((a, bb));
                         n += 1.;
                     }
                     continue;
                 }
                 n += 1.;
-                let r = m.zone_rule(za, zb);
-                tally(a, bb, t(), r, m.zone_km(za, zb) as f32, m.zone_ratios(&r, za, zb), zb.park, true);
+                let (r, t) = (m.zone_rule(za, zb), t());
+                holidays += t * share();
+                tally(a, bb, t, r, m.zone_km(za, zb) as f32, m.zone_ratios(&r, za, zb), zb.park, true);
             }
             if let Some((a, bb)) = lump_at.filter(|_| lump > 0.) {
                 let (i, j) = (m.zones[a].place, m.zones[bb].place);
@@ -514,6 +527,7 @@ impl IntercityApi {
             h[8] = km / all;
             h[15] = served / all;
             h[17] = ref_c / all;
+            h[29] = holidays / all;
         }
         h[18] = n;
         let rides = rail_all > 0.;

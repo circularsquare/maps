@@ -76,25 +76,6 @@ class Holidays(unittest.TestCase):
                 if r["full_share"]:
                     self.assertTrue(0 < float(r["full_share"]) <= 1)
 
-    def test_resort_points_keep_each_towns_visits_and_nearby_total(self):
-        cfg = json.loads(Path(__file__).with_name("market_tourism.json").read_bytes())
-        groups = {}
-        for r in self.rows:
-            if r["km"]:
-                groups.setdefault(r["name"], []).append(r)
-        self.assertEqual(set(groups), {t["name"] for t in cfg["towns"]})
-        for town in cfg["towns"]:
-            with self.subTest(town=town["name"]):
-                rows = groups[town["name"]]
-                if "spots" in town:
-                    points = [[float(r["lon"]), float(r["lat"])] for r in rows]
-                    self.assertCountEqual(points, town["spots"])
-                else:
-                    self.assertEqual(len(rows), 1)
-                self.assertEqual(sum(int(r["visits"]) for r in rows), town["visitors"])
-                nearby = sum(round(float(r["nearby"]) * 1e6) for r in rows)
-                self.assertEqual(nearby, round(cfg["beta"] * town["visitors"] / 365 * 1e6))
-
 
 def listed(place, **given):
     return {"name": place, "id": place, "lon": 0.0, "lat": 0.0, "people": 1000.0, "km": None, "faraway": None, "nearby": None,
@@ -182,7 +163,7 @@ class Extras(unittest.TestCase):
                      np.full(3, 1e4), np.full(3, MZ.RULE["y_us"]), np.array([0, 0, 1])[order], np.zeros(3, np.int64))
         r4 = W._coarsen(r5, 4)
         wf = SimpleNamespace(r5=r5, r4=r4, r3=W._coarsen(r4, 3), countries=[{"iso2": "AA"}, {"iso2": "BB"}])
-        F = MZ.Field(wf=wf, ex=np.zeros(3))
+        F = MZ.Field(wf=wf)
         h = places([[2.2, 0, 110]])
         G = F.with_holidays(h)
         self.assertAlmostEqual(G.a[0][np.argmin(abs(r5.lon - 2))], 1e4 + 2500)
@@ -190,4 +171,3 @@ class Extras(unittest.TestCase):
         self.assertIs(G.tb, F.tb)
         ground = MZ.ground(W.km(0, 0, r5.lon, r5.lat), MZ.RULE)
         self.assertAlmostEqual(G.ground_sum(0, 0, 0, 1.0), float((np.where(r5.country == 0, 1, MZ.RULE["border"]) * G.a[0] * ground).sum()))
-        self.assertEqual(F.ground_sum(0, 0, 0, 1.0), F.normalisers(0, 0, 0, 1.0)[0])

@@ -13,7 +13,6 @@ pub(super) struct Built {
     pub(super) legacy_commutes: Vec<(u32, u32, f32)>,
     pub(super) drives: Rc<Drives>,
     pub(super) attractions: Vec<[f64; 3]>,
-    /// T-4632, T-4634: the world's closed borders and a sandbox's table
     pub(super) borders: BorderIn,
 }
 pub(super) fn single_pack(pack: LegacyPack) -> Result<Built, String> {
@@ -81,7 +80,7 @@ pub(super) fn compose(c: ComposeIn) -> Result<Built, String> {
         return Err("invalid market rule".into());
     }
     make_frame(&c.world.frame)?;
-    let borders = BorderIn { closed: BorderIn::closed_of(&c.world.closed)?, table: BTreeMap::new() };
+    let borders = BorderIn::default();
     Ok(Built { zones: c.zones.into_iter().map(Rc::new).collect(), rule: c.world.rule, out: Some(c.world.frame), places: c.world.places, rows: c.world.rows, world: true, closed: false, legacy_commutes: vec![], drives: Rc::default(), attractions: c.world.attractions, borders })
 }
 
@@ -118,7 +117,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             }
         }
     };
-    let mut places: Vec<Place> = vec![Place::default(); np];
+    let mut places = vec![Place { th: 1., ..Place::default() }; np];
     // global zone offsets: the rows' zone counts in place order, or (no rows) the packs'
     let counts: Vec<u32> = match &rows {
         Some(rows) => {
@@ -154,9 +153,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let mut cell_zone: Vec<usize> = vec![];
     let mut groups: Vec<Group> = vec![];
     let mut site_park: Vec<f32> = vec![];
-    let mut site_u: Vec<f64> = vec![];
-    let mut site_mult: Vec<(f64, f64)> = vec![];
-    // each zone's resort-town visits a year (`set_tourism`), up to the last zone that has any
+    // Annual visits stay independent of income for touristiness.
     let mut resort: Vec<f64> = vec![];
     let mut pack_first_zone: Vec<usize> = vec![0; np];
     let mut pack_first_site: Vec<usize> = vec![0; np];
@@ -187,7 +184,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         if !zin.zone_m.is_finite() || zin.zone_m <= 0. || !zin.inc.is_finite() || zin.inc <= 0. {
             return Err("invalid market zone parameters".into());
         }
-        if world && (zin.zone_ng.len() != nz || zin.zone_nt.len() != nz || zin.zone_ng.iter().chain(&zin.zone_nt).any(|v| !v.is_finite() || *v < 0.)) {
+        if world && (zin.zone_nh.len() != nz || zin.zone_nh.iter().any(|v| !v.is_finite() || *v < 0.)) {
             return Err(format!("place {place}: normalisers do not match its zones"));
         }
         if !zin.site_park.is_empty() && zin.site_park.len() != zin.sites.len() {
@@ -210,7 +207,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         let f = frames[zi_];
         for k in 0..nz {
             let land = zin.zone_land.get(k).map_or(MAIN_LAND, |&l| if l == MAIN_LAND || l >= 0 { l } else { place_land(place, l) });
-            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., rate_g: 0., rate_t: 0., draw_a: 0., draw_ta: 0., place, park: 0., gid: places[place].off + k as u32, tour: 0., land, streets: Streets::default() });
+            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., rate_g: 0., draw_a: 0., draw_ta: 0., hol_a: 0., hol_ta: 0., place, park: 0., gid: places[place].off + k as u32, tour: 0., land, streets: Streets::default() });
         }
         let s_inc = zin.inc.min(1.).powf(rule.eps);
         let total_pop: f64 = zin.sites.pop.iter().sum();
@@ -250,9 +247,6 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             zz.draw_a += attr * k_attr;
             let u = (zin.cell_pop.at(si).unwrap_or(0.).max(1.) / rule.u_ref_people).max(1e-12);
             zz.draw_ta += attr * k_attr * u.powf(rule.th);
-            site_u.push(u);
-            let (sg, st) = (s_inc, s_inc * u.powf(rule.tho) / rule.u_mean_us);
-            site_mult.push((sg, st));
             if let Some(&p) = zin.site_park.get(si) {
                 if !p.is_finite() || p < 0. {
                     return Err("invalid site parking".into());
@@ -268,20 +262,20 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             gc.jobs.push(attr as f32);
             cell_zone.push(first + z);
         }
-        // T-3280: resort towns' attraction, people counted as the world field counts them (times income)
-        if !zin.zone_tw.is_empty() {
-            if zin.zone_tw.len() != nz || zin.zone_tw.iter().any(|v| !v.is_finite() || *v < 0.) || !zin.tw_beta.is_finite() || zin.tw_beta < 0. {
-                return Err(format!("place {place}: invalid resort attraction"));
-            }
-            for k in 0..nz {
-                mz[first + k].draw_a += zin.zone_tw[k] * s_inc;
-            }
-            // T-6048: and their visits a year, raw (not times income), for the zones' touristiness
-            if zin.tw_beta > 0. {
-                resort.resize(first + nz, 0.);
-                for k in 0..nz {
-                    resort[first + k] = zin.zone_tw[k] * 365. / zin.tw_beta;
+        if !zin.hol.is_empty() {
+            resort.resize(first + nz, 0.);
+            for &(k, far, nearby, visits) in &zin.hol {
+                if k >= nz || [far, nearby, visits].iter().any(|v| !v.is_finite() || *v < 0.) {
+                    return Err(format!("place {place}: invalid holiday attraction"));
                 }
+                let (extra, extra_a) = (far * s_inc, nearby * s_inc);
+                let z = &mut mz[first + k];
+                z.draw_ta += extra;
+                z.draw_a += extra_a;
+                z.hol_ta += extra;
+                z.hol_a += extra_a;
+                places[place].hh += extra;
+                resort[first + k] += visits;
             }
         }
         for k in 0..nz {
@@ -306,18 +300,13 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         }
         // departures over the normalisers (a closed world's come after every zone is known)
         if !closed {
-            let lo = pack_first_site[place];
             for si in 0..zin.sites.len() {
                 let (_, _, pop, _, zk) = zin.sites.at(si);
                 let z = first + zk as usize;
-                let (sg, st) = site_mult[lo + si];
-                let (ng, nt) = (zin.zone_ng[zk as usize], zin.zone_nt[zk as usize]);
+                let ng = zin.zone_nh[zk as usize];
                 let zz = &mut mz[z];
                 if ng > 0. {
-                    zz.rate_g += pop * rule.r * sg / ng;
-                }
-                if nt > 0. {
-                    zz.rate_t += pop * rule.rt * st / nt;
+                    zz.rate_g += pop * rule.r * s_inc / ng;
                 }
             }
         }
@@ -350,10 +339,6 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         pl.zone = zin.zone.clone();
         pl.air = air;
         pl.park = park;
-        if !zin.px.is_finite() || zin.px < 0. {
-            return Err(format!("place {place}: invalid pull excess"));
-        }
-        pl.px = zin.px;
         pl.near_open = zin.near_open;
     }
     for (g, c) in group_cities.into_iter().enumerate() {
@@ -388,8 +373,9 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let from_rows = rows.is_some();
     match rows {
         Some(rows) => {
+            let part = |v: f64| if v.is_finite() { v.clamp(0., 1.) } else { 0. };
             for r in rows {
-                if [r.lon, r.lat, r.inc, r.g, r.t, r.a, r.ta, r.pop].iter().any(|v| !v.is_finite()) || r.inc <= 0. {
+                if [r.lon, r.lat, r.inc, r.g, r.a, r.ta, r.pop].iter().any(|v| !v.is_finite()) || r.inc <= 0. {
                     return Err("invalid market row".into());
                 }
                 let pl = &mut places[r.place];
@@ -403,12 +389,18 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 pl.country = country_id(&r.country);
                 pl.inc = r.inc.min(1.);
                 pl.road = r.road;
-                (pl.rate_g, pl.rate_t, pl.draw_a, pl.draw_ta) = (r.g, r.t, r.a, r.ta);
+                (pl.rate_g, pl.draw_a, pl.draw_ta) = (r.g, r.a, r.ta);
                 pl.pop = r.pop;
+                pl.fh = r.fh;
+                if r.th.is_finite() && r.th > 0. {
+                    pl.th = r.th;
+                }
                 pl.zone = r.zone.clone();
                 pl.air = r.air.iter().filter(|a| a.0.is_finite() && a.0 >= 0.).map(|a| (a.0, sorted(a.1.clone()))).collect();
                 pl.park = if r.park.is_finite() { r.park.max(0.) } else { 0. };
-                pl.px = if r.px.is_finite() { r.px.max(0.) } else { 0. };
+                pl.hol_a = (r.a - r.pop * r.inc.min(1.).powf(rule.eps)).max(0.);
+                (pl.hh, pl.hx) = (part(r.hh), part(r.hx));
+                (pl.fx, pl.tx) = (r.fx, r.tx);
                 pl.near_open = r.near_open;
                 pl.fw = if r.fw.is_finite() && r.fw > 0. { r.fw } else { 0. };
                 pl.cu = if r.cu.is_finite() && r.cu > 0. { r.cu } else { 0. };
@@ -426,14 +418,17 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 let pl = &mut places[z.place];
                 pl.has = true;
                 pl.rate_g += z.rate_g;
-                pl.rate_t += z.rate_t;
                 pl.draw_a += z.draw_a;
                 pl.draw_ta += z.draw_ta;
+                pl.hol_a += z.hol_a;
                 pl.pop += z.pop;
             }
             for (p, pl) in places.iter_mut().enumerate() {
                 if !pl.has {
                     continue;
+                }
+                if pl.hh > 0. {
+                    pl.hh /= pl.draw_ta;
                 }
                 let zs = &mz[if pl.zones > 0 { pack_first_zone[p] } else { 0 }..if pl.zones > 0 { pack_first_zone[p] + pl.zones as usize } else { 0 }];
                 let w: f64 = zs.iter().map(|z| z.pop + z.w_attr).sum::<f64>().max(1e-12);
@@ -455,7 +450,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         }
     }
     // (every place's country known from here)
-    let borders = Borders::of(&countries, &border_in, &places.iter().map(|p| p.zone.as_str()).collect::<Vec<_>>());
+    let borders = Borders::of(&rule, &countries, &border_in, &places.iter().map(|p| p.zone.as_str()).collect::<Vec<_>>());
     if borders.any_local() {
         for (p, list) in commute_rows.iter_mut().enumerate() {
             for e in list.iter_mut().filter(|e| (e.0 as usize) < np) {
@@ -517,7 +512,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         e_home: (vec![], vec![]),
         e_act: (vec![], vec![]),
         e_base: [(0., 0.); KIND_COUNT],
-        cw: Rc::new(Corridors { id: 0, table: Default::default(), book: None, prep: Default::default(), commute: vec![], commuters: 0., daily: 0., place_pairs: 0, rows: Default::default() }),
+        cw: Rc::new(Corridors { id: 0, table: Default::default(), book: None, commute: vec![], commuters: 0., daily: 0., place_pairs: 0, rows: Default::default() }),
     };
     for (c, z) in m.zones.iter().enumerate() {
         m.comp_of_gid[z.gid as usize] = c as u32;
@@ -713,7 +708,6 @@ pub struct MarketPacks {
     pub(super) drives: Rc<Drives>,
     /// T-4199: the market's corridor file, and the keys it is checked against
     pub(super) held: FileHeld,
-    /// T-4632, T-4634: the world's closed borders, and the table `set_borders` gave
     pub(super) borders: BorderIn,
 }
 #[wasm_bindgen]
@@ -727,7 +721,7 @@ impl MarketPacks {
             return Err("invalid market rule".into());
         }
         make_frame(&world.frame)?;
-        let borders = BorderIn { closed: BorderIn::closed_of(&world.closed)?, table: BTreeMap::new() };
+        let borders = BorderIn::default();
         Ok(MarketPacks { world, zones: BTreeMap::new(), corridors: RefCell::new(None), drives: Rc::default(), held: FileHeld { world: key, ..FileHeld::default() }, borders })
     }
     /// T-279: the routed drives between places (`market-drives.bin`, pipeline/market_drives.py),
@@ -770,11 +764,8 @@ impl MarketPacks {
     pub fn forget_corridors(&self) {
         *self.corridors.borrow_mut() = None;
     }
-    /// T-4632: a sandbox's border table for the compositions after, `{"A|B": [k, kc, {"x|y": f}]}` (game/borderTable.ts,
-    /// codes in order): `k` multiplies the pair's long trips' border factor (held at 1), `kc` its commutes and everyday
-    /// outings across a zone line; the last, optional (T-4683), the factors that hand-listed pairs of packs across it
-    /// were made at, whose commutes and outings are held at 1 over theirs instead; "{}" for none. Another table drops the corridors kept; while one is set the corridor file is
-    /// not read (`FILE_BORDERS`: it holds the world's figures without one).
+    /// A sandbox's table invalidates the cached corridors because the file holds the world's
+    /// original trips. The page supplies final multipliers for named pairs in place of kc.
     pub fn set_borders(&mut self, json: &str) -> Result<(), String> {
         let table = BorderIn::table_of(json)?;
         if table != self.borders.table {
@@ -828,13 +819,6 @@ pub(super) fn parse_built(header: &str) -> Result<Built, String> {
         compose(serde_json::from_value(v).map_err(|e| e.to_string())?)
     }
 }
-/// T-4634: the world's `closed` from the registry's `market`: `national`'s zeros, in order (game/cities.ts
-/// `CLOSED_BORDERS`, for the native tools that make a world as the page does).
-pub fn closed_borders(market: &serde_json::Value) -> Vec<String> {
-    let mut v: Vec<String> = market["national"]["pairs"].as_object().map_or(vec![], |p| p.iter().filter(|(_, f)| f.as_f64() == Some(0.)).map(|(k, _)| k.clone()).collect());
-    v.sort();
-    v
-}
 /// T-5849: the world JSON string for `MarketPacks::new` from `registry.json` and `market-rows.json`,
 /// with the attractions (`pack::parse_attractions`) the game gives it, so zones are as touristy as in
 /// the game (T-5958).
@@ -843,7 +827,7 @@ pub fn world_json(reg: &serde_json::Value, rows_by_id: &serde_json::Value, attra
     let places = m["places"].as_array().ok_or("registry missing market.places")?.len();
     let cities = reg["cities"].as_array().ok_or("registry missing cities")?;
     let rows: Vec<&serde_json::Value> = cities.iter().filter_map(|c| rows_by_id.get(c["id"].as_str()?)).collect();
-    Ok(serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": places, "rows": rows, "closed": closed_borders(m), "attractions": attractions}).to_string())
+    Ok(serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": places, "rows": rows, "attractions": attractions}).to_string())
 }
 /// T-377: the registry rows of every place a composition holds (the world given without rows):
 /// what `bin/market_pack.rs` writes into the registry.
@@ -883,16 +867,20 @@ pub fn world_rows_for(header: &str, only: Option<&[bool]>) -> Result<Vec<Row>, S
             inc: pl.inc,
             road: pl.road,
             g: pl.rate_g,
-            t: pl.rate_t,
             a: pl.draw_a,
             ta: pl.draw_ta,
             pop: pl.pop,
+            fh: pl.fh,
+            th: pl.th,
+            fx: pl.fx,
+            tx: pl.tx,
+            hx: pl.hx,
             zones: pl.zones,
             near,
             commute: commute.into_iter().collect(),
             air: pl.air.clone(),
             park: pl.park,
-            px: pl.px,
+            hh: pl.hh,
             near_open: pl.near_open,
             fw: 0.,
             cu: 0.,

@@ -1195,8 +1195,8 @@ SPLIT_CAMPUSES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "split
 
 
 def pack_outline(city):
-    import market_pull
-    geoms, _, _ = market_pull.outlines([city])
+    from outlines import outlines
+    geoms, _, _ = outlines([city])
     if not geoms:
         raise FileNotFoundError(f"{city}: missing pack outline")
     return unite(geoms)

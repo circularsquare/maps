@@ -299,27 +299,18 @@ class UnifiedBordersTests(unittest.TestCase):
         for city in ("bal", "bos", "nhv", "nyc", "phl", "pvd", "spf", "wdc", "wor"):
             self.assertEqual(build_city.listed_reach(build_city.CITIES[city]), borders.commute_reach("US"), city)
 
-    def test_longhaul_open_area_and_border_floors(self):
+    def test_longhaul_open_area(self):
         rule = borders.load_longhaul()
-        bdata = borders.load()
         self.assertEqual(len(rule["open_area"]), 32)
         self.assertIn("LI", rule["open_area"])
         self.assertIn("GB", rule["open_area"])
         self.assertEqual(rule["open_area_border"], 0.5)
-        self.assertEqual(rule["border_floors"], {})
-        self.assertEqual(borders.long_factor(rule, "FR", 0.7, "GB", bdata), 0.5)
-        self.assertEqual(borders.long_factor(rule, "DK", 0.8, "SE", bdata), 0.5)
-        self.assertEqual(borders.long_factor(rule, "LI", 0.9, "CH", bdata), 0.5)
-        self.assertEqual(borders.long_factor(rule, "FI", 0.8, "RU", bdata), 0.0)
-        self.assertAlmostEqual(borders.long_factor(rule, "US", 1.0, "CA", bdata), rule["border"], places=12)
-
-        rule_floor = {**rule, "border_floors": {"DE|FR": 0.75}}
-        codes = ["DE", "FR", "GB", "US"]
-        mat = borders.long_floor_matrix(rule_floor, codes)
-        self.assertEqual(mat[0, 1], 0.75)
-        self.assertEqual(mat[1, 0], 0.75)
-        self.assertEqual(mat[1, 2], 0.5)
-        self.assertEqual(mat[2, 3], 0.0)
+        codes = ["FR", "GB", "DK", "SE", "LI", "CH", "US"]
+        mat = borders.long_floor_matrix(rule, codes)
+        for i, j in [(0, 1), (2, 3), (4, 5)]:
+            self.assertEqual(mat[i, j], 0.5)
+            self.assertEqual(mat[j, i], 0.5)
+        self.assertEqual(mat[1, 6], 0.0)
 
     def test_border_table_ne_minus_99_and_overseas_clipping(self):
         from shapely.geometry import MultiPolygon, box

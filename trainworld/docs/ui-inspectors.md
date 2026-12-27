@@ -48,7 +48,8 @@ then each mode's share and count, Not traveling and Plane only where the band ha
 where some are), the bands breaking at 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500 and
 1,000 km ("Trips under 0.5 km per day", "Trips over 1,000 km per day"). A switch in the heading, **Mode** or
 **Purpose** [T-2790], stacks the same trips by purpose instead, in the purpose colours and the filter's order (Work at
-the bottom, Inter-city trips, being the trips to other places, on top; University with School); its hover lists each
+the bottom, Holidays and Long trips, being the trips to other places, on top, the commutes to other places among
+the Long trips; University with School); its hover lists each
 purpose that shows as 0.1% or more, then "All". The choice stays from one zone to the next until the game closes.
 Then the top three destinations. While the
 zone still loads (its bar on the map, T-421), or the figures shown have no market yet while a market pack is on its
@@ -89,11 +90,12 @@ the gap between their coarse outlines (`game/countryNear.ts`, in a worker, once 
 10 km touches), ten rows and then a grey "Show more +", which lists every other country with zones, those with no
 gap found by trips. A row: the country's name (a click opens its view); the trips a day between the two, in a column of their own, both ways
 on the day shown, long trips and commutes as the market rows hold them (hover "396,431 trips per day between
-France and Germany"); and the long-trip factor, the share of the long trips there would be with no border that
-still happen, weighed by trips (0.50x inside the open-border area, 0 across a closed border), shown as fare
+France and Germany"); and the long-trip factor. This is the mean of the two countries' directed numbers weighted
+by long trips at number one. Closed borders show their number too. It is shown as fare
 multiples are, two significant figures under 0.1. Hover "Multiplier applied to international travel with Germany",
 and in a normal game "Adjustable in sandbox mode" under it. In a sandbox the factor is a stepper (0, 0.01, 0.02,
-0.05, 0.1, 0.2, 0.3, 0.5, 0.7 and 1, plus the pair's own; a click on the value types any value, held to 0 to 1), with
+0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 10, 20, 50 and 100, plus the pair's own).
+Click the value to type a number from 0 to 100. Even an original number above 100 can be restored with
 the back icon on a changed pair (hover "Back to 0.50x"). A change is a setting, as a fare change is: one Ctrl+Z
 (`game/fareUndo.ts`), saved with the game (`SaveHeader.borders`), and trips are calculated again in every network
 (docs/regional.md 5.1 "A border table"); a change while they are calculated starts them again at once.
@@ -131,7 +133,8 @@ far [T-2793]; a line left with no riders shows none [T-2834]. A line's fares aft
 station's (or complex's) boardings in the past 24 hours, a thin stacked bar in the purpose colours, in the
 purpose filter's order, with no key (T-669); hovering a segment gives the purpose and its share
 ("Work: 48% of riders", "<1%" for a sliver). Purposes with none here have no segment. Under the
-purpose filter the purpose drawn is ringed in the bar.
+purpose filter the purpose drawn is ringed in the bar. A network over the station limit has one Long trips part,
+holidays among it (T-7842).
 
 ## Lines tab and the line inspector
 
@@ -1287,8 +1290,9 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   area pair between the two ends, the selection's areas weighted as the bubbles weigh them,
   each pair's choice worked out as the solve does (every pair rail can serve, sampled or not),
   added up by its trips; and the commutes between zones and everyday outings between them, so the
-  total is the inter-city bubble's count [T-880]. With Long trips selected, the explorer excludes
-  commutes and everyday outings. Before the first line runs, for two clicks in the same city, or
+  total is the inter-city bubble's count [T-880]. With Holidays or Long trips selected, the explorer excludes
+  commutes and everyday outings and counts that part of the long trips alone, naming it (under Holidays "holiday
+  trips", "Under one holiday trip"). Before the first line runs, for two clicks in the same city, or
   when the pair has no long trips, it shows "No trips in this scope". A positive count below half
   a trip still reads "Under one long trip" [T-7841]. The panel: the trips a day and the distance
   (every kind in legs, there and back, between two places or from a selection: a long trip, which the

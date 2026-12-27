@@ -405,7 +405,7 @@ fn rush_days_lean_towards_smaller_places() {
     let (mut up, mut down) = (false, false);
     for q in 0..PERIODS {
         let (seg, lean) = (a.seg(q), a.lean_loads(q));
-        assert_eq!(lean.len(), 6 * seg.len());
+        assert_eq!(lean.len(), 9 * seg.len());
         for (r, &s) in seg.iter().enumerate() {
             assert!(lean[r].abs() <= LEAN * s + 1e-3, "period {q} node {r}: {} against {s}", lean[r]);
             up |= lean[r] > 1e-3;
@@ -479,7 +479,7 @@ fn weekends_lean_towards_touristy_zones() {
     for q in 0..PERIODS {
         let (seg, lean) = (a.seg(q), a.lean_loads(q));
         let n = seg.len();
-        assert_eq!(lean.len(), 6 * n);
+        assert_eq!(lean.len(), 9 * n);
         assert!(seg.iter().any(|&s| s > 0.));
         for (r, &s) in seg.iter().enumerate() {
             assert!((lean[3 * n + r] - 2. * s).abs() <= 1e-4 * s.max(1.), "period {q} node {r}: {} against {s}", lean[3 * n + r]);
@@ -715,7 +715,7 @@ fn zone_distances_are_on_the_ground_when_the_pack_names_its_frame() {
 
 // ---- T-377: the world market
 
-pub(super) const RULE: &str = r#"{"R":0.107,"A":2.37,"onset_km":[25,50],"d0_km":25,"eps":0.7,"G":0.703,"D1_km":171.2,"TH":0.75,"eps_t":1.0,"THo":0.503,"tail_onset_km":[300,700],"border_eps":1.503,"u_mean_us":1.2413,"u_ref_people":100000,"border":0.26,"open_area":["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","NO","IS","CH","LI","GB"],"open_area_border":0.5,"border_floors":{},"y_us":76931.3,"Rt":0.00473,"near_km":250,"min_trips":0.01}"#;
+pub(super) const RULE: &str = r#"{"R":0.107,"A":2.37,"onset_km":[25,50],"d0_km":25,"eps":0.7,"TH":0.75,"tail_onset_km":[300,700],"u_ref_people":100000,"near_abroad":0.3,"border_table":{"AA":"0 0.4 0.2","BB":"0.1 0 0.8","CC":"0.6 0.5 0"},"domestic":1.0,"domestic_fall":1.4,"near_km":250,"min_trips":0.01}"#;
 /// A place's pack: sites at (km east, km north, people, jobs) of its own equirect origin, each
 /// 6 km square a zone, made-up normalisers.
 fn zpack(place: usize, (lon0, lat0): (f64, f64), country: &str, inc: f64, road: i64, sites: &[(f64, f64, f64, f64)]) -> String {
@@ -732,12 +732,10 @@ fn zpack(place: usize, (lon0, lat0): (f64, f64), country: &str, inc: f64, road: 
     }
     let nz = keys.len();
     let ng: Vec<String> = (0..nz).map(|z| format!("{}", 2e4 + 1e3 * z as f64)).collect();
-    let nt: Vec<String> = (0..nz).map(|z| format!("{}", 3e5 + 1e4 * z as f64)).collect();
     format!(
-        r#"{{"place":{place},"zone":"p{place}","frame":{{"kind":"equirect","lon":{lon0},"lat":{lat0}}},"country":"{country}","inc":{inc},"road":{road},"zones":{},"zone_ng":[{}],"zone_nt":[{}],"sites":[{}],"cell_pop":[{}]}}"#,
+        r#"{{"place":{place},"zone":"p{place}","frame":{{"kind":"equirect","lon":{lon0},"lat":{lat0}}},"country":"{country}","inc":{inc},"road":{road},"zones":{},"zone_nh":[{}],"near_open":0.8,"sites":[{}],"cell_pop":[{}]}}"#,
         serde_json::to_string(&keys.iter().map(|k| [k.0, k.1]).collect::<Vec<_>>()).unwrap(),
         ng.join(","),
-        nt.join(","),
         rows.join(","),
         vec!["200000"; sites.len()].join(",")
     )
@@ -757,7 +755,12 @@ pub(super) fn composition(packs: &[String], rows: Option<&str>) -> String {
     format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5{rows}}},"zones":[{}]}}"#, packs.join(","))
 }
 pub(super) fn rows_json(packs: &[String]) -> String {
-    serde_json::to_string(&world_rows(&composition(packs, None)).unwrap()).unwrap()
+    let mut rows = world_rows(&composition(packs, None)).unwrap();
+    for row in &mut rows {
+        row.fx = 0.0001;
+        row.tx = 1.2;
+    }
+    serde_json::to_string(&rows).unwrap()
 }
 #[test]
 fn rows_of_some_places_are_those_of_every_place() {
@@ -778,25 +781,33 @@ fn rows_of_some_places_are_those_of_every_place() {
 }
 #[test]
 fn resort_towns_join_a_zones_ground_attraction() {
-    // T-3280: a zone's resort attraction (`zone_tw`, people) joins its ground attraction times income; trips to
-    // its place rise, departures (over the normalisers) and the tail's attraction do not
     let packs = world_packs();
-    let mut with = packs.clone();
-    with[0] = with[0].replacen(r#","cell_pop""#, r#","zone_tw":[0,50000,0],"cell_pop""#, 1);
-    with[2] = with[2].replacen(r#","cell_pop""#, r#","zone_tw":[0,20000],"cell_pop""#, 1);
+    let holidays = |v0, v2| {
+        let mut with = packs.clone();
+        for (q, hol) in [(0, serde_json::json!([[1, 30000, 50000, v0]])), (2, serde_json::json!([[1, 10000, 10000, v2], [1, 5000, 10000, v2]]))] {
+            let mut pack: serde_json::Value = serde_json::from_str(&packs[q]).unwrap();
+            pack["hol"] = hol;
+            with[q] = pack.to_string();
+        }
+        with
+    };
+    let with = holidays(0, 0);
     let rows = |p: &[String]| world_rows(&composition(p, None)).unwrap();
     let (a, b) = (rows(&packs), rows(&with));
     let r = |v: &[Row], p: usize| v.iter().find(|r| r.place == p).unwrap().clone();
     let (a0, b0, a2, b2) = (r(&a, 0), r(&b, 0), r(&a, 2), r(&b, 2));
     assert!((b0.a - a0.a - 50000.).abs() < 1e-6 * a0.a, "{} {}", a0.a, b0.a);
     assert!((b2.a - a2.a - 20000. * 0.6f64.powf(0.7)).abs() < 1e-6 * a2.a, "{} {}", a2.a, b2.a);
-    assert_eq!((b0.g, b0.t, b0.ta), (a0.g, a0.t, a0.ta));
+    for (before, after, extra) in [(&a0, &b0, 30000.), (&a2, &b2, 15000. * 0.6f64.powf(0.7))] {
+        assert_eq!((after.g, after.pop), (before.g, before.pop));
+        assert!((after.ta - before.ta - extra).abs() < 1e-6 * before.ta);
+        assert!((after.hh - extra / after.ta).abs() < 1e-12);
+    }
+    assert!(serde_json::to_value(r(&b, 1)).unwrap().get("hh").is_none());
     // place 1 sends more to place 0, 100 km off (near: its row's list)
     let near = |row: &Row, p: u32| row.near.iter().find(|n| n.0 == p).unwrap().1;
     assert!(near(&r(&b, 1), 0) > near(&r(&a, 1), 0));
-    // T-6048: with the beta it was made with, a zone's resort visits (`zone_tw` x 365 / beta, not times income)
-    // make it touristy, and its place; the other zones, and a file without the beta, stay as before. Place 2's
-    // zones are not the first and its income is 0.6, so a pack-local index or a factor of income would show.
+    // Place 2 starts after other zones and has lower income, so a local index or scaled visits would show.
     let tours = |p: &[String]| {
         let a = IntercityApi::new(&composition(p, None)).unwrap();
         let m = &a.m;
@@ -804,31 +815,35 @@ fn resort_towns_join_a_zones_ground_attraction() {
         let place_pop = [0, 2].map(|q| m.zones.iter().filter(|z| z.place == q).map(|z| z.pop).sum::<f64>());
         (m.zones.iter().map(|z| z.tour).collect::<Vec<_>>(), m.places.iter().map(|q| q.tour).collect::<Vec<_>>(), (resort.map(|z| (z, m.zones[z].pop)), place_pop))
     };
-    let mut beta = with.clone();
-    for q in [0, 2] {
-        beta[q] = with[q].replacen(r#","zone_tw""#, r#","tw_beta":13,"zone_tw""#, 1);
-    }
-    let ((z0, p0, _), (z1, p1, _), (mut z2, p2, (resort, place_pop))) = (tours(&packs), tours(&with), tours(&beta));
+    let ((z0, p0, _), (z1, p1, _), (mut z2, p2, (resort, place_pop))) = (tours(&packs), tours(&with), tours(&holidays(1400000, 280000)));
     assert_eq!((&z0, &p0), (&z1, &p1));
     assert!(z0.iter().all(|&t| t == 0.) && p0.iter().all(|&t| t == 0.));
     assert!(resort[1].0 > 3, "place 2's zones come after place 0's");
-    for (((z, pop), tw), (q, ppop)) in resort.into_iter().zip([50000., 20000.]).zip([0, 2].into_iter().zip(place_pop)) {
+    for (((z, pop), visits), (q, ppop)) in resort.into_iter().zip([1400000., 560000.]).zip([0, 2].into_iter().zip(place_pop)) {
         let t = z2[z];
-        assert!(t > 0.1 && t < 1. && t == touristy(tw * 365. / 13., pop), "zone {z}: {t}");
-        assert_eq!(p2[q], touristy(tw * 365. / 13., ppop), "place {q}");
+        assert!(t > 0.1 && t < 1. && t == touristy(visits, pop), "zone {z}: {t}");
+        assert_eq!(p2[q], touristy(visits, ppop), "place {q}");
         z2[z] = 0.;
     }
     assert!(p2[0] > 0. && (p2[1], p2[3]) == (p0[1], p0[3]));
     assert_eq!(z2, z0);
-    // a bad length is refused
+    for hol in [[3, 0, 0, 0], [1, -1, 0, 0], [1, 0, -1, 0], [1, 0, 0, -1]] {
+        let mut bad = packs.clone();
+        let mut pack: serde_json::Value = serde_json::from_str(&bad[0]).unwrap();
+        pack["hol"] = serde_json::json!([hol]);
+        bad[0] = pack.to_string();
+        assert!(world_rows(&composition(&bad, None)).is_err());
+    }
     let mut bad = packs.clone();
-    bad[0] = bad[0].replacen(r#","cell_pop""#, r#","zone_tw":[1,2],"cell_pop""#, 1);
+    bad[0] = bad[0].replace("zone_nh", "missing");
     assert!(world_rows(&composition(&bad, None)).is_err());
 }
 #[test]
 fn world_rows_add_up_and_open_as_the_game_opens_them() {
-    let packs = world_packs();
-    let rows = rows_json(&packs);
+    // Before the rows step supplies far rates, even a far pair needs some ground trips.
+    let mut packs = world_packs();
+    packs[2] = packs[2].replace(r#""lon":11"#, r#""lon":6"#);
+    let rows = serde_json::to_string(&world_rows(&composition(&packs, None)).unwrap()).unwrap();
     let w = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
     let no = IntercityApi::new(&composition(&packs, None)).unwrap();
     assert_eq!((w.info()[3], no.info()[3]), (1., 0.));
@@ -860,135 +875,30 @@ fn world_rows_add_up_and_open_as_the_game_opens_them() {
         assert!(p > 0. && (sum - p).abs() < 1e-9 * p, "{i}-{j}: zones {sum}, places {p}");
         assert_eq!(m.pr(i, j).near, i != 2 && j != 2);
     }
-    // the border: place 2's residents abroad are fewer than at home in proportion
-    let r = m.pr(2, 0);
-    assert!((r.bg - 0.26 * 0.6f64.powf(1.503)).abs() < 1e-12 && r.bg == r.bt && m.pr(0, 1).bg == 1. && m.pr(0, 1).bt == 1.);
+    assert!(m.pr(0, 1).bg == 1. && m.pr(0, 1).bt == 0.);
     // a stale row (other zone count) does not open
     let mut bad: Vec<serde_json::Value> = serde_json::from_str(&rows).unwrap();
     bad[1]["zones"] = 9.into();
     assert!(IntercityApi::new(&composition(&packs, Some(&serde_json::to_string(&bad).unwrap()))).is_err());
 }
-/// T-809: a pair inside the open-border area takes its milder factor whatever the income; a pair
-/// with an end outside keeps the rule's.
-#[test]
-fn open_border_area_takes_its_own_factor() {
-    let b = |aa: &str, bb: &str| {
-        let packs: Vec<String> = world_packs().iter().map(|p| p.replace("\"AA\"", &format!("\"{aa}\"")).replace("\"BB\"", &format!("\"{bb}\""))).collect();
-        let w = IntercityApi::new(&composition(&packs, None)).unwrap();
-        (w.m.pr(2, 0).bg, w.m.pr(0, 2).bg, w.m.pr(0, 1).bg)
-    };
-    let general = (0.26 * 0.6f64.powf(1.503), 0.26);
-    assert_eq!(b("FR", "GB"), (0.5, 0.5, 1.));
-    assert_eq!(b("CH", "DE"), (0.5, 0.5, 1.));
-    assert_eq!(b("LI", "CH"), (0.5, 0.5, 1.));
-    for (aa, bb) in [("US", "GB"), ("MA", "FR"), ("FR", "TR")] {
-        let (x, y, z) = b(aa, bb);
-        assert!((x - general.0).abs() < 1e-12 && (y - general.1).abs() < 1e-12 && z == 1., "{aa}-{bb}: {x} {y}");
-    }
-}
-#[test]
-fn border_floors_override_open_area_in_rule_and_trip_prep() {
-    let rule_with_floor = RULE.replace(r#""border_floors":{}"#, r#""border_floors":{"DE|FR":0.75}"#);
-    let comp = |aa: &str, bb: &str| {
-        let packs: Vec<String> = world_packs().iter().map(|p| p.replace("\"AA\"", &format!("\"{aa}\"")).replace("\"BB\"", &format!("\"{bb}\""))).collect();
-        let c = composition(&packs, None).replace(RULE, &rule_with_floor);
-        let rows = serde_json::to_string(&world_rows(&c).unwrap()).unwrap();
-        let with_rows = composition(&packs, Some(&rows)).replace(RULE, &rule_with_floor);
-        IntercityApi::new(&with_rows).unwrap()
-    };
-    // DE|FR takes its per-pair floor in both border_factor and TripPrep (corridor_trips)
-    let df = comp("DE", "FR");
-    assert_eq!((df.m.pr(2, 0).bg, df.m.pr(0, 2).bg, df.m.pr(0, 1).bg), (0.75, 0.75, 1.));
-    let prep = corridor_file::TripPrep::of(&df.m);
-    assert!((prep.trip(&df.m, 0, 2) - df.m.place_eachway(0, 2)).abs() < 1e-9);
-    // FR|GB keeps open_area_border = 0.5; US|GB keeps general
-    let fg = comp("FR", "GB");
-    assert_eq!((fg.m.pr(2, 0).bg, fg.m.pr(0, 2).bg), (0.5, 0.5));
-    let ug = comp("US", "GB");
-    assert!((ug.m.pr(0, 2).bg - 0.26).abs() < 1e-12);
-    assert!((ug.m.pr(2, 0).bg - 0.26 * 0.6f64.powf(1.503)).abs() < 1e-12);
-}
 #[test]
 fn pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed() {
     let root = format!("{}/..", env!("CARGO_MANIFEST_DIR"));
     let mut lh: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/longhaul.json")).unwrap()).unwrap();
-    if let Some(dom) = lh.get("domestic").and_then(|v| v.as_object()).cloned() {
-        let mut by = serde_json::Map::new();
-        if let (Some(oa_val), Some(oa)) = (dom.get("open_area"), lh.get("open_area").and_then(|v| v.as_array())) {
-            for c in oa {
-                if let Some(code) = c.as_str() {
-                    by.insert(code.to_owned(), oa_val.clone());
-                }
-            }
-        }
-        for (k, v) in &dom {
-            if k != "default" && k != "open_area" {
-                by.insert(k.clone(), v.clone());
-            }
-        }
-        lh["domestic"] = dom["default"].clone();
-        lh["domestic_by_country"] = serde_json::Value::Object(by);
-    }
-    lh["near_km"] = serde_json::json!(250.0);
-    lh["min_trips"] = serde_json::json!(0.01);
-    let rule: Rule = serde_json::from_value(lh.clone()).unwrap();
+    // A retune abroad must split out any shared constant before changing it.
+    let pinned: Rule = serde_json::from_str(RULE).unwrap();
+    assert_eq!(lh["y_us"], 76931.3);
+    lh["near_km"] = serde_json::json!(NEAR_KM);
+    lh["min_trips"] = serde_json::json!(MIN_TRIPS);
+    lh["border_table"] = serde_json::json!({});
+    let rule: Rule = serde_json::from_value(lh).unwrap();
+    assert_eq!((rule.eps, rule.tail_onset_km, rule.near_km, rule.min_trips), (pinned.eps, pinned.tail_onset_km, pinned.near_km, pinned.min_trips));
+    assert_eq!((rule.r, rule.a, rule.onset_km, rule.d0_km), (pinned.r, pinned.a, pinned.onset_km, pinned.d0_km));
+    // The domestic scaling test needs a unit baseline in RULE.
+    assert_eq!(rule.domestic, 0.9993);
+    assert_eq!((rule.near_abroad, rule.domestic_fall), (pinned.near_abroad, pinned.domestic_fall));
+    assert_eq!((rule.u_ref_people, rule.th), (pinned.u_ref_people, pinned.th));
     assert!(rule.ok());
-    assert_eq!(rule.open_area.len(), 32);
-    assert!(rule.open_area.iter().any(|c| c == "LI"));
-    assert_eq!(rule.open_area_border, 0.5);
-    assert!(rule.border_floors.is_empty());
-    // Zero drift on existing pairs
-    assert_eq!(border_factor(&rule, "FR", 0.7, "GB"), 0.5);
-    assert_eq!(border_factor(&rule, "DK", 0.8, "SE"), 0.5);
-    assert_eq!(border_factor(&rule, "LI", 0.9, "CH"), 0.5);
-    assert_eq!(border_factor(&rule, "US", 1.0, "US"), 1.0);
-    let gen = |inc: f64| rule.border * inc.powf(rule.border_eps);
-    assert!((border_factor(&rule, "US", 1.0, "CA") - gen(1.0)).abs() < 1e-12);
-    assert!((border_factor(&rule, "MX", 0.35, "US") - gen(0.35)).abs() < 1e-12);
-    assert!((border_factor(&rule, "JP", 0.7, "KR") - gen(0.7)).abs() < 1e-12);
-    // borders.json closes FI|RU for long trips via closed_borders while leaving open pairs intact
-    let bjson: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
-    let market = serde_json::json!({"national": {"pairs": bjson["national"]}});
-    let closed = closed_borders(&market);
-    assert!(closed.iter().any(|k| k == "FI|RU"), "FI|RU must be closed: {closed:?}");
-    for kept in ["AM|AZ", "AM|TR", "AZ|GE", "AZ|RU", "BY|UA", "DZ|MA", "IN|PK", "KP|KR", "RU|UA"] {
-        assert!(closed.iter().any(|k| k == kept), "{kept} must stay closed");
-    }
-    for open in ["CA|US", "MX|US", "MY|SG", "CN|HK", "FR|GB"] {
-        assert!(!closed.iter().any(|k| k == open), "{open} must stay open");
-    }
-    // End-to-end market_pack composition path: FI|RU long trips are 0
-    let packs: Vec<String> = world_packs().iter().map(|p| p.replace("\"AA\"", "\"FI\"").replace("\"BB\"", "\"RU\"")).collect();
-    let rule_str = serde_json::to_string(&lh).unwrap();
-    let rows = serde_json::to_string(&world_rows(&format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{rule_str},"places":5}},"zones":[{}]}}"#, packs.join(","))).unwrap()).unwrap();
-    let closed_str = serde_json::to_string(&closed).unwrap();
-    let w = IntercityApi::new(&format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{rule_str},"places":5,"rows":{rows},"closed":{closed_str}}},"zones":[{}]}}"#, packs.join(","))).unwrap();
-    assert_eq!(w.m.pr(0, 2).bg, 0.0);
-    assert_eq!(w.m.pr(2, 0).bg, 0.0);
-    assert_eq!(w.m.place_eachway(0, 2), 0.0);
-    assert_eq!(corridor_file::TripPrep::of(&w.m).trip(&w.m, 0, 2), 0.0);
-}
-#[test]
-fn legacy_registry_rule_without_open_area_keeps_eu_floor() {
-    // Strip the three new keys to mimic an existing registry.json market.rule before regeneration
-    let mut val: serde_json::Value = serde_json::from_str(RULE).unwrap();
-    let obj = val.as_object_mut().unwrap();
-    obj.remove("open_area");
-    obj.remove("open_area_border");
-    obj.remove("border_floors");
-    let rule: Rule = serde_json::from_value(val).unwrap();
-    assert!(rule.ok());
-    assert_eq!(rule.open_area.len(), 32);
-    assert_eq!(rule.open_area_border, 0.5);
-    assert_eq!(border_factor(&rule, "FR", 0.7, "GB"), 0.5);
-    assert_eq!(border_factor(&rule, "DE", 0.7, "FR"), 0.5);
-    assert!((border_factor(&rule, "US", 0.7, "CA") - 0.26 * 0.7f64.powf(1.503)).abs() < 1e-12);
-    // Explicit empty open_area / 0 floor still overrides defaults
-    let mut off: serde_json::Value = serde_json::from_str(RULE).unwrap();
-    off["open_area"] = serde_json::json!([]);
-    off["open_area_border"] = serde_json::json!(0.0);
-    let rule_off: Rule = serde_json::from_value(off).unwrap();
-    assert_eq!(pair_floor(&rule_off, "FR", "GB"), 0.0);
 }
 /// Lines in place 0 and place 1 (joined) and in place 2 (apart); stations as longitude and
 /// latitude, each place in its own frame.
@@ -2219,7 +2129,7 @@ pub(crate) fn real_world(root: &str, ids: Option<&[&str]>) -> String {
         let m = &reg["market"];
         let city_ids: Vec<String> = reg["cities"].as_array().unwrap().iter().filter_map(|c| c["id"].as_str().map(str::to_string)).collect();
         let rows: Vec<&serde_json::Value> = city_ids.iter().filter_map(|id| by_id.get(id)).collect();
-        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)});
+        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows});
         (world.to_string(), city_ids)
     }
     let env_reg = std::env::var("TW_REGISTRY").ok();
@@ -2865,72 +2775,18 @@ fn corridor_mode_two_ways(m: &Market, a: usize, b: usize) -> [f32; 2] {
     [air, if car { 1. - air } else { 0. }]
 }
 /// `w` with its nearby trips alone, and with its faraway ones alone.
-fn near_and_far(w: PairRates) -> (PairRates, PairRates) {
+pub(super) fn near_and_far(w: PairRates) -> (PairRates, PairRates) {
     (PairRates { t: 0., ..w }, PairRates { g: 0., ..w })
 }
-/// T-6732: the resort factor. Place 1 (100 km from 0, its country) and place 2 (abroad, 500 km) have an
-/// excess of 1; a resort destination's far-part attraction is times `exp(gamma x 1)` with no distance fade,
-/// the ground part untouched, the border's gamma abroad, none for residents of an `off` country, and nothing
-/// changes without the rule.
-#[test]
-fn long_trip_pull_by_destination_excess() {
-    let packs: Vec<String> = world_packs().iter().enumerate().map(|(p, s)| if p == 1 || p == 2 { s.replacen(r#""zone":"#, r#""px":1.0,"zone":"#, 1) } else { s.clone() }).collect();
-    let with = |extra: &str, rows: Option<&str>| {
-        let rule = RULE.replace(r#""min_trips":0.01}"#, &format!(r#""min_trips":0.01{extra}}}"#));
-        let rows = rows.map_or(String::new(), |r| format!(r#","rows":{r}"#));
-        format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{rule},"places":5{rows}}},"zones":[{}]}}"#, packs.join(","))
-    };
-    let pull = r#","pull_gamma":0.8,"pull_gamma_x":0.25,"pull_off":["CC"]"#;
-    let none = IntercityApi::new(&with("", None)).unwrap();
-    let on = IntercityApi::new(&with(pull, None)).unwrap();
-    let (m0, m) = (&none.m, &on.m);
-    // without the rule's constants an excess changes nothing, to the bit
-    let plain = IntercityApi::new(&composition(&world_packs(), None)).unwrap();
-    assert_eq!(none.corridor_trips().iter().map(|v| v.to_bits()).collect::<Vec<_>>(), plain.corridor_trips().iter().map(|v| v.to_bits()).collect::<Vec<_>>());
-    assert_eq!((m.pr(0, 1).pull, m.pr(0, 2).pull, m.pr(1, 0).pull, m.pr(2, 0).pull), (0.8f64.exp_m1(), 0.25f64.exp_m1(), 0., 0.));
-    // under 300 km (ground only): the resort factor touches only the far part, so 0 -> 1 is unchanged to the bit
-    for (za, zb) in m.zones.iter().filter(|z| z.place == 0).flat_map(|a| m.zones.iter().filter(|z| z.place == 1).map(move |b| (a, b))) {
-        let d = m.zone_km(za, zb);
-        assert!(d < 300.);
-        let (wa, wb) = (za.pair_rates(true), zb.pair_rates(true));
-        assert_eq!(m.directed(0, 1, &wa, &wb, d).to_bits(), m0.directed(0, 1, &wa, &wb, d).to_bits());
-        assert_eq!(m.directed(1, 0, &wb, &wa, d).to_bits(), m0.directed(1, 0, &wb, &wa, d).to_bits());
-    }
-    // at 500 km (in the handover): ground unchanged, far part times exp(gamma) with no fade
-    let (p, q) = (m.places[0].pair_rates(false), m.places[2].pair_rates(false));
-    let (near_p, far_p) = near_and_far(p);
-    let gr0 = m0.directed(0, 2, &near_p, &q, 500.);
-    let tl0 = m0.directed(0, 2, &far_p, &q, 500.);
-    assert!(gr0 > 0. && tl0 > 0.);
-    assert_eq!(m.directed(0, 2, &near_p, &q, 500.).to_bits(), gr0.to_bits());
-    assert!((m.directed(0, 2, &far_p, &q, 500.) / tl0 - 0.25f64.exp()).abs() < 1e-12);
-    // at place 2's actual distance (~787 km, past 700 km): tail only, times exp(gamma_x)
-    let km = m.pr(0, 2).km;
-    assert_eq!(m0.directed(0, 2, &near_p, &q, km), 0.);
-    assert!((m.directed(0, 2, &p, &q, km) / m0.directed(0, 2, &p, &q, km) - 0.25f64.exp()).abs() < 1e-12);
-    // domestic far trip (place 0 to place 1 at 500 km): full domestic gamma on the far part only
-    let ((_, far_p), q) = (near_and_far(m.places[0].pair_rates(true)), m.places[1].pair_rates(true));
-    assert!((m.directed(0, 1, &far_p, &q, 500.) / m0.directed(0, 1, &far_p, &q, 500.) - 0.8f64.exp()).abs() < 1e-12);
-    // residents of an `off` country see none
-    let off = IntercityApi::new(&with(&pull.replace(r#"["CC"]"#, r#"["AA"]"#), None)).unwrap();
-    assert_eq!((off.m.pr(0, 1).pull, off.m.pr(0, 2).pull, off.m.pr(2, 1).pull), (0., 0., 0.25f64.exp_m1()));
-    // the rows carry the excess, and open as the same market
-    let rows = serde_json::to_string(&world_rows(&with(pull, None)).unwrap()).unwrap();
-    assert!(rows.contains(r#""px":1.0"#));
-    let w = IntercityApi::new(&with(pull, Some(&rows))).unwrap();
-    for (a, b) in w.corridor_trips().iter().zip(on.corridor_trips()) {
-        assert!((a - b).abs() <= 1e-9 * b.max(1.), "{a} {b}");
-    }
-    assert!(on.m.cw.daily > none.m.cw.daily);
-    // a bad rule does not open
-    assert!(IntercityApi::new(&with(&pull.replace("0.8", "-0.8"), None)).is_err());
-}
 /// T-7797 (docs/regional.md "Sites, pairs and what is solved"): a pack's `near_open` reaches its row, a pack without
-/// it leaves its row without, and no trip reads it.
+/// it leaves its row without. Only domestic neighbors and trips beyond the ground curve are present.
 #[test]
 fn near_open_reaches_the_row_and_moves_no_trip() {
-    let packs: Vec<String> = world_packs().iter().enumerate().map(|(p, s)| if p == 1 { s.replacen(r#""zone":"#, r#""near_open":0.25,"zone":"#, 1) } else { s.clone() }).collect();
-    let (with, plain) = (rows_json(&packs), rows_json(&world_packs()));
+    let mut base = world_packs();
+    base[1] = base[1].replace(r#","near_open":0.8"#, "");
+    let mut packs = base.clone();
+    packs[1] = packs[1].replacen(r#""zone":"#, r#""near_open":0.25,"zone":"#, 1);
+    let (with, plain) = (rows_json(&packs), rows_json(&base));
     assert_eq!(with.matches(r#","near_open":0.25"#).count(), 1);
     assert_eq!(with.replace(r#","near_open":0.25"#, ""), plain);
     let trips = |packs: &[String], rows: &str| {
@@ -2938,47 +2794,51 @@ fn near_open_reaches_the_row_and_moves_no_trip() {
         assert_eq!(m.m.places[1].near_open, if rows == with { 0.25 } else { 0. });
         m.corridor_trips().iter().map(|v| v.to_bits()).collect::<Vec<_>>()
     };
-    assert_eq!(trips(&packs, &with), trips(&world_packs(), &plain));
+    assert_eq!(trips(&packs, &with), trips(&base, &plain));
 }
-/// T-6732: the S-curve handover and per-country domestic levels `[kR, kT]` move only that country's
-/// residents' domestic trips (ground by `kR`, far by `kT`), leaving trips abroad and other countries untouched.
+/// Nearby and faraway domestic changes leave trips abroad untouched to the bit.
 #[test]
 fn domestic_levels_move_only_own_residents_domestic_trips() {
-    let packs = world_packs();
-    let with = |extra: &str, rows: Option<&str>| {
-        let rule = RULE.replace(r#""min_trips":0.01}"#, &format!(r#""min_trips":0.01{extra}}}"#));
-        let rows = rows.map_or(String::new(), |r| format!(r#","rows":{r}"#));
-        format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{rule},"places":5{rows}}},"zones":[{}]}}"#, packs.join(","))
+    let packs = t7789::packs();
+    let with = |level: &str, fh, opened: &[String]| {
+        let set = |s: String| s.replace(r#""domestic":1.0"#, level);
+        let rows = t7789::home_rows(&set(composition(&packs, None)), fh);
+        set(composition(opened, Some(&rows)))
     };
-    let base = IntercityApi::new(&with("", None)).unwrap();
-    let lv = r#","domestic":[0.85,1.9],"domestic_by_country":{"AA":[1.2,3.5]}"#;
-    let on = IntercityApi::new(&with(lv, None)).unwrap();
+    let base = IntercityApi::new(&with(r#""domestic":1.0"#, 0.0001, &packs)).unwrap();
+    let header = with(r#""domestic":1.2"#, 0.00035, &packs);
+    let on = IntercityApi::new(&header).unwrap();
     let (m0, m) = (&base.m, &on.m);
     // S-curve handover: 0 at 300, 0.5 at geometric midpoint sqrt(300*700), 1 at 700
     assert_eq!(m.rule.tail_on(300.), 0.);
     assert_eq!(m.rule.tail_on(700.), 1.);
     assert!((m.rule.tail_on((300.0f64 * 700.0).sqrt()) - 0.5).abs() < 1e-12);
-    // AA domestic (0 <-> 1) takes [1.2, 3.5]; BB domestic (2 <-> 2) takes default [0.85, 1.9]; AA <-> BB abroad untouched
-    assert_eq!((m.pr(0, 1).bg, m.pr(0, 1).bt), (1.2, 3.5));
-    assert_eq!((m.pr(2, 2).bg, m.pr(2, 2).bt), (0.85, 1.9));
+    assert_eq!((m.pr(0, 1).bg, m.pr(0, 1).bt), (1.2, 0.));
+    assert_eq!((m.pr(2, 2).bg, m.pr(2, 2).bt), (1.2, 0.));
     assert_eq!((m.pr(0, 2).bg, m.pr(0, 2).bt), (m0.pr(0, 2).bg, m0.pr(0, 2).bt));
     assert_eq!((m.pr(2, 0).bg, m.pr(2, 0).bt), (m0.pr(2, 0).bg, m0.pr(2, 0).bt));
-    // ground scaled by kR, far by kT, abroad untouched to the bit
-    let ((near0, far0), p1) = (near_and_far(m.places[0].pair_rates(true)), m.places[1].pair_rates(true));
+    let ((near0, far0), p1) = (near_and_far(m.places[0].pair_rates()), m.places[1].pair_rates());
     assert!((m.directed(0, 1, &near0, &p1, 100.) / m0.directed(0, 1, &near0, &p1, 100.) - 1.2).abs() < 1e-12);
-    assert!((m.directed(0, 1, &far0, &p1, 500.) / m0.directed(0, 1, &far0, &p1, 500.) - 3.5).abs() < 1e-12);
+    let p4 = m.places[4].pair_rates();
+    let km = m.pr(0, 4).km;
+    assert_eq!(far0.t, m.places[0].pop);
+    assert!((m.directed(0, 4, &far0, &p4, km) / m0.directed(0, 4, &far0, &p4, km) - 3.5).abs() < 1e-12);
     assert_eq!(m.place_eachway(0, 2).to_bits(), m0.place_eachway(0, 2).to_bits());
-    // TripPrep and world_rows agree
-    let prep = corridor_file::TripPrep::of(m);
     for (i, j) in [(0, 1), (0, 2), (1, 2)] {
-        assert!((prep.trip(m, i, j) - m.place_eachway(i, j)).abs() <= 1e-9 * m.place_eachway(i, j).max(1.));
+        assert!((m.corridor_eachway(i, j) - m.place_eachway(i, j)).abs() <= 1e-9 * m.place_eachway(i, j).max(1.));
     }
-    let rows = serde_json::to_string(&world_rows(&with(lv, None)).unwrap()).unwrap();
-    let w = IntercityApi::new(&with(lv, Some(&rows))).unwrap();
+    let w = IntercityApi::new(&with(r#""domestic":1.2"#, 0.00035, &packs[..1])).unwrap();
     for (a, b) in w.corridor_trips().iter().zip(on.corridor_trips()) {
         assert!((a - b).abs() <= 1e-9 * b.max(1.), "{a} {b}");
     }
-    assert!(IntercityApi::new(&with(r#","domestic":[-0.5,1.0]"#, None)).is_err());
+    for bad in [
+        header.replace(r#""domestic":1.2"#, r#""domestic":[1.2,3.5]"#),
+        header.replace(r#""domestic":1.2,"#, ""),
+        header.replace(r#""domestic_fall":1.4,"#, ""),
+        header.replace(r#""domestic":1.2"#, r#""domestic":-0.5"#),
+    ] {
+        assert!(IntercityApi::new(&bad).is_err());
+    }
 }
 /// T-3919: the market, given the tram flags as the worker gives every population, holds a tram as the commutes do
 /// (`DemandApi::set_network`): three quarters of a car a section, and its stops tram stops, so a cell walks to at
@@ -3292,7 +3152,7 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     let m = &shut.m;
     assert!(!m.places[1].open && !m.places[2].open && m.places[1].has && m.places[2].has);
     let got = shut.place_trip_bands(0, WEEKDAY);
-    let (p0, p2, r02) = (m.places[0].pair_rates(false), m.places[2].pair_rates(false), m.pr(0, 2));
+    let (p0, p2, r02) = (m.places[0].pair_rates(), m.places[2].pair_rates(), m.pr(0, 2));
     let want_intl = day_rate(WEEKDAY, LONGER) as f64 * m.directed(0, 2, &p0, &p2, r02.km);
     let b02 = survey_band(r02.km as f32);
     assert!(want_intl > 0.0 && (got.long[1][b02] - want_intl).abs() <= 1e-9 * want_intl, "{} vs {want_intl}", got.long[1][b02]);

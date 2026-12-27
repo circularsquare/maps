@@ -49,7 +49,7 @@ import { RenameStops } from "./RenameStops";
 import { ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
 import { BusInspector } from "./BusInspector";
 import { locateStation } from "../locate";
-import { demandView } from "../../game/demand";
+import { demandView, purposeOnLine } from "../../game/demand";
 import { useClockQuery } from "../useClockQuery";
 import { ownsVehicles, type Vehicle } from "../../game/vehicle";
 import { drawnReversed } from "../../game/northUp";
@@ -358,10 +358,11 @@ export function stretchLooks(l: LineInput, names: string[], crowded: (CrowdedStr
   }
   const most = Math.max(...day);
   const per = shownDayPhrase.value;
+  const named = purposeOnLine(dv, l.id, purpose);
   return day.map((v, k) => {
     const c = crowded[k] ?? null;
     const full = c ? FULL_FLOOR + (1 - FULL_FLOOR) * Math.min(1, Math.max(0, (c.load - CROWD_LOAD_FROM) / (CROWD_LOAD_STRONG - CROWD_LOAD_FROM))) : 0;
-    const tip = tr("lineInspector.stretch", { from: names[k], to: names[k + 1], count: v < 0.5 ? "0" : forecast(v), phrase: per, filtered: purpose !== "all", purpose: purpose === "all" ? "" : purposeBeforeTrips(purpose) })
+    const tip = tr("lineInspector.stretch", { from: names[k], to: names[k + 1], count: v < 0.5 ? "0" : forecast(v), phrase: per, filtered: purpose !== "all", purpose: named === "all" ? "" : purposeBeforeTrips(named) })
       + (c ? `\n${peakLoadText(c)}` : "");
     return { w: STRETCH_MIN_PX + (STRETCH_MAX_PX - STRETCH_MIN_PX) * (most > 0 ? v / most : 0), full, tip };
   });
