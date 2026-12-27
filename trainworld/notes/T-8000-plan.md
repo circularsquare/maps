@@ -1,5 +1,7 @@
 # T-8000: no blueprint edit moves or shortens a built station
 
+**Landing 2 (train to tram under a built station) is dropped:** Anita 12-27: "i think this tram station case is pretty rare and not worth the effort". Only landing 1 is built.
+
 Written 2026-12-27 from master 637e0b22f. Everything here is read, nothing was run. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/` or `app/`.
 
 Two landings. **Landing 1 (shape) adds no refusal and can start tonight.** Landing 2 (track type) adds one refusal that no goal names, so it waits for the question below.
