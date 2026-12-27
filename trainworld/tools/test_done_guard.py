@@ -80,6 +80,17 @@ class DoneGuard(unittest.TestCase):
             self.assertEqual(tasks.cmd_add(self.r, a), 0)
         self.assertIn("{goal:T5,L2} Fix", tasks.task_block(self.r, a.id))
 
+    def test_add_next_skips_an_id_that_only_a_note_has(self):
+        first = tasks.next_id(self.r, [(self.tw / "TASKS.md").read_text(encoding="utf-8")])
+        (self.tw / "notes").mkdir(exist_ok=True)
+        (self.tw / "notes" / f"{first}-plan.md").write_text("taken\n", encoding="utf-8")
+        a = argparse.Namespace(id="next", line="workflow", title="Fix gaps", context="Gap.", priority="P2",
+                               need=None, goal=None, after=None, other=None, section="Interface", dry_run=False, serves=None)
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(tasks.cmd_add(self.r, a), 0)
+        self.assertEqual(a.id, f"T-{int(first[2:]) + 1}")
+        self.assertIn(f"{a.id}: filed", out.getvalue())
+
     def test_goal_survives_left_and_done_without_approval(self):
         path = self.tw / "TASKS.md"
         path.write_text(TASKS_MD.replace("Some task", "{goal:T5} Some task"), encoding="utf-8")

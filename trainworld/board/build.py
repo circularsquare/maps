@@ -749,6 +749,11 @@ def main():
         ln["status"] = status          # None: an old done line, or one with no tasks; not shown
         out_lines.append(ln)
 
+    r = task_tool.Root(Path(args.tasks).resolve().parent)
+    for tid, why in task_tool.startable_upnext(r, task_tool.start_candidates(r, ends)[1])[1].items():
+        if tid in task_out:
+            task_out[tid]["blocked_by"] = why
+
     head = git_head()
     builds = dict(live.get("builds") or {})
     builds.pop("live", None)

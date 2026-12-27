@@ -142,6 +142,17 @@ class Overlap(unittest.TestCase):
         (row,) = [a for a in tasks.Root(str(self.root)).board()["agents"] if a["name"] == "c"]
         self.assertEqual(row["files"], ["tools/a.py"])
 
+    def test_a_tree_whose_code_is_written_holds_only_what_it_changed(self):
+        row = {"name": "b", "tree": "b", "files": ["tools/c.py"], "started": "2026-01-01T00:00:00Z"}
+        self.board([row])
+        self.assertIn("b already holds tools/c.py", self.launch("c", "tools/c.py")[1])
+        report = {"name": "b", "at": "2026-01-01T01:00:00+00:00", "text": "**Code written**\nx.py changed"}
+        self.write(self.maps, "trainworld/notes/agent-reports/r-1.json", json.dumps(report))
+        code, out = self.launch("c", "tools/c.py")
+        self.assertEqual(code, 0, out)
+        code, out = self.launch("d", "sim/src/track/save.rs#*")    # b changed it
+        self.assertIn("b already holds sim/src/track/save.rs", out)
+
     def test_docs_never_count_as_overlap(self):
         out = self.script(OVERLAP, "console.log(JSON.stringify(["
                           "m.isDoc('docs/x.md'), m.isDoc('docs/x.md#sec'), m.isDoc('trainworld/docs/a.txt'), m.isDoc('wiki/p.txt'),"
@@ -171,6 +182,64 @@ class Overlap(unittest.TestCase):
         out = self.script(OVERLAP, "console.log(JSON.stringify(m.mainBlockers(['trainworld/notes/T-1.md', '" + SAVE
                           + "'], process.argv[1])));", str(self.maps))
         self.assertEqual(json.loads(out), ["trainworld/notes/T-1.md"])
+
+
+EN = "trainworld/app/src/i18n/messages/en.json"
+CHANGELOG = "trainworld/changelog/next.json"
+
+
+class KeyOverlap(unittest.TestCase):
+    """Message files clash by key, the changelog never, and a rebase merges two trees' new keys."""
+    git, tree, record, write, board, node, script, launch = (Overlap.git, Overlap.tree, Overlap.record, Overlap.__dict__["write"],
+                                                              Overlap.board, Overlap.node, Overlap.script, Overlap.launch)
+
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.maps = self.root.parent
+        self.git("init", "-q", "-b", "master")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write(self.maps, EN, self.messages())
+        self.write(self.maps, CHANGELOG, "{}\n")
+        self.write(self.maps, "trainworld/TASKS.md", "one\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        for name in ("a", "b"):
+            self.git("worktree", "add", "-q", "-b", f"tw/{name}", str(self.tree(name)), "master")
+            self.record(name).write_text("{}", encoding="utf-8")
+        self.board([{"name": "a", "tree": "a", "files": ["app/src/i18n/messages/en.json", "changelog/next.json"]},
+                    {"name": "b", "tree": "b"}])
+
+    @staticmethod
+    def messages(**more):
+        return json.dumps({"x.old": "old", **{k.replace("_", "."): v for k, v in more.items()}}, indent=2) + "\n"
+
+    def test_keys_not_files_clash(self):
+        code, out = self.launch("c1", EN + "#x.new,changelog/next.json")   # a only named the files and changed nothing
+        self.assertEqual(code, 0, out)
+        self.write(self.tree("a"), EN, self.messages(a_new="A"))
+        code, out = self.launch("c2", EN)
+        self.assertEqual(code, 0, out)
+        code, out = self.launch("c3", EN + "#b.new")
+        self.assertEqual(code, 0, out)
+        code, out = self.launch("c4", EN + "#a.new")
+        self.assertEqual(code, 2)
+        self.assertIn("a already holds app/src/i18n/messages/en.json (a.new)", out)
+        code, out = self.launch("c5", EN + "#*")
+        self.assertEqual(code, 2)
+        self.write(self.tree("b"), EN, self.messages(b_new="B"))
+        self.assertEqual(json.loads(self.node("--json").stdout), [])
+        self.write(self.tree("b"), EN, self.messages(a_new="B"))
+        self.assertEqual(json.loads(self.node("--json").stdout), [{"file": EN, "owners": ["a", "b"], "fns": ["a.new"]}])
+
+    def test_rebase_merges_two_trees_new_keys(self):
+        for name in ("a", "b"):
+            self.write(self.tree(name), EN, self.messages(**{f"{name}_new": name}))
+            self.git("-C", str(self.tree(name)), "commit", "-q", "-am", name)
+        self.git("merge", "-q", "--ff-only", "tw/a")
+        self.script(AGENT_TREE, "m.rebaseOnto(process.argv[1]);", str(self.tree("b")))
+        self.assertEqual(json.loads((self.tree("b") / EN).read_text(encoding="utf-8")),
+                         {"x.old": "old", "a.new": "a", "b.new": "b"})
 
 
 RS_FILE = "trainworld/sim/x.rs"
@@ -271,6 +340,25 @@ class FunctionOverlap(unittest.TestCase):
             code = tasks.cmd_launch(tasks.Root(str(self.root)), SimpleNamespace(
                 names=[tree], task=None, no_task="test", tree=tree, files=files, model=None, diagnosis=None))
         return code, buf.getvalue()
+
+    def test_a_const_is_a_part_and_so_is_what_stands_above_the_first(self):
+        table = RS_BASE + "\npub const TABLE: [u8; 1] = [1];\nstatic mut COUNT: u8 = 0;\n"
+        self.write(self.maps, RS_FILE, table)
+        self.git("commit", "-q", "-am", "tables")
+        for name in ("a", "b"):
+            self.git("-C", str(self.tree(name)), "merge", "-q", "--ff-only", "master")
+
+        def parts(text):
+            self.write(self.tree("a"), RS_FILE, text)
+            out = self.script(OVERLAP, "console.log(JSON.stringify([...m.partsOf(process.argv[1], process.argv[2])].sort()));",
+                              str(self.tree("a")), RS_FILE)
+            return json.loads(out)
+
+        self.assertEqual(parts(table.replace("[1];", "[2];")), ["TABLE"])
+        self.assertEqual(parts(table.replace("u8 = 0;", "u8 = 1;")), ["COUNT"])
+        self.assertEqual(parts("#![allow(unused)]\nextern crate alloc;\n" + table), ["top"])
+        code, out = self.launch("c1", "sim/x.rs#TABLE")
+        self.assertEqual(code, 0, out)
 
     def test_impl_methods_allow_disjoint_and_refuse_same_bare_or_unknown(self):
         self.write(self.tree("a"), RS_FILE, RS_BASE.replace("        1\n", "        10\n"))

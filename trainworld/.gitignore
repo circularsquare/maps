@@ -22,5 +22,6 @@ notes/board-requests.json
 notes/board-inbox.jsonl
 notes/board-live.json
 notes/watch-state.json
+notes/startable-cache.json*
 notes/watch-shared.json
 notes/agent-reports/

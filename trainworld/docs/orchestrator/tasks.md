@@ -38,6 +38,8 @@ Size and estimates: `agents.md` "Size".
   (launch marks that one), `done <id> --outcome "..."`, `check` at the end of a round. By hand: grep TASKS.md and notes/asks.json for the
   id, close a parent whose last stage this was, name any other open task the work also did. Builds and runs in
   `board-live.json` are yours.
+- **A new task's id** comes from `tasks.py add next ...`, which takes the next free number under its lock and prints it; never
+  count one by hand.
 - A task stays held while its tree exists: an idle line naming a task whose run ended long ago points at a leftover tree.
 - File only TODO.md's short-term section unless she points at an item; her words go in Context. A duplicate may be folded in without asking.
 - **Task sweeps** each leave `notes/task-sweep-<date>.md` (`perf-sweep-<date>.md` for one area).

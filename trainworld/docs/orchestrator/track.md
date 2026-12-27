@@ -12,7 +12,7 @@ Read before choosing, planning or starting track work, and when a track worker i
 
 ## Which track tasks run together
 
-- Structural and small track tasks run together as file overlap (`tasks.py launch --files`; `*_tests.rs` never counts), agent count and cores allow, core track work first.
+- Structural and small track tasks run together as file overlap (`tasks.py launch --files`; `*_tests.rs` never counts), and agent count allow, core track work first.
   Each route-moving landing's figure diff is run on its own.
 
 ## Workers and tests

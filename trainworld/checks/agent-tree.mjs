@@ -56,7 +56,8 @@ import { MARK } from './lib/progress.mjs';
 import { parseApproval, preparePins } from './held-saves.mjs';
 import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
 import { changedFiles, ignoredByMaster, withMasterExcludes } from './line-limit.mjs';
-import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
+import { isKeyed, mergeKeyed } from './l10n-write.mjs';
+import { CHANGELOG, MAIN,blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem } from './gates.mjs';
 import { mergeRuleRows, ruleChanges, TRACK_RULES } from './track-rules.mjs';
@@ -322,13 +323,13 @@ function settleNotes(text, append) {
   });
 }
 export function settleText(dir, rel) {
-  const rules = rel === TRACK_RULES, append = APPEND_ONLY.test(rel);
-  if (!rules && !append && !SETTLED_IF_HELD.test(rel)) return null;
+  const rules = rel === TRACK_RULES, append = APPEND_ONLY.test(rel), keyed = isKeyed(rel);
+  if (!rules && !append && !keyed && !SETTLED_IF_HELD.test(rel)) return null;
   const file = path.join(dir, rel);
   if (!fs.existsSync(file)) return null;
   const source = fs.readFileSync(file, 'utf8');
-  const text = rules ? mergeRuleRows(source, CONFLICT, stages(dir, rel)) : settleNotes(source, append);
-  const reason = rules ? 'merged track rules by id'
+  const text = rules ? mergeRuleRows(source, CONFLICT, stages(dir, rel)) : keyed ? mergeKeyed(...stages(dir, rel)) : settleNotes(source, append);
+  const reason = rules ? 'merged track rules by id' : keyed ? 'merged messages by key'
     : append ? "kept both sides, master's first" : 'kept the side that already holds the other';
   return text === null || MARKERS.test(text) ? null : { text, reason };
 }
@@ -832,7 +833,7 @@ const treeWasmFresh = (dir) => treeWasmSim(dir) === simAt(dir, 'HEAD');
 // T-5780: tree folder -> when this process's rebuild of its bindings started; a module file written since came from that build,
 // and so from the sim/ in the tree's stamp (rebuildWasm takes it instead of building the same sim/ again).
 const treeBuilds = new Map();
-// agent_cargo.py claims its cores in the ledger like any agent's build, and waits at the cap.
+// agent_cargo.py claims its cores in the ledger like any agent's build, and waits until the computer has room.
 function rebuildTreeWasm(dir) {
   say("the tree's WASM bindings are older than the sim/ it now sits on: rebuilding them (agent_cargo.py wasm)");
   const t0 = Date.now();

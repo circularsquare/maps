@@ -183,11 +183,10 @@ WORKER_DELETE = ("- Use `git rm trainworld/<file>` for a committed file and "
                  "`node trainworld/checks/agent-tree.mjs delete {tree_name} trainworld/<file> ...` for untracked files you added.")
 
 WORKER_CORES = (
-    "- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the "
-    "pipeline or a script that starts its own browser, claim by hand under your tree's name: "
+    "- Cargo runs, checks and the test game claim their cores when they run, and wait until the computer has room. "
+    "Nobody reserves cores. For the pipeline or a script that starts its own browser, claim by hand under your tree's name: "
     "`venv/Scripts/python.exe cores.py claim <1-8> {tree_name}`, then `release {tree_name}`. Don't run tasks.py or handoff.py."
 )
-
 WORKER_REPORT = """- When you're done, reply with your report: {report_lines} (what you changed and where, check results, every in-game
   string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}."""
 

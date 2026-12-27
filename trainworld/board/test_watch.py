@@ -168,14 +168,21 @@ class LandTest(unittest.TestCase):
             self.assertEqual(watch.land_lines(told), [])
 
 
+def write_plan(root, tid, path):
+    text = f"## Production files\n- {path}\n\nVERDICT: simplest\n"
+    (root / "notes" / f"{tid}-plan.md").write_text(text, encoding="utf-8")
+
+
 class IdleTest(unittest.TestCase):
     def setUp(self):
-        overlap = mock.patch.object(watch.tasks, "overlap_refusal", return_value="")
-        files = mock.patch.object(watch.brief, "production_files", return_value={"files": []})
-        self.overlap = overlap.start()
+        self.busy = set()   # trees another owner's files hold back
+
+        def answers(r, items):
+            return [{"files": [], "refused": [], "blocks": [{"line": "busy"}] if i["tree"] in self.busy else []} for i in items]
+
+        overlap = mock.patch.object(watch.tasks, "overlap_answers", answers)
+        overlap.start()
         self.addCleanup(overlap.stop)
-        self.files = files.start()
-        self.addCleanup(files.stop)
 
     def test_start_ranks_planned_add_suggestions_by_chain(self):
         root = testroot.make(self)
@@ -192,7 +199,7 @@ class IdleTest(unittest.TestCase):
         )
         for tid, path in (("T-5486", "trainworld/tools/tasks.py"), ("T-5875", "trainworld/board/watch.py"),
                           ("T-5900", "trainworld/board/build.py")):
-            (root / "notes" / f"{tid}-plan.md").write_text(f"Change {path}.\nVERDICT: simplest\n", encoding="utf-8")
+            write_plan(root, tid, path)
         (root / "notes" / "board-live.json").write_text(
             json.dumps({"agents": [{"name": "a", "task": ""}], "upnext": ["T-5486"]}), encoding="utf-8")
 
@@ -206,9 +213,9 @@ class IdleTest(unittest.TestCase):
                 )
                 self.assertNotIn("--files trainworld/", line)
                 self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
-                self.overlap.side_effect = lambda r, tree, files: "busy" if tree == "t5875" else ""
+                self.busy = {"t5875"}
                 self.assertIn("start T-5486", watch.idle_line())
-                self.overlap.side_effect = None
+                self.busy = set()
 
             # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
             with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
@@ -225,7 +232,7 @@ class IdleTest(unittest.TestCase):
             "- T-6101 [P2] {L:x} Ready task. Open.\n",
             encoding="utf-8",
         )
-        (root / "notes" / "T-6101-plan.md").write_text("Change trainworld/board/watch.py.\nVERDICT: simplest\n", encoding="utf-8")
+        write_plan(root, "T-6101", "trainworld/board/watch.py")
         (root / "notes" / "board-live.json").write_text(json.dumps({
             "agents": [
                 {"name": "t5861", "tree": "t5861", "task": "T-5861"},
@@ -239,18 +246,19 @@ class IdleTest(unittest.TestCase):
         with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
             line = watch.idle_line()
             self.assertIn("start T-6101", line)
-            self.files.side_effect = watch.tasks.PlanError("cannot resolve path")
-            self.assertIsNone(watch.idle_line())
-            self.files.side_effect = None
+            with mock.patch.object(watch.tasks, "plan_entries", side_effect=watch.tasks.PlanError("cannot resolve path")):
+                blocked = watch.idle_line()
+                self.assertNotIn("start T-6101", blocked)
+                self.assertIn("T-6101 cannot resolve path", blocked)
             self.assertNotIn("T-5861", line)
             self.assertNotIn("T-5877", line)
             self.assertIsNone(watch.upnext_line())
             dirty = "plan is not committed at HEAD: commit trainworld/notes/T-6101-plan.md first"
             with mock.patch.object(watch.tasks, "uncommitted_plan_error", return_value=dirty):
                 self.assertIn("commit trainworld/notes/T-6101-plan.md, then: brief.py T-6101", watch.idle_line())
-                self.overlap.return_value = "busy"
-                self.assertIsNone(watch.idle_line())
-            self.assertIsNone(watch.idle_line())
+                self.busy = {"t6101"}
+                self.assertNotIn("start T-6101", watch.idle_line())
+            self.assertIn("T-6101 busy", watch.idle_line())
 
     @mock.patch.object(watch.tasks, "UPNEXT_MIN", 2)
     def test_upnext_line_alerts_below_min_at_any_agent_count(self):
@@ -262,8 +270,8 @@ class IdleTest(unittest.TestCase):
             "- T-3 [P2] {L:x} Third. Open.\n",
             encoding="utf-8",
         )
-        (root / "notes" / "T-1-plan.md").write_text("Change trainworld/board/watch.py.\nVERDICT: simplest\n", encoding="utf-8")
-        (root / "notes" / "T-2-plan.md").write_text("Change trainworld/tools/tasks.py.\nVERDICT: simplest\n", encoding="utf-8")
+        write_plan(root, "T-1", "trainworld/board/watch.py")
+        write_plan(root, "T-2", "trainworld/tools/tasks.py")
         busy_agents = [{"name": f"a{i}", "task": ""} for i in range(watch.tasks.TARGET_AGENTS)]
         (root / "notes" / "board-live.json").write_text(json.dumps({"agents": busy_agents, "upnext": ["T-1"]}), encoding="utf-8")
 

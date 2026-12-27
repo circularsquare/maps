@@ -21,6 +21,9 @@ task only among those with as many waiting. add refuses a task with {waits:Anita
 and (T-5763) one with no checked plan. Set "Plan: <path>" in the task when several plans or designs share its id.
 A plan never expires (her 12-08); add and launch print a caution over one older than PLAN_OLD_DAYS. --trivial "<why>"
 passes a simple task.
+A queued task is startable when `brief.py <id>` would not be refused now (startability; a --trivial reason is stored as
+board-live.json "upnext_trivial" and goes in that command); list, the board and the watch show why another one waits, and
+only startable ones count towards UPNEXT_MIN.
 upnext short "<reason>": when every other open task waits (an {after:...} tag or an agent), lets Up next hold under UPNEXT_MIN
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
@@ -59,6 +62,7 @@ anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGA
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
 import glob
+import hashlib
 import importlib.util
 import json
 import os
@@ -219,6 +223,8 @@ def drop_upnext(b, ids):
     gone = [t for t in q if t in ids]
     if gone:
         b["upnext"] = [t for t in q if t not in ids]
+        for t in gone:
+            (b.get("upnext_trivial") or {}).pop(t, None)
     return gone
 
 
@@ -416,7 +422,7 @@ PLAN_BLOCK = re.compile(r"^#+ [^\n]*production files[^\n]*\n(.*?)(?=^#|\Z)", re.
 PLAN_PATH = re.compile(
     r"(?<![\w./#-])(?:(?:[A-Za-z]:)?/)?"
     r"(?:(?:[\w.-]+/)+[\w.-]*[\w-]|(?:[\w.-]+/)+|[\w.-]+\.[A-Za-z]\w*)"
-    r"(?:#[\w$*]+)*(?![\w/-])"
+    r"(?:#[\w$*]+(?:[.-][\w$]+)*)*(?![\w/-])"   # dots and hyphens: a message file's key
 )
 
 
@@ -525,6 +531,95 @@ def production_blocks(tid, plans):
         raise PlanError(f"{tid}: trainworld workers cannot write {', '.join(outside)}. "
                         "File the shonei-server part as its own task before launch.")
     return blocks
+
+
+def plan_entries(tid, plans, override=None):
+    """The plan's Production-file entries, or --files' when it has no block."""
+    blocks = [block for sections in production_blocks(tid, plans).values() for block in sections]
+    if len(blocks) > 1:
+        raise PlanError(f"{tid} has {len(blocks)} Production files blocks, combine them into one")
+    if blocks and override is not None:
+        raise PlanError(f"{tid} already has a Production files block, remove --files")
+    if not blocks and not (override or "").strip(" ,"):
+        raise PlanError(f"{tid} needs a Production files block or --files (use --files none for no files)")
+    return blocks[0] if blocks else ([] if override == "none" else override.split(","))
+
+
+def refused_files_message(refused):
+    return "name each file with its folder from trainworld/: " + ", ".join(refused)
+
+
+def task_tree(tid):
+    return "t" + tid[2:]
+
+
+STARTABLE_SECONDS = 60
+
+
+def overlap_answers(r, items):
+    """checks/overlap.mjs startable's answer per {tree, entries} item, None for each when it can't run. Kept
+    STARTABLE_SECONDS for the same items and board holders, so the watch and the board stay quick."""
+    holders = [(a.get("tree"), a.get("files")) for a in r.board().get("agents") or []]
+    key = hashlib.sha1(json.dumps([items, holders]).encode()).hexdigest()
+    cache = Path(r.root) / "notes" / "startable-cache.json"
+    now = time.time()
+    try:
+        kept = {k: v for k, v in json.loads(cache.read_text(encoding="utf-8")).items() if now - v[0] < STARTABLE_SECONDS}
+    except (OSError, ValueError):
+        kept = {}
+    if key in kept:
+        return kept[key][1]
+    cmd = ["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "startable",
+           "--maps", os.path.dirname(os.path.abspath(r.root))]
+    try:
+        p = subprocess.run(cmd, input=json.dumps(items), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=180, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        answers = json.loads(p.stdout) if p.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        answers = None
+    if answers is None:
+        return [None] * len(items)
+    kept[key] = [now, answers]
+    sys.path.append(os.path.join(HERE, "..", "pipeline"))
+    import shared_lock
+    try:
+        shared_lock.write_atomic(cache, json.dumps(kept))
+    except OSError:
+        pass
+    return answers
+
+
+def startability(r, ids):
+    """{tid: (problems, command)}: the command that starts each task and why it would be refused now, as
+    launch_refusal's (kind, message) pairs; no problems starts it."""
+    if not ids:
+        return {}
+    trivial = r.board().get("upnext_trivial") or {}
+    found, items = {}, {}
+    for t in ids:
+        try:
+            items[t] = plan_entries(t, plan_files(r, t, task_block(r, t)))
+        except PlanError as exc:
+            found[t] = [("plan", str(exc))]
+    answers = dict(zip(items, overlap_answers(r, [{"tree": task_tree(t), "entries": e} for t, e in items.items()])))
+    for t, ans in answers.items():
+        if ans is None:
+            found[t] = [("overlap", "the overlap check (checks/overlap.mjs) could not run")]
+        elif ans["refused"]:
+            found[t] = [("plan", refused_files_message(ans["refused"]))]
+        else:
+            blocked = "; ".join(f"waits for {b['owner']}: {b['what']}" if b.get("owner") else b["line"] for b in ans["blocks"])
+            found[t] = launch_refusal(r, [t], task_tree(t), ans["files"], trivial=trivial.get(t), overlap=lambda *_: blocked)
+            if not found[t] and (again := retry_state(r, [t], task_tree(t))[0]):
+                found[t] = [("retry", again)]
+    return {t: (found[t], f"brief.py {t}" + (f' --trivial "{trivial[t]}"' if trivial.get(t) else "")) for t in ids}
+
+
+def startable_upnext(r, ids):
+    """(the ids that can start now, {tid: why not} for the rest)."""
+    found = startability(r, ids)
+    waits = {t: re.sub(r"^Not launched: (T-\d+: )?", "", found[t][0][0][1]) for t in ids if found[t][0]}
+    return [t for t in ids if t not in waits], waits
 
 
 def plan_problem(r, tid):
@@ -661,20 +756,22 @@ def cmd_upnext(r, a):
         if len(reason) < REASON_MIN_CHARS:
             print(f"upnext short: give a real reason (at least {REASON_MIN_CHARS} characters)")
             return 2
-        if len(upnext) >= UPNEXT_MIN:
-            print(f"upnext short: Up next holds {len(upnext)} startable tasks (keep {UPNEXT_MIN}); nothing to excuse")
+        startable = startable_upnext(r, upnext)[0]
+        if len(startable) >= UPNEXT_MIN:
+            print(f"upnext short: Up next holds {len(startable)} startable tasks (keep {UPNEXT_MIN}); nothing to excuse")
             return 1
         b["upnext_short"] = {"reason": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                              "ready": sorted(upnext + others)}
         r.save_board(b)
-        print(f"upnext short ({len(upnext)}/{UPNEXT_MIN}): {reason} (clears when another task becomes startable)")
+        print(f"upnext short ({len(startable)}/{UPNEXT_MIN}): {reason} (clears when another task becomes startable)")
         return 0
     if b.get("upnext_short") and not active_upnext_short(r, ends):
         del b["upnext_short"]
     if a.action == "list":
+        waits = startable_upnext(r, start_candidates(r, ends)[1])[1]
         for i, t in enumerate(q, 1):
             why = blocker(t, have[t], ends) if t in have else None
-            print(f"{i}. {t}" + (f"  (blocked: {why})" if why else ""))
+            print(f"{i}. {t}" + (f"  (blocked: {why})" if why else f"  ({waits[t]})" if t in waits else ""))
         if not q:
             print("queue is empty")
         return 0
@@ -699,6 +796,8 @@ def cmd_upnext(r, a):
                 print(f"{t}: {why}, so not queued (Up next holds planned tasks; a simple one: --trivial \"<why>\")")
             else:
                 new.append(t)
+                if trivial and plan_problem(r, t):
+                    b.setdefault("upnext_trivial", {})[t] = trivial
         if not new:
             return 1
         at = len(q) if a.at is None else max(0, min(len(q), a.at - 1))
@@ -713,7 +812,9 @@ def cmd_upnext(r, a):
                 print(f"{t}: not queued")
         if not gone:
             return 1
-        q = [t for t in q if t not in gone]
+        b["upnext"] = q
+        drop_upnext(b, gone)
+        q = b["upnext"]
         print(f"removed {', '.join(gone)}")
     b["upnext"] = q
     r.save_board(b)
@@ -752,12 +853,15 @@ def mark_heads(lines, ids, agent):
     return held, changed
 
 
+def utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def put_on_board(b, agent, held, model=None, tree=None, no_task=None):
     """The board entry for agent, made if it is not there, with held added to its tasks."""
     mine = next((x for x in b["agents"] if x["name"] == agent), None)
     if mine is None:
-        mine = {"name": agent, "task": "", "model": model or "",
-                "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}   # board.js shows it as "N min"
+        mine = {"name": agent, "task": "", "model": model or "", "started": utc_now()}   # board.js shows it as "N min"
         b["agents"].append(mine)
     have = [t.strip() for t in mine["task"].split(",") if t.strip()]
     mine["task"] = ", ".join(have + [t for t in held if t not in have])
@@ -788,6 +892,7 @@ def take(r, ids, agent, model=None, tree=None, launch=False, readonly=None, file
     b = r.board()
     mine = put_on_board(b, agent, held, model=model, tree=tree, no_task=no_task)
     if launch:
+        mine["started"] = utc_now()   # overlap.mjs: an earlier run's "Code written" says nothing about this one
         mine.pop("readonly", None)
         if readonly:
             mine["readonly"] = readonly
@@ -819,7 +924,7 @@ def retire_stale_on_tree(r, tree, exclude=None):
     return gone
 
 
-def launch_refusal(r, ids, tree, files, readonly=None, trivial=None):
+def launch_refusal(r, ids, tree, files, readonly=None, trivial=None, overlap=None):
     """Ordered refusals shared by launch and the watch, which can suggest fixing a lone commit refusal."""
     problems = []
     if ids:
@@ -840,7 +945,7 @@ def launch_refusal(r, ids, tree, files, readonly=None, trivial=None):
                     problems.append(("plan", f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)"))
                 elif why := uncommitted_plan_error(r.root, plans):
                     problems.append(("commit", f"Not launched: {t}: {why}"))
-        if tree and (why := overlap_refusal(r, tree, files)):
+        if tree and (why := (overlap or overlap_refusal)(r, tree, files)):
             problems.append(("overlap", why))
     return problems
 
@@ -926,24 +1031,32 @@ def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
     """False (launch refused) when this would be run RETRY_RUNS + 1 or later and no --diagnosis of DIAGNOSIS_MIN_CHARS or
     more is given; with one, RECONSIDER WORKFLOW + NOTIFY ANITA lines and True.
     At HARD_RETRY_RUNS runs, False even with a diagnosis unless anita_ok has her words."""
+    why, what, past = retry_state(r, ids, tree, diagnosis, anita_ok)
+    if why:
+        print(why)
+        return False
+    if past:
+        print(f"RECONSIDER WORKFLOW + NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
+              "RECONSIDER WORKFLOW + NOTIFY ANITA: reconsider whether a workflow/tooling change is needed, and report to Anita "
+              "what triggered it, what workflow change to consider, and what was changed (repeat until she answers); the launch goes ahead.")
+    return True
+
+
+def retry_state(r, ids, tree, diagnosis=None, anita_ok=None):
+    """(retry_gate's refusal or None, the run count in words, whether the task is past the retry limit)."""
     h = run_history.history(r.root, ids, tree, unlanded=True)
     if h["runs"] < RETRY_RUNS:
-        return True
+        return None, "", False
     what = f"{', '.join(ids) or 'no task'} / tree {tree}: {h['runs']} run(s) so far, {h['hours']:.1f} h of agent time"
     if h["runs"] >= HARD_RETRY_RUNS and not (anita_ok or "").strip():
-        print(f"Not launched: {what}. A run past {HARD_RETRY_RUNS} needs Anita's go-ahead, and --diagnosis alone does not replace it.\n"
-              f"Ask her first, then relaunch with --anita-ok \"<her words>\" (plus --diagnosis), "
-              f"or split, re-scope or close the task.")
-        return False
+        return (f"Not launched: {what}. A run past {HARD_RETRY_RUNS} needs Anita's go-ahead, and --diagnosis alone does not replace it.\n"
+                f"Ask her first, then relaunch with --anita-ok \"<her words>\" (plus --diagnosis), "
+                f"or split, re-scope or close the task."), what, True
     if len((diagnosis or "").strip()) < DIAGNOSIS_MIN_CHARS:
-        print(f"Not launched: {what}. This task has had {RETRY_RUNS} runs already. A further run starts only with a short diagnosis "
-              f"of why the earlier ones did not finish (--diagnosis \"<the premise every failed run assumed, in one sentence, the observation that tested it, what this brief changes>\", "
-              f"{DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task.")
-        return False
-    print(f"RECONSIDER WORKFLOW + NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
-          "RECONSIDER WORKFLOW + NOTIFY ANITA: reconsider whether a workflow/tooling change is needed, and report to Anita "
-          "what triggered it, what workflow change to consider, and what was changed (repeat until she answers); the launch goes ahead.")
-    return True
+        return (f"Not launched: {what}. This task has had {RETRY_RUNS} runs already. A further run starts only with a short diagnosis "
+                f"of why the earlier ones did not finish (--diagnosis \"<the premise every failed run assumed, in one sentence, the observation that tested it, what this brief changes>\", "
+                f"{DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task."), what, True
+    return None, what, True
 
 
 def release_marks(text, names):
@@ -1149,12 +1262,25 @@ def build_task(lines, bounds, ltext, atexts, a, tw=None):
     return block_end(lines, sib[-1]), block, None
 
 
+def next_id(r, texts):
+    """The first id past the highest filed task that no task list mentions and no notes/ file or folder is named for."""
+    filed = [int(n) for t in texts for n in re.findall(r"^- T-(\d+)\b", t, re.M)]
+    used = {int(n) for t in texts for n in re.findall(r"\bT-(\d+)", t)}
+    used |= {int(m.group(1)) for p in Path(r.root, "notes").rglob("T-*") if (m := re.match(r"T-(\d+)", p.name))}
+    n = max(filed, default=0) + 1
+    while n in used:
+        n += 1
+    return f"T-{n}"
+
+
 def cmd_add(r, a):
     """File a new task in the main tree's TASKS.md under the format and word limits (docs/orchestrator/tasks.md "Task fields")."""
     text, eol = read(r.tasks)
     lines = text.split("\n")
     ltext, leol = read(r.lines)
     atexts = [read(p)[0] for p in [r.archive] + sorted(glob.glob(os.path.join(r.root, "ARCHIVE-to-*.md")))]
+    if a.id == "next":
+        a.id = next_id(r, [text, *atexts])
     at, block, err = build_task(lines, section_bounds(lines), ltext, atexts, a, r.root)
     if err:
         print(err)
@@ -1760,7 +1886,7 @@ def main():
     lf.add_argument("--goal", help="new Goal (default: unchanged)")
     lf.add_argument("--dry-run", action="store_true", help="check the words and print the result; change nothing")
     ad = sub.add_parser("add")
-    ad.add_argument("id", help="the id your brief gives you, T-4880")
+    ad.add_argument("id", help="next (takes the next free id and prints it), or the id your brief gives you, T-4880")
     ad.add_argument("--line", required=True, help="slug from LINES.md")
     ad.add_argument("--serves", help="goal ids from GOALS.md, e.g. T5,L2")
     ad.add_argument("--title", required=True)

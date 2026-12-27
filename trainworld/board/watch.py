@@ -49,7 +49,6 @@ sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tools" / "ops"))
 sys.path.insert(0, str(HOME / "pipeline"))
 import actions  # noqa: E402
-import brief  # noqa: E402
 import disk  # noqa: E402
 import freeze  # noqa: E402
 import inbox  # noqa: E402
@@ -101,9 +100,10 @@ def idle_line():
     cap, free = tasks.free_cores(str(twpaths.maps()))
     head = f"idle: running {n} agents (target {tasks.TARGET_AGENTS})"
     cores = f", {free} of {cap} cores free" if free is not None else ""
-    parts = refill_candidates(r, upnext, others)
+    split = tasks.startable_upnext(r, upnext)
+    parts = refill_candidates(r, split[0], upnext, others)
     picked, launch = next_launch(r, upnext, parts[3], heads=parts[0])
-    refill = refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts)
+    refill = refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts, split=split)
     work = (f"; {launch}" if launch else "") + refill
     return f"{head}{cores}{work}" if work else None
 
@@ -112,9 +112,10 @@ def upnext_line():
     """The Up next nudge while fewer than tasks.UPNEXT_MIN ready tasks are queued, at any agent count, else None."""
     r = tasks.Root(str(tw()))
     _, upnext, others, _ = tasks.start_candidates(r)
-    if len(upnext) >= tasks.UPNEXT_MIN:
+    split = tasks.startable_upnext(r, upnext)
+    if len(split[0]) >= tasks.UPNEXT_MIN:
         return None
-    return refill_line(r, upnext, others).removeprefix("; ") or None
+    return refill_line(r, upnext, others, split=split).removeprefix("; ") or None
 
 
 def next_launch(r, upnext, planned=(), heads=None):
@@ -122,14 +123,9 @@ def next_launch(r, upnext, planned=(), heads=None):
     heads = tasks.open_heads(r) if heads is None else heads
     counts = tasks.waiting_counts(heads)
     pool = tasks.chain_first(list(upnext) + list(planned), heads)
+    found = tasks.startability(r, pool)
     for t in pool:
-        tree = brief.task_tree(t)
-        try:
-            plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
-            files = brief.production_files(r.root, t, plans)["files"]
-        except tasks.PlanError:
-            continue
-        problems = tasks.launch_refusal(r, [t], tree, files)
+        problems, command = found[t]
         hint = ""
         if problems:
             if len(problems) != 1 or problems[0][0] != "commit":
@@ -142,35 +138,37 @@ def next_launch(r, upnext, planned=(), heads=None):
         notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
             [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else [])
         detail = f" ({'; '.join(notes)})" if notes else ""
-        return t, f"start {t}{detail}: {hint}brief.py {t}"
+        return t, f"start {t}{detail}: {hint}{command}"
     return None, None
 
 
-def refill_candidates(r, upnext, others):
+def refill_candidates(r, startable, upnext, others):
     """(heads, mine, lead, planned) for refill_line and next_launch: ready non-world tasks outside Up next that belong in
-    its first UPNEXT_MIN places, and the subset that already have a checked plan."""
+    its first UPNEXT_MIN places (a queued task that can't start holds none), and the subset that have a checked plan."""
     heads = tasks.open_heads(r)
     mine = [t for t in others if not tasks.world_task(heads[t])]
-    lead = [t for t in tasks.chain_first(upnext + mine, heads)[:tasks.UPNEXT_MIN] if t not in upnext]
+    lead = [t for t in tasks.chain_first(startable + mine, heads)[:tasks.UPNEXT_MIN] if t not in upnext]
     planned = [t for t in lead if not tasks.plan_problem(r, t)]
     return heads, mine, lead, planned
 
 
-def refill_line(r, upnext, others, skip=(), parts=None):
+def refill_line(r, upnext, others, skip=(), parts=None, split=None):
     """This orchestrator's ready tasks (no world-data line) that belong in Up next's first UPNEXT_MIN places and are not
-    in it, to add when planned, and its top UPNEXT_MIN unplanned ready tasks to plan. A queued task goes ahead on a tie,
-    so a full Up next names them only for a longer chain."""
-    heads, mine, lead, planned = refill_candidates(r, upnext, others) if parts is None else parts
-    if len(upnext) >= tasks.UPNEXT_MIN and not lead:
+    in it, to add when planned, its top UPNEXT_MIN unplanned ready tasks to plan, and why queued ones can't start. A
+    queued task goes ahead on a tie, so a full Up next names them only for a longer chain."""
+    startable, waits = tasks.startable_upnext(r, upnext) if split is None else split
+    heads, mine, lead, planned = refill_candidates(r, startable, upnext, others) if parts is None else parts
+    if len(startable) >= tasks.UPNEXT_MIN and not lead:
         return ""
     unplanned = list(itertools.islice((t for t in tasks.chain_first(mine + after_running(heads, upnext + mine), heads)
                                        if tasks.plan_problem(r, t)), tasks.UPNEXT_MIN))
     rest = [t for t in planned if t not in skip]
-    if not rest and not unplanned:
+    if not rest and not unplanned and not waits:
         return ""
     add = f"; add {', '.join(rest)} (tasks.py upnext add)" if rest else ""
     need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
-    return f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}){add}{need}"
+    blocked = "".join(f"; {t} {why}" for t, why in waits.items())
+    return f"; Up next has {len(startable)} startable (keep {tasks.UPNEXT_MIN}){add}{need}{blocked}"
 
 
 def after_running(heads, skip):

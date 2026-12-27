@@ -948,7 +948,7 @@ function statusTasks(status, q) {
 function upnextArea(t) { return (lineOf(t.line) || {}).area || 'ops'; }
 function taskCard(t, col) {
   const line = lineOf(t.line);
-  const note = col === 'progress' ? t.agent : col === 'waiting' ? t.stage_label : null;
+  const note = col === 'progress' ? t.agent : col === 'waiting' ? t.stage_label : col === 'upnext' ? t.blocked_by : null;
   return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
     el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), note ? el('div', { class: 'agent', title: note }, note) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),

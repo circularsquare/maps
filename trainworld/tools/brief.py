@@ -27,7 +27,8 @@ import twpaths  # noqa: E402
 import worker_models  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from tasks import (AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, PlanError, Root, plan_check, plan_files, plan_path,  # noqa: E402
-                   files_for_plan, production_blocks, task_block as read_task_block, uncommitted_plan_error)
+                   files_for_plan, plan_entries, production_blocks, refused_files_message, task_block as read_task_block,
+                   task_tree, uncommitted_plan_error)
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 # her 12-07: a check compiles in seconds where a test build takes minutes (T-5738)
@@ -475,14 +476,7 @@ def build(a, root):
 
 
 def production_files(live, tid, plans, override=None):
-    blocks = [block for sections in production_blocks(tid, plans).values() for block in sections]
-    if len(blocks) > 1:
-        raise PlanError(f"{tid} has {len(blocks)} Production files blocks, combine them into one")
-    if blocks and override is not None:
-        raise PlanError(f"{tid} already has a Production files block, remove --files")
-    if not blocks and not (override or "").strip(" ,"):
-        raise PlanError(f"{tid} needs a Production files block or --files (use --files none for no files)")
-    entries = blocks[0] if blocks else ([] if override == "none" else override.split(","))
+    entries = plan_entries(tid, plans, override)
     try:
         r = subprocess.run(["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "declare", "--files", ",".join(entries),
                             "--maps", os.path.dirname(os.path.abspath(live))], capture_output=True, text=True, encoding="utf-8",
@@ -493,7 +487,7 @@ def production_files(live, tid, plans, override=None):
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
         raise PlanError(f"overlap.mjs declare failed: {exc}") from exc
     if got["refused"]:
-        raise PlanError("name each file with its folder from trainworld/: " + ", ".join(got["refused"]))
+        raise PlanError(refused_files_message(got["refused"]))
     return got
 
 
@@ -546,10 +540,6 @@ def start(a, path, files):
                 print(line)
         label = worker_models.display_name(a.model)
         print(f"started {a.tree}: {label} on {a.task}, {a.kind} budget, {len(files)} files held")
-
-
-def task_tree(tid):
-    return "t" + tid[2:]
 
 
 def run(a):

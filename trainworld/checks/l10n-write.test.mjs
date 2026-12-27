@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { editJson, gluedColons } from './l10n-write.mjs';
+import { editJson, gluedColons, mergeKeyed } from './l10n-write.mjs';
 
 const I18N = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'src', 'i18n');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'l10n-write-'));
@@ -31,6 +31,17 @@ test('only the changed keys differ: order, indentation and newlines stay', () =>
   assert.equal(edited(before, { 'b.zed': 'z' }), before.replace('"2",\r\n', '"2",\r\n\t"b.zed": "z",\r\n'));
   assert.equal(edited('{\n    "a.one": "1"\n}', { 'b.two': '2' }), '{\n    "a.one": "1",\n    "b.two": "2"\n}');
   assert.equal(edited('{\n}\n', { 'a.one': '1' }), '{\n  "a.one": "1"\n}\n');
+});
+
+test('two sides of a message file merge by key, and one key changed both ways is refused', () => {
+  const base = '{\n  "a.one": "1",\n  "c.three": "3"\n}\n';
+  const ours = base.replace('"3"', '"3",\n  "d.ours": "o"');
+  const theirs = base.replace('"3"', '"3",\n  "d.theirs": "t"').replace('  "a.one": "1",\n', '');
+  assert.equal(mergeKeyed(base, ours, theirs), '{\n  "c.three": "3",\n  "d.ours": "o",\n  "d.theirs": "t"\n}\n');
+  assert.equal(mergeKeyed(base, base.replace('"1"', '"uno"'), base.replace('"1"', '"uno"')), base.replace('"1"', '"uno"'));
+  assert.equal(mergeKeyed(base, base.replace('"1"', '"uno"'), base.replace('"1"', '"un"')), null);
+  assert.equal(mergeKeyed(null, '{\n  "a": "1"\n}\n', '{\n  "b": "2"\n}\n'), '{\n  "a": "1",\n  "b": "2"\n}\n');
+  assert.equal(mergeKeyed(base, null, theirs), null);
 });
 
 test('rewriting any message file with its own values leaves its bytes', () => {

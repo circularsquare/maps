@@ -42,7 +42,7 @@ second run, consider whether it was sized wrong, and tell her which.
 
 - **"Like it is now"**: when Anita says something should stay as it is, the task says "unchanged from today", never a number. Compare a picture
   with her own words before she sees it.
-- **Below the target**, the board watch's idle line names the top Up next task to start. Heavy agents (Rust builds, big saves) can fill the
+- **Below the target**, the board watch's idle line names the top task that can start now, with its command. Heavy agents (Rust builds, big saves) can fill the
   machine with fewer; start one when its work is ready, not to fill a slot.
 - **Start a planned task** with `venv\Scripts\python.exe trainworld/tools/brief.py T-123`. It saves the brief in
   `artifacts/trainworld/scratch/orchestrator/brief-t123.md`, runs `tasks.py launch` and starts the worker on success.
@@ -65,8 +65,12 @@ second run, consider whether it was sized wrong, and tell her which.
 
 ## Overlap (`checks/overlap.mjs`)
 
-- **For a manual launch, give `tasks.py launch` `--files`**, as `path#fn1#fn2`, `#use` for imports, or `path#*` for a whole file; docs are ignored. It
+- **For a manual launch, give `tasks.py launch` `--files`**, as `path#fn1#fn2`, `#use` for imports, `#top` for what stands above the first item, or `path#*` for a whole file; docs are ignored. It
   refuses what overlaps and names the owner. Commit the main tree's own edits to those files first, so the tree starts with them.
+- **Message files** (`app/src/i18n` messages, sources and `context.json`) clash by key: `path#key`, the file alone (only the keys the
+  tree has changed) or `path#*`. A rebase merges two trees' keys by itself and stops on one key changed both ways.
+- **A tree holds what it declared plus what it changed** while its agent writes; once a report of its run says "Code written" or
+  `Fate: done`, only what it changed.
 - **A watch `clash:` line** means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing,
   and tell both agents. When a tree that shared a file by functions lands while the other is still running, tell the running tree to
   `agent-tree.mjs rebase` itself. Changing a file or function a launch didn't declare is allowed. The worker explains why in the report.

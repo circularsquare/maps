@@ -26,6 +26,14 @@ import watch  # noqa: E402
 TASKS_MD = "# Tasks\n\n- T-1 [P2] {L:x} First task. Open.\n- T-2 [P2] {L:x} Second task. Open.\n"
 
 
+def clear_of(r, items):
+    """overlap_answers with no owner in anyone's way."""
+    return [{"files": [], "refused": [], "blocks": []} for _ in items]
+
+
+BLOCK = "## Production files\n- trainworld/tools/tasks.py\n\nVERDICT: simplest\n"
+
+
 class UpnextShort(unittest.TestCase):
     def setUp(self):
         root = testroot.make(self)
@@ -47,7 +55,7 @@ class UpnextShort(unittest.TestCase):
     def add(self, *ids, trivial=None):
         return self.run_cmd(tasks.cmd_upnext, action="add", ids=list(ids), at=None, trivial=trivial)
 
-    def plan(self, tid, text="Change trainworld/tools/tasks.py.\nVERDICT: simplest\n"):
+    def plan(self, tid, text=BLOCK):
         Path(self.r.root, "notes", f"{tid}-plan.md").write_text(text, encoding="utf-8")
 
     @mock.patch.object(tasks, "UPNEXT_MIN", 2)
@@ -55,8 +63,7 @@ class UpnextShort(unittest.TestCase):
         self.plan("T-1")
         self.assertEqual(self.add("T-1"), 0)
         with mock.patch.object(tasks, "free_cores", return_value=(16, 12)), \
-                mock.patch.object(tasks, "overlap_refusal", return_value=""), \
-                mock.patch.object(watch.brief, "production_files", return_value={"files": []}), \
+                mock.patch.object(tasks, "overlap_answers", clear_of), \
                 mock.patch.object(watch, "tw", return_value=Path(self.r.root)):
             line = watch.idle_line()
             self.assertIn("running 1 agents", line)
@@ -66,6 +73,37 @@ class UpnextShort(unittest.TestCase):
             self.assertIn("plan needed: T-2", line)
             self.set_agents(tasks.TARGET_AGENTS)
             self.assertIsNone(watch.idle_line())
+
+    @mock.patch.object(tasks, "UPNEXT_MIN", 2)
+    def test_a_task_waiting_for_files_does_not_count(self):
+        self.plan("T-1")
+        self.plan("T-2", "no Production files block\nVERDICT: simplest\n")
+        self.add("T-1", "T-2")
+
+        def held(r, items):
+            return [{"files": [], "refused": [], "blocks": [{"owner": "a", "what": "tools/tasks.py", "line": "held"}]}
+                    for _ in items]
+
+        with mock.patch.object(tasks, "overlap_answers", held):
+            startable, waits = tasks.startable_upnext(self.r, ["T-1", "T-2"])
+            self.assertEqual(startable, [])
+            self.assertEqual(waits["T-1"], "waits for a: tools/tasks.py")
+            self.assertIn("needs a Production files block", waits["T-2"])
+            with mock.patch.object(watch, "tw", return_value=Path(self.r.root)):
+                line = watch.upnext_line()
+            self.assertIn("Up next has 0 startable (keep 2)", line)
+            self.assertIn("T-1 waits for a: tools/tasks.py", line)
+            self.assertEqual(self.short("all", "blocked"), 0)
+        with mock.patch.object(tasks, "overlap_answers", clear_of):
+            self.assertEqual(tasks.startable_upnext(self.r, ["T-1"]), (["T-1"], {}))
+
+    def test_trivial_reason_goes_in_the_command_and_leaves_with_the_task(self):
+        self.plan("T-1", "## Production files\n- trainworld/tools/tasks.py\n")
+        self.add("T-1", trivial="a one-line fix")
+        with mock.patch.object(tasks, "overlap_answers", clear_of):
+            self.assertEqual(tasks.startability(self.r, ["T-1"])["T-1"], ([], 'brief.py T-1 --trivial "a one-line fix"'))
+        self.run_cmd(tasks.cmd_upnext, action="remove", ids=["T-1"], at=None)
+        self.assertEqual(self.r.board()["upnext_trivial"], {})
 
     def test_longest_chain_first(self):
         more = ("- T-3 [P3] {L:x} Third task. Open.\n- T-4 [P3] {L:x} {after:T-3} Fourth task. Open.\n"
@@ -177,8 +215,11 @@ class UpnextShort(unittest.TestCase):
         ids = [f"T-{i}" for i in range(1, tasks.UPNEXT_MIN + 1)]
         Path(self.r.root, "TASKS.md").write_text("# Tasks\n\n" + "".join(f"- {t} [P2] {{L:x}} A task. Open.\n" for t in ids),
                                                  encoding="utf-8")
-        self.add(*ids, trivial="test tasks")
-        self.assertEqual(self.short("nothing", "to", "excuse"), 1)
+        for t in ids:
+            self.plan(t)
+        self.add(*ids)
+        with mock.patch.object(tasks, "overlap_answers", clear_of):
+            self.assertEqual(self.short("nothing", "to", "excuse"), 1)
         self.assertNotIn("upnext_short", self.r.board())
 
 

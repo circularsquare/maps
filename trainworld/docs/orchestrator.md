@@ -110,7 +110,8 @@ At every report, sweep and free slot, pick in this order:
   world data "pause for T-x", wait for its reply, land, then message "landed". No answer in 10 minutes: pause its run yourself
   (orchestrator-world.md "Pausing for a landing") and leave it a line in `notes/handoff-world.md`.
 
-Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, a call that is hers. A blocker held back only
+Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), a call that is hers. Cores don't: nobody reserves
+them and an agent can always start; only its heavy jobs wait, until the computer has room. A blocker held back only
 by a non-blocker that started less than about 15 minutes ago takes its slot: stop that one, and it goes back to Up next.
 
 ## Her standing calls
@@ -204,7 +205,7 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
   `notes/launches.jsonl` and the deny rules in `.claude/settings.json`; fix the difference and carry on. Never the same action through
   another tool. Go to her only when nothing you can change clears it, and say what you compared. If she's away and real work waits,
   dig further first (a read-only Opus diagnosis, the last sessions' logs), and keep everything else moving.
-- **Test builds and speed tests an agent asks for** are yours to run without asking her: on this PC, for its own task, within the free cores.
+- **Test builds and speed tests an agent asks for** are yours to run without asking her: on this PC, for its own task.
   Any other refused command: `agents.md` "Worker permissions".
 - **Edits under `maps/.claude`** (skills, hooks, settings) are refused to you: SendMessage the session titled "Trainsworld settings changer" (id from
   `list_sessions`) the exact change and her words asking for it; it asks her itself. She makes a new one when it is gone.
@@ -216,7 +217,7 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
 The world-data orchestrator skips this section.
 
 - **Up next** holds at least `UPNEXT_MIN` ready tasks, each planned and checked (`tasks.py upnext`; `--trivial "<why>"` for one too simple to
-  plan). Refill it on every sweep; the head of the longest chain always has a plan. Tasks waiting on her or on a running task don't
+  plan). Only a task `brief.py` would start now counts; the others show what they wait for. Refill it on every sweep; the head of the longest chain always has a plan. Tasks waiting on her or on a running task don't
   excuse a short queue. If it can't be filled, tell her why (`upnext short "<reason>"`).
 - **Player waits**: restoring a game (`restore_game.py --yes`), any reply to a player, and closing a pull request each wait for her OK. A pull
   request is never closed without a comment: the reason, thankful rather than apologetic, in normal capitalization.
