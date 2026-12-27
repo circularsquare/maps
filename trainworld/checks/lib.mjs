@@ -3,7 +3,7 @@
 // Vite of its own, and the demand worker run in Node. Import it from a check next to it:
 //   import { playwright, launchChrome, collectErrors } from './lib.mjs';
 import { spawn } from 'node:child_process';
-import { placeStationEdit } from './lib/actions.mjs';
+import { blueprints, lineDrawn, placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -184,12 +184,13 @@ export function finalInPage({ strict = true, after = null, held = false, lines =
 
 /**
  * A line of stations through `pts` ([lng, lat] each), built with the edit API: track between them,
- * a station at each, the track constructed, the line added. `wait` overrides the pauses in ms
+ * a station at each, the line added, then one Construct of it all. `wait` overrides the pauses in ms
  * (`route`, `station`, `settle`); `trains` sets the line's trains an hour by level when given.
- * Returns the addLine result: `.line` its number, `.ok` whether it was made, its track built and its
- * trains taken (a new game's cash covers about 60 km; `.issues` says `Money:<cost>:<cash>` when it falls short).
+ * Answers `.line` its number, `.ok` whether it runs with its trains taken, and `.issues` why not
+ * (a new game's cash covers about 60 km; `construct: Money:<cost>:<cash>` when it falls short).
  */
 export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {}, editNote = false } = {}) => {
+  const before = await blueprints(page);
   const nodes = await page.evaluate(async ([PTS, wait]) => {
     const tw = window.tw, c = tw.client;
     const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
@@ -210,23 +211,9 @@ export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b',
     stops.push(st.station);
     if (wait.station ?? 200) await page.waitForTimeout(wait.station ?? 200);
   }
-  return page.evaluate(async ([stops, name, colour, trains, wait, editNote]) => {
-    // Only world.edit records the player's edits for the map note.
-    const c = editNote ? await import('/src/game/world.ts') : window.tw.client;
-    const pause = (ms) => new Promise((d) => setTimeout(d, ms));
-    const built = await c.edit({ op: 'constructAll' });
-    await pause(wait.settle ?? 500);
-    const r = await c.edit({ op: 'addLine', stops, name, colour });
-    // addLine may leave its crossovers (and turnbacks) as blueprint; on built track finalizeLineCrossovers builds them
-    // itself, so NothingToConstruct there is no refusal
-    const more = built?.ok === false || !r?.ok ? null : await c.edit({ op: 'constructAll' });
-    const left = more?.ok === false && !(more.issues.length === 1 && more.issues[0] === 'NothingToConstruct') ? more : built;
-    // a refused count leaves the line running with no trains
-    const counted = trains && r?.ok ? await c.edit({ op: 'setTrainCount', line: r.line, trains }) : null;
-    // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
-    const refused = [left, counted].filter((a) => a?.ok === false);
-    return refused.length && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...refused.flatMap((a) => a.issues)] } : r;
-  }, [stops, name, colour, trains, wait, editNote]);
+  // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
+  const { line, refused } = await lineDrawn(page, before, { stops, name, colour, trains, editNote });
+  return { ok: !refused.length, line: line ?? undefined, issues: refused };
 };
 
 /** a built line of three stations `km` apart, east to west across [lng, lat], three trains set; its number or null */

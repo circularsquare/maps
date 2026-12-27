@@ -70,7 +70,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
-import { placeStationEdit } from './lib/actions.mjs';
+import { blueprints, lineDrawn, placeStationEdit } from './lib/actions.mjs';
 import { SEE, STATE, newBanners, uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
 import { openTask } from './twpaths.mjs';
@@ -497,6 +497,7 @@ async function runEdit(page, item) {
   })() : null);
   if (!pts) throw new Error(`an edit wants "op", "line" or "across": ${JSON.stringify(item).slice(0, 100)}`);
   const name = item.name, trains = item.line ? item.trains : item.trains ?? [6, 4, 3];
+  const before = await blueprints(page);
   const { nodes, issues } = await page.evaluate(async (pts) => {
     const tw = window.tw, c = tw.client;
     // `skip`: node ids left out (a line's own track is found among the nodes its routes added, not the network's)
@@ -522,23 +523,9 @@ async function runEdit(page, item) {
     if (st.ok) stops.push(st.station);
     else issues.push(`station ${k + 1}: ${(st.issues ?? []).join(', ')}`);
   }
-  const fin = await page.evaluate(async ([stops, name, trains]) => {
-    const tw = window.tw, c = tw.client;
-    const send = async (op) => {
-      const w0 = tw.world.value, t = performance.now();
-      const a = await c.edit(op);
-      while (tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30));
-      return a;
-    };
-    const issues = [];
-    const step = async (what, op) => { const a = await send(op); if (a?.ok === false) issues.push(`${what}: ${(a.issues ?? []).join(', ')}`); return a; };
-    await step('construct', { op: 'constructAll' });
-    const r = await step('line', { op: 'addLine', stops, name: name ?? 'Check', colour: '#0a7d3b' });
-    if (trains && r?.ok !== false && r?.line !== undefined) await step('trains', { op: 'setTrainCount', line: r.line, trains });
-    return { line: r?.ok !== false ? r?.line ?? null : null, issues };
-  }, [stops, name, trains]);
-  issues.push(...fin.issues);
-  return { ok: !issues.length, line: fin.line, issues };
+  const made = await lineDrawn(page, before, { stops, name: name ?? 'Check', trains });
+  issues.push(...made.refused);
+  return { ok: !issues.length, line: made.line, issues };
 }
 
 function callTable(group, methods, reads = {}, driver) {

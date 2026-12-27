@@ -57,6 +57,62 @@ export async function placeStationEdit(page, { at, platform = 200, name = '' }) 
   }, { at, platform, name });
 }
 
+/** What is blueprint now: track edge ids and station numbers, as the `construct` edit takes them. */
+export const blueprints = (page) => page.evaluate(() => {
+  const w = window.tw.world.value;
+  return { edges: w.edges.filter((e) => e.built === false).map((e) => e.id), stations: w.save.stations.filter((s) => s.built === false).map((s) => s.num) };
+});
+
+/** An edit sent in the page, waiting for the world to take it: `{ line, refused }`, `refused` empty only on `ok: true`.
+ * `editNote`: through world.edit, which records the player's edits. */
+async function sendEdit(page, step, op, editNote) {
+  const a = await page.evaluate(async ([op, editNote]) => {
+    const tw = window.tw, c = editNote ? await import('/src/game/world.ts') : tw.client;
+    const w0 = tw.world.value, t = performance.now();
+    const a = await c.edit(op);
+    while (a?.ok === true && tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30));
+    return { ok: a?.ok, issues: a?.issues, line: a?.line };
+  }, [op, editNote]);
+  const refused = a.ok === true ? [] : a.issues?.length ? a.issues.map((i) => `${step}: ${i}`) : [`${step}: refused`];
+  return { line: a.line, refused };
+}
+
+/** One Construct of what was drawn since `before` (`blueprints`), a new line's crossovers with it, as a player presses
+ * it once. Answers [] when all of it is built and `line` is running, else why not. */
+async function constructDrawn(page, before, line, editNote) {
+  const drawn = async () => {
+    const now = await blueprints(page);
+    return { edges: now.edges.filter((id) => !before.edges.includes(id)), stations: now.stations.filter((n) => !before.stations.includes(n)) };
+  };
+  const { refused } = await sendEdit(page, 'construct', { op: 'construct', ...await drawn() }, editNote);
+  if (refused.length) return refused;
+  const left = await drawn();
+  const names = [...left.edges.map((id) => `track ${id}`), ...left.stations.map((n) => `station ${n}`)];
+  if (names.length) return [`still blueprint after Construct: ${names.join(', ')}`];
+  const why = await page.evaluate(async (line) => {
+    const tw = window.tw, t = performance.now();
+    const found = () => tw.world.value.save.lines.find((l) => Number(l.id) === line);
+    const stats = () => tw.world.value.lineStats[found()?.id];
+    // `owed`: its trains are still being worked out
+    while (stats()?.status === 'owed' && performance.now() - t < 10000) await new Promise((r) => setTimeout(r, 30));
+    if (!found()) return `line ${line} is not in the save`;
+    const s = stats();
+    return s?.status === 'running' ? null : `line ${found().name} is not running: ${s?.status}${s?.issue ? ` (${s.issue})` : ''}`;
+  }, line);
+  return why ? [why] : [];
+}
+
+/**
+ * The end of a test line's edit, on stations drawn since `before` (`blueprints`): the line, its `trains`
+ * ([high, medium, low], null for none), then `constructDrawn`. `{ line, refused }`: `line` null when none was added.
+ */
+export async function lineDrawn(page, before, { stops, name, colour = '#0a7d3b', trains = null, editNote = false }) {
+  const added = await sendEdit(page, 'line', { op: 'addLine', stops, name, colour }, editNote);
+  if (added.refused.length) return { line: null, refused: added.refused };
+  const counted = trains ? (await sendEdit(page, 'trains', { op: 'setTrainCount', line: added.line, trains }, editNote)).refused : [];
+  return { line: added.line ?? null, refused: [...counted, ...await constructDrawn(page, before, added.line, editNote)] };
+}
+
 /**
  * The calls on a game through driver `d`: `act` (player input), `see` (what the screen shows), `state` (named
  * game-state reads for asserts, never for outside agents), `toScreen`/`toLngLat` (exact, the map's projection).

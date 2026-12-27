@@ -1,6 +1,10 @@
-/** A line built through the game's edits: track, a station at each of `pts` ([lng, lat]), construct, the line, its trains
- * ([high, medium, low], null for none). Answers `{ line, bad }`, the line's id and what was refused. */
-export const buildLine = (page, pts, name, trains) => page.evaluate(async ([pts, name, trains]) => {
+import { blueprints, lineDrawn } from './actions.mjs';
+
+/** A line built through the game's edits: track, a station at each of `pts` ([lng, lat]), the line, its trains
+ * ([high, medium, low], null for none), all constructed. Answers `{ line, bad }`, the line's id and what was refused. */
+export const buildLine = async (page, pts, name, trains) => {
+  const before = await blueprints(page);
+  const built = await page.evaluate(async (pts) => {
   const tw = window.tw, c = tw.client;
   const nearNode = ([lng, lat], skip) => { const p = tw.lngLatToPack(lng, lat); let best = null, bd = Infinity; for (const n of tw.world.value.nodes.values()) { if (skip?.has(n.id)) continue; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
   const free = ([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return { kind: 'free', x: p.x, y: p.y, level: -1 }; };
@@ -15,8 +19,9 @@ export const buildLine = (page, pts, name, trains) => page.evaluate(async ([pts,
     if (!station.ok) return { line: null, bad };
     stops.push(station.stations[0]);
   }
-  await step('construct', { op: 'constructAll' });
-  const r = await step('line', { op: 'addLine', stops, name, colour: '#0a7d3b' });
-  if (trains && r?.line !== undefined) await step('trains', { op: 'setTrainCount', line: r.line, trains });
-  return { line: r?.line ?? null, bad };
-}, [pts, name, trains]);
+    return { stops, bad };
+  }, pts);
+  if (!built.stops) return built;
+  const { line, refused } = await lineDrawn(page, before, { stops: built.stops, name, trains });
+  return { line, bad: [...built.bad, ...refused] };
+};
