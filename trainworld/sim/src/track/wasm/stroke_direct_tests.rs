@@ -367,7 +367,7 @@ fn t7617_crossovers_and_tail_merges_are_one_curve() {
         let xo = draw_xo(&mut m.a, 1000.0, y, 1000.0 + x, -y);
         one_s("crossover", &m.a, &[xo], y);
     }
-    for slot in [0usize, 1] {
+    for (slot, back) in [(0usize, false), (0, true), (1, false), (1, true)] {
         let mut m = map(false);
         let e = m.lay([0.0, 1000.0], 0.0, 2);
         let j = m.node(e, 1);
@@ -379,8 +379,9 @@ fn t7617_crossovers_and_tail_merges_are_one_curve() {
         let tail = m.a.route_pieces[0];
         let from = m.rail(e, slot, 1);
         let to = (1200.0, on.1, 0.0);
-        let got = stroke(&mut m, j, [2.0, tail as f64, to.0, to.1, 0.0], [from, to], &[], 1);
-        assert_eq!(got.refused, "", "{}", m.a.issues());
+        let onto = [2.0, tail as f64, to.0, to.1, 0.0];
+        let got = if back { stroke(&mut m, onto, j, [to, from], &[], 1) } else { stroke(&mut m, j, onto, [from, to], &[], 1) };
+        assert_eq!(got.refused, "", "back {back}: {}", m.a.issues());
         one_s("tail merge", &m.a, &got.pieces, from.1);
     }
 }

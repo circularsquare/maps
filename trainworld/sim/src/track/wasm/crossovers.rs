@@ -11,8 +11,8 @@ use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, Path
 use crate::track::pair_walk::placement::{split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, XoStretch, WALK_LEGS};
 use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
-pub(super) use manual_crossover::{invert_map, ChainSeg, ManualCrossoverReq, NodeEnd, XoEnd};
-use manual_crossover::{XoCut, XoCuts, XoSingle};
+pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
+use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{CycleSeed, Laid, LayErr, MidRun, Relay};
 

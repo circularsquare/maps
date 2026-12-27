@@ -1343,25 +1343,41 @@ fn t6579_passing_tracks_end_joined_past_crossovers() {
 
 #[test]
 fn t7631_a_tail_merge_counts_as_a_track() {
-    let mut a = api_rich();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1700.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let wide = a.route_pieces[0];
-    let j = node_near(&a, 1700.0, 0.0);
-    a.set_route_join(&[1700.0, 2.0, f64::NAN, f64::NAN]);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 2.0)), &[], 1, false), 0, "{}", a.issues());
-    a.set_route_join(&[]);
-    let tail = a.route_pieces[0];
-    let st = passing_station(&mut a, 200, super::stations::TEMPLATE_SIDE);
-    assert_eq!(a.w.net.station_passing_state(st), 1, "a double fed by a single");
-    let net = &a.w.net;
-    let slot = 1 - net.linked_slot(tail << 1, 0, wide << 1 | 1).expect("the tail carries on one track");
-    let onto = [2.0, tail as f64, 1850.0, 2.0, 0.0];
-    let pick = [wide as f64, slot as f64, net.port_s(j, wide << 1 | 1), onto[1], 0.0, net.project(tail, 1850.0, 2.0).0];
-    a.set_route_pick(&pick);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), onto), &[], 1, false), 0, "{}", a.issues());
-    let merge = a.route_pieces[0];
-    assert_eq!(a.w.net.merges_tail(merge), Some(true), "laid as a merge");
-    assert_eq!(a.w.net.station_passing_state(st), 0);
+    for back in [false, true] {
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1700.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let wide = a.route_pieces[0];
+        let j = node_near(&a, 1700.0, 0.0);
+        a.set_route_join(&[1700.0, 2.0, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 2.0)), &[], 1, false), 0, "{}", a.issues());
+        a.set_route_join(&[]);
+        let tail = a.route_pieces[0];
+        let st = passing_station(&mut a, 200, super::stations::TEMPLATE_SIDE);
+        assert_eq!(a.w.net.station_passing_state(st), 1, "a double fed by a single");
+        let net = &a.w.net;
+        let slot = 1 - net.linked_slot(tail << 1, 0, wide << 1 | 1).expect("the tail carries on one track");
+        let ways = net.slot_ways(tail);
+        assert!(ways == [1] || ways == [2], "the tail runs one way: {ways:?}");
+        let mut at = [
+            (at_node(&a, j), [wide as f64, slot as f64, net.port_s(j, wide << 1 | 1)]),
+            ([2.0, tail as f64, 1850.0, 2.0, 0.0], [tail as f64, 0.0, net.project(tail, 1850.0, 2.0).0]),
+        ];
+        if back {
+            at.reverse();
+        }
+        a.set_route_pick(&[at[0].1, at[1].1].concat());
+        assert_eq!(a.add_route(&ends(at[0].0, at[1].0), &[], 1, false), 0, "{}", a.issues());
+        let merge = a.route_pieces[0];
+        let net = &a.w.net;
+        assert_eq!(net.merges_tail(merge), Some(true), "laid as a merge");
+        assert_eq!(net.station_passing_state(st), 0);
+        assert_eq!(net.slot_ways(tail), ways, "back {back}: the tail keeps its direction");
+        let on_tail: Vec<u32> = net.node_ports[net.end_node(merge, u32::from(!back)) as usize].ends().iter().copied().filter(|c| c >> 1 != merge).collect();
+        assert_eq!(on_tail.len(), 2, "back {back}: the tail is cut at the merge");
+        for c in on_tail {
+            assert_eq!(net.edge_recs[(c >> 1) as usize].recs()[0].join[(c & 1) as usize], Join::Auto, "back {back}: the tail's joins stay automatic");
+        }
+    }
 }
 
 #[test]
