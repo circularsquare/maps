@@ -71,3 +71,11 @@ Strings for her review: "Metro", "Intercity" (new), "Train", "High speed" (reuse
 About 150 lines plus translations, 50 minutes. Sonnet.
 
 **Done when** each of the four can be picked and undone on a line under the next rules, a metro never has more than 12 cars, and published play shows Normal and High speed as before.
+
+## Fixes from the second check (T-7984-check2.md, 12-27; they win over the text above)
+
+1. The 15 other languages get the new options `monorail`, `metro` and `intercity` in `lineInspector.sub` and `lineInspector.brokenSub` too, beside the renamed `highSpeed`; checks/i18n.mjs refuses a language that lacks one. Run it.
+2. "Metro trains have up to 12 cars" shows only where the type is the limit and the track kind would allow more: `typeCap < Math.floor(maxM / CAR_M) && platCap >= typeCap`. Else today's "The 400 m platform at X fits 20 cars" would go from ordinary lines. The offer of longer platforms stops at the smaller of the two.
+3. The High speed button's hover needs a line for ordinary track as a string of its own, since today's `fastTip` is one sentence. Take today's words, with the speed from the type table, and list it for Anita.
+4. Places on master moved a few lines: find them by name.
+5. For Anita's review with the strings: in today's game a tram line's speed limit steps up to 75 km/h, where the buttons went to 160 (the trains never ran faster than 75).
