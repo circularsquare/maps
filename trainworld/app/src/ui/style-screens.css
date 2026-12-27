@@ -36,6 +36,7 @@
 #dock.dock-cols > .pane-resize { grid-column: 2; }
 #dock.dock-cols > #inspector { grid-column: 3; }
 #dock.dock-cols .pane { height: auto; max-height: none; min-height: 0; padding: 10px 10px 12px; overflow-x: auto; container: pane / inline-size; }
+#dock.dock-cols .pane.build-pane { padding: 0; }
 #dock.dock-cols .pane-resize { width: 13px; height: auto; margin: 0 -6px; cursor: col-resize; touch-action: none; }
 #dock.dock-cols #inspector { min-width: 0; padding: 10px 8px 16px; border-top: 0; border-left: 1px solid var(--rule); }
 #dock.dock-cols #inspector table.sched { --col-gap: 4px; }
@@ -52,6 +53,9 @@
   .tool-pick .tool-label { display: none; }
   .lines-box .w-near, .lines-box .sort-btn.near-off { display: none; }
   .pane .group { flex-wrap: wrap; }
+  .blueprint-head { flex-wrap: wrap; }
+  .blueprint-head .bp-total { order: 1; flex: 1 0 100%; }
+  .blueprint-head > .group { flex-wrap: nowrap; }
   .game-mode { flex-wrap: wrap; }
   .game-mode .btn.text { white-space: normal; height: auto; min-height: 28px; }
   .slider .slider-pct { width: 5ch; }
