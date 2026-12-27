@@ -58,6 +58,7 @@ export const LOOK_SHIFT = 16;
 export const LOOK_MASK = 63 << LOOK_SHIFT;
 // Five spare bits below the float32 integer limit. Zero means the entire piece.
 export const railFlags = (rail: number) => ((rail & 3) << 2) | ((rail & 4) << 9) | ((rail & 24) << 19);
+export const railOf = (flags: number) => ((flags >> 2) & 3) | ((flags >> 9) & 4) | ((flags >> 19) & 24);
 export const RAIL_MASK = railFlags(31);
 export const RAIL_GLSL = `int railOf(int flags) {
   return ((flags >> 2) & 3) | ((flags >> 9) & 4) | ((flags >> 19) & 24);
@@ -85,7 +86,7 @@ export const LANE_HALF_M = 2;
 export const MIN_SEG_M = 8;
 
 /** T-1271: `Strokes.trainSpeed` holds the fastest speed a running line's trains reach at each
- * built track segment's middle, km/h. */
+ * built track segment's middle, km/h, on the segment's own track where its piece is drawn track by track. */
 export const SPEED_LEVEL = 1;
 
 export interface Strokes<P extends Pts = Float32Array> {

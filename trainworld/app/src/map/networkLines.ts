@@ -40,6 +40,7 @@ import {
   F_SPLIT,
   F_TRAM,
   MIN_SEG_M,
+  railOf,
   SPEED_LEVEL,
   TRAM_MARK,
   LANE_HALF_M,
@@ -49,7 +50,7 @@ import {
 } from "./networkTypes";
 import { rowWays, WAY_HDR } from "./lineTails";
 import { ROW_SLOT, metaAt, pathLength, phaseCount, phaseFirst, profileOf, tripSeconds } from "./profiles";
-import { backPathOf, foldedRowWindows, runPathOf } from "./runRows";
+import { backPathOf, foldedRowWindows, runPathOf, runTracks } from "./runRows";
 import { fault } from "./selfTest";
 import {
   StrokeBuilder,
@@ -225,10 +226,11 @@ function phaseDelta(was: Float32Array, now: Float32Array, len1: number): number[
   }
   return out;
 }
+const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, k) => x === b[k]);
 /** A running line's train speeds (T-1271), per entry of its path: at the middle of each stroke
  * segment of that edge, the faster of its two runs there, km/h; none where the edge is not built.
- * Null for a line with no trains. */
-function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[], r: ClockState["render"], strokesOf: (e: number) => TrackStrokes | undefined, lens: number[], built: (e: number) => boolean, windows: readonly number[], keep?: SpeedsKeep): TrainSpeeds | null {
+ * On a piece drawn track by track a run counts only on the tracks it uses. Null for a line with no trains. */
+function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[], r: ClockState["render"], pieceOf: (e: number) => EdgeEntry | undefined, lens: number[], built: (e: number) => boolean, windows: readonly number[], tracks: readonly string[], keep?: SpeedsKeep): TrainSpeeds | null {
   if (!l.ok || !l.running || Math.max(...l.trains) <= 0) return null;
   const runs = [0, 1].map((run) => {
     const [first, count, , len] = speedRow(l.id, run, r);
@@ -243,17 +245,17 @@ function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[]
   const kept: number[] = new Array(path.length).fill(-1);
   let offAt = 0;
   const sts = path.map((p, k) => {
-    const raw = strokesOf(p >> 1), b = built(p >> 1), on = !!raw && b;
+    const raw = pieceOf(p >> 1)?.strokes, b = built(p >> 1), on = !!raw && b;
     idx[k * 2] = all;
     idx[k * 2 + 1] = on ? raw!.count : -1;
     if (on) all += raw!.count;
     const ko = keep ? keep.from[k] : -1;
-    if (ko >= 0 && keep!.old.path[ko] === p && sameWin(keep!.old.windows, ko, windows, k) && keep!.old.lens[ko] === lens[k] && (fault === "speeds" || Object.is(keep!.offs[ko], offAt)) && keep!.old.strokes[ko] === raw && keep!.old.built[ko] === b
+    if (ko >= 0 && keep!.old.path[ko] === p && sameWin(keep!.old.windows, ko, windows, k) && keep!.old.lens[ko] === lens[k] && (fault === "speeds" || Object.is(keep!.offs[ko], offAt)) && keep!.old.strokes[ko] === raw && keep!.old.built[ko] === b && keep!.old.tracks[ko] === tracks[k]
       && keep!.old.out!.idx[ko * 2 + 1] === idx[k * 2 + 1] && (fault === "speeds" || !speedsHit(keep!.bad, offAt, offAt + lens[k]))) kept[k] = ko;
     offAt += lens[k];
     return on ? raw : undefined;
   });
-  const v = new Float32Array(all);
+  const v = new Float32Array(all), byPiece = runTracks(l.runRows), passes = new Set(path);
   let off = 0;
   path.forEach((p, k) => {
     const len = lens[k], st = sts[k], wa = winFrom(windows, k), wb = winTo(windows, k);
@@ -270,6 +272,14 @@ function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[]
       const n = st.count, o = idx[k * 2];
       const segLen = (j: number) => Math.hypot(st.seg[j * 4 + 2] - st.seg[j * 4], st.seg[j * 4 + 3] - st.seg[j * 4 + 1]);
       const total = n ? st.dist[n - 1] + segLen(n - 1) : 0;
+      const order = pieceOf(p >> 1)!.order, on = byPiece?.get(p >> 1)?.runs, bothWays = passes.has(p ^ 1);
+      // (over a piece the line passes both ways, a run's track belongs to the pass going its way)
+      const uses = (run: 0 | 1, rail: number, f: number) => {
+        if (!rail || !on) return true;
+        const q = on[run], t = order[rail - 1];
+        for (let i = 0; i < q.length; i += 4) if (q[i] === t && f >= q[i + 1] && f <= q[i + 2] && (!bothWays || (q[i + 3] ^ run) === (p & 1))) return true;
+        return false;
+      };
       for (let j = 0; j < n; j++) {
         const f = total > 0 ? (st.dist[j] + segLen(j) / 2) / total : 0.5;
         // (T-4037: none past a station on its piece where the line ends or turns)
@@ -278,7 +288,8 @@ function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[]
           continue;
         }
         const x0 = off + (((p & 1) === 1 ? wb - f : f - wa) / (wb - wa)) * len;
-        v[o + j] = Math.max(at0(x0), at1(runs[1].len - x0));
+        const rail = railOf(st.flags?.[j] ?? 0);
+        v[o + j] = Math.max(uses(0, rail, f) ? at0(x0) : -1, uses(1, rail, f) ? at1(runs[1].len - x0) : -1);
       }
     }
     off += len;
@@ -676,6 +687,8 @@ export interface LineSpeeds {
   ph: Float32Array | null;
   strokes: (TrackStrokes | undefined)[];
   built: boolean[];
+  /** per entry, the tracks its runs use there (`PieceTracks.key`), "" on a piece drawn as one stroke; empty without trains or rows */
+  tracks: string[];
   out: TrainSpeeds | null;
 }
 
@@ -1425,8 +1438,12 @@ export function buildSpeeds(
     }
     const runs = l.ok && l.running && Math.max(...l.trains) > 0;
     const phSame = !!sp && (sp.ph !== null) === runs && (!runs || samePhasesOf(sp.ph!, l.id, r, phaseBits));
+    const tracksOf = () => {
+      const byPiece = runs ? runTracks(l.runRows) : undefined;
+      return byPiece ? path.map((p) => (edgesSeen.get(p >> 1)?.more?.length && byPiece.get(p >> 1)?.key) || "") : [];
+    };
     let same = phSame && sameNumbers(sp!.path, path) && (sp!.windows === lw || sameNumbers(sp!.windows, lw));
-    let lens: number[] | undefined, strokes: (TrackStrokes | undefined)[] | undefined, built: boolean[] | undefined;
+    let tracks: string[] | undefined, lens: number[] | undefined, strokes: (TrackStrokes | undefined)[] | undefined, built: boolean[] | undefined;
     // (over the same pieces of track their lengths, strokes and building are as they were)
     if (same && !loopSame && !sp!.path.every((p) => sameEdge(p >> 1))) {
       lens = path.map((_, k) => runLen(l.id, path, k));
@@ -1434,12 +1451,17 @@ export function buildSpeeds(
       built = path.map((p) => builtEdge.get(p >> 1) === true);
       same = sameNumbers(sp!.lens, lens) && strokes.every((x, k) => x === sp!.strokes[k]) && built.every((x, k) => x === sp!.built[k]);
     }
+    if (same && (lens || sp!.row.runRows !== l.runRows)) {
+      tracks = tracksOf();
+      same = sameKeys(tracks, sp!.tracks);
+    }
     const meta = metaOf(l.id, r);
     if (!same) {
       netWork.speeds++;
       lens ??= path.map((_, k) => runLen(l.id, path, k));
       strokes ??= path.map((p) => edgesSeen.get(p >> 1)?.strokes);
       built ??= path.map((p) => builtEdge.get(p >> 1) === true);
+      tracks ??= tracksOf();
       // (same phases and timing: the entries of the old path that line up with the new one's, from its start and from its end, take their numbers where their piece, length, distance along and strokes are as they were)
       const ph = runs ? (phSame ? sp!.ph : speedPhases(l.id, r)) : null;
       // (phases that differ in a few places: the entries along those places are worked out again)
@@ -1455,7 +1477,7 @@ export function buildSpeeds(
         for (let k = 0, o = 0; k < no; k++) { offs[k] = o; o += old.lens[k]; }
         keep = { old, from, offs, used: new Uint8Array(no), fresh: [], bad: bad! };
       }
-      const out = ph ? lineTrainSpeeds(l, path, r, (e) => edgesSeen.get(e)?.strokes, lens, (e) => builtEdge.get(e) === true, lw, keep) : null;
+      const out = ph ? lineTrainSpeeds(l, path, r, (e) => edgesSeen.get(e), lens, (e) => builtEdge.get(e) === true, lw, tracks, keep) : null;
       if (keep && out) {
         // (only the pieces whose entries were worked out or dropped can fold another fastest train)
         for (const e of keep.fresh) trainDirty.add(e);
@@ -1464,7 +1486,7 @@ export function buildSpeeds(
         if (sp) pathDirty(sp.path);
         pathDirty(path);
       }
-      sp = { row: l, phases: r.phases, table: tableOf(l.id), meta, path: path.slice(), windows: lw, lens, ph, strokes, built, out };
+      sp = { row: l, phases: r.phases, table: tableOf(l.id), meta, path: path.slice(), windows: lw, lens, ph, strokes, built, tracks, out };
     } else sp = { ...sp!, row: l, phases: r.phases, table: tableOf(l.id), meta };
     speedsSeen.set(l.id, sp);
   }

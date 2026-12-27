@@ -299,8 +299,15 @@ ${PAIR_LOOK_GLSL}
 ${RAIL_GLSL}
 ${TRACK_PAINT_GLSL}
 ${TOUCHED_GLSL}
-// Bits 0..10 are stroke flags and 11..15 hold the rail. A separate fade would need a ninth varying vector.
+// Bits 0..10 are stroke flags, 16..23 the wire's fade. 11..15 hold Reach's rail, or with 24..30 the Speed view's place
+// in depth. A separate varying for any of them would need a ninth varying vector.
 int packWireFade(float opacity) { return int(opacity * 255.0 + 0.5) << 16; }
+// The Speed view's strokes lie over each other by level, then track with trains, then speed (in steps of 3 km/h). The
+// same at all four corners, as v_stroke_flags is flat. 0, which no level packs to, is the back.
+int packSpeedOver(float level, float speed) {
+  int over = (int(clamp(floor(level + 0.5) + 7.0, 0.0, 15.0)) << 8) | (speed >= 0.0 ? 128 : 0) | int(min(abs(speed) / 3.0, 127.0));
+  return ((over & 31) << 11) | ((over >> 5) << 24);
+}
 // What a stroke's two ends share: set once in main before any strokeEnd call. Main must not redeclare one, which would hide it from strokeEnd.
 bool hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand;
 int lm;
@@ -610,6 +617,7 @@ void main() {
   // that do not run (faded) stay see-through.
   bool bp = blueprint && !placement;
   v_alpha = (!placement && !bp && (flags & 2) != 0 ? ${FADED_ALPHA} : 1.0) * (u_kind == 1 && !sel ? u_dim : 1.0) * clamp(mix(e0.faint * shown0, e1.faint * shown1, u), 0.0, 1.0);
+  float solid = !placement && !bp && (flags & 2) != 0 ? 0.0 : min(shown0, shown1);
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
     float casHalf = casing ? 0.0 : 0.14 * u_width.x;
@@ -619,6 +627,7 @@ void main() {
     float xo1 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g1);
     if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     v_alpha *= clamp(mix(xo0, xo1, u), 0.0, 1.0);
+    solid = min(solid, min(xo0, xo1));
   }
   // the height at this end (map/levelCode.ts), its colour blended between the whole levels either side
   vec3 lc = levelRgb(along < 0.5 ? ${LEVEL_OF_GLSL("a_level", 0)} : ${LEVEL_OF_GLSL("a_level", 1)}); // i18n-ignore: GLSL
@@ -638,7 +647,7 @@ void main() {
   else if (u_casing > 0.0) v_color = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : placement && !ghost ? u_sel : fullOut ? u_casing_rgb : full ? mix(u_casing_rgb, u_full_rgb, fs) : u_casing_rgb;
   else if ((flags & 16) != 0) v_color = u_bad;
   else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc; // view: trackOverlay
-  else if (u_paint == 2) v_color = speedRgb(a_speed); // view: trackOverlay
+  else if (u_paint == 2) v_color = speedRgb(abs(a_speed)); // view: trackOverlay
   // T-3130: a ghost has no profit. T-6169: track of more than one stretch takes its colour per fragment (\`v_profit\`),
   // along its piece from \`a_full.x\` (\`fullAttr\`)
   else if ((u_paint == 3 || u_paint == 5) && !placement) { // view: trackOverlay
@@ -672,6 +681,9 @@ void main() {
   else if (u_kind == 0 && bpTrack && !sel) { v_color = swOff ? u_bp_off_mid : u_bp_mid; bpMid = true; }
   else if (u_kind == 0) v_color = sel ? u_sel : busway ? mix(u_track, u_casing_rgb, 0.3) : u_track;
   else v_color = texelFetch(u_line_colours, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).rgb;
+  // A stroke fading out (never one only thinner than a pixel, as all track is far out) stays at the back: it would hide what shows through it
+  if (u_paint == 2 && u_casing <= 0.0 && solid >= 1.0) // view: trackOverlay
+    v_stroke_flags |= packSpeedOver(max(${LEVEL_OF_GLSL("a_level", 0)}, ${LEVEL_OF_GLSL("a_level", 1)}), a_speed); // i18n-ignore: GLSL
   // other blueprint colours (a planned line, a selected blueprint, by height or speed) lighter
   bool lighter = bp && !bpMid && u_casing <= 0.0;
   bool hot = (u_kind == 1 && int(a_colour) == u_hot.x) || (u_kind == 0 && int(a_edge) == u_hot.y);
@@ -787,7 +799,8 @@ uniform vec2 u_mute;
 out vec4 o;
 ${BP_FADE_GLSL}
 ${TOUCHED_GLSL}
-float unpackWireFade(highp int flags) { return float(flags >> 16) / 255.0; }
+float unpackWireFade(highp int flags) { return float((flags >> 16) & 255) / 255.0; }
+int unpackSpeedOver(highp int flags) { return ((flags >> 11) & 31) | (((flags >> 24) & 127) << 5); }
 ${PROFIT_GLSL}
 uniform int u_paint;
 uniform int u_roads;
@@ -830,7 +843,7 @@ void main() {
   float picked = clamp(0.5 - v_unpicked, 0.0, 1.0);
   if (picked <= 0.0) discard;
   float past = -min(v_cap.x, v_cap.y);
-  // Only Reach enables depth testing. Reading gl_FragCoord for the ignored depth costs a ninth varying vector.
+  // Only Reach and Speed enable depth testing. Reading gl_FragCoord for the ignored depth costs a ninth varying vector.
   gl_FragDepth = 0.0;
   if (u_paint == 5) { // view: trackOverlay
     float dist = length(vec2(max(0.0, past), v_cap.z));
@@ -948,6 +961,9 @@ void main() {
     // Zoomed out, fade the kerbs before they cover the bus line.
     a *= strokeFlag(KERBS) ? k * smoothstep(kerb, 2.0 * kerb, v_cap.w) : max(max(0.3, k), wire);
   }
+  // A see-through edge goes to the back, or a faster track's round cap would leave a hole in the next stroke along.
+  if (u_paint == 2) // view: trackOverlay
+    gl_FragDepth = a * picked < max(v_alpha - 0.004, 0.004) ? 1.0 : 1.0 - float(unpackSpeedOver(v_stroke_flags)) / 8192.0;
   // The depth test lets a pixel take the roads once, at the strongest bit covering it. In steps, so that
   // interpolation noise can't let a second equal bit through; a bit that draws nothing must write no depth.
   if (u_roads == 1) {

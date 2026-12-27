@@ -33,8 +33,6 @@ export { LINE_PX } from "./strokeWidth";
 export const HSR_WIDTH: [number, number][] = [[9, 1.4], [11, 1.25], [13, 1]];
 export const HSR_STRIPE_PX = [3, 5] as const;
 
-/** The Speed view's value per segment (T-1271): the trains' speed where a line with trains runs,
- * else the limit. */
 export const selSetBuf = new Int32Array(SEL_SET_MAX);
 /** T-2980: per trip, no place at either end */
 export const noBays = (n: number) => new Float32Array(Math.max(1, n) * BAY_STRIDE).fill(-1);
@@ -46,13 +44,15 @@ export function setSelLines(gl: WebGL2RenderingContext, u: Record<string, WebGLU
   gl.uniform1iv(u.u_sel_set, selSetBuf);
 }
 
+/** The Speed view's value per segment (T-1271): the trains' speed where a line with trains runs,
+ * else minus the limit, so that track with trains is drawn over track without. */
 export function shownSpeed(limit: Float32Array, trains?: Float32Array): Float32Array {
   if (!trains || trains.length !== limit.length) return limit;
   // (a loop: `map` with a closure took 18 ms over her Asia save's track in the frame after each edit, T-4262)
   const out = new Float32Array(limit.length);
   for (let i = 0; i < limit.length; i++) {
     const t = trains[i];
-    out[i] = t >= 0 ? t : limit[i];
+    out[i] = t >= 0 ? t : -limit[i];
   }
   return out;
 }

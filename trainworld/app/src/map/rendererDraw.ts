@@ -327,8 +327,9 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       gl.uniform1f(u.u_casing, cas);
       gl.uniform1i(u.u_only_sel, only);
       gl.uniform1i(u.u_full_pass, full);
-      // At city scale parallel rail strokes can overlap almost completely. Keep the nearer centre.
-      const nearest = opt.paint === "reach" && s0 === rnd.track && cas === 0; // view: trackOverlay
+      // At city scale parallel rail strokes can overlap almost completely. Reach keeps the nearer centre, Speed the higher
+      // level, then the faster trains, equals in drawing order (STROKE_FS).
+      const byDepth = (opt.paint === "reach" || opt.paint === "speed") && s0 === rnd.track && cas === 0; // view: trackOverlay
       const drawModes = () => {
         for (const mode of strokeModes) {
           if (cap > 0 && mode === 1) continue;
@@ -350,12 +351,16 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
         gl.uniform1i(u.u_roads, 2);
         gl.disable(gl.DEPTH_TEST);
       }
-      if (nearest) {
+      if (byDepth) {
         gl.enable(gl.DEPTH_TEST);
+        if (opt.paint === "speed") gl.depthFunc(gl.LEQUAL); // view: trackOverlay
         gl.clear(gl.DEPTH_BUFFER_BIT);
       }
       drawModes();
-      if (nearest) gl.disable(gl.DEPTH_TEST);
+      if (byDepth) {
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.DEPTH_TEST);
+      }
       if (roads) gl.uniform1i(u.u_roads, 0);
     }
     if (ranges) bindAt(rnd, s, 0);

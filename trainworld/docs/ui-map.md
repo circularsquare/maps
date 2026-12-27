@@ -452,8 +452,11 @@ packing and S-curves (`lineBands.ts`, `ribbonSlots.ts`, `trafficBands.ts`) runs 
     speed there, the rest by its speed limit (the geometry's, curve limits included: 160 km/h on
     ordinary track, up to 320 on high-speed track). The trains' speed at a stroke segment's middle
     is the run profiles' (speed against distance along each run, the medium demand level's; the
-    levels differ only in standing time), the fastest of every such line in either direction, so
-    shared track shows its fastest service and a station its trains' slowest (`lineTrainSpeeds`). Keyed 1/20/40/60/80/110/160/200/260/320 km/h
+    levels differ only in standing time). Where a piece is drawn track by track, each track has the speed
+    of the fastest train that runs on that track (`lineTrainSpeeds`), so an express's track looks fast beside
+    the local's; a track no train runs on shows its speed limit. A double drawn as one stroke has one
+    color, the faster of its two tracks'. Zoomed out, where track lies over other track, the higher level is on
+    top, then track with trains, then the fastest (`packSpeedOver`). Keyed 1/20/40/60/80/110/160/200/260/320 km/h
     from maroon through red, orange, yellow (#d9b92e), yellow-green (#a3c23c) and green (#4aa850) to blue-green (#4e9d95), blue (#397bc1), indigo (#5b4fc9) and violet (#a03fc2), one ramp for trains, trams, buses and ferries [T-3013]
     (`SPEED_STOPS`; the stroke shader is built from the same stops); under 40 is the red. No key
     sits beside the display buttons for the speed or the elevation colours (T-1499): the track hover

@@ -146,6 +146,29 @@ export function backPathOf(rr: RunRows | undefined): number[] {
   return rr && rr.back.length ? foldPath(rr.back, backPaths, rr) : NO_PATH;
 }
 
+/** Where a line's two runs go on one piece: per run, flat `[track, w0, w1, dir]`; `key` the same as text */
+export interface PieceTracks { runs: [number[], number[]]; key: string }
+const pieceTracks = new WeakMap<RunRows, Map<number, PieceTracks>>();
+
+/** The tracks a line's runs use, by piece, undefined without rows. Cached by `rr`. */
+export function runTracks(rr: RunRows | undefined): Map<number, PieceTracks> | undefined {
+  if (!rr?.own.length) return undefined;
+  let out = pieceTracks.get(rr);
+  if (out) return out;
+  out = new Map();
+  for (const run of [0, 1]) {
+    const partner = run === 1 && rr.mirror, rows = run === 0 || partner ? rr.own : rr.back;
+    for (let i = 0; i < rows.length; i += ROW) {
+      let q = out.get(rows[i]);
+      if (!q) out.set(rows[i], (q = { runs: [[], []], key: "" }));
+      q.runs[run].push(partner && rows[i + 6] >= 0 ? 1 - rows[i + 1] : rows[i + 1], rows[i + 2], rows[i + 3], partner ? 1 - rows[i + 4] : rows[i + 4]);
+    }
+  }
+  for (const q of out.values()) q.key = q.runs.join("|");
+  pieceTracks.set(rr, out);
+  return out;
+}
+
 /** The pieces whose middle the line's trains reach, going either way: a line may turn on a piece short of it. A mirrored
  * run's rows back have the same windows. */
 export function piecesReached(rr: RunRows | undefined): Set<number> {
