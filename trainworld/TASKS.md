@@ -111,6 +111,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7989 [P1] {L:loading} Opening a big save doesn't exhaust the browser's connections
   - Context: On master and in 0.5.2, a save with hundreds of cities asks for all its city and market files at once, plus a slice of market-zones.bin per zone; the browser refuses some, and refused ones all retry together every 10 s without end. Seen 12-27 on Anita's Edinburgh save: notes/market-zones-loads-2026-12-27.md.
   - Goal: Every pack download goes through one queue, a refused one backs off, and that save opens without a refused request.
+  - Other: Plan: notes/T-7989-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.

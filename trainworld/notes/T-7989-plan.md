@@ -87,3 +87,11 @@ trainworld/docs/architecture.md
 - **Feedback reports** do carry "zones failed ...". In 72 threads (12-24 17:28 to 12-27 02:24, then the server's rate limit) 10 are from 0.5.2 and none has it. One 0.5.1.1 report does (`hao`), from a file of the wrong length, not a refusal.
 - **T-7937's rows** (stalled downloads of the game's own files at the start) come before any pack is asked for: another fault.
 - **Who:** likely only saves reaching a few hundred cities. player-big, near the 90th percentile, asks for about 400 files at once, and a 46-city save on 0.5.2's data ran clean on 12-26. The refusals seen were on a local server, 6 at a time, where requests pile up longer than on R2. So: possible, rare, not proven on the live site.
+
+## Fixes from the check (T-7989-check.md, 12-27; they win over the text above)
+
+1. **Measure the cause first, before any code.** The counts above (about 1,750 packs, about 60 others) don't reach the 2,700 where our notes put the refusals. One load of master on trainsworld-north-america-day-875.save with `fetch` wrapped for every address, on the page and in the workers: how many requests are open at the first refusal, for what, and whether a timeout, a reopen or a re-deal came before it. Refused for another reason than the number of open pack downloads, or no refusal at all: stop and report. A refusal after our own 45 s wait ran out (its clock starts when the request is queued) counts as the same fault: then a place in the line must start that clock, which this plan's line does.
+2. `fetchPack` asks for a city's header a second time after its two files. That second read goes ahead of cities that haven't started (its own rank just before theirs); otherwise no city opens until all of them are down.
+3. The shared `marketPack` is async and hands every caller its own slice, as `downloadPack` does: the first caller's transfer to a worker would empty the bytes for the others.
+4. A queued job checks `h.failed` when its turn comes and throws, so a stopped pool downloads nothing more.
+5. The top comment of the new test cites the heading "Loading, panics and memory" in docs/architecture.md. Its command: `npm run test:ts --prefix trainworld/app src/workers/fetchLine.test.ts`. Master's build for the comparison is served with `node trainworld/checks/static-serve.mjs <dir> <port>`.
