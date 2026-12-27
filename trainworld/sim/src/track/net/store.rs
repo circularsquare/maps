@@ -13,9 +13,41 @@ impl Network {
         geom::Ramps::of(self.edge_ramp[e as usize], self.edge_kind[e as usize])
     }
 
-    /// `fit` of `v` as edge `e`'s shape, its ramps laid as its own are.
-    pub fn fit_edge(&self, e: u32, v: &[Pi]) -> geom::Fit {
-        geom::with_ramps(self.edge_ramps(e), || self.fit(v))
+    /// The shape through `v`, with no heights (`geom::fit_shape`).
+    pub fn fit_shape<V: geom::Vertex>(&self, v: &[V]) -> geom::Fit {
+        geom::fit_shape(v, self.frame.scaled(), R_CAP)
+    }
+
+    /// The shape and heights of a laid line.
+    pub fn fit_line(&self, l: &Line) -> geom::Fit {
+        let mut f = self.fit_shape(&l.v);
+        f.vert = heights::vert(l.from, &l.ramps, f.len);
+        f
+    }
+
+    /// Edge `e` as it lies.
+    pub fn edge_line(&self, e: u32) -> Line {
+        let i = e as usize;
+        Line { v: self.edge_vertices(e), from: self.node_level[self.edge_a[i] as usize], ramps: self.laid_ramps(e).to_vec() }
+    }
+
+    /// Edge `e`'s ramps, from its a end.
+    pub fn laid_ramps(&self, e: u32) -> &[LaidRamp] {
+        self.laid_ramps.get(self.edge_laid_ramps[e as usize])
+    }
+
+    /// The ramps a drawing gets when it is laid as track with ramps `r` (`heights::decide`).
+    pub fn decide(&self, v: &[Pi], r: geom::Ramps) -> Vec<LaidRamp> {
+        if v.windows(2).all(|w| w[0].level == w[1].level) {
+            return vec![];
+        }
+        heights::decide(v, &geom::with_ramps(r, || self.fit(v)))
+    }
+
+    /// `decide` for a drawing's corners between nodes `a` and `b`.
+    pub fn drawn_ramps(&self, [a, b]: [u32; 2], pis: &[Pi], r: geom::Ramps) -> Vec<LaidRamp> {
+        let end = |n: u32| Pi::new(self.node_x[n as usize], self.node_y[n as usize], 0.0, self.node_level[n as usize]);
+        self.decide(&std::iter::once(end(a)).chain(pis.iter().copied()).chain([end(b)]).collect::<Vec<_>>(), r)
     }
 
     /// T-3027: edge `e`'s speed limits from its a end, capped at `cap` (`geom::limits`).
@@ -76,6 +108,7 @@ impl Network {
             edge_day: vec![],
             edge_off: vec![],
             edge_pis: vec![],
+            edge_laid_ramps: vec![],
             edge_kind: vec![],
             edge_sep: vec![],
             edge_recs: vec![],
@@ -103,6 +136,7 @@ impl Network {
             edge_time: vec![],
             edge_free: vec![],
             pis: Pool::default(),
+            laid_ramps: Pool::default(),
             pieces: Pool::default(),
             verts: Pool::default(),
             water: Pool::default(),
@@ -469,6 +503,7 @@ impl Network {
         self.edge_day.push(0);
         self.edge_off.push(false);
         self.edge_pis.push(Span::default());
+        self.edge_laid_ramps.push(Span::default());
         self.edge_kind.push(TrackKind::Regular);
         self.edge_sep.push(false);
         self.edge_recs.push(Tracks::new(2));
@@ -564,7 +599,7 @@ impl Network {
     pub fn edge_data(&self, e: u32) -> Option<EdgeData> {
         self.edge_ok(e).then(|| {
             let i = e as usize;
-            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i], shift: self.edge_shift[i] }
+            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), ramps: self.laid_ramps(e).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i], shift: self.edge_shift[i] }
         })
     }
 
@@ -989,7 +1024,7 @@ impl Network {
         &self.edge_lines[self.edge_lines_off[i] as usize..self.edge_lines_off[i + 1] as usize]
     }
     /// The edge's vertices (`line_points`).
-    pub fn edge_vertices(&self, e: u32) -> Vec<Pi> {
+    pub fn edge_vertices(&self, e: u32) -> Vec<Corner> {
         let i = e as usize;
         let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], self.pis.get(self.edge_pis[i]), |_| None);
         if self.frame.scaled() {

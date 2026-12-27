@@ -331,7 +331,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
             let key = a.w.net.edge_recs[mid as usize].recs()[slot].key;
             a.w.net.track_off_at(mid, key, a.w.net.edge_len[mid as usize] * 0.5).own_line_m()
         });
-        let mut pis: Vec<f64> = a.w.net.edge_data(mid).unwrap().pis.iter().flat_map(|p| [p.x, p.y, p.radius, p.level.levels() as f64]).collect();
+        let mut pis: Vec<f64> = a.w.net.edge_data(mid).unwrap().pis.iter().flat_map(|p| [p.x, p.y, p.radius, 0.0]).collect();
         assert!(!pis.is_empty(), "middle piece should have a corner PI");
         pis[1] -= 20.0 * k;
         assert_eq!(a.set_edge_pis(mid, &pis), 0, "corner edit on middle piece: {}", a.issues());

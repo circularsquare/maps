@@ -262,20 +262,14 @@ impl Network {
     }
 
     pub(super) fn check_edge(&self, e: u32, out: &mut Vec<Issue>) {
-        let verts = self.edge_vertices(e);
+        let line = self.edge_line(e);
+        let verts = &line.v;
         if let Some(p) = verts.iter().find(|p| !self.inside_world(p.x, p.y)) {
             out.push(Issue::OutsideWorld { x: p.x, y: p.y });
         }
         let spec = self.edge_kind[e as usize].spec();
-        let f = geom::with_ramps(self.edge_ramps(e), || geom::fit_min(&verts, self.frame.scaled(), R_CAP, spec.min_radius));
-        if spec.lowest_level > Lv::MIN {
-            for (i, p) in verts.iter().enumerate() {
-                if (Lv::MIN..spec.lowest_level).contains(&p.level) {
-                    out.push(Issue::Geom { edge: e, issue: GeomIssue::LevelRange(i) });
-                }
-            }
-        }
-        for &issue in &f.issues {
+        let f = geom::at_least(self.fit_shape(verts), spec.min_radius);
+        for issue in f.issues.iter().copied().chain(heights::issues(line.from, &line.ramps, self.edge_ramps(e).floor, spec.lowest_level)) {
             out.push(Issue::Geom { edge: e, issue });
         }
         self.tight_track(e, &f, spec.min_radius, out);

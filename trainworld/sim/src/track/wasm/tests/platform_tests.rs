@@ -356,6 +356,7 @@ fn t6945_an_old_crossing_under_a_platform_blocks_nothing() {
             b: nb,
             tracks: Tracks::new(1),
             pis: vec![],
+            ramps: vec![],
             built: false,
             off: false,
             kind: TrackKind::Regular,

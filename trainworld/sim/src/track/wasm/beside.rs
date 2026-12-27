@@ -53,7 +53,7 @@ impl TrackApi {
         let Some((mut v, run)) = self.beside_run(from, eb, side_in, scaled).or_else(|| self.beside_run(eb, eb, 0.0, scaled)) else {
             return BesideEnds::None;
         };
-        let mut f = geom::fit_in(&v, scaled);
+        let mut f = geom::fit_shape(&v, scaled, R_CAP);
         if f.pieces.is_empty() {
             return BesideEnds::None;
         }
@@ -69,7 +69,7 @@ impl TrackApi {
         let (mut pa, mut pb) =(along(&f, a.0, a.1), along(&f, b.0, b.1));
         if pb.0 < pa.0 {
             v.reverse();
-            f = geom::fit_in(&v, scaled);
+            f = geom::fit_shape(&v, scaled, R_CAP);
             (pa, pb) = (along(&f, a.0, a.1), along(&f, b.0, b.1));
         }
         let k = kk(scaled, a.1);
@@ -243,7 +243,7 @@ impl TrackApi {
         }
         let scaled = self.w.net.frame().scaled();
         let (v, _) = self.beside_run(from, to, side_in, scaled).or_else(|| self.beside_run(from, from, 0.0, scaled))?;
-        let f = geom::fit_in(&v, scaled);
+        let f = geom::fit_shape(&v, scaled, R_CAP);
         if f.pieces.is_empty() {
             return None;
         }
@@ -277,16 +277,16 @@ impl TrackApi {
     /// between them when they lie on different runs), as one vertex list on `ea`'s line and its parallels past it, with
     /// every curve's radius as fitted (so a cut leg keeps its curves' size), and its pieces. None if `eb` is unreachable
     /// from `ea`.
-    pub(super) fn beside_run(&self, ea: u32, eb: u32, side: f64, scaled: bool) -> Option<(Vec<Pi>, Vec<u32>)> {
+    pub(super) fn beside_run(&self, ea: u32, eb: u32, side: f64, scaled: bool) -> Option<(Vec<Corner>, Vec<u32>)> {
         let net = &self.w.net;
         let run = self.beside_pieces(ea, eb, side)?;
-        let mut v: Vec<Pi> = vec![];
+        let mut v: Vec<Corner> = vec![];
         for (&(e, rev), aside) in run.iter().zip(self.run_asides(&run, ea)) {
             let mut s = net.edge_vertices(e);
             if rev {
                 s.reverse();
             }
-            let r = geom::fit_in(&s, scaled).radius;
+            let r = geom::fit_shape(&s, scaled, R_CAP).radius;
             let (mut s, r) = line_beside(net, s, r, -aside);
             for i in 1..s.len() - 1 {
                 if r[i] > 0.0 {

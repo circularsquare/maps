@@ -222,7 +222,7 @@ fn t7546_a_branch_follows_its_moved_track() {
         let net = save::decode(bytes).unwrap();
         let h = (0..net.edge_count() as u32).find(|&h| net.edge_ok(h) && net.joints_on(h).next().is_some()).unwrap();
         let on = &net.edge_recs[h as usize].blueprint_nodes()[0];
-        let len = net.fit_edge(h, &net.edge_vertices(h)).len;
+        let len = net.fit_shape(&net.edge_vertices(h)).len;
         (len, on.chainage() / len, net.move_plan.anchors[&on.node] / len)
     };
     let to = if save::twt7_frame(&slid) == Some(FrameKind::Equirect) { FrameKind::Merc } else { FrameKind::Equirect };
@@ -327,6 +327,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     t7546_no_built_track_through_a_platform_after_a_move();
     t7546_a_loaded_joint_is_on_its_planned_track();
     t7546_a_track_added_to_a_moved_piece_keeps_its_ramps();
+    t7546_a_bridge_drawn_on_from_a_raised_end_is_over_the_same_water();
 }
 
 /// `built_straight_line`'s track built as a curve, then with a wider curve planned on it. Its line is running.
@@ -600,6 +601,42 @@ fn t7546_a_crossover_lies_along_its_track_in_both_places() {
     let x = cross(&mut a, e);
     let second = lies(&mut a, x);
     assert_eq!((first, second), ((0, [true; 2]), [true; 2]), "[old place, planned place] of a crossover drawn before the move ({why}), and onto it");
+}
+
+/// A move that raises its track's end, and track drawn on from there: down, then up and down again over water. At the old
+/// place the end is on the ground, so the first ramp goes, and the bridge's two stay.
+fn t7546_a_bridge_drawn_on_from_a_raised_end_is_over_the_same_water() {
+    use crate::track::heights::{self, LaidRamp};
+    let (mut a, e, _) = moved_curve();
+    let up = Lv::of(1);
+    let n = a.w.net.edge_b[e as usize];
+    let len = a.try_with_planned_view(false, |this| Ok(this.w.net.edge_len[e as usize])).unwrap();
+    let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+    let plan = &mut a.w.net.move_plan;
+    plan.edges.get_mut(&e).unwrap().ramps = vec![LaidRamp::new(len - 300.0, len - 100.0, up)];
+    plan.nodes.insert(n, (x, y, up));
+    a.w.net.set_water_mask(Box::new(|x: f64, _: f64| x > 6000.0 && x < 6300.0));
+    a.w.reload();
+    let ends: Vec<f64> = [1.0, n as f64, x, y, 0.0].into_iter().chain(free(8000.0, -1800.0)).collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let drawn = a.route_pieces[0];
+    let read = |net: &Network| {
+        assert_eq!(net.end_node(drawn, 0), n);
+        let l = net.edge_line(drawn);
+        let len = net.edge_len[drawn as usize];
+        assert_eq!(heights::broken(l.from, &l.ramps, net.node_level[net.edge_b[drawn as usize] as usize], len), None);
+        let mids: Vec<_> = l.ramps.iter().map(|r| geom::pos_at(net.edge_pieces(drawn), r.mid())).collect();
+        (l.from, l.ramps.iter().map(|r| (r.to, r.s1 - r.s0)).collect::<Vec<_>>(), mids)
+    };
+    let planned = a.try_with_planned_view(false, |this| Ok(read(&this.w.net))).unwrap();
+    let old = read(&a.w.net);
+    assert_eq!((planned.0, planned.1.iter().map(|r| r.0).collect::<Vec<_>>()), (up, vec![Lv::GROUND, up, Lv::GROUND]));
+    assert_eq!((old.0, &old.1[..]), (Lv::GROUND, &planned.1[1..]), "only the ramp down from the raised end goes");
+    for (was, now) in planned.2[1..].iter().zip(&old.2) {
+        let near = a.w.net.project(drawn, was.0, was.1).0;
+        let (px, py, _) = geom::pos_at(a.w.net.edge_pieces(drawn), near);
+        assert!((px - now.0).hypot(py - now.1) < 0.01, "over the same ground: {was:?} {now:?}");
+    }
 }
 
 /// Track drawn onto the move of `e`: its piece.

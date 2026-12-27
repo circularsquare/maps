@@ -1,5 +1,6 @@
 //! Alignment geometry (SPEC 6.1, notes/T-008.md 1-2): points of intersection (PIs) with a circular
-//! arc fitted at each, straights between, ramps centred between vertices of different levels.
+//! arc fitted at each, straights between. A drawing's PIs have levels, its ramps centred between two of different
+//! levels; laid track has `Corner`s, which have none, and stores its ramps (heights.rs).
 //!
 //! Coordinates are the game frame's plane metres, x east and y north (frame.rs). Headings are
 //! radians counter-clockwise from east. Curvature `k` is signed: positive turns left.
@@ -43,7 +44,7 @@ pub fn rhumb_ground(y0: f64, u: f64, d: f64) -> f64 {
     EARTH_R * e * h
 }
 
-/// A vertex of an alignment: an end node or a PI. `radius` 0 = auto; ignored at the ends.
+/// A vertex of a drawing: an end node or a PI. `radius` 0 = auto; ignored at the ends.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pi {
     pub x: f64,
@@ -60,6 +61,52 @@ impl Pi {
     pub fn quantised(self) -> Pi {
         Pi { x: quant(self.x), y: quant(self.y), radius: if self.radius > 0.0 { quant(self.radius) } else { 0.0 }, level: self.level }
     }
+}
+
+/// A vertex of laid track: a `Pi` without a level, since its heights are stored beside it (`heights::LaidRamp`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Corner {
+    pub x: f64,
+    pub y: f64,
+    pub radius: f64,
+}
+
+impl Corner {
+    pub fn new(x: f64, y: f64, radius: f64) -> Corner {
+        Corner { x, y, radius }
+    }
+    pub fn at(self, level: Lv) -> Pi {
+        Pi::new(self.x, self.y, self.radius, level)
+    }
+}
+
+/// What the shape of an alignment is fitted from.
+pub trait Vertex: Copy {
+    fn corner(self) -> Corner;
+    fn with_radius(self, radius: f64) -> Self;
+}
+
+impl Vertex for Corner {
+    fn corner(self) -> Corner {
+        self
+    }
+    fn with_radius(self, radius: f64) -> Self {
+        Corner { radius, ..self }
+    }
+}
+
+impl Vertex for Pi {
+    fn corner(self) -> Corner {
+        Corner::new(self.x, self.y, self.radius)
+    }
+    fn with_radius(self, radius: f64) -> Self {
+        Pi { radius, ..self }
+    }
+}
+
+/// The corners of a drawing.
+pub fn corners(v: &[Pi]) -> Vec<Corner> {
+    v.iter().map(|p| p.corner()).collect()
 }
 
 /// One straight (`k` = 0) or circular arc, `s0` = chainage of its start along the edge (ground
@@ -288,16 +335,23 @@ pub fn fit_in(v: &[Pi], scaled: bool) -> Fit {
 /// `fit_in` with the auto radius capped at `cap` (ground m) rather than `R_CAP`: what the drawing
 /// tool's corners would take at a design speed above 160 (T-817).
 pub fn fit_capped(v: &[Pi], scaled: bool, cap: f64) -> Fit {
+    let mut f = fit_shape(v, scaled, cap);
+    if v.len() >= 2 {
+        f.issues.extend(v.iter().enumerate().filter(|(_, p)| p.level < Lv::MIN || p.level > Lv::MAX).map(|(i, _)| GeomIssue::LevelRange(i)));
+        f.vert = vertical(v, &f.vert_s, &mut f.issues);
+    }
+    f
+}
+
+/// The shape alone, with no heights (`Fit::vert` empty): laid track's come from its ramps (`heights::Line`).
+pub fn fit_shape<V: Vertex>(v: &[V], scaled: bool, cap: f64) -> Fit {
+    let v: Vec<Corner> = v.iter().map(|p| p.corner()).collect();
+    let v = &v[..];
     let n = v.len();
     let kv = |i: usize| if scaled { merc_k(v[i].y) } else { 1.0 };
     let mut f = Fit { vert_s: vec![0.0; n], radius: vec![0.0; n], tangent: vec![0.0; n], ..Default::default() };
     if n < 2 {
         return f;
-    }
-    for (i, p) in v.iter().enumerate() {
-        if p.level < Lv::MIN || p.level > Lv::MAX {
-            f.issues.push(GeomIssue::LevelRange(i));
-        }
     }
     let mut leg_len = vec![0.0; n - 1];
     let mut leg_th = vec![0.0; n - 1];
@@ -435,7 +489,6 @@ pub fn fit_capped(v: &[Pi], scaled: bool, cap: f64) -> Fit {
     }
     f.vert_s[n - 1] = s;
     f.len = s;
-    f.vert = vertical(v, &f.vert_s, &mut f.issues);
     f
 }
 
@@ -443,7 +496,11 @@ pub fn fit_capped(v: &[Pi], scaled: bool, cap: f64) -> Fit {
 /// high-speed track's 50 m): a curve of `r_min` up to `MIN_RADIUS` is no `RadiusTooSmall`, and a
 /// curve under `r_min` above `MIN_RADIUS` is one.
 pub fn fit_min(v: &[Pi], scaled: bool, cap: f64, r_min: f64) -> Fit {
-    let mut f = fit_capped(v, scaled, cap);
+    at_least(fit_capped(v, scaled, cap), r_min)
+}
+
+/// `f` judged by the smallest radius `r_min`, as `fit_min` says.
+pub fn at_least(mut f: Fit, r_min: f64) -> Fit {
     if r_min < MIN_RADIUS {
         let radius = &f.radius;
         f.issues.retain(|g| !matches!(*g, GeomIssue::RadiusTooSmall(j) if radius[j] >= r_min - 1e-6));
@@ -462,30 +519,30 @@ pub fn fit_min(v: &[Pi], scaled: bool, cap: f64, r_min: f64) -> Fit {
 /// caps an auto radius at `R_CAP`. Floored to the millimetre and eased like `stroke_pieces` where
 /// the scale at the arc's middle leaves it a hair too long for its legs. T-2927: under `R_CAP` (a
 /// street tram's), each one the cap narrows gets its capped radius set, for the same reason.
-pub fn design_radii(verts: &mut [Pi], made: &[usize], cap: f64, scaled: bool) {
+pub fn design_radii<V: Vertex>(verts: &mut [V], made: &[usize], cap: f64, scaled: bool) {
     if cap == R_CAP || made.is_empty() {
         return;
     }
-    let f = fit_capped(verts, scaled, cap);
-    let wide = if cap < R_CAP { Some(fit_in(verts, scaled)) } else { None };
+    let f = fit_shape(verts, scaled, cap);
+    let wide = if cap < R_CAP { Some(fit_shape(verts, scaled, R_CAP)) } else { None };
     let mut set = vec![];
     for &i in made {
         let over = match &wide {
             Some(w) => f.radius[i] > 0.0 && w.radius[i] > f.radius[i] + 1e-6,
             None => f.radius[i] > R_CAP,
         };
-        if verts[i].radius == 0.0 && over {
-            verts[i].radius = (f.radius[i] / QUANT).floor() * QUANT;
+        if verts[i].corner().radius == 0.0 && over {
+            verts[i] = verts[i].with_radius((f.radius[i] / QUANT).floor() * QUANT);
             set.push(i);
         }
     }
     for _ in 0..4 {
-        let over: Vec<usize> = fit_in(verts, scaled).clamped.into_iter().filter(|j| set.contains(j)).collect();
+        let over: Vec<usize> = fit_shape(verts, scaled, R_CAP).clamped.into_iter().filter(|j| set.contains(j)).collect();
         if over.is_empty() {
             break;
         }
         for j in over {
-            verts[j].radius = quant(verts[j].radius * (1.0 - 1e-4));
+            verts[j] = verts[j].with_radius(quant(verts[j].corner().radius * (1.0 - 1e-4)));
         }
     }
 }
@@ -705,16 +762,11 @@ fn vertical(v: &[Pi], vs: &[f64], issues: &mut Vec<GeomIssue>) -> Vec<[f64; 2]> 
             let lo = (0..=k).rev().take_while(|&j| v[j].level == v[k].level).last().unwrap_or(k);
             let hi = (k + 1..n).take_while(|&j| v[j].level == v[k + 1].level).last().unwrap_or(k + 1);
             let (w0, w1) = (vs[lo].max(prev_end), vs[hi]);
-            if w1 - w0 >= r - 1e-6 {
-                a = a.clamp(w0, (w1 - r).max(w0));
-                b = a + r;
-            } else if w1 - w0 >= rs.floor * dl - 1e-6 {
-                (a, b) = (w0, w1);
-            } else {
+            (a, b) = ramp_within(c, r, rs.floor * dl, w0, w1).unwrap_or_else(|| {
                 issues.push(GeomIssue::RampTooShort(k, rs.floor.round() as u16));
-                a = a.max(vs[k]);
-                b = b.min(vs[k + 1]).max(a);
-            }
+                let a = a.max(vs[k]);
+                (a, b.min(vs[k + 1]).max(a))
+            });
         }
         pts.push([a, z(k)]);
         pts.push([b, z(k + 1)]);
@@ -722,6 +774,17 @@ fn vertical(v: &[Pi], vs: &[f64], issues: &mut Vec<GeomIssue>) -> Vec<[f64; 2]> 
     }
     pts.push([vs[n - 1], z(n - 1)]);
     pts
+}
+
+/// A ramp `r` m long about `c`, moved over to lie inside `w0`-`w1`, or as long as that where it is shorter but `least` m or
+/// more. None where even that has no room.
+pub(crate) fn ramp_within(c: f64, r: f64, least: f64, w0: f64, w1: f64) -> Option<(f64, f64)> {
+    if w1 - w0 >= r - 1e-6 {
+        let a = (c - r / 2.0).clamp(w0, (w1 - r).max(w0));
+        Some((a, a + r))
+    } else {
+        (w1 - w0 >= least - 1e-6).then_some((w0, w1))
+    }
 }
 
 /// Height at chainage `s` from breakpoints.
@@ -738,27 +801,6 @@ pub fn height_at(vert: &[[f64; 2]], s: f64) -> f64 {
         return b[1];
     }
     a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0])
-}
-
-/// The height breakpoints of `vert` between chainages `s0` and `s1`, from 0 along that stretch.
-pub fn profile_between(vert: &[[f64; 2]], s0: f64, s1: f64) -> Vec<[f64; 2]> {
-    let mut out = vec![[0.0, height_at(vert, s0)]];
-    out.extend(vert.iter().filter(|p| p[0] > s0 + 1e-6 && p[0] < s1 - 1e-6).map(|p| [p[0] - s0, p[1]]));
-    out.push([s1 - s0, height_at(vert, s1)]);
-    out
-}
-
-/// The ramps of a height profile, in order: start and end chainage, height before and after.
-pub fn profile_ramps(vert: &[[f64; 2]]) -> Vec<[f64; 4]> {
-    vert.windows(2).filter(|w| w[0][1] != w[1][1]).map(|w| [w[0][0], w[1][0], w[0][1], w[1][1]]).collect()
-}
-
-/// Two height profiles with the same ramps, each end within `tol` m along.
-pub fn same_profile(a: &[[f64; 2]], b: &[[f64; 2]], tol: f64) -> bool {
-    let (ra, rb) = (profile_ramps(a), profile_ramps(b));
-    ra.len() == rb.len()
-        && a.first().map(|p| p[1]) == b.first().map(|p| p[1])
-        && ra.iter().zip(&rb).all(|(p, q)| (p[0] - q[0]).abs() < tol && (p[1] - q[1]).abs() < tol && (p[2] - q[2]).abs() < 1e-6 && (p[3] - q[3]).abs() < 1e-6)
 }
 
 /// T-4754: track too near the ground over water at chainage `s`: under half a level anywhere (a ramp's lower half),
@@ -881,7 +923,7 @@ pub(crate) fn corner_aside(u: (f64, f64), v: (f64, f64), d: f64) -> (f64, f64) {
 pub const JOINT_KINK_M: f64 = 1.0;
 
 /// Whether `j` lies between `p` and `q` within `JOINT_KINK_M` of the straight from one to the other.
-pub fn near_straight(p: Pi, j: Pi, q: Pi) -> bool {
+pub fn near_straight(p: Corner, j: Corner, q: Corner) -> bool {
     let (dx, dy) = (q.x - p.x, q.y - p.y);
     let l = dx.hypot(dy);
     if l < 1.0 {

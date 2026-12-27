@@ -1,5 +1,6 @@
 use super::super::bus::keep::{KeepLink, KeptStop};
-use super::super::geom::{Lv, Pi};
+use super::super::geom::{Corner, Lv};
+use super::super::heights::LaidRamp;
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{EdgeData, LineData, NodeData, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::*;
@@ -41,7 +42,7 @@ fn sample() -> Vec<u8> {
         net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
     }
     let e = net.alloc_edge();
-    net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+    net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
     net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None })).unwrap();
@@ -297,19 +298,16 @@ fn t7190_decode_clears_path_and_back_with_gone_entry() {
     let mut net3 = Network::new(-73.985, 40.758, true);
     let a = net3.alloc_node();
     net3.set_node(a, Some(NodeData { x: 100.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
-    let expected = vec![
-        Pi { x: 350.0, y: 240.0, radius: 300.0, level: Lv::of(0) },
-        Pi { x: 700.0, y: 500.0, radius: 150.0, level: Lv::of(1) },
-    ];
+    let expected = (vec![Corner::new(350.0, 240.0, 300.0), Corner::new(700.0, 500.0, 150.0)], vec![Lv::of(0), Lv::of(1)]);
     let mut w = W(vec![]);
-    w.u(expected.len() as u64);
+    w.u(expected.0.len() as u64);
     let (mut px, mut py) = (100.0, 200.0);
-    for p in &expected {
+    for (p, level) in expected.0.iter().zip(&expected.1) {
         w.mm(p.x - px);
         w.mm(p.y - py);
         (px, py) = (p.x, p.y);
         w.u((p.radius / QUANT).round() as u64);
-        w.i(p.level.fifths() as i64);
+        w.i(level.fifths() as i64);
     }
     w.u(2);
     w.mm(150.0);
@@ -321,5 +319,13 @@ fn t7190_decode_clears_path_and_back_with_gone_entry() {
     let mut r = R(&w.0, 0);
     let got = decode::pis_in(&mut r, &net3, a as usize, true, w.0.len(), true).unwrap();
     assert_eq!(got, expected);
+    assert_eq!(r.1, w.0.len());
+
+    // a ramp 500 km along a long piece
+    let ramps = vec![LaidRamp::new(100.0, 300.0, Lv::of(1)), LaidRamp::new(500_000.0, 500_200.0, Lv::of(0))];
+    let mut w = W(vec![]);
+    encode::put_ramps(&mut w, &ramps);
+    let mut r = R(&w.0, 0);
+    assert_eq!(decode::ramps_in(&mut r).unwrap(), ramps);
     assert_eq!(r.1, w.0.len());
 }

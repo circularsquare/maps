@@ -30,7 +30,7 @@
 //! packed as `DemandApi::set_network` takes them (the clock worker's snapshot), for `calib`.
 
 use serde_json::{json, Value};
-use trainworld_sim::track::geom::{Lv, Pi};
+use trainworld_sim::track::geom::{self, Lv, Pi};
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, PathEntry, StationData};
@@ -309,8 +309,9 @@ fn main() {
                 }
                 pis = seq.into_iter().map(|(_, p)| p).collect();
             }
+            let ramps = net.drawn_ramps([a, b], &pis, geom::Ramps::of(0, kind));
             let e = net.alloc_edge();
-            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).is_err() {
+            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis: geom::corners(&pis), ramps, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).is_err() {
                 refused += 1;
             } else if let Some(g) = ed["beside"].as_array() {
                 beside.entry(g[0].as_str().unwrap().to_string()).or_default().push((g[1].as_u64().unwrap(), e));
@@ -449,7 +450,7 @@ fn main() {
             }
             pis.push(Pi::new(lead_b.0, lead_b.1, 0.0, level).quantised());
             let e = net.alloc_edge();
-            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis: geom::corners(&pis), ramps: vec![], built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
             path.push(net.entry_for(e, 0));
         }
         let tph: Vec<f32> = l["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();

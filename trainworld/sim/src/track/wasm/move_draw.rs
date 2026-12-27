@@ -3,14 +3,14 @@
 
 use super::*;
 use crate::track::{frame::near_x, lateral::q64, tracks::BlueprintNode};
+use crate::track::net::PlannedShape;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A piece as one of its two places has it.
 #[derive(Clone, PartialEq)]
 struct Piece {
     ends: [(u32, f64, f64, Lv); 2],
-    pis: Vec<Pi>,
-    kind: TrackKind,
+    shape: PlannedShape,
     len: f64,
     /// Where along it what stands on it is, m, in order: its ends, joints, and platform edges, each by node and which.
     marks: Vec<((u32, u8), f64)>,
@@ -92,7 +92,7 @@ impl Place {
         let pieces = pieces.iter().filter(|&&e| net.edge_ok(e)).map(|&e| {
             let d = net.edge_data(e).unwrap();
             let ends = [d.a, d.b].map(|n| (n, net.node_x[n as usize], net.node_y[n as usize], net.node_level[n as usize]));
-            (e, Piece { ends, pis: d.pis, kind: d.kind, len: net.edge_len[e as usize], marks: marks_on(net, e) })
+            (e, Piece { ends, shape: PlannedShape::of(&d), len: net.edge_len[e as usize], marks: marks_on(net, e) })
         });
         let nodes = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| {
             let i = n as usize;
@@ -201,9 +201,9 @@ impl TrackApi {
         let inv = self.w.apply_plan(Op::Batch(ops.clone()), true)?;
         let laid = Place::of(&self.w.net, &pieces, &nodes, fresh);
         for (&e, p) in &after.pieces {
-            let same = laid.pieces.get(&e).is_some_and(|l| (&l.pis, l.kind) == (&p.pis, p.kind));
+            let same = laid.pieces.get(&e).is_some_and(|l| l.shape == p.shape);
             if !same || next.edges.contains_key(&e) {
-                next.edges.insert(e, (p.pis.clone(), p.kind));
+                next.edges.insert(e, p.shape.clone());
             }
         }
         for (&n, p) in &after.nodes {
@@ -288,8 +288,8 @@ impl TrackApi {
                         continue;
                     };
                     let mut d = d.clone();
-                    if parts.contains_key(id) || before.pieces.get(id).is_some_and(|b| b.pis == d.pis) {
-                        d.pis = laid.pis;
+                    if parts.contains_key(id) || before.pieces.get(id).is_some_and(|b| b.shape.pis == d.pis && b.shape.ramps == d.ramps) {
+                        (d.pis, d.ramps) = (laid.pis, laid.ramps);
                         // (a track added here keeps the ramps it was drawn with, at the piece's old length)
                         let mut added = d.tracks.clone();
                         added.set_eases(added.eases().iter().filter(|r| laid.tracks.slot_of(r.key).is_none()).cloned().collect());
@@ -301,7 +301,7 @@ impl TrackApi {
                     } else {
                         redrawn.insert(*id);
                     }
-                    if before.pieces.get(id).is_none_or(|b| b.kind == d.kind) {
+                    if before.pieces.get(id).is_none_or(|b| b.shape.kind == d.kind) {
                         d.kind = laid.kind;
                     }
                     let on = d.tracks.blueprint_nodes().iter().map(|b| {
@@ -348,11 +348,23 @@ impl TrackApi {
             placed.push(Op::Node { id: n, data: Some(NodeData { x: p.at.0, y: p.at.1, level: to.2, ..d.clone() }) });
             drags.push((Drag { node: n, to, by, ways }, d));
         }
+        // An end at another level than planned: the ramp next to it changes, before the drag, while the track is still where
+        // its ramps were planned.
+        let mut shapes: BTreeMap<u32, EdgeData> = BTreeMap::new();
+        for &e in redrawn {
+            let (Some(p), Some(mut d)) = (planned.pieces.get(&e), net.edge_data(e)) else { continue };
+            let ends = p.ends.map(|(n, .., level)| drags.iter().find(|(d, _)| d.node == n).map_or(level, |(d, _)| d.to.2));
+            if ends == p.ends.map(|x| x.3) {
+                continue;
+            }
+            d.ramps = heights::between(p.ends[0].3, &p.shape.ramps, ends, p.len, net.edge_ramps(e));
+            placed.push(Op::Edge { id: e, data: Some(d.clone()) });
+            shapes.insert(e, d);
+        }
         undo.push(self.w.sketch(Op::Batch(placed), false)?);
         // Ends that move alike, without turning, take the track between them along whole.
         let alike = drags.iter().all(|(d, _)| d.by == drags[0].0.by && d.ways.is_none_or(|(a, b)| geom::wrap(b - a).abs() < 1e-9));
         let groups: Vec<&[(Drag, NodeData)]> = if alike && drags.len() > 1 { vec![&drags[..]] } else { drags.chunks(1).collect() };
-        let mut shapes: BTreeMap<u32, EdgeData> = BTreeMap::new();
         let mut failed = None;
         for g in groups {
             let ids: Vec<u32> = g.iter().map(|d| d.0.node).collect();

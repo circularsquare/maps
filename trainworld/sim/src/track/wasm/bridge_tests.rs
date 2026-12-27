@@ -707,7 +707,7 @@ fn street_tram_crosses_water_at_ground_level_and_others_are_raised() {
         let e = ends(&a, (0.0, 0.0), (3000.0, 0.0));
         assert_eq!(a.add_route(&e, &[], 2, false), 0, "kind {kind}: {}", a.issue_kinds());
         let edges = alive(&a);
-        assert!(edges.iter().any(|&e| a.w.net.edge_data(e).unwrap().pis.iter().any(|p| p.level == 1)), "kind {kind} is raised");
+        assert!(edges.iter().any(|&e| a.w.net.laid_ramps(e).iter().any(|r| r.to == 1)), "kind {kind} is raised");
         assert!(problems(&a).is_empty(), "kind {kind}: {:?}", problems(&a));
     }
     let mut a = api();

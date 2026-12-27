@@ -5,7 +5,7 @@ use crate::track::net::PathEntry;
 use crate::track::lv::Lv;
 use crate::track::tracks::Tracks;
 use super::capacity::ResKind;
-use super::geom::{self, Pi};
+use super::geom::{self, Corner, Pi};
 use super::net::{EdgeData, Issue, LineData, Network, NodeData, PlatformsAt, StationData, Weekend};
 use super::params::*;
 use super::service::level_stretches;
@@ -88,13 +88,15 @@ pub fn single(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8)
 /// which no tool does (I3).
 pub fn edge_with(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8, tracks: Tracks, built: bool) -> Result<u32, Vec<Issue>> {
     let id = w.net.alloc_edge();
-    w.apply(lay_piece(&w.net, id, piece_data(a, b, pis, level, tracks, built)))?;
+    let drawn: Vec<Pi> = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
+    let ramps = w.net.drawn_ramps([a, b], &drawn, geom::Ramps::of(0, TrackKind::Regular));
+    w.apply(lay_piece(&w.net, id, EdgeData { ramps, ..piece_data(a, b, pis, tracks, built) }))?;
     Ok(id)
 }
 
-pub(super) fn piece_data(a: u32, b: u32, pis: &[(f64, f64)], level: i8, tracks: Tracks, built: bool) -> EdgeData {
-    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
-    EdgeData { a, b, tracks, pis, built, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() }
+pub(super) fn piece_data(a: u32, b: u32, pis: &[(f64, f64)], tracks: Tracks, built: bool) -> EdgeData {
+    let pis = pis.iter().map(|&(x, y)| Corner::new(x, y, 0.0)).collect();
+    EdgeData { a, b, tracks, pis, ramps: vec![], built, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() }
 }
 
 pub(super) fn station_data(n: u32, platform: u16) -> StationData {
@@ -245,7 +247,7 @@ fn unused_blueprint_extension_preserves_running_service_but_planned_lines_previe
         let trips = w.svc.trips(&w.net, 28800.0, 32400.0);
         let blueprint = w.net.alloc_edge();
         w.apply(lay_piece(&w.net, blueprint, EdgeData {
-            a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, shift: Default::default(), bundle: Default::default() })).unwrap();
+            a: b, b: c, tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, shift: Default::default(), bundle: Default::default() })).unwrap();
         let check = |w: &TrackWorld| {
             let after = &w.svc.lines[l as usize];
             assert!(after.running);
@@ -462,14 +464,15 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
     let b = node(&mut w, 3900.0, 0.0, 0);
     let e1 = w.net.alloc_edge();
     let pis = vec![
-        Pi::new(3518.69, 270.138, 0.0, Lv::of(0)),
-        Pi::new(3900.0, 400.0, 199.92, Lv::of(0)),
+        Corner::new(3518.69, 270.138, 0.0),
+        Corner::new(3900.0, 400.0, 199.92),
     ];
     w.apply(lay_piece(&w.net, e1, EdgeData {
         a,
         b,
         tracks: Tracks::new(2),
         pis,
+        ramps: vec![],
         built: true,
         off: false,
         kind: TrackKind::Regular,
@@ -481,7 +484,7 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
         bundle: Default::default(),
     }))
     .unwrap();
-    let fit_before = w.net.fit(&w.net.edge_vertices(e1));
+    let fit_before = w.net.fit_shape(&w.net.edge_vertices(e1));
     assert!(fit_before.clamped.contains(&2), "set corner must start narrowed: {:?}", fit_before.clamped);
     let before = w.net.edge_data(e1).unwrap();
     let len = w.net.edge_len[e1 as usize];
@@ -544,14 +547,15 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
     let e1 = w.net.alloc_edge();
     // Two tangent curves with no straight between them; corner 2 is slightly clamped by fit_capped.
     let pis = vec![
-        Pi::new(300.0, 0.0, 500.0, Lv::of(0)),
-        Pi::new(897.446, 252.596, 800.0, Lv::of(0)),
+        Corner::new(300.0, 0.0, 500.0),
+        Corner::new(897.446, 252.596, 800.0),
     ];
     w.apply(lay_piece(&w.net, e1, EdgeData {
         a,
         b,
         tracks: Tracks::new(4),
         pis,
+        ramps: vec![],
         built: true,
         off: false,
         kind: TrackKind::Regular,
@@ -563,7 +567,7 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
         bundle: Default::default(),
     }))
     .unwrap();
-    let fit_before = w.net.fit(&w.net.edge_vertices(e1));
+    let fit_before = w.net.fit_shape(&w.net.edge_vertices(e1));
     assert!(fit_before.clamped.contains(&2), "corner 2 must start narrowed by fit_capped: {:?}", fit_before.clamped);
     let want_r2 = fit_before.radius[2];
     let len = w.net.edge_len[e1 as usize];
@@ -1888,7 +1892,7 @@ fn hsr_world(hsr: [bool; 2], fast: bool) -> (TrackWorld, u32) {
     let c = node(&mut w, 80000.0, 0.0, 0);
     for (k, (p, q)) in [(a, b), (b, c)].into_iter().enumerate() {
         let id = w.net.alloc_edge();
-        w.apply(lay_piece(&w.net, id, EdgeData { a: p, b: q, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: TrackKind::from_hsr(hsr[k]), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: p, b: q, tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind: TrackKind::from_hsr(hsr[k]), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     }
     station(&mut w, a, 200);
     station(&mut w, c, 200);
@@ -1963,8 +1967,8 @@ fn curves_cap_high_speed_trains_below_the_track_cap() {
     let c = node(&mut w, 80000.0, 8000.0, 0);
     let id = w.net.alloc_edge();
     // one bend of 3,000 m radius in the middle: sqrt(1.1 x 3000) = 57.4 m/s, 207 km/h
-    let pis = vec![Pi::new(40000.0, 0.0, 3000.0, Lv::of(0))];
-    w.apply(lay_piece(&w.net, id, EdgeData { a, b: c, tracks: Tracks::new(2), pis, built: true, off: false, kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+    let pis = vec![Corner::new(40000.0, 0.0, 3000.0)];
+    w.apply(lay_piece(&w.net, id, EdgeData { a, b: c, tracks: Tracks::new(2), pis, ramps: vec![], built: true, off: false, kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     station(&mut w, a, 200);
     station(&mut w, c, 200);
     let l = line(&mut w, &[a, c], [4.0, 2.0, 1.0]);

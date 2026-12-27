@@ -9,9 +9,8 @@ use crate::track::geom::render_chainages;
 /// as the widest that fits (T-1895), as the fit draws it. Any other set radius is kept as it is: a
 /// most, narrowed by the fit while the legs are short and wide again once they have room (T-1898;
 /// going back to auto capped it at 160 km/h).
-pub(super) fn narrow_set_radii(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], set: &dyn Fn(usize, &Pi) -> bool) {
-    let verts = vertices_of(net, d, moved);
-    let f = net.fit(&verts);
+pub(super) fn narrow_set_radii(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], set: &dyn Fn(usize, &Corner) -> bool) {
+    let f = net.fit_shape(&vertices_of(net, d, moved));
     for &j in &f.clamped {
         let p = &mut d.pis[j - 1];
         if set(j - 1, p) {
@@ -55,11 +54,11 @@ pub(super) fn design_corners(net: &Network, d: &mut EdgeData, moved: &[(u32, f64
 
 /// Per vertex of a fitted alignment: x, y (the middle of its curve, or the vertex where it has
 /// none), radius used (0 = no curve), speed limit km/h (`vertex_kmh`; `old` as `geom::limits`).
-pub(super) fn vertex_rows(f: &geom::Fit, verts: &[Pi], out: &mut Vec<f64>, cap: f64, old: bool) {
+pub(super) fn vertex_rows<V: Vertex>(f: &geom::Fit, verts: &[V], out: &mut Vec<f64>, cap: f64, old: bool) {
     let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, old).collect();
     for (i, v) in verts.iter().enumerate() {
         let rad = f.radius.get(i).copied().unwrap_or(0.0);
-        let (x, y) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i]); (x, y) } else { (v.x, v.y) };
+        let (x, y) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i]); (x, y) } else { let c = v.corner(); (c.x, c.y) };
         out.extend([x, y, rad, vertex_kmh(f, i, cap, &ramps)]);
     }
 }

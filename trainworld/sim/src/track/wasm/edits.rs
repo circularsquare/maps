@@ -422,12 +422,6 @@ impl TrackApi {
     }
 
     // ---- low-level edits (tests and tools; the drawing tool uses `add_route`)
-    pub fn set_node(&mut self, id: u32, x: f64, y: f64, level: f64, flying: bool) -> u32 {
-        if self.w.net.node_ok(id) && self.w.net.built_ports(id) > 0 {
-            return self.refuse(Issue::NodeInUse { node: id });
-        }
-        self.run(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::of_levels(level), flying }) })
-    }
     /// Succeed with no edit when the requested geometry already matches the current state.
     pub(super) fn noop(&mut self) -> u32 {
         self.crossover_offer = None;
@@ -445,7 +439,8 @@ impl TrackApi {
     }
 
     /// Reshape a blueprint edge (T-064) or stage a built edge's reshape into `MovePlan` (T-4864):
-    /// new PIs (x, y, radius 0 = auto, level each), same ends and tracks. One undoable edit.
+    /// new PIs (x, y, radius 0 = auto, level each), same ends and tracks. The levels are not read: its ramps stay where
+    /// they are (`heights::keep_on_ground`). One undoable edit.
     pub fn set_edge_pis(&mut self, id: u32, pis: &[f64]) -> u32 {
         if self.edge_uses_move_plan(id) {
             return self.set_edge_pis_plan(id, pis);
@@ -510,11 +505,11 @@ impl TrackApi {
             }
         };
         let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
-        let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.verts));
+        let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.line));
         let (drawn, corners) = drawn.unzip();
         self.preview_corners = corners.unwrap_or_default();
-        let mut out = self.preview_out(t.map(|v| v.0), &r.verts, &[], r.tracks, r.kind);
-        self.put_drawn(&mut out, 5 + 4 * r.verts.len(), drawn);
+        let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), None, r.tracks, r.kind);
+        self.put_drawn(&mut out, 5 + 4 * r.line.v.len(), drawn);
         out
     }
 
@@ -536,13 +531,12 @@ impl TrackApi {
         if !built_ok && d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
-        let next_pis = pis_from(pis);
+        let next_pis = geom::corners(&pis_from(pis));
         let net = &self.w.net;
-        if d.pis.iter().copied().map(Pi::quantised).eq(next_pis.iter().copied()) {
-            let verts = vertices_of(net, &d, &[]);
-            return Ok(Reshape { op: Op::Batch(vec![]), verts, tracks: d.tracks.n(), kind: d.kind, before: None, after: None });
+        if d.pis.iter().map(|p| p.at(Lv::GROUND).quantised().corner()).eq(next_pis.iter().copied()) {
+            return Ok(Reshape { op: Op::Batch(vec![]), line: line_of(net, &d, &[]), tracks: d.tracks.n(), kind: d.kind, before: None, after: None });
         }
-        let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
+        let old_radii = net.fit_shape(&vertices_of(net, &d, &[])).radius;
         let old = std::mem::replace(&mut d.pis, next_pis);
         // T-2927: street tram track shaped by hand no longer follows the street
         if d.kind == TrackKind::StreetTram {
@@ -578,11 +572,10 @@ impl TrackApi {
             .collect();
         let cap = edit_cap(self.route_cap, self.route_hsr, d.kind);
         design_corners(net, &mut d, &moved, &made, cap);
-        let verts = vertices_of(net, &d, &moved);
-        d.tracks.rescale_eases(net.edge_len[id as usize], net.fit_edge(id, &verts).len);
+        let line = relaid(net, id, &mut d, &moved);
         let (tracks, kind) = (d.tracks.n(), d.kind);
         if moved.is_empty() {
-            return Ok(Reshape { op: Op::Batch(Op::lay(id, d).to_vec()), verts, tracks, kind, before: None, after: None });
+            return Ok(Reshape { op: Op::Batch(Op::lay(id, d).to_vec()), line, tracks, kind, before: None, after: None });
         }
         let mut ops = vec![Op::Laid(LaidEnds::of(&[id]))];
         for &(n, x, y) in &moved {
@@ -601,11 +594,10 @@ impl TrackApi {
             } else if joint == b {
                 after = Some(o);
             }
-            let ov = vertices_of(net, &od, &moved);
-            od.tracks.rescale_eases(net.edge_len[o as usize], net.fit_edge(o, &ov).len);
+            relaid(net, o, &mut od, &moved);
             ops.push(Op::Edge { id: o, data: Some(od) });
         }
-        Ok(Reshape { op: Op::Batch(ops), verts, tracks, kind, before, after })
+        Ok(Reshape { op: Op::Batch(ops), line, tracks, kind, before, after })
     }
 
     /// The other piece at a joint of a stroke (T-244) that may follow a corner of `e` next to it
@@ -614,7 +606,7 @@ impl TrackApi {
     /// piece's corner next to it. Returns
     /// that edge, which of its ends is at the joint, its data, that corner (or its far node, if it
     /// has none) and how the joint lies on the straight from `near` to it.
-    pub(super) fn free_joint(&self, node: u32, e: u32, near: Pi, built_ok: bool) -> Option<(u32, u32, EdgeData, Pi, StraightJoint)> {
+    pub(super) fn free_joint(&self, node: u32, e: u32, near: Corner, built_ok: bool) -> Option<(u32, u32, EdgeData, Corner, StraightJoint)> {
         let net = &self.w.net;
         let i = node as usize;
         let p = &net.node_ports[i];
@@ -629,7 +621,7 @@ impl TrackApi {
         let far = match od.pis.len() {
             0 => {
                 let (x, y) = net.line_end(o, 1 - which as usize);
-                Pi::new(x, y, 0.0, net.node_level[net.end_node(o, 1 - which) as usize])
+                Corner::new(x, y, 0.0)
             }
             n => od.pis[if which == 0 { 0 } else { n - 1 }],
         };
@@ -642,23 +634,23 @@ impl TrackApi {
     /// level, the radius the fit uses (0 = no curve), the curve's speed limit km/h (`vertex_kmh`),
     /// x, y of the middle of its curve, x, y of its reshape square (`corner_spots`).
     pub fn edge_pis(&self, id: u32) -> Vec<f64> {
-        let Some(mut d) = self.w.net.edge_data(id) else { return vec![] };
         let net = &self.w.net;
-        if let Some((pis, kind)) = net.move_plan.edges.get(&id) {
-            d.pis = pis.clone();
-            d.kind = *kind;
+        if !net.edge_ok(id) {
+            return vec![];
         }
-        let verts = net.line_points([d.a, d.b], d.shift, &d.pis, |n| net.planned_at(&net.move_plan, n));
-        let f = net.fit_edge(id, &verts);
+        let line = net.planned_line(&net.move_plan, id);
+        let kind = net.move_plan.edges.get(&id).map_or(net.edge_kind[id as usize], |p| p.kind);
+        let f = net.fit_line(&line);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
-        let mut out = Vec::with_capacity(d.pis.len() * EDGE_PI_N);
+        let pis = line.corners();
+        let mut out = Vec::with_capacity(pis.len() * EDGE_PI_N);
         // T-1898: high-speed track's curves are labelled up to its own cap, not 160
-        let top = d.kind.v_cap_on(&f.vert);
-        let spots = net.corner_spots(id, &verts, &f);
-        for (i, p) in d.pis.iter().enumerate() {
+        let top = kind.v_cap_on(&f.vert);
+        let spots = net.corner_spots(id, &line.v, &f);
+        for (i, p) in pis.iter().enumerate() {
             let rad = f.radius.get(i + 1).copied().unwrap_or(0.0);
             let (mx, my) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i + 1]); (x, y) } else { (p.x, p.y) };
-            out.extend([p.x, p.y, p.radius, p.level.levels(), rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my, spots[2 * i], spots[2 * i + 1]]);
+            out.extend([p.x, p.y, p.radius, heights::level_at(line.from, &line.ramps, f.vert_s[i + 1]).levels(), rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my, spots[2 * i], spots[2 * i + 1]]);
         }
         out
     }
@@ -671,9 +663,14 @@ impl TrackApi {
         if d.built {
             return self.refuse(Issue::NodeInUse { node: d.a });
         }
-        for p in &mut d.pis {
+        let net = &self.w.net;
+        let line = net.edge_line(id);
+        let mut v = line.drawn(&net.fit_shape(&line.v));
+        let last = v.len() - 1;
+        for p in &mut v[1..last] {
             p.level = Lv::of_levels(level);
         }
+        d.ramps = net.decide(&v, net.edge_ramps(id));
         self.run(Op::Batch(Op::lay(id, d).to_vec()))
     }
 
@@ -776,9 +773,9 @@ impl TrackApi {
         self.preview_moved(op, shapes)
     }
 
-    /// `shapes`: each changed edge's id, vertices and its kind of track (T-1898: its
+    /// `shapes`: each changed edge's id, line and its kind of track (T-1898: its
     /// curves' speeds go up to 320, not 160).
-    pub(super) fn preview_moved(&mut self, op: Op, shapes: Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>) -> Vec<f64> {
+    pub(super) fn preview_moved(&mut self, op: Op, shapes: Vec<Moved>) -> Vec<f64> {
         let ids: Vec<u32> = shapes.iter().map(|s| s.0).collect();
         let (r, drawn) = self.trial_drawn(op, |_| (), |net| ids.iter().map(|&e| draw::preview_route_pieces(net, &[e])).collect::<Vec<_>>());
         let r = r.map(|v| v.0);
@@ -798,10 +795,10 @@ impl TrackApi {
         let mut member = false;
         let mut had_pts = false;
         let mut drawn = drawn.unwrap_or_default().into_iter();
-        for (_, verts, kind, tracks, rs) in &shapes {
-            let f = geom::with_ramps(*rs, || self.w.net.fit(verts));
-            out.push(verts.len() as f64);
-            vertex_rows(&f, verts, &mut out, kind.v_cap_on(&f.vert), rs.old);
+        for (_, line, kind, tracks, rs) in &shapes {
+            let f = self.w.net.fit_line(line);
+            out.push(line.v.len() as f64);
+            vertex_rows(&f, &line.v, &mut out, kind.v_cap_on(&f.vert), rs.old);
             let d = drawn.next().filter(|d| !d.0.is_empty());
             let (pts, sp, ln, mem) = match d {
                 Some(d) => d,
@@ -832,8 +829,8 @@ impl TrackApi {
         out
     }
 
-    /// The edit moving `node` to (x, y) (`move_node`), and each changed edge's vertices.
-    pub(super) fn moved(&self, node: u32, x: f64, y: f64) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
+    /// The edit moving `node` to (x, y) (`move_node`), and each changed edge's line.
+    pub(super) fn moved(&self, node: u32, x: f64, y: f64) -> Result<(Op, Vec<Moved>), Issue> {
         let Some(nd) = self.w.net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
         self.moved_by(&[node], quant(x) - nd.x, quant(y) - nd.y)
     }
@@ -925,8 +922,8 @@ impl TrackApi {
     /// that move freely), which rides with it (`TrackWorld::anchor_follow_ops`). As for a station at a node, a built one
     /// moves only into the move plan (`built_ok`). On one piece the one in front slides first, so the one behind
     /// keeps clear of where it goes, not where it was. `reshaped`: the pieces this edit lays again and their new
-    /// vertices; an anchor on one slides on its new way, its middle kept from the piece's a end as on any piece.
-    fn anchors_slid(&self, nodes: &[u32], kept: &[u32], dx: f64, dy: f64, built_ok: bool, reshaped: &[(u32, &[Pi])]) -> Result<Vec<Op>, Issue> {
+    /// lines; an anchor on one slides on its new way, its middle kept from the piece's a end as on any piece.
+    fn anchors_slid(&self, nodes: &[u32], kept: &[u32], dx: f64, dy: f64, built_ok: bool, reshaped: &[(u32, &Line)]) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
         // (piece, how far along it the anchor heads, its middle, node)
         let mut todo: Vec<(u32, f64, f64, u32)> = vec![];
@@ -940,8 +937,8 @@ impl TrackApi {
                 continue;
             }
             if !fits.iter().any(|f| f.0 == e) {
-                if let Some(&(_, v)) = reshaped.iter().find(|r| r.0 == e) {
-                    fits.push((e, net.fit_edge(e, v)));
+                if let Some(&(_, line)) = reshaped.iter().find(|r| r.0 == e) {
+                    fits.push((e, net.fit_line(line)));
                 }
             }
             let Some(nd) = net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
@@ -959,15 +956,15 @@ impl TrackApi {
         Ok(ops)
     }
 
-    /// The edit moving `nodes` by (dx, dy), and each changed edge's vertices.
-    pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
+    /// The edit moving `nodes` by (dx, dy), and each changed edge's line.
+    pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<Moved>), Issue> {
         self.moved_by_inner(nodes, dx, dy, None, false).map(|(op, shapes, _)| (op, shapes))
     }
 
     /// `moved_by` parameterized by `built_ok`, also returning the edges shifted rigidly (both ends moved). `ways`: the way,
     /// rad, of the track the nodes stand on before the move and after it, where it turns: the corners holding their
     /// heading turn with it. A planned branch's joint moves with its piece where both the piece's ends do.
-    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, ways: Option<(f64, f64)>, built_ok: bool) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
+    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, ways: Option<(f64, f64)>, built_ok: bool) -> Result<(Op, Vec<Moved>, Vec<u32>), Issue> {
         let net = &self.w.net;
         let turn = ways.map_or(0.0, |(was, now)| geom::wrap(now - was));
         let all = nodes;
@@ -1021,7 +1018,7 @@ impl TrackApi {
                     }
                     done.push(e);
                     let Some(d) = net.edge_data(e) else { continue };
-                    shapes.push((e, vertices_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                    shapes.push((e, line_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 }
             }
             return Ok((Op::Batch(vec![]), shapes, vec![]));
@@ -1057,7 +1054,11 @@ impl TrackApi {
                         p.y = quant(p.y + dy);
                     }
                     rigid.push(e);
-                    shapes.push((e, vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                    if !d.ramps.is_empty() {
+                        let now = net.fit_shape(&vertices_of(net, &d, &moves)).len;
+                        heights::rescale(&mut d.ramps, net.edge_len[e as usize], now);
+                    }
+                    shapes.push((e, line_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                     ops.push(Op::Edge { id: e, data: Some(d) });
                     continue;
                 }
@@ -1065,7 +1066,7 @@ impl TrackApi {
                 let fi = far as usize;
                 let (fx, fy) = (net.node_x[fi], net.node_y[fi]);
                 let far_keep = net.port_count(far) >= 2;
-                let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
+                let old_radii = net.fit_shape(&vertices_of(net, &d, &[])).radius;
                 // PIs from the moved node outwards
                 let mut v = std::mem::take(&mut d.pis);
                 let mut old_r: Vec<f64> = (0..v.len())
@@ -1096,15 +1097,16 @@ impl TrackApi {
                     let ends = [((x, y), net.node_level[i], leave, which), ((fx, fy), net.node_level[fi], fdir, 1 - which)]
                         .map(|(at, level, dir, w)| RailEnd::of_end(at, level, dir, d.shift[w as usize], w, scaled));
                     let lead = |r: &RailEnd, t| lead_in_capped(r.x, r.y, r.level, r.dirs[0], t, scaled, cap);
+                    let between: Vec<Pi> = v.iter().map(|p| p.at(Lv::GROUND)).collect();
                     let far_lead = |t| lead(&ends[1], t).filter(|_| v.is_empty() && far_keep);
                     let near_lead = |t| lead(&ends[0], t).filter(|_| keep);
-                    let (near, far) = end_leads(near_lead, far_lead, (ends[0].x, ends[0].y), (ends[1].x, ends[1].y), &v);
+                    let (near, far) = end_leads(near_lead, far_lead, (ends[0].x, ends[0].y), (ends[1].x, ends[1].y), &between);
                     if let Some(p) = far {
-                        v.push(p);
+                        v.push(p.corner());
                         made.push(Some(0.0));
                     }
                     if let Some(p) = near {
-                        v.insert(0, p);
+                        v.insert(0, p.corner());
                         made.insert(0, Some(0.0));
                     }
                 }
@@ -1115,16 +1117,15 @@ impl TrackApi {
                 d.pis = v;
                 let made: Vec<(usize, f64)> = made.into_iter().enumerate().filter_map(|(k, r)| r.map(|r| (k, r))).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
-                let v_new = vertices_of(net, &d, &moves);
-                d.tracks.rescale_eases(net.edge_len[e as usize], net.fit_edge(e, &v_new).len);
+                let line = relaid(net, e, &mut d, &moves);
                 reshaped.push((e, shapes.len()));
-                shapes.push((e, v_new, d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                shapes.push((e, line, d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }
         let laid: Vec<u32> = rigid.iter().copied().chain(reshaped.iter().map(|r| r.0)).collect();
         ops.push(Op::Laid(LaidEnds::of(&laid)));
-        let ways: Vec<(u32, &[Pi])> = reshaped.iter().map(|&(e, k)| (e, &shapes[k].1[..])).collect();
+        let ways: Vec<(u32, &Line)> = reshaped.iter().map(|&(e, k)| (e, &shapes[k].1)).collect();
         ops.extend(self.anchors_slid(all, &kept, dx, dy, built_ok, &ways)?);
         Ok((Op::Batch(ops), shapes, rigid))
     }
@@ -1145,11 +1146,10 @@ impl TrackApi {
     /// the base price: level and water averaged, T-085), per vertex x, y (the middle of its
     /// curve, or the vertex where it has none), radius used, km/h, then the polyline].
     ///
-    /// `shape` (T-656) is the alignment actually built where it differs from `verts`, the one the
-    /// player drew (a bridge over water): it gives the polyline, length and price; `verts` gives
-    /// the rows.
-    pub(super) fn preview_out(&mut self, r: Result<EditResult, Vec<Issue>>, verts: &[Pi], shape: &[Pi], tracks: u8, kind: TrackKind) -> Vec<f64> {
-        let (f, track, _) = self.w.preview(if shape.is_empty() { verts } else { shape }, tracks, kind);
+    /// `fit` is the alignment built: it gives the polyline, length and price. `drawn` (T-656) is the one the player drew
+    /// where that is another (a bridge over water): it gives the rows of `verts`.
+    pub(super) fn preview_out<V: Vertex>(&mut self, r: Result<EditResult, Vec<Issue>>, verts: &[V], fit: geom::Fit, drawn: Option<geom::Fit>, tracks: u8, kind: TrackKind) -> Vec<f64> {
+        let (f, track, _) = self.w.preview_fit(fit, tracks, kind);
         self.preview_marks = trial_crossings(&r);
         let (roads, road_cost) = self.w.road_charge_of(&f, kind);
         let (ok, cost) = match &r {
@@ -1167,12 +1167,8 @@ impl TrackApi {
         self.last = None;
         let mut out = vec![ok, cost, f.len, verts.len() as f64, mult];
         let old = geom::ramps().old;
-        if shape.is_empty() {
-            vertex_rows(&f, verts, &mut out, kind.v_cap_on(&f.vert), old);
-        } else {
-            let g = self.w.net.fit(verts);
-            vertex_rows(&g, verts, &mut out, kind.v_cap_on(&g.vert), old);
-        }
+        let g = drawn.as_ref().unwrap_or(&f);
+        vertex_rows(g, verts, &mut out, kind.v_cap_on(&g.vert), old);
         render_samples(&f.pieces, &f.vert, &mut out);
         let cap = kind.v_cap_on(&f.vert);
         self.preview_speeds = render_speeds(&f.pieces, &f.vert, cap, old);
@@ -1452,4 +1448,17 @@ impl<'a> Way<'a> {
     fn project(&self, x: f64, y: f64) -> f64 {
         geom::project(self.pieces, crate::track::frame::near_x(x, self.ax), y).0
     }
+}
+
+/// An edge a move changes: its id, line, kind, track count and ramps.
+pub(super) type Moved = (u32, Line, TrackKind, u8, Ramps);
+
+/// `d`, piece `e` with new corners or its nodes `moved`: its ramps kept over the same ground and its track eases in
+/// proportion. Returns its line.
+fn relaid(net: &Network, e: u32, d: &mut EdgeData, moved: &[(u32, f64, f64)]) -> Line {
+    let v = vertices_of(net, d, moved);
+    let now = net.fit_shape(&v);
+    d.tracks.rescale_eases(net.edge_len[e as usize], now.len);
+    d.ramps = heights::keep_on_ground(&d.ramps, net.edge_pieces(e), &now);
+    Line { v, from: net.node_level[d.a as usize], ramps: d.ramps.clone() }
 }

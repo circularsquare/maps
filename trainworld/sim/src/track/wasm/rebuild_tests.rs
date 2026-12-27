@@ -51,9 +51,19 @@ fn stations_at(a: &mut TrackApi, xs: &[f64]) -> Vec<u32> {
     st
 }
 
+/// The level piece `e` starts at and those its ramps reach.
 fn levels(a: &TrackApi, e: u32) -> Vec<i8> {
-    let d = a.w.net.edge_data(e).unwrap();
-    d.pis.iter().map(|p| p.level.whole()).collect()
+    let l = a.w.net.edge_line(e);
+    std::iter::once(l.from).chain(l.ramps.iter().map(|r| r.to)).map(|l| l.whole()).collect()
+}
+
+/// Lay piece `e` again with the corners `pis` of a drawing.
+fn lay_drawn(a: &mut TrackApi, e: u32, pis: &[Pi]) {
+    let mut d = a.w.net.edge_data(e).unwrap();
+    d.ramps = a.w.net.drawn_ramps([d.a, d.b], pis, crate::track::geom::Ramps::of(d.ramp, d.kind));
+    d.pis = crate::track::geom::corners(pis);
+    let op = crate::track::wasm::test_util::lay_piece(&a.w.net, e, d);
+    a.w.apply_and_derive(op).unwrap_or_else(|i| panic!("{i:?}"));
 }
 
 /// The whole run and both stations as a viaduct: the same ids and names, the line still running, the
@@ -290,25 +300,23 @@ fn ramps_beyond_a_rebuilt_piece() {
         drawn(&mut a, &[0.0, 2000.0, 2000.0 + length]);
         let other = piece_at(&a, 2200.0, 0.0);
         if length == 2000.0 {
-            let mut d = a.w.net.edge_data(other).unwrap();
-            d.pis = vec![
+            lay_drawn(&mut a, other, &[
                 Pi::new(3000.0, 0.0, 0.0, Lv::of(0)),
                 Pi::new(3200.01, 0.0, 0.0, Lv::of(1)),
                 Pi::new(3400.0, 0.0, 0.0, Lv::of(1)),
                 Pi::new(3600.01, 0.0, 0.0, Lv::of(0)),
-            ];
-            let op = crate::track::wasm::test_util::lay_piece(&a.w.net, other, d);
-            a.w.apply_and_derive(op).unwrap();
+            ]);
         }
         stations_at(&mut a, &[1950.0]);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let home = piece_at(&a, 1000.0, 0.0);
-        let original = a.w.net.edge_data(other).unwrap().pis;
+        let original = a.w.net.edge_data(other).unwrap();
         let profile = a.w.net.edge_vert(other).to_vec();
         for &l in steps {
             assert_eq!(a.rebuild_pieces(&[home], &[], l, 0), 0, "{}", a.issues());
             if l == 0.0 {
-                assert_eq!(a.w.net.edge_data(other).unwrap().pis, original);
+                let d = a.w.net.edge_data(other).unwrap();
+                assert_eq!((d.pis, d.ramps), (original.pis.clone(), original.ramps.clone()));
                 assert_eq!(a.w.net.edge_vert(other), profile);
             }
         }
@@ -318,9 +326,9 @@ fn ramps_beyond_a_rebuilt_piece() {
         assert_eq!(a.rebuild_pieces(&[home], &[], 2.0, 0), 0, "{}", a.issues());
         assert!((cash - a.cash() - q[0]).abs() < 1e-9);
         all_valid(&a);
-        let pis = a.w.net.edge_data(other).unwrap().pis;
-        assert_eq!(&pis[2..], original);
-        (q, pis, a.w.net.edge_vert(other).to_vec())
+        let d = a.w.net.edge_data(other).unwrap();
+        assert_eq!((&d.pis, &d.ramps[1..]), (&original.pis, &original.ramps[..]));
+        (q, d.ramps, a.w.net.edge_vert(other).to_vec())
     };
     for length in [2000.0, 550.0] {
         let direct = rebuilt(length, &[]);
@@ -484,7 +492,7 @@ fn ramps_beyond_a_rebuilt_piece() {
     assert_eq!(a.undo(), 0);
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 0));
     assert_eq!(live(&a), pieces, "one undo");
-    assert!(live(&a).iter().all(|&e| a.w.net.edge_data(e).unwrap().pis.is_empty()), "the ramps' corners gone with the undo");
+    assert!(live(&a).iter().all(|&e| a.w.net.laid_ramps(e).is_empty()), "the ramps gone with the undo");
 
     // no room beyond a station before a junction: S1 stays, and `mid` ramps inside itself past S1's platform
     let mut a = api();
@@ -694,8 +702,7 @@ fn ramps_beyond_a_rebuilt_piece() {
         joint_station(&mut a, s1, "S1");
         let unpicked = piece_at(&a, (1000.0 + junc_x) / 2.0, 0.0);
         assert_eq!(ends_of(&a, unpicked), [s1, junc], "{with_station}: one unpicked piece to the junction");
-        let mut d = a.w.net.edge_data(unpicked).unwrap();
-        d.pis = if with_station {
+        let drawing = if with_station {
             vec![
                 Pi::new(2000.0, 0.0, 0.0, Lv::of(0)),
                 Pi::new(2200.01, 0.0, 0.0, Lv::of(1)),
@@ -705,8 +712,7 @@ fn ramps_beyond_a_rebuilt_piece() {
         } else {
             vec![Pi::new(1248.0, 0.0, 0.0, Lv::of(0)), Pi::new(1448.01, 0.0, 0.0, Lv::of(1))]
         };
-        let op = crate::track::wasm::test_util::lay_piece(&a.w.net, unpicked, d);
-        a.w.apply_and_derive(op).unwrap_or_else(|i| panic!("{i:?}"));
+        lay_drawn(&mut a, unpicked, &drawing);
         if with_station {
             assert_eq!(a.add_station(3, unpicked, 1500.0, 0.0, 200, "S2".into()), 0, "{}", a.issues());
         }

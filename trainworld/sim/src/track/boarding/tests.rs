@@ -730,7 +730,7 @@ fn t7595_a_tram_section_boards_180() {
         let a = node(&mut w, 0.0, 0.0, 0);
         let b = node(&mut w, 3000.0, 0.0, 0);
         let e = w.net.alloc_edge();
-        let mut piece = piece_data(a, b, &[], 0, Tracks::new(2), true);
+        let mut piece = piece_data(a, b, &[], Tracks::new(2), true);
         piece.kind = kind;
         w.apply(lay_piece(&w.net, e, piece)).unwrap();
         station(&mut w, a, 80);

@@ -261,7 +261,10 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// promotes to the track's player-set way.
 /// Level 16 (T-6611): bit 10 of a piece's flags records that it was laid as a crossover.
 /// Level 17 (T-7128): single-track ends laid as a branch set bits `BRANCH_BIT` and `BRANCH_BIT + 1` of their track's joins.
-pub const BODY_LEVEL: u32 = BRANCH_BODY_LEVEL as u32;
+/// Level 18 (T-7959): a piece's corners have no levels, and after them come its ramps (`EdgeData::ramps`): a count, then per
+/// ramp where it starts and its length in 0.1 mm and the level it reaches; the planned pieces of `LMP1` the same. Below it a
+/// load places the ramps from the corners' levels, once (`decide_ramps`).
+pub const BODY_LEVEL: u32 = RAMPS_BODY_LEVEL;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -301,6 +304,9 @@ const _: () = assert!(BODY_LEVEL as u64 >= XO_BODY_LEVEL);
 const BRANCH_BODY_LEVEL: u64 = 17;
 const BRANCH_BIT: u32 = OPEN_BIT + 2;
 const _: () = assert!(BODY_LEVEL as u64 >= BRANCH_BODY_LEVEL);
+/// The body level from which a piece's ramps are stored where they lie (T-7959).
+const RAMPS_BODY_LEVEL: u32 = 18;
+const _: () = assert!(BODY_LEVEL >= RAMPS_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {

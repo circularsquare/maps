@@ -3,6 +3,7 @@
 //! `realsave`, which lays its bundles by the same run rule (`lay_bundles`).
 
 use super::geom;
+use super::heights;
 use super::net::{Bundle, EdgeData, Network, Tracks};
 use super::world::Op;
 use std::collections::{HashMap, HashSet};
@@ -337,7 +338,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     let Some(eases) = net.join_across(keep, end as usize, gone, which as usize).filter(|_| od.sep == d.sep && net.line_step(n, keep << 1 | end, gone << 1 | which) == 0.0) else { return Err(Unmerged::Unlike) };
     let oriented = |e: u32, rev: bool| {
         let mut v = net.edge_vertices(e);
-        let mut r = net.fit(&v).radius;
+        let mut r = net.fit_shape(&v).radius;
         if rev {
             v.reverse();
             r.reverse();
@@ -350,13 +351,13 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     let parts = if before { [theirs, mine] } else { [mine, theirs] };
     let (v0, v1) = (&parts[0].0, &parts[1].0);
     let (prev, joint, next) = (v0[v0.len() - 2], v1[0], v1[1]);
-    if !(prev.level == joint.level && joint.level == next.level) || !geom::near_straight(prev, joint, next) {
+    if !geom::near_straight(prev, joint, next) {
         return Err(Unmerged::Kink);
     }
-    let mut verts: Vec<(geom::Pi, f64)> = parts[0].0.iter().copied().zip(parts[0].1.iter().copied()).take(v0.len() - 1).collect();
+    let mut verts: Vec<(geom::Corner, f64)> = parts[0].0.iter().copied().zip(parts[0].1.iter().copied()).take(v0.len() - 1).collect();
     verts.extend(parts[1].0.iter().copied().zip(parts[1].1.iter().copied()).skip(1));
-    let mut pis: Vec<geom::Pi> = verts.iter().map(|v| v.0).collect();
-    let f = net.fit(&pis);
+    let mut pis: Vec<geom::Corner> = verts.iter().map(|v| v.0).collect();
+    let f = net.fit_shape(&pis);
     for j in 1..pis.len() - 1 {
         let want = verts[j].1;
         if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
@@ -364,7 +365,12 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
         }
     }
     let (lk, lg) = (net.edge_len[keep as usize], net.edge_len[gone as usize]);
-    let fit = net.fit_edge(keep, &pis);
+    let gone_ramps = if flip { heights::flip(net.node_level[od.a as usize], &od.ramps, lg) } else { od.ramps.clone() };
+    let own = (lk, &d.ramps[..]);
+    let ramps = heights::concat(if before { [(lg, &gone_ramps[..]), own] } else { [own, (lg, &gone_ramps[..])] });
+    let from = net.node_level[if before { net.end_node(gone, 1 - which) } else { d.a } as usize];
+    let line = heights::Line { v: pis, from, ramps };
+    let fit = net.fit_line(&line);
     if (fit.len - (lk + lg)).abs() > tol {
         return Err(Unmerged::Length);
     }
@@ -416,7 +422,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     } else {
         joined.b = net.end_node(gone, 1 - which);
     }
-    joined.pis = pis[1..pis.len() - 1].to_vec();
+    (joined.pis, joined.ramps) = (line.corners(), line.ramps);
     joined.day = super::net::earliest_day(d.day, od.day);
     let th = geom::pos_at(&fit.pieces, mid).2;
     Ok(Merge { node: n, keep, gone, flip, before, joined, mid, th })

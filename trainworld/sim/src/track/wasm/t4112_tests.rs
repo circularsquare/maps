@@ -72,7 +72,7 @@ fn t6145_a_point_on_a_ramped_curve_moves_no_rail() {
         let pieces = a.w.net.edge_pieces(p).to_vec();
         let vert = a.w.net.edge_vert(p).to_vec();
         let len = a.w.net.edge_len[p as usize];
-        assert_eq!(crate::track::geom::profile_ramps(&vert).len(), 1);
+        assert_eq!(a.w.net.laid_ramps(p).len(), 1);
         for at in cuts {
             for &s in &at {
                 let (x, y, _) = crate::track::geom::pos_at(&pieces, s);
@@ -88,4 +88,30 @@ fn t6145_a_point_on_a_ramped_curve_moves_no_rail() {
             }
         }
     }
+}
+
+/// R114: dragging a piece's end leaves its ramp over the same ground at its length, moves it over where the piece now
+/// ends too near, shortens it where the whole piece is shorter, and is refused under the shortest ramp.
+#[test]
+fn t7959_a_reshape_leaves_a_ramp_on_the_ground() {
+    let mut a = api(NYC);
+    let (bx, by) = base(&a, NYC);
+    let k = a.w.net.k_at(by);
+    assert_eq!(a.add_route(&[0.0, 0.0, bx, by, 0.0, 0.0, 0.0, bx + 2000.0 * k, by, 1.0], &[], 2, false), 0, "{}", a.issues());
+    let p = alive(&a)[0];
+    let end = a.w.net.edge_b[p as usize];
+    // its middle, m from the west end, and its length
+    let ramp = |a: &TrackApi| {
+        let r = a.w.net.laid_ramps(p)[0];
+        let (x, _, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(p), r.mid());
+        [(x - bx) / k, r.span().1 - r.span().0]
+    };
+    for (to, want) in [(2600.0, [1000.0, 200.0]), (1050.0, [950.0, 200.0]), (150.0, [75.0, 150.0])] {
+        assert_eq!(a.move_node(end, bx + to * k, by), 0, "to {to}: {}", a.issues());
+        let got = ramp(&a);
+        assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.05), "to {to}: middle and length {got:?}, wanted {want:?}");
+        assert_eq!(a.undo(), 0);
+    }
+    assert_eq!(a.move_node(end, bx + 100.0 * k, by), 1);
+    assert_eq!(a.issue_kinds(), "Geom:RampTooShort:120");
 }

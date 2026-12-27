@@ -705,7 +705,8 @@ impl TrackApi {
         }
         ops.push(Op::Laid(laid));
 
-        let mut verts = vertices_of(&self.w.net, &d, &[]);
+        let line = line_of(&self.w.net, &d, &[]);
+        let mut verts = line.drawn(&self.w.net.fit_shape(&line.v));
         if cand.rev {
             verts.reverse();
         }

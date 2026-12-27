@@ -5,11 +5,11 @@ use super::super::super::bus::{self, HandAt, HandStop};
 use super::super::super::daily::DailySchedule;
 use super::super::super::ferry::Boat;
 use super::super::super::moves::{self, Move, MoveKind};
-use super::super::super::net::{pack_only, Bundle, OuterGroup, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
+use super::super::super::net::{pack_only, Bundle, OuterGroup, PlannedShape, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::super::super::params::*;
 use super::super::super::vias::{listed_stops, Via};
-use super::super::decode::{lv_in, pis_from};
-use super::super::encode::put_pis;
+use super::super::decode::{lv_in, pis_from, ramps_in};
+use super::super::encode::{put_pis, put_ramps};
 use super::super::{face_saveable, keyed_piece, live_rail, put_place, put_slot, resolve_place, OutPlace, R, W};
 use super::{picked, DecodeCtx, EncodeCtx};
 
@@ -695,7 +695,7 @@ pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 // --- LMP1 ---
 
 /// T-4864: pending geometry moves (`MovePlan`), written when non-empty:
-/// nodes `(id, dx_mm, dy_mm, lv_fifths)`, edges `(id, kind, pi_count, [dx_mm, dy_mm, r_mm, lv_fifths])`,
+/// nodes `(id, dx_mm, dy_mm, lv_fifths)`, edges `(id, kind)` then corners and ramps as the body holds them (`put_pis`, `put_ramps`),
 /// anchors `(id, mid_mm)`, and off-roots `(id << 1 | is_edge)`. Checked by `late::prune_moves`.
 pub(crate) fn write_lmp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     let plan = &c.net.move_plan;
@@ -712,9 +712,10 @@ pub(crate) fn write_lmp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         w.mm(y - c.net.node_y[n]);
         w.i(lv.fifths() as i64);
     });
-    w.count(edges, |w, (id, e, (pis, kind))| {
-        w.all([id, *kind as u64]);
-        put_pis(w, c.net, c.net.edge_a[e], pis, true);
+    w.count(edges, |w, (id, e, to)| {
+        w.all([id, to.kind as u64]);
+        put_pis(w, c.net, c.net.edge_a[e], &to.pis, None);
+        put_ramps(w, &to.ramps);
     });
     w.count(anchors, |w, (id, mid)| w.all([id, (mid.max(0.0) / QUANT).round() as u64]));
     let off = plan.off.iter().filter_map(|&root| {
@@ -743,9 +744,13 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             let a = c.net.edge_a[e as usize] as usize;
             [c.net.node_x[a], c.net.node_y[a]]
         });
-        let pis = pis_from(r, at, 256, true)?;
+        let (pis, levels) = pis_from(r, at, 256, c.corner_levels.is_some().then_some(true))?;
+        let ramps = if c.corner_levels.is_some() { vec![] } else { ramps_in(r)? };
         if let Some(e) = id {
-            c.net.move_plan.edges.insert(e, (pis, kind));
+            if let Some(old) = &mut c.corner_levels {
+                old.planned.insert(e, levels);
+            }
+            c.net.move_plan.edges.insert(e, PlannedShape { pis, ramps, kind });
         } else {
             c.unknown += 1;
         }

@@ -1181,15 +1181,16 @@ mod kind_tests {
             Issue::Geom { edge, issue: GeomIssue::LevelRange(v) } => Some((edge, v)),
             _ => None,
         }).collect::<Vec<_>>();
-        assert_eq!(vertices(check(Monorail, -1)), [(0, 0), (0, 1), (1, 0), (1, 1)]);
+        assert_eq!(vertices(check(Monorail, -1)), [(0, 0), (1, 0)]);
         // set_node rejects heights outside the global range before edge validation.
         let mut net = line_net([Monorail; 2], Lv::MIN);
         let mut d = net.edge_data(0).unwrap();
-        d.pis.push(super::super::geom::Pi::new(250.0, 0.0, 0.0, Lv::of(-31)));
+        d.pis.push(super::super::geom::Corner::new(250.0, 0.0, 0.0));
+        d.ramps.push(super::super::heights::LaidRamp::new(50.0, 250.0, Lv::of(-31)));
         net.set_edge(0, Some(d)).unwrap();
         let mut bad = vertices(net.validate(&[0], &[], &[]));
         bad.sort_unstable();
-        assert_eq!(bad, [(0, 0), (0, 1), (0, 2)]);
+        assert_eq!(bad, [(0, 0), (0, 1)]);
         assert!(check(Monorail, 0).is_empty());
         assert!(check(Monorail, 1).is_empty());
         assert!(check(Regular, -1).is_empty());
@@ -1204,7 +1205,7 @@ mod kind_tests {
         }
         for (k, kind) in kinds.into_iter().enumerate() {
             let e = net.alloc_edge();
-            net.set_edge(e, Some(EdgeData { a: k as u32, b: k as u32 + 1, tracks: crate::track::tracks::Tracks::new(2), pis: vec![], built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+            net.set_edge(e, Some(EdgeData { a: k as u32, b: k as u32 + 1, tracks: crate::track::tracks::Tracks::new(2), pis: vec![], ramps: vec![], built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
         }
         net
     }

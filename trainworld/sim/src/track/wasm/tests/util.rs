@@ -589,8 +589,8 @@ fn copy_width(net: &Network) -> f64 {
 fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
     use crate::track::building::Building;
     use crate::track::bus::keep::KeepLink;
-    use crate::track::geom::Pi;
-    use crate::track::net::{path_edge, with_piece, PlatformAt, Push, StationId};
+    use crate::track::geom::Corner;
+    use crate::track::net::{path_edge, with_piece, PlannedShape, PlatformAt, Push, StationId};
     use crate::track::tracks::BlueprintNode;
 
     let ku = k as u32;
@@ -751,8 +751,9 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
     for (&n, &(x, y, lv)) in &base.move_plan.nodes {
         net.move_plan.nodes.insert(n + n_off, (x + dx, y, lv));
     }
-    for (&e, (ep, kind)) in &base.move_plan.edges {
-        net.move_plan.edges.insert(e + e_off, (ep.iter().map(|&p| Pi { x: p.x + dx, ..p }).collect(), *kind));
+    for (&e, shape) in &base.move_plan.edges {
+        let pis = shape.pis.iter().map(|&p| Corner { x: p.x + dx, ..p }).collect();
+        net.move_plan.edges.insert(e + e_off, PlannedShape { pis, ..shape.clone() });
     }
     for (&n, &mid) in &base.move_plan.anchors {
         net.move_plan.anchors.insert(n + n_off, mid);

@@ -16,7 +16,8 @@ use super::bridge;
 use super::ends::LaidEnds;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
-use super::geom::{self, design_radii, GeomIssue, Lv, Pi, Ramps};
+use super::geom::{self, design_radii, Corner, GeomIssue, Lv, Pi, Ramps, Vertex};
+use super::heights::{self, LaidRamp, Line};
 use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
@@ -24,7 +25,7 @@ use super::roads::{self, RoadTile, Roads};
 use super::save;
 use super::streets::StreetGrid;
 use super::throat::Fit;
-use super::world::join::{concat_part_pis, line_beside, vertices_of};
+use super::world::join::{line_beside, line_of, vertices_of, Beside};
 use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, TrackWorld};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
@@ -348,12 +349,12 @@ struct Resolved {
     ops: Vec<Op>,
 }
 
-/// A reshape of a blueprint edge (`TrackApi::reshaped`): the edit, the edge's vertices after it,
+/// A reshape of a blueprint edge (`TrackApi::reshaped`): the edit, the edge's line after it,
 /// and the neighbouring pieces whose joint moves with it (T-244), in the stroke's order: `before`
 /// ends at the edge's a node, `after` starts at its b node (`None` where none moves).
 struct Reshape {
     op: Op,
-    verts: Vec<Pi>,
+    line: Line,
     tracks: u8,
     kind: TrackKind,
     before: Option<u32>,
@@ -675,7 +676,10 @@ impl TrackApi {
         if self.w.net.edge_ok(id) && self.w.net.edge_built[id as usize] {
             return self.refuse(Issue::NoSuchEdge { edge: id });
         }
-        self.run(Op::Batch(Op::lay(id, EdgeData { a, b, tracks: Tracks::new(tracks), pis: pis_from(pis), built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() }).to_vec()))
+        let net = &self.w.net;
+        let pis = pis_from(pis);
+        let ramps = if net.node_ok(a) && net.node_ok(b) { net.drawn_ramps([a, b], &pis, Ramps::of(0, TrackKind::Regular)) } else { vec![] };
+        self.run(Op::Batch(Op::lay(id, EdgeData { a, b, tracks: Tracks::new(tracks), pis: geom::corners(&pis), ramps, built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() }).to_vec()))
     }
     pub fn set_station(&mut self, node: u32, platform: u16, name: String) -> u32 {
         self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) })

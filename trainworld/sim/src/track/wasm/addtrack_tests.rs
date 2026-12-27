@@ -672,15 +672,11 @@ fn t7175_short_hop_past_joint_does_not_spread_whole_piece() {
 fn t7175_ramp_box_end_uses_nudged_cut() {
     use crate::track::addtrack::STATION_TRIM_MARGIN_M;
     let mut a = api(true);
-    // 2000 m double piece with a level transition (underground -> ground) at its right end: a 200 m anchor placed so
+    // 2000 m double piece with a ramp from the ground up to its right end: a 200 m anchor placed so
     // its right box end (mid + 104 m) falls right on the ramp edge where split_plan refuses, while nudging 1-2.5 m
     // toward the platform splits cleanly instead of running to the piece end.
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), [0.0, 0.0, 2000.0, 0.0, 1.0]), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    let nb = a.w.net.edge_b[e as usize];
-    // Raise node B to elevated (level 1), creating a ramp at the right end of `e`.
-    let (bx, by) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
-    assert_eq!(a.set_node(nb, bx, by, 1.0, false), 0, "{}", a.issues());
     // Find the start of the ramp (first chainage s where split_plan refuses) and place the anchor so mid + 104 lands
     // 1.5 m inside the ramp (refused at exact s, accepted when nudged back 2.0 m).
     let ramp_start = (200..1950).map(|s| s as f64).find(|&s| a.w.net.split_plan(e, s).is_err()).expect("ramp on e");

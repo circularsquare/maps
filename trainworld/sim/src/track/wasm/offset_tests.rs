@@ -1315,7 +1315,7 @@ fn t7631_a_single_between_two_lines_is_no_crossover() {
             let single = a.route_pieces[0];
             let mut data = a.w.net.edge_data(single).unwrap();
             let clicked = data.pis.iter().position(|p| (p.x - 1400.0).abs() < 1.0).unwrap();
-            data.pis.splice(clicked..=clicked, corners.iter().map(|c| Pi::new(c[0], c[1], 0.0, Lv::GROUND)));
+            data.pis.splice(clicked..=clicked, corners.iter().map(|c| Corner::new(c[0], c[1], 0.0)));
             a.w.apply(crate::track::wasm::test_util::lay_piece(&a.w.net, single, data)).unwrap();
             assert_eq!(a.w.net.merges_tail(single), Some(false), "{shape}: joined to the line at each end");
             assert_eq!(a.w.net.host_run(single).is_some(), crossover, "{shape}, back {back}");

@@ -50,7 +50,7 @@ impl LaidEnds {
         let i = piece as usize;
         if !net.edge_ok(piece) || (net.edge_tracks[i] == 1 && data.tracks.n() >= 2)
             || net.edge_a[i] != data.a || net.edge_b[i] != data.b
-            || net.pis.get(net.edge_pis[i]) != data.pis || net.edge_shift[i] != data.shift
+            || net.pis.get(net.edge_pis[i]) != data.pis || net.laid_ramps(piece) != data.ramps || net.edge_shift[i] != data.shift
         {
             return Self::of(&[piece]);
         }

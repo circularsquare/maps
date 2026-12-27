@@ -183,7 +183,7 @@ fn beside_ends_inside_a_curve() {
     let (e_first, e_last) = (pcs[0], *pcs.last().unwrap());
     let scaled_c = c.w.net.frame().scaled();
     let (v_run, run_pcs) = c.beside_run(e_first, e_last, 0.0, scaled_c).unwrap();
-    let f_run = geom::fit_in(&v_run, scaled_c);
+    let f_run = geom::fit_shape(&v_run, scaled_c, R_CAP);
     let stored_arcs = f_run.pieces.iter().filter(|p| p.k != 0.0).count();
     let ramped_arcs = run_pcs
         .iter()
@@ -245,7 +245,7 @@ fn beside_ends_inside_a_curve() {
         if split {
             let scaled_d = d.w.net.frame().scaled();
             let (v_ref, _) = d.beside_run(e0, e1, 0.0, scaled_d).unwrap();
-            let f_ref = geom::fit_in(&v_ref, scaled_d);
+            let f_ref = geom::fit_shape(&v_ref, scaled_d, R_CAP);
             let ref_arc = f_ref.pieces.iter().find(|p| p.k != 0.0 && p.len > 100.0).unwrap();
             let (rcx, rcy) = ref_arc.center();
             let mut route = vec![Pi::new(b_ends[2], b_ends[3], 0.0, Lv::GROUND)];
@@ -355,9 +355,9 @@ fn t6904_beside_past_a_branch_keeps_the_start_side() {
 
     let scaled = a.w.net.frame().scaled();
     let (v_west, west_run) = a.beside_run(from, from, 0.0, scaled).unwrap();
-    let f_west = geom::fit_in(&v_west, scaled);
+    let f_west = geom::fit_shape(&v_west, scaled, R_CAP);
     let (v_east, east_run) = a.beside_run(east, east, 0.0, scaled).unwrap();
-    let f_east = geom::fit_in(&v_east, scaled);
+    let f_east = geom::fit_shape(&v_east, scaled, R_CAP);
     let nv = pv[3] as usize;
     let p0 = 5 + nv * 4;
     let pts: Vec<Pi> = pv[p0..].chunks(3).map(|q| Pi::new(q[0], q[1], 0.0, Lv::of_levels(0.0))).collect();

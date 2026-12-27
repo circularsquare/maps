@@ -140,7 +140,7 @@ impl Network {
                 self.edge_time[i] = 0.0;
                 continue;
             }
-            let f = self.fit_edge(e, &self.edge_vertices(e));
+            let f = self.fit_line(&self.edge_line(e));
             let (wet, ground, cross) = self.ground_along(&f, !self.edge_kind[i].spec().on_sight);
             self.edge_len[i] = f.len;
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
@@ -710,6 +710,9 @@ impl Network {
     pub(super) fn maybe_compact(&mut self) {
         if self.pis.needs_compact() {
             self.pis.compact(&mut self.edge_pis);
+        }
+        if self.laid_ramps.needs_compact() {
+            self.laid_ramps.compact(&mut self.edge_laid_ramps);
         }
         if self.pieces.needs_compact() {
             self.pieces.compact(&mut self.edge_pieces);

@@ -75,7 +75,7 @@ impl PlannedCrossover {
 pub(super) fn crossover_single_data(
     a: u32,
     b: u32,
-    pis: Vec<Pi>,
+    line: Line,
     single_id: u32,
     off_a: f64,
     off_b: f64,
@@ -91,7 +91,7 @@ pub(super) fn crossover_single_data(
     let mid_cm = ((off_a + off_b) * 50.0).round() as i16;
     tracks.recs_mut()[0].off = (mid_cm != 0).then(|| LineOff::from_cm(mid_cm));
     let day = if built { DAY_UNKNOWN } else { 0 };
-    EdgeData { a, b, tracks, pis, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift }
+    EdgeData { a, b, tracks, pis: line.corners(), ramps: line.ramps, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift }
 }
 
 /// How far (m) a split point's projected chainage may stray from where it was asked for and still count as not snapped.
@@ -353,7 +353,7 @@ impl TrackApi {
         let [ka, kb] = [a_edge, b_edge].map(|e| net.edge_kind[e as usize]);
         let s = XoSingle {
             verts: self.crossover_s_along(&fit.pieces, fit.len, [ma.level, mb.level], offs),
-            pis: cverts[1..cverts.len() - 1].to_vec(),
+            line: Line { v: geom::corners(&cverts), from: ma.level, ramps: vec![] },
             offs,
             way,
             built,
@@ -469,7 +469,7 @@ impl TrackApi {
             }
             // T-5049: curvature-proof sliding search — jump past arc-end snap zones and step s_len down from want to least.
             let pcs = fit_pieces.get_or_insert_with(|| {
-                let f = net.fit(&net.edge_vertices(e));
+                let f = net.fit_shape(&net.edge_vertices(e));
                 f.pieces.iter().map(|p| (p.s0, p.s0 + p.len)).collect()
             });
             let mut extra: Vec<f64> = pcs.iter().flat_map(|&(ps0, ps1)| [ps0, ps1]).collect();
@@ -545,7 +545,7 @@ impl TrackApi {
             if near_hi {
                 free.reverse();
             }
-            let pcs: Vec<f64> = net.fit(&net.edge_vertices(seg_a.edge)).pieces.iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
+            let pcs: Vec<f64> = net.fit_shape(&net.edge_vertices(seg_a.edge)).pieces.iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
             let a_key = net.edge_recs[seg_a.edge as usize].recs()[0].key;
             let a_fam = net.edge_kind[seg_a.edge as usize].spec().family;
             let a_v = net.v_cap(seg_a.edge);

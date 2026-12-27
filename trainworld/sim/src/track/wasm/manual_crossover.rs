@@ -124,7 +124,7 @@ impl XoCuts {
 /// The single a planned crossover lays.
 pub(super) struct XoSingle {
     pub verts: Vec<Pi>,
-    pub pis: Vec<Pi>,
+    pub line: Line,
     pub offs: [f64; 2],
     pub way: u8,
     pub built: bool,
@@ -366,23 +366,16 @@ impl TrackApi {
     ) -> Result<PlannedCrossover, Issue> {
         let net = &self.w.net;
         let e_first = req.segs[0].edge;
-        let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = Vec::with_capacity(spans.len());
+        let mut parts: Vec<Beside> = Vec::with_capacity(spans.len());
         let asides = net.line_asides(req.segs.iter().map(|s| (s.edge, s.fwd)));
         for ((seg, &(lo, hi)), &aside) in req.segs.iter().zip(spans).zip(&asides) {
-            let mut v = net.stretch_plan(seg.edge, lo, hi)?;
-            let mut r = net.fit(&v).radius;
-            if !seg.fwd {
-                v.reverse();
-                r.reverse();
-            }
-            parts.push(line_beside(net, v, r, -aside));
+            parts.push(Beside::new(net, net.stretch_plan(seg.edge, lo, hi)?, !seg.fwd, -aside));
         }
-        let line = concat_part_pis(net, parts);
-        let fit = net.fit(&line);
-        let last = line.len() - 1;
+        let line = Beside::joined(net, &parts.iter().collect::<Vec<_>>());
+        let fit = net.fit_shape(&line.v);
         let s = XoSingle {
-            verts: self.crossover_s_along(&fit.pieces, fit.len, [line[0].level, line[last].level], offs),
-            pis: line[1..last].to_vec(),
+            verts: self.crossover_s_along(&fit.pieces, fit.len, [line.from, line.to()], offs),
+            line,
             offs,
             way: req.way,
             built,
@@ -520,7 +513,7 @@ impl TrackApi {
             wire_crossover_end(net, &cuts.hosts, &mut pieces, conns, &mut cuts.next_id, m, end);
         }
         let nodes = meets.each_ref().map(|m| m.node);
-        let data = crossover_single_data(nodes[0], nodes[1], s.pis, end0, s.offs[0], s.offs[1], s.way, s.built, s.kind, s.ramp, s.shift);
+        let data = crossover_single_data(nodes[0], nodes[1], s.line, end0, s.offs[0], s.offs[1], s.way, s.built, s.kind, s.ramp, s.shift);
         let mut ops = super::draw::order_cut_ops(net, cuts.ops, &cuts.plans);
         ops.extend(pieces.into_iter().filter(|(_, (_, dirty))| *dirty).map(|(id, (d, _))| Op::Edge { id, data: Some(d) }));
         ops.extend(Op::lay(single, data));

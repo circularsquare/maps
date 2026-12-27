@@ -57,7 +57,7 @@ impl TrackApi {
 
     /// T-2414: the ops that put `n`, a dead end of blueprint track at ground level (no station), a
     /// level up, its piece of track ramping up to it as near it as the bridge's ramps fit. The
-    /// piece's corners are at ground level or one up (a bridge, or a ramp over track); what is up
+    /// piece is at ground level or one up (a bridge, or a ramp over track); what is up
     /// now stays up, its ramps laid again, so a bridge just before `n` carries on to it. None for
     /// any other node, or where the ramp has no room on that piece.
     pub(super) fn raise_end(&self, n: u32) -> Option<Vec<Op>> {
@@ -69,17 +69,18 @@ impl TrackApi {
         // T-3027: its ramps laid again as its own are
         let _ramps = geom::ramps_scope(net.edge_ramps(e));
         let mut d = net.edge_data(e)?;
-        if d.built || d.a == d.b || d.pis.iter().any(|p| !(Lv::GROUND..=Lv::of(1)).contains(&p.level)) {
+        if d.built || d.a == d.b || d.ramps.iter().any(|r| !(Lv::GROUND..=Lv::of(1)).contains(&r.to)) {
             return None;
         }
         let at_b = d.b == n;
-        let mut now = vertices_of(net, &d, &[]);
+        let mut line = net.edge_line(e);
         if !at_b {
-            now.reverse();
+            line = line.flipped(net.edge_len[e as usize]);
         }
         let scaled = net.frame().scaled();
         // the stretches up now, along the piece from its far end
-        let g = geom::fit_in(&now, scaled);
+        let g = net.fit_line(&line);
+        let now = line.drawn(&g);
         let mut held: Vec<[f64; 2]> = vec![];
         let mut s = 0.0;
         while s <= g.len {
@@ -110,14 +111,13 @@ impl TrackApi {
                 if !at_b {
                     up.reverse();
                 }
-                d.pis = up[1..up.len() - 1].to_vec();
+                d.pis = geom::corners(&up[1..up.len() - 1]);
+                d.ramps = net.decide(&up, net.edge_ramps(e));
             }
             // a piece too short for the ramp from another dead end goes up whole, as a new end
             // with no room would have
             _ if self.dead_end_on_ground(far) && now[0].level.is_ground() => {
-                for p in &mut d.pis {
-                    p.level = Lv::of(1);
-                }
+                d.ramps.clear();
                 ops.extend(up_node(far));
             }
             _ => return None,

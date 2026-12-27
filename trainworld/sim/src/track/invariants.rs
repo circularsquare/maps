@@ -9,13 +9,16 @@
 //!   in that edit and the end ramps where those pushes changed.
 //! - I4: preview equals edit: an edit after its own preview on the same world is refused or not alike, with the same
 //!   issue kinds.
+//! - I6: a joint's stored track pairs meet on the track, and rails that meet are joined.
+//! - I7: a piece's ramps are in order, inside it, and end at its b node's level (`heights::broken`).
 //!
-//! I0, I3 and I4 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time (`line_breaks`).
+//! I0, I3, I4, I6 and I7 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time (`line_breaks`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 
+use super::heights;
 use super::net::{path_edge, split_parts, Issue, Network, PathEntry, PlatformAt, Push, Spreads, StationData, StationEdit};
 use super::runs::{exact_closed, run_ins, RunStop, Runs, EXACT_ONLY};
 use super::world::{Op, TrackRemap};
@@ -29,7 +32,7 @@ const NOTED_MAX: usize = 32;
 /// No line or node.
 pub const NONE: u32 = u32::MAX;
 
-/// One broken invariant: its id (`I0`-`I4`), the line and node it is at (`NONE` where it has none), and what broke.
+/// One broken invariant: its id (`I0`-`I7`), the line and node it is at (`NONE` where it has none), and what broke.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Break {
     pub inv: &'static str,
@@ -87,7 +90,7 @@ pub fn note_dead(d: u32) {
     }
 }
 
-/// The I0, I3 and I4 breaks noted since the last call, and how many more were not kept.
+/// The breaks noted since the last call, and how many more were not kept.
 pub fn take_noted() -> (Vec<Break>, u32) {
     (NOTED.with(|n| std::mem::take(&mut *n.borrow_mut())), DROPPED.with(|d| d.replace(0)))
 }
@@ -530,12 +533,19 @@ impl EditProbe {
         self.cuts.extend(cuts.iter().filter_map(|c| if let TrackRemap::Split { edge, new_edge, .. } = c { Some((*edge, *new_edge)) } else { None }));
     }
 
-    /// I3 on the edit as applied (`touched`: the pieces it set or derived again), I6 at the end nodes of `touched`,
+    /// I3 on the edit as applied (`touched`: the pieces it set or derived again), I7 on `touched`, I6 at their end nodes,
     /// and I4 on how it went.
     pub fn after<T>(self, net: &Network, r: &Result<T, Vec<Issue>>, touched: &[u32]) {
         if r.is_ok() {
             if !self.points.is_empty() {
                 self.rails_kept(net, touched);
+            }
+            for &e in touched.iter().filter(|&&e| net.edge_ok(e)) {
+                let i = e as usize;
+                let (a, b) = (net.edge_a[i], net.edge_b[i]);
+                if let Some(why) = heights::broken(net.node_level[a as usize], net.laid_ramps(e), net.node_level[b as usize], net.edge_len[i]) {
+                    note(Break { inv: "I7", line: NONE, node: b, detail: format!("piece {e}: {why}") });
+                }
             }
             let mut nodes: Vec<u32> = touched
                 .iter()

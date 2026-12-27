@@ -991,7 +991,7 @@ impl TrackWorld {
                 let (len1, orig_len) = if bp.is_none() && anchors.is_empty() && !has_spread && !has_ease && !n.edge_pieces(edge).is_empty() {
                     (n.project(edge, nd.x, nd.y).0, n.edge_len[edge as usize])
                 } else {
-                    let f = super::geom::with_ramps(n.edge_ramps(edge), || n.fit(&n.edge_vertices(edge)));
+                    let f = n.fit_shape(&n.edge_vertices(edge));
                     let nx = super::frame::near_x(nd.x, n.node_x[n.edge_a[edge as usize] as usize]);
                     (super::geom::project(&f.pieces, nx, nd.y).0, f.len)
                 };
@@ -1075,7 +1075,11 @@ impl TrackWorld {
     /// Cost and validity of an alignment not yet built (the drawing tool's preview runs the same
     /// code): the fitted geometry, its track cost (water included) and its geometry problems.
     pub fn preview(&self, vertices: &[super::geom::Pi], tracks: u8, kind: super::params::TrackKind) -> (super::geom::Fit, f64, bool) {
-        let f = self.net.fit(vertices);
+        self.preview_fit(self.net.fit(vertices), tracks, kind)
+    }
+
+    /// `preview` of an alignment already fitted.
+    pub fn preview_fit(&self, f: super::geom::Fit, tracks: u8, kind: super::params::TrackKind) -> (super::geom::Fit, f64, bool) {
         let mut wet = vec![];
         super::cost::water_spans(f.len, |s| { let (x, y, _) = super::geom::pos_at(&f.pieces, s); (x, y) }, self.net.water_mask.as_ref(), &mut wet);
         let ground = self.ground_of(&f);

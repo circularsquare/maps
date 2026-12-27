@@ -226,9 +226,9 @@ fn has_repeat_seg(path: &[crate::track::net::PathEntry]) -> bool {
 
 fn single_edge(w: &mut crate::track::world::TrackWorld, a: u32, b: u32, pts: &[(f64, f64)]) -> u32 {
     let id = w.net.alloc_edge();
-    let pis = pts.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
+    let pis = pts.iter().map(|&(x, y)| Corner::new(x, y, 0.0)).collect();
     w.apply(lay_piece(&w.net, id, EdgeData {
-        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false,
+        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, ramps: vec![], built: true, off: false,
         kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, shift: Default::default(), bundle: Default::default(),
     }))
     .unwrap();

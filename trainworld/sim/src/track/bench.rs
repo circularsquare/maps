@@ -9,7 +9,7 @@
 
 use crate::track::net::PathEntry;
 use crate::track::tracks::Tracks;
-use super::geom::{Lv, Pi};
+use super::geom::{Corner, Lv};
 use super::net::{EdgeData, LineData, Network, NodeData, StationData};
 use super::params::*;
 use super::world::{Op, TrackWorld};
@@ -150,11 +150,11 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let mut pis = vec![];
         for &(x, y, v) in &cor.pts {
             match v {
-                V::Pi => pis.push(Pi::new(x, y, 0.0, Lv::of(cor.level))),
+                V::Pi => pis.push(Corner::new(x, y, 0.0)),
                 V::Node(n) => {
                     if let Some(a) = from {
                         let id = net.alloc_edge();
-                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), ramps: vec![], built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
                     }
                     from = Some(n);
                     pis.clear();

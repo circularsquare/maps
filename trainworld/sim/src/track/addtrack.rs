@@ -163,7 +163,7 @@ impl Network {
         if d.pis.is_empty() {
             return Ok(());
         }
-        let fit = self.fit(&vertices_of(self, d, &[]));
+        let fit = self.fit_shape(&vertices_of(self, d, &[]));
         let was = self.edge_recs[e as usize].outer_off_m();
         let min = d.kind.spec().min_radius - 1e-6;
         for (arc, &vertex) in fit.pieces.iter().zip(&fit.piece_at_vertex) {

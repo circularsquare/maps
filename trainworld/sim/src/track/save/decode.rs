@@ -1,17 +1,18 @@
 //! Decoding TWT7 (and TWT4-6) network bytes into a `Network`.
 
 use super::super::frame::FrameKind;
-use super::super::geom::{Lv, Pi};
+use super::super::geom::{Corner, Lv, Pi, Ramps};
+use super::super::heights::LaidRamp;
 use super::super::net::{
     app_entry, EdgeData, EndsState, Join, LineData, Network, NodeData, PathEntry, PlatformAt, PlatformsAt, StationData,
     Tracks, MAX_PARTS,
 };
 use super::super::params::*;
-use super::blocks::{self, DecodeCtx};
+use super::blocks::{self, CornerLevels, DecodeCtx};
 use super::{
     file_tracks, is_newer_magic, is_old_model, join_in, tracks_in, where_on, BLOCKS, R, BODY_LEVEL, BRANCH_BIT,
     BRANCH_BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT,
-    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT,
+    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, RAMPS_BODY_LEVEL, SET_BIT,
     SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
 
@@ -44,10 +45,11 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     let mut r = R(bytes, 20);
     // TWT7's body level (0 for the old model)
     let mut body = 0;
+    let mut corner_levels = vec![];
     let (mut net, n_nodes, n_edges, old_links) = if twt7 {
-        read_body(bytes, &mut r, &mut unknown, &mut body)?
+        read_body(bytes, &mut r, &mut unknown, &mut body, &mut corner_levels)?
     } else {
-        let (n, a, b) = read_old_body(bytes, &mut r, &mut unknown)?;
+        let (n, a, b) = read_old_body(bytes, &mut r, &mut unknown, &mut corner_levels)?;
         (n, a, b, vec![])
     };
     let spans = body >= 2;
@@ -170,6 +172,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         ltw_counts: vec![],
         ltw_parent: vec![],
         ltw1_twins: vec![],
+        corner_levels: (body < RAMPS_BODY_LEVEL).then(|| CornerLevels { pieces: corner_levels, planned: Default::default() }),
     };
     for b in &BLOCKS {
         if let Some(before) = b.before {
@@ -178,6 +181,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         if r.take_tag(b.tag) {
             (b.read)(&mut r, &mut ctx)?;
         }
+    }
+    if let Some(levels) = ctx.corner_levels.take() {
+        decide_ramps(ctx.net, &levels);
     }
     blocks::fold_ltw(&mut ctx);
     blocks::prune_moves(&mut ctx);
@@ -208,9 +214,44 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     Ok((net, bytes.len() - r.1 + unknown))
 }
 
-/// A piece's PIs (`put_pis`); `thru` skips an old save's drawn-through points.
-pub(super) fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bool) -> Result<Vec<Pi>, String> {
-    let pis = pis_from(r, [net.node_x[a], net.node_y[a]], cap, fifths)?;
+/// The ramps of a save from before they were stored (body level 18), placed where the game placed them from the corners'
+/// levels: from then on nothing but an edit of a piece moves them.
+fn decide_ramps(net: &mut Network, was: &CornerLevels) {
+    let differ = |ends: [Lv; 2], mid: &[Lv]| mid.iter().chain([&ends[1]]).any(|&l| l != ends[0]);
+    let drawn = |v: &[Corner], [a, b]: [Lv; 2], mid: &[Lv]| -> Vec<Pi> {
+        let levels = std::iter::once(a).chain(mid.iter().copied()).chain([b]);
+        v.iter().zip(levels).map(|(c, l)| c.at(l)).collect()
+    };
+    for (i, mid) in was.pieces.iter().enumerate() {
+        if !net.edge_ok(i as u32) {
+            continue;
+        }
+        let ends = [net.edge_a[i], net.edge_b[i]].map(|n| net.node_level[n as usize]);
+        if differ(ends, mid) {
+            let ramps = net.decide(&drawn(&net.edge_vertices(i as u32), ends, mid), net.edge_ramps(i as u32));
+            net.edge_laid_ramps[i] = net.laid_ramps.replace(net.edge_laid_ramps[i], &ramps);
+        }
+    }
+    // a branch's joint takes its level from the piece it is on, so that one goes first
+    let mut plan = std::mem::take(&mut net.move_plan);
+    let on_joint = |e: u32| [net.edge_a[e as usize], net.edge_b[e as usize]].iter().any(|&n| net.blueprint_host(n).is_some());
+    let (last, first): (Vec<u32>, Vec<u32>) = was.planned.keys().partition(|&&e| on_joint(e));
+    for e in first.into_iter().chain(last) {
+        let (Some(to), mid) = (plan.edges.get(&e), &was.planned[&e]) else { continue };
+        let kind = to.kind;
+        let ends = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.planned_at(&plan, n).map_or(net.node_level[n as usize], |p| p.2));
+        if differ(ends, mid) {
+            let v = net.planned_line(&plan, e).v;
+            let ramps = net.decide(&drawn(&v, ends, mid), Ramps::of(net.edge_ramp[e as usize], kind));
+            plan.edges.get_mut(&e).unwrap().ramps = ramps;
+        }
+    }
+    net.move_plan = plan;
+}
+
+/// A piece's corners and their levels (`put_pis`); `thru` skips an old save's drawn-through points.
+pub(super) fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bool) -> Result<(Vec<Corner>, Vec<Lv>), String> {
+    let pis = pis_from(r, [net.node_x[a], net.node_y[a]], cap, Some(fifths))?;
     if thru {
         for _ in 0..r.u()? {
             r.mm()?;
@@ -221,15 +262,28 @@ pub(super) fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize,
     Ok(pis)
 }
 
-/// The PIs of a piece from `at`.
-pub(super) fn pis_from(r: &mut R, mut at: [f64; 2], cap: usize, fifths: bool) -> Result<Vec<Pi>, String> {
+/// The corners of a piece from `at`, and their levels where the save has them, in fifths or whole (`put_pis`).
+pub(super) fn pis_from(r: &mut R, mut at: [f64; 2], cap: usize, fifths: Option<bool>) -> Result<(Vec<Corner>, Vec<Lv>), String> {
     let n = r.ux()?;
-    let mut pis = Vec::with_capacity(n.min(cap));
+    let (mut pis, mut levels) = (Vec::with_capacity(n.min(cap)), vec![]);
     for _ in 0..n {
         let [x, y] = r.step(&mut at)?;
-        pis.push(Pi { x, y, radius: r.u()? as f64 * QUANT, level: lv_in(r, fifths)? });
+        pis.push(Corner { x, y, radius: r.u()? as f64 * QUANT });
+        if let Some(fifths) = fifths {
+            levels.push(lv_in(r, fifths)?);
+        }
     }
-    Ok(pis)
+    Ok((pis, levels))
+}
+
+/// A piece's ramps (`put_ramps`).
+pub(super) fn ramps_in(r: &mut R) -> Result<Vec<LaidRamp>, String> {
+    r.list(|r| {
+        let bad = || "bad ramp".to_string();
+        let at = |v: u64| i64::try_from(v).map_err(|_| bad());
+        let (s0, len) = (at(r.u()?)?, at(r.u()?)?);
+        Ok(LaidRamp { s0, s1: s0.checked_add(len).ok_or_else(bad)?, to: lv_in(r, true)? })
+    })
 }
 
 /// A node's or vertex's level: in fifths (`fifths`, TWT7 body level 10 up), else whole.
@@ -241,7 +295,7 @@ pub(super) fn lv_in(r: &mut R, fifths: bool) -> Result<Lv, String> {
 
 /// TWT4 to TWT6's nodes and edges (`old_body`): the network as the converter reads it (07-saves "How old saves
 /// load"). Each edge loads as one piece with its tracks, ways and joins as they were, so it runs as before.
-fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Network, usize, usize), String> {
+fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize, corner_levels: &mut Vec<Vec<Lv>>) -> Result<(Network, usize, usize), String> {
     let f = |o: usize| f64::from_le_bytes(bytes[o..o + 8].try_into().unwrap());
     let kind = match &bytes[..4] {
         b"TWT5" => FrameKind::Lcc,
@@ -288,7 +342,8 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
-        let pis = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len(), false)?;
+        let (pis, levels) = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len(), false)?;
+        corner_levels.push(levels);
         // the old model wrote 0 to 2 (left and right of a double); nothing was ever loose
         let mut join = |end: u32, c: u64| {
             if matches!(c, 1 | 2) {
@@ -297,7 +352,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
             if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) }
         };
         let tracks = if tracks == 1 { Tracks::single(oneway, [join(0, tb >> 13 & 3), join(1, tb >> 15 & 3)]) } else { Tracks::new(tracks) };
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default(), shift: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, ramps: vec![], built, off, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default(), shift: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if crossover {
             net.loaded_crossovers.push(id);
         }
@@ -344,7 +399,7 @@ fn path_in(r: &mut R, net: &Network, n_edges: usize, spans: bool, unknown: &mut 
 
 type OldLinks = Vec<(u32, usize, usize, u16)>;
 
-fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Result<(Network, usize, usize, OldLinks), String> {
+fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32, corner_levels: &mut Vec<Vec<Lv>>) -> Result<(Network, usize, usize, OldLinks), String> {
     let f = |o: usize| f64::from_le_bytes(bytes[o..o + 8].try_into().unwrap());
     let level = r.u()?;
     if level > BODY_LEVEL as u64 {
@@ -614,8 +669,15 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
-        let pis = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len(), fifths)?;
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default(), shift: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        let (pis, ramps) = if level >= RAMPS_BODY_LEVEL as u64 {
+            let at = [net.node_x[a as usize], net.node_y[a as usize]];
+            (pis_from(r, at, bytes.len(), None)?.0, ramps_in(r)?)
+        } else {
+            let (pis, levels) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len(), fifths)?;
+            corner_levels.push(levels);
+            (pis, vec![])
+        };
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, ramps, built: fl & 1 != 0, off: fl & 2 != 0, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default(), shift: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if fl & 8 != 0 {
             net.loaded_crossovers.push(id);
         }

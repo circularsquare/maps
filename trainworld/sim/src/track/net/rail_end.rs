@@ -90,7 +90,11 @@ impl RailEnd {
         v.push(at(a));
         v.extend_from_slice(corners);
         v.push(at(b));
-        shift_ends(&mut v, shift, scaled);
+        let mut moved = geom::corners(&v);
+        shift_ends(&mut moved, shift, scaled);
+        for (p, c) in v.iter_mut().zip(moved) {
+            (p.x, p.y) = (c.x, c.y);
+        }
         (shift, v)
     }
 }
@@ -148,16 +152,16 @@ impl StraightJoint {
 
 /// Move the first and last of `v` (at their nodes) aside by `shift`, each to the straight through the corner next to it
 /// that passes the node there. A leg too short for that gets no length, which the fit refuses.
-fn shift_ends(v: &mut [Pi], shift: [EndShift; 2], scaled: bool) {
+fn shift_ends(v: &mut [Corner], shift: [EndShift; 2], scaled: bool) {
     if shift == [EndShift::NONE; 2] {
         return;
     }
     let last = v.len() - 1;
-    let k = |p: &Pi| if scaled { frame::merc_k(p.y) } else { 1.0 };
+    let k = |p: &Corner| if scaled { frame::merc_k(p.y) } else { 1.0 };
     let near = |x: f64, by: f64| if scaled { frame::near_x(x, by) } else { x };
     let d = [shift[0].m() * k(&v[0]), shift[1].m() * k(&v[last])];
     let (a, b) = (v[0], v[last]);
-    let aside = |p: &mut Pi, u: (f64, f64), d: f64| {
+    let aside = |p: &mut Corner, u: (f64, f64), d: f64| {
         p.x -= u.1 * d;
         p.y += u.0 * d;
     };
@@ -324,11 +328,11 @@ impl Network {
     }
 
     /// The points of a piece's line: its a end, its clicked corners, its b end. `moved` puts nodes somewhere else.
-    pub(crate) fn line_points(&self, ends: [u32; 2], shift: [EndShift; 2], corners: &[Pi], moved: impl Fn(u32) -> Option<(f64, f64, Lv)>) -> Vec<Pi> {
-        let node = |n: u32| -> Pi {
+    pub(crate) fn line_points(&self, ends: [u32; 2], shift: [EndShift; 2], corners: &[Corner], moved: impl Fn(u32) -> Option<(f64, f64)>) -> Vec<Corner> {
+        let node = |n: u32| -> Corner {
             let i = n as usize;
-            let (x, y, level) = moved(n).unwrap_or((self.node_x[i], self.node_y[i], self.node_level[i]));
-            Pi::new(x, y, 0.0, level)
+            let (x, y) = moved(n).unwrap_or((self.node_x[i], self.node_y[i]));
+            Corner::new(x, y, 0.0)
         };
         let mut v = Vec::with_capacity(corners.len() + 2);
         v.push(node(ends[0]));

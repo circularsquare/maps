@@ -851,13 +851,7 @@ impl TrackApi {
         };
         let back = plan.bundle_k == 1;
         let parts: Result<Vec<_>, Issue> = plan.segs.iter().zip(&plan.asides).map(|(g, &aside)| {
-            let mut v = net.stretch_plan(g.edge, g.s0, g.s1)?;
-            let mut r = net.fit(&v).radius;
-            if g.fwd == back {
-                v.reverse();
-                r.reverse();
-            }
-            Ok(line_beside(net, v, r, if back { aside } else { -aside }))
+            Ok(Beside::new(net, net.stretch_plan(g.edge, g.s0, g.s1)?, g.fwd == back, if back { aside } else { -aside }))
         }).collect();
         let mut parts = match parts {
             Ok(p) => p,
@@ -866,8 +860,8 @@ impl TrackApi {
         if plan.bundle_k == 1 {
             parts.reverse();
         }
-        let single_verts = concat_part_pis(net, parts);
-        let single_fit = net.fit(&single_verts);
+        let single_line = Beside::joined(net, &parts.iter().collect::<Vec<_>>());
+        let single_fit = net.fit_shape(&single_line.v);
         let first_kind = kind_of(&plan.segs[0]);
         let single_kind = if plan.segs.iter().all(|s| kind_of(s) == first_kind) { first_kind } else { self.route_kind_of(1) };
         let ramp = net.edge_ramp[plan.segs[0].edge as usize];
@@ -997,12 +991,11 @@ impl TrackApi {
         } else {
             (n_merge, plan.n_bundle, mm, mb, -plan.off_dst, -plan.off_src)
         };
-        let pis_out = single_verts[1..single_verts.len() - 1].to_vec();
         // Its line copies the tail's, from the bundle's node to the merge, or back where the merge comes first.
         let along = |n: u32, g: &TailSeg, far: bool| self.w.net.shift_along(n, g.edge << 1 | u32::from(far == g.fwd), g.fwd);
         let shift = [along(plan.n_bundle, &plan.segs[0], false), along(n_merge, plan.segs.last().unwrap(), true).moved(-plan.asides[plan.asides.len() - 1])];
         let shift = if plan.bundle_k == 0 { shift } else { EndShift::turned(shift) };
-        let data = super::crossovers::crossover_single_data(n_a, n_b, pis_out, single_id, off_a, off_b, 0, false, single_kind, ramp, shift);
+        let data = super::crossovers::crossover_single_data(n_a, n_b, single_line, single_id, off_a, off_b, 0, false, single_kind, ramp, shift);
         let verts = self.crossover_s_along(&single_fit.pieces, single_fit.len, [ma.level, mb_end.level], [off_a, off_b]);
 
         let mut ops = super::draw::order_cut_ops(&self.w.net, cuts, &remaps);

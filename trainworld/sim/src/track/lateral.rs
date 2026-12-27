@@ -516,6 +516,20 @@ mod tests {
             let back = concat(&[Part { along: &[], eases: &[a.unwrap()], len: 120.0, start: 0.0, flip: false, keys: vec![] }, Part { along: &[], eases: &fb, len: 180.0, start: 120.0, flip: true, keys: vec![] }]);
             assert_eq!(back, vec![r]);
         }
+        // heights: up a level and down again
+        use crate::track::heights::{self, LaidRamp};
+        use crate::track::lv::Lv;
+        let (g, up) = (Lv::GROUND, Lv::of(1));
+        let whole = vec![LaidRamp::new(40.0, 100.0, up), LaidRamp::new(210.0, 280.0, g)];
+        for cut in [0.5, 40.0, 100.0, 150.0, 210.0, 299.5] {
+            let (_, a) = heights::slice(g, &whole, 0.0, cut);
+            let (at, b) = heights::slice(g, &whole, cut, 300.0);
+            assert_eq!(heights::end_level(g, &a), at, "cut {cut}: the halves meet at one level");
+            assert_eq!(heights::concat([(cut, &a[..]), (300.0 - cut, &b[..])]), whole, "cut {cut}");
+            let (fa, fb) = (heights::flip(g, &a, cut), heights::flip(at, &b, 300.0 - cut));
+            let back = heights::concat([(300.0 - cut, &fb[..]), (cut, &fa[..])]);
+            assert_eq!(heights::flip(g, &back, 300.0), whole, "cut {cut}, both halves turned round");
+        }
     }
 
     /// A record keeps its shape whatever the piece's track count.

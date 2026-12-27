@@ -1,8 +1,9 @@
 //! Re-expressing a save's network in another coordinate frame (`convert_frame`).
 
 use super::super::frame::FrameKind;
+use super::super::heights;
 use super::super::lateral::q64;
-use super::super::net::{PlatformAt, PlatformPlace, Where};
+use super::super::net::{Network, PlatformAt, PlatformPlace, Where};
 use super::super::params::quant;
 use super::{decode, encode};
 
@@ -10,7 +11,7 @@ use super::{decode, encode};
 /// block (schedules, phases, splits, paces, offsets, moves, ranks, rows/hours, daily schedules,
 /// shares, exact stops, an older save's stop blocks (the load table), move_plan off-set) is preserved automatically. Every plane
 /// coordinate goes through longitude and latitude onto the 1 mm grid, and piece-chainage quantities
-/// (anchor mids, planned branches' joints, stored spread pushes, stored track eases, rail waypoints, move_plan anchors) rescale
+/// (anchor mids, planned branches' joints, stored spread pushes, stored track eases, ramps, rail waypoints, move_plan anchors) rescale
 /// by each piece's new-to-old length ratio.
 pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     let mut net = decode(bytes)?;
@@ -42,8 +43,10 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         [x, y]
     };
     let was_len: Vec<f64> = (0..net.edge_count() as u32)
-        .map(|e| if net.edge_ok(e) { net.fit_edge(e, &net.edge_vertices(e)).len } else { 0.0 })
+        .map(|e| if net.edge_ok(e) { net.fit_shape(&net.edge_vertices(e)).len } else { 0.0 })
         .collect();
+    let planned_len = |net: &Network| -> Vec<f64> { net.move_plan.edges.keys().map(|&e| net.fit_shape(&net.planned_line(&net.move_plan, e).v).len).collect() };
+    let was_planned = planned_len(&net);
 
     for n in 0..net.node_count() {
         if net.node_ok(n as u32) {
@@ -96,8 +99,8 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     for (x, y, _) in net.move_plan.nodes.values_mut() {
         (*x, *y) = at(*x, *y);
     }
-    for (pis, _) in net.move_plan.edges.values_mut() {
-        for p in pis {
+    for to in net.move_plan.edges.values_mut() {
+        for p in &mut to.pis {
             (p.x, p.y) = at(p.x, p.y);
         }
     }
@@ -105,7 +108,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     net.set_frame(to);
     // Per edge: `Some((was_len, now_len))` for live edges, `None` for dead edges.
     let edge_lens: Vec<Option<(f64, f64)>> = (0..net.edge_count() as u32)
-        .map(|e| net.edge_ok(e).then(|| (was_len[e as usize], net.fit_edge(e, &net.edge_vertices(e)).len)))
+        .map(|e| net.edge_ok(e).then(|| (was_len[e as usize], net.fit_shape(&net.edge_vertices(e)).len)))
         .collect();
     let ratio = |piece: u32| -> Option<(f64, f64)> {
         let (was, now) = edge_lens.get(piece as usize).copied().flatten()?;
@@ -167,6 +170,16 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         if let Some(mid) = net.move_plan.anchors.get_mut(&m) {
             *mid = (*mid * r).clamp(0.0, now);
         }
+    }
+    for (e, &lens) in edge_lens.iter().enumerate() {
+        if let Some((was, now)) = lens {
+            let s = net.edge_laid_ramps[e];
+            heights::rescale(&mut net.laid_ramps.data[s.off as usize..(s.off + s.len) as usize], was, now);
+        }
+    }
+    let now_planned = planned_len(&net);
+    for (to, (was, now)) in net.move_plan.edges.values_mut().zip(was_planned.into_iter().zip(now_planned)) {
+        heights::rescale(&mut to.ramps, was, now);
     }
 
     Ok(encode(&net))

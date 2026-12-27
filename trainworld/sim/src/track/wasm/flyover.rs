@@ -283,8 +283,9 @@ fn build_flyover(
         leg_tracks.recs_mut()[0].end[0] = leg_id;
     }
     leg_tracks.recs_mut()[0].end[1] = leg_j3_id;
-    let pis = shape[1..shape.len() - 1].to_vec();
-    ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default(), shift: [shift, EndShift::NONE] }));
+    let kind = net.edge_kind[re as usize];
+    let (pis, ramps) = (geom::corners(&shape[1..shape.len() - 1]), net.decide(shape, geom::Ramps::of(stored_ramp, kind)));
+    ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, ramps, built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default(), shift: [shift, EndShift::NONE] }));
     let (pt, lt, base) = joined;
     let mut conns = base.clone();
     conns.push((plain_id.min(*pt), plain_id.max(*pt)));

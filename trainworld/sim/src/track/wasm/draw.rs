@@ -185,7 +185,7 @@ impl TrackApi {
                 let (s, _) = net.project(e, x, y);
                 let (nd, first, second, at) = net.split_plan_at(e, s)?;
                 // Rounding the split to millimetres can leave the two halves with different tangents.
-                let neighbor = |pi: Option<&Pi>, w| pi.map_or_else(|| net.line_end(e, w), |p| (p.x, p.y));
+                let neighbor = |pi: Option<&Corner>, w| pi.map_or_else(|| net.line_end(e, w), |p| (p.x, p.y));
                 let (ax, ay) = neighbor(first.pis.last(), 0);
                 let (bx, by) = neighbor(second.pis.first(), 1);
                 let forward = (nd.y - ay).atan2(nd.x - ax);
@@ -270,6 +270,7 @@ impl TrackApi {
             (first, second)
         } else {
             (first.a, first.b, second.a) = (m, n, n);
+            first.ramps = heights::concat([(on, &[][..]), (cut, &first.ramps[..])]);
             (second, first)
         };
         let mut ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }, Op::Laid(LaidEnds::of(&[e2]))];
@@ -399,7 +400,9 @@ impl TrackApi {
         }
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
-        let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
+        let drawn = self.w.net.fit(&verts);
+        let (fit, drawn) = if shape.is_empty() { (drawn, None) } else { (self.w.net.fit(&shape), Some(drawn)) };
+        let mut out = self.preview_out(r, &verts, fit, drawn, tracks.min(2), kind);
         if let Some((drawn, off_line, rows)) = route_drawn {
             self.preview_off_line = off_line;
             self.preview_start_rows = rows;
@@ -722,7 +725,9 @@ impl TrackApi {
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
             let shift = [if k == 0 { shift[0] } else { EndShift::NONE }, if k + 1 == pieces.len() { shift[1] } else { EndShift::NONE }];
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default(), shift }) });
+            let ramp = stored_ramp(self.route_ramp_m, kind);
+            let ramps = self.w.net.decide(p, Ramps::of(ramp, kind));
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: geom::corners(&p[1..p.len() - 1]), ramps, built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp, bundle: Default::default(), shift }) });
             from = to;
         }
         if let Some((ex_left, true)) = quad_half {
@@ -969,8 +974,8 @@ pub(super) type Drawn = (Vec<f64>, Vec<f32>, Vec<u8>, bool);
 
 /// A reshape's ghost (`preview_route_pieces` of `pieces`) on the trial network `net`, with the reshape squares of
 /// piece `id`, whose control polygon is now `verts` (I-6028: `corner_spots`, as `edge_pis` will send them).
-pub(super) fn preview_reshaped(net: &Network, pieces: &[u32], id: u32, verts: &[Pi]) -> (Drawn, Vec<f64>) {
-    (preview_route_pieces(net, pieces), net.corner_spots(id, verts, &net.fit_edge(id, verts)))
+pub(super) fn preview_reshaped(net: &Network, pieces: &[u32], id: u32, line: &Line) -> (Drawn, Vec<f64>) {
+    (preview_route_pieces(net, pieces), net.corner_spots(id, &line.v, &net.fit_shape(&line.v)))
 }
 
 /// T-1155: a route end on a station's node or on track within its platform, as the end the route

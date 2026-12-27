@@ -1,7 +1,9 @@
 //! Per-block trailing-section readers and writers (`BLOCKS`), paired side by side.
 
+use super::super::geom::Lv;
 use super::super::net::{EdgeData, Network};
 use super::{live_rail, plat_place};
+use std::collections::BTreeMap;
 
 pub(super) mod early;
 pub(super) mod late;
@@ -48,6 +50,14 @@ pub(super) struct DecodeCtx<'a> {
     pub(super) ltw_counts: Vec<u8>,
     pub(super) ltw_parent: Vec<Option<(u32, u8)>>,
     pub(super) ltw1_twins: Vec<usize>,
+    /// None in a save that stores its ramps.
+    pub(super) corner_levels: Option<CornerLevels>,
+}
+
+/// The level of each corner of each piece in a save that has no ramps, and of each planned one (`decide_ramps`).
+pub(super) struct CornerLevels {
+    pub(super) pieces: Vec<Vec<Lv>>,
+    pub(super) planned: BTreeMap<u32, Vec<Lv>>,
 }
 
 impl DecodeCtx<'_> {

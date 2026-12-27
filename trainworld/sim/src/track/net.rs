@@ -11,7 +11,8 @@ pub use super::ferry::FerryRoute;
 use super::cost::{self, NoWater, Terrain, WaterMask};
 use super::cross::{self, Grid};
 use super::frame::{Frame, FrameKind};
-use super::geom::{self, GeomIssue, Lv, Pi, Piece};
+use super::geom::{self, Corner, GeomIssue, Lv, Pi, Piece};
+use super::heights::{self, LaidRamp, Line};
 use super::compile::Compiled;
 pub use super::tracks::{Join, TrackRec, Tracks};
 use super::params::*;
@@ -186,8 +187,10 @@ pub struct EdgeData {
     pub b: u32,
     /// Its tracks (T-4031): one (single) or two (double), each with its key, way, partner and joins.
     pub tracks: Tracks,
-    /// Interior PIs from a to b.
-    pub pis: Vec<Pi>,
+    /// Interior corners from a to b.
+    pub pis: Vec<Corner>,
+    /// Its ramps from a to b (`heights::LaidRamp`), the first from node a's level and the last to node b's.
+    pub ramps: Vec<LaidRamp>,
     /// Constructed (paid for, can carry trains); false = blueprint (SPEC 6.4).
     pub built: bool,
     /// A blueprint the player switched off (T-333): Construct and the blueprint quote skip it. It
@@ -1260,7 +1263,9 @@ pub struct Network {
     /// Time to run the edge at its speed limits, no acceleration (for routing).
     pub edge_time: Vec<f64>,
     edge_free: Vec<u32>,
-    pub pis: Pool<Pi>,
+    pub pis: Pool<Corner>,
+    pub(crate) edge_laid_ramps: Vec<Span>,
+    pub(crate) laid_ramps: Pool<LaidRamp>,
     pub pieces: Pool<Piece>,
     pub verts: Pool<[f64; 2]>,
     pub water: Pool<[f64; 2]>,
@@ -1791,4 +1796,4 @@ pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};
 pub(in crate::track) use turn_end::TurnNeed;
 #[cfg(test)]
 pub(in crate::track) use turn_end::other_platform_slot;
-pub use move_plan::{MoveGroup, MovePlan};
+pub use move_plan::{MoveGroup, MovePlan, PlannedShape};

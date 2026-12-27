@@ -66,6 +66,7 @@ pub mod ferry;
 pub use crate::shared::frame;
 pub mod gap_pass;
 pub mod geom;
+pub mod heights;
 pub mod inactive;
 pub mod invariants;
 #[cfg(test)]

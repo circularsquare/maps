@@ -109,10 +109,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   as squares on the map; dragging one previews the new shape with each curve's radius and speed
   (or why it cannot be built), letting go applies it as one undoable edit, Escape puts it back. The
   track inspector lists the corners with each curve's speed and a radius stepper (50 to 1,796 m,
-  then auto), a level stepper and Remove for each corner. Add corner inserts an auto-radius
+  then auto) and Remove for each corner. Add corner inserts an auto-radius
   point midway along the selected interval between an end and a corner, or two corners; the
   new square can then be dragged. Removing the last corner restores a straight stretch.
-  Insertion, removal and per-corner levels each use the existing checked, undoable shape edit.
+  Insertion and removal each use the existing checked, undoable shape edit.
   The inspector can also put all corners on one level; its ends keep theirs, with ramps. A radius
   the stepper sets wider than the corner has room for is stored as the widest that fits. A set
   radius that a drag leaves no room for stays set and the fit narrows it (T-1898; splitting track for a station or a
@@ -258,8 +258,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
-  a bridge laid again). Level is set per PI, at the level selected when it was clicked; a ramp is centred
-  between vertices of different levels. A ramp longer than its leg spreads into the legs either
+  a bridge laid again). A drawing has a level per PI, the one selected when it was clicked, and its ramps are centred
+  between vertices of different levels. Laid track stores where its ramps are (`EdgeData::ramps`, `track/heights.rs`, R114):
+  a cut or join carries them as they are, a reshape keeps each over the same ground, moved over or shortened only where
+  the piece leaves it too little room, and a new level, kind or target speed lays them again. A drawn ramp longer than its leg spreads into the legs either
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
@@ -780,7 +782,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   crossing. The ramp up (the route's length, "Levels": 200 m at 160) ends 14.5 m before the water and the ramp down starts 14.5 m after
   it, so both lie on land; everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
   one bridge, since the ramp down and the ramp up would not fit between them. The shape is
-  unchanged: a ramp is centred between two vertices of different levels, so each ramp gets a
+  unchanged: a drawn ramp is centred between two vertices of different levels, so each ramp gets a
   vertex either side of it (at least 100 m from its centre, nearer an existing vertex where that
   is one); on a straight that is a PI with no turn, on an arc the arc is cut into arcs of its own
   radius, one PI each, and every PI of the segment gets its radius set. The ramps are laid one after
@@ -1176,7 +1178,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 ### 6.2 Capacity and junctions
 
 **The graph.** Nodes (end, junction, station; the kind follows from how many edge ends meet
-there) and edges (one alignment between two nodes: its PIs with radius and level, and its track
+there) and edges (one alignment between two nodes: its corners with radius, its ramps, and its track
 count). **Flat crossings are not nodes**: where two edges cross at the same level (two edges of an imported real network, `EdgeData.sep`, or crossovers on them, never make one, T-1751), the crossing is
 kept only where their drawn rails meet. Each rail intersection confirms the nearest eligible
 centre-line intersection along the lower-numbered edge. Both must be at least 25 m from a
@@ -2651,9 +2653,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   piece within one level's ramp length of the end. A station on the neighbouring piece stays, as does a built
   station beside a blueprint pick. The ramp on the track beyond starts 2 m past the joint or the end of any
   platform reaching over it. It uses the piece's own ramp length per level, or the shortest if needed on a piece
-  with no other ramps. It is held by two
-  new vertices with no turn on a straight (as a bridge's; on high-speed track at its design radius, so no speed is
-  lost) or by the corners up to one put on the new level, whichever changes less track, the shape kept. Where the
+  with no other ramps. It goes where the least track changes height, and the piece's corners stay. Where the
   next piece has no room it moves whole and the ramp runs on through plain joints, up to 8 pieces. A piece
   with a station on it can take the ramp before the platform but never moves whole outside the pick. Track that
   runs on to another station that moves, or back into the pick, moves whole; a short piece to a loose end moves

@@ -122,7 +122,8 @@ fn old_track_keeps_its_ramps_and_their_speed_through_a_save() {
     let e0 = alive(&a)[0];
     // a piece from before T-3027 (ramp 0): 200 m, no limit on high-speed track
     let d = a.w.net.edge_data(e0).unwrap();
-    a.w.net.set_edge(e0, Some(EdgeData { ramp: 0, ..d.clone() })).unwrap();
+    let ramps = heights::lay_again(Lv::GROUND, &d.ramps, a.w.net.edge_len[e0 as usize], geom::Ramps::of(0, d.kind));
+    a.w.net.set_edge(e0, Some(EdgeData { ramp: 0, ramps, ..d.clone() })).unwrap();
     a.w.reload();
     let spans: Vec<(f64, f64, f64)> = geom::ramp_spans(a.w.net.edge_vert(e0)).collect();
     assert!((spans[0].1 - spans[0].0 - 200.0).abs() < 1e-6, "{spans:?}");

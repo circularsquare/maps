@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use super::compile::{HostSpan, TrackId};
 use super::cross;
-use super::geom::{self, Pi};
+use super::geom;
 use super::lateral::{ease_sum, ease_value, old_ramp, LineOff};
 use super::net::{push_at, Network, Spreads};
 use super::params::OFFSET_STEP_M;
@@ -665,7 +665,7 @@ impl Network {
     /// as `fit`) sits, as plane x, y pairs: the vertex moved along its legs' mitre by the middle of the piece's drawn
     /// tracks at that corner, so the square sits on the drawn middle as the ghost and the rails draw it. A corner's
     /// chainage is its share of `fit.len` taken on `e` as laid, which is the same number when `e` holds this shape.
-    pub fn corner_spots(&self, e: u32, verts: &[Pi], fit: &geom::Fit) -> Vec<f64> {
+    pub fn corner_spots(&self, e: u32, verts: &[geom::Corner], fit: &geom::Fit) -> Vec<f64> {
         let n = verts.len();
         let mut out = Vec::with_capacity(2 * n.saturating_sub(2));
         let busway = self.edge_ok(e) && self.edge_kind[e as usize].is_busway();
@@ -692,7 +692,7 @@ impl Network {
 /// The mitre at `p` between legs `a`-`p` and `p`-`b`: the sum of the legs' left normals (as `track_pos_at` offsets)
 /// over `1 + n0·n1`, so a lateral offset `o` along it lands `o` from both legs; capped at length 4. None where a leg
 /// has no length or the legs nearly fold back.
-fn mitre(a: Pi, p: Pi, b: Pi) -> Option<(f64, f64)> {
+fn mitre(a: geom::Corner, p: geom::Corner, b: geom::Corner) -> Option<(f64, f64)> {
     let (dx0, dy0, dx1, dy1) = (p.x - a.x, p.y - a.y, b.x - p.x, b.y - p.y);
     let (l0, l1) = (dx0.hypot(dy0), dx1.hypot(dy1));
     if !(l0 > 1e-9 && l1 > 1e-9) {

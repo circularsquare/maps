@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::lateral::q64;
-use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
+use crate::track::net::{face_plan, face_planned, MovePlan, PlannedShape, PlatformAt};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl TrackApi {
@@ -60,7 +60,7 @@ impl TrackApi {
                     }
                 }
                 Op::Edge { id, data: Some(ed) } => {
-                    next.edges.insert(*id, (ed.pis.clone(), ed.kind));
+                    next.edges.insert(*id, PlannedShape::of(ed));
                     if !touched_edges.contains(id) {
                         touched_edges.push(*id);
                     }
@@ -173,7 +173,7 @@ impl TrackApi {
             if let Op::Batch(v) = &op {
                 for o in v {
                     if let Op::Edge { id, data: Some(d) } = o {
-                        next.edges.insert(*id, (d.pis.clone(), d.kind));
+                        next.edges.insert(*id, PlannedShape::of(d));
                         branches.push(*id);
                     }
                 }
@@ -184,8 +184,8 @@ impl TrackApi {
         }
         // (a crossover's corners change with its track's even where neither of its joints moves)
         for x in ends {
-            let Some(d) = self.crossover_on_host(x).filter(|d| next.edges.contains_key(&x) || self.w.net.edge_data(x).is_some_and(|was| was.pis != d.pis)) else { continue };
-            next.edges.insert(x, (d.pis.clone(), d.kind));
+            let Some(d) = self.crossover_on_host(x).filter(|d| next.edges.contains_key(&x) || self.w.net.edge_data(x).is_some_and(|was| was.pis != d.pis || was.ramps != d.ramps)) else { continue };
+            next.edges.insert(x, PlannedShape::of(&d));
             branches.push(x);
             if let Ok(inv) = self.w.sketch(Op::Edge { id: x, data: Some(d) }, false) {
                 undo.push(inv);
@@ -206,12 +206,13 @@ impl TrackApi {
         if e != f {
             return None;
         }
-        let mut v = net.stretch_plan(e, a.min(b), a.max(b)).ok()?;
+        let mut line = net.stretch_plan(e, a.min(b), a.max(b)).ok()?;
         if a > b {
-            v.reverse();
+            line = line.flipped((b - a).abs());
         }
         let mut d = net.edge_data(x)?;
-        d.pis = v[1..v.len() - 1].to_vec();
+        d.pis = line.corners();
+        d.ramps = line.ramps;
         d.tracks.rescale_eases(net.edge_len[x as usize], (b - a).abs());
         Some(d)
     }
@@ -280,11 +281,11 @@ impl TrackApi {
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
         let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
-        let (t, drawn) = self.trial_drawn(Op::Batch(trial_ops), |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.verts));
+        let (t, drawn) = self.trial_drawn(Op::Batch(trial_ops), |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.line));
         let (drawn, corners) = drawn.unzip();
         self.preview_corners = corners.unwrap_or_default();
-        let mut out = self.preview_out(t.map(|v| v.0), &r.verts, &[], r.tracks, r.kind);
-        self.put_drawn(&mut out, 5 + 4 * r.verts.len(), drawn);
+        let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), None, r.tracks, r.kind);
+        self.put_drawn(&mut out, 5 + 4 * r.line.v.len(), drawn);
         out
     }
 
@@ -376,16 +377,14 @@ impl TrackApi {
                 return Err(Issue::SplitPoint { edge: id });
             }
             let (px, py, _) = geom::pos_at(net.edge_pieces(id), s);
-            let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(id), s));
-            let verts = vertices_of(net, &d, &[]);
-            let f = net.fit_edge(id, &verts);
+            let f = net.fit_shape(&vertices_of(net, &d, &[]));
             let idx = (0..f.vert_s.len().saturating_sub(1))
                 .find(|&k| s >= f.vert_s[k] && s <= f.vert_s[k + 1])
                 .unwrap_or(d.pis.len());
-            d.pis.insert(idx.min(d.pis.len()), Pi::new(quant(px), quant(py), 0.0, level));
+            d.pis.insert(idx.min(d.pis.len()), Corner::new(quant(px), quant(py), 0.0));
             let mut out = Vec::with_capacity(d.pis.len() * 4);
             for p in &d.pis {
-                out.extend([p.x, p.y, p.radius, p.level.levels()]);
+                out.extend([p.x, p.y, p.radius, 0.0]);
             }
             Ok(out)
         });

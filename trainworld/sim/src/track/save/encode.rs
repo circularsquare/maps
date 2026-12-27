@@ -2,14 +2,15 @@
 
 #[cfg(test)]
 use super::super::frame::FrameKind;
-use super::super::geom::Pi;
+use super::super::geom::{Corner, Lv};
+use super::super::heights::LaidRamp;
 use super::super::net::{path_dir, path_edge, Join, Network, PathEntry, PlatformAt, PlatformPlace, TrackRec};
 use super::super::params::*;
 use super::blocks::EncodeCtx;
 #[cfg(test)]
 use super::{edge_kind_bits, MAGIC, MAGIC_TWT5, MAGIC_TWT6};
 use super::{
-    file_tracks, put_place, put_slot, saved_stops, OutPlace, BLOCKS, W, BODY_LEVEL, BRANCH_BIT, BRANCH_BODY_LEVEL,
+    file_tracks, put_place, put_slot, saved_stops, OutPlace, BLOCKS, W, BODY_LEVEL, BRANCH_BIT, BRANCH_BODY_LEVEL, RAMPS_BODY_LEVEL,
     CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
     WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
@@ -186,17 +187,35 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
         w.u(d.tracks.n() as u64 | (d.built as u64) << 2 | ((d.off && !d.built) as u64) << 4 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (net.loaded_crossovers.contains(&e) as u64) << 5 | (if d.tracks.n() == 1 { d.tracks.single_way() as u64 | (d.tracks.single_join(0).code() as u64) << 2 | (d.tracks.single_join(1).code() as u64) << 4 } else { 0 }) << 11);
-        put_pis(w, net, d.a, &d.pis, false);
+        put_pis(w, net, d.a, &d.pis, Some((&corner_levels(net, e), false)));
     });
 }
 
-/// The PIs of a piece from node `a`, in every body: their levels in fifths from TWT7 body level 10 (`fifths`), whole before.
-pub(super) fn put_pis(w: &mut W, net: &Network, a: u32, pis: &[Pi], fifths: bool) {
+/// The levels bodies before `RAMPS_BODY_LEVEL` give the corners of piece `e`.
+fn corner_levels(net: &Network, e: u32) -> Vec<Lv> {
+    let line = net.edge_line(e);
+    line.drawn(&net.fit_shape(&line.v)).iter().map(|p| p.level).skip(1).collect()
+}
+
+/// The corners of a piece from node `a`, in every body; before `RAMPS_BODY_LEVEL` each with its level (`levels`, in fifths
+/// from body level 10, whole before).
+pub(super) fn put_pis(w: &mut W, net: &Network, a: u32, pis: &[Corner], levels: Option<(&[Lv], bool)>) {
     let mut at = [net.node_x[a as usize], net.node_y[a as usize]];
-    w.count(pis, |w, p| {
+    w.count(pis.iter().enumerate(), |w, (i, p)| {
         w.step(&mut at, [p.x, p.y]);
         w.u((p.radius / QUANT).round() as u64);
-        w.i(if fifths { p.level.fifths() as i64 } else { p.level.whole() as i64 });
+        if let Some((l, fifths)) = levels {
+            w.i(if fifths { l[i].fifths() as i64 } else { l[i].whole() as i64 });
+        }
+    });
+}
+
+/// A piece's ramps, after its corners from `RAMPS_BODY_LEVEL`.
+pub(super) fn put_ramps(w: &mut W, ramps: &[LaidRamp]) {
+    w.count(ramps, |w, r| {
+        w.u(r.s0.max(0) as u64);
+        w.u((r.s1 - r.s0).max(0) as u64);
+        w.i(r.to.fifths() as i64);
     });
 }
 
@@ -326,7 +345,12 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
                 w.u(0);
             }
         });
-        put_pis(w, net, d.a, &d.pis, fifths);
+        if level >= RAMPS_BODY_LEVEL {
+            put_pis(w, net, d.a, &d.pis, None);
+            put_ramps(w, &d.ramps);
+        } else {
+            put_pis(w, net, d.a, &d.pis, Some((&corner_levels(net, e), fifths)));
+        }
     });
     // each node's pairs of track end ids (body level 8), those whose ends are still there
     let at = net.end_nodes();

@@ -10,14 +10,27 @@ use crate::track::lateral::q64;
 use crate::track::world::Op;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// A piece's planned corners, ramps and kind (e.g. `StreetTram` -> `Tram`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlannedShape {
+    pub pis: Vec<Corner>,
+    pub ramps: Vec<LaidRamp>,
+    pub kind: TrackKind,
+}
+
+impl PlannedShape {
+    pub fn of(d: &EdgeData) -> Self {
+        Self { pis: d.pis.clone(), ramps: d.ramps.clone(), kind: d.kind }
+    }
+}
+
 /// Held geometry moves waiting for Construct.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MovePlan {
     /// Built nodes with planned coordinates and level.
     pub nodes: BTreeMap<u32, (f64, f64, Lv)>,
-    /// Edges touching a moved node or reshaped built edges: planned PIs and track kind
-    /// (e.g. `StreetTram` -> `Tram`).
-    pub edges: BTreeMap<u32, (Vec<Pi>, TrackKind)>,
+    /// Edges touching a moved node or reshaped built edges.
+    pub edges: BTreeMap<u32, PlannedShape>,
     /// What stands partway along a piece (`Network::place_on_piece`: an anchor station, or the joint of a branch
     /// planned off built track) and moves: its planned chainage there. Trains keep to the one the network holds.
     pub anchors: BTreeMap<u32, f64>,
@@ -278,14 +291,14 @@ pub(crate) struct Moving {
     cut: Vec<PlannedWhole>,
 }
 
-type EdgePlace = Option<([(f64, f64, Lv); 2], Vec<Pi>)>;
+type EdgePlace = Option<([(f64, f64, Lv); 2], Vec<Corner>, Vec<LaidRamp>)>;
 
 /// Whether a piece lies where it did: a cut of the track its joint is on rounds
 /// the joint's place again, by a millimetre at most.
 fn same_place(a: &EdgePlace, b: &EdgePlace) -> bool {
     let near = |p: (f64, f64, Lv), q: (f64, f64, Lv)| (p.0 - q.0).hypot(p.1 - q.1) < 0.05 && p.2 == q.2;
     match (a, b) {
-        (Some((a, x)), Some((b, y))) => near(a[0], b[0]) && near(a[1], b[1]) && x == y,
+        (Some((a, x, h)), Some((b, y, i))) => near(a[0], b[0]) && near(a[1], b[1]) && x == y && h == i,
         _ => false,
     }
 }
@@ -306,9 +319,8 @@ pub(crate) fn after_cuts(cuts: &[(u32, u32, f64)], e: u32, s: f64, len: f64) -> 
 struct PlannedWhole {
     edge: u32,
     kind: TrackKind,
-    ramps: geom::Ramps,
     ends: [(u32, Option<u32>); 2],
-    points: Vec<Pi>,
+    line: Line,
     /// Its length as laid and as planned, m.
     len: [f64; 2],
     /// Its stations, in order: node, middle as laid and as planned, half its platform, m.
@@ -411,7 +423,7 @@ impl Network {
 
     fn edge_place(&self, e: u32) -> EdgePlace {
         let d = self.edge_data(e)?;
-        Some(([d.a, d.b].map(|n| (self.node_x[n as usize], self.node_y[n as usize], self.node_level[n as usize])), d.pis))
+        Some(([d.a, d.b].map(|n| (self.node_x[n as usize], self.node_y[n as usize], self.node_level[n as usize])), d.pis, d.ramps))
     }
 
     /// The planned track waiting to move, before `op`.
@@ -441,11 +453,10 @@ impl Network {
             stops.sort_by(|a, b| a.1.total_cmp(&b.1));
             Some(PlannedWhole {
                 edge,
-                kind: plan.edges.get(&edge).map_or(self.edge_kind[i], |p| p.1),
-                ramps: self.edge_ramps(edge),
+                kind: plan.edges.get(&edge).map_or(self.edge_kind[i], |p| p.kind),
                 ends: self.ends_on(edge)?,
-                points: self.planned_points(plan, edge),
                 len: [self.edge_len[i], self.planned_fit(plan, edge).len],
+                line: self.planned_line(plan, edge),
                 stops,
             })
         };
@@ -456,24 +467,24 @@ impl Network {
     /// piece was planned. One that can't be cut there has no planned shape any more.
     pub(crate) fn cut_moving(&self, was: &Moving, cuts: &[(u32, u32, f64)], plan: &mut MovePlan) {
         'pieces: for w in &was.cut {
-            let (mut rest, mut to, mut parts) = (w.points.clone(), None, vec![]);
+            let (mut rest, mut to, mut parts) = (w.line.clone(), None, vec![]);
             for &(_, new, s) in cuts.iter().filter(|c| c.0 == w.edge) {
-                let cut = geom::with_ramps(w.ramps, || self.cut_vertices(&rest, w.planned(s), None, w.kind.spec().min_radius, w.edge));
+                let cut = self.cut_line(&rest, w.planned(s), None, w.edge);
                 let Ok((_, first, second, at)) = cut else { continue 'pieces };
                 parts.push((new, second, at, to.replace(at)));
                 rest = first;
             }
             parts.push((w.edge, rest, 0.0, to));
-            let joined = |&(e, _, from, to): &(u32, Vec<Pi>, f64, Option<f64>)| {
+            let joined = |&(e, _, from, to): &(u32, Line, f64, Option<f64>)| {
                 self.ends_on(e).is_none_or(|n| (from > 0.0 || n[0] == w.ends[0]) && (to.is_some() || n[1] == w.ends[1]))
             };
             if !parts.iter().all(joined) {
                 continue;
             }
-            for (e, v, from, to) in parts.into_iter().filter(|p| self.edge_ok(p.0)) {
-                let ends = [(from > 0.0, self.edge_a[e as usize], v[0]), (to.is_some(), self.edge_b[e as usize], v[v.len() - 1])];
-                plan.nodes.extend(ends.into_iter().filter(|n| n.0).map(|(_, n, p)| (n, (p.x, p.y, p.level))));
-                plan.edges.insert(e, (v[1..v.len() - 1].to_vec(), w.kind));
+            for (e, line, from, to) in parts.into_iter().filter(|p| self.edge_ok(p.0)) {
+                let ends = [(from > 0.0, self.edge_a[e as usize], line.v[0], line.from), (to.is_some(), self.edge_b[e as usize], line.v[line.v.len() - 1], line.to())];
+                plan.nodes.extend(ends.into_iter().filter(|n| n.0).map(|(_, n, p, level)| (n, (p.x, p.y, level))));
+                plan.edges.insert(e, PlannedShape { pis: line.corners(), ramps: line.ramps, kind: w.kind });
                 plan.anchors.extend(w.stops.iter().filter(|m| self.anchor_of(m.0).is_some_and(|a| a.0 == e)).map(|m| (m.0, m.2 - from)));
             }
         }
@@ -530,20 +541,22 @@ impl Network {
         }
     }
 
-    /// The points of piece `e`'s line as `plan` lays it.
-    fn planned_points(&self, plan: &MovePlan, e: u32) -> Vec<Pi> {
+    /// Piece `e`'s line as `plan` lays it.
+    pub(crate) fn planned_line(&self, plan: &MovePlan, e: u32) -> Line {
         let i = e as usize;
-        let pis = plan.edges.get(&e).map_or_else(|| self.pis.get(self.edge_pis[i]),|p| &p.0[..]);
-        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], pis, |n| self.planned_at(plan, n));
+        let (pis, ramps) = plan.edges.get(&e).map_or_else(|| (self.pis.get(self.edge_pis[i]), self.laid_ramps(e)), |p| (&p.pis[..], &p.ramps[..]));
+        let a = self.edge_a[i];
+        let from = self.planned_at(plan, a).map_or(self.node_level[a as usize], |p| p.2);
+        let mut v = self.line_points([a, self.edge_b[i]], self.edge_shift[i], pis, |n| self.planned_at(plan, n).map(|p| (p.0, p.1)));
         for k in 1..v.len() {
             v[k].x = crate::track::frame::near_x(v[k].x, v[k - 1].x);
         }
-        v
+        Line { v, from, ramps: ramps.to_vec() }
     }
 
     /// Piece `e`'s shape as `plan` lays it.
     fn planned_fit(&self, plan: &MovePlan, e: u32) -> geom::Fit {
-        self.fit_edge(e, &self.planned_points(plan, e))
+        self.fit_line(&self.planned_line(plan, e))
     }
 
     /// Where `plan` puts node `n`, None where it stays: a joint goes to its place along its piece as the plan lays that.
@@ -574,9 +587,9 @@ impl Network {
                 ops.push(Op::Node { id: n, data: Some(nd) });
             }
         }
-        for (&e, (pis, kind)) in &plan.edges {
+        for (&e, to) in &plan.edges {
             if let Some(mut ed) = self.edge_data(e) {
-                ed.pis = pis.clone();
+                (ed.pis, ed.ramps) = (to.pis.clone(), to.ramps.clone());
                 self.joints_planned(plan, e, &mut ed);
                 // T-5418b: the stored records stretched onto the reshaped piece, as a frame conversion does (`save/frame.rs`),
                 // so each end keeps its value; a piece with none is laid again
@@ -584,7 +597,7 @@ impl Network {
                 if !laid {
                     ed.tracks.rescale_eases(self.edge_len[e as usize], self.planned_fit(plan, e).len);
                 }
-                ed.kind = *kind;
+                ed.kind = to.kind;
                 if laid { ops.extend(Op::lay(e, ed)) } else { ops.push(Op::Edge { id: e, data: Some(ed) }) }
             }
         }

@@ -141,20 +141,22 @@ fn end_reach(net: &Network, e: u32, p: u32) -> f64 {
 /// Ramp lengths (m per level) to try in order for `d`:
 /// - picked piece: the longer of its own and its type's standard length, then its own, then `ramp_floor`;
 /// - unpicked piece (`beyond`): its own, then `ramp_floor` only if the piece has no other ramps.
-fn ramp_lengths(d: &EdgeData, beyond: Option<[Lv; 2]>) -> Vec<u16> {
+fn ramp_lengths(d: &EdgeData, beyond: bool) -> Vec<u16> {
     let own = geom::Ramps::of(d.ramp, d.kind).per_level.round() as u16;
     let spec = d.kind.spec();
     let floor = spec.ramp_floor.round() as u16;
-    let mut list = match beyond {
-        None => vec![own.max(ramp_for(spec.v_cap_kmh, spec.ramp_aim)), own, floor],
-        Some([a, b]) if a != b || d.pis.iter().any(|p| p.level != a) => vec![own],
-        Some(_) => vec![own, floor],
+    let mut list = if !beyond {
+        vec![own.max(ramp_for(spec.v_cap_kmh, spec.ramp_aim)), own, floor]
+    } else if d.ramps.is_empty() {
+        vec![own, floor]
+    } else {
+        vec![own]
     };
     list.dedup();
     list
 }
 
-fn try_ramps<T>(d: &EdgeData, beyond: Option<[Lv; 2]>, mut f: impl FnMut(EdgeData) -> Option<T>) -> Option<T> {
+fn try_ramps<T>(d: &EdgeData, beyond: bool, mut f: impl FnMut(EdgeData) -> Option<T>) -> Option<T> {
     let own = geom::Ramps::of(d.ramp, d.kind).per_level.round() as u16;
     for m in ramp_lengths(d, beyond) {
         let mut cand = d.clone();
@@ -169,25 +171,21 @@ fn try_ramps<T>(d: &EdgeData, beyond: Option<[Lv; 2]>, mut f: impl FnMut(EdgeDat
     None
 }
 
+/// Piece `e` with end `p` at level `l` and a ramp back to its own level as near `p` as fits, and how far from `p` its heights
+/// change, m.
 fn ramp_in(net: &Network, e: u32, p: u32, l: Lv) -> Option<(EdgeData, f64)> {
     let mut d = net.edge_data(e)?;
-    let mut ends = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.node_level[n as usize]);
-    let side = usize::from(net.edge_a[e as usize] != p);
-    // No point records who put it there. Only undo the pair this station would have laid itself.
-    if d.pis.len() >= 2 {
-        let i = if side == 0 { 0 } else { d.pis.len() - 2 };
-        let from = ends[side];
-        let to = d.pis[i + 1 - side].level;
-        if d.pis[i + side].level == from && from != to {
-            let mut base = d.clone();
-            base.pis.drain(i..i + 2);
-            let mut flat = ends;
-            flat[side] = to;
-            let replay = geom::with_ramps(net.edge_ramps(e), || ramp_in_at(net, e, &base, p, from, flat, f64::INFINITY, None));
-            if replay.is_some_and(|(laid, _)| laid.pis == d.pis) {
-                d = base;
-                ends = flat;
-            }
+    let side = usize::from(d.a != p);
+    let mut from = net.node_level[d.a as usize];
+    // A ramp this station would have laid itself goes, so a second change of level starts from the track as it was before.
+    // Only one beside its platform or a curve counts: one halfway between two corners may as well be the player's.
+    if !d.ramps.is_empty() {
+        let mut base = d.clone();
+        let near = base.ramps.remove(if side == 0 { 0 } else { d.ramps.len() - 1 });
+        let flat = if side == 0 { near.to } else { from };
+        let replay = geom::with_ramps(net.edge_ramps(e), || ramp_in_at(net, e, &base, p, net.node_level[p as usize], flat, f64::INFINITY, None, false));
+        if replay.is_some_and(|(laid, _)| heights::same(&laid.ramps, &d.ramps)) {
+            (d, from) = (base, flat);
         }
     }
     // Price against the actual profile, including the old ramp, measured from the moving end.
@@ -197,24 +195,26 @@ fn ramp_in(net: &Network, e: u32, p: u32, l: Lv) -> Option<(EdgeData, f64)> {
         reversed = before.iter().rev().map(|&[s, h]| [net.edge_len[e as usize] - s, h]).collect::<Vec<_>>();
         before = &reversed;
     }
-    try_ramps(&d, Some(ends), |cand| ramp_in_at(net, e, &cand, p, l, ends, f64::INFINITY, Some(before)))
+    try_ramps(&d, true, |cand| ramp_in_at(net, e, &cand, p, l, from, f64::INFINITY, Some(before), true))
 }
 
-fn ramp_in_at(net: &Network, e: u32, d: &EdgeData, p: u32, l: Lv, ends: [Lv; 2], limit: f64, before: Option<&[[f64; 2]]>) -> Option<(EdgeData, f64)> {
+/// Piece `e` as `d`, whose a end is at `from`, with end `p` at level `l`: the ramps up to some place on it give way to one
+/// there, the place whose heights change least far from `p` (that far is returned, m, `limit` at most). `legs`: also halfway
+/// between two corners.
+#[allow(clippy::too_many_arguments)]
+fn ramp_in_at(net: &Network, e: u32, d: &EdgeData, p: u32, l: Lv, from: Lv, limit: f64, before: Option<&[[f64; 2]]>, legs: bool) -> Option<(EdgeData, f64)> {
     let (a, b) = (net.edge_a[e as usize], net.edge_b[e as usize]);
     let flip = a != p;
     let m = if flip { a } else { b };
-    let mut old = rebuild_vertices(net, e, d);
-    old[0].level = ends[0];
-    old.last_mut().unwrap().level = ends[1];
+    let mut line = Line { v: rebuild_vertices(net, e, d), from, ramps: d.ramps.clone() };
     if flip {
-        old.reverse();
+        let len = net.fit_shape(&line.v).len;
+        line = line.flipped(len);
     }
-    let f0 = net.fit(&old);
-    if f0.pieces.is_empty() {
+    let f = net.fit_line(&line);
+    if f.pieces.is_empty() {
         return None;
     }
-    let n = old.len();
     // T-4518: the platforms of stations on `e` stay off the ramp, and the ramp ends before the first one.
     let len = net.edge_len[e as usize];
     let (reach, reach_m) = (end_reach(net, e, p), end_reach(net, e, m));
@@ -228,107 +228,50 @@ fn ramp_in_at(net: &Network, e: u32, d: &EdgeData, p: u32, l: Lv, ends: [Lv; 2],
             first_plat = first_plat.min(mid - r);
         }
     }
-    let bad = |g: &geom::Fit| g.issues.len() > f0.issues.len() || g.issues.iter().any(|i| matches!(i, GeomIssue::RampTooShort(..) | GeomIssue::LevelRange(_)));
-    let judge = |v: &[Pi], moved: bool| -> Option<f64> {
-        let g = net.fit(v);
-        if bad(&g) || (g.len - f0.len).abs() > 0.05 {
-            return None;
-        }
-        if moved {
-            let mut s = 0.0;
-            while s < f0.len {
-                let (a, b) = (geom::pos_at(&f0.pieces, s), geom::pos_at(&g.pieces, s));
-                if (a.0 - b.0).hypot(a.1 - b.1) > 0.25 {
-                    return None;
-                }
-                s += 25.0;
-            }
-        }
-        let flat = (geom::height_at(&g.vert, 0.0) - l.m()).abs() < 1e-6 && !geom::on_ramp(&g.vert, 0.0, reach + 1.0);
-        if !flat || (reach_m > 0.0 && geom::on_ramp(&g.vert, g.len - reach_m - 1.0, g.len)) || platforms.iter().any(|&(a, b)| geom::on_ramp(&g.vert, a, b)) {
-            return None;
-        }
-        let c = changed_to(before.unwrap_or(&f0.vert), &g.vert, g.len);
-        if c > limit + 1e-6 || c > first_plat || (reach_m > 0.0 && c > g.len - reach_m - 1.0) {
-            return None;
-        }
-        Some(c)
-    };
-    let mut base = old.clone();
-    base[0].level = l;
-    let mut best: Option<(f64, Vec<Pi>)> = None;
-    let mut take = |v: Vec<Pi>, moved: bool| {
-        if let Some(c) = judge(&v, moved) {
-            if best.as_ref().map_or(true, |b| c < b.0 - 1e-6) {
-                best = Some((c, v));
-            }
-        }
-    };
-    // the corners up to the j-th on the new level, the ramp centred on the leg after
-    for j in 0..n - 1 {
-        let mut v = base.clone();
-        for p in &mut v[1..=j] {
-            p.level = l;
-        }
-        take(v, false);
-    }
-    // two new vertices holding the ramp on a straight, from just past the platform or a curve's end
-    let radius = if d.kind.is_hsr() { quant(design_radius(V_HSR * 3.6)) } else { 0.0 };
-    for (j, q) in f0.pieces.iter().enumerate() {
-        if q.k != 0.0 {
-            continue;
-        }
-        let i = f0.piece_at_vertex[j] as usize;
-        if old[i].level != old[i + 1].level {
-            continue;
-        }
-        // Inserting vertices before a pre-existing RadiusTooSmall on an old save shifts its index so
-        // `apply_checked` would treat it as a new issue; let Loop 1 keep the existing vertex indices.
-        if f0.issues.iter().any(|x| matches!(x, GeomIssue::RadiusTooSmall(k) if *k > i)) {
-            continue;
-        }
+    // every place a ramp may have its middle: halfway along a leg, on another ramp's, and on a straight from just past the
+    // platform or a curve's end
+    let lay = geom::ramps();
+    let mut at: Vec<f64> = f.vert_s.windows(2).filter(|_| legs).map(|w| (w[0] + w[1]) / 2.0).chain(line.ramps.iter().map(|r| r.mid())).collect();
+    at.extend(f.pieces.iter().filter(|q| q.k == 0.0).filter_map(|q| {
         let u = (q.s0 + 1.0).max(reach + PAST_PLATFORM);
-        let w = u + geom::ramps().per_level * l.diff(old[i].level) + 0.01;
-        if w > q.s0 + q.len - 1.0 {
-            continue;
+        let w = u + lay.per_level * l.diff(heights::level_at(line.from, &line.ramps, u)) + 0.01;
+        (w <= q.s0 + q.len - 1.0).then_some((u + w) / 2.0)
+    }));
+    let judge = |c: f64| -> Option<(f64, Vec<LaidRamp>)> {
+        let k = line.ramps.partition_point(|r| r.mid() <= c + 1e-3);
+        let (to, rest) = (heights::end_level(line.from, &line.ramps[..k]), &line.ramps[k..]);
+        let mut ramps = vec![];
+        if to != l {
+            let dl = l.diff(to);
+            let (a, b) = geom::ramp_within(c, lay.per_level * dl, lay.floor * dl, 0.0, rest.first().map_or(f.len, |r| r.span().0))?;
+            ramps.push(LaidRamp::new(a, b, to));
         }
-        let at = |s: f64, level: Lv| {
-            let (x, y, _) = q.at(s - q.s0);
-            Pi::new(quant(x), quant(y), radius, level)
-        };
-        let mut v: Vec<Pi> = base[..=i].to_vec();
-        for p in &mut v[1..] {
-            p.level = l;
+        ramps.extend_from_slice(rest);
+        if !heights::issues(l, &ramps, lay.floor, Lv::MIN).is_empty() {
+            return None;
         }
-        v.push(at(u, l));
-        v.push(at(w, old[i].level));
-        v.extend_from_slice(&old[i + 1..]);
-        // the corners either side keep the curve their legs gave them
-        for k in [i, i + 3] {
-            if k > 0 && k < v.len() - 1 && v[k].radius == 0.0 {
-                let src = if k == i { i } else { i + 1 };
-                if f0.radius[src] > 0.0 {
-                    v[k].radius = floor_mm(f0.radius[src]);
-                }
-            }
+        let vert = heights::vert(l, &ramps, f.len);
+        if geom::on_ramp(&vert, 0.0, reach + 1.0) || (reach_m > 0.0 && geom::on_ramp(&vert, f.len - reach_m - 1.0, f.len)) || platforms.iter().any(|&(a, b)| geom::on_ramp(&vert, a, b)) {
+            return None;
         }
-        take(v, true);
+        let c = changed_to(before.unwrap_or(&f.vert), &vert, f.len);
+        (c <= limit + 1e-6 && c <= first_plat && (reach_m <= 0.0 || c <= f.len - reach_m - 1.0)).then_some((c, ramps))
+    };
+    let mut best: Option<(f64, Vec<LaidRamp>)> = None;
+    for (c, ramps) in at.into_iter().filter_map(judge) {
+        if best.as_ref().is_none_or(|b| c < b.0 - 1e-6) {
+            best = Some((c, ramps));
+        }
     }
-    let (c, mut v) = best?;
-    if flip {
-        v.reverse();
-    }
-    let mut out = d.clone();
-    out.pis = v[1..v.len() - 1].to_vec();
-    Some((out, c))
+    let (c, ramps) = best?;
+    let ramps = if flip { heights::flip(l, &ramps, f.len) } else { ramps };
+    Some((EdgeData { ramps, ..d.clone() }, c))
 }
 
-/// `e` whole on level `l`.
-fn whole_at(net: &Network, e: u32, l: Lv) -> Option<EdgeData> {
+/// `e` whole on one level.
+fn whole_at(net: &Network, e: u32) -> Option<EdgeData> {
     let mut d = net.edge_data(e)?;
-    for p in &mut d.pis {
-        p.level = l;
-    }
+    d.ramps.clear();
     Some(d)
 }
 
@@ -411,7 +354,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool) -> Bey
         // `last_node`, the node after the last
         let all_whole = |run: &mut Run, upto: usize, last_node: bool| {
             for (k, &(e, p)) in chain[..upto].iter().enumerate() {
-                run.ops.extend(whole_at(net, e, l).into_iter().flat_map(|d| Op::lay(e, d)));
+                run.ops.extend(whole_at(net, e).into_iter().flat_map(|d| Op::lay(e, d)));
                 run.edges.push((e, p, net.edge_len[e as usize]));
                 let m = other(e, p);
                 if k + 1 < upto || last_node {
@@ -509,7 +452,7 @@ fn movable(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
     })
 }
 
-fn rebuild_vertices(net: &Network, e: u32, d: &EdgeData) -> Vec<Pi> {
+fn rebuild_vertices(net: &Network, e: u32, d: &EdgeData) -> Vec<Corner> {
     let (a, b) = (net.edge_a[e as usize], net.edge_b[e as usize]);
     let mut v = net.line_points([a, b], d.shift, &d.pis, |_| None);
     if net.frame().scaled() {
@@ -527,7 +470,7 @@ fn strip_straight_pis(net: &Network, e: u32, d: &mut EdgeData) {
         return;
     }
     let v = rebuild_vertices(net, e, d);
-    let f0 = net.fit(&v);
+    let f0 = net.fit_shape(&v);
     let mut keep: Vec<usize> = (0..v.len()).collect();
     loop {
         let before = keep.len();
@@ -578,25 +521,21 @@ fn edge_ops(net: &Network, cand: &[u32], w: Want, e: u32) -> Result<Vec<Op>, Ref
         let (a, b) = (net.edge_a[e as usize], net.edge_b[e as usize]);
         let stay_a = (!movable(net, cand, w, a) && net.node_level[a as usize] != l).then_some(net.node_level[a as usize]);
         let stay_b = (!movable(net, cand, w, b) && net.node_level[b as usize] != l).then_some(net.node_level[b as usize]);
-        if stay_a.is_some() || stay_b.is_some() || old.pis.iter().any(|p| p.level != l) {
+        if stay_a.is_some() || stay_b.is_some() || !old.ramps.is_empty() || net.node_level[a as usize] != l {
             strip_straight_pis(net, e, &mut d);
         }
-        for p in &mut d.pis {
-            p.level = l;
-        }
+        d.ramps.clear();
         if stay_a.is_some() || stay_b.is_some() {
             let len = net.edge_len[e as usize];
-            let Some(next) = try_ramps(&d, None, |mut d| {
-                let mut ends = [l, l];
+            let Some(next) = try_ramps(&d, false, |mut d| {
                 let mut limit = f64::INFINITY;
                 if let Some(la) = stay_a {
-                    let (next, c) = ramp_in_at(net, e, &d, a, la, ends, f64::INFINITY, None)?;
+                    let (next, c) = ramp_in_at(net, e, &d, a, la, l, f64::INFINITY, None, true)?;
                     d = next;
-                    ends[0] = la;
                     limit = len - c;
                 }
                 if let Some(lb) = stay_b {
-                    d = ramp_in_at(net, e, &d, b, lb, ends, limit, None)?.0;
+                    d = ramp_in_at(net, e, &d, b, lb, stay_a.unwrap_or(l), limit, None, true)?.0;
                 }
                 Some(d)
             }) else {
@@ -604,9 +543,11 @@ fn edge_ops(net: &Network, cand: &[u32], w: Want, e: u32) -> Result<Vec<Op>, Ref
             };
             d = next;
         }
-        if d.pis != old.pis || d.ramp != old.ramp {
+        if d.pis != old.pis || d.ramps != old.ramps || d.ramp != old.ramp {
             return Ok(Op::lay(e, d).into());
         }
+    } else if retype.is_some() {
+        d.ramps = heights::lay_again(net.node_level[d.a as usize], &d.ramps, net.edge_len[e as usize], geom::Ramps::of(d.ramp, d.kind));
     }
     Ok(if retype.is_some() { vec![Op::Edge { id: e, data: Some(d) }] } else { vec![] })
 }
@@ -1025,7 +966,7 @@ impl TrackApi {
         let (edges, mut stations, level, kind) = self.rebuild_pick(edges, stations, level, kind);
         let plan = self.plan_edges(&edges, level, kind, true, &stations);
         let net = &self.w.net;
-        // an edge with no corners has no level of its own: its nodes' levels are its profile; the track
+        // a piece that moves whole is in no op of its own: its nodes' levels are its change; the track
         // beyond the pick that a station's ramp takes is charged for the stretch that changes
         let outside = |e: u32| plan.beyond.iter().any(|x| x.0 == e);
         let moved_nodes: Vec<u32> = plan.take.iter().filter_map(|op| match op { Op::Node { id, data: Some(_) } => Some(*id), _ => None }).collect();
@@ -1062,15 +1003,12 @@ impl TrackApi {
                         Op::Edge { id, data: Some(d) } if *id == e => Some(d),
                         _ => None,
                     });
-                    let (mut v, ramps) = match data {
-                        Some(d) => (rebuild_vertices(net, e, d), geom::Ramps::of(d.ramp, d.kind)),
-                        None => (net.edge_vertices(e), net.edge_ramps(e)),
-                    };
-                    if let Some(l) = level {
-                        if moved_nodes.contains(&net.edge_a[e as usize]) { v[0].level = l; }
-                        if moved_nodes.contains(&net.edge_b[e as usize]) { v.last_mut().unwrap().level = l; }
-                    }
-                    geom::with_ramps(ramps, || net.fit(&v))
+                    let a = net.edge_a[e as usize];
+                    let from = level.filter(|_| moved_nodes.contains(&a)).unwrap_or(net.node_level[a as usize]);
+                    net.fit_line(&match data {
+                        Some(d) => Line { v: rebuild_vertices(net, e, d), from, ramps: d.ramps.clone() },
+                        None => Line { from, ..net.edge_line(e) },
+                    })
                 });
                 if crate::track::cost::level_of(geom::height_at(&fit.vert, mid.clamp(0.0, fit.len))) != net.node_level[n as usize] {
                     charged.push(n);

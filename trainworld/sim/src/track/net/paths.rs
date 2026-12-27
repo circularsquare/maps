@@ -632,21 +632,20 @@ impl Network {
         None
     }
 
-    /// Chainage spans of edge `e` that lie on a ramp (the height changes along them), as the edge is fitted now.
+    /// Chainage spans of edge `e` that lie on a ramp (the height changes along them).
     pub fn ramp_spans(&self, e: u32) -> Vec<(f64, f64)> {
-        let f = geom::with_ramps(self.edge_ramps(e), || self.fit(&self.edge_vertices(e)));
-        f.vert.windows(2).filter(|w| w[0][1] != w[1][1]).map(|w| (w[0][0], w[1][0])).collect()
+        self.laid_ramps(e).iter().map(|r| r.span()).collect()
     }
 
     /// Store the wanted fitted radius on any interior corner whose radius re-fitting would shift
     /// (by more than 1 cm), repeating until no corner changes (at most one transition per corner).
-    pub(crate) fn keep_radii(&self, pis: &mut [Pi], want: &[f64]) {
+    pub(crate) fn keep_radii(&self, pis: &mut [Corner], want: &[f64]) {
         debug_assert_eq!(pis.len(), want.len());
         if pis.len() < 3 {
             return;
         }
         loop {
-            let f = self.fit(pis);
+            let f = self.fit_shape(pis);
             let mut changed = false;
             for j in 1..pis.len() - 1 {
                 if want[j] > 0.0 && (f.radius[j] - want[j]).abs() > 0.01 {
@@ -675,7 +674,7 @@ impl Network {
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
-        geom::with_ramps(self.edge_ramps(e), || self.split_plan_in(e, s))
+        self.split_plan_in(e, s)
     }
 
     /// Where a drawn end that cuts piece `e` at chainage `s` goes (T-3690, T-7411): `s` where the cut as it snaps is
@@ -722,8 +721,8 @@ impl Network {
     }
 
     /// Host stretch between chainages `lo` and `hi` on piece `e` without applying a split or sketch.
-    /// Returns the stretch's vertex list (both endpoints and interior PIs).
-    pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Vec<Pi>, Issue> {
+    /// Returns the stretch's line (both endpoints, interior corners and ramps).
+    pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Line, Issue> {
         use crate::track::lateral::q64;
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
@@ -732,29 +731,27 @@ impl Network {
         if lo < -1e-6 || hi > len + 1e-6 || hi <= lo {
             return Err(Issue::SplitPoint { edge: e });
         }
-        geom::with_ramps(self.edge_ramps(e), || {
-            let mut v = self.edge_vertices(e);
-            let min_r = self.edge_kind[e as usize].spec().min_radius;
-            let nodes = self.edge_recs[e as usize].blueprint_nodes();
-            let planned = |s: f64| nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
-            let mut s_lo = 0.0;
-            if lo > 1e-6 {
-                let (_, _, p2, at) = self.cut_vertices(&v, lo, planned(lo), min_r, e)?;
-                v = p2;
-                s_lo = at;
-            }
-            if hi < len - 1e-6 {
-                let planned_hi = planned(hi).map(|ps| ps - s_lo);
-                let (_, p1, _, _) = self.cut_vertices(&v, hi - s_lo, planned_hi, min_r, e)?;
-                v = p1;
-            }
-            Ok(v)
-        })
+        let mut line = self.edge_line(e);
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        let planned = |s: f64| nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
+        let mut s_lo = 0.0;
+        if lo > 1e-6 {
+            let (_, _, second, at) = self.cut_line(&line, lo, planned(lo), e)?;
+            line = second;
+            s_lo = at;
+        }
+        if hi < len - 1e-6 {
+            let planned_hi = planned(hi).map(|ps| ps - s_lo);
+            line = self.cut_line(&line, hi - s_lo, planned_hi, e)?.1;
+        }
+        Ok(line)
     }
 
-    pub(super) fn cut_vertices(&self, v: &[Pi], s: f64, planned: Option<f64>, min_radius: f64, e: u32) -> Result<(NodeData, Vec<Pi>, Vec<Pi>, f64), Issue> {
+    /// `line` cut at chainage `s`: the node there, the two parts and where the cut fell. `e`: the piece an issue names.
+    pub(super) fn cut_line(&self, line: &Line, s: f64, planned: Option<f64>, e: u32) -> Result<(NodeData, Line, Line, f64), Issue> {
         use crate::track::lateral::q64;
-        let f = self.fit(v);
+        let f = self.fit_line(line);
+        let v = &line.v[..];
         let mut s = planned.unwrap_or(s);
         let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
         if !room.contains(&s) {
@@ -772,14 +769,14 @@ impl Network {
         if geom::on_ramp(&f.vert, s - 1.0, s + 1.0) {
             return Err(Issue::SplitPoint { edge: e });
         }
-        let z = geom::height_at(&f.vert, s);
-        let level = cost::level_of(z);
+        let (level, second) = heights::slice(line.from, &line.ramps, s, f.len);
+        let ramps = [heights::slice(line.from, &line.ramps, 0.0, s).1, second];
         let j = geom::piece_at(&f.pieces, s);
         let piece = f.pieces[j];
         let (x, y, th) = piece.at(s - piece.s0);
         let node = NodeData { x: quant(x), y: quant(y), level, flying: false };
-        let marker = Pi::new(node.x, node.y, 0.0, level);
-        let (mut p1, mut p2): (Vec<Pi>, Vec<Pi>);
+        let marker = Corner::new(node.x, node.y, 0.0);
+        let (mut p1, mut p2): (Vec<Corner>, Vec<Corner>);
         let (mut w1, mut w2): (Vec<f64>, Vec<f64>);
         let inside_arc = piece.k != 0.0 && s > piece.s0 + 1e-9 && s < piece.s0 + piece.len - 1e-9;
         if inside_arc {
@@ -791,24 +788,24 @@ impl Network {
             let d2 = piece.plen - d1;
             let t1 = rt * (d1 * piece.k.abs() / 2.0).tan();
             let t2 = rt * (d2 * piece.k.abs() / 2.0).tan();
-            let mut pi1 = Pi::new(quant(x - t1 * th.cos()), quant(y - t1 * th.sin()), 0.0, v[m].level);
-            let mut pi2 = Pi::new(quant(x + t2 * th.cos()), quant(y + t2 * th.sin()), 0.0, v[m].level);
+            let mut pi1 = Corner::new(quant(x - t1 * th.cos()), quant(y - t1 * th.sin()), 0.0);
+            let mut pi2 = Corner::new(quant(x + t2 * th.cos()), quant(y + t2 * th.sin()), 0.0);
             // On the millimetre grid a new PI a few metres from the node turns by a slightly
             // different angle than the arc did, and at the arc's radius its curve would overrun
             // the leg to the node ("does not fit", T-258). Each takes the radius that ends its
             // curve at the node; that is the arc's to well under 1% unless the PI is within a few
             // metres of the node. Prefer the arc's end then, provided it is a legal cut.
             // the radius at `p` (between `a` and `b`) whose tangent is `leg` long
-            let fits = |a: (f64, f64), p: &Pi, b: (f64, f64), leg: f64| -> f64 {
+            let fits = |a: (f64, f64), p: &Corner, b: (f64, f64), leg: f64| -> f64 {
                 let half = geom::wrap((b.1 - p.y).atan2(b.0 - p.x) - (p.y - a.1).atan2(p.x - a.0)).abs() / 2.0;
                 if half < 1e-12 { f64::INFINITY } else { leg / half.tan() }
             };
-            let to_node = |p: &Pi| (node.x - p.x).hypot(node.y - p.y);
+            let to_node = |p: &Corner| (node.x - p.x).hypot(node.y - p.y);
             let r1 = fits((v[m - 1].x, v[m - 1].y), &pi1, (node.x, node.y), to_node(&pi1));
             let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
             let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
             if planned.is_none() && r1.min(r2) < 0.99 * rt && room.contains(&end) {
-                return self.cut_vertices(v, end, None, min_radius, e);
+                return self.cut_line(line, end, None, e);
             }
             let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));
             pi1.radius = radius(r1, 0.0, ds);
@@ -832,8 +829,8 @@ impl Network {
             } else {
                 f.piece_at_vertex[j] as usize
             };
-            // A PI at the split point (a joint kept for its level, T-622) is the node now.
-            let at_node = |p: &Pi| (p.x - node.x).hypot(p.y - node.y) < 0.01;
+            // A corner at the split point is the node now.
+            let at_node = |p: &Corner| (p.x - node.x).hypot(p.y - node.y) < 0.01;
             let drop_prev = i > 0 && at_node(&v[i]);
             let drop_next = i + 1 < v.len() - 1 && at_node(&v[i + 1]);
             p1 = v[..i + !drop_prev as usize].to_vec();
@@ -844,70 +841,25 @@ impl Network {
             p2.extend_from_slice(&v[i + 1 + drop_next as usize..]);
             w2 = vec![0.0];
             w2.extend_from_slice(&f.radius[i + 1 + drop_next as usize..]);
-            // T-622: a ramp is centred between the two vertices of the leg, so cutting the leg
-            // would move it. Where the ramp lies on one straight, a vertex at each end of it (on
-            // the track, no turn) holds it where it was, on whichever side of the cut it is.
-            if !drop_prev && !drop_next && v[i].level != v[i + 1].level {
-                let (l0, l1) = (v[i].level, v[i + 1].level);
-                // the ramp as laid (T-3027: its length is the edge's), one vertex pair per level change
-                let m = (0..i).filter(|&k| v[k].level != v[k + 1].level).count();
-                let (r0, r1) = match (f.vert.get(1 + 2 * m), f.vert.get(2 + 2 * m)) {
-                    (Some(a), Some(b)) => (a[0] - 0.01, b[0] + 0.01),
-                    _ => {
-                        let half = geom::ramps().per_level * l1.diff(l0) / 2.0 + 0.01;
-                        let c = (f.vert_s[i] + f.vert_s[i + 1]) / 2.0;
-                        (c - half, c + half)
-                    }
-                };
-                let (j0, j1) = (geom::piece_at(&f.pieces, r0), geom::piece_at(&f.pieces, r1));
-                if r0 > 0.5 && r1 < f.len - 0.5 && j0 == j1 && f.pieces[j0].k == 0.0 {
-                    let at = |r: f64, level: Lv| {
-                        let (x, y, _) = geom::pos_at(&f.pieces, r);
-                        Pi::new(quant(x), quant(y), 0.0, level)
-                    };
-                    let ramp = [at(r0, l0), at(r1, l1)];
-                    if r1 < s {
-                        let at = p1.len() - 1;
-                        p1.splice(at..at, ramp);
-                        w1.splice(at..at, [0.0, 0.0]);
-                    } else if r0 > s {
-                        p2.splice(1..1, ramp);
-                        w2.splice(1..1, [0.0, 0.0]);
-                    }
-                }
-            }
         }
-        // Keep every corner at its fitted radius (after any ramp splice, which shortens its leg).
+        // Keep every corner at its fitted radius.
         self.keep_radii(&mut p1, &w1);
         self.keep_radii(&mut p2, &w2);
-        // T-4112: a ramp is centred between its two vertices, and a cut moves any vertex it changes: cut inside an arc,
-        // each part's PI sits at the middle of its own part of the arc, so a ramp that PI held slides along (225 m, onto
-        // water, for a station 5 km away). A ramp the cut moved is held where it was, as a bridge holds its ramps.
-        let scaled = self.frame.scaled();
-        for (part, s0, s1) in [(&mut p1, 0.0, s), (&mut p2, s, f.len)] {
-            let want = geom::profile_between(&f.vert, s0, s1);
-            if !geom::same_profile(&self.fit(part).vert, &want, 1.0) {
-                let held = crate::track::bridge::with_min_radius(min_radius, || crate::track::bridge::hold_ramps(part, scaled, &want));
-                if let Some(v) = held {
-                    *part = v;
-                }
-            }
-        }
-        Ok((node, p1, p2, s))
+        let [first, second] = ramps;
+        Ok((node, Line { v: p1, from: line.from, ramps: first }, Line { v: p2, from: level, ramps: second }, s))
     }
 
     pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
         use crate::track::lateral::q64;
-        let v = self.edge_vertices(e);
         let nodes = self.edge_recs[e as usize].blueprint_nodes();
         let planned = nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
-        let (node, p1, p2, s) = self.cut_vertices(&v, s, planned, self.edge_kind[e as usize].spec().min_radius, e)?;
+        let (node, p1, p2, s) = self.cut_line(&self.edge_line(e), s, planned, e)?;
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
         let [sa, sb] = self.edge_shift[i];
-        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i], shift: [sa, EndShift::NONE] };
-        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i], shift: [EndShift::NONE, sb] };
+        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1.corners(), ramps: p1.ramps, built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i], shift: [sa, EndShift::NONE] };
+        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2.corners(), ramps: p2.ramps, built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i], shift: [EndShift::NONE, sb] };
         if let Some(bp) = nodes.iter().find(|x| x.s == q64(s)) {
             a.b = bp.node;
             b.a = bp.node;

@@ -600,15 +600,17 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     assert_same_ends(&b, world_ends(&b, eb, sb_a_r), world_ends(&b_twin, b_right, sb_t_r), "beside blueprint branch (right)");
 
     // 3. stretch_plan matches the split twin's middle piece vertices (straight and curved).
-    let assert_same_pis = |api: &TrackApi, got: &[Pi], want: &[Pi], label: &str| {
+    let assert_same_pis = |api: &TrackApi, got: &[Corner], want: &[Corner], label: &str| {
         assert_eq!(got.len(), want.len(), "{label} vertex count mismatch");
         for (i, (g, w)) in got.iter().zip(want).enumerate() {
             let dist_m = (g.x - w.x).hypot(g.y - w.y) / api.w.net.k_at(g.y);
-            assert!(dist_m < 1e-3 && (g.radius - w.radius).abs() < 1e-2 && g.level == w.level, "{label} vertex {i} mismatch: {g:?} vs {w:?}");
+            assert!(dist_m < 1e-3 && (g.radius - w.radius).abs() < 1e-2, "{label} vertex {i} mismatch: {g:?} vs {w:?}");
         }
     };
     let stretch_straight = a.w.net.stretch_plan(e, 2000.0, 2150.0).unwrap();
-    assert_same_pis(&a, &stretch_straight, &twin.w.net.edge_vertices(e_mid), "stretch_plan straight");
+    let split = twin.w.net.edge_line(e_mid);
+    assert_same_pis(&a, &stretch_straight.v, &split.v, "stretch_plan straight");
+    assert_eq!((stretch_straight.from, &stretch_straight.ramps), (split.from, &split.ramps), "stretch_plan straight heights");
 
     let mut c = api();
     c.set_cash(6000.0);
@@ -620,17 +622,21 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     let stretch_curved = c.w.net.stretch_plan(ec, lo_c, hi_c).unwrap();
     let half_lo = c.w.net.stretch_plan(ec, 0.0, hi_c).unwrap();
     let half_hi = c.w.net.stretch_plan(ec, lo_c, len_c).unwrap();
-    let (_, _, second_edge, s_lo) = c.w.net.split_plan_at(ec, lo_c).unwrap();
+    let (cut, _, second_edge, s_lo) = c.w.net.split_plan_at(ec, lo_c).unwrap();
     let (_, first_hi, _, _) = c.w.net.split_plan_at(ec, hi_c).unwrap();
-    assert_eq!(half_lo[1..half_lo.len() - 1], first_hi.pis[..], "stretch_plan(0, hi) matches split_plan_at first half");
-    assert_eq!(half_hi[1..half_hi.len() - 1], second_edge.pis[..], "stretch_plan(lo, len) matches split_plan_at second half");
+    assert_eq!(half_lo.corners(), first_hi.pis, "stretch_plan(0, hi) matches split_plan_at first half");
+    assert_eq!(half_hi.corners(), second_edge.pis, "stretch_plan(lo, len) matches split_plan_at second half");
+    assert_eq!((half_lo.from, &half_lo.ramps), (c.w.net.edge_line(ec).from, &first_hi.ramps), "first half heights");
+    assert_eq!((half_hi.from, &half_hi.ramps), (cut.level, &second_edge.ramps), "second half heights");
 
     let (n1, e1, n2, e2) = (c.w.net.alloc_node(), c.w.net.alloc_edge(), c.w.net.alloc_node(), c.w.net.alloc_edge());
     assert_eq!(c.run(Op::Batch(vec![
         Op::Split { edge: ec, s: lo_c, node: n1, new_edge: e1 },
         Op::Split { edge: e1, s: hi_c - s_lo, node: n2, new_edge: e2 },
     ])), 0, "{}", c.issues());
-    assert_same_pis(&c, &stretch_curved, &c.w.net.edge_vertices(e1), "stretch_plan curved");
+    let split = c.w.net.edge_line(e1);
+    assert_same_pis(&c, &stretch_curved.v, &split.v, "stretch_plan curved");
+    assert_eq!((stretch_curved.from, &stretch_curved.ramps), (split.from, &split.ramps), "stretch_plan curved heights");
 }
 
 /// Lay the same crossover on `a` (drawn with the crossover tool as blueprint nodes on unsplit host `e_a`)

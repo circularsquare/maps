@@ -1819,7 +1819,6 @@ fn t7181_weik_one_way_marks_survive_play() {
 fn t7261_her_sao_paulo_hairpin() {
     use crate::track::geom::{self, GeomIssue};
     use crate::track::net::Issue;
-    use crate::track::params::R_CAP;
     let sp_path = std::env::var("T7261_SAVE").unwrap_or_else(|_| {
         let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t7261/fetched/sao-paulo-day-926.save");
         if std::path::Path::new(in_tree).exists() {
@@ -1855,7 +1854,7 @@ fn t7261_her_sao_paulo_hairpin() {
                 }
                 let verts = n.edge_vertices(e);
                 let min_r = n.edge_kind[e as usize].spec().min_radius;
-                let f = geom::with_ramps(n.edge_ramps(e), || geom::fit_min(&verts, n.frame().scaled(), R_CAP, min_r));
+                let f = geom::at_least(n.fit_shape(&verts), min_r);
                 let centre_tight = f.issues.iter().any(|g| matches!(g, GeomIssue::RadiusTooSmall(_)));
                 let all_tight = n.validate_only(&[e], &[], &[]).iter().any(|i| matches!(i, Issue::Geom { issue: GeomIssue::RadiusTooSmall(_), .. }));
                 all_tight && !centre_tight

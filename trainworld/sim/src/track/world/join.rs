@@ -1,24 +1,30 @@
 //! Joining pieces across plain joints into one (T-244, T-418).
 
 use super::*;
-use crate::track::geom::Pi;
+use crate::track::geom::{Corner, Lv};
+use crate::track::heights::{self, LaidRamp, Line};
 use crate::track::lateral::beside_s;
 use crate::track::net::EndShift;
 
 /// An edge's vertices (`Network::line_points`); `moved` puts nodes somewhere else.
-pub(crate) fn vertices_of(net: &Network, d: &EdgeData, moved: &[(u32, f64, f64)]) -> Vec<Pi> {
-    net.line_points([d.a, d.b], d.shift, &d.pis, |n| moved.iter().find(|m| m.0 == n).map(|m| (m.1, m.2, net.node_level[n as usize])))
+pub(crate) fn vertices_of(net: &Network, d: &EdgeData, moved: &[(u32, f64, f64)]) -> Vec<Corner> {
+    net.line_points([d.a, d.b], d.shift, &d.pis, |n| moved.iter().find(|m| m.0 == n).map(|m| (m.1, m.2)))
+}
+
+/// An edge's line, with its nodes at their levels now (`vertices_of`).
+pub(crate) fn line_of(net: &Network, d: &EdgeData, moved: &[(u32, f64, f64)]) -> Line {
+    Line { v: vertices_of(net, d, moved), from: net.node_level[d.a as usize], ramps: d.ramps.clone() }
 }
 
 /// Join the vertex lists (each paired with its fitted radii) of consecutive pieces into one vertex list,
-/// dropping collinear level-matching joints and freezing any corner radius that re-fitting would shift.
-pub(crate) fn concat_part_pis(net: &Network, parts: Vec<(Vec<Pi>, Vec<f64>)>) -> Vec<Pi> {
-    let mut verts: Vec<(Pi, f64)> = vec![];
+/// dropping collinear joints and freezing any corner radius that re-fitting would shift.
+fn concat_part_pis(net: &Network, parts: Vec<(Vec<Corner>, Vec<f64>)>) -> Vec<Corner> {
+    let mut verts: Vec<(Corner, f64)> = vec![];
     let last = parts.len() - 1;
-    let mut before: Option<Pi> = None;
+    let mut before: Option<Corner> = None;
     for (p, (v, r)) in parts.into_iter().enumerate() {
         if let Some(prev) = before {
-            if !(prev.level == v[0].level && v[0].level == v[1].level) || !geom::near_straight(prev, v[0], v[1]) {
+            if !geom::near_straight(prev, v[0], v[1]) {
                 verts.push((v[0], 0.0));
             }
         }
@@ -26,14 +32,14 @@ pub(crate) fn concat_part_pis(net: &Network, parts: Vec<(Vec<Pi>, Vec<f64>)>) ->
         before = v.len().checked_sub(2).map(|k| v[k]);
         verts.extend(v.into_iter().zip(r).take(keep).skip(1.min(p)));
     }
-    let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
+    let mut pis: Vec<Corner> = verts.iter().map(|v| v.0).collect();
     let want: Vec<f64> = verts.iter().map(|v| v.1).collect();
     net.keep_radii(&mut pis, &want);
     pis
 }
 
 /// The line `by` m left of the one through `v`, whose corners have the radii `r`: every curve about the same middle.
-pub(crate) fn line_beside(net: &Network, v: Vec<Pi>, r: Vec<f64>, by: f64) -> (Vec<Pi>, Vec<f64>) {
+pub(crate) fn line_beside(net: &Network, v: Vec<Corner>, r: Vec<f64>, by: f64) -> (Vec<Corner>, Vec<f64>) {
     if by == 0.0 {
         return (v, r);
     }
@@ -52,13 +58,63 @@ pub(crate) fn line_beside(net: &Network, v: Vec<Pi>, r: Vec<f64>, by: f64) -> (V
         let (dx, dy) = geom::corner_aside(from, to, by * if scaled { crate::track::frame::merc_k(p.y) } else { 1.0 });
         let left = from.0 * to.1 - from.1 * to.0 > 0.0;
         let radius = if r[i] > 0.0 { quant((if left { r[i] - by } else { r[i] + by }).max(1.0)) } else { 0.0 };
-        (Pi::new(quant(p.x + dx), quant(p.y + dy), radius, p.level), radius)
+        (Corner::new(quant(p.x + dx), quant(p.y + dy), radius), radius)
     });
     moved.unzip()
 }
 
-/// How far a ramp may sit from where it was after pieces join, m (`heights_kept`).
-const RAMP_KEPT_M: f64 = 0.5;
+/// A stretch of laid track as it lies along a line beside it.
+pub(crate) struct Beside {
+    /// Its vertices on that line, with each corner's radius.
+    verts: (Vec<Corner>, Vec<f64>),
+    from: Lv,
+    ramps: Vec<LaidRamp>,
+    /// How its own line runs along that (`beside_s`).
+    along: Vec<[f64; 2]>,
+    len: f64,
+}
+
+impl Beside {
+    /// `line`, turned round first where `flip`, `by` m to its left.
+    pub(crate) fn new(net: &Network, line: Line, flip: bool, by: f64) -> Self {
+        let fit = net.fit_shape(&line.v);
+        let mut r = fit.radius;
+        // where its straights and curves start and end
+        let cuts = |pieces: &[geom::Piece]| [0.0].into_iter().chain(pieces.iter().map(|p| p.s0 + p.len)).collect::<Vec<f64>>();
+        let mut own = cuts(&fit.pieces);
+        let mut line = line;
+        if flip {
+            line = line.flipped(fit.len);
+            r.reverse();
+            own = own.iter().rev().map(|s| fit.len - s).collect();
+        }
+        let Line { v, from, mut ramps } = line;
+        let verts = line_beside(net, v, r, by);
+        let (mut along, mut len) = (vec![], fit.len);
+        if by != 0.0 {
+            let on = net.fit_shape(&verts.0);
+            let to = cuts(&on.pieces);
+            along = if to.len() == own.len() { own.into_iter().zip(to).map(|(s, t)| [s, t]).collect() } else { vec![[0.0, 0.0], [fit.len, on.len]] };
+            len = beside_s(&along, fit.len);
+            for r in &mut ramps {
+                let (a, b) = r.span();
+                *r = LaidRamp::new(beside_s(&along, a), beside_s(&along, b), r.to);
+            }
+        }
+        Self { verts, from, ramps, along, len }
+    }
+
+    /// Stretches put end to end as one line: the shape unchanged, each corner keeping its radius, a joint dropped as a
+    /// vertex where it can be.
+    pub(crate) fn joined(net: &Network, parts: &[&Beside]) -> Line {
+        // A joint is dropped as a vertex unless it is more than `JOINT_KINK_M` off the straight between its neighbours. Two pieces may meet
+        // at up to twice the heading tolerance (T-1964); dropping such a joint moves the track by at
+        // most `JOINT_KINK_M`, where a corner kept there would slow trains and squeeze the curves
+        // beside it.
+        let v = concat_part_pis(net, parts.iter().map(|p| p.verts.clone()).collect());
+        Line { v, from: parts[0].from, ramps: heights::concat(parts.iter().map(|p| (p.len, &p.ramps[..]))) }
+    }
+}
 
 /// One piece as it lies along the line it is joined into.
 struct Laid {
@@ -68,37 +124,13 @@ struct Laid {
     flip: bool,
     /// How far left of the joined line its own runs.
     aside: f64,
-    /// Its vertices on the joined line, with each corner's radius.
-    line: (Vec<Pi>, Vec<f64>),
-    /// How its own line runs along that (`beside_s`).
-    along: Vec<[f64; 2]>,
+    on: Beside,
 }
 
 impl Laid {
     fn new(net: &Network, piece: u32, data: EdgeData, flip: bool, aside: f64) -> Self {
-        let mut v = vertices_of(net, &data, &[]);
-        let fit = net.fit(&v);
-        let mut r = fit.radius;
-        // where its straights and curves start and end
-        let cuts = |pieces: &[geom::Piece]| [0.0].into_iter().chain(pieces.iter().map(|p| p.s0 + p.len)).collect::<Vec<f64>>();
-        let mut own = cuts(&fit.pieces);
-        if flip {
-            v.reverse();
-            r.reverse();
-            own = own.iter().rev().map(|s| fit.len - s).collect();
-        }
-        let line = line_beside(net, v, r, -aside);
-        let mut along = vec![];
-        if aside != 0.0 {
-            let on = net.fit(&line.0);
-            let to = cuts(&on.pieces);
-            along = if to.len() == own.len() { own.into_iter().zip(to).map(|(s, t)| [s, t]).collect() } else { vec![[0.0, 0.0], [fit.len, on.len]] };
-        }
-        Self { piece, data, flip, aside, line, along }
-    }
-    /// The length of the joined line it takes.
-    fn len(&self, net: &Network) -> f64 {
-        beside_s(&self.along, net.edge_len[self.piece as usize])
+        let on = Beside::new(net, line_of(net, &data, &[]), flip, -aside);
+        Self { piece, data, flip, aside, on }
     }
     /// The node at its end where the joined line starts (`k` 0) or ends (1).
     fn node(&self, k: usize) -> u32 {
@@ -106,40 +138,11 @@ impl Laid {
     }
 }
 
-/// The PIs of the pieces `parts` joined into one (`unjoin_near`): the shape unchanged,
-/// each corner keeping its radius, a joint dropped as a vertex where it can be.
-fn joined_pis(net: &Network, parts: &[&Laid]) -> Vec<Pi> {
-    // A joint is dropped as a vertex unless its level differs from a neighbour's (a ramp is
-    // centred between two vertices of different levels, so dropping it would move the ramp) or
-    // it is more than `JOINT_KINK_M` off the straight between its neighbours. Two pieces may meet
-    // at up to twice the heading tolerance (T-1964); dropping such a joint moves the track by at
-    // most `JOINT_KINK_M`, where a corner kept there would slow trains and squeeze the curves
-    // beside it.
-    concat_part_pis(net, parts.iter().map(|p| p.line.clone()).collect())
-}
-
-/// Whether the joined shape `pis` of edge `e` and the pieces `parts` has the heights those
-/// pieces have, each ramp where it was (`RAMP_KEPT_M`).
-fn heights_kept(net: &Network, e: u32, parts: &[&Laid], pis: &[Pi]) -> bool {
-    let mut was: Vec<[f64; 2]> = vec![];
-    let mut at = 0.0;
-    for p in parts {
-        let (len, v) = (net.edge_len[p.piece as usize], net.edge_vert(p.piece));
-        if p.flip {
-            was.extend(v.iter().rev().map(|q| [at + beside_s(&p.along, len - q[0]), q[1]]));
-        } else {
-            was.extend(v.iter().map(|q| [at + beside_s(&p.along, q[0]), q[1]]));
-        }
-        at += p.len(net);
-    }
-    geom::same_profile(&was, &net.fit_edge(e, pis).vert, RAMP_KEPT_M)
-}
-
-/// Whether edge `e` can be laid as `pis`: a curve of a piece moved onto its line may come out too tight.
-fn can_be_laid(net: &Network, e: u32, parts: &[&Laid], pis: &[Pi]) -> bool {
+/// Whether edge `e` can be laid as `line`: a curve of a piece moved onto its line may come out too tight.
+fn can_be_laid(net: &Network, e: u32, parts: &[&Laid], line: &Line) -> bool {
     parts.iter().all(|p| p.aside == 0.0) || {
-        let f = geom::with_ramps(net.edge_ramps(e), || geom::fit_min(pis, net.frame().scaled(), R_CAP, net.edge_kind[e as usize].spec().min_radius));
-        f.issues.is_empty() && f.clamped.is_empty()
+        let f = geom::at_least(net.fit_shape(&line.v), net.edge_kind[e as usize].spec().min_radius);
+        f.issues.is_empty() && f.clamped.is_empty() && heights::issues(line.from, &line.ramps, net.edge_ramps(e).floor, Lv::MIN).is_empty()
     }
 }
 
@@ -151,7 +154,7 @@ impl TrackWorld {
     /// straightened), lines through it follow. Pieces join when both are
     /// constructed or both blueprint (switched alike), with the same track count (T-624) and type
     /// (high speed or not, T-817) and speed limit (T-3405, so a limit is never lost or spread); a built piece's cost is derived from its shape, so the joined
-    /// edge costs what the two did. A piece whose joining would move a ramp is left as it is (T-1917). None if no joint is that near.
+    /// edge costs what the two did. None if no joint is that near.
     pub(crate) fn unjoin_near(&self, e: u32, s: f64, reach: f64) -> Option<(Vec<Op>, f64)> {
         self.unjoin_near_after(e, s, reach, &[])
     }
@@ -189,7 +192,7 @@ impl TrackWorld {
                 let step = net.line_step(net.end_node(cur, end as u32), cur << 1 | end as u32, o << 1 | which);
                 aside += if k == 1 { step } else { -step };
                 let part = Laid::new(net, o, od, which as usize == k, aside);
-                gap += part.len(net);
+                gap += part.on.len;
                 (cur, end) = (o, 1 - which as usize);
                 side.push(part);
             }
@@ -197,26 +200,24 @@ impl TrackWorld {
         if sides.iter().all(|m| m.is_empty()) {
             return None;
         }
-        // T-1917: a ramp is laid within the room of the legs at its two levels, so joined pieces can
-        // give it more room and it moves. Pieces join only where heights stay as they are: the
-        // outermost piece goes (the side reaching farther first) until they do.
+        // Where the joined line can't be laid, the outermost piece goes (the side reaching farther first) until it can.
         let own = Laid::new(net, e, d.clone(), false, 0.0);
-        let (pis, eases) = loop {
+        let (line, eases) = loop {
             let parts: Vec<&Laid> = sides[0].iter().rev().chain([&own]).chain(&sides[1]).collect();
-            let pis = joined_pis(net, &parts);
-            let order: Vec<_> = parts.iter().map(|p| (p.piece, p.flip, &p.data.tracks, &p.along[..])).collect();
+            let line = Beside::joined(net, &parts.iter().map(|p| &p.on).collect::<Vec<_>>());
+            let order: Vec<_> = parts.iter().map(|p| (p.piece, p.flip, &p.data.tracks, &p.on.along[..])).collect();
             let eases = net.joined_eases(&d.tracks, &order);
-            if let Some(eases) = eases.filter(|_| heights_kept(net, e, &parts, &pis) && can_be_laid(net, e, &parts, &pis)) {
-                break (pis, eases);
+            if let Some(eases) = eases.filter(|_| can_be_laid(net, e, &parts, &line)) {
+                break (line, eases);
             }
-            let far = |k: usize| sides[k].iter().map(|m| m.len(net)).sum::<f64>() + gaps[k];
+            let far = |k: usize| sides[k].iter().map(|m| m.on.len).sum::<f64>() + gaps[k];
             let k = if sides[1].is_empty() || (!sides[0].is_empty() && far(0) >= far(1)) { 0 } else { 1 };
             sides[k].pop();
             if sides.iter().all(|m| m.is_empty()) {
                 return None;
             }
         };
-        let before = sides[0].iter().map(|m| m.len(net)).sum::<f64>();
+        let before = sides[0].iter().map(|m| m.on.len).sum::<f64>();
         let [a, b] = [0, 1].map(|k| sides[k].last().unwrap_or(&own).node(k));
         // T-3137: the joined edge's ends are its outer pieces' far ends, each track's by its slot along the joined edge
         let (mut tracks, mut shift) = (d.tracks.clone(), d.shift);
@@ -232,13 +233,13 @@ impl TrackWorld {
                 tracks.mark_branch(k, outer.is_branch_end(k));
             }
         }
-        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.data.day)), bundle: d.bundle, shift };
+        let joined = EdgeData { a, b, tracks, pis: line.corners(), ramps: line.ramps, built: d.built, off: d.off, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.data.day)), bundle: d.bundle, shift };
         let (mut off, mut base) = (0.0, 0);
         let pieces = sides[0].iter().rev().chain([&own]).chain(&sides[1]);
         let parts: Vec<JoinPart> = pieces
             .map(|m| {
-                let p = JoinPart { along: m.along.clone(), ..JoinPart::new(net, &d.tracks, m.piece, m.flip, off, base) };
-                off += m.len(net);
+                let p = JoinPart { along: m.on.along.clone(), ..JoinPart::new(net, &d.tracks, m.piece, m.flip, off, base) };
+                off += m.on.len;
                 base += p.cuts;
                 p
             })
