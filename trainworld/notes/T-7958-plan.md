@@ -1,5 +1,17 @@
 # T-7958 plan: the placed-track check also watches height
 
+**Call made mid-build, 12-27 evening (track lead, on `t6145_a_point_on_a_ramped_curve_moves_no_rail` noting "piece 0 ramp moved 0.6 m along it"). It replaces points 3 and 4 of "What to change".**
+
+*Cause.* It is both: the curve is measured a little differently once cut, and because a ramp keeps its distance along the piece, it really slides a little too. An arc's length is true, but every point inside it is placed at one even map scale (`Piece.g`, `geom.rs`). Cut in two, each half gets its own scale. Worked out by hand for the Tallinn curve of that test (a 7.1 km arc), not run in the game: cut at 3000 m, the stored numbers shift 0.64 m, which is the note's 0.6; on the ground the ramp slides 0.52 m, which is under 2 cm of height at 3.5%. So the test is right to pass, the cut stays as it is, and measuring along the ground alone would still be over 0.5 m. My 0.5 m came from real maps, where 32 cm was the most.
+
+*What to build instead.* Metres along the piece are the wrong yardstick. What must not move is the rail's height at a place, which is what that test itself checks (5 cm).
+1. **Before the edit**, for a piece whose heights the op doesn't change: the level at its a end, the `to` of each ramp, and for the start, middle and end of each ramp its point on the ground (`geom::pos_at` over `edge_pieces`) with its height there (`geom::height_at` over `edge_vert`).
+2. **After it**: the level at the a end and the list of `to`, over the parts in order, must be equal, else "piece 12 changed level", as built. Then each point: on the part nearest to it (`net.project`), the height at that chainage may differ by at most **`HEIGHT_KEPT_M = 0.05`**, else "piece 12 ramp moved: 13 cm of height at (x, y)", the largest of them.
+3. `RAMP_KEPT_M` and the `heights::concat` in `rails_kept` go. The parts still have to be in order for the levels, so `add_part` stays. Put the comment on the constant and the I3 lines (top of `invariants.rs`, `docs/test-scenes.md`) in these words: height, 5 cm.
+4. **Tests**: `t6145` stays as it is and must now be quiet. In `i3_catches_moved_rails` the slid ramp goes from 2 m to 5 m further along (2 m on that ramp is only just over 5 cm), with the new note's text. The other rows keep their expected results. Then the full suite once more.
+
+This is not a wider limit for one test: it is a different measure, and it catches the slide this task is for (Edinburgh, 32 m, over a metre of height). A small slide on a gentle ramp now goes unnoted, on purpose, since nobody could see it. If a test still notes an I3 after this, stop and report it as before. No task for the cut itself: at 2 cm no player can meet it. Should it ever matter, `cut_line` (`net/paths.rs`) can place its ramps with `heights::keep_on_ground`, as a reshape does.
+
 **Agreed (orchestrator, 12-27), with the check's fixes (T-7958-check.md, simplest, PASS WITH FIXES); these win over the text below.** 1. In the op walk a piece's heights also count as changed on purpose when the op holds an `Op::Node` whose level differs from `net.node_level` at either end of the piece: whole flat pieces raised or lowered send no `Op::Edge`. 2. No new test function: the five ramp cases go into `i3_catches_moved_rails`, plus two rows that must stay quiet, a flat piece raised whole and a dead end lifted to a bridge. 3. If an existing test starts noting an I3, stop and report it with the test's name; no exception, no wider tolerance.
 
 
