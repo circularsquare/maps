@@ -415,15 +415,11 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
-- T-7979 [P2] {L:other-modes} Monorail is a track type in the track bar (taking, 2026-12-27, agent t7979)
-  - Context: Landing 10 of the new modes plan (T-7581), second part, first half. The simulation has monorail track and the map draws it on pillars, but no button draws it. Only under the next rules (?channel=next).
-  - Goal: Under the next rules the track bar has a Monorail icon that draws, selects and constructs monorail track from ground level up; published play is unchanged.
-  - Other: Plan: notes/T-7979-plan.md. Touches no file of landing 4 (T-7929, T-7927, T-7928) but other items of game/ui.ts, so it can run beside them
-- T-7980 [P2] {L:other-modes} {after:T-7979} Monorail stations in the station bar
+- T-7980 [P2] {L:other-modes} Monorail stations in the station bar
   - Context: Landing 10 of the new modes plan (T-7581), second half. The simulation places and prices monorail stations; the app only knows train stations and tram stops. Only under the next rules.
   - Goal: Under the next rules a Monorail station can be placed on its track, by Auto and on open ground, and a line runs between two; published play is unchanged.
   - Other: Plan: notes/T-7980-plan.md
-- T-7981 [P2] {L:other-modes} A gear in the track bar opens the Modes window
+- T-7981 [P2] {L:other-modes} A gear in the track bar opens the Modes window (taking, 2026-12-27, agent t7981)
   - Context: Landing 15 of the new modes plan, first half. Anita 12-26: a gear snug with the modes, that opens the modes and lets you turn them on. The machinery is there, switched off. Only under the next rules.
   - Goal: Under the next rules a gear after the mode icons opens a window with a checkbox for each mode, and a mode turned off leaves the build controls.
   - Other: Plan: notes/T-7981-plan.md. Closes T-6597. Edits the same lines as T-7979, so one after the other
@@ -431,10 +427,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 8 of the new modes plan, the ramp half of its table values (Anita's numbers, 12-24): 75 m a level for trams and busways, 86 for monorail. Only under the next rules.
   - Goal: Under the next rules the shortest ramps are 75 m a level for trams and busways and 86 m for monorail; published play is unchanged.
   - Other: Plan: notes/T-7982-plan.md. About 15 lines: cheapest folded into another simulation landing
-- T-7983 [P2] {L:other-modes} Upkeep follows the country's prices in 0.6
-  - Context: Landing 14 of the new modes plan, first of three. Anita 12-24: upkeep follows country prices as running costs do, with France paying today's. Only under the next rules.
-  - Goal: Under the next rules every upkeep figure and the money charged are the world price times the country's running-cost factor over France's; published play is unchanged.
-  - Other: Plan: notes/T-7983-plan.md. App only: beside T-7929, but not during T-7927 (same files)
 - T-7984 [P2] {L:other-modes} {after:T-7928,T-7981} Pick Metro, Intercity and other trains in the line panel
   - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
   - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
@@ -443,7 +435,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
-- T-7986 [P3] {L:other-modes} {after:T-7979} Refusals name monorail track
+- T-7986 [P3] {L:other-modes} Refusals name monorail track
   - Context: The simulation refuses to join or retype monorail with other track, but the app has no words for it, so a player gets the generic refusal; Busway has its own. Retyping a mixed pick of train track and monorail reaches it. Only under the next rules.
   - Goal: A player is told monorail joins only monorail, where today the generic refusal shows
   - Other: game/issues.ts; small, fold it into T-7980. From T-7979's report
@@ -852,10 +844,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7975 [P3] {L:checks} Test edits with play.mjs end with a running line (taking, 2026-12-26, agent t7975)
-  - Context: The across and line edits of checks/play.mjs construct a line, but the game adds blueprint crossovers after the harness's constructAll, so the line stays planned and wait.final times out. Found in T-7944's game run. Agents measure edits with these.
-  - Goal: across and line edits end with a running line, and wait.final ends
-  - Other: checks/lib/play.mjs; construct again once the crossovers are placed
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
