@@ -327,13 +327,14 @@
       "id": "c024",
       "text": "fixed some cities on very big saves loading late or showing “could not load” when the save opens",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7989",
       "by": "t7989",
       "at": "2026-12-27T08:08:41Z",
-      "rev": 1,
+      "rev": 2,
       "area": "performance",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-27T22:47:19Z"
     },
     {
       "id": "c023",
@@ -424,25 +425,27 @@
       "id": "c016",
       "text": "the track panel says whether a curve or a ramp limits the speed, and its upkeep hover only has what applies to that track",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7972",
       "by": "t7972",
       "at": "2026-12-27T03:59:21Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": false
+      "fix": false,
+      "changed": "2026-12-27T22:47:18Z"
     },
     {
       "id": "c015",
       "text": "selecting one track of a double highlights only that track on the map",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": null,
       "by": "agent",
       "at": "2026-12-27T03:18:40Z",
-      "rev": 1,
+      "rev": 2,
       "area": "schematic",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-27T22:47:18Z"
     },
     {
       "id": "c014",
@@ -545,74 +548,80 @@
       "id": "c006",
       "text": "double click on track selects past crossovers",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": null,
       "by": "agent",
       "at": "2026-12-27T00:38:04Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-27T22:47:18Z"
     },
     {
       "id": "c005",
       "text": "a track you set to both ways stays that way when an automatic crossover beside it goes",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7750",
       "by": "t7750",
       "at": "2026-12-27T00:12:11Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-27T22:47:18Z"
     },
     {
       "id": "c004",
       "text": "fixed missing trip counts when placing stations, including near city borders",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7922",
       "by": "t7922",
       "at": "2026-12-26T23:36:45Z",
-      "rev": 1,
+      "rev": 2,
       "area": "demand",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-27T22:47:18Z"
     },
     {
       "id": "c003",
       "text": "bubble colors show up sooner while a save loads",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7919",
       "by": "agent",
       "at": "2026-12-26T22:23:40Z",
-      "rev": 1,
+      "rev": 2,
       "area": "demand",
-      "fix": false
+      "fix": false,
+      "changed": "2026-12-27T22:47:17Z"
     },
     {
       "id": "c002",
       "text": "fixed lines breaking when one track of a two-track station was made one way",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7906",
       "by": "t7906",
       "at": "2026-12-26T22:12:08Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
       "fix": true,
-      "note": "worked in 0.5.1.1, broken in 0.5.2"
+      "note": "worked in 0.5.1.1, broken in 0.5.2",
+      "changed": "2026-12-27T22:47:17Z"
     },
     {
       "id": "c001",
       "text": "a new line no longer flashes “No route between these stops” before its trains are worked out",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7921",
       "by": "t7921",
       "at": "2026-12-26T21:40:30Z",
-      "rev": 1,
+      "rev": 2,
       "area": "scheduling",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-27T22:47:17Z"
     }
   ]
 }
