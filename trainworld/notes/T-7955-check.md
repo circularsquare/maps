@@ -33,3 +33,11 @@ No `{goal:...}` tag on T-7955 ([TASKS.md](file:///C:/Users/anita/projects/maps/t
 goals: none further away
 
 CHECK: PASS WITH FIXES
+
+## Fixes taken into the plan (12-26)
+
+All of them, in `T-7600-draws.md`:
+- `Place` starts with `th` 1, set where `build.rs` makes its places.
+- `domestic_rates` counts a missing `ta` or `hh` as 0 and gives `th` 1 where a country's residents' draw sums to 0; `market_check.py` and `longtrip_fit.py` take a missing `th` as 1; `market_check.py` sums each country over all its rows, also with `--only`, and passes over one with no `ta`.
+- `t7789.rs`'s call of `domestic_factors` is named, and the new Rust test names its docs heading.
+- T-7842's holiday share, settled in `T-7842-plan.md`: plain `hh` for open and closed places alike, never divided by `th`, so a place is always the sum of its zones and no share goes over 1.

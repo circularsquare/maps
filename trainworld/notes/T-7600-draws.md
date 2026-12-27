@@ -24,18 +24,18 @@ A pair's faraway trips inside a country are then people x `fh` x curve x `ta` x 
 
 | File | Change |
 |---|---|
-| `sim/src/demand/intercity.rs` | `Row`: `th`, 1 when absent, left out when 1. `Place`: `th`. `domestic_factors(fh, th, km)`: the far factor times `th`; its two callers pass the leaving place's `fh` and the arriving place's `th` (`p.fh`, `q.th`) |
-| `intercity/build.rs` | reads and writes `th` where `fh` is. Not finite or not above 0: 1, as a place with no row |
+| `sim/src/demand/intercity.rs` | `Row`: `th`, 1 when absent, left out when 1. `Place`: `th`, which must start at 1: `Place` derives `Default`, which gives 0, and with no rows at all (`world_rows_for`) every place would keep that. `domestic_factors(fh, th, km)`: the far factor times `th`; its two callers pass the leaving place's `fh` and the arriving place's `th` (`p.fh`, `q.th`); `t7789.rs` calls it too, in its tests |
+| `intercity/build.rs` | makes its places with `th` 1 (`vec![Place { th: 1., ..Place::default() }; np]`), then reads and writes `th` where `fh` is. Not finite or not above 0: 1, as a place with no row |
 | `intercity/corridor_file.rs` | `TripPrep::factors` passes `q.th` |
 | `app/src/game/marketRule.ts` | `MarketRow.th?`; `pairFactors` multiplies the far factor by `q.th ?? 1` |
-| `pipeline/market_zones.py` | `domestic_rates`: the rule above, after every row has its `fh`. It drops an old `th` first, so a second run on its own rows gives the same rows. `g7` on both numbers. Rows are whole countries on every run, which the mean and the sums need |
-| `pipeline/longtrip_fit.py` | the far part inside a country times the arriving place's `th` (1 when absent) |
-| `checks/market_check.py` | fails on a `th` not above 0, and on a country whose sum of `ta` x `th` is over 1e-5 off its sum of `ta` |
+| `pipeline/market_zones.py` | `domestic_rates`: the rule above, after every row has its `fh`. It drops an old `th` first, so a second run on its own rows gives the same rows. `g7` on both numbers. A row without `ta` or `hh` counts as 0 there (the tests have such rows), and a country whose residents' draw sums to 0 gets `th` 1. Rows are whole countries on every run, which the mean and the sums need |
+| `pipeline/longtrip_fit.py` | the far part inside a country times the arriving place's `th`, 1 when absent (the file's `col` helper gives 0) |
+| `checks/market_check.py` | a missing `th` is 1; fails on one not above 0, and on a country whose sum of `ta` x `th` is over 1e-5 off its sum of `ta`. The sums run over all rows of the country even with `--only`, and a country with no `ta` is passed over |
 | `docs/regional.md` "Sites, pairs and what is solved", `docs/demand-market.md` "The world market" | the rule, in place of "Density and resorts change where people go" and wherever the pair's formula is written |
 | `wiki/between-cities.md` "Who goes" | "bigger and denser places get more" becomes "bigger, denser and richer places get more"; then the wiki build. 3b's new sentence there, on richer places making more, stays as it is |
 
 - **Changelog: nothing changes again.** Step 2's item is hidden by 3b, the item on Beijing and Shanghai getting fewer stays true (37 to 24 on the average day), and the holiday item is looked at once more on these rows. No new item: against the live game most big city pairs still fall, so a line about richer cities getting more would be false.
-- `hh` stays the extras' part of `ta`. The holiday share of the faraway trips a place gets from its own country is now `hh` / `th`; `T-7842-plan.md` says so. Nothing in the switch reads that share.
+- `hh` stays the extras' part of `ta`, and it stays the holiday share T-7842 uses, not divided by `th` (why: its plan). Nothing in the switch reads that share.
 - Anything else that sums a country's faraway draw from `ta` and is found on the way gets `th`, and the report names it. `tools/gtmdview_plan.py` works from the field, for trips abroad, and stays.
 
 ### Tests
@@ -43,7 +43,7 @@ A pair's faraway trips inside a country are then people x `fh` x curve x `ta` x 
 | Test | |
 |---|---|
 | `every_view_of_a_pair_counts_the_same_trips` (`t7789.rs`) | its `home_rows` also gives places 0 and 4 a `th` each, 1.5 and 0.6: every way of counting still agrees |
-| new, beside it | with `th` 1.5 on one of two faraway places in one country: trips to it x1.5, trips from it the same; its pairs under 250 km and abroad the same to the digit |
+| new, beside it | with `th` 1.5 on one of two faraway places in one country: trips to it x1.5, trips from it the same; its pairs under 250 km and abroad the same to the digit. Its doc comment names `docs/regional.md` "Sites, pairs and what is solved", as its neighbour's does |
 | `test_market_zones.py`, new | two places of unequal income and one with holiday extras: each place's faraway trips in all are the same with and without the table's incomes (1e-6); the country's sum of `ta` x `th` is its sum of `ta`; equal incomes give `th` 1; a second run changes nothing |
 | `test_income_scales_only_the_far_rate`, `test_unlisted_places_use_the_nearest_listed_neighbour_at_home` | their little tables gain an `income`; the first also expects `th` |
 
