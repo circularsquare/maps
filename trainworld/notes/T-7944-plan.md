@@ -1,5 +1,7 @@
 # T-7944: an edit during a load doesn't restart its trips
 
+Calls made mid-build, 2026-12-26 (orchestrator): the measurement (46% on the typical save) is over the plan's 40% line, so the 40% rule holds on every device and "never restart" is dropped. The shared "side worker can run" test is only in `startFocus`. Added after the review: a solve whose worker ended is marked `dead` in one place (`stopWorker`), and `scriptFailed` finds its helper worker after the pool was cut. Also changed: demandClientMemory.ts, demandClientCores.ts. The changelog says "no longer keeps restarting".
+
 Written 12-26 by reading master at 5f82903f1. Nothing was run but `demandKept.test.ts` (ok). Seconds are from two logged loads on 3 workers
 (`artifacts/trainworld/load-time-left/`, other work on the machine): player-big, solve sent at 66 s, passes end 144, 269, 400 (card goes) and 575 s after that.
 
