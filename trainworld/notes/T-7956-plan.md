@@ -1,5 +1,7 @@
 # T-7956: setting a loop to one way never refuses because of a waypoint
 
+Call made mid-build, 2026-12-26 (orchestrator): when the second try has no route either, the moved waypoints are kept, so a loop that was broken before the switch loses nothing and One way can still repair it. This takes the place of asking whether the line is broken. One more test block for a broken loop.
+
 Track lead, 12-26. Was landing 2 of T-7782; its check is in `T-7782-check2.md` ("Landing 2: PASS"). Sonnet, about 30 min. **Start after T-7727 landing 2 is on master**, before or after T-7782, not at the same time (same test files). Keeps R25 and R52. No rule row added, reworded or removed, no new text.
 
 Her yes, 12-24: "yes ok to take off waypoints that work in other direction".
