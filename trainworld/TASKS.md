@@ -179,6 +179,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: No click waits more than about 2 seconds for a hover, and hovers left behind stop
 - T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
+- T-7993 [P1] {L:edit-speed} Two stop clicks in Boston take minutes
+  - Context: Found 12-27 by T-7951's builder on Boston, master, Auto-build off, other jobs running: toggle_stop(94, 5069) took 89 s, then toggle_stop(94, 7651) 292 s. A player waits minutes. Cause not looked at; T-7970 landing 2 may or may not cover it.
+  - Goal: Either click answers in a few seconds, or it is known which task brings that.
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -416,10 +419,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
-- T-7991 [P2] {L:other-modes} Monorail cars get their own count and price
-  - Context: Next rules only. The simulation keeps monorail cars apart, at 3 M each, but the page isn't told: a monorail line's schedule hover uses the ordinary cars' spare count and price, and the Money tab has no row for them.
-  - Goal: The hover names the price that is charged, and the Money tab counts monorail cars
-  - Other: Plan: notes/T-7991-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -564,10 +563,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed)
-- T-7760 [P2] {L:track-simplify} One mark says what is a crossover (taking, 2026-12-27, agent t7760)
-  - Context: Folds in T-7388 (a double click on track stops at the first crossover; her 12-21: 'yes but doesnt matter that much'). The game decides whether a short link is a crossover in five ways, though it stores a mark when it lays one. First count on the players' saves how often the answers differ.
-  - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a double click carries on past a crossover
-  - Other: notes/T-7746-stations.md family 1; makes T-7388 small
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
@@ -584,7 +579,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
-- T-7761 [P3] {L:track-simplify} {after:T-7760} One list of crossovers a planned station will remove
+- T-7761 [P3] {L:track-simplify} One list of crossovers a planned station will remove
   - Context: From the bug fix review (T-7746): that fact is handed through a dozen functions in two forms. About 55 to 85 lines fewer. An out-of-date list would fail quietly, so it is worked out where it is read or checked by a test.
   - Goal: One shared list replaces the two forms, with nothing changed for players
   - Other: notes/T-7746-stations.md family 2
@@ -592,7 +587,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7962 [P3] {L:track-simplify} {after:T-7951} Crossovers fit where the player can fit them
+- T-7962 [P3] {L:track-simplify} Crossovers fit where the player can fit them
   - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
@@ -667,10 +662,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
   - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
   - Goal: Hovering track with a move open costs about what it does without one
-- T-7951 [P2] {L:track-rework} An offered crossover can always be built
-  - Context: The game lays and offers crossovers without asking whether the build accepts them. One refused crossover then takes the whole edit with it and the line gets no route (Anita 12-26, Broomhill). T-7959 takes away the ramp case; other refusals stay possible. Planned in notes/T-7951-plan.md, after T-7959 and T-7970's landing 1.
-  - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
-  - Other: notes/T-7950-plan.md
 - T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
