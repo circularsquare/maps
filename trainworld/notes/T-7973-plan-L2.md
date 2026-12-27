@@ -1,6 +1,6 @@
 # T-7973, landing 2: a no is asked once, a trip is searched once
 
-Track lead, 12-26, from the table in `notes/T-7973.md` and the code in tree t7973. Rewritten the same night after `T-7973-L2-check.md`: in part A trains turn at every stop of the line and it is one walk; in part B the limit rule is new and nothing is kept while the map is sketched on. Two parts that don't need each other. **Part A** can start when landing 1 is on master (the same builder has the context; Claude Opus, about 90 min). **Part B** starts when T-7970's landing 1 is on master (about 75 min). No rule row changes, no new text, same answers everywhere.
+Track lead, 12-26, from the table in `notes/T-7973.md` and the code in tree t7973. Rewritten the same night after `T-7973-L2-check.md`: in part A trains turn at every stop of the line and it is one walk; part B was written a third time after `T-7973-L2-check2.md`: the trip found is handed on with the place picked, and no memory sits in the search. Two parts that don't need each other. **Part A** can start when landing 1 is on master (the same builder has the context; Claude Opus, about 90 min). **Part B** starts when T-7970's landing 1 and T-7977 are on master (about 60 min). No rule row changes, no new text, same answers everywhere.
 
 ## 1. What the table says
 
@@ -45,27 +45,32 @@ Expected: 9506 from 48 and 56 G to about 2 each.
 
 `Bound::Check` already asserts that nothing is found where `cut_off` says no; both callers keep it.
 
-## 3. Part B: a trip over new crossovers is searched once
+## 3. Part B: the trip that priced a place is the trip that gets laid
 
-**The rule: until something changes, the same search over new crossovers isn't made twice, whoever asks: pricing a place, the trial build, or the click.**
+**The rule: the trip over new crossovers that won a place its price goes along with that place, and laying starts from it. The game doesn't search for it again.**
 
-1. The last eight searches over new crossovers are kept where they are made (`route_cycle_in` with candidates), not around `propose_cycle_under`: its first pass has another view and no limit, so it is a question of its own. Kept: the whole input (`CycleRuns` as owned data, view, the line's own crossovers, the candidates, the cap), the limit in the search's own seconds (`ub`), the trip or none, and what it disabled. They live on the network in a `RefCell`, since `route_cycle_in` has nothing else to hand; a copy of the network starts with none.
-2. **The limit.** A kept trip answers a question with another limit only if its own cost, charges in, is under **both** limits: the one it was found with and the one asked now. Then no cheaper trip can have been cut, and it isn't cut now. "None" answers only the very same limit. Anything else is searched. Never make a "none" out of a kept trip.
-3. **Only on the map as it is.** `sketch*`, `dry_apply` and `apply_plan` change the network without dropping `StopMemo`. The network gets a count of what is on the map for a try: up in those, down in `unsketch`, `roll_back` and `take_back_plans` (`plans_on` counts some of it in tests already). The memory is read and written only at 0. `out.mark()` isn't enough: with Auto-build on, the line itself is sketched before `lay_input`.
-4. Dropped where `StopMemo` is dropped today, by one function that does both. T-7977 may land before this part and has a memory of its own there, for whole places of one hover: leave it as it is.
-5. Who gains: `price` in `price_slots` (both calls), `lay_input`'s first round, whose trip then goes on as T-7970's "trip in hand", and the click's pricing (`commit_line_in`, through `order_table::quickest_runs`).
-6. `Bound::Check`: a kept answer is compared with a fresh search, trip and disabled candidates, as `stop_pick` does.
+The version before this kept searches on the network and had to count what is sketched on the map, in every function that sketches or takes back. The second check found four places where that count went wrong. It isn't needed: `RouteMemo` already goes from pricing (`price_slots`) with the pick (`StopPick::route`) to the commit (`known_route`), and its `seed` gives `lay_input` the route on *existing* track, used only where the input is equal (`Known`). The trip over *new* crossovers goes the same way. It is dropped with `StopMemo`, as the rest of the pick is.
 
-With Auto-build on, `lay_input` runs on a sketched map and gains nothing. Count 5515 1:0 with it on too, and give me both.
+1. **`RouteMemo` gets `trip`**: what `price` in `price_slots` got from `propose_cycle_under` for this place. The input (`CycleInput`), the candidates it was asked with, the `Proposal`, and the candidates as the search left them (`disabled`). Only where the place's price is that trip's.
+2. **`lay_input` takes it for its first round** in place of the search there, only if:
+   - nothing is laid yet (the mark `seed_known` compares), and the input is equal, both as for `seed`;
+   - the candidates it would ask with are equal to those the trip was asked with, once `cands.mid` is refreshed;
+   - the pricing search didn't stop at its cap (`CYCLE_SETTLE_MAX`), and the trip's own cost, charges in, is under the limit it was asked with. `lay_input` asks without a limit, so then no cheaper trip was cut. The trip from the pass over built track has no limit and passes.
+   Otherwise it searches as today. The candidates go on from what the pricing search left. From there it is T-7970's "trip in hand".
+   **The base edit is on the map by then with Auto-build on.** `seed` is used there today, on the same terms: the edit writes the line, not track. Where `pre_ops` lays or changes track, hand on no trip.
+3. **One search for one question inside `price_slots`.** It keeps its last few answers in a local list for as long as it runs, when nothing on the map can change: the target line and limit in, the answer out. The same target and the same limit: the answer again. That covers the second `price` of a place after `cut`, and two pinned places that are the same line. Nothing cleverer with limits. Don't take one of two equal places out: the pick depends on the order.
+4. **`Bound::Check`** (or `CHECK_REUSE`, whichever `seed` uses): the trip handed on is compared with a fresh search, trip and disabled candidates.
 
-Also: two pinned places that are the same line (a station that goes in at an end) are the same input, so the second one is answered from memory. Don't take one of them out: the pick depends on the order.
+**Step 0:** print every search over new crossovers in the hover and in the click of 5515 1:0, on master as it is then: who asks, the input, the limit, G. My count (four in the hover, five in the click) is from before landing 1 and T-7977. Say which of them points 2 and 3 take away. `quickest_runs` in the click gets the pick's `RouteMemo` too, so its `trip` can serve there where it prices the clicked order again. **If over 25 G of repeats is left after this, send me the list; don't add a memory for it.**
 
-Expected: 1:0 from 253 to about 180 G, and to about 85 with T-7970's landing 1; the click saves one more 25.
+**Waypoints:** `price_vias` tries new crossovers only where no trip on existing track works, and `lay_input` then searches again. Same hand-over if `ViaPick` can carry the trip in a few lines. If not, say what it would take.
+
+Expected: one 25 G search less in each trial build and in each click that lays crossovers, with Auto-build on as well as off, and one less where a place is priced twice. Count 5515 1:0 both ways.
 
 ## 4. Tests and done
 
 - A, in the test of `cut_off` that is there: (1) a station trains can get into, and out of, but not both with one train: refused as before, and nothing is priced; (2) a double-track line whose two end stations have track going on: a new stop between them is "maybe"; (3) a pinned platform reached only by crossing in behind it: "maybe".
-- B, in `t6972_...` and `t7618_a_bound_drops_no_winner`: with `SEARCH_COUNTS`, pointing at a platform and clicking it makes one search where it made four and five. No new test names.
+- B, in `t6972_...` and `t7618_a_bound_drops_no_winner`: with `SEARCH_COUNTS`, the trial build of a picked place makes one search over new crossovers less than on master (the last one, "nothing better is left", stays), and so does the click. No new test names.
 - `agent_cargo.py test --full`; no expected result changes, one that does is a stop.
 - `agent_cargo.py wasm`, then `tree.mjs` on the hovers of landing 1's table, tree against master: same answers. Then `edit-work.mjs`, typical, then big: no step over 5% more. Scripts from other scratch folders (`tree.mjs`, `hover.mjs`) need a copy in yours, through `worker_copy.py`.
 - B: T-7970's compared clicks (platform cases, the saved track, the money), as in its plan. Any difference is a stop.
@@ -77,18 +82,15 @@ Expected: 1:0 from 253 to about 180 G, and to about 85 with T-7970's landing 1; 
 Part A:
 - `trainworld/sim/src/track/net/cut_off.rs#cut_off#gets_to`
 - `trainworld/sim/src/track/wasm/stop_places.rs#choose`, only if the call changes
+- `trainworld/sim/src/track/wasm/stop_edit_tests.rs`
 
 Part B:
-- `trainworld/sim/src/track/net.rs#Network`
-- `trainworld/sim/src/track/world.rs#StopMemo`
-- `trainworld/sim/src/track/wasm/kept.rs`, `trainworld/sim/src/track/world/load.rs`, where `StopMemo` is dropped
-- `trainworld/sim/src/track/world/history.rs#sketch#dry_apply#unsketch#roll_back#take_back_plans`
-- `trainworld/sim/src/track/world/reroute.rs#apply_plan`
-- `trainworld/sim/src/track/net/cycle.rs#route_cycle_in`
+- `trainworld/sim/src/track/wasm/platforms.rs#RouteMemo#price_slots#commit_order_body`
 - `trainworld/sim/src/track/wasm/order_table.rs#quickest_runs`
-- `trainworld/sim/src/track/wasm/platforms.rs#choose_slots#price_slots#commit_line_in`
-- `trainworld/sim/src/track/wasm/stop_places.rs#quickest`
-- `trainworld/sim/src/track/wasm/turns.rs#lay_input`
+- `trainworld/sim/src/track/wasm/turns.rs#lay_input#seed_known#lay_line#lay_edit`
+- `trainworld/sim/src/track/wasm/crossovers.rs#run_line_turnbacks_core#plan_crossovers_for_edit_inner`
+- `trainworld/sim/src/track/net/propose.rs#Proposal`
+- `trainworld/sim/src/track/wasm/vias.rs#ViaPick`, only if the waypoint part goes in
 - `trainworld/sim/src/track/wasm/stop_edit_tests.rs`
 
 ## Notes from the second check (T-7973-L2-check2.md, 12-26: part A is sound; they win over the text above)
@@ -103,11 +105,4 @@ Part B:
   - When testing stop `s` as new to the line without it, remove `s` from **both `d.stops` and `d.runs`** (`cut_off.rs:138` builds `others` from both — leaving `s` in `d.runs` leaves `s` in `others` and weakens the check). Include 2-stop lines too (removing 1 leaves 1 stop in `others`, testing 2-stop termini), and pin at the actual `(node, side, place)` where the train stands on the line's route (handling complex stand-ins). Note that existing running lines already have their crossovers built, so this check validates existing-track walks well (strongest if also run with `with = None`), while `crossing_in` relies on unit test (3) in Section 4.
 - Tests & files: extends the existing `cut_off` test ([stop_edit_tests.rs]), 0 new track test names; `stop_edit_tests.rs` should also be listed under Part A's Production files.
 
-**Part B (first check's points):**
-- **Limit rule:** Sound for `Pass::search` ([cycle.rs]), `propose_on` ([propose.rs]), and 2-lap loops ([cycle.rs]), except one tiny edge case: if the kept `Some(p)` stopped at `CYCLE_SETTLE_MAX` (`stopped == true`), a tighter `ub_asked < ub_found` can prune labels and finish under the cap with a cheaper trip. Require `!stopped` whenever `ub_asked != ub_found`.
-- **Sketch counter bugs (must fix before Part B builds):**
-  1. `trial` ([history.rs]) and `trial_cost` ([history.rs]) call `apply_checked(..., Apply::Trial { mend: false })` directly (not `dry_apply`) and then `roll_back([inv], &flags)`. If `roll_back` decrements without those incrementing, every `trial` / `trial_cost` will **underflow**, and `trial`'s `inspect(self)` would run on a mutated map at count 0.
-  2. `take_back_plans` ([history.rs]) calls `self.roll_back(inverses, &[])`; decrementing in both would **double-decrement**.
-  3. `sketch(..., true)` ([history.rs]) and `sketch_spread` ([history.rs]) call `self.unsketch(inv)` internally on issue recheck before returning; the counter must increment right after `apply_and_derive_with` (not only on `Ok` return) or the internal `unsketch` underflows. `sketch_followed` ([history.rs]) returns one batched inverse undone by one `unsketch`, so it must increment once.
-  4. `trial_with_bill` ([history.rs]) and direct `TrackWorld` edits (`commit_recorded` / `restore`) mutate `w.net` without calling `TrackApi::note_model_change`; clearing `net`'s proposal memo on `commit_recorded` / `restore` (or guarding `trial_with_bill` with the counter) prevents stale hits in Rust tests and `trial_with_bill`.
-- **While sketched:** Nothing reads or writes `net`'s proposal memo at `sketched > 0`. With Auto-build off, `plan_crossovers_for_edit_inner` ([crossovers.rs]) calls `lay_input` before `sketch_pending` (round 1 hits at `sketched == 0`, later rounds run at `sketched > 0`). With Auto-build on, `run_line_turnbacks_core` ([crossovers.rs]) sketches `base_op` before `lay_input`, so `lay_input` runs at `sketched > 0` and bypasses the memo as the plan states.
+**Part B:** its points were about the memory in the search and the count of sketches. Both are gone (section 3 is newer than that check). What stays from it is in point 2: nothing is handed on from a search that stopped at its cap.
