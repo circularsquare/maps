@@ -1035,8 +1035,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   with 4 tracks picked removes them as the bar's Remove does.
 - **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: by default a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
-  joints where only two pieces meet), stopping where built track meets blueprint; with Shift held
-  it adds the run. Shift+click on unpicked track adds it and the shortest way there along track
+  joints where only two pieces meet, and past crossovers, which make no junction and are picked alone),
+  stopping where built track meets blueprint; with Shift held it adds the run. Shift+click on
+  unpicked track adds it and the shortest way there along track
   of the pick's kind (by length, from any picked piece's end); with no such way it adds
   the piece alone, and so does a detour [T-3746; Anita, 2026-11-19: "add only the clicked piece when way around is a
   big detour, no key for "just this piece""]: a way more than 3 times the straight distance from the clicked

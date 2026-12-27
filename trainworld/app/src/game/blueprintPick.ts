@@ -183,12 +183,14 @@ export function adjacency(edges: TrackEdge[]): Adj {
 }
 
 /** T-1680: the run a piece is on, out each way to the next junction, track end, or track of the
- * other kind (built or blueprint): every piece through nodes where exactly two pieces meet. */
+ * other kind (built or blueprint): every piece through nodes where exactly two pieces meet. A crossover
+ * makes no junction and is in no run but its own. */
 export function runOf(edge: number): number[] {
   const w = world.peek();
   const start = w?.edges.find((e) => e.id === edge);
   if (!w || !start || edgeOff(start)) return [];
-  const adj = adjacency(w.edges);
+  if (start.crossover) return [edge];
+  const adj = adjacency(w.edges.filter((e) => !e.crossover));
   const out = new Set([edge]);
   for (let node of [start.a, start.b]) {
     let cur = start;
