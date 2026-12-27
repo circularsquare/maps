@@ -26,7 +26,7 @@ players, and how a mode is picked. This session owns the design and the plan and
 2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
 3. (before cable stage 4, not now) Goal Track 4, the list of when drawn track is refused, needs a line for each of: crossing
    a cable on its level, a branch off a cable, a cable over more than 1 km of water.
-4. (an idea of hers, 12-27, not a task yet) Cars, and walking, slower on hills, so that cable cars get riders: notes/T-7581-hills.md.
+4. (her idea, 12-27; "we can leave it as is for now i think": no task, don't ask again) Cars, and walking, slower on hills, so that cable cars get riders: notes/T-7581-hills.md.
 
 One more thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
 player wanted loops of about 14 m, which 15 does not quite allow (plan, under the ramp table).

@@ -1,7 +1,7 @@
 # Will people ride cable cars, and hills in demand (12-27)
 
 Anita, 12-27: "since cable cars are so slow, will people ever ride them? do we currently slow down car travel through rugged terrain? that might be a way to help with getting some people to choose cable cars."
-An idea so far, not a task. Nothing was run in the game: shares are worked out by hand from the mode choice formula (docs/demand-mode.md 4.3).
+**Left as it is for now** (hers, 12-27: "we can leave it as is for now i think"). Nothing was run in the game: shares are worked out by hand from the mode choice formula (docs/demand-mode.md 4.3).
 
 ## What the game does with hills today
 
