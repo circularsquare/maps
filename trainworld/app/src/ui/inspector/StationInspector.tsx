@@ -5,7 +5,7 @@ import { clock } from "../../game/clock";
 import { t as tr, tNumber } from "../../i18n";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { stationDemand } from "../../game/demand";
-import { area, count, distance, duration, levelLabel, money, roughDistance, upkeepHereLines } from "../../game/format";
+import { area, count, distance, duration, levelLabel, money, roughDistance, smallMoney, upkeepHereLines } from "../../game/format";
 import { groundDist, groundScale } from "../../game/coords";
 import { outlineArea } from "../../game/buildings";
 import { buildingMembersById, buildingOf, hallWaiting } from "../../game/buildingView";
@@ -21,7 +21,6 @@ import { shiftAt } from "../../game/localTime";
 import { copyStationLayout } from "../../game/stationLayout";
 import { display, selection } from "../../game/ui";
 import { specOf } from "../../game/trackKinds";
-import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { stationVehicle, vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { platformRefusal } from "../../game/issues";
@@ -36,7 +35,7 @@ import { carsText } from "./schedule";
 import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/today";
 import { stationLineOrder } from "../stationLines";
 import { sortByLine, sortLines } from "../../game/placeLineOrder";
-import { moneyState } from "../../game/money";
+import { moneyState, stationUse, type MoneyState } from "../../game/money";
 import { nodeUpkeepHere } from "../../game/regionMoney";
 import { upkeepScaleAt } from "../../game/regionRules";
 import { zoneCountry } from "../../game/cities";
@@ -479,6 +478,20 @@ function roomOf(corners: number[], k: number, members: StationInput[]): number {
   return roomKept.room;
 }
 
+/** The upkeep hover's first line: the prices for this kind of station, with what each rider costs where riders cost. */
+function upkeepRule(m: MoneyState, s: StationInput): string {
+  const day = (v: number) => money(v * m.economy), rider = (v: number) => smallMoney(v * m.economy);
+  if (!(m.upkeepRider > 0)) {
+    return s.brt ? tr("stationInspector.brtUpkeep", { price: day(m.upkeepBusStation) })
+      : s.port ? tr("stationInspector.portUpkeep", { price: day(m.upkeepPort) })
+      : tr("stationInspector.stationUpkeep", { under: day(m.upkeepStationUnder), other: day(m.upkeepStation) });
+  }
+  return s.brt ? tr("stationInspector.brtUpkeepRiders", { price: day(m.upkeepBusStation), rider: rider(m.upkeepRiderBus) })
+    : s.port ? tr("stationInspector.portUpkeepRiders", { price: day(m.upkeepPort), rider: rider(m.upkeepRider) })
+    : s.tram ? tr("stationInspector.tramUpkeepRiders", { price: day(m.upkeepStop), rider: rider(m.upkeepRiderStop) })
+    : tr("stationInspector.stationUpkeepRiders", { under: day(m.upkeepStationUnder), other: day(m.upkeepStation), rider: rider(m.upkeepRider) });
+}
+
 /** The station view's own rows and actions. */
 function StationDetails({ s, lines, props, pic }: {
   s: StationInput; lines: LineInput[];
@@ -516,14 +529,10 @@ function StationDetails({ s, lines, props, pic }: {
         {s.built && m && (
           <Row label={tr("trackInspector.upkeep")}>
             {/* T-3922: what is bought on it included, named in the hover */}
-            <span class="money-neg" data-tip={[s.brt
-              ? tr("stationInspector.brtUpkeep", { price: money(TRAM_STOP_UPKEEP * m.economy) })
-              : s.port
-              ? tr("stationInspector.portUpkeep", { price: money(m.upkeepPort * m.economy) })
-              : tr("stationInspector.stationUpkeep", { under: money(m.upkeepStationUnder * m.economy), other: money(m.upkeepStation * m.economy) }),
+            <span class="money-neg" data-tip={[upkeepRule(m, s),
               ...upkeepHereLines([zoneCountry(stationZone(s))]),
               ...(s.upgradeUpkeep ? [tr("stationInspector.upgradesUpkeep", { amount: money(s.upgradeUpkeep * upkeepScaleAt(stationZone(s))) })] : [])].join("\n")}>
-              {tr("inspector.perDay", { value: money(nodeUpkeepHere(m, s)) })}
+              {tr("inspector.perDay", { value: money(nodeUpkeepHere(m, s) + stationUse(s.id, lines)) })}
             </span>
           </Row>
         )}

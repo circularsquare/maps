@@ -8,6 +8,7 @@ import { type KindOf } from "../game/moneyTiming";
 import { byCalendar, costHour, type HourlyCost } from "../game/runningCost";
 import { runFactorOf } from "../game/income";
 import { zoneCountry } from "../game/cities";
+import { nextRules } from "../game/trackBuild";
 import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
 import type { MoneyBody, RegionNow, VehiclePurchase } from "./protocol";
@@ -134,24 +135,25 @@ function regionLines() {
   }
   const paid = [...cs.lineIncome].map(([id, fares]) => {
     const shares = cs.lineShares.get(id);
-    return { id, shift: a.line_shift(id), kindOf: kindOfLine(id), fares, rides: cs.lineRides.get(id), fareShares: shares?.fare ?? [], rideShares: shares?.ride ?? [] };
+    return { id, shift: a.line_shift(id), kindOf: kindOfLine(id), fares, rides: cs.lineRides.get(id), use: cs.lineUse.get(id), fareShares: shares?.fare ?? [], rideShares: shares?.ride ?? [] };
   });
   return { costs, paid };
 }
 
-/** T-531: an hour's fares (US$M), running cost (US$M) and train rides (T-565) in each region, from each line's own
- * (`fares` and `rides` in `rl.paid`'s order, `costs` in `rl.costs`'). A line not yet placed counts under "". */
-function regionHour(rl: ReturnType<typeof regionLines>, fares: number[], rides: number[], costs: number[]): Map<string, [number, number, number]> {
-  const out = new Map<string, [number, number, number]>();
-  const spread = (shares: [string, number][], v: number, k: 0 | 1 | 2) => {
+/** T-531: an hour's fares (US$M), running cost (US$M), train rides (T-565) and riders' upkeep (US$M, by where they board)
+ * in each region, from each line's own (`fares`, `rides` and `uses` in `rl.paid`'s order, `costs` in `rl.costs`'). A line
+ * not yet placed counts under "". */
+function regionHour(rl: ReturnType<typeof regionLines>, fares: number[], rides: number[], uses: number[], costs: number[]): Map<string, [number, number, number, number]> {
+  const out = new Map<string, [number, number, number, number]>();
+  const spread = (shares: [string, number][], v: number, k: 0 | 1 | 2 | 3) => {
     if (!v) return;
     for (const [z, s] of shares.length ? shares : [["", 1] as [string, number]]) {
       let e = out.get(z);
-      if (!e) out.set(z, (e = [0, 0, 0]));
+      if (!e) out.set(z, (e = [0, 0, 0, 0]));
       e[k] += v * s;
     }
   };
-  rl.paid.forEach((l, i) => { spread(l.fareShares, fares[i], 0); spread(l.rideShares, rides[i], 2); });
+  rl.paid.forEach((l, i) => { spread(l.fareShares, fares[i], 0); spread(l.rideShares, rides[i], 2); spread(l.rideShares, uses[i], 3); });
   rl.costs.forEach((c, i) => spread(c.shares, costs[i], 1));
   return out;
 }
@@ -171,7 +173,8 @@ export function rounded<T extends object>(e: T): T {
  * entries come from a clock pulled back (T-488, minutes) or, before T-715, a clock of the game open
  * before (up to a year of running costs with no fares, charged again by each such load). The running
  * cost is worked out again on the loaded network up to where the hour ledger ends, times the whole
- * days kept over the same worked out again. Returns US$M. */
+ * days kept over the same worked out again; under the next rules the upkeep is what those entries hold, as the fares are,
+ * since its riders' part does not drain evenly. Returns US$M. */
 export function unsettleAfter(clockT: number): number {
   const D = ledgerDay(clockT), H = Math.floor(clockT / 3600);
   const netDays = ledgerDays(), netHours = ledgerHours();
@@ -194,13 +197,13 @@ export function unsettleAfter(clockT: number): number {
   const full = costAt(last.hour) * times;
   const end = last.hour * 3600 + 3600 * (full > 0 ? Math.min(1, last.running / full) : 1);
   const back = times * replay(Math.max(clockT, end - 86400 * 366), end); // settle's year at most
-  // T-867: upkeep drains evenly, so its hours since the clock are worked out again the same way
+  // T-867: published play's upkeep drains evenly, so its hours since the clock are worked out again the same way
   const upHour = upkeepPerHour(), upEnd = last.hour * 3600 + 3600 * (upHour > 0 ? Math.min(1, (last.upkeep ?? 0) / upHour) : 0);
   const upBack = upHour * Math.min(366 * 24, Math.max(0, upEnd - clockT) / 3600);
   const trim = (days: readonly DayLedger[], hours: readonly HourLedger[]) => {
     const later = days.filter((d) => d.day > D), laterH = hours.filter((e) => e.hour > H);
     const today = laterH.filter((e) => ledgerDay(e.hour * 3600) === D);
-    const fares = [...later, ...today].reduce((s, e) => s + e.fares, 0);
+    const fares = [...later, ...today].reduce((s, e) => s + e.fares, 0), upkeep = [...later, ...today].reduce((s, e) => s + (e.upkeep ?? 0), 0);
     const keep = { days: days.filter((d) => d.day <= D), hours: hours.filter((e) => e.hour <= H) };
     const d = keep.days.find((x) => x.day === D);
     if (d) for (const e of today) addEntry(d, e, -1);
@@ -210,18 +213,18 @@ export function unsettleAfter(clockT: number): number {
     };
     carry(keep.days, later, (x) => x.day, D, () => newDay(D), Infinity);
     carry(keep.hours, laterH, (x) => x.hour, H, () => newHour(H), LEDGER_HOURS);
-    return { ...keep, fares };
+    return { ...keep, fares, upkeep };
   };
   const net = trim(netDays, netHours);
   const nextRegions = new Map<string, { days: DayLedger[]; hours: HourLedger[] }>();
   for (const [k, r] of ledgerRegions()) { const t = trim(r.days, r.hours); nextRegions.set(k, { days: t.days, hours: t.hours }); }
   replaceLedgers(net.days, net.hours, nextRegions);
-  return back + upBack - net.fares;
+  return back + (nextRules() ? net.upkeep : upBack) - net.fares;
 }
 
-/** The network's upkeep a game day, US$M: the track model's, which knows no countries, at its countries' prices. */
+/** The network's flat upkeep a game day, US$M: the track model's, which knows no countries, at its countries' prices. */
 const upkeepPerDay = (): number => (cs.api?.upkeep()[0] ?? 0) * cs.upkeepFactor;
-/** T-867: the upkeep charged, US$M a game hour: it drains evenly through the day, trains or none. */
+/** T-867: the flat upkeep charged, US$M a game hour: it drains evenly through the day, trains or none. */
 const upkeepPerHour = (): number => upkeepPerDay() / 24;
 
 export function moneyState(): MoneyBody {
@@ -275,7 +278,7 @@ export const canSettle = () => !!cs.api && saves.initDone && !cs.midLoad && !sav
  * hour). Never `gameNow()`, which runs on at the old speed while a pause or slow-down waits to be read: money paid past
  * the page's clock stands still until the clock gets there (T-5630). An
  * hour's fare (`fareHour`: the period's income shaped as the riders arrive, landing as rides end)
- * is paid as its trains pick up riders (`hourShape`), its running cost (`costHour`) evenly; by the
+ * is paid as its trains pick up riders (`hourShape`), with the riders' upkeep, its running cost (`costHour`) evenly; by the
  * hour's end both are paid in full. Returns whether an hour ended. */
 export function settle(): boolean {
   if (!canSettle()) return false;
@@ -306,6 +309,7 @@ export function settle(): boolean {
     // the line's own days all add up from these
     const fares = rl.paid.map((l) => fareHour(l.fares, t + l.shift, l.kindOf)), fare = sum(fares);
     const lineRides = rl.paid.map((l) => rideHour(l.rides, t + l.shift, l.kindOf)), rides = sum(lineRides);
+    const uses = rl.paid.map((l) => fareHour(l.use, t + l.shift, l.kindOf)), use = sum(uses);
     const costs = rl.costs.map((c) => costHour(c, t, cs.moneyLag)), cost = sum(costs);
     const wf = full ? 1 : shareAt(h, end - t), wc = full ? 1 : (end - t) / 3600;
     const df = Math.max(0, wf - cs.partFare), dc = Math.max(0, wc - cs.partCost);
@@ -313,23 +317,23 @@ export function settle(): boolean {
     cs.partCost = Math.max(cs.partCost, wc);
     const owed = cs.loan ? loanDrain(cs.loan, dc / 24) : 0;
     if (cs.loan && cs.loan.days <= 0) cs.loan = null;
-    cash += fare * df - (cost + up) * dc - owed;
+    cash += fare * df - (cost + up) * dc - owed - use * df;
     const d = dayEntry(ledgerDay(t));
     d.fares += fare * df;
     d.running += cost * dc;
-    d.upkeep = (d.upkeep ?? 0) + up * dc;
+    d.upkeep = (d.upkeep ?? 0) + up * dc + use * df;
     d.rides = (d.rides ?? 0) + rides * df;
     const e = hourEntry(h);
     e.fares += fare * df;
     e.running += cost * dc;
-    e.upkeep = (e.upkeep ?? 0) + up * dc;
+    e.upkeep = (e.upkeep ?? 0) + up * dc + use * df;
     e.rides = (e.rides ?? 0) + rides * df;
     if (owed > 0) {
       d.loan = (d.loan ?? 0) + owed;
       e.loan = (e.loan ?? 0) + owed;
     }
-    for (const [z, [f, c, n]] of regionHour(rl, fares, lineRides, costs)) {
-      for (const r of regionEntries(z, d.day, h)) { r.fares += f * df; r.running += c * dc; r.rides = (r.rides ?? 0) + n * df; }
+    for (const [z, [f, c, n, u]] of regionHour(rl, fares, lineRides, uses, costs)) {
+      for (const r of regionEntries(z, d.day, h)) { r.fares += f * df; r.running += c * dc; r.rides = (r.rides ?? 0) + n * df; if (u) r.upkeep = (r.upkeep ?? 0) + u * df; }
     }
     if (d.day > ledgerDay(now) - LINE_DAYS) { // T-2787: each line's own, for its panel's history
       rl.paid.forEach((l, i) => { const v = fares[i] * df; if (v) lineDayEntry(l.id, d.day)[1] += v; });
@@ -391,7 +395,7 @@ export function linesPeriods(a: TrackApi, lines: number[], day: number): Float64
 /** T-446: every line's past 24 hours (`TrackApi.past_day`, `today`'s layout), then each listed
  * line's fares taken in them, US$M, in the same order: the hour now by the share already paid, as
  * `settle` pays the network's, and the hour a day ago by the rest; then each one's fares for the
- * whole of its local day now (T-2475). */
+ * whole of its local day now (T-2475), and each one's riders' upkeep for the same day. */
 export function today(): Float64Array {
   if (settle()) sendMoney();
   const now = Math.min(gameNow(), cs.settledT);
@@ -410,13 +414,13 @@ export function today(): Float64Array {
  * the network, the fares); previews and queries leave it */
 export const todayState = { todayGen: 0, todayLast: null as { key: string; data: Float64Array } | null };
 
-/** One line's day, in `TrackApi.past_day`'s per-line layout, with its fares (US$M). */
-interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: number }
+/** One line's day, in `TrackApi.past_day`'s per-line layout, with its fares and its riders' upkeep (US$M). */
+interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: number; use: number }
 
 /** Every line's block of `TrackApi.past_day(now)` with its fares taken: each hour at the line's
  * local period and day (T-309), the hour now by the share already paid and the hour a day ago by
- * the rest; and (T-2475) its fares for the whole of its local day now, every hour on its own kind
- * of day. */
+ * the rest; and (T-2475) its fares and its riders' upkeep for the whole of its local day now, every hour
+ * on its own kind of day. */
 function pastDays(now: number): LineDay[] {
   const a = cs.api!;
   syncHolidays();
@@ -428,19 +432,19 @@ function pastDays(now: number): LineDay[] {
   for (let k = 0; k < count; k++) {
     const id = v[i], n = v[i + 1], spans = v[i + 6], len = 15 + 2 * spans + n;
     const per = cs.lineIncome.get(id);
-    out.push({ id, block: v.subarray(i, i + len), ...(per ? pastFare(id, per, now) : { fare: 0, day: 0 }) });
+    out.push({ id, block: v.subarray(i, i + len), ...(per ? pastFare(id, per, now) : { fare: 0, day: 0, use: 0 }) });
     i += len;
   }
   return out;
 }
 
-/** One line's fares over the past 24 hours and over its whole local day now, US$M. */
-function pastFare(id: number, per: number[][], now: number): { fare: number; day: number } {
+/** One line's fares over the past 24 hours and over its whole local day now, and its riders' upkeep over that day, US$M. */
+function pastFare(id: number, per: number[][], now: number): { fare: number; day: number; use: number } {
   const hNow = Math.floor(now / 3600), h0 = hNow - 24, wNow = hNow === cs.partHour ? cs.partFare : 0, sh = cs.api!.line_shift(id);
   const kf = lineFares(id, per, sh, hNow, Math.floor((now + sh) / 86400));
   let fare = 0;
   for (let h = h0; h <= hNow; h++) fare += kf.hours[h - h0] * (h === hNow ? wNow : h === h0 ? 1 - wNow : 1);
-  return { fare, day: kf.day };
+  return { fare, day: kf.day, use: kf.use };
 }
 
 /** Each line's number and its fares over the past 24 hours, US$M. Unlike `today`, whose last answer stands while the
@@ -452,43 +456,44 @@ export function pastFares(): Float64Array {
   return Float64Array.from([...cs.lineIncome].flatMap(([id, per]) => [id, pastFare(id, per, now).fare]));
 }
 
-/** T-4281: per line, its fares in each hour of the past 24 (`fareHour`) and over its local day, kept while the hour,
- * the local day and all `fareHour` reads for the line stand (its income, its kind of each day, the shapes, the lag): a
+/** T-4281: per line, its fares in each hour of the past 24 (`fareHour`) and over its local day, and its riders' upkeep over
+ * that day, kept while the hour, the local day and all `fareHour` reads for the line stand (its income, which its upkeep
+ * is always set with, its kind of each day, the shapes, the lag): a
  * `today` question while the clock runs otherwise works out every line's 49 hours again, about as long as the track
  * model's part once that was kept. */
-const faresKept = new Map<number, { h: number; d: number; sh: number; per: number[][]; kindOf: KindOf; peak: number[][]; lag: number; hours: number[]; day: number }>();
+const faresKept = new Map<number, { h: number; d: number; sh: number; per: number[][]; kindOf: KindOf; peak: number[][]; lag: number; hours: number[]; day: number; use: number }>();
 function lineFares(id: number, per: number[][], sh: number, hNow: number, dNow: number) {
-  const kindOf = kindOfLine(id);
+  const kindOf = kindOfLine(id), use = cs.lineUse.get(id);
   const k = faresKept.get(id);
   if (k && k.h === hNow && k.d === dNow && k.sh === sh && k.per === per && k.kindOf === kindOf && k.lag === cs.moneyLag && k.peak.every((row, i) => row === peakC[i])) {
     if (postCfg.patchMode === "check") {
-      const w = faresOf(per, sh, hNow, dNow, kindOf);
-      if (!sameNumbers(w.hours, k.hours) || !Object.is(w.day, k.day)) console.error(`T-4281 check: line ${id}'s kept fares differ from a whole read`);
+      const w = faresOf(per, use, sh, hNow, dNow, kindOf);
+      if (!sameNumbers(w.hours, k.hours) || !Object.is(w.day, k.day) || !Object.is(w.use, k.use))console.error(`T-4281 check: line ${id}'s kept fares differ from a whole read`);
     }
     return k;
   }
   if (faresKept.size > cs.lineIncome.size) for (const x of faresKept.keys()) if (!cs.lineIncome.has(x)) faresKept.delete(x);
-  const kept = { h: hNow, d: dNow, sh, per, kindOf, peak: [...peakC], lag: cs.moneyLag, ...faresOf(per, sh, hNow, dNow, kindOf) };
+  const kept = { h: hNow, d: dNow, sh, per, kindOf, peak: [...peakC], lag: cs.moneyLag, ...faresOf(per, use, sh, hNow, dNow, kindOf) };
   faresKept.set(id, kept);
   return kept;
 }
-function faresOf(per: number[][], sh: number, hNow: number, dNow: number, kindOf: KindOf) {
+function faresOf(per: number[][], uses: number[][] | undefined, sh: number, hNow: number, dNow: number, kindOf: KindOf) {
   const hours: number[] = [];
   for (let h = hNow - 24; h <= hNow; h++) hours.push(fareHour(per, h * 3600 + sh, kindOf));
-  let day = 0;
-  for (let h = dNow * 24 - sh / 3600, e = h + 24; h < e; h++) day += fareHour(per, h * 3600 + sh, kindOf);
-  return { hours, day };
+  let day = 0, use = 0;
+  for (let h = dNow * 24 - sh / 3600, e = h + 24; h < e; h++) { day += fareHour(per, h * 3600 + sh, kindOf); use += fareHour(uses, h * 3600 + sh, kindOf); }
+  return { hours, day, use };
 }
 
 /** The flat array the panels read (game/today.ts `readToday`): the line count, each line's block,
- * then each line's fares, then each line's fares for its whole day now (T-2475). */
+ * then each line's fares, then each line's fares for its whole day now (T-2475), then each line's riders' upkeep for it. */
 function packDays(items: LineDay[]): Float64Array {
   const len = items.reduce((s, d) => s + d.block.length, 1);
-  const out = new Float64Array(len + 2 * items.length);
+  const out = new Float64Array(len + 3 * items.length);
   out[0] = items.length;
   let i = 1;
   for (const d of items) { out.set(d.block, i); i += d.block.length; }
-  items.forEach((d, k) => { out[i + k] = d.fare; out[i + items.length + k] = d.day; });
+  items.forEach((d, k) => { out[i + k] = d.fare; out[i + items.length + k] = d.day; out[i + 2 * items.length + k] = d.use; });
   return out;
 }
 

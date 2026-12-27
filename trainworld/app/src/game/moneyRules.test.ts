@@ -215,4 +215,41 @@ for (const channel of ["live", "next"] as const) {
   setInactive([]);
   assert(upkeepScale("XX") === 1 && upkeepScale(null) === 1, `${channel}: no income figure, no scale`);
 }
+// docs/track-and-service.md "Station upkeep by riders": under the next rules each rider boarding or disembarking costs by the
+// kind of station at its country's prices, a bus's riders only at a bus station, nothing in an inactive city
+const { PERIOD_HOURS } = await import("./periods");
+const { CITIES: all } = await import("./cities");
+const inIndia = all.filter((c) => c.country === "IN"), idle = inIndia[1];
+const kinds = [["train", {}], ["under", { level: -1 }], ["tram", { tram: true }], ["port", { port: true }], ["brt", { brt: true }], ["idle", {}]] as const;
+const stops = kinds.map(([id, kind]) => {
+  const [lng, lat] = (id === "idle" ? idle : inIndia[0]).center;
+  return { id, lng, lat, level: 0, built: true, ...kind };
+});
+const ids = stops.map((s) => s.id), n = ids.length;
+// in the first period 100 riders board at every stop each way, and 50 get off
+const each = (v: number) => [new Float32Array(2 * n).fill(v)];
+const both: LineDemand = { ridersPerDay: 1200, fullestPct: 10, boardings: ids.map(() => 200), loads: [new Float32Array(2 * n - 2).fill(1)], board: each(100), alight: each(50) };
+const along = ids.map((_, k) => k * 1000);
+const mixedLine = (id: string, bus?: object) => ({
+  save: { lines: [{ id, stops: ids }], stations: stops },
+  lineStats: { [id]: { status: "running", stopS: [along, along], bus } },
+} as unknown as WorldView);
+setInactive([stationZone(stops[5] as never)!]);
+for (const channel of ["live", "next"] as const) {
+  setChannel(channel);
+  const rates = channel === "next" ? { upkeepRider: 0.1, upkeepRiderStop: 0.05, upkeepRiderBus: 0.02 } : { upkeepRider: 0, upkeepRiderStop: 0, upkeepRiderBus: 0 };
+  const m = { ...terms, ...rates, economy: 100 };
+  const useOf = (id: string, dm: LineDemand, bus?: object) => {
+    const got = incomeFor(mixedLine(id, bus), m, { lines: new Map([[id, dm]]), railTripsPerDay: 1200 } as unknown as DemandView, undefined, Symbol() as never);
+    const line = got.lines.get(id)!.use;
+    assert(line.every((v, p) => near(v, got.use[p])), `${channel}: the network's is its lines'`);
+    return line.reduce((s, v, p) => s + v * PERIOD_HOURS[p], 0) * 1e6;
+  };
+  const scale = channel === "next" ? 100 * upkeepScale("IN") : 0;
+  const close = (got: number, want: number, what: string) => assert(Math.abs(got - want) < 1e-6, `${channel}: ${what} ${got}, want ${want}`);
+  assert(channel === "live" || upkeepScale("IN") < 1, "India's prices are under the world's");
+  close(useOf("rail", both), 300 * (0.1 + 0.1 + 0.05 + 0.1 + 0.1) * scale, "a train's riders");
+  close(useOf("bus", both, { stops: [] }), 300 * 0.02 * scale, "a bus's riders");
+  close(useOf("cached", { ...both, alight: undefined }), 400 * (0.1 + 0.1 + 0.05 + 0.1 + 0.1) * scale, "as many get off as on where a result has no alightings");
+}
 console.log("moneyRules.test: ok");

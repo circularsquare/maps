@@ -55,5 +55,4 @@ export const STATION_LEVEL_200 = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 
 export const SINGLE_STATION_COST = 0.7;
 export const WATER_COST = 2;
 export const WATER_SURCHARGE = 2.5;
-export const TRAM_STOP_UPKEEP = 50;
 export const HAND_STATION_REACH_M = 120;

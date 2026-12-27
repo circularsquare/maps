@@ -260,6 +260,44 @@ pub const UPKEEP_STATION_UNDER: f64 = 2000.0;
 /// A station with one platform track (a one way station, or a stop on single track with no passing
 /// loop) pays this share of either station figure (Anita, 2026-11-13); `Network::one_platform`.
 pub const UPKEEP_ONE_PLATFORM_SHARE: f64 = 0.6;
+
+/// A station's upkeep, real US$: a flat amount a day by the kind of station, and an amount each time a rider boards or
+/// disembarks there, which the app works out from its riders (`useByStop`, app/src/game/moneyRules.ts).
+pub struct UpkeepRates {
+    pub station: f64,
+    pub station_under: f64,
+    pub port: f64,
+    pub stop: f64,
+    pub bus_station: f64,
+    /// a rider at a train station, underground or not, or a port
+    pub rider: f64,
+    pub rider_stop: f64,
+    pub rider_bus: f64,
+}
+static UPKEEP_RATES: UpkeepRates = UpkeepRates {
+    station: UPKEEP_STATION,
+    station_under: UPKEEP_STATION_UNDER,
+    port: UPKEEP_PORT,
+    stop: 50.0,
+    bus_station: UPKEEP_BRT_STATION,
+    rider: 0.0,
+    rider_stop: 0.0,
+    rider_bus: 0.0,
+};
+/// Anita's figures, 12-24.
+static NEXT_UPKEEP_RATES: UpkeepRates = UpkeepRates {
+    station: 100.0, station_under: 400.0, port: 20.0, stop: 20.0, bus_station: 10.0, rider: 0.10, rider_stop: 0.05, rider_bus: 0.02,
+};
+pub fn upkeep_rates() -> &'static UpkeepRates {
+    if NEXT.get() { &NEXT_UPKEEP_RATES } else { &UPKEEP_RATES }
+}
+/// Which of `UpkeepRates`' flat amounts a station pays.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum StationRate {
+    Station,
+    Stop,
+    BusStation,
+}
 /// The economy runs at 100x (T-081; Anita, 2026-10-09): fares and running
 /// costs per game day are this many times the real figures, so a line pays back in about a game
 /// week. Construction and train prices stay real. The one constant: running costs here, fares in
@@ -402,8 +440,7 @@ pub struct TrackSpec {
     pub platform: (u16, u16),
     /// A stop's flat price at ground, US$M, where it is not the rail formula.
     pub station_flat: Option<f64>,
-    /// A stop's upkeep a day, real US$, where it is not `UPKEEP_STATION`.
-    pub station_upkeep: Option<f64>,
+    pub station_rate: StationRate,
     /// Blueprint quote row codes for `(double, single)` track (`net::costs`).
     pub quote_rows: (u8, u8),
 }
@@ -441,7 +478,7 @@ const REGULAR: TrackSpec = TrackSpec {
     platform_margin_s: PLATFORM_MARGIN_S,
     platform: (PLATFORM_MIN, PLATFORM_MAX),
     station_flat: None,
-    station_upkeep: None,
+    station_rate: StationRate::Station,
     quote_rows: (2, 1),
 };
 
@@ -464,7 +501,7 @@ const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
     platform_margin_s: PLATFORM_MARGIN_S,
     platform: (PLATFORM_MIN, PLATFORM_MAX),
     station_flat: None,
-    station_upkeep: None,
+    station_rate: StationRate::Station,
     quote_rows: (HSR_ROW, HSR_ROW + SINGLE_ROW_OFFSET),
 };
 
@@ -488,7 +525,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     platform_margin_s: 60.0,
     platform: (20, 80),
     station_flat: Some(2.0),
-    station_upkeep: Some(50.0),
+    station_rate: StationRate::Stop,
     quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
 };
 
@@ -511,7 +548,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     platform_margin_s: 60.0,
     platform: (20, 80),
     station_flat: Some(2.0),
-    station_upkeep: Some(50.0),
+    station_rate: StationRate::Stop,
     quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
 };
 
@@ -536,7 +573,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     platform_margin_s: 60.0,
     platform: (20, 80),
     station_flat: Some(2.0),
-    station_upkeep: Some(50.0),
+    station_rate: StationRate::BusStation,
     quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
 };
 

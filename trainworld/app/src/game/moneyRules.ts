@@ -10,7 +10,9 @@
 // base and rate.
 
 import { atStop, runsFit, runsOf } from "./lineRuns";
-import { cityById, cityNear, isCity, type CityId } from "./cities";
+import { cityById, cityNear, isCity, zoneCountry, type CityId } from "./cities";
+import { upkeepScale } from "./income";
+import { isInactive } from "./inactiveCities";
 import { faresFor, faresOf, lineFareMul, ownLineFare, type Fares } from "./fareCurve";
 import { boatOf } from "./boats";
 import { cityFareScales, cityScale, meanScale } from "./fareDefault";
@@ -30,13 +32,19 @@ export interface LineMoney {
   perHour: number[];
   /** train rides per game hour in each period, by the share of each period's passenger-km (T-565) */
   rides: number[];
+  /** what its riders boarding and disembarking cost to keep the stations, per game hour in each period, US$M (`useByStop`) */
+  use: number[];
 }
 
 export interface Income {
   /** fare income per game hour in each period, US$M */
   perHour: number[];
+  /** the lines' `use` added up */
+  use: number[];
   lines: Map<string, LineMoney>;
 }
+/** US$ a day of a figure in US$M per game hour in each period (a line's or the network's fares or `use`; none: 0). */
+export const aDay = (perHour: readonly number[] | undefined): number => (perHour ?? []).reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * 1e6;
 
 /** T-3907: a bus route's upkeep a day, real US$ (times the economy in the game): a BRT one's lanes at their own
  * rate, T-3378: its part of them (a lane two lines share, half each). */
@@ -48,8 +56,8 @@ export const busUpkeepDay = (t: { upkeepBusKm?: number; upkeepBrtKm?: number }, 
 
 /** What the money, points and region figures read of `moneyState`: the same object while these are
  * the same, so a state or an hour's money that leaves them alone redoes no sums (T-1209). */
-export type MoneyTerms = Pick<MoneyState, "fares" | "economy" | "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepSingle" | "upkeepHsr" | "upkeepBusKm" | "upkeepBrtKm" | "upkeepPort">;
-export const termsOf = (m: MoneyTerms): MoneyTerms => ({ fares: m.fares, economy: m.economy, upkeepTrackKm: m.upkeepTrackKm, upkeepViaductKm: m.upkeepViaductKm, upkeepCutKm: m.upkeepCutKm, upkeepBoredKm: m.upkeepBoredKm, upkeepStation: m.upkeepStation, upkeepStationUnder: m.upkeepStationUnder, upkeepOnePlatform: m.upkeepOnePlatform, upkeepSingle: m.upkeepSingle, upkeepHsr: m.upkeepHsr, upkeepBusKm: m.upkeepBusKm, upkeepBrtKm: m.upkeepBrtKm, upkeepPort: m.upkeepPort });
+export type MoneyTerms = Pick<MoneyState, "fares" | "economy" | "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepSingle" | "upkeepHsr" | "upkeepBusKm" | "upkeepBrtKm" | "upkeepPort" | "upkeepStop" | "upkeepBusStation" | "upkeepRider" | "upkeepRiderStop" | "upkeepRiderBus">;
+export const termsOf = (m: MoneyTerms): MoneyTerms => ({ fares: m.fares, economy: m.economy, upkeepTrackKm: m.upkeepTrackKm, upkeepViaductKm: m.upkeepViaductKm, upkeepCutKm: m.upkeepCutKm, upkeepBoredKm: m.upkeepBoredKm, upkeepStation: m.upkeepStation, upkeepStationUnder: m.upkeepStationUnder, upkeepOnePlatform: m.upkeepOnePlatform, upkeepSingle: m.upkeepSingle, upkeepHsr: m.upkeepHsr, upkeepBusKm: m.upkeepBusKm, upkeepBrtKm: m.upkeepBrtKm, upkeepPort: m.upkeepPort, upkeepStop: m.upkeepStop, upkeepBusStation: m.upkeepBusStation, upkeepRider: m.upkeepRider, upkeepRiderStop: m.upkeepRiderStop, upkeepRiderBus: m.upkeepRiderBus });
 /** `pick` of a money state, the same object while its JSON is the same (the money state is a new object every settle, and
  * the rules keep their sums while these are the same objects) */
 export function keptEqual<A, T>(pick: (m: A) => T): (m: A | null) => T | null {
@@ -72,8 +80,35 @@ export function keptFor<V>(by: WeakMap<object, PerRecord<string, V>>, dv: Demand
   if (!p) by.set(k, (p = new PerRecord()));
   return p;
 }
-/** T-4284: what a running line's riders pay on one kind of day, from its own figures (its part of the base fares aside) */
-type IncomeOwn = { fares: Fares; share: number[]; pkmPaid: number[]; mul: number; fareX: number[] | undefined; riders: number };
+/** What a rider boarding or disembarking a line's vehicle costs at a station, real US$: by the kind of station, but a bus's riders
+ * pay only at a bus station, as the line pays no share of any other. */
+const riderRate = (m: MoneyTerms, s: Pick<StationInput, "tram" | "brt">, bus: boolean): number =>
+  bus ? (s.brt ? m.upkeepRiderBus : 0) : s.tram ? m.upkeepRiderStop : m.upkeepRider;
+/** What a running line's riders cost to keep each station they board or disembark at, by stop (`k`, the place among the
+ * stops its figures are for): US$ a day in each period at the station's country's prices, before the economy; nothing in an
+ * inactive city. */
+export function useByStop(w: WorldView, l: LineInput, dm: LineDemand | undefined, m: MoneyTerms, byId = stopsById(w)): { id: string; k: number; per: number[] }[] {
+  const st = w.lineStats[l.id], out: { id: string; k: number; per: number[] }[] = [];
+  if (!dm?.board || st?.status !== "running") return out;
+  const separate = dm.backCount !== undefined, fits = (stops: string[], row?: Float32Array) => row?.length === (separate ? 1 : 2) * stops.length;
+  // (figures for as many stops as the line has are its stops', as `lineLoadsFor` takes them: a cached result's ids are old)
+  const own = separate ? runsOf(l.stops, st) : l.stops, stops = fits(own, dm.board[0]) ? own : dm.stops ?? own;
+  const at = (rows: Float32Array[], p: number, k: number) => (fits(stops, rows[p]) ? atStop(rows[p], k, separate) : 0);
+  // (without alightings, over a day as many get off as on)
+  const { board, alight = board } = dm, bus = !!st.bus && !st.bus.ferry;
+  stops.forEach((id, k) => {
+    const s = byId.get(id), rate = s ? riderRate(m, s, bus) : 0;
+    if (!s || !(rate > 0)) return;
+    const zone = stationZone(s);
+    if (zone && isInactive(zone)) return;
+    const each = rate * upkeepScale(zoneCountry(zone));
+    out.push({ id, k, per: PERIODS.map((_, p) => (at(board, p, k) + at(alight, p, k)) * each) });
+  });
+  return out;
+}
+/** T-4284: what a running line's riders pay on one kind of day, from its own figures (its part of the base fares aside);
+ * `use`: `useByStop` over its stops */
+type IncomeOwn = { fares: Fares; share: number[]; pkmPaid: number[]; mul: number; fareX: number[] | undefined; riders: number; use: number[] };
 /** T-4284: a line's terms in one kind of day's income: `per` added to the day's in line order (null: none; a line
  * with no figures yet), `money` its entry; `own` with the base share, trips a boarding and economy its money was made at,
  * or `old` (its income as it last earned, read again from that day's last figures each time) */
@@ -84,16 +119,16 @@ type IncomeLine = { own: IncomeOwn | null; old: boolean; based: number; tpb: num
 const incomeLinesBy = new Map<unknown, PerLine<IncomeLine | null>>();
 
 export function incomeFor(w: WorldView | null, m: MoneyTerms | null, dv: DemandView | null, prev: Income | undefined, kind: number): Income {
-  const perPeriod = PERIODS.map(() => 0);
+  const perPeriod = PERIODS.map(() => 0), use = PERIODS.map(() => 0);
   const lines = new Map<string, LineMoney>();
-  if (!w || !m) return { perHour: perPeriod, lines };
+  if (!w || !m) return { perHour: perPeriod, use, lines };
   const x = m.economy;
   let boardings = 0;
   for (const l of w.save.lines) boardings += dv?.lines.get(l.id)?.ridersPerDay ?? 0;
   const tripsPerBoarding = dv && boardings > 0 ? Math.min(1, dv.railTripsPerDay / boardings) : 1;
   const baseOf = timed("money.base", () => baseTrips(w, dv, m.fares, kind));
   const kept = perLineOf(incomeLinesBy, kind);
-  kept.start(w, [m.fares, zonesIn()]);
+  kept.start(w, [m.fares, zonesIn(), m.upkeepRider, m.upkeepRiderStop, m.upkeepRiderBus]);
   for (const l of w.save.lines) {
     const dm = dv?.lines.get(l.id);
     let e = kept.kept(l.id, dm);
@@ -104,10 +139,11 @@ export function incomeFor(w: WorldView | null, m: MoneyTerms | null, dv: DemandV
     if (e.own && (e.based !== based || e.tpb !== tripsPerBoarding || e.x !== x)) { const got = ownMoney(e.own, based, tripsPerBoarding, x); kept.put(l.id, got, dm); e = got; }
     // (each period one term a line, added in line order)
     if (e.per) for (let p = 0; p < e.per.length; p++) perPeriod[p] += e.per[p];
+    for (let p = 0; p < use.length; p++) use[p] += e.money.use[p];
     lines.set(l.id, e.money);
   }
   kept.end();
-  return { perHour: perPeriod.map((v, p) => v / PERIOD_HOURS[p] / 1e6), lines };
+  return { perHour: perPeriod.map((v, p) => v / PERIOD_HOURS[p] / 1e6), use, lines };
 }
 /** `lineFareMul` of a line from its figures: high speed's own fare goes by the type of train. */
 export const fareMulOf = (id: string, st: LineStats, f: Parameters<typeof lineFareMul>[1]): number =>
@@ -125,7 +161,7 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
   if (old) return { own: null, old: true, based: 0, tpb: 0, x: 0, per: old.perHour.map((v, p) => v * PERIOD_HOURS[p] * 1e6), money: old };
   if (!dm || !loads || !runsFit(n, st)) {
     const zero = PERIODS.map(() => 0);
-    return { own: null, old: false, based: 0, tpb: 0, x: 0, per: null, money: { perHour: zero.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: zero.map((v, p) => v / PERIOD_HOURS[p]) } };
+    return { own: null, old: false, based: 0, tpb: 0, x: 0, per: null, money: { perHour: zero.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: zero.map((v, p) => v / PERIOD_HOURS[p]), use: zero } };
   }
   const byId = stopsById(w), g = lineGeo(w, l, byId), km = g.km;
   // T-1277: a stretch pays its starting stop's fare scale (the base its boarding stop's, in `baseOf`)
@@ -146,7 +182,9 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
   // T-1626, T-2195: a high-speed or ferry line's rides pay its multiplier on the rate, T-3567 times the line's own;
   // demand's extra has it already
   const mul = fareMulOf(l.id, st, lf);
-  return ownMoney({ fares, share: pkm.map((pk) => (total > 0 ? pk / total : 0)), pkmPaid, mul, fareX: dm.fareX, riders: dm.ridersPerDay }, NaN, NaN, NaN);
+  const use = PERIODS.map(() => 0);
+  for (const { per } of useByStop(w, l, dm, m, byId)) for (let p = 0; p < use.length; p++) use[p] += per[p];
+  return ownMoney({ fares, share: pkm.map((pk) => (total > 0 ? pk / total : 0)), pkmPaid, mul, fareX: dm.fareX, riders: dm.ridersPerDay, use }, NaN, NaN, NaN);
 }
 /** A running line's income terms from its own figures, its part of the network's base fares (`baseTrips`, which any line's
  * edit moves), the network's rail trips a boarding and the economy; NaN for any: not made yet. */
@@ -158,9 +196,9 @@ function ownMoney(own: IncomeOwn, based: number, tpb: number, x: number): Income
     per[p] = (faresFor(own.fares, based * share[p], own.pkmPaid[p], own.mul) + (fareX?.[p] ?? 0)) * x;
     ridesHour[p] = (rides * share[p]) / PERIOD_HOURS[p];
   }
-  const perHour = new Array<number>(per.length);
-  for (let p = 0; p < per.length; p++) perHour[p] = per[p] / PERIOD_HOURS[p] / 1e6;
-  return { own, old: false, based, tpb, x, per, money: { perHour, rides: ridesHour } };
+  const perHour = new Array<number>(per.length), use = new Array<number>(per.length);
+  for (let p = 0; p < per.length; p++) { perHour[p] = per[p] / PERIOD_HOURS[p] / 1e6; use[p] = own.use[p] * x / PERIOD_HOURS[p] / 1e6; }
+  return { own, old: false, based, tpb, x, per, money: { perHour, rides: ridesHour, use } };
 }
 
 /** A line's mean base fare multiplier: the mean of its boardings' stops' scales and (when known) its

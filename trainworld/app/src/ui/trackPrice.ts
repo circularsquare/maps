@@ -1,7 +1,7 @@
 // The track tool's price at a level and its level buttons' hovers (T-2271), for the track bar (T-2282), and the
 // upkeep hovers of track on the map.
 
-import { distUnit, levelName, levelUpkeepLine, millions, money, perDistance } from "../game/format";
+import { distUnit, levelName, levelUpkeepLine, millions, money, perDistance, smallMoney } from "../game/format";
 import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
 import { stationUpkeep, upkeepRateAt } from "../game/regionRules";
@@ -71,5 +71,8 @@ export function trackUpkeepLines(edges: readonly TrackEdge[], m: MoneyState, add
 
 /** The blueprint total's line for a station that pays the usual station price (not a tram stop, bus station or port). */
 export function stationUpkeepLine(level: number, m: MoneyState): string {
-  return t(Math.round(level) < 0 ? "trackInspector.upkeepStationUnder" : "trackInspector.upkeepStation", { price: money(stationUpkeep(m, level)) });
+  const under = Math.round(level) < 0, price = money(stationUpkeep(m, level));
+  return m.upkeepRider > 0
+    ? t(under ? "trackInspector.upkeepStationUnderRiders" : "trackInspector.upkeepStationRiders", { price, rider: smallMoney(m.upkeepRider * m.economy) })
+    : t(under ? "trackInspector.upkeepStationUnder" : "trackInspector.upkeepStation", { price });
 }

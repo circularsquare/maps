@@ -20,7 +20,7 @@ import { linesCalculating, NO_SOLVE_MS } from "./lineFigures";
 import { DAY_KINDS, DEMAND_DAY_PHRASE } from "./days";
 import { editStamp, lastEdit } from "./editCap";
 import { loadProgress } from "./loading";
-import { incomeByDay, moneyState, type Income } from "./money";
+import { aDay, incomeByDay, moneyState, type Income } from "./money";
 import { PERIOD_HOURS } from "./periods";
 import { dayProfit, estimateBase, lineRunningADay, estimateChange, type EstimateBase, type ProfitEstimate } from "./profitEstimate";
 import { upkeepToday } from "./today";
@@ -121,7 +121,7 @@ function figuresOf(w: WorldView, d: DayDemand | null, kind: number, inc: Income,
     if (lm) lm.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
     if (st.status === "running") run = lineRunningADay(l);
     // T-5001: a line on both pairs already carries its whole upkeep
-    lines.set(l.id, { riders: r, money: fares - run - upkeepToday(l, st) });
+    lines.set(l.id, { riders: r, money: fares - run - upkeepToday(l, st, aDay(lm?.use)) });
   }
   const coarse = new Map<string, boolean>(), rough = roughZones.peek();
   if (d) for (const [id, v] of d.cities) if ((v.railTripsPerDay ?? 0) > 0) coarse.set(id, rough.has(id));
@@ -177,9 +177,9 @@ export function startEditNote() {
     const cur = editNote.peek(), shown = cur?.estimating ? cur : null;
     // (all from the base's own figures, so a level of detail changed since is no matter)
     const e = pending?.estimable && base?.est ? estimateChange(base.est, w) : null;
-    const dm = e ? e.fares - e.running : 0;
+    const dm = e ? e.fares - e.running - e.upkeep : 0;
     if (!e || !base || Math.abs(dm) < 500) { if (shown) { clearTimeout(hide); editNote.value = null; } return; }
-    if (shown && shown.est!.running === e.running && shown.est!.fares === e.fares) return;
+    if (shown && shown.est!.running === e.running && shown.est!.fares === e.fares && shown.est!.upkeep === e.upkeep) return;
     clearTimeout(hide);
     editNote.value = { estimating: true, est: e, trips: { from: 0, to: 0 }, money: { from: base.money, to: base.money + dm }, moved: [], day: shownDayPhrase.peek(), at: shown?.at ?? now };
   };

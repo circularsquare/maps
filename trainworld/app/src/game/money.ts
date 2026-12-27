@@ -17,15 +17,16 @@ import { fleetKind, fleetStock } from "./fleets";
 import { ownsVehicles } from "./vehicle";
 import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
-import type { LineId, LineStats, WorldView } from "./types";
+import type { LineId, LineInput, LineStats, WorldView } from "./types";
 import { checkPatches, freshly, sameBuilt } from "./worldDiff";
 import { timed } from "./stepTimes";
-import { incomeFor, keptEqual, SNAP_CHECK, termsOf, type Income, type MoneyTerms } from "./moneyRules";
+import { incomeFor, keptEqual, SNAP_CHECK, termsOf, useByStop, type Income, type MoneyTerms } from "./moneyRules";
+import { shownDay } from "./ui";
 import type { MoneyState, RegionNow } from "../workers/protocol";
 import type { DayLedger, HourLedger } from "../workers/saveFile";
 
 export type { MoneyState };
-export { baseTrips, busUpkeepDay, fareMulOf, keptFor, lineBaseScale, lineGeo, scalesOf, SNAP_CHECK, stationCity, stationCountry, stationFareCity, stopFareScales, stopScales } from "./moneyRules";
+export { aDay, baseTrips, busUpkeepDay, fareMulOf, keptFor, lineBaseScale, lineGeo, scalesOf, SNAP_CHECK, stationCity, stationCountry, stationFareCity, stopFareScales, stopScales, useByStop } from "./moneyRules";
 export type { Income, LineGeo, LineMoney, MoneyTerms } from "./moneyRules";
 
 export const moneyState = signal<MoneyState | null>(null);
@@ -75,13 +76,13 @@ const sameList = (a: readonly unknown[] | undefined, b: readonly unknown[] | und
   return true;
 };
 /** The same network as these figures read it: each line's id, number, stops, status and stop
- * positions, each station's place and whether it is built. */
+ * positions, each station's place, whether it is built and whether it is a tram stop (`riderRate`). */
 function sameShape(a: WorldView, b: WorldView): boolean {
   const la = a.save.lines, lb = b.save.lines, sa = a.save.stations, sb = b.save.stations;
   if (la.length !== lb.length || sa.length !== sb.length) return false;
   for (let i = 0; i < sa.length; i++) {
     const x = sa[i], y = sb[i];
-    if (x.id !== y.id || x.lng !== y.lng || x.lat !== y.lat || x.built !== y.built) return false;
+    if (x.id !== y.id || x.lng !== y.lng || x.lat !== y.lat || x.built !== y.built || x.tram !== y.tram) return false;
   }
   for (let i = 0; i < la.length; i++) {
     const x = la[i], y = lb[i];
@@ -128,3 +129,13 @@ export const incomeByDay = computed<Income[]>(() => {
   incomeMemo = { w, t, zl, views, out };
   return out;
 });
+
+/** What `lines`' riders boarding and disembarking at station `id` add to its upkeep a day, US$, on the day shown (the average
+ * day has no money of its own: the weekday's). */
+export function stationUse(id: string, lines: readonly LineInput[]): number {
+  const w = moneyWorld.value, t = moneyTerms.value, dv = demandByDay.value[shownDay.value < DAY_KINDS.length ? shownDay.value : 0]?.view;
+  if (!w || !t || !dv) return 0;
+  let sum = 0;
+  for (const l of lines) for (const s of useByStop(w, l, dv.lines.get(l.id), t)) if (s.id === id) for (const v of s.per) sum += v;
+  return sum * t.economy;
+}

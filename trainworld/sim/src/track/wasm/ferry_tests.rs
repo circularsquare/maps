@@ -73,11 +73,11 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     // boats run all day, so no period has any finishing after it
     let rates = a.line_run_rates(l);
     assert!((rates[0] / 1e6 - hour).abs() < 1e-12, "{rates:?} {hour}");
-    // upkeep: $10k a port a game day, no station among them
-    let up = a.upkeep();
-    assert!((up[7] - 0.02).abs() < 1e-12 && up[8] == 2.0 && up[2] == 0.0 && up[4] == 0.0 && (up[0] - 0.02).abs() < 1e-12, "{up:?}");
+    // upkeep: the port rate for each port a game day, no station among them
+    let (up, ports) = (a.upkeep(), 2.0 * port_upkeep());
+    assert!((up[7] - ports).abs() < 1e-12 && up[8] == 2.0 && up[2] == 0.0 && up[4] == 0.0 && (up[0] - ports).abs() < 1e-12, "{up:?}");
     let shares = a.line_upkeep(&[4.0, 6.0, 4.0, 4.0, 6.0]);
-    assert!(shares.len() == 4 && shares[0] == l as f64 && (shares[1] - 0.02).abs() < 1e-12, "{shares:?}");
+    assert!(shares.len() == 4 && shares[0] == l as f64 && (shares[1] - ports).abs() < 1e-12, "{shares:?}");
     // a boat is drawn along the route, the way back from the far end
     let (x, y) = a.w.svc.position(&a.w.net, l, 0, 4000.0);
     assert!((x - 4000.0).abs() < 1e-9 && y.abs() < 1e-9);
@@ -119,8 +119,8 @@ fn a_ports_waiting_room_pays_upkeep_with_the_port() {
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     assert_eq!(a.set_station_upgrade(&[p], upgrades::WAITING_ROOM, true), 0, "{}", a.issues());
     let room = upgrades::WAITING_ROOM_COST * upgrades::UPKEEP_SHARE;
-    let up = a.upkeep();
-    assert!((up[7] - 0.02 - room).abs() < 1e-12 && (up[9] - room).abs() < 1e-12 && up[2] == 0.0 && (up[0] - 0.02 - room).abs() < 1e-12, "{up:?}");
+    let (up, ports) = (a.upkeep(), 2.0 * port_upkeep());
+    assert!((up[7] - ports - room).abs() < 1e-12 && (up[9] - room).abs() < 1e-12 && up[2] == 0.0 && (up[0] - ports - room).abs() < 1e-12, "{up:?}");
     let shares = a.line_upkeep(&[4.0, 6.0, 4.0, 4.0, 6.0]);
     assert!(shares.len() == 4 && shares[0] == l as f64 && (shares[1] - up[0]).abs() < 1e-12, "{shares:?}");
 }

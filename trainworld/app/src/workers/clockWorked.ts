@@ -70,6 +70,7 @@ export function forgetWorked() {
   st = fresh();
   cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
   cs.lineRides = new Map();
+  cs.lineUse = new Map();
   cs.lineShares = new Map();
   cs.upkeep = [];
   cs.upkeepFactor = 1;
@@ -254,7 +255,7 @@ function pay(inc: Income[], pts: LinePoints, version: number, fed: boolean): Lin
   inc.forEach((i, d) => { if (inc.indexOf(i) === d) for (const id of i.lines.keys()) if (!live.has(id)) { live.add(id); ids.push(id); } });
   for (const id of [...st.held.keys()]) if (!live.has(id)) st.held.delete(id);
   const at = fed ? Math.min(version, st.pageWorld) : version;
-  const lineIncome = new Map<number, number[][]>(), lineRides = new Map<number, number[][]>();
+  const lineIncome = new Map<number, number[][]>(), lineRides = new Map<number, number[][]>(), lineUse = new Map<number, number[][]>();
   for (const id of ids) {
     const num = Number(id), refs = inc.map((i) => i.lines.get(id)), own = points.get(num);
     let list = st.held.get(id);
@@ -274,10 +275,12 @@ function pay(inc: Income[], pts: LinePoints, version: number, fed: boolean): Lin
     const kinds = stand?.refs ?? refs;
     lineIncome.set(num, kinds.map((m) => m?.perHour ?? ZERO));
     lineRides.set(num, kinds.map((m) => m?.rides ?? ZERO));
+    lineUse.set(num, kinds.map((m) => m?.use ?? ZERO));
     if (stand?.points) points.set(num, stand.points);
     else if (stand) points.delete(num);
   }
   cs.lineIncome = lineIncome;
   cs.lineRides = lineRides;
+  cs.lineUse = lineUse;
   return [...points.values()];
 }

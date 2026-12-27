@@ -19,9 +19,9 @@ const Arrow = ({ up }: { up: boolean }) => (
 
 const signed = (n: number, text: string) => (n > 0 ? "+" : n < 0 ? "−" : "") + text.replace(/^−/, "");
 
-/** T-2626: the estimate's hover, its two parts; a part under $500 is left out. */
+/** T-2626: the estimate's hover, its parts; a part under $500 is left out. */
 const estimateTip = (e: ProfitEstimate, day: string) =>
-  ([[e.running, "editNote.runningTip"], [e.fares, "editNote.faresTip"]] as const).filter(([v]) => moneyShows(v))
+  ([[e.running, "editNote.runningTip"], [e.fares, "editNote.faresTip"], [e.upkeep, "editNote.upkeepTip"]] as const).filter(([v]) => moneyShows(v))
     .map(([v, key]) => t(key, { change: signed(v, money(Math.abs(v))), day })).join("\n");
 
 export function EditNote() {

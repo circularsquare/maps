@@ -54,10 +54,10 @@ impl TrackApi {
     /// `ECONOMY` times (T-081).
     pub fn money_params(&self) -> Vec<f64> {
         let (train, high_speed) = (TrainType::Train.spec(), TrainType::HighSpeed.spec());
-        let boat_km = |t: TrainType| t.spec().run_train_km;
+        let (boat_km, rates) = (|t: TrainType| t.spec().run_train_km, upkeep_rates());
         vec![
             CAR_PRICE, train.run_car_km, ECONOMY, train.run_train_km, HS_CAR_PRICE, high_speed.run_car_km, high_speed.run_train_km,
-            UPKEEP_GROUND_KM, UPKEEP_STATION, crate::track::cost::track_factor(1, TrackKind::Regular), crate::track::cost::track_factor(2, TrackKind::HighSpeed),
+            UPKEEP_GROUND_KM, rates.station, crate::track::cost::track_factor(1, TrackKind::Regular), crate::track::cost::track_factor(2, TrackKind::HighSpeed),
             // T-1464: a bus's price US$M, running cost per bus-km and a route's upkeep a day per
             // road-km US$, a route's price per road-km US$M
             BUS_PRICE, RUN_COST_BUS_KM, UPKEEP_BUS_KM, BUS_ROUTE_COST_PER_KM,
@@ -66,9 +66,9 @@ impl TrackApi {
             UPKEEP_VIADUCT_KM, UPKEEP_CUT_KM, UPKEEP_BORED_KM,
             // T-2193: a boat's price US$M, running cost per boat-km US$, a port's upkeep a day US$
             // and its price US$M
-            BOAT_PRICE, boat_km(TrainType::MediumBoat), UPKEEP_PORT, PORT_COST,
+            BOAT_PRICE, boat_km(TrainType::MediumBoat), rates.port, PORT_COST,
             // T-2619: an underground station's upkeep a day US$ (index 8 is any other station's)
-            UPKEEP_STATION_UNDER,
+            rates.station_under,
             // a one-platform station's share of either station figure
             UPKEEP_ONE_PLATFORM_SHARE,
             // T-3892: a Small boat's price US$M and running cost per boat-km US$, then a Large one's
@@ -82,6 +82,9 @@ impl TrackApi {
             // T-5565: an Articulated bus's price US$M and running cost per bus-km US$ (indices 11 and 12 are a
             // Standard one's)
             ART_BUS_PRICE, ART_RUN_COST_BUS_KM,
+            // a tram stop's and a bus station's upkeep a day US$, then what each rider on or off costs at a station or
+            // port, a tram stop and a bus station US$
+            rates.stop, rates.bus_station, rates.rider, rates.rider_stop, rates.rider_bus,
         ]
     }
     /// Line `line`'s running cost, US$ a game hour at world prices, in each demand period (`PERIOD_HOURS`) on weekdays,
@@ -618,7 +621,7 @@ pub(super) fn edge_upkeep_km(n: &Network, e: usize) -> f64 {
 pub(super) fn upkept_station(n: &Network, i: usize) -> bool {
     n.station_berth(i as u32).is_none() && upkept_node(n, i)
 }
-/// A constructed port (T-2193) outside the inactive cities, upkept at `UPKEEP_PORT`.
+/// A constructed port (T-2193) outside the inactive cities.
 pub(super) fn upkept_port(n: &Network, i: usize) -> bool {
     n.station_berth(i as u32).is_some() && upkept_node(n, i)
 }
@@ -626,7 +629,7 @@ fn upkept_node(n: &Network, i: usize) -> bool {
     n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && !inactive_at(n.node_x[i], n.node_y[i])
 }
 pub(super) fn port_upkeep() -> f64 {
-    UPKEEP_PORT * ECONOMY / 1e6
+    upkeep_rates().port * ECONOMY / 1e6
 }
 /// A constructed bus route's upkeep a game day, US$M, a BRT one's lanes included (T-3907); None for a
 /// planned one (T-1464). `lanes`: each line's part of the lanes' upkeep, road metres (`Network::brt_upkeep_m`); `paid`:
@@ -640,9 +643,14 @@ pub(super) fn bus_upkeep_with(n: &Network, l: u32, road: f64, busway_m: f64, pai
     })
 }
 pub(super) fn station_upkeep(n: &Network, i: usize) -> f64 {
-    if n.station_road(i as u32).is_some() {
-        return UPKEEP_BRT_STATION * ECONOMY / 1e6;
-    }
-    let share = if n.one_platform(i as u32) { UPKEEP_ONE_PLATFORM_SHARE } else { 1.0 };
-    n.node_kind(i as u32).spec().station_upkeep.unwrap_or_else(|| crate::track::cost::station_upkeep(n.node_level[i]) * share) * ECONOMY / 1e6
+    let kind = if n.station_road(i as u32).is_some() { StationRate::BusStation } else { n.node_kind(i as u32).spec().station_rate };
+    let day = match kind {
+        StationRate::BusStation => upkeep_rates().bus_station,
+        StationRate::Stop => upkeep_rates().stop,
+        StationRate::Station => {
+            let share = if n.one_platform(i as u32) { UPKEEP_ONE_PLATFORM_SHARE } else { 1.0 };
+            crate::track::cost::station_upkeep(n.node_level[i]) * share
+        }
+    };
+    day * ECONOMY / 1e6
 }

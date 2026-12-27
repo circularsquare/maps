@@ -65,9 +65,17 @@ export interface MoneyState {
   upkeepStationUnder: number;
   /** a one-platform station's share of either station figure */
   upkeepOnePlatform: number;
+  /** a tram stop's and a bus station's */
+  upkeepStop: number;
+  upkeepBusStation: number;
+  /** real US$ each time a rider boards or disembarks at a station or port, a tram stop and a bus station; 0 but for the next rules */
+  upkeepRider: number;
+  upkeepRiderStop: number;
+  upkeepRiderBus: number;
   upkeepSingle: number;
   upkeepHsr: number;
-  /** T-867: the network's upkeep a game day, US$M, as the clock charges it (`TrackApi.upkeep`) */
+  /** T-867: the network's flat upkeep a game day, US$M, as the clock charges it (`TrackApi.upkeep`); what riders add is
+   * `Income.use` */
   upkeep: { total: number };
   /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002) */
   upkeepUpgradeShare: number;

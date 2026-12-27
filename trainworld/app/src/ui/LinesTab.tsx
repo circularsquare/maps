@@ -230,7 +230,7 @@ function figuresOf(l: LineInput, st: LineStats, d: LineToday | undefined) {
   const k = pendingOf(l);
   const known = profitKnown(l);
   const run = d && known ? runningToday(l, st) : 0;
-  const up = d && known ? upkeepToday(l, st) : 0;
+  const up = d && known ? upkeepToday(l, st, d.dayUse) : 0;
   return {
     d, k, known, pending: k ? pendingRiders(l) : null,
     trains: running ? trainsNowAt(l.id) : 0,

@@ -2778,6 +2778,28 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   exact. A figure for one thing is what is charged; a list of prices keeps world prices with "Upkeep in India: 0.23x"
   under it (`upkeepHereLines`).
 
+#### Station upkeep by riders
+
+**Under the next rules a station's upkeep also follows its riders** (T-7996, Anita 12-24): a smaller flat amount a day,
+and an amount each time a rider boards or disembarks there, riders changing trains included, both at the country's prices
+(sim `UpkeepRates`, times `ECONOMY`; today's row has no rider part).
+
+| Station | Flat a day | Each rider boarding or disembarking |
+|---|---|---|
+| Train, monorail | US$10k | US$10 |
+| the same, underground | US$40k | US$10 |
+| Port | US$2k | US$10 |
+| Tram stop | US$2k | US$5 |
+| Bus station | US$1k | US$2 |
+| Street bus stop | free | free |
+
+A bus's riders pay only at bus stations. A one-platform station's 0.6 is on the flat part only, and a station in an
+inactive city has neither part. The rider part is each line's own, worked out with its fares from the same riders
+(`useByStop`, `LineMoney.use`, game/moneyRules.ts) and paid hour by hour as the fares are, while the flat part drains
+evenly; it goes in the same `upkeep` of the ledgers, by region where the line's riders board. A line's upkeep is its
+share of the flat part plus its riders'. A load whose clock is behind its ledgers gives back the upkeep they hold, as it
+does the fares (`unsettleAfter`); published play works the flat part out again over that time.
+
 #### Fares and the ledgers
 
 - Running costs, upkeep and **fares**

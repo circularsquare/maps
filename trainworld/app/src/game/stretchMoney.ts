@@ -7,8 +7,9 @@
 // - running trains: the line's running cost a day (`lineRunningADay`) by length,
 //   between its first and last stop;
 // - upkeep: each edge's split between the lines on it by trains a day, as `line_upkeep` does, over the
-//   whole edge; each station's split so between the lines stopping there, then half to the stretch on
-//   each side.
+//   whole edge; each station's flat part split so between the lines stopping there, then half to the stretch
+//   on each side; what a line's own riders cost at a station (`useByStop`) wholly to that line, on the same
+//   stretches.
 // So a line's edges sum to its fares on that day and its upkeep share. Track no running line uses keeps
 // its own upkeep, and what stands in an inactive city has none (T-7505). Construction and trains bought are left out, as in the Cities tab.
 //
@@ -18,15 +19,15 @@
 //
 // Bus and ferry money belongs on the route between stops. Busway shares follow the route's
 // upkeep by length, so the busway itself carries no second charge. Ferries split port upkeep
-// between the adjacent stretches. Buses pay no share of station upkeep.
+// between the adjacent stretches. Buses pay no share of a station's flat upkeep, only for their riders at bus stations.
 
-import { run0Stop, runsFit, stretchIndex } from "./lineRuns";
+import { run0Stop, runsFit, runsOf, stretchIndex } from "./lineRuns";
 import { computed } from "@preact/signals";
 import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
 import { faresOf, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
 import { lineRunningADay } from "./profitEstimate";
-import { baseTrips, fareMulOf, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
+import { baseTrips, fareMulOf, lineGeo, moneyTerms, moneyWorld, scalesOf, useByStop, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
 import { busUpkeepHere, edgeUpkeepHere, lineRunFactor, nodeUpkeepHere } from "./regionMoney";
 import { zonesLoaded } from "./zones";
@@ -235,11 +236,30 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       f.upkeep = upkeep * f.km / km;
     }
   }
-  // each built station between the running lines stopping there, a line's part beside it
+  /** a line's upkeep at stop `k` of the run `rows` (or `figs`) is of: half to the stretch on each side; to the whole line
+   * where that run has no stretches of its own or the stop is no longer on it */
+  const beside = (id: string, rows: Span[][] | undefined, k: number, amount: number) => {
+    const pieces = placed.get(id), figs = busFigs.get(id)?.figs, count = (figs ?? rows)?.length ?? 0;
+    const sides = [k - 1, k].filter((x) => x >= 0 && x < count);
+    if (figs) {
+      const km = figs.reduce((sum, f) => sum + f.km, 0);
+      if (sides.length) for (const x of sides) figs[x].upkeep += amount / sides.length;
+      else if (km > 0) for (const f of figs) f.upkeep += amount * f.km / km;
+    } else if (sides.length) for (const x of sides) spread(rows![x], (p, sh) => (p.m.upkeep += amount / sides.length * sh));
+    else if (pieces) spread(pieces.flat(), (p, sh) => (p.m.upkeep += amount * sh));
+  };
+  for (const l of w.save.lines) {
+    const n = l.stops.length, runs = runsOf(l.stops, w.lineStats[l.id]);
+    for (const { id, k, per } of useByStop(shape, shapeLines.get(l.id) ?? l, dv.lines.get(l.id), t, byId)) {
+      const at = runs[k] === id ? k : runs.indexOf(id), back = at >= n;
+      beside(l.id, back ? placedBack.get(l.id) : placed.get(l.id), !back ? at : busFigs.has(l.id) ? -1 : at - n, E * per.reduce((a, v) => a + v, 0));
+    }
+  }
+  // each built station's flat part between the running lines stopping there, a line's part beside it
   const stopping = new Map<string, { l: LineInput; k: number }[]>();
   for (const l of w.save.lines) {
     if (!(weight.get(l.id)! > 0)) continue;
-    // a bus pays no share of the stations it stops at, as `line_upkeep` has it (its stops are not the network's)
+    // a bus pays no share of the flat part of the stations it stops at, as `line_upkeep` has it (its stops are not the network's)
     const bus = w.lineStats[l.id]?.bus;
     if (bus && !bus.ferry) continue;
     l.stops.forEach((s, k) => {
@@ -255,16 +275,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     const u = nodeUpkeepHere(t, s);
     let total = 0;
     for (const { l } of on) total += weight.get(l.id)!;
-    for (const { l, k } of on) {
-      const pieces = placed.get(l.id), figs = busFigs.get(l.id)?.figs, count = pieces?.length ?? figs?.length ?? 0;
-      if (!count) continue;
-      const mine = u * weight.get(l.id)! / total;
-      const sides = [k - 1, k].filter((x) => x >= 0 && x < count);
-      for (const x of sides) {
-        if (figs) figs[x].upkeep += mine / sides.length;
-        else spread(pieces![x], (p, sh) => (p.m.upkeep += mine / sides.length * sh));
-      }
-    }
+    for (const { l, k } of on) beside(l.id, placed.get(l.id), k, u * weight.get(l.id)! / total);
   }
   const edges: StretchMoney["edges"] = new Map();
   const on = new Map<number, Span[]>();

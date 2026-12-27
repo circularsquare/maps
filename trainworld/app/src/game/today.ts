@@ -39,6 +39,8 @@ export interface LineToday {
   fares: number;
   /** T-2475: fares a whole day of the line's local day now takes, US$: the expected profit's */
   dayFares: number;
+  /** what its riders add to the upkeep over that day, US$ (`LineMoney.use`) */
+  dayUse: number;
   /** trains that left full, out of `trains` that ran (T-481), riders left behind */
   fullTrains: number;
   trains: number;
@@ -223,8 +225,9 @@ export function dayNote(l: LineInput, st: LineStats): string | null {
  * so a train count change moves both when its demand lands (T-1492). */
 export const runningToday = (l: LineInput, _st: LineStats): number => lineRunningADay(l, todayService.value.get(l.id));
 
-/** A line's share of upkeep a day, US$: a line run on parallel tracks has its shares' in (the sim adds it). */
-export const upkeepToday = (l: LineInput, st: LineStats): number => st.upkeep * lineUpkeepFactor(l.num);
+/** A line's upkeep a day, US$: its share of the flat part (a line run on parallel tracks has its shares' in, the sim adds
+ * it) and `use`, what its riders add on the day the caller's fares are of. */
+export const upkeepToday = (l: LineInput, st: LineStats, use: number): number => st.upkeep * lineUpkeepFactor(l.num) + use;
 
 /** T-2536: whether a line's profit has been worked out: it runs trains (or buses, boats) and a demand
  * result with an entry for it has landed. Before that its figures are only the upkeep. */
@@ -289,11 +292,11 @@ export function readToday(d: Float64Array): Map<string, LineToday> {
     const e = i + 7 + 2 * nSpans + n;
     const l = byId.get(id);
     const at = l ? countedStops(l.stops, w?.lineStats[id]?.backRun) : [];
-    const t: LineToday = { riders: d[i + 2], fullTrains: d[i + 3], leftBehind: d[i + 4], came: d[e + 6], stops, at, fares: 0, dayFares: 0, trainsNow: d[e], fullNow: d[e + 1], trains: d[e + 2], crowdLoad: d[e + 7] };
+    const t: LineToday = { riders: d[i + 2], fullTrains: d[i + 3], leftBehind: d[i + 4], came: d[e + 6], stops, at, fares: 0, dayFares: 0, dayUse: 0, trainsNow: d[e], fullNow: d[e + 1], trains: d[e + 2], crowdLoad: d[e + 7] };
     rows.push({ id, t });
     i = e + 8;
   }
-  rows.forEach((a, k) => { a.t.fares = (d[i + k] ?? 0) * 1e6; a.t.dayFares = (d[i + count + k] ?? 0) * 1e6; out.set(a.id, a.t); });
+  rows.forEach((a, k) => { a.t.fares = (d[i + k] ?? 0) * 1e6; a.t.dayFares = (d[i + count + k] ?? 0) * 1e6; a.t.dayUse = (d[i + 2 * count + k] ?? 0) * 1e6; out.set(a.id, a.t); });
   return out;
 }
 
@@ -319,7 +322,7 @@ export const stationsToday = computed(() => {
 
 function sameToday(a: LineToday, b: LineToday): boolean {
   if (a === b) return true;
-  return a.riders === b.riders && a.fares === b.fares && a.dayFares === b.dayFares && a.came === b.came &&
+  return a.riders === b.riders && a.fares === b.fares && a.dayFares === b.dayFares && a.dayUse === b.dayUse && a.came === b.came &&
     a.fullTrains === b.fullTrains && a.trains === b.trains && a.leftBehind === b.leftBehind &&
     a.trainsNow === b.trainsNow && a.fullNow === b.fullNow && a.crowdLoad === b.crowdLoad &&
     a.stops.length === b.stops.length && a.stops.every((v, i) => v === b.stops[i]) &&
@@ -369,7 +372,7 @@ function ask(force = false, soon = force) {
       const s = settled.get(id);
       if (pend.get(id) === "change" && s) {
         const keep = s.stops.length === x.stops.length && s.at.length === x.at.length && s.at.every((st, k) => st === x.at[k]);
-        next.set(id, { ...x, riders: s.riders, fullTrains: s.fullTrains, leftBehind: s.leftBehind, fares: s.fares, dayFares: s.dayFares, stops: keep ? s.stops : x.stops, at: keep ? s.at : x.at });
+        next.set(id, { ...x, riders: s.riders, fullTrains: s.fullTrains, leftBehind: s.leftBehind, fares: s.fares, dayFares: s.dayFares, dayUse: s.dayUse, stops: keep ? s.stops : x.stops, at: keep ? s.at : x.at });
       } else settled.set(id, x);
     }
     for (const id of settled.keys()) if (!next.has(id) && !pend.has(id)) settled.delete(id);

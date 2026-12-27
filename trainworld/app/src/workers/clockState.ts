@@ -244,6 +244,7 @@ export function pricesOf(p: ArrayLike<number>) {
     upkeepUpgradeShare: p[31],
     // T-5565: an Articulated bus's price and running cost a bus-km
     artBusPrice: p[32], runCostArtBusKm: p[33],
+    upkeepStop: p[34], upkeepBusStation: p[35], upkeepRider: p[36], upkeepRiderStop: p[37], upkeepRiderBus: p[38],
   };
 }
 
@@ -324,6 +325,8 @@ export const cs = {
   lineFirstStops: new Map<number, [number, number] | null>(),
   lineIncome: new Map<number, number[][]>(),
   lineRides: new Map<number, number[][]>(),
+  /** each line's `LineMoney.use`, held and paid as its `lineIncome` is */
+  lineUse: new Map<number, number[][]>(),
   outlinesRead: Promise.resolve() as Promise<void>,
   holidaysSent: "",
   rowsSent: "",

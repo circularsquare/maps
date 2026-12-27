@@ -1069,10 +1069,10 @@ fn a_brt_station_serves_all_bus_lines() {
     // T-4012: the waiting room is built in, so no upgrade is sold
     assert_ne!(a.set_station_upgrade(&[s], crate::track::upgrades::PARK_RIDE, true), 0);
     assert_ne!(a.set_station_upgrade(&[s], crate::track::upgrades::WAITING_ROOM, true), 0);
-    // a tram stop's upkeep among the stations
+    // its own upkeep among the stations
     let up = a.upkeep();
     assert_eq!(up[4], 1.0, "{up:?}");
-    assert!((up[2] - UPKEEP_BRT_STATION * ECONOMY / 1e6).abs() < 1e-9, "{up:?}");
+    assert!((up[2] - upkeep_rates().bus_station * ECONOMY / 1e6).abs() < 1e-9, "{up:?}");
     // saved and loaded
     let saved = a.save();
     assert!(saved.windows(4).any(|w| w == b"LBT1"));

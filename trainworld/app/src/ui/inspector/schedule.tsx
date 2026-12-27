@@ -688,7 +688,7 @@ export function PastDay({ l, st, periods, kind, extra }: { l: LineInput; st: Lin
   }
   const v = vehicleOf(st);
   const load = periods ? averageLoad(periods, st) : null;
-  const run = runningToday(l, st);
+  const run = runningToday(l, st), up = upkeepToday(l, st, d.dayUse);
   // T-2392: while the riders are worked out again the old figures stay, the label above them
   return (
     <>
@@ -697,9 +697,9 @@ export function PastDay({ l, st, periods, kind, extra }: { l: LineInput; st: Lin
         <Row label={t("schedule.riders")}>{count(shown ?? d.riders)}</Row>
         {!pending && extra}
         {profitKnown(l) ? (
-          <li data-tip={lineMoneyTip(d.dayFares, run, upkeepToday(l, st), v, dayNote(l, st))}>
+          <li data-tip={lineMoneyTip(d.dayFares, run, up, v, dayNote(l, st))}>
             <span class="grow">{t("schedule.profit")}</span>
-            <span class="val"><Money dollars={d.dayFares - run - upkeepToday(l, st)} /></span>
+            <span class="val"><Money dollars={d.dayFares - run - up} /></span>
           </li>
         ) : hasTrains(l) && <Row label={t("schedule.profit")}><span class="muted">{t("schedule.calculating")}</span></Row>}
         {load !== null && (

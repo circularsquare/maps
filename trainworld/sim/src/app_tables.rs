@@ -67,8 +67,7 @@ fn render_ts() -> String {
         export const STATION_LEVEL_200 = {STATION_LEVEL_200:?} as const;\n\
         export const SINGLE_STATION_COST = {SINGLE_TRACK_STATION};\n\
         export const WATER_COST = {WATER_COST};\n\
-        export const WATER_SURCHARGE = {WATER_SURCHARGE};\n\
-        export const TRAM_STOP_UPKEEP = {};", TRACK_SPECS[TrackKind::Tram as usize].station_upkeep.unwrap()).unwrap();
+        export const WATER_SURCHARGE = {WATER_SURCHARGE};").unwrap();
     writeln!(out, "export const HAND_STATION_REACH_M = {};", crate::track::bus::HAND_STATION_REACH_M).unwrap();
     out
 }

@@ -19,7 +19,7 @@ import { tPlace } from "../i18n/places";
 
 import { stationZone } from "./listScope";
 import { playedSeconds, TRAINSFAN_HOURS, trainsfanReached } from "./hoursPlayed";
-import { moneyState } from "./money";
+import { aDay, incomeByDay, moneyState } from "./money";
 import { moneyCaughtUp } from "./demandFeed";
 import { linesPending } from "./lineFigures";
 import { lineRunningADay } from "./profitEstimate";
@@ -641,9 +641,10 @@ effect(() => {
     if (!d || !w || ask !== profitAsks) return;
     const fares = new Map<string, number>();
     for (let i = 0; i + 1 < d.length; i += 2) fares.set(String(d[i]), d[i + 1] * 1e6);
+    const weekday = incomeByDay.peek()[0];
     const profits = (bus: boolean) => runningLines(w, bus).flatMap(({ l, st }) => {
       const f = fares.get(l.id);
-      return f === undefined ? [] : [{ l, st, net: f - lineRunningADay(l) - upkeepToday(l, st) }];
+      return f === undefined ? [] : [{ l, st, net: f - lineRunningADay(l) - upkeepToday(l, st, aDay(weekday?.lines.get(l.id)?.use)) }];
     });
     let best: Detail | null = null, pearl: Detail | null = null, ferry: Detail | null = null;
     for (const { l, st, net } of profits(true)) if (st.bus?.ferry && (!ferry || net > ferry.v!)) ferry = { of: l.name, v: net };

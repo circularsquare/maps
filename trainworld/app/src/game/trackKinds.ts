@@ -4,7 +4,7 @@ import type { MODE_ICON_COLOURS } from "./palette";
 import type { TransitMode } from "./transitModes";
 import { fifths, LEVEL_MAX } from "./types";
 import { TRACK_SPECS, STATION_LEVEL_200 } from "./trackSpecs";
-export { TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackSpecs";
+export { TRACK_SPECS } from "./trackSpecs";
 
 export type TrackKind = keyof typeof TRACK_SPECS;
 export type TrackSpec = typeof TRACK_SPECS[TrackKind];

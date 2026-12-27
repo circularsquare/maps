@@ -288,9 +288,17 @@ fn upkeep_is_cheaper_for_track_that_stays_on_the_ground() {
     // an edge pays the dearest structure it touches
     use crate::track::cost::track_upkeep_km as rate;
     assert_eq!((rate(0, 0), rate(0, 2), rate(-1, 3), rate(-3, 1), rate(-2, -1), rate(-1, 0)), (350.0, 500.0, 1000.0, 1300.0, 1300.0, 1000.0));
-    // a station below ground pays 200k, any other 50k (T-2619)
+    // a station below ground pays 200k, any other 50k (T-2619); under the next rules 40k and 10k, and by its riders
     use crate::track::cost::station_upkeep as st;
-    assert_eq!((st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), params[8], params[22]), (2000.0, 2000.0, 500.0, 500.0, 500.0, 2000.0));
+    use crate::track::params::{live_rules_for_test, next_rules_for_test};
+    let rates = || {
+        let p = api().money_params();
+        ([st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), p[8], p[22]], p[20], p[34..].to_vec())
+    };
+    let _live = live_rules_for_test();
+    assert_eq!(rates(), ([2000.0, 2000.0, 500.0, 500.0, 500.0, 2000.0], 100.0, vec![50.0, 50.0, 0.0, 0.0, 0.0]));
+    let _next = next_rules_for_test();
+    assert_eq!(rates(), ([400.0, 400.0, 100.0, 100.0, 100.0, 400.0], 20.0, vec![20.0, 10.0, 0.10, 0.05, 0.02]));
 }
 
 #[test]
@@ -322,13 +330,15 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     // (and the line's two turnbacks: each a 58.13 m crossover at $60k a km of single track, beside a double stub. The line
     // turns over the west crossover, not the stub beside it at $100k; that stub and the east crossover no train runs.)
     let (xo, turn, unrun) = (2.0 * 0.05813 * 0.06, 0.05813 * (0.1 - 0.06), 0.05813 * (0.1 + 0.06));
-    assert!((up[0] - 3.2 - xo).abs() < 1e-9 && (up[3] - 10.11626).abs() < 1e-9 && up[4] == 11.0, "{up:?}");
+    // US$M a day by the rules' station price: all of it, l1's and l2's shares, l2's alone and what l1 then leaves
+    let [all, l1s, l2s, l2_alone, left] = if crate::track::params::upkeep_rates().rider > 0.0 { [1.44, 1.07, 0.37, 0.74, 0.7] } else { [3.2, 2.35, 0.85, 1.7, 1.5] };
+    assert!((up[0] - all - xo).abs() < 1e-9 && (up[3] - 10.11626).abs() < 1e-9 && up[4] == 11.0, "{up:?}");
     let hours = [8.0, 10.0, 6.0];
     let day: f64 = hours.iter().zip([0, 3, 4]).map(|(h, q)| h * run_hour(&a, q)).sum();
     let len = a.lines_info()[9] / 1000.0;
     assert!((day - 2000.0 * len / 10.0 * (4.0 + 2.0 * 6.0) * ECONOMY / 1e6).abs() < 1e-6, "{day} for {len} km");
     let s = a.line_upkeep(&hours);
-    assert!(s.len() == 4 && s[0] == l1 as f64 && (s[1] - (3.2 - turn)).abs() < 1e-9 && (s[3] - unrun).abs() < 1e-9, "{s:?}");
+    assert!(s.len() == 4 && s[0] == l1 as f64 && (s[1] - (all - turn)).abs() < 1e-9 && (s[3] - unrun).abs() < 1e-9, "{s:?}");
     // a second line as busy over the first half shares that half's track and stations
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &st[..6], 6, 4, 2, 30.0, 180.0, 0, 0x2d7dd2, "L2".into()), 0, "{}", a.issues());
@@ -340,12 +350,12 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     let s = a.line_upkeep(&hours);
     let share = |l: f64| s.chunks(2).find(|c| c[0] == l).map_or(0.0, |c| c[1]);
     // (both turn over the west crossover and share what it saves; l2's built st[5] crossover is unrun)
-    assert!((share(l1 as f64) - (2.35 - turn / 2.0)).abs() < 1e-9 && (share(l2 as f64) - (0.85 - turn / 2.0)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up2[0]).abs() < 1e-9, "{s:?}");
+    assert!((share(l1 as f64) - (l1s - turn / 2.0)).abs() < 1e-9 && (share(l2 as f64) - (l2s - turn / 2.0)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up2[0]).abs() < 1e-9, "{s:?}");
     // without trains the first line carries nothing; its own half goes to the rest
     assert_eq!(a.set_train_counts(l1, 0, 0, 0), 0, "{}", a.issues());
     let s = a.line_upkeep(&hours);
     assert!(!s.chunks(2).any(|c| c[0] == l1 as f64), "{s:?}");
-    assert!(s.len() == 4 && s[0] == l2 as f64 && (s[1] - (1.7 - turn)).abs() < 1e-9 && (s[3] - (1.5 + unrun + xo2)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up2[0]).abs() < 1e-9, "{s:?}");
+    assert!(s.len() == 4 && s[0] == l2 as f64 && (s[1] - (l2_alone - turn)).abs() < 1e-9 && (s[3] - (left + unrun + xo2)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up2[0]).abs() < 1e-9, "{s:?}");
 }
 
 /// A line with an unbuilt station is Planned (not running) and pays no upkeep share until constructed.

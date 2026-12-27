@@ -2,7 +2,7 @@
 //! T-7662: what is built there costs nothing to keep, in the whole upkeep and in the lines' shares alike.
 
 use crate::track::inactive::ask;
-use crate::track::params::{ECONOMY, UPKEEP_GROUND_KM, UPKEEP_STATION};
+use crate::track::params::{upkeep_rates, ECONOMY, UPKEEP_GROUND_KM};
 use crate::track::upgrades::{UPKEEP_SHARE, WAITING_ROOM, WAITING_ROOM_COST};
 use crate::track::wasm::test_util::{api_rich, scenes::{chain, double_line, station_named, straight}};
 use crate::track::wasm::TrackApi;
@@ -286,7 +286,7 @@ fn a_station_in_an_inactive_city_and_its_half_of_a_passage_cost_nothing() {
     assert_eq!(s.a.set_station_upgrade(&[east], WAITING_ROOM, true), 0, "{}", s.a.issue_text());
     let half = s.a.passage_cost(west, east) / 2.0 * UPKEEP_SHARE;
     assert_eq!(s.a.link_stations(west, east), 0, "{}", s.a.issue_text());
-    let (room, station) = (WAITING_ROOM_COST * UPKEEP_SHARE, UPKEEP_STATION * ECONOMY / 1e6);
+    let (room, station) = (WAITING_ROOM_COST * UPKEEP_SHARE, upkeep_rates().station * ECONOMY / 1e6);
     let save = s.a.save();
     let up = upkeep(&mut load(&save, None));
     assert!(up[4] == 2.0 && near(up[9], room + 2.0 * half) && near(up[2], 2.0 * station + up[9]), "{up:?}");

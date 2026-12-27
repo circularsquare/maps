@@ -17,7 +17,7 @@ import { tPlace } from "../i18n/places";
 import { byNear } from "./listParts";
 
 const lineNet = (d: LineToday | undefined, l: LineInput, st: LineStats) =>
-  (d && profitKnown(l) ? d.dayFares - runningToday(l, st) - upkeepToday(l, st) : 0);
+  (d && profitKnown(l) ? d.dayFares - runningToday(l, st) - upkeepToday(l, st, d.dayUse) : 0);
 
 export interface StationLineOrder {
   topGroup: (l: LineInput) => number;

@@ -634,7 +634,8 @@ pub fn station_cost_k(kind: TrackKind, level: Lv, platform: u16, tracks: u8, wet
 
 /// Upkeep rate of a station at a level, real US$ a day (T-2619): underground (-1 and down) or not.
 pub fn station_upkeep(level: Lv) -> f64 {
-    level.blend(|l| if l < 0 { UPKEEP_STATION_UNDER } else { UPKEEP_STATION })
+    let r = upkeep_rates();
+    level.blend(|l| if l < 0 { r.station_under } else { r.station })
 }
 
 /// Level of a height, to the nearest fifth.

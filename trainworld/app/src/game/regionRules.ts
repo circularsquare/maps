@@ -6,7 +6,7 @@
 import { figuresFit, runsFit } from "./lineRuns";
 import type { DemandView, LineDemand } from "./demand";
 import { baseTrips, busUpkeepDay, fareMulOf, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
-import { blendLevels, specOf, TRAM_STOP_UPKEEP } from "./trackKinds";
+import { blendLevels, specOf } from "./trackKinds";
 import { builtShare } from "./trackShare";
 import type { MoneyState } from "../workers/protocol";
 import { zoneCountry, type CityId } from "./cities";
@@ -175,14 +175,14 @@ export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?:
   if (!e.built) return 0;
   return (e.lengthM / 1000) * upkeepRateAt(e, m).rate * builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle) * specOf(e).upkeep * m.economy;
 }
-/** T-867: a station's upkeep a day: a tram stop's is its own figure (T-2926), and a BRT station's the same (T-3378, sim
- * `UPKEEP_BRT_STATION`), without what is bought on it; T-2619: dearer below ground, as the track model counts it
- * (`cost::station_upkeep`) */
-export const stationUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "economy">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean }) =>
-  s.tram || s.brt ? TRAM_STOP_UPKEEP * m.economy : stationUpkeep(m, s.level) * (s.onePlatform ? m.upkeepOnePlatform : 1);
-/** T-3922: a station's or port's whole upkeep a day, US$, what is bought on it included (as the track model's
+type StationTerms = Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepStop" | "upkeepBusStation" | "economy">;
+/** T-867: a station's flat upkeep a day (sim `UpkeepRates`; what its riders cost: `useByStop`), without what is bought on
+ * it; T-2619: dearer below ground, as the track model counts it (`cost::station_upkeep`) */
+export const stationUpkeepOf = (m: StationTerms, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean }) =>
+  s.tram ? m.upkeepStop * m.economy : s.brt ? m.upkeepBusStation * m.economy : stationUpkeep(m, s.level) * (s.onePlatform ? m.upkeepOnePlatform : 1);
+/** T-3922: a station's or port's flat upkeep a day, US$, what is bought on it included (as the track model's
  * `upkeep_shares` counts it) */
-export const nodeUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepPort" | "economy">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean; port?: unknown; upgradeUpkeep?: number }) =>
+export const nodeUpkeepOf = (m: StationTerms & Pick<MoneyState, "upkeepPort">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean; port?: unknown; upgradeUpkeep?: number }) =>
   (s.port ? (m.upkeepPort ?? 0) * m.economy : stationUpkeepOf(m, s)) + (s.upgradeUpkeep ?? 0);
 export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "economy">, level: number) =>
   blendLevels(level, (w) => (w < 0 ? m.upkeepStationUnder : m.upkeepStation)) * m.economy;
