@@ -46,3 +46,10 @@ The app needs nothing: an open group panel closes itself when its group is gone 
 ## Stop
 
 **Stop and report if** any test other than the one above fails on a group's number, or if undo brings back the line without the group.
+
+## Fixes from the check (T-7839-check.md, 12-27; they win over the text above)
+
+1. A group whose bullet has only a color of its own counts as customized: test `line_group_look[i] != GroupLook::default()`. The extended test covers a color-only bullet and a nested group.
+2. Read `n.line_group` and `n.line_group_outer` directly instead of cloning `group_chains`.
+3. Changelog with `--area bug --fix --task T-7839 --by <tree>`; `agent_cargo.py wasm` before the game run.
+4. No question in the report: an unnamed group without a bullet of its own goes, whoever made it (settled).

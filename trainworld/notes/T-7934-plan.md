@@ -47,3 +47,12 @@ Not chosen: a solid mixed colour (hides water, parks and the bus line under it);
 ## Stop
 
 **Stop and report if** thin lines show at the round ends at 16.5 (the rounding is too coarse or too fine: try 1/32 once, no further), or if the depth clear breaks the Reach view. Leftovers to accept: up to a pixel slightly darker at a round end's smoothed edge, and a piece just constructed may overlap until the network answers. Lines that don't run (alpha 0.55, `FADED_ALPHA`) probably overlap the same way: not in this task.
+
+## Fixes from the check (T-7934-check.md, 12-27; they win over the text above)
+
+1. Reach view (`u_paint == 5`): clear the depth buffer again before the second pass, and write the busway's depth after the final `a`; else other track is cut off under a busway it crosses. One picture of that view with such a crossing.
+2. Discard pixels with `a <= 0.0` in the busway pass, so unseen corners write no depth.
+3. `hasRoads` tests the whole look, `(flags & (F_LOOK | F_BLUEPRINT)) === BUSWAY_LOOK`: monorail shares the busway bit.
+4. `u_roads` starts at 0, is set back to 0 at the end of `stroke()`, and the split happens only for `kind === 0 && cas === 0 && hasRoads && phase !== "under"`, not on blueprint-only passes.
+5. The scene needs a bus line on the busway, to see that it still shows through. `changelog.py add ... --area track --fix --task T-7934 --by <tree>`.
+Settled: other track is always drawn over a busway it crosses.
