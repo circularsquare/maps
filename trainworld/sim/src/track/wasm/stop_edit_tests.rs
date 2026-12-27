@@ -341,9 +341,10 @@ fn t7618_a_bound_drops_no_winner() {
     // Where trains can't get between a station and the line's stops, no place for it is priced (T-7777).
     use crate::track::wasm::test_util::{ends, free};
     // A single-track branch off a double line to a track end, one way (1 away from the line, 2 to it) or both (3), then
-    // the same track not joined to the line.
-    for (way, joined, cut_off) in [(1, true, true), (2, true, true), (3, true, false), (3, false, true)] {
-        let tag = format!("way {way}, joined {joined}");
+    // the same track not joined to the line. With `pair`, the station is one with Q, on a branch of its own the other way:
+    // trains get into P and out of Q, but none does both.
+    for (way, joined, pair, cut_off) in [(1, true, false, true), (2, true, false, true), (3, true, false, false), (3, false, false, true), (1, true, true, true), (3, true, true, false)] {
+        let tag = format!("way {way}, joined {joined}, pair {pair}");
         let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (7500.0, "B")]);
         let from = if joined { [2.0, scenes::piece_near(&a, 1500.0, 0.0) as f64, 1500.0, 0.0, 0.0] } else { free(1500.0, 300.0) };
         a.set_route_ways(&[way]);
@@ -351,8 +352,18 @@ fn t7618_a_bound_drops_no_winner() {
         a.set_route_ways(&[]);
         let e = scenes::piece_near(&a, 4500.0, 700.0);
         assert_eq!(a.add_station(3, e, 4500.0, 700.0, 120, "P".into()), 0, "{tag}: {}", a.issues());
-        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
         let p = scenes::station_named(&a, "P");
+        if pair {
+            let from = [2.0, scenes::piece_near(&a, 7000.0, 0.0) as f64, 7000.0, 0.0, 0.0];
+            a.set_route_ways(&[if way == 1 { 2 } else { way }]);
+            assert_eq!(a.add_route(&ends(from, free(3000.0, 900.0)), &[5900.0, 900.0, 0.0, 0.0], 1, false), 0, "{tag}: {}", a.issues());
+            a.set_route_ways(&[]);
+            let e = scenes::piece_near(&a, 4500.0, 900.0);
+            assert_eq!(a.add_station(3, e, 4500.0, 900.0, 120, "Q".into()), 0, "{tag}: {}", a.issues());
+            let q = scenes::station_named(&a, "Q");
+            assert_eq!(a.link_stations(p, q), 0, "{tag}: {}", a.issues());
+        }
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
         let mut s = one_way_line(a, &stations, p);
         let net = &s.a.w.net;
         let d = net.line_data(s.line).unwrap();
@@ -370,6 +381,48 @@ fn t7618_a_bound_drops_no_winner() {
                 click_out_of_reach(&mut s, side, ["A B", "B P A"], &tag);
             }
         }
+    }
+    // A line back and forth on a double line that goes on past both its ends: trains turn at the other stops.
+    let scenes::Straight { a, stations } = scenes::straight(2, 8000.0, &[(1500.0, "A"), (4000.0, "M"), (6500.0, "B")]);
+    let s = one_way_line(a, &[stations[0], stations[2]], stations[1]);
+    let net = &s.a.w.net;
+    let any = crate::track::net::Candidates::default();
+    assert!(!net.cut_off(&net.line_data(s.line).unwrap(), &crate::track::runs::RunStop::auto(s.stop), Some(&any)), "between two ends");
+    // A line's last stop taken off and put back, the one before it on one leg of a one-way pair; then with the return run
+    // starting at the other leg, as only a stored line may.
+    let (mut a, p, q, n, other) = super::perdir_tests::split_world(true, 2);
+    assert_eq!(a.link_stations(n, other), 0, "{}", a.issues());
+    let mut s = one_way_line(a, &[p, n, q], q);
+    assert_eq!(s.a.toggle_stop(s.line, q), 0, "{}", s.a.issues());
+    let net = &s.a.w.net;
+    let mut d = net.line_data(s.line).unwrap();
+    let cx = crate::track::complexes::ComplexesOnce::new();
+    for apart in [false, true] {
+        if apart {
+            let end = d.runs[1][0];
+            d.runs[1][0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) };
+        }
+        assert_eq!(d.runs[0].last().unwrap().node != d.runs[1][0].node, apart, "premise");
+        let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);
+        assert!(with_bound(Bound::Check, || places.choose(&[], true)).is_some(), "an end put back, ends apart {apart}");
+    }
+    same_pick(&mut s, "an end put back");
+    assert_eq!(s.a.toggle_stop(s.line, q), 0, "{}", s.a.issues());
+    assert!(!s.a.line_broken(s.line), "an end put back");
+    // A platform on one track, near the end of the line, which trains only get to by crossing in behind it.
+    for east in [true, false] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(3500.0, "A"), (4500.0, "B")]);
+        let e = one_track_station(&mut a, if east { 150.0 } else { 7850.0 }, 0.0, east, "E");
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let mut s = one_way_line(a, &stations, e);
+        let net = &s.a.w.net;
+        let d = net.line_data(s.line).unwrap();
+        // (as trains come: westbound to the platform for eastbound ones)
+        let side = u8::from(east);
+        let over = [None, Some(&any)].map(|with| net.cut_off(&d, &crate::track::runs::RunStop::pinned(e, side, None), with));
+        assert_eq!(over, [true, false], "platform for trains going east: {east}");
+        assert_eq!(s.a.platform_stop(s.line, e, side as u32, 255), 0, "{}", s.a.issues());
+        assert!(!s.a.line_broken(s.line), "platform for trains going east: {east}");
     }
     // The same for a platform trains don't come in to, of a station they do get to: on a one-way track, against its way.
     for way in [1, 2] {

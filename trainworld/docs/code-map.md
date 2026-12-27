@@ -49,7 +49,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `names.rs`: station/line name tidying for real networks
 - `net.rs`: network types (nodes, edges, stations, lines)
 - `net/aims.rs`: the least time left to the end of a round trip, which aims and bounds the cycle search
-- `net/cut_off.rs`: whether trains can run between a station, or one platform of it, and a line's stops at all, asked before pricing its places
+- `net/cut_off.rs`: whether a train that stops at a station, or one platform of it, can come round to it again by way of a line's stops, asked before pricing its places
 - `net/opposed.rs`: the joint where tracks of opposite directions meet and stop a line
 - `net/conns.rs`: explicit per-node track-end connections
 - `net/split_pairs.rs`: one-time pairing of a 0.4 save's double that splits into two singles
