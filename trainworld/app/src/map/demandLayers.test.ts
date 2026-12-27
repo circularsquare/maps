@@ -4,7 +4,7 @@ import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
 
 (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
-const { ridersWidths, widthsNow } = await import("./demandLayers");
+const { ridersWidths, widthDays, widthsNow } = await import("./demandLayers");
 
 function assert(ok: unknown, label: string): asserts ok {
   if (!ok) throw new Error(label);
@@ -23,6 +23,16 @@ const trips = (of: Record<number, number[]>) => ({
 
 const first = { num: 1, stops: "abc" }, second = { num: 2, stops: "de" };
 const both = trips({ 1: [10, 20], 2: [5] }), without2 = trips({ 1: [10, 20] });
+const local = [{ ...without2, final: false }], whole = [{ ...both, final: false }], final = [both];
+assert(widthDays([], local, false, true) === local, "first estimate");
+assert(widthDays(local, whole, false, true) === whole, "more lines");
+assert(widthDays(whole, [...whole], false, true) === whole, "same coverage");
+assert(widthDays(whole, final, false, false) === final, "finished trips");
+assert(widthDays(final, whole, false, true) === final, "estimate after final");
+assert(widthDays([], final, false, true) === final, "kept final");
+assert(widthDays(final, [without2], false, true) === final, "keep widths while updating");
+for (const updating of [true, false]) assert(!widthDays([], final, true, updating).length, "no widths before the network");
+assert(!widthDays(final, [null], false, true).length, "drop widths without a view");
 const held = ridersWidths(world(first, second), [both], 0, "all", null);
 assert(held.busiest === 40 && held.widths.size === 2, "both ways together");
 

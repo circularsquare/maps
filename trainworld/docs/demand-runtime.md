@@ -43,8 +43,10 @@ open (the least recently needed first); a zone's market pack closes 60 s after t
 of those sets and no station is in its reach. A closed zone carries no rider on any line, so the shown
 figures stand (a bare zone's city figures stay shown); the next solve leaves it out, and a worker
 solving with it closes it when that solve ends. It reopens as it first opened (download, mostly
-from the browser's cache, and opening). The bare copy of a zone that a shown solve covers closes at
-once, after a load's final; on a phone, whose one solving worker holds the bare copies too, as soon as a shown round
+from the browser's cache, and opening). During a load, the same spare limits apply to the helper's
+offscreen bare and full copies separately. The solving workers keep their packs. A bare copy no reader
+needs closes once a shown solve covers it. On a phone, whose one solving worker holds the bare copies too,
+it closes as soon as a shown round
 of the load covers it, before the next round (T-4433). WASM memory never shrinks, so closing bounds a worker's peak (the freed space takes the next
 pack) rather than lowering it. A recomposition (a market
 pack opened or closed) frees the old composition before composing, unless a market part still
@@ -104,7 +106,7 @@ solved with no station in it.
   a cached result read ahead of the network leaves such a zone out of the zones it must cover (T-2588).
   The same holds for a game loaded into a running one (T-4505): the first time the load's reach is known, every zone
   open in its holders that it neither reaches nor views, every market pack it does not want and every bare copy
-  beside none of those closes (`closeOldGame`), since `sweep` does not run in the hold and a solve covers every
+  beside none of those closes (`closeOldGame`), since `sweep` leaves solving packs alone in the hold and a solve covers every
   zone open in its holders.
 - **The first station** (T-351): with no station in the game, picking the track, station or
   blueprint tool opens the bare viewed zone in its holders as well (`prefetchViewed`),
@@ -345,10 +347,18 @@ no longer wanted when its download arrives is not opened. The full
 answer replaces that drawing. Where the newest network reaches the city, or its reach isn't known yet, the train share is
 unknown, not 0 (`CellModes.noShare`): those bubbles are gray under every color scheme, their hover says "Transit share still
 calculating" in the mode bar's place, and a selection's totals stay empty. A first drawing (`CellModes.first`) is never
-cached or kept for a return, and never replaces full bubbles. It waits only for the pack's download and the aux worker's
-own queue. It holds no game's figures, so the city in view gets it with none published too: while a save loads, or after
-a failed worker (with no published days `addBareViews` adds nothing). On a phone one worker solves and draws, so there it
-waits until a loading save shows figures (`phoneLoading`). `cityBubbles.test.ts` holds the rule: its
+cached or kept for a return, and never replaces full bubbles. Both the city in view and nearby cities can have it
+before any figures are published, even after a worker fails (with no published days `addBareViews` adds nothing).
+During a load, nearby bubble and full helper copies wait for both the save's city and market downloads
+and the first frame with the viewed city's bubbles (`afterPaint` after `setBubbles`). The wait follows
+the camera. It ends if no local drawing is needed or possible, including a failed first attempt.
+The viewed city can retry while the helper starts nearby copies.
+The helper uses the bytes from a city download already underway. A full copy waiting for other downloads
+is discarded if the city leaves the view.
+Solving workers can still be opening their packs when the helper starts those copies.
+A copy no reader needs closes once this game's network is in and a shown solve covers the city, even during the load.
+On a phone one worker solves and draws, so copies wait for a kept result or the end of the load
+(`phoneLoading`). `cityBubbles.test.ts` holds the rule: its
 solving workers never answer. The recorder's `dm-tag` entries say how far the bubbles in view are drawn (`demandTrace.ts`).
 
 ## Clusters

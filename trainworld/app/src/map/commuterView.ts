@@ -14,11 +14,12 @@ import { t } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { activeCity, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
+import { afterPaint } from "../game/busy";
+import { activeCity, cityById, getWorldFrame, type CityId } from "../game/cities";
 import { lngLatToPack } from "../game/coords";
 import { nearbyZones, zonesLoadForView } from "../game/zones";
-import { isActive, isInactive } from "../game/inactiveCities";
-import { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, sameResult, type BubbleAsk, type PurposeCells } from "../game/cityBubbles";
+import { isInactive } from "../game/inactiveCities";
+import { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame, focusMissing, sameResult, type BubbleAsk, type PurposeCells } from "../game/cityBubbles";
 import { DEMAND_DAY_PHRASE } from "../game/days";
 import { numberedAt } from "../workers/clockSaves";
 import { cellModes, cityCells, demandAskTurn, demandUpdating, flows, legsKey, retryStale, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
@@ -59,13 +60,9 @@ export const commuterPick = signal<{ sel: Selection; totals: [number, number, nu
   /** the selection's centre, longitude and latitude (T-323) */
   at?: [number, number] } | null>(null);
 
-/** T-1493: the focused zone's own bubbles are drawn */
-const focusShown = signal(false);
 /** T-1493: Homes or Destinations is on over a zone with figures whose bubbles are not drawn yet
  * (being asked for or built): the status tag says it is loading, as it does for the figures. */
-export const bubblesWaiting = computed(() => display.value.commuters && !cityOverview.value && selection.value?.kind !== "commuters"
-  && zonesLoadForView.value && viewedZone.value !== null && viewedZone.value === activeCity.value && isActive(activeCity.value) && !focusShown.value && !!gameDemandView.value
-  && !loadFailure.value && !zoneFailures.value.has(activeCity.value));
+export const bubblesWaiting = computed(() => focusMissing.value && !cityOverview.value && !!gameDemandView.value);
 /** T-1216, T-2523: a bubble selection whose far end is still to come; never where demand or the zone failed to
  * load, which leaves the answer never coming */
 export const farWaiting = computed(() => {
@@ -459,7 +456,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       focusSeen = focus; focusEpoch++;
       worker = null; workerReady = null; city = null; cellsWorld = null;
       shown = built = null;
-      focusShown.value = false;
+      focusFrame.value = null;
       near = far = null; nearDiscs = farDiscs = null; farCells = null;
       view.setBubbles([]); view.setDiscs("near", null); view.setDiscs("far", null); view.setLines("far", null);
       if (adopted?.worker && adopted.city && adopted.cellsWorld) {
@@ -485,7 +482,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     if (shown && (shown.purpose !== purpose || isInactive(focus))) {
       // another purpose's bubbles would mislead while this one's are asked for: none meanwhile (none at all in an inactive city)
       shown = null;
-      focusShown.value = false;
+      focusFrame.value = null;
       view.setBubbles([]);
       drawPick();
     }
@@ -566,8 +563,14 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   });
   const showBubbles = (s: NonNullable<typeof shown>) => {
     shown = s;
-    focusShown.value = true;
     view.setBubbles(painted(s.bubbles).levels.map((l) => l.discs), s.bubbles.anchor);
+    // Uploading the discs only schedules a frame. Let it paint before the helper takes nearby work.
+    if (!focusFrame.peek()?.drawn) {
+      const epoch = focusEpoch;
+      afterPaint(() => {
+        if (epoch === focusEpoch && shown === s) focusFrame.value = { city: focusSeen, drawn: true };
+      });
+    }
     commuterStats.uploadMs = view.uploadMs;
     ensurePurp();
   };

@@ -14,11 +14,11 @@ const fail = (what: string): never => { throw new Error(`${what}\n${RULE}`); };
 
 const { activeCity, CITIES, viewedZone } = await import("./cities");
 const { demandByDay, figuresKept, setDemandQueries } = await import("./demand");
-const { startup, takeGameLoadHold } = await import("./loading");
+const { startup, takeGameLoadHold, zoneFailures } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
-const { display, shownDay, tool } = await import("./ui");
+const { display, selection, shownDay, tool } = await import("./ui");
 const { setInactive } = await import("./inactiveCities");
-const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles } = await import("./cityBubbles");
+const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame } = await import("./cityBubbles");
 const { DemandClientPacks } = await import("../workers/demandClientPacks");
 const { DemandClientPublish } = await import("../workers/demandClientPublish");
 const { ALL_PERIODS } = await import("../workers/demandProtocol");
@@ -49,7 +49,7 @@ interface State {
   focus?: boolean;
   /** a solving worker is being replaced */
   restarting?: boolean;
-  /** this game has no figures yet; `loading`: and its load holds the clock (no city beside the view is drawn then) */
+  /** this game has no figures yet; `loading`: and its load holds the clock */
   noFigures?: boolean;
   loading?: boolean;
 }
@@ -96,7 +96,7 @@ function client(city: CityId, s: State) {
   const packs: any = (h.packs = new DemandClientPacks(h, false)), queries: any = (h.queries = new DemandQueries(h));
   packs.downloadPack = () => Promise.resolve([new TextEncoder().encode("{}"), new Uint8Array(4)]);
   packs.knownReach = () => (s.reachUnknown ? null : new Set(s.reached ? [city] : []));
-  if (s.reached) packs.fetching.add(city);
+  if (s.reached) { packs.fetching.add(city); packs.bytes.set(city, 4); }
   if (s.covered) packs.opened.add(city);
   const ones = () => new Float32Array(8 * CELLS).fill(1);
   const helper = {
@@ -228,7 +228,6 @@ for (const clusterFirst of [false, true]) {
 }
 
 for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE]) for (const purpose of ["all", "work", "school", "airport"] as PurposeFilter[]) {
-  if (s.loading && city === BESIDE) continue;
   const what = `${name}, ${city === VIEW ? "in view" : "beside the view"}, ${purpose}`;
   const { view, dv: shown, unanswered } = client(city, s), m = map();
   const b = new CityBubbles(city, m.host);
@@ -345,7 +344,9 @@ for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE
 {
   const { h, packs } = client(VIEW, STATES["a save still loading"]);
   h.auxShared = true;
-  if (await within(packs.bubbleCopy(VIEW), 500) !== false) throw new Error("A phone's loading save must not open a second copy of the city");
+  for (const id of [VIEW, BESIDE]) {
+    if (await within(packs.bubbleCopy(id), 500) !== false) throw new Error("A phone's loading save must not open a second copy of the city");
+  }
 }
 
 // asked while nothing could answer (the city's zone not in view yet), with that ask's retry still pending: the next ask draws
@@ -391,13 +392,177 @@ function copies() {
   nearbyZones.value = [BESIDE, AFTER];
   packs.held = null; // (the page is past its startup, so a sweep closes at once)
   packs.knownReach = () => new Set([VIEW, BESIDE, AFTER]);
-  for (const id of [BESIDE, AFTER]) { packs.fetching.add(id); packs.opened.add(id); }
+  for (const id of [BESIDE, AFTER]) { packs.fetching.add(id); packs.opened.add(id); packs.bytes.set(id, 4); }
   packs.downloadPack = (id: CityId) => new Promise((ok, no) => {
     asked.push(id);
     ends.set(id, (good) => (good ? ok([new TextEncoder().encode("{}"), new Uint8Array(4)]) : no(new Error("no such file"))));
   });
   const settled = () => new Promise((r) => realTimeout(r, 5));
   return { packs, asked, end: (id: CityId, good = true) => { ends.get(id)?.(good); return settled(); } };
+}
+
+{
+  const { packs, asked, end } = copies(), other = CITIES[3].id;
+  packs.h.hold = {};
+  packs.bytes.set(other, 4);
+  packs.fetchCity(other, "full");
+  const got = [BESIDE, AFTER].map((id) => packs.bubbleCopy(id));
+  if (asked.join() !== other) fail("A nearby copy competed with a loading save's download");
+  await end(other);
+  if (packs.opened.has(other) || asked.join() !== [other, BESIDE].join()) fail("The download alone must start the first nearby copy");
+  await end(BESIDE);
+  if (asked.join() !== [other, BESIDE, AFTER].join()) fail("The second nearby copy did not follow the first");
+  await end(AFTER);
+  if ((await within(Promise.all(got), 500))?.join() !== "true,true") fail("Missing nearby copies during a load");
+  packs.h.pub.cityVersion.set(BESIDE, 7);
+  packs.bubbleCopyDone(BESIDE);
+  if (packs.bareOpen.has(BESIDE) || !packs.bareOpen.has(AFTER)) fail("Only the copy replaced by colors should close during a load");
+  clearTimeout(packs.closeTimer);
+}
+
+{
+  const { packs, asked, end } = copies();
+  packs.h.hold = {};
+  packs.auxOpen.add(VIEW);
+  packs.opened.delete(BESIDE);
+  packs.fetchCity(BESIDE, "full");
+  packs.marketsDownloading.add(VIEW);
+  packs.ensureAux();
+  const waiting = [packs.whenAuxOpen(BESIDE, true), packs.whenAuxOpen(AFTER)];
+  await end(BESIDE);
+  if (asked.join() !== BESIDE || packs.auxOpen.has(BESIDE)) fail("A nearby helper copy raced the save or duplicated a city download");
+  packs.marketsDownloading.clear();
+  packs.postMarkets();
+  if (asked.join() !== [BESIDE, AFTER].join()) fail("The helper did not reuse the city's download and start the missing one");
+  await end(AFTER);
+  if ((await within(Promise.all(waiting), 500))?.join() !== "true,true") fail("A nearby helper request stayed asleep");
+}
+
+{
+  const { packs } = copies();
+  const { KEEP_SPARE, CLOSE_MS } = await import("../workers/demandClientCores");
+  packs.h.hold = {};
+  const past = CITIES.slice(3, 4 + KEEP_SPARE).map((c) => c.id);
+  for (const [i, id] of past.entries()) {
+    packs.bareOpen.set(id, {});
+    packs.auxOpen.add(id);
+    packs.lastAux.set(id, performance.now() + i);
+    packs.lastDrawn.set(id, performance.now() + i);
+  }
+  packs.opened.add(past[0]);
+  packs.sweep();
+  if (packs.bareOpen.size !== KEEP_SPARE || packs.auxOpen.size !== KEEP_SPARE || !packs.opened.has(past[0])) fail("Panning during a load must bound helper copies alone");
+  for (const id of past) {
+    packs.lastAux.set(id, performance.now() - CLOSE_MS);
+    packs.lastDrawn.set(id, performance.now() - CLOSE_MS);
+  }
+  packs.sweep();
+  if (packs.bareOpen.size || packs.auxOpen.size) fail("Offscreen copies outlived their spare time during a load");
+  clearTimeout(packs.closeTimer);
+}
+
+// The helper opening the viewed pack leaves the map's own drawing still to come.
+async function expectFrame(drawn: boolean) {
+  let stop!: () => void;
+  const seen = new Promise<boolean>((resolve) => {
+    stop = focusFrame.subscribe((frame) => {
+      if (frame?.city === VIEW && frame.drawn === drawn) resolve(true);
+    });
+  });
+  const ok = await within(seen, 500);
+  stop();
+  if (!ok) fail(`Missing focus frame result (drawn=${drawn})`);
+}
+for (const finish of ["drawn", "selected", "none", "outside", "failed", "inactive", "empty", "unbuilt", "pan"]) {
+  const { packs, asked, end } = copies();
+  packs.h.hold = {};
+  packs.auxOpen.add(VIEW);
+  packs.auxOpen.add(BESIDE);
+  focusFrame.value = null;
+  display.value = { ...display.peek(), commuters: true };
+  // T-885: at the zoom where nearby cities exist, a selected city keeps local bubbles.
+  if (finish === "selected") selection.value = { kind: "city", city: AFTER };
+  const view = packs.bubbleCopy(VIEW);
+  const nearby = [packs.bubbleCopy(BESIDE), packs.whenAuxOpen(AFTER)];
+  await end(VIEW);
+  if (!await within(view, 500) || asked.join() !== VIEW) fail(`Nearby work started before the first drawing (${finish})`);
+  if (finish === "none") display.value = { ...display.peek(), commuters: false };
+  if (finish === "outside") viewedZone.value = null;
+  if (finish === "failed") zoneFailures.value = new Map([[VIEW, "failed"]]);
+  if (finish === "inactive") setInactive([VIEW]);
+  if (finish === "empty" || finish === "unbuilt") {
+    const b = new CityBubbles(VIEW, { ...map().host, draw: async () => false });
+    cityBubbles.set(VIEW, b);
+    setDemandQueries({ firstModes: async () => finish === "empty" ? null : { first: true }, bubblesDone() {} } as unknown as Wired);
+    b.want({ dv: null, purpose: "all" });
+    await expectFrame(false);
+    b.stop();
+    cityBubbles.delete(VIEW);
+  }
+  if (finish === "pan") {
+    const { batch } = await import("@preact/signals");
+    batch(() => {
+      activeCity.value = viewedZone.value = BESIDE;
+      nearbyZones.value = [VIEW, AFTER];
+    });
+    packs.ensureAux();
+    packs.settleWaiters();
+    await end(BESIDE);
+    focusFrame.value = { city: VIEW, drawn: true };
+    await Promise.resolve();
+    if (asked.join() !== [VIEW, BESIDE].join()) fail("An old view's drawing released the next city's queue");
+    focusFrame.value = { city: BESIDE, drawn: true };
+  }
+  if (finish === "drawn" || finish === "selected") focusFrame.value = { city: VIEW, drawn: true };
+  await Promise.resolve();
+  if (asked.join() !== [VIEW, BESIDE, AFTER].join()) fail(`Nearby requests failed to wake after ${finish}: ${asked}`);
+  if (finish !== "pan") await end(BESIDE);
+  await end(AFTER);
+  if ((await within(Promise.all(nearby), 500))?.join() !== "true,true") fail(`Nearby copies did not open after ${finish}`);
+  display.value = { ...display.peek(), commuters: false };
+  selection.value = null;
+  activeCity.value = viewedZone.value = VIEW;
+  setInactive([]);
+  zoneFailures.value = new Map();
+  focusFrame.value = null;
+}
+
+{
+  const { packs, asked, end } = copies();
+  packs.h.hold = {};
+  packs.auxOpen.add(VIEW);
+  packs.auxOpen.add(AFTER);
+  display.value = { ...display.peek(), commuters: true };
+  packs.opened.delete(BESIDE);
+  packs.fetchCity(BESIDE, "full");
+  const got = [packs.bubbleCopy(BESIDE), packs.whenAuxOpen(BESIDE)];
+  await end(BESIDE);
+  if (packs.bareOpen.has(BESIDE) || packs.auxOpen.has(BESIDE)) fail("A full download bypassed the wait for the first drawing");
+  focusFrame.value = { city: VIEW, drawn: true };
+  if ((await within(Promise.all(got), 500))?.join() !== "true,true" || asked.join() !== BESIDE) fail("The two copies must share the original download after the first drawing");
+  display.value = { ...display.peek(), commuters: false };
+  focusFrame.value = null;
+}
+
+{
+  const { packs, asked, end } = copies();
+  packs.h.hold = {};
+  packs.auxOpen.add(BESIDE);
+  packs.auxOpen.add(AFTER);
+  packs.fetching.delete(VIEW);
+  packs.opened.delete(VIEW);
+  display.value = { ...display.peek(), commuters: true };
+  packs.fetchCity(VIEW, "bare");
+  const waiting = packs.whenAuxOpen(VIEW, true);
+  activeCity.value = viewedZone.value = BESIDE;
+  nearbyZones.value = [VIEW, AFTER];
+  await end(VIEW);
+  if (packs.bareOpen.has(VIEW)) fail("A late download opened ahead of the new view");
+  focusFrame.value = { city: BESIDE, drawn: true };
+  if (!await within(waiting, 500) || asked.join() !== VIEW) fail("The late download did not reach its reader after a pan");
+  display.value = { ...display.peek(), commuters: false };
+  activeCity.value = viewedZone.value = VIEW;
+  focusFrame.value = null;
 }
 
 // the copies' turns: the city in view, then those beside it one at a time, also when the first cannot be had
@@ -524,6 +689,8 @@ for (const city of [VIEW, BESIDE]) {
   const { hoverAt } = await import("../map/demandHover");
   const { bubbleColour, purposeColour3, shareUnknown } = await import("./palette");
   const savedWorker = globalThis.Worker;
+  const savedFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (f) => realTimeout(() => f(performance.now()), 0) as unknown as number;
   globalThis.Worker = class {
     onmessage!: (m: { data: unknown }) => void;
     terminate() {}
@@ -559,6 +726,7 @@ for (const city of [VIEW, BESIDE]) {
   display.value = { ...display.peek(), commuters: true, commuterEnd: "home", bubbleColours: "purpose" };
   await flush();
   const firstTag = tag(), blue = purposeColour3(100, 0, 0).join();
+  await expectFrame(true);
   if (colour() !== blue || !firstTag.includes("purpose-row")) fail("Missing original work colours or hover");
   activeCity.value = BESIDE;
   display.value = { ...display.peek(), commuters: false, dayShown: "sunday" };
@@ -591,6 +759,7 @@ for (const city of [VIEW, BESIDE]) {
   if (colour() !== purposeColour3(0, 110, 0).join() || tag() === firstTag || !tag().includes("purpose-row")) fail("The new purposes never replaced the old drawing");
   display.value = { ...display.peek(), commuters: false };
   globalThis.Worker = savedWorker;
+  globalThis.requestAnimationFrame = savedFrame;
 }
 globalThis.setTimeout = realTimeout;
 console.log("ok: first drawings never wait for a solving worker");

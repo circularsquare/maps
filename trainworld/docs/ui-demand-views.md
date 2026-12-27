@@ -110,7 +110,10 @@ track side by side"). Stations keep their own width [T-239, T-1821], also where 
 
 With `placesOn` (`map/linePlace.ts`) the widths drawn, of rail lines, buses and ferries alike, are always the ones the places on screen were
 laid out for (`map/trafficHold.ts`). A rail line has its riders' width while its bundle is closed; as bundles open it thins to Line
-view's width, its riders' width staying as a pale band behind it (ui-map.md "Close in, trains keep to their side"). Widths are worked out only when trips are final, or the purpose or the day shown changes, and kept with the stops they are
+view's width, its riders' width staying as a pale band behind it (ui-map.md "Close in, trains keep to their side").
+Once the game's network is in, Traffic uses the first available figures, including a kept result. An estimate
+changes the widths again only if it covers more lines than the estimate shown. Final widths stay until the next
+calculation finishes. Changing the purpose or day also recalculates widths. They are kept with the stops they are
 of (`heldWidths` in `map/demandViews.ts`; not in the save). An edit leaves them: until new trips are final each line's last
 widths are read onto the stops it has now (`widthsOn` in `map/trafficHold.ts`, by the map and by the layout alike). A stretch
 between two stops the line had takes the widest it covered there, any other its nearest neighbor's. A line the final trips
@@ -296,9 +299,10 @@ riders counters keep their own smoothing (Live feel).
   a demand view is on and above zoom 8.5. Each has its own bubble worker; their hovers
   read as the focused zone's. A click on one focuses
   its zone, which takes over that zone's worker and bubbles, and selects the bubble. Selections,
-  far ends and the inspector are the focused zone's only. The demand pool opens a
-  nearby zone's pack like a viewed city's, but only after the startup load and outside a clock
-  hold, with no top bar progress (only the bar over the zone, below); a solve never waits for it.
+  far ends and the inspector are the focused zone's only. Nearby bubbles can show while a save loads
+  ([The first drawing](demand-runtime.md#the-first-drawing)). Only after startup and outside a clock hold
+  does the demand pool open a pack solely for proximity, with no top bar progress (only the bar over the zone,
+  below). A solve never waits for it.
   A zone no station reaches (the usual nearby zone) opens bare in the auxiliary worker and starts
   no solve; one a station reaches opens in every worker and joins the next solve [T-325,
   [demand-runtime.md](demand-runtime.md) "Bare zones"].

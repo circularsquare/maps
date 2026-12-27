@@ -124,7 +124,7 @@ the memory-infra table below shows `malloc` and the partitions moving most.
   PNG cache is 5 x that count (was 400).
 - **The aux worker's consumers** are the list above; none needs a zone off screen.
   *Stage 1 done:* `demandClient.ts` (`solvingHolders` solving holders only; `auxFetching`/`auxOpen`/`onAuxOpen`),
-  `demandClientPacks.ts` (`auxWanted`/`auxKeepSet`/`ensureAux`/`fetchAux`/`whenAuxOpen`/`closeAux`, swept with
+  `demandClientPacks.ts` (`auxWanted`/`ensureAux`/`fetchAux`/`whenAuxOpen`/`closeAux`, swept even during loading with
   `CLOSE_MS` 60 s and `KEEP_SPARE` 2), `demandWorkerPlan.ts` (`setupAuxCity` from `auxJobs`, kept by `pruneVersions`: the newest 6 and those on screen)
   and `demandWorkerQuery.ts` (lazy `cellModes` subzone setup on demand); `auxShared` (phones) unchanged.
 

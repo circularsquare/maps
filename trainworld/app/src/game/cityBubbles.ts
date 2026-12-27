@@ -1,10 +1,25 @@
 // One city's demand bubbles, as asked for and drawn (T-7552; docs/demand-runtime.md "The first drawing"). The first
 // drawing never waits for a solving worker. map/commuterView.ts draws.
 
-import type { CityId } from "./cities";
+import { computed, signal } from "@preact/signals";
+import { activeCity, viewedZone, type CityId } from "./cities";
 import { bubblesDone, cellModes, firstModes, legsKey, type CellModes, type DemandView } from "./demand";
+import { isActive } from "./inactiveCities";
+import { loadFailure, zoneFailures } from "./loading";
 import type { PurposeFilter } from "./purposes";
 import type { BubbleEnd } from "./types";
+import { display, selection } from "./ui";
+import { zonesLoadForView } from "./zones";
+
+/** A missed first drawing still retries, but other cities need not wait for the retry. */
+export const focusFrame = signal<{ city: CityId; drawn: boolean } | null>(null);
+export const focusMissing = computed(() => {
+  const id = activeCity.value;
+  return display.value.commuters && selection.value?.kind !== "commuters" && zonesLoadForView.value
+    && viewedZone.value === id && isActive(id) && !loadFailure.value && !zoneFailures.value.has(id)
+    && !(focusFrame.value?.city === id && focusFrame.value.drawn);
+});
+export const focusFirst = computed(() => focusMissing.value && focusFrame.value?.city !== activeCity.value);
 
 /** the full answer gets this long before a first drawing is made */
 export const FIRST_AFTER_MS = 1000;
@@ -205,6 +220,9 @@ export class CityBubbles {
       const modes = last?.modes ?? await firstModes(ask.purpose, this.zone).catch(() => null);
       this.firstOut = false;
       if (!wanted() || (modes && await this.host.draw(modes, last ?? { ...ask, src: "" }, wanted))) break;
+      if (wanted() && cityBubbles.get(this.zone) === this && this.zone === activeCity.peek() && focusFirst.peek()) {
+        focusFrame.value = { city: this.zone, drawn: false };
+      }
       if (!modes) this.empty = "first";
       await new Promise<void>((r) => { this.wake = r; setTimeout(r, retryMs(tries)); });
     }

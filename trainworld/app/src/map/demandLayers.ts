@@ -98,7 +98,16 @@ export interface DrawnWidths { busiest: number; widths: Map<number, Float32Array
 /** Of a line that never had figures, and of a stretch no trains run on yet */
 export const PLAIN_WIDTH = TRAFFIC_WIDTH, FADED_WIDTH = TRAFFIC_WIDTH * W_MIN;
 
-/** The widths of the final trips `days`, as the day `shown`. A line they have nothing for keeps the width it
+/** Avoid a new layout for every round. Only wider coverage can improve an estimate before the final. */
+export function widthDays(held: (DemandView | null)[], days: (DemandView | null)[], armed: boolean, updating: boolean) {
+  if (armed || !days.some(Boolean)) return [];
+  const estimated = (views: typeof days) => views.some((v) => v?.final === false);
+  if (!held.length || (!updating && !estimated(days))) return days;
+  if (estimated(held) && days.some((v, i) => (v?.lines.size ?? 0) > (held[i]?.lines.size ?? 0))) return days;
+  return held;
+}
+
+/** The widths of the trips `days`, as the day `shown`. A line they have nothing for keeps the width it
  * had in `last` (the same day and purpose), but not a stopped bus or ferry: its route is drawn as wide as if it ran. */
 export function ridersWidths(w: WorldView, days: readonly (DemandView | null)[], shown: number, purpose: PurposeFilter, last: RidersWidths | null): RidersWidths {
   let busiest = 0;
