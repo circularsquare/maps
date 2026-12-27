@@ -179,9 +179,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-26, agent t7973)
-  - Context: Two faults, counted 12-26. Each platform hover works out again where its station goes: 286 of 339 G on the big save (line 28 at 573). And where no place works, every place is searched to its end, 55 s for the station hover alone. Boston's line 60 at 5515 is slow over new crossovers, partly T-7969's and T-7970's.
+  - Context: Landing 1 is built: a station's place is worked out once for all its platforms (573 from 339 to 52 G). Landing 2, notes/T-7973-plan-L2.md: a station no train can come round through is refused at once (9506), and one search isn't made four times (5515). Line 28 at 573 stays slow the first time; T-7977 is for that.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
+- T-7977 [P2] {L:edit-speed} A hover the player has left stops working
+  - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it. Counted 12-26: line 28 at 573, 57 s. T-7805's waypoint hovers are the same. Idea: price places a few at a time, and between them let a waiting click or a newer hover go first. Needs a plan.
+  - Goal: No click waits more than about 2 seconds for a hover, and hovers left behind stop
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
