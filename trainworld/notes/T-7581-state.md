@@ -70,7 +70,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
 | 2 | T-8001 monorail as a mode of its own, with its box (landing 15 part 2, first half; notes/T-8001-plan.md) | nothing: built and reviewed 12-27; the gray plus on the Modes button is being added | T-7995, T-7996 |
 | 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-7996, T-8001; checked, fixes in | T-7995; not T-7996 or T-7997 (params.rs) |
-| 4 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md): her yes to both rules 12-27; read again on master 12-27 | T-7998 | T-7985; not T-7996, T-7997, T-7998 or T-7999 (params.rs) |
+| 4 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md): her yes to both rules 12-27; read again on master and looked at a second time 12-27, ready | T-7998 | T-7985; not T-7996, T-7997, T-7998 or T-7999 (params.rs) |
 | 5 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, T-7998 and T-7883, same files; goes ahead if T-7883's trial stops | T-7995 |
 | 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
 | 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |

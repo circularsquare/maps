@@ -1,6 +1,6 @@
 # T-7883: cable cars as a kind of track, stage 1 of 6
 
-Written 12-27 by reading master b289283db; nothing was run. Checked 12-27 (notes/T-7883-check.md): the simplest model; its fixes are folded in. **Anita said yes to its two new rule rows on 12-27: "cable cars: ok"** (a-2026-12-27-13; `--rules-ok` with those words). Design: notes/T-7883-track-design.md. Built after landing 4; read again 12-27 on master 11f77b597, with T-7928, T-7930, T-7984, T-7991, T-7760, T-7959 and T-7970 in: see "Read again" below.
+Written 12-27 by reading master b289283db; nothing was run. Checked 12-27 (notes/T-7883-check.md): the simplest model; its fixes are folded in. **Anita said yes to its two new rule rows on 12-27: "cable cars: ok"** (a-2026-12-27-13; `--rules-ok` with those words). Second look 12-27 (notes/T-7883-check3.md) passed, its two fixes are in: **ready, starts after T-7998**. Design: notes/T-7883-track-design.md. Built after landing 4; read again 12-27 on master 11f77b597, with T-7928, T-7930, T-7984, T-7991, T-7760, T-7959 and T-7970 in: see "Read again" below.
 
 **The rule:** a cable is two tracks, one each way, its cabins go round from one to the other at an end station, and they wait for nothing. Everything else is as on train track.
 
@@ -106,7 +106,7 @@ One sentence for both would still count as two by the goal's own words, so they 
 1. `t7883_cabins_go_round_at_both_ends` (wasm/tests/fleet_tests.rs). One cable, two stations, a cabin every 12 s. Three shapes in one table: stations inside the piece with cable running past, stations at the piece's ends, and an end station where two pieces meet.
    Each: no issue, no crossover before or after a Terminal is asked for, run 2 is run 1's partner tracks backward, round trip is both runs plus 120 s, cabins are round trip / 12 rounded up, a headway of 5 s runs as 12, no capacity row names the line, and it saves and loads the same.
 2. `t7883_what_a_cable_refuses` (wasm/edit_table_tests.rs, as a table): a third track, one track, a way set, a branch at a point and a planned branch mid-piece, a second line, ground level, 1.2 km of water, and train track across it on its level. Allowed: the same crossing a level up, both ways round.
-3. Extended: `t4483_monorail_starts_at_ground` (each kind's lowest level), `t4484_on_sight_and_ramps_are_row_values`, the type row table at fleet_tests.rs:421 **(after T-7928)**, `t7691_a_lines_type_follows_its_stops_and_fast` (family 4), and `t7299_owned_fleets_replace_all_counts`, whose lists of 9 become 10 (one more fleet, no other expected number changes).
+3. Extended: `t4483_monorail_starts_at_ground` (each kind's lowest level), `t4484_on_sight_and_ramps_are_row_values`, the type row table at fleet_tests.rs:421 **(after T-7928)**, `t7691_a_lines_type_follows_its_stops_and_pick` (family 5), and `t7299_owned_fleets_replace_all_counts`, whose lists of 10 become 11 with T-7998 in (one more fleet, no other expected number changes). `trainPicks.test.ts` asks every train type for its words in two line panel strings: it skips `cabin`, as it does boats, until stage 4 writes them. Its comment says so.
 
 Both new tests are named by the new rows, so the count of unnamed ones doesn't rise. Run `agent_cargo.py test write_track_specs --ignored`, then `test --full` once plain and once with `--next`; typecheck; `node trainworld/checks/held-saves.mjs --new <the tree's WASM>` (put master's result here at launch); `edit-work.mjs <tree> --saves typical` once, since the router's guard and the edge checks run on every edit. No game run: nothing to see.
 
@@ -124,7 +124,7 @@ Both new tests are named by the new rows, so the count of unnamed ones doesn't r
 - `trainworld/sim/src/track/gap_pass.rs`, `trainworld/sim/src/track/gap_pass/auto.rs`, `trainworld/sim/src/track/span/gaps.rs#line_pats#shared_hops#groups`
 - `trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/edit_table_tests.rs`
-- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`, `trainworld/app/src/game/fleets.ts`, `trainworld/app/src/game/fleets.test.ts`
+- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`, `trainworld/app/src/game/fleets.ts`, `trainworld/app/src/game/fleets.test.ts`, `trainworld/app/src/game/trainPicks.test.ts`
 - `trainworld/app/src/game/trainTypes.ts#MODE_OF_TYPE`, `trainworld/app/src/map/trackStrokes.ts#strokeLooks`, `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`, `trainworld/app/src/ui/MoneyTab.tsx#fleetCostTip`
 - `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md` ("Track settings", "Trains and lines")
 
