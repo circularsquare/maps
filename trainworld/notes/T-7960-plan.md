@@ -70,6 +70,8 @@ Any other changed result: stop and report it, with old and new. Changelog, `--ar
 
 **If step 1's fallback is used** (second check, 12-26): `info.laid` in `op_info` holds only pieces that grew, not newly drawn ones, so add the new ones too; else a planned line misses a shortcut just drawn.
 
+Shares sim/src/track/wasm/detour.rs with T-7951: one after the other, either first.
+
 ## Production files
 
 - `trainworld/sim/src/track/net/detour.rs` (new), `trainworld/sim/src/track/net.rs` (its `mod` line)
@@ -77,8 +79,7 @@ Any other changed result: stop and report it, with old and new. Changelog, `--ar
 - `trainworld/sim/src/track/wasm/mend.rs#relay_detours`
 - `trainworld/sim/src/track/world/impact.rs#affected_lines#rederive_ops#Why`
 - `trainworld/sim/src/track/world/impact_tests.rs#t5417_unrelated_frozen`, `trainworld/sim/src/track/wasm/detour_tests.rs` (its `line_hops` import), `trainworld/sim/src/track/wasm/gap_tests.rs` (its `active_hops` import)
-- `trainworld/docs/track-rules.md` (R32), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md` (then `wiki_build.py`, which rewrites `trainworld/wiki/read/tracks.md`)
+- `trainworld/docs/track-rules.md` (R32), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md`, `trainworld/wiki/read/tracks.md` (rewritten by the wiki build)
 - `trainworld/changelog/next.json`
 
-Shares `wasm/detour.rs` with T-7951: one after the other, either first. Shares nothing listed with T-7782 or T-7778.
 
