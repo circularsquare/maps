@@ -865,6 +865,10 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
+- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones
+  - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
+  - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
+  - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
 - T-6033 [P3] {L:region-redraws} Tiny exclaves join the zone around them everywhere
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
