@@ -419,6 +419,22 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 10 of the new modes plan (T-7581), second part, first half. The simulation has monorail track and the map draws it on pillars, but no button draws it. Only under the next rules (?channel=next).
   - Goal: Under the next rules the track bar has a Monorail icon that draws, selects and constructs monorail track from ground level up; published play is unchanged.
   - Other: Plan: notes/T-7979-plan.md. Touches no file of landing 4 (T-7929, T-7927, T-7928) but other items of game/ui.ts, so it can run beside them
+- T-7980 [P2] {L:other-modes} {after:T-7979} Monorail stations in the station bar
+  - Context: Landing 10 of the new modes plan (T-7581), second half. The simulation places and prices monorail stations; the app only knows train stations and tram stops. Only under the next rules.
+  - Goal: Under the next rules a Monorail station can be placed on its track, by Auto and on open ground, and a line runs between two; published play is unchanged.
+  - Other: Plan: notes/T-7980-plan.md
+- T-7981 [P2] {L:other-modes} A gear in the track bar opens the Modes window
+  - Context: Landing 15 of the new modes plan, first half. Anita 12-26: a gear snug with the modes, that opens the modes and lets you turn them on. The machinery is there, switched off. Only under the next rules.
+  - Goal: Under the next rules a gear after the mode icons opens a window with a checkbox for each mode, and a mode turned off leaves the build controls.
+  - Other: Plan: notes/T-7981-plan.md. Closes T-6597. Edits the same lines as T-7979, so one after the other
+- T-7982 [P2] {L:other-modes} {after:T-7959} Trams, busways and monorail take shorter ramps in 0.6
+  - Context: Landing 8 of the new modes plan, the ramp half of its table values (Anita's numbers, 12-24): 75 m a level for trams and busways, 86 for monorail. Only under the next rules.
+  - Goal: Under the next rules the shortest ramps are 75 m a level for trams and busways and 86 m for monorail; published play is unchanged.
+  - Other: Plan: notes/T-7982-plan.md. About 15 lines: cheapest folded into another simulation landing
+- T-7983 [P2] {L:other-modes} Upkeep follows the country's prices in 0.6
+  - Context: Landing 14 of the new modes plan, first of three. Anita 12-24: upkeep follows country prices as running costs do, with France paying today's. Only under the next rules.
+  - Goal: Under the next rules every upkeep figure and the money charged are the world price times the country's running-cost factor over France's; published play is unchanged.
+  - Other: Plan: notes/T-7983-plan.md. App only: beside T-7929, but not during T-7927 (same files)
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
