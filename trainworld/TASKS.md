@@ -181,6 +181,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Counted for T-7778: undoing a stop click takes 41-42 G on the big save and 3.6-5.9 G on Connor's Boston, while the click itself now takes 4 to 12 G. Not looked into yet: what the undo recomputes, and whether other edits' undo costs as much. T-7792 may share a cause.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: notes/T-7778.md (counts, many.mjs); starts with a diagnosis
+- T-7969 [P2] {L:edit-speed} A stop click's first crossover laying isn't searched twice
+  - Context: Landing 2 of T-7935: when the second try for a crossover loses, the click searches the first answer again, about 40 G of 139 on Connor's Boston (line 50 at 4991). Keep the first laying instead. Files: wasm/turns.rs, crossovers.rs, detour.rs, tests/reach_tests.rs.
+  - Goal: The same click with the same answer, without the repeated search
+  - Other: notes/T-7935-plan.md, Landing 2 (needs its own short plan file to launch)
+- T-7970 [P2] {L:edit-speed} {after:T-7969} Stop clicks aren't offered crossovers that can't be laid
+  - Context: Landing 3 of T-7935. A Boston click that lays crossovers is still about 14 s after landing 1 and about 5 s after this one by the plan's numbers, so count the three clicks again and plan what is left. Files: wasm/turns.rs, crossovers.rs, net/propose.rs, xo_room.rs.
+  - Goal: Such a click answers in under about 2 seconds, with the same answer
+  - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
