@@ -1,34 +1,25 @@
-# T-7869: Stations passed leaves out ones the way back serves
+# T-7869: a stop's other platform is not a station passed
 
-Written 2026-12-27 by a planning agent, from master's code; nothing was run and the player's save was not replayed. One landing, Neon (sim only), about 25 min. P3, after T-7977 lands (it is changing `lines.rs`).
+Rewritten 2026-12-27 after `notes/T-7869-diagnosis.md`: the first version had the wrong cause and scene. One landing, Neon (sim only), about 25 min. P3. Needn't wait for T-7993 or T-8011.
 
 ## What happens
 
-With stops being edited, the list offers "+ 1 station passed" for a station the line already stops at the other way. Reported from Boston, Coolidge Corner, whose two platforms are staggered (`notes/player-bugs-2026-12-24.md`); also seen on Line 12 in `notes/T-7863.md`.
-
-## Cause, read in code
-
-`sim/src/track/wasm/lines.rs` `passed_stations` walks the way out, then the way back for one-way stations. For each gap between two stops it leaves out only that gap's own two stops. It never asks whether the line stops at the station in another gap or the other way. With staggered platforms the way back can pass them in the other order than the list has them, so a stop lands in a gap that isn't next to it and is offered.
-
-The map markers don't have the fault: `tiers_in` asks `tapped_stop` first.
+A stop can use two platforms, E on the way out and W on the way back. With stops being edited, the list offers W as "1 station passed" next to its own stop, and adding it makes two one-way stops. Reported from Boston, Coolidge Corner (`notes/player-bugs-2026-12-24.md`); shown in the game on a Boston save, line 141, Exchange Place.
 
 ## The rule
 
-**A station that serves one way only is not offered as passed when the line already lists it as a stop, whichever way stops there.** A two-way station already a stop is still offered where the path passes it a second time (T-2920, and docs/ui-building.md "Stations passed").
+**A station the line already stops at is offered only where the train passing it could stop there.** A real second pass (T-2920; Line 12 in world sandbox day 73) is still offered. A station the line doesn't stop at is offered as today.
 
 ## The change
 
-1. In `passed_stations`, one closure used by both loops: leave out `n` when `net.way_limited(n)` and `tapped_stop(net, made(&d).into_iter().flatten(), n)` gives a stop that is in `d.stops`. `tapped_stop` also matches another platform node of the same station.
-2. Keep the "in `d.stops`" part. The group diagram (`groupLayout.ts` `pathPlaces`, T-7135) finds a stop made only on the way back through this list when the line's own list lacks it, and would lose its mark there. That case is mostly exact lines, whose panel has no passed rows.
-3. `docs/ui-building.md` "Stations passed": add the exception in a clause. Also the function's doc comment.
+Written in tree t7869 (`fix.patch` in the scratch folder is an older version). In `passed_stations`:
 
-No change to `stopped_at` or `passed_gap`. The other readers of the list (the G key, the group views, `stopRowGuess.ts`, `touched.rs`) get the shorter list, which is what they should have. Waypoints have no passed list, so nothing to match there.
+1. One closure for both loops, in place of `net.is_station(n)`: `n` is a station, and either no stop in `made(&d)` has `node == n || serves == n` with its `serves` in `d.stops`, or `path_stands(net, &[e], n)`, `e` being the path entry arriving there (`sn.arr[k - 1]`, `bsn.arr[k - 1]`). Not `tapped_stop`: it doesn't find a linked station.
+2. Keep "its `serves` in `d.stops`": the group diagram (`groupLayout.ts` `pathPlaces`, T-7135) finds an exact line's stop made only on the way back through this list.
+3. Build the result from `by_gap` at the end, and walk the way back's gaps in reverse, each station it adds going after the last one both ways pass, so the list is in path order, inside a gap too. Today G drops stations found on the way back that come after a later gap (`addPassedStops`, `lineActions.ts`).
+4. The doc comment, and a clause in `docs/ui-building.md` "Stations passed".
 
-Small loss, accepted: a one-way station that one way of a line passes twice isn't offered a second time.
-
-## Read again once T-7977 is in
-
-`passed_stations`, `tapped_stop` and `made` as they are then, and the line count of `lines.rs` (limit 2,000; 1,988 in that tree today). Its diff today touches none of the three.
+`stopped_at`, `pass_slots` and the app don't change. Waypoints have no passed list. `lines.rs` goes from 1,988 to 1,991 lines (limit 2,000).
 
 ## Production files
 
@@ -36,11 +27,12 @@ Small loss, accepted: a one-way station that one way of a line passes twice isn'
 
 ## Checks
 
-- Extend `an_auto_stop_stands_at_the_complex_station_serving_its_way` (`sim/src/track/runs_tests.rs`), which already has one-way E and W on a double. On new lines with both as stops, listed [west, E, W, east] and [west, W, E, east], for both running sides, neither E nor W is in `passed_stations`. Run it before the fix: at least one order must fail.
-- These must stay as they are: that test's own check that W is offered while it is not a stop, `passed_stations_and_stop_passed_allow_stopping_twice` (`stop_order_tests.rs`), and the ones in `exact_tests.rs` and `quad_edit_tests.rs`.
+- Two cases in `an_auto_stop_stands_at_the_complex_station_serving_its_way` (`runs_tests.rs`): one stop of `double_line()` with linked one-way E and W, the other platform picked with `set_stop_pick`, offers neither; and on `kerbside_complex` the station only the way back passes stands between the two both ways pass.
+- Unchanged: `passed_stations_and_stop_passed_allow_stopping_twice`, `exact_tests`, `quad_edit_tests`.
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`. No routes move, so not `--full`.
-- Strings: none ("+ {stations} passed" is reused). Changelog: `changelog.py add "a one way station a line already stops at is no longer listed as passed" --area track --fix --task T-7869`.
+- After the tree's WASM is built, `node artifacts/trainworld/scratch/t7869/scan.mjs scan <save>` (it reads tree t7869): Boston day 1287 gives no "C stand-in" row (4 today), world sandbox day 73 still its two "A stop" rows.
+- Strings: none ("+ {stations} passed" is reused). Changelog: `changelog.py add "the other platform of a stop is no longer listed as a station passed" --area track --fix --task T-7869`.
 
 ## Stop
 
-**Stop and report if** neither order offers E or W on master in 2 runs. Then the scene doesn't have the player's shape: say what it lacks (the Boston save would be needed), and don't try more shapes. Also stop if an existing test above changes its answer.
+Stop and report if an existing test changes its answer, or world sandbox day 73 loses its two rows.

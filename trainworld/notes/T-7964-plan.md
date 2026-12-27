@@ -1,5 +1,8 @@
 # T-7964: drawn bridges stop adding corners
 
+**Agreed while building (orchestrator and track lead, 12-27).** `beside_ends_inside_a_curve` gets a new setup (both curves split by the player's split edit), its asserts unchanged. `a_long_route_bridges_slivers_beside_a_river` now expects the same corners and 2 ramps. Tests only change how a reshape is written (no level per corner). The ramps in pictures 06 and 11 move by up to about 200 m, beside the water they are for: that is the design (track lead). One changelog item, since a drag of a built bridge no longer bends at the ramps. The unused `preview` in world/ops.rs goes; the wiki's water page names the new function.
+
+
 Track lead, 12-26; rewritten after its check (`T-7964-check.md`, PASS WITH FIXES). After T-7959: a piece stores its ramps, so nothing needs a corner to hold one.
 
 ## 1. The model

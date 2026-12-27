@@ -1,5 +1,8 @@
 # T-8009: the target max speed has no upper limit
 
+**Agreed while building (orchestrator, 12-27).** From the review's FIX 1: the guide circle and the end heading take their radius from the circle's centre to the preview's first point, not through the centre's latitude (map/curveCircle.ts `arcOnScreen`, with nodeDrag.ts, toolMarks.ts, trackDraw.ts and preview-strokes.mjs); a circle wider than 1,000,000 px isn't drawn. A refused preview that draws no track shows no guide circle: accepted, its refusal still says why. `DESIGN_GUARD_KMH` stands in params.rs.
+
+
 Anita, 12-27 08:41: "random reauest, someone wants curve radius target to be settable no upper limit. we should do this".
 In the game a player sets curves by the track tool's "Target max speed": the corner radius drawn is `design_radius(kmh)`. It stops at 320 km/h.
 

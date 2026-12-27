@@ -67,6 +67,6 @@ No new text. Changelog: "undo is faster on big saves", `--area performance`.
 - `trainworld/sim/src/track/world/ops.rs#line_service_changed` (its comment)
 - `trainworld/sim/src/track/world.rs` (`Rates::local`'s comment)
 - `trainworld/sim/src/track/wasm/edits.rs#step#take_back`
-- `trainworld/app/src/workers/clock.worker.ts#undo#redo#mapPatch`
+- `trainworld/app/src/workers/clock.worker.ts#handleEdit`
 - `trainworld/sim/src/track/wasm/tests/answer_tests.rs`
 - `trainworld/docs/architecture.md`

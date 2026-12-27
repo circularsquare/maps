@@ -104,7 +104,7 @@ At best that halves it **[guess]**: 273 to about 140 G, still 20 times the goal.
 - `trainworld/sim/src/track/wasm/loop_way_tests.rs`
 - `trainworld/app/src/workers/stopSign.ts` (new)
 - `trainworld/app/src/workers/clockQueries.ts#handleQuery`
-- `trainworld/app/src/workers/clockClient.ts#postPointerMoved#post#sendQuery`
+- `trainworld/app/src/workers/clockClient.ts#postPointerMoved#ClockClient`
 - `trainworld/app/src/workers/protocolEdits.ts`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts`
 - `trainworld/app/src/workers/clock.worker.ts#enqueue`

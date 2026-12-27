@@ -119,10 +119,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-6939 [P3] {L:edit-speed} Terrain tint redraw stalls when the camera stops
-  - Context: From the pan-lag profile: with a build tool and Terrain on, terrainTint.ts redraw stalls 150-300 ms each time the camera stops, growing with window size. Only if still felt after T-6936.
-  - Goal: The camera stopping with Terrain on causes no stall a player can feel.
-  - Other: notes/pan-lag-world-size-2026-12-17.md
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
@@ -229,6 +225,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
+- T-8018 [P2] {L:small-fixes} Narrower boxes in the track bar (taking, 2026-12-27, agent t8018)
+  - Context: Anita 12-27, with a screenshot: the boxes for flyover speed, track spacing and track count are wider than their numbers need. All share one 72 px minimum in style-main.css. She also wants 'Flyover target max speed' shortened to 'Flyover speed'.
+  - Goal: Each box is as wide as its widest ordinary value and doesn't jump while stepping; the label reads Flyover speed, in every language. Also hers, 12-27: the "31 disabled" line in the Build tab goes (its hover moves to the disabled cost), and the Bus and Ferry buttons' icons are purple and teal.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -248,10 +247,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7510 [P2] {L:solve-speed} Find why some openings calculate trips 50% slower
-  - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
-  - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
-  - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -299,33 +294,29 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
 - T-7790 [P3] {L:demand-ideas} {after:T-6846} Domestic long trips switch to the two new rules
-  - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
+  - Context: The code is in. Left: the new rows reach master with the freeze and sync right after this landing, then the checks of notes/switch-landing.md section 6; the orchestrator closes it on those figures.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
-- T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1
-  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Built and landed with the switch (T-6730 F), in its tree after F's run 1, never before: earlier it changes trips in saves with a border at 1.
-  - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
-  - Other: notes/T-6730-plan.md section D
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
 - T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
-  - Context: Landing 1 is in: one walk loads all weighted copies, 0.6% less work per solve on the players' build, every figure equal to the bit on both saves. Left, for 0.6: landing 2, the holiday share as a third weight. It is accepted at +0.85 G on the typical save; the patch is artifacts/trainworld/scratch/t7842/lane3.patch, the figures are in notes/T-7842.md.
+  - Context: The code is in. Left: the checks on master after the sync (notes/switch-landing.md section 6). The newest builder report still says left, for the solve runs the orchestrator has since made, so the orchestrator closes it.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
 - T-7933 [P3] {L:demand-ideas} {after:T-7790} Domestic faraway trips follow each region's income
-  - Context: Hers, 12-24: 'ok with 0.7 and 0.75', trips abroad too: 'yes i think so, consistent'. Step 2 of the switch days, on top of T-7790 in its tree (t7790), uncommitted there, never landed alone.
+  - Context: The code is in. Left: the checks on the new rows on master after the sync (notes/switch-landing.md section 6). The newest builder report still says left, so the orchestrator closes it.
   - Goal: People in a country's richer regions make more of its faraway trips and people in poorer ones fewer, and the country's total stays
   - Other: Plan: notes/T-7600-income.md; notes/T-7600-joint.md section 4
 - T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places
-  - Context: Step 3a of the switch, in tree t7790. The zone files already hold each holiday place's extra visitors, unread. The sim reads them, and the old resort rules leave the sim and the app. The rows of T-7790 and T-7933 must be made and copied before this starts, because it changes the row builder.
+  - Context: The code is in. Left: the new rows reach master with the freeze and sync right after this landing, then the checks of notes/switch-landing.md section 6; the orchestrator closes it on those figures.
   - Goal: The sim's tests pass with extra visitors in the zone files, and no old resort rule is left in the sim or the app
   - Other: Plan: notes/T-7600-h3a.md
 - T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places
-  - Context: Step 3b of the switch, right after T-7939 in the same tree, by the same kind of builder. Python, docs, wiki and deletions. It needs no turn in the world queue; one rows run by the orchestrator follows it.
+  - Context: The code is in. Left: the checks on the new rows on master after the sync (notes/switch-landing.md section 6). The newest builder report still says left, so the orchestrator closes it.
   - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
   - Other: Plan: notes/T-7600-h3b.md
 - T-7955 [P3] {L:demand-ideas} {after:T-7940} In China, richer places get more long trips
-  - Context: Step 3c of the switch, in tree t7790, after T-7940's rows are made and copied. Anita 12-26: 'yeah i think we can just do A.' Big city pairs in China end far below real, because being rich makes trips but doesn't draw them. One new number a row, th, beside fh. Every place makes as many trips as before. Anita, 12-26: China only ("could we just do it for china? i dont really want it to affect other places").
+  - Context: The code is in. Left: the new rows reach master with the freeze and sync right after this landing, then the checks of notes/switch-landing.md section 6; the orchestrator closes it on those figures.
   - Goal: Beijing - Shanghai gets about 24 thousand trips on the average day in place of 16, and no place makes more or fewer trips
   - Other: Plan: notes/T-7600-draws.md
 - T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
@@ -432,7 +423,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
-- T-8014 [P2] {L:other-modes} The new Train and High speed numbers
+- T-8014 [P2] {L:other-modes} The new Train and High speed numbers (taking, 2026-12-27, agent t8014)
   - Context: Landing 7 of the new modes. Anita 12-27 on T-7995's figures: 'yeah just put them in'. Two rows of NEXT_TRAIN_TYPES, under the next rules only. Checked. Sonnet.
   - Goal: Under the next rules Train and High speed run on the agreed numbers
   - Other: Plan: notes/T-8014-plan.md
@@ -659,7 +650,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
+- T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover (taking, 2026-12-27, agent t7819)
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves (taking, 2026-12-27, agent t7869)
@@ -807,10 +798,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7625 [P3] {L:checks} Release builds stop filling the disk
-  - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
-  - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
-  - Other: notes/T-4088.md
 - T-7715 [P3] {L:checks} A docs-only builder can start while track code is held
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
@@ -829,8 +816,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-8012 [P1] {L:checks} Up next counts only tasks that can start now (taking, 2026-12-27, agent t8012)
-  - Context: Anita 12-27: tasks in Up next should start without thinking, so there is no down time. Today it calls a task startable though another tree holds its files: all 4 waited so. And the message files let one text task run at a time. Count by overlap.mjs; text files clash by key.
+- T-8012 [P1] {L:checks} Up next counts only tasks that can start now
+  - Context: The code is in. Left: the before and after comparison on the live trees and its timing, which the builder couldn't run; the orchestrator checks it with tasks.py upnext list.
   - Goal: Every task Up next calls startable starts with one command, and two tasks that add different text run together
 - T-8015 [P3] {L:checks} One read for a line or station, framed pictures (taking, 2026-12-27, agent t8015)
   - Context: Landing 4 of T-7903. state.line(which), state.station(which) and shot(name, {at, zoom}) in the play tool: 119 of 709 scripts since 12-25 move the camera by hand for a picture, 95 look up one line by hand. Helium, 45 min, checks only.
