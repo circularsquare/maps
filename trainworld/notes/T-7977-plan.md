@@ -79,3 +79,12 @@ Stopping inside a trial build or a search isn't in this task. If those are still
 - `trainworld/app/src/workers/clockClient.ts`
 - `trainworld/app/src/workers/protocolEdits.ts`
 - `trainworld/docs/architecture.md`, only if it says how hovers are asked
+
+## Fixes from the second check (T-7977-check.md, 12-26; they win over the text above)
+
+- **Fix 1 — paused `None` checks missed in plan 3.4:**
+  - In `price_vias` ([vias.rs]): bail out of `limits.iter()...find_map` on `paused` (don't advance to the next `reach`), check `paused` between `run_pass1` (line 408) and the `propose_cycle` loop (line 414) so a paused pass 1 doesn't run pass 2, and pause/remember inside that `propose_cycle` loop too.
+  - In `via_slot` ([vias.rs]): check `paused` after both `price_vias` calls so a paused second try doesn't fall through to `ViaSlot::Unrouted`.
+  - In `plan_click` ([platforms.rs]): also check `paused` after `pick_best_runs` in `unpassed_one_way_places` (line 1793), after `pick_best_runs` (line 1803), and during `places.all().flat_map(pinned)` (line 1806) so a paused `StopPlaces::line` fill doesn't call `quickest` on a truncated `cands`. (Plan 3.4 names `stop_pick`; the function is `best_runs` at [stop_places.rs].)
+- **Fix 2 — pre-trial pause on `platform_reach_at`:** Plan 3.5 assumes the pick is in `stop_memo.pick`, but `plan_click` never writes `stop_memo.pick` ([stop_places.rs]). Keep the hover memory open when pausing *before* a trial build (close it only when the trial build actually enters) so `platform_reach_at` replays `plan_click` from memory on the next stretch.
+- **Fix 3 — `pointerMoved` handling in worker and `OneRead`:** Short-circuit `pointerMoved` in `enqueue`'s `.then` before `dispatch` ([clock.worker.ts], [clock.worker.ts]) so pointer moves don't flush `followUp` or bump `todayState.todayGen`, and pass the `pointerMoved` hook only to `pointerRead` (not `trackReach.ts`'s `OneRead` at [trackReach.ts]).
