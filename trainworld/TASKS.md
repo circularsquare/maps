@@ -104,10 +104,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.
   - Goal: Figures worked out for another numbering are emptied in one place
   - Other: notes/T-7920-plan.md (the older notes/T-7920.md plans for the wrong case). After T-7922. Opus or Astra, under an hour
-- T-7937 [P2] {L:loading} The game starts on a slow or broken connection
-  - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
-  - Goal: A download that stalls is tried again, and the player is told what is happening
-  - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
 - T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way
   - Context: T-7937 landing 2 (notes/T-7937-plan.md): worker restarts and the clock worker's fixed 60 s limit go through T-7937's one owner for start files; four separate retry loops go. Opus, about 45 min, after T-7827; shares clockClient.ts with T-8006, T-8016 and T-7916.
   - Goal: Every worker's files are fetched by one owner with one retry rule
@@ -217,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7946 [P1] {L:small-fixes} A small update before 0.6 (taking, 2026-12-27, agent r0521-i18n)
+- T-7946 [P1] {L:small-fixes} A small update before 0.6
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
@@ -230,10 +226,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
-- T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds (taking, 2026-12-27, agent t8024)
+- T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds
   - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, two lines built together share alike (480 against 485 s, a real small fault, today too). They should hold at any speed.
   - Goal: Each holds under the next rules, or the fault is fixed, before 0.6 makes those numbers live; the four guards go
-- T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails
+- T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails (taking, 2026-12-27, agent t8025)
   - Context: t7237_open_ground_click_does_no_train_work failed once under --next and passed the next run untouched (T-8014, 12-27): a shared count or the order of tests.
   - Goal: It passes whatever runs beside it, or goes if it proves nothing
 - T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip
@@ -242,7 +238,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it (taking, 2026-12-27, agent t8041)
+- T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
   - Goal: Both legs join the station beside, and the hover shows it
 - T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so
@@ -630,7 +626,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
-- T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height (taking, 2026-12-27, agent t7958)
+- T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
@@ -642,7 +638,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8011 [P1] {L:track-rework} A line is one circle of stops and waypoints (taking, 2026-12-27, agent t8011)
+- T-8011 [P1] {L:track-rework} A line is one circle of stops and waypoints
   - Context: Anita 12-27: waypoints should be like stops, and a line shouldn't have ends. Today a waypoint is kept beside the stops and its place guessed after an edit, and a line is a way out and a way back. Design: notes/T-8011.md.
   - Goal: Stops and waypoints are one stored list, and no edit asks whether a stop is an end
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
