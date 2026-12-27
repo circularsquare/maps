@@ -5,7 +5,7 @@ import { placeLooks, PLACE_STRIDE, placesOn } from "./linePlace";
 import { LINE_K, TRAM_WIDTH } from "./strokeWidth";
 import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
-import { vehicleCarCapacity } from "../game/boarding";
+import { accountCars } from "../game/boarding";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
@@ -949,7 +949,7 @@ export function buildLines(
   for (const l of allLines) {
     const railCars = Math.max(1, l.cars);
     lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? railCars + TRAM_MARK : railCars;
-    lineCapacity[l.id] = vehicleCarCapacity({ bus: l.bus, cars: railCars });
+    lineCapacity[l.id] = accountCars({ bus: l.bus, cars: railCars, tram: l.tram, fast: l.fast });
   }
   const tailRows = r.lineTable.length / 4;
   const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;

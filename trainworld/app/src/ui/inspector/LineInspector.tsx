@@ -13,7 +13,7 @@ import { t as tr, tList, tListRich, tNumber, tRich, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
-import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
+import { accountCars, capacity, CAR_M, PLATFORM_MAX_M, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
@@ -407,7 +407,8 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const m = moneyState.value;
   // T-2669: a line priced off the world list says by how much
   const rf = lineRunFactor(l.num), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
-  const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(cars * RATED_PER_CAR), crush: tNumber(cars * CRUSH_PER_CAR) }) + (m ? "\n" + trainCostLine(trainKind(m, st.fast, st.tram)) + rfText : "");
+  const { rated, crush } = capacity(accountCars({ ...st, cars }));
+  const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m ? "\n" + trainCostLine(trainKind(m, st.fast, st.tram)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it
   const step = (d: number) => {
     const r = stepLineCars(l.id, Math.min(st.cars, cap), cap, d);

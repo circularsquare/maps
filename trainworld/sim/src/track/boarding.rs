@@ -718,6 +718,7 @@ impl Boarding {
         let ls = &svc.lines[l];
         let mut h = Hash::new();
         h.add(ls.cars as u64);
+        h.f(ls.crush());
         h.add(net.line_trains[l].is_some() as u64);
         for stand in ls.close_stands(net, l as u32) { h.f(stand); }
         // the lattice's waits under a headway (T-2607), which the arrival masks read

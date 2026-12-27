@@ -718,8 +718,50 @@ fn period_totals_match_demand_with_the_busiest_hour_shapes() {
     assert!(peak > 1.45 * mean && peak < 1.85 * mean, "{peak} against a mean of {mean}");
 }
 
+/// docs/track-and-service.md "Trains and lines": two sections and two ordinary cars.
+fn t7595_a_tram_section_boards_180() {
+    use crate::track::params::{live_rules_for_test, next_rules_for_test, TrackKind};
+    use crate::track::tests::{edit_line, line_data, piece_data};
+    use crate::track::tracks::Tracks;
+    use crate::track::wasm::test_util::lay_piece;
+
+    let check = |kind, crush, left| {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let b = node(&mut w, 3000.0, 0.0, 0);
+        let e = w.net.alloc_edge();
+        let mut piece = piece_data(a, b, &[], 0, Tracks::new(2), true);
+        piece.kind = kind;
+        w.apply(lay_piece(&w.net, e, piece)).unwrap();
+        station(&mut w, a, 80);
+        station(&mut w, b, 80);
+        let id = w.net.alloc_line();
+        let mut data = line_data(&w, &[a, b], id, Some([2; 3]));
+        data.cars = 2;
+        edit_line(&mut w, id, data).unwrap();
+        let l = id as usize;
+        let ls = &w.svc.lines[l];
+        assert_eq!((ls.cars, ls.crush(), ls.rated()), (2, crush, crush * 2.0 / 3.0));
+
+        // A single group arrives together, so the next departure sees exactly 400 waiting.
+        let empty = vec![0.0; 4 * PERIODS];
+        let lr = LineRiders { n: [2, 2], board: empty.clone(), alight: empty, come: vec![] };
+        let run = simulate_with(&w.net, &w.svc, l, 0, &lr, &[1.0; PERIODS], false, true, false,
+            None, None, &[], &[(DAY + 8.0 * 3600.0, 400.0)], &mut vec![]);
+        let i = run.load.iter().position(|&load| load > 0.0).unwrap();
+        assert_eq!((run.load[i], run.queues.q_after(i)), (400.0 - left, left));
+    };
+    let _live = live_rules_for_test();
+    check(TrackKind::Tram, 480.0, 0.0);
+    check(TrackKind::Regular, 480.0, 0.0);
+    let _next = next_rules_for_test();
+    check(TrackKind::Tram, 360.0, 40.0);
+    check(TrackKind::Regular, 480.0, 0.0);
+}
+
 #[test]
 fn an_overloaded_line_leaves_people_behind_and_the_queue_clears() {
+    t7595_a_tram_section_boards_180();
     // 10 trains an hour of crush 2,400 (10 cars) = 24,000 an hour; 30,000 an hour arrive in
     // the morning peak
     let (w, l) = setup(10.0);

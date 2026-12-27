@@ -199,7 +199,7 @@ impl Run {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct LineSvc {
     /// Alive, not broken, profiles built.
     pub ok: bool,
@@ -228,6 +228,7 @@ pub struct LineSvc {
     pub asymmetric: bool,
     pub runs: [Run; 2],
     pub cars: u32,
+    pub car_crush: f64,
     pub train_len: f64,
     /// Per slot: both runs with dwell, holds and their closing stands (`LineSvc::lap`);
     /// for a loop, twice the longer lap.
@@ -259,6 +260,19 @@ pub struct LineSvc {
     /// (0 both, `BOARD_ONLY` (1), `ALIGHT_ONLY` (2), or 3 neither), folded from `LineData::only` and the
     /// stopped platform's edges (`face_only`); empty per run when unrestricted. Demand reads it through `span::line_span`.
     pub only: [Vec<u8>; 2],
+}
+
+impl Default for LineSvc {
+    fn default() -> Self {
+        Self {
+            ok: false, built: false, running: false, stops: vec![], kind: Default::default(),
+            carries_on: [false; 2], ends: Default::default(), dwell_stops: 0, one_way: false,
+            asymmetric: false, runs: Default::default(), cars: 0, car_crush: super::boarding::CRUSH_PER_CAR,
+            train_len: 0.0, round_trip: [0.0; SLOTS], loop_meet: None, trains: [0; SLOTS],
+            delay: [0.0; SLOTS], shift: 0.0, bus: None, ferry: false, boat: Default::default(),
+            bus_size: Default::default(), brt: false, timed: None, only: Default::default(),
+        }
+    }
 }
 
 impl Run {
@@ -449,7 +463,7 @@ impl LineSvc {
     }
     /// Riders a train, bus or boat takes at crush.
     pub fn crush(&self) -> f64 {
-        if self.ferry { super::boarding::CRUSH_PER_CAR * self.boat.cars() as f64 } else if self.is_bus() { self.bus_size.crush() } else { super::boarding::CRUSH_PER_CAR * self.cars.max(1) as f64 }
+        if self.ferry { super::boarding::CRUSH_PER_CAR * self.boat.cars() as f64 } else if self.is_bus() { self.bus_size.crush() } else { self.car_crush * self.cars.max(1) as f64 }
     }
     /// Riders a train, bus or boat takes at its rated load (100%, T-2186): two thirds of its crush
     /// for all three (T-2919).

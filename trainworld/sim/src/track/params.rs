@@ -593,13 +593,23 @@ pub fn use_next_rules() {
 
 #[cfg(test)]
 pub(crate) fn live_rules_for_test() -> impl Drop {
+    rules_for_test(false)
+}
+
+#[cfg(test)]
+pub(crate) fn next_rules_for_test() -> impl Drop {
+    rules_for_test(true)
+}
+
+#[cfg(test)]
+fn rules_for_test(next: bool) -> impl Drop {
     struct Reset(bool);
     impl Drop for Reset {
         fn drop(&mut self) {
             NEXT.set(self.0);
         }
     }
-    Reset(NEXT.replace(false))
+    Reset(NEXT.replace(next))
 }
 
 impl TrackKind {
@@ -700,7 +710,7 @@ pub struct TrainSpec {
     /// What a new line starts with.
     pub dwell_s: f32,
     pub turnaround_s: f32,
-    /// The share of an ordinary car's riders one of its cars holds.
+    /// Share of an ordinary car's capacity at boarding. Demand applies TRAM_CARS independently.
     pub riders_scale: f64,
     /// The longest train, cars of `CAR_LEN`.
     pub max_cars: u8,
@@ -748,7 +758,7 @@ const TRAM: TrainSpec = TrainSpec {
     brake: BRAKE,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: 120.0,
-    riders_scale: 0.75,
+    riders_scale: 1.0,
     max_cars: 4,
     new_cars: Some(2),
     run_train_km: 4.0,
@@ -771,7 +781,7 @@ const MONORAIL: TrainSpec = TrainSpec {
 
 /// Every type of train, in `TrainType`'s order.
 pub static TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL];
-pub static NEXT_TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL];
+pub static NEXT_TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TrainSpec { riders_scale: 0.75, ..TRAM }, MONORAIL];
 
 impl TrainType {
     pub const ALL: [TrainType; 4] = [TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail];

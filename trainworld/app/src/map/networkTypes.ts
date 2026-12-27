@@ -323,7 +323,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   bends?: Float32Array;
   /** Actual 20 m cars per train, indexed by line id; absent in old synthetic fixtures. */
   lineCars?: Float32Array;
-  /** Car-equivalent rider capacity per line, indexed by line id (`vehicleCarCapacity`); absent in old synthetic fixtures. */
+  /** Car-equivalent rider capacity per line, indexed by line id (`accountCars`); absent in old synthetic fixtures. */
   lineCapacity?: Float32Array;
   /** T-7086, T-6477: per-line `WAY_HDR` header (throats, partner ways, past-stop walks) then way/walk offsets from
    * each row's end sample (lineTails.ts); absent: none */

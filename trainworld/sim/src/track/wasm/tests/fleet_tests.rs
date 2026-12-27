@@ -413,10 +413,11 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
 /// T-7691, docs/track-and-service.md "Trains and lines": what each type of train has, in numbers.
 #[test]
 fn t7691_type_rows_hold_todays_values() {
+    let _live = crate::track::params::live_rules_for_test();
     let rows = [
         (TrainType::Train, 160.0, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, TrackKind::Regular),
         (TrainType::HighSpeed, 320.0, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, TrackKind::HighSpeed),
-        (TrainType::Tram, 75.0, 30.0, 120.0, 0.75, 4, Some(2), 4.0, 2.0, 4, 2.0, TrackKind::Tram),
+        (TrainType::Tram, 75.0, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, TrackKind::Tram),
         (TrainType::Monorail, 80.0, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, TrackKind::Monorail),
     ];
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
@@ -430,6 +431,7 @@ fn t7691_type_rows_hold_todays_values() {
         assert_eq!(s.top_kmh, track.spec().v_cap_kmh, "{t:?} against its track's cap");
         assert_eq!(s.max_cars as u16 * CAR_LEN as u16, track.spec().platform.1, "{t:?} against its track's longest platform");
     }
+    let _next = crate::track::params::next_rules_for_test();
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }

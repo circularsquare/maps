@@ -507,6 +507,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
         let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied()));
         let want = net.line_cars[l as usize] as u32;
         ls.cars = if want == 0 { fit } else { want.min(fit) };
+        ls.car_crush = crate::track::boarding::CRUSH_PER_CAR * net.line_type(l).spec().riders_scale;
         ls.train_len = ls.cars as f64 * CAR_LEN;
     }
     let dwell = net.line_dwell[l as usize] as f64;
@@ -751,7 +752,7 @@ thread_local! {
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
-        cars: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
+        cars: _, car_crush: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         boat: _, bus_size: _, brt: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
@@ -764,7 +765,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
     a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_stops == b.dwell_stops
-        && a.cars == b.cars && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
+        && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
 /// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.

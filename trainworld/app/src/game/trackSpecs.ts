@@ -26,7 +26,7 @@ export const TRAIN_TYPES = {
     runTrainKm: 4, runCarKm: 2, carPrice: 2.5 },
   highSpeed: { topKmh: 320, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 20, newCars: null,
     runTrainKm: 5, runCarKm: 3, carPrice: 3.75 },
-  tram: { topKmh: 75, dwellS: 30, turnaroundS: 120, ridersScale: 0.75, maxCars: 4, newCars: 2,
+  tram: { topKmh: 75, dwellS: 30, turnaroundS: 120, ridersScale: 1, maxCars: 4, newCars: 2,
     runTrainKm: 4, runCarKm: 2, carPrice: 2 },
   monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 6, newCars: null,
     runTrainKm: 4, runCarKm: 2, carPrice: 3 },
@@ -35,6 +35,7 @@ export const TRAIN_TYPES = {
 export const NEXT_CHANGES = [
   [TRACK_SPECS.streetTram, { minRadius: 15 }],
   [TRACK_SPECS.tram, { minRadius: 15 }],
+  [TRAIN_TYPES.tram, { ridersScale: 0.75 }],
 ] as const;
 
 export const BASE_M_PER_KM = 75;
