@@ -377,10 +377,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
-  - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
-  - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-  - Other: part of landing 15, notes/T-7581-plan.md (with the first new icon, under the 0.6 switch); not started on its own
 - T-7581 [P2] {L:other-modes} A plan for new modes and how you pick one
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
@@ -417,19 +413,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
-- T-7980 [P2] {L:other-modes} Monorail stations in the station bar
+- T-7980 [P2] {L:other-modes} Monorail stations in the station bar (taking, 2026-12-27, agent t7980)
   - Context: Landing 10 of the new modes plan (T-7581), second half. The simulation places and prices monorail stations; the app only knows train stations and tram stops. Only under the next rules.
   - Goal: Under the next rules a Monorail station can be placed on its track, by Auto and on open ground, and a line runs between two; published play is unchanged.
   - Other: Plan: notes/T-7980-plan.md
-- T-7981 [P2] {L:other-modes} A gear in the track bar opens the Modes window (taking, 2026-12-27, agent t7981)
-  - Context: Landing 15 of the new modes plan, first half. Anita 12-26: a gear snug with the modes, that opens the modes and lets you turn them on. The machinery is there, switched off. Only under the next rules.
-  - Goal: Under the next rules a gear after the mode icons opens a window with a checkbox for each mode, and a mode turned off leaves the build controls.
-  - Other: Plan: notes/T-7981-plan.md. Closes T-6597. Edits the same lines as T-7979, so one after the other
 - T-7982 [P2] {L:other-modes} Trams, busways and monorail take shorter ramps in 0.6
   - Context: Landing 8 of the new modes plan, the ramp half of its table values (Anita's numbers, 12-24): 75 m a level for trams and busways, 86 for monorail. Only under the next rules.
   - Goal: Under the next rules the shortest ramps are 75 m a level for trams and busways and 86 m for monorail; published play is unchanged.
   - Other: Plan: notes/T-7982-plan.md. About 15 lines: cheapest folded into another simulation landing
-- T-7984 [P2] {L:other-modes} {after:T-7928,T-7981} Pick Metro, Intercity and other trains in the line panel
+- T-7984 [P2] {L:other-modes} {after:T-7928} Pick Metro, Intercity and other trains in the line panel
   - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
   - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
   - Other: Plan: notes/T-7984-plan.md, to be read again against landing 4's code
@@ -696,10 +688,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
-- T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build (taking, 2026-12-26, agent t7960)
-  - Context: Build a shortcut, redraw deleted track or turn one-way track back, and a line on a long detour stays on it: it only looks again when track it already runs on changes. Also a crossover drawn to cure the detour. Anita agreed 12-25: where track for a shorter way exists, the game takes it.
-  - Goal: After such an edit a line with a detour takes the shorter way, unless the player picked its way; other lines stay put
-  - Other: notes/T-7960.md; world/impact.rs affected_lines; compare R32
 - T-7961 [P3] {L:track-rework} Crossovers where trains must turn away from a stop
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
@@ -846,6 +834,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-7988 [P3] {L:checks} Repair standing check t5382-aux-invariants.mjs
+  - Context: No fault in the game. The check matches source text, and since T-7918 (3f9ae37ac) the auxMiss wait sits in fetchAux itself (demandClientPacks.ts), not in whenAuxOpen. Helium: test the behaviour or delete the text match.
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
