@@ -833,11 +833,8 @@ export function preflight(dir, skip = []) {
 }
 
 // After the rebase the tree's app/src/wasm (copied at new, or its own agent_cargo.py build) may predate the sim/ it now sits on.
-// When the tree's sim/ is master's and the main tree's bindings are built from it, those are the right ones for the typecheck
-// (Gemini's point 4, T-4760). A tree with sim/ work keeps its own build.
-// T-4908: a tree's own bindings carry a stamp, the git hash of the sim/ they were built from (agent_cargo.py wasm writes it from
-// the working tree; the copy below writes master's). A landing whose app/ is typechecked rebuilds them when the stamp is not the
-// hash of the sim/ it now sits on, which is the tree's and master's changes together (2026-11-30: t4776 and t4559).
+// Its stamp is the git hash of the sim/ it was built from. A landing whose app/ is typechecked takes the main tree's bindings
+// when the tree's sim/ is master's, and rebuilds the tree's own when the stamp isn't of the sim/ it now sits on.
 const WASM_STAMP = '.sim-tree';
 const treeWasmDir = (dir) => path.join(dir, 'trainworld', 'app', 'src', 'wasm');
 const simAt = (cwd, ref) => { try { return git(cwd, 'rev-parse', `${ref}:trainworld/sim`); } catch { return null; } };
@@ -876,14 +873,18 @@ function rebuildTreeWasm(dir) {
   say(`the tree's WASM rebuilt in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 const wantsMainWasm = (files, skipChecks) => !skipChecks && files.some((f) => f.startsWith('trainworld/app/')) && !touchesSim(files);
+// `fresh`: the main tree's bindings are built from the tree's sim/, so the copy takes the stamp (never one copied along).
+function copyMainWasm(dir, fresh) {
+  const dst = treeWasmDir(dir);
+  fs.rmSync(dst, { recursive: true, force: true });
+  fs.cpSync(treeWasmDir(maps), dst, { recursive: true, filter: (f) => path.basename(f) !== WASM_STAMP });
+  if (fresh) fs.writeFileSync(path.join(dst, WASM_STAMP), `${simAt(dir, 'HEAD')}\n`);
+}
 function refreshWasm(dir, onto = 'master') {
   if (simAt(dir, 'HEAD') !== simAt(dir, onto)) return 'the tree has sim/ work: its own WASM build is used (rebuilt below when stale)';
   if (owing || wasmMarkers().length) return "the main tree's WASM is being rebuilt: the tree keeps its own (rebuilt below when stale)";
   if (!mainWasmFresh(onto)) return "the main tree's WASM is older than master's sim/ (its last rebuild failed, or was made by hand: node trainworld/checks/agent-tree.mjs wasm): the tree keeps its own (rebuilt below when stale)";
-  const src = path.join(maps, 'trainworld', 'app', 'src', 'wasm'), dst = path.join(dir, 'trainworld', 'app', 'src', 'wasm');
-  fs.rmSync(dst, { recursive: true, force: true });
-  fs.cpSync(src, dst, { recursive: true });
-  fs.writeFileSync(path.join(dst, WASM_STAMP), `${simAt(dir, 'HEAD')}\n`);
+  copyMainWasm(dir, true);
   return "copied the main tree's WASM bindings in (the tree's sim/ is master's)";
 }
 
@@ -1834,16 +1835,15 @@ if (cmd === 'commit') {
   fs.mkdirSync(trees, { recursive: true });
   addWorktree(dir, '-b', branch, dir, from);
   linkTree(dir);
-  // Generated WASM bindings, so the app runs before the first `npm run wasm`; a copy, since they differ by branch.
-  const wasm = path.join(maps, 'trainworld', 'app', 'src', 'wasm');
-  if (fs.existsSync(wasm)) fs.cpSync(wasm, path.join(dir, 'trainworld', 'app', 'src', 'wasm'), { recursive: true });
-  if (fs.existsSync(wasm) && !mainWasmFresh()) {
-    console.warn(wasmMarkers().length ? "WARNING: the main tree's WASM is being rebuilt after a sim/ landing, so the tree's copy may be part old: run agent_cargo.py wasm in it before a game run"
-      : "WARNING: the main tree's WASM is older than master's sim/ (a landing's rebuild failed: node trainworld/checks/agent-tree.mjs wasm), and so is the tree's copy: run agent_cargo.py wasm in it before a game run");
-  }
+  // The WASM is a copy, since it differs by branch. The game json goes first: a build input written after the stamp rebuilds.
+  const copied = copyGameJson(dir);
+  const wasm = fs.existsSync(treeWasmDir(maps)), fresh = wasm && mainWasmFresh();
+  if (wasm) copyMainWasm(dir, fresh && simAt(dir, 'HEAD') === simAt(dir, 'master'));
+  if (wasm && !fresh) console.warn(wasmMarkers().length
+    ? "WARNING: the main tree's WASM is being rebuilt after a sim/ landing, so the tree's copy may be part old: run agent_cargo.py wasm in it before a game run"
+    : "WARNING: the main tree's WASM is older than master's sim/ (a landing's rebuild failed: node trainworld/checks/agent-tree.mjs wasm), and so is the tree's copy: run agent_cargo.py wasm in it before a game run");
   console.log(`\n${dir}\nbranch ${branch} from ${git(dir, 'rev-parse', '--short', 'HEAD')}`);
   console.log("Sparse checkout: trainworld/ and .claude/ (other folders at the maps root are not in the tree). Rust builds into the tree's own trainworld/sim/target; its first agent_cargo.py run copies the warm cache in (T-4672).");
-  const copied = copyGameJson(dir);
   warnGameJson(dir, 'new', copied);
 } else if (cmd === 'list') {
   const json = [name, ...rest].includes('--json');

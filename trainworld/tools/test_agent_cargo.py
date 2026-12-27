@@ -6,6 +6,7 @@ Run from the maps root:
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -238,8 +239,8 @@ class TestPlanTests(unittest.TestCase):
             self.m_record.assert_not_called()
 
     def test_main_full_run_stamps_tested(self):
-        full = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"],
-                ["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2"]]
+        full = [["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2"]]
+        plain = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]
         for argv, changed in ((["test", "--full"], ()), (["test"], ["trainworld/sim/src/lib.rs"]),
                               (["test"], ["trainworld/sim/build.rs"])):
             with self.subTest(argv=argv, changed=changed):
@@ -250,8 +251,8 @@ class TestPlanTests(unittest.TestCase):
                 self.assertEqual(self.m_record.call_args_list, [mock.call("abc123", [])])
         self._run_main(["test", "--full", "--ignored"], checks=3)[0].assert_called_once_with(agent_cargo.CHECKED, "abc123")
         self.m_record.assert_not_called()
-        # A worker's run leaves out the demand suite when it changed nothing there, so its stamp doesn't stand in for a recorded run.
-        self.assertEqual(self._run_main(["test", "--full"], checks=3, worker="run-a")[1], full[:1])
+        # A worker's run leaves out the demand build when it changed nothing there, so its stamp doesn't stand in for a recorded run.
+        self.assertEqual(self._run_main(["test", "--full"], checks=3, worker="run-a")[1], plain)
         self.assertEqual(self._run_main(["test", "--full"], stamped=True, checks=0)[1], full)
         # T-5781: --full on a sim/ the full suite already passed on runs nothing, the check included
         for done in ({"passed": True}, {"stamped": True, "worker": "run-a"}):
@@ -434,10 +435,11 @@ class TestPlanTests(unittest.TestCase):
                 self._run_main(["test", "t5418_"], code=101)
             self.assertEqual(log.call_count, logged)
 
-    def test_filtered_demand_runs_both_suites_without_stamping(self):
+    def test_filtered_demand_run_never_stamps(self):
         write, cmds = self._run_main(["test", "--demand", "t5418_"])
         write.assert_not_called()
-        self.assertEqual(len(cmds), 2)
+        self.assertEqual(cmds, [["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--",
+                                 "--test-threads=2", "t5418_"]])
 
     def test_suite_times_split_at_first_running_per_suite(self):
         timing = agent_cargo.TestTiming()
@@ -496,21 +498,82 @@ class TestPlanTests(unittest.TestCase):
         compile_raw = "error[E0425]: cannot find value `nope` in this scope\n"
         self.assertEqual(agent_cargo.summarize_test_output(compile_raw, 101), compile_raw.rstrip())
 
-    def test_test_suites_skips_demand_for_track_only(self):
-        suites, note = agent_cargo.test_suites(False, ["trainworld/sim/src/track/edit.rs"])
-        self.assertEqual(suites, ([],))
+    def test_test_suite_is_plain_for_track_only(self):
+        features, note = agent_cargo.test_suite(False, ["trainworld/sim/src/track/edit.rs"])
+        self.assertEqual(features, [])
         self.assertIsNotNone(note)
         self.assertIn("use --demand to run demand tests", note)
 
-    def test_test_suites_runs_both_when_needed_or_forced(self):
-        both = ([], ["--features", "demand", "--lib"])
-        self.assertEqual(agent_cargo.test_suites(True, ["trainworld/sim/src/track/edit.rs"]), (both, None))
-        self.assertEqual(agent_cargo.test_suites(False, ["trainworld/sim/src/demand/api.rs"]), (both, None))
-        self.assertEqual(agent_cargo.test_suites(False, ["trainworld/sim/Cargo.toml"]), (both, None))
-        self.assertEqual(agent_cargo.test_suites(False, None), (both, None))
+    def test_test_suite_is_demand_when_needed_or_forced(self):
+        demand = (["--features", "demand"], None)
+        self.assertEqual(agent_cargo.test_suite(True, ["trainworld/sim/src/track/edit.rs"]), demand)
+        self.assertEqual(agent_cargo.test_suite(False, ["trainworld/sim/src/demand/api.rs"]), demand)
+        self.assertEqual(agent_cargo.test_suite(False, ["trainworld/sim/Cargo.toml"]), demand)
+        self.assertEqual(agent_cargo.test_suite(False, None), demand)
+
+    def test_only_wasm_code_is_left_out_of_the_demand_build(self):
+        # one native suite per run holds only while this does (heap.rs is compiled for WASM alone, by lib.rs)
+        src = TOOLS.parent / "sim" / "src"
+        absent = re.compile(r'not\(\s*(?:(?:any|all)\(\s*)?(?:[^()]*?)feature\s*=\s*"demand"')
+        found = [f"{p.relative_to(src).as_posix()}: {line.strip()}"
+                 for p in src.rglob("*.rs") if p != src / "heap.rs"
+                 for line in p.read_text(encoding="utf-8").splitlines()
+                 if absent.search(line) and 'all(target_arch = "wasm32",' not in line]
+        self.assertEqual(found, [])
 
 
 class WasmPlanTests(unittest.TestCase):
+    def test_wasm_is_current_until_sim_an_input_or_a_module_changes(self):
+        root = Path(testroot.make(self))
+        tree = root.parent
+        wasm = root / "app" / "src" / "wasm"
+        inputs = ["app/src/game/maxVehicles.json", "app/src/game/countryIncome.json", "pipeline/longhaul.json"]
+
+        def git(*args, when=None):
+            env = dict(os.environ, **({"GIT_COMMITTER_DATE": f"{when} +0000"} if when else {}))
+            subprocess.run(["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                           check=True, capture_output=True, env=env, creationflags=agent_cargo.CREATE_NO_WINDOW)
+
+        def write(path, text, at):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            os.utime(path, (at, at))
+
+        now = int(time.time())
+        for rel in inputs:
+            write(root / rel, "1", now)   # checked out after the modules below were built
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-qm", "inputs", when=now - 500)
+        for module in ("track", "demand"):
+            write(wasm / module / "sim_bg.wasm", "w", now - 100)
+        write(wasm / ".sim-tree", "abc123\n", now + 10)
+
+        def current(sim="abc123"):
+            with mock.patch.object(agent_cargo, "TREE", str(tree)), \
+                    mock.patch.object(agent_cargo, "APP", str(root / "app")), \
+                    mock.patch.object(agent_cargo, "sim_tree", return_value=sim):
+                return agent_cargo.wasm_current()
+
+        self.assertTrue(current())
+        self.assertFalse(current("edited"))
+        income = root / inputs[1]
+        write(income, "2", now - 200)   # uncommitted, from before the build
+        self.assertTrue(current())
+        write(income, "2", now - 50)    # uncommitted, since the build
+        self.assertFalse(current())
+        git("commit", "-qam", "later", when=now - 20)
+        os.utime(income, (now, now))
+        self.assertFalse(current())
+        for module in ("track", "demand"):
+            os.utime(wasm / module / "sim_bg.wasm", (now, now))
+        self.assertTrue(current())
+        os.utime(income, (now + 20, now + 20))   # written since the stamp
+        self.assertFalse(current())
+        os.utime(income, (now, now))
+        (wasm / "demand" / "sim_bg.wasm").unlink()
+        self.assertFalse(current())
+
     def test_landing_is_tied_through_compile_even_without_a_grant(self):
         testroot.make(self)
         for modules, script, grant, rc in [

@@ -53,7 +53,7 @@ def status(commit="master", tree=None):
 
 
 def record(sim, failed=()):
-    """A finished run of every suite on `sim`. A rerun that fails doesn't undo a pass."""
+    """A finished full run of the tests on `sim`. A rerun that fails doesn't undo a pass."""
     if twpaths.worker_run():
         return
     with shared_lock.held("master-tests", "master_tests.py", root=twpaths.main()):

@@ -15,7 +15,7 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
   message (`load-invariants.mjs status`).
 - Build number = `git rev-list --count`. Restart 8800's `serve.py` any time with `tools/ops/restart_serve.py` (no prompt).
 - **A landing's commit is on master before its WASM rebuild** (landing.lock is let go then): start the trees that wait on it at once, not after
-  the rebuild. A new tree copies whatever bindings the main tree has; its worker builds its own (`agent_cargo.py wasm`) before a game run.
+  the rebuild. A new tree copies whatever bindings the main tree has; its worker runs `agent_cargo.py wasm` before a game run (it ends at once when the copy is of the tree's sim/).
 - After a failed WASM rebuild, an `npm run wasm` by hand, or a sim/ commit made outside a landing (a revert): `agent-tree.mjs wasm`.
 - **A save-format change** (what no gate catches): a new header field or a new meaning of existing bytes adds `sim/save-levels/<task>.level` (a new
   block is caught by a test).

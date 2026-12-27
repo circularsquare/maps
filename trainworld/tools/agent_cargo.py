@@ -3,8 +3,9 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
 Diagnosis workers may rerun only failing tests by full path (automatic --exact), at most three runs in total.
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--next] [--demand|--all-features] [--verbose|-v|-q|--quiet]
-                                                   cargo test --profile agent --lib; also --features demand --lib when
-                                                   sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
+                                                   cargo test --profile agent --lib; with --features demand when
+                                                   sim/src/demand, sim/src/shared or sim/Cargo.toml changed (or with
+                                                   --demand/--all-features): that build holds every other test too;
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output).
                                                    T-5781: without --full, only the tests of the modules whose files the tree
@@ -12,7 +13,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    --full runs `check` (below) before it claims cores; a filtered run doesn't: its own
                                                    build finds the same errors
                                                    --full is skipped when it passed on this sim/ before: a worker's by its tree's stamp
-                                                   tw-sim-tested, others (every suite, whatever changed) by master_tests.py's record
+                                                   tw-sim-tested, others (the demand build, whatever changed) by master_tests.py's record
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [--ignored] [--nocapture] [--secs N]
                                                    Astra runs a command with a bare -- inside the sandbox. Pass test flags directly.
                                                    a filtered run (names: letters, digits, _ and :: only)
@@ -28,11 +29,12 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
-                                                   stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale
+                                                   stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale;
+                                                   without --demand/--all, ends at once when both modules are of this sim/
     python trainworld/tools/agent_cargo.py landing-wasm <module> ...
                                                    build only the modules the landing couldn't reuse; agent-tree owns the stamp
     python trainworld/tools/agent_cargo.py [--tree <name>] check
-                                                   cargo check of everything the two suites and the two WASM modules compile (T-4996):
+                                                   cargo check of everything the two test builds and the two WASM modules compile (T-4996):
                                                    no code generation (lib tests after an edit: 17 s, where the test build takes
                                                    minutes, T-5738); run once before reporting a sim/ change. Refuses any
                                                    #[test] or #[cfg(test)] under sim/src/bin/ (tests live only in the lib).
@@ -61,6 +63,7 @@ tree (.tw-trees/_seed/target) into the tree's trainworld/sim/target, so the firs
 builds in its own folder; they are never shared (see agent-tree.mjs for why). TW_NO_SEED=1 skips the copy.
 """
 
+import contextlib
 from contextlib import ExitStack
 from datetime import datetime, timezone
 import gzip
@@ -1104,12 +1107,13 @@ def summarize_test_output(output, rc):
     return "\n".join(kept)
 
 
-def test_suites(force_demand, changed_files):
-    """Return (suites, skip_note) for `agent_cargo.py test`."""
+def test_suite(force_demand, changed_files):
+    """Return (feature args, skip_note) for `agent_cargo.py test`. The demand build's tests include all of the plain
+    one's (test_agent_cargo.py holds sim/src to that), so a run is one or the other."""
     if force_demand or demand_files_touched(changed_files):
-        return (([], ["--features", "demand", "--lib"]), None)
+        return (["--features", "demand"], None)
     return (
-        ([],),
+        [],
         "skipping --features demand tests (sim/src/demand, sim/src/shared and sim/Cargo.toml untouched; use --demand to run demand tests)",
     )
 
@@ -1425,6 +1429,37 @@ def wasm_script(force_demand, changed_files, demand_fresh):
         "wasm:agent:track",
         "skipping demand WASM build (sim/src/demand, sim/src/shared and sim/Cargo.toml untouched; use --demand to build both)",
     )
+
+
+def wasm_current():
+    """Whether both modules in app/src/wasm are of the sim/ and the other build inputs as they are now."""
+    import snap_wasm   # it imports this module at its top
+    wasm = os.path.join(APP, "src", "wasm")
+    root = os.path.join(TREE, "trainworld")
+    inputs = [p for p in snap_wasm.INPUTS if not p.startswith("sim/")]
+    try:
+        stamp = os.path.join(wasm, ".sim-tree")
+        with open(stamp, encoding="utf-8") as f:
+            stamped_sim = f.read().strip()
+        stamped = os.path.getmtime(stamp)
+        built = min(os.path.getmtime(os.path.join(wasm, m, "sim_bg.wasm")) for m in ("track", "demand"))
+        if stamped_sim != sim_tree():
+            return False
+
+        def git_out(*args):
+            return subprocess.run(["git", "-C", root, *args], check=True, capture_output=True, text=True,
+                                  creationflags=CREATE_NO_WINDOW).stdout.strip()
+
+        for rel in inputs:
+            written = os.path.getmtime(os.path.join(root, rel))
+            # A checkout gives an unchanged file a new mtime, and a copy of the modules keeps their old one:
+            # a committed input is as old as its commit, unless written here since the stamp.
+            changed = written if git_out("status", "--porcelain", "--", rel) else float(git_out("log", "-1", "--format=%ct", "--", rel))
+            if written > stamped or changed > built:
+                return False
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
+    return True
 
 
 def warm_seed(argv):
@@ -1809,7 +1844,10 @@ def _execute(cmd, rest, cleanup):
         if harness is None:
             print("no sim/src module changed against master: no test to run (--full runs them all)")
             sys.exit(0)
-        suites, skip_note = test_suites(force_demand or (full and not twpaths.worker_run()), changed)
+        features, skip_note = test_suite(force_demand or (full and not twpaths.worker_run()), changed)
+    if cmd == "wasm" and not force_demand and wasm_current():
+        print("WASM already built from this sim/")
+        sys.exit(0)
     if not landing:
         with progress.Progress("preparing build folder"):
             seed_target(wasm=cmd == "wasm")
@@ -1834,26 +1872,21 @@ def _execute(cmd, rest, cleanup):
             if skip_note:
                 print(skip_note)
             timing = TestTiming()
-            chunks = []
             log_path = os.path.join(SIM, "target", "agent-test.log")
             os.makedirs(os.path.dirname(log_path), exist_ok=True)
             with open(log_path, "w", encoding="utf-8", newline="\n") as log:
-                for extra in suites:
-                    timing.start()
-                    proc = run_cargo_captured(_test_cmd(extra, jobs, cargo_args, harness), env, sh, log=log, echo=verbose,
-                                              timing=timing)
-                    timing.finish()
-                    chunks.append(proc.stdout or "")
-                    rc = proc.returncode
-                    if rc:
-                        break
-            combined = "\n".join(chunks)
+                timing.start()
+                proc = run_cargo_captured(_test_cmd(features, jobs, cargo_args, harness), env, sh, log=log, echo=verbose,
+                                          timing=timing)
+                timing.finish()
+            combined = proc.stdout or ""
+            rc = proc.returncode
             if not verbose:
                 summary = summarize_test_output(combined, rc)
                 if summary:
                     print(summary)
                 print(f"full output: {os.path.relpath(log_path, TREE)}")
-            if rc and not full and not _TESTS_BEGAN.search(chunks[-1]):   # not a test run: rerun limits and notes don't count it
+            if rc and not full and not _TESTS_BEGAN.search(combined):   # not a test run: rerun limits and notes don't count it
                 print("compile errors (above): no test was run", file=sys.stderr)
                 sys.exit(rc)
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
@@ -1875,14 +1908,18 @@ def _execute(cmd, rest, cleanup):
                     write_stamp(TESTED, tested_on)
                 master_tests.record(tested_on, (all_failed or ["no test named"]) if rc else [])
         elif cmd == "wasm" or landing:
+            stamp = os.path.join(APP, "src", "wasm", ".sim-tree")
             if landing:
                 built_from = None
                 script = "wasm:agent" if len(modules) == 2 else "wasm:agent:" + rest[0]
             else:
+                started = time.time()
                 built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
                 script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
                 if skip_note:
                     print(skip_note)
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(stamp)   # a build that fails or is killed can leave one module of another sim/
             proc = run_cargo_captured(
                 ["npm", "run", script, "--prefix", APP], env, sh,
                 cwd=TREE, target="wasm32-unknown-unknown",
@@ -1893,8 +1930,9 @@ def _execute(cmd, rest, cleanup):
                     sys.stdout.write("\n")
             rc = proc.returncode
             if rc == 0 and built_from:
-                with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
+                with open(stamp, "w") as f:
                     f.write(built_from + "\n")
+                os.utime(stamp, (started, started))   # an input written during the build is newer than the stamp
         elif cmd == "figures":
             rc = run_figures(env, rest)
         else:
