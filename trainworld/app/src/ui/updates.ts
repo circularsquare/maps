@@ -65,6 +65,26 @@ const V0_3_3_AT = "2026-11-13T14:30:00Z";
 
 export const UPDATES: Update[] = [
   {
+    version: "v0.5.2.1",
+    at: "2026-12-27T21:27:27Z",
+    line: "updates.v0521Line",
+    changes: [
+      ["updates.v0521Change1", "track"],
+      ["updates.v0521Change2", "track"],
+      ["updates.v0521Change3", "track"],
+      ["updates.v0521Change4", "track", "fix"],
+      ["updates.v0521Change5", "track", "fix"],
+      ["updates.v0521Change6", "track", "fix"],
+      ["updates.v0521Change7", "demand"],
+      ["updates.v0521Change8", "demand", "fix"],
+      ["updates.v0521Change9", "scheduling", "fix"],
+      ["updates.v0521Change10", "schematic", "fix"],
+      ["updates.v0521Change11", "performance", "fix"],
+      ["updates.v0521Change12", "performance", "fix"],
+      ["updates.v0521Change13", "other"],
+    ],
+  },
+  {
     version: "v0.5.2",
     at: "2026-12-26T17:58:13Z",
     line: "updates.v052Line",
