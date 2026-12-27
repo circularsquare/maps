@@ -14,8 +14,8 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
 - **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`], under the next rules only:
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
-  type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Streets (Bus) and one
-  for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail are ticked by
+  type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Streets (Bus) and one
+  for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail and Rubber-tired metro are ticked by
   default, kept per browser in `saved.build.modes`. A mode's build controls are offered while its box is
   ticked or the game already has some of it (lines, track, stations or ports, blueprint included); such a box
   is ticked and locked. What the game has is counted when it opens, after a copied network is pasted in, after
@@ -146,7 +146,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   (0.6x of the type's price); More can be high speed [T-3126];
   under the next rules, while Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and no level below its
   lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
-  retype: picking it raises a lower drawing level, and the next type puts that level back [T-7979]; picking single clears More. More of tram is off-street tram track, so
+  retype: picking it raises a lower drawing level, and the next type puts that level back [T-7979]; picking single clears More. While Rubber-tired metro is offered, **Rubber-tired metro** stands after Monorail, with no
+  real-network snap, at every level. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
   count picked and More's count (`build.tracks`, `build.more`).
   Then the **snap switch** ("Snap to real world network") [T-727]:
@@ -197,7 +198,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
-  **Train station** (the default), **Tram stop**, **Monorail station** (next rules, while Monorail is offered), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
+  **Train station** (the default), **Tram stop**, **Monorail station** (next rules, while Monorail is offered), **Rubber-tired metro station** (likewise), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens them above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
   **Island platform**, **Single platform** and **Side platforms on outer tracks** (T-3963, T-3979, T-5166, T-6316, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** between two tracks, joined in a Y or separate, of the same family and level auto-snaps a tapering

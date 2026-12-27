@@ -109,7 +109,7 @@ const glsl = {
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
-  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, u_pillar: 0,
+  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, rubber: false, u_pillar: 0,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_places: false, u_place_closed: -1, u_place_scale: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),

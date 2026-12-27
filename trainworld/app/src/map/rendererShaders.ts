@@ -3,7 +3,7 @@ import { PLACE_GLSL } from "./linePlace";
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, F_HSR, F_LOOK, F_MONORAIL, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
@@ -407,6 +407,7 @@ void main() {
   bool busway = strokeLook == ${BUSWAY_LOOK};
   bool tram = strokeLook == ${F_TRAM} || busway;
   bool monorail = strokeLook == ${F_MONORAIL};
+  bool rubber = strokeLook == ${F_RUBBER};
   bool striped = hsr;
   v_stripe = vec4(0.0);
   v_wire = vec4(0.0);
@@ -742,7 +743,8 @@ void main() {
     v_wire = vec4(vec3(u_pillar), tint);
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
   // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
-  } else if (tram && !casing && lm != 1 && !(bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
+  // Rubber-tyred track's dark middle goes where the tram's wires go, as one stripe with no offset.
+  } else if ((tram || rubber) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
     float hw0 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e0.lineWidth : e0.cw);
     float hw1 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e1.lineWidth : e1.cw);
     bool pairWire = builtLine && (lm == 0 || (lm == 2 && lfm <= 0.0));
@@ -759,6 +761,13 @@ void main() {
       v_wire.w = 0.0;
       v_wire_dash = 12.0 * u_band_m;
       wireFade = smoothstep(${BUSWAY_FADE_PX[0].toFixed(1)}, ${BUSWAY_FADE_PX[1].toFixed(1)}, v_wire_dash);
+    }
+    if (rubber) {
+      // black at half strength: the track's own colour darkened, whatever paints it
+      v_wire = vec4(0.0);
+      v_wire_hw = 0.15 * mix(e0.cw, e1.cw, u);
+      v_wire_dash = -1.0; // below 0: the stripe runs on into the round caps, so a loose end keeps its middle
+      wireFade = 0.5;
     }
   }
   v_stroke_flags |= packWireFade(wireFade);
@@ -947,7 +956,7 @@ void main() {
     // (the wider the stroke, the longer). A cap is only for the run's ends (a joint's cap lies over the next segment, drawn in
     // the same colour), so past a short stretch (about a mitre's length) it draws no wire and leaves what is under it:
     // the neighbour's own wire, which a straight joint needs kept
-    if (wire > 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
+    if (wire > 0.0 && v_wire_dash >= 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
     c = mix(c, v_wire.rgb, wire);
   }
   if (bandA > 0.0) {

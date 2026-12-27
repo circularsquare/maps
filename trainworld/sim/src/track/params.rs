@@ -191,6 +191,8 @@ pub const SINGLE_ROW_OFFSET: u8 = 3;
 pub const BUSWAY_ROW: u8 = 9;
 /// T-4485: and for monorail (single-track is this plus `SINGLE_ROW_OFFSET`)
 pub const MONORAIL_ROW: u8 = 10;
+/// and for rubber-tyred metro, likewise
+pub const RUBBER_ROW: u8 = 11;
 pub const WATER_COST: f64 = 2.0;
 /// 200 m station with two platform tracks: the part every station has wherever it is (platforms,
 /// halls, systems), plus its structure's part by level, -5 to +5 (`at_level`): 50 + 25 a level down,
@@ -243,6 +245,8 @@ pub const TRAM_CAR_PRICE: f64 = 2.0;
 pub const HS_CAR_PRICE: f64 = 3.75;
 /// A monorail car's price, US$M (T-4485).
 pub const MONORAIL_CAR_PRICE: f64 = 3.0;
+/// A rubber-tyred metro car's price, US$M.
+pub const RUBBER_CAR_PRICE: f64 = 2.5;
 /// Upkeep a day, real US$ (US$35k, 50k, 100k, 130k, 50k and 200k a game day at `ECONOMY`), charged
 /// whether trains run or not (T-867, notes/T-867.md): per route-km of constructed double track,
 /// times `track_factor`, and per constructed station.
@@ -371,9 +375,10 @@ pub enum TrackKind {
     /// T-3378 stage 4: an off-road busway, for buses only.
     Busway = 4,
     Monorail = 5,
+    RubberTyred = 6,
 }
 
-pub const TRACK_KINDS: usize = 6;
+pub const TRACK_KINDS: usize = 7;
 
 /// T-3378: what a busway's price per level is over off-road tram track's (Anita 11-21: US$25M a km at ground, as
 /// BRT lanes in town are two thirds of street tram track's).
@@ -412,7 +417,7 @@ pub const TRAM_TERRAIN: f64 = 0.25;
 
 /// Everything that differs between kinds of track. How a train runs is its type's (`TrainSpec`).
 pub struct TrackSpec {
-    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail). A line runs its stops' highest family's (`TrainType::of_line`).
+    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro). A line runs its stops' highest family's (`TrainType::of_line`).
     pub family: u8,
     /// R109 allows joins and retyping within a group.
     pub join_group: u8,
@@ -593,8 +598,22 @@ const MONORAIL_TRACK: TrackSpec = TrackSpec {
     ..REGULAR
 };
 
+/// Prices, terrain, curves and stations are train track's. The ramp floor is Anita's (10% at a 6 m level); the aim (100 m,
+/// 80 km/h, so ramps the tools lay keep top speed) and the platforms are guesses, as are the rubber-tyred train's top
+/// speed, acceleration, stand, riders and longest train.
+const RUBBER_TRACK: TrackSpec = TrackSpec {
+    family: 4,
+    join_group: 3,
+    v_cap_kmh: 80.0,
+    ramp_floor: 60.0,
+    ramp_aim: 100.0,
+    platform: (40, 200),
+    quote_rows: (RUBBER_ROW, RUBBER_ROW + SINGLE_ROW_OFFSET),
+    ..REGULAR
+};
+
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
-    REGULAR, HIGH_SPEED_TRACK, STREET_TRAM_TRACK, TRAM_TRACK, BUSWAY_TRACK, MONORAIL_TRACK,
+    REGULAR, HIGH_SPEED_TRACK, STREET_TRAM_TRACK, TRAM_TRACK, BUSWAY_TRACK, MONORAIL_TRACK, RUBBER_TRACK,
 ];
 
 const NEXT_TRAM_MIN_RADIUS: f64 = 15.0;
@@ -613,6 +632,7 @@ pub static NEXT_TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
     },
     TrackSpec { ramp_floor: 75.0, ..BUSWAY_TRACK },
     TrackSpec { ramp_floor: 86.0, ..MONORAIL_TRACK },
+    RUBBER_TRACK,
 ];
 
 thread_local! {
@@ -649,7 +669,7 @@ fn rules_for_test(next: bool) -> impl Drop {
 }
 
 impl TrackKind {
-    pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail];
+    pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail, TrackKind::RubberTyred];
 
     pub fn spec(self) -> &'static TrackSpec {
         let rows = if NEXT.get() { &NEXT_TRACK_SPECS } else { &TRACK_SPECS };
@@ -721,6 +741,7 @@ pub enum TrainType {
     SmallBoat,
     MediumBoat,
     LargeBoat,
+    RubberTyred,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -856,6 +877,20 @@ const INTERCITY: TrainSpec = TrainSpec {
     run_car_km: 2.0,
     fleet: 0,
 };
+const RUBBER_TYRED: TrainSpec = TrainSpec {
+    top_kmh: 80.0,
+    accel: 1.4,
+    brake: BRAKE,
+    pull: TRAIN_PULL,
+    dwell_s: 25.0,
+    turnaround_s: DEFAULT_TURNAROUND_S,
+    riders_scale: 1.0,
+    max_cars: 10,
+    new_cars: None,
+    run_train_km: 4.0,
+    run_car_km: 3.5,
+    fleet: 9,
+};
 // Boats (T-3892), each one car. Running costs are notes/T-3892.md 2's 40, 40 and 100 cut by a quarter (Anita 2026-11-20,
 // "for fun over realism").
 const SMALL_BOAT: TrainSpec = TrainSpec {
@@ -902,8 +937,8 @@ const LARGE_BOAT: TrainSpec = TrainSpec {
 };
 
 /// Every type of train and boat, in `TrainType`'s order.
-pub static TRAIN_TYPES: [TrainSpec; 9] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT];
-pub static NEXT_TRAIN_TYPES: [TrainSpec; 9] = [
+pub static TRAIN_TYPES: [TrainSpec; 10] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT, RUBBER_TYRED];
+pub static NEXT_TRAIN_TYPES: [TrainSpec; 10] = [
     TrainSpec { top_kmh: 140.0, riders_scale: 0.9375, ..TRAIN },
     TrainSpec { accel: 0.8, dwell_s: 60.0, riders_scale: 0.875, ..HIGH_SPEED },
     TrainSpec { riders_scale: 0.75, ..TRAM },
@@ -913,12 +948,13 @@ pub static NEXT_TRAIN_TYPES: [TrainSpec; 9] = [
     TrainSpec { accel: 0.25, brake: 0.25, ..SMALL_BOAT },
     TrainSpec { accel: 0.2, brake: 0.2, ..MEDIUM_BOAT },
     LARGE_BOAT,
+    RUBBER_TYRED,
 ];
 
 impl TrainType {
-    pub const ALL: [TrainType; 9] = [
+    pub const ALL: [TrainType; 10] = [
         TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail, TrainType::Metro, TrainType::Intercity,
-        TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat,
+        TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat, TrainType::RubberTyred,
     ];
     /// The types a player may pick for a line of train stations (`LineData::pick`).
     pub const PICKS: [TrainType; 4] = [TrainType::Train, TrainType::Metro, TrainType::Intercity, TrainType::HighSpeed];
@@ -929,6 +965,7 @@ impl TrainType {
         match family {
             1 => TrainType::Tram,
             3 => TrainType::Monorail,
+            4 => TrainType::RubberTyred,
             _ => pick,
         }
     }
@@ -1214,6 +1251,7 @@ mod kind_tests {
                     TrackKind::Regular | TrackKind::HighSpeed => (false, 120.0, 160.0),
                     TrackKind::StreetTram | TrackKind::Tram | TrackKind::Busway => (true, tram_floor, 100.0),
                     TrackKind::Monorail => (false, monorail_floor, 135.0),
+                    TrackKind::RubberTyred => (false, 60.0, 100.0),
                 };
                 assert_eq!((s.on_sight, s.ramp_floor, s.ramp_aim), expected, "{kind:?}");
             }
@@ -1314,6 +1352,12 @@ mod kind_tests {
             }
         }
         assert!(check([Monorail, Monorail]).is_empty());
+        for other in [Regular, HighSpeed, StreetTram, Tram, Busway, Monorail] {
+            for pair in [[other, RubberTyred], [RubberTyred, other]] {
+                assert!(matches!(check(pair).as_slice(), [Issue::JoinsOwnOnly { node: 1, .. }]), "{pair:?}");
+            }
+        }
+        assert!(check([RubberTyred, RubberTyred]).is_empty());
         assert!(matches!(check([Busway, Regular]).as_slice(), [Issue::JoinsOwnOnly { node: 1, kind: Busway }]));
         assert!(check([Regular, Tram]).is_empty());
     }

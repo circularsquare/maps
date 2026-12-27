@@ -50,6 +50,7 @@ export const F_SPLIT = 8192;
 // The three bits encode one look. A busway uses both the tram and busway bits.
 export const F_BUSWAY = 16384;
 export const F_MONORAIL = F_BUSWAY;
+export const F_RUBBER = F_HSR | F_BUSWAY;
 export const F_LOOK = F_HSR | F_TRAM | F_BUSWAY;
 export const BUSWAY_LOOK = F_TRAM | F_BUSWAY;
 /** T-6137: Direction-view track looks packed into bits 16-21 of `a_flags` (above `F_HOLE`, float32-exact below 2^24):

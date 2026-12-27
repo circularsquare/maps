@@ -269,6 +269,7 @@ function fleetCostTip(m: MoneyState, f: Fleet): string {
     case "fastCars": return t("moneyTab.hsCarTip", { price, rule: runCostRule({ runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm }) });
     case "tramCars": return t("moneyTab.tramCarTip", { price, rule: runCostRule(m) });
     case "monorailCars": return t("moneyTab.monorailCarTip", { price, rule: runCostRule(trainKind(m, "monorail")) });
+    case "rubberCars": return t("moneyTab.rubberCarTip", { price, rule: runCostRule(trainKind(m, "rubberTyred")) });
     case "buses": return t("moneyTab.busTip", { price, rule: busRunRule(m), route: busRouteRule(m) });
     case "artBuses": return t("moneyTab.artBusTip", { price, rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) });
     case "smallBoats": return boat(0);

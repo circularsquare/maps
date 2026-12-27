@@ -19,6 +19,9 @@ export const TRACK_SPECS = {
   monorail: { id: 5, name: "monorail", family: 3, joinGroup: 2, lowestLevel: 0, vCapKmh: 80, minRadius: 30,
     priceScale: 1, levelMult: [2.0999999999999996, 1.7999999999999998, 1.5, 1.2000000000000002, 0.75, 0.6, 0.75, 1.125, 1.5, 1.875, 2.25], terrain: 0.5, water: 1, upkeep: 1,
     platform: [40, 120], quoteRows: [10, 13] },
+  rubberTyred: { id: 6, name: "rubberTyred", family: 4, joinGroup: 3, lowestLevel: -30, vCapKmh: 80, minRadius: 25,
+    priceScale: 1, levelMult: [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], terrain: 1, water: 1, upkeep: 1,
+    platform: [40, 200], quoteRows: [11, 14] },
 } as const;
 
 export const TRAIN_TYPES = {
@@ -40,6 +43,8 @@ export const TRAIN_TYPES = {
     runTrainKm: 30, runCarKm: 0, carPrice: 8, fleet: 3, pick: false },
   largeBoat: { topKmh: 45, dwellS: 300, turnaroundS: 1200, ridersScale: 8, maxCars: 1, newCars: null,
     runTrainKm: 75, runCarKm: 0, carPrice: 50, fleet: 6, pick: false },
+  rubberTyred: { topKmh: 80, dwellS: 25, turnaroundS: 180, ridersScale: 1, maxCars: 10, newCars: null,
+    runTrainKm: 4, runCarKm: 3.5, carPrice: 2.5, fleet: 9, pick: false },
 } as const;
 
 export const NEXT_CHANGES = [

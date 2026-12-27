@@ -17,6 +17,7 @@ import {
   F_BLUEPRINT,
   BUSWAY_LOOK,
   F_MONORAIL,
+  F_RUBBER,
   F_EASE,
   F_HSR,
   F_OFF,
@@ -297,6 +298,7 @@ const strokeLooks: Record<number, number> = {
   [TRACK_SPECS.tram.id]: F_TRAM,
   [TRACK_SPECS.busway.id]: BUSWAY_LOOK,
   [TRACK_SPECS.monorail.id]: F_MONORAIL,
+  [TRACK_SPECS.rubberTyred.id]: F_RUBBER,
 } satisfies Record<TrackSpec["id"], number>;
 export const strokeLook = (kind: number) => strokeLooks[kind];
 

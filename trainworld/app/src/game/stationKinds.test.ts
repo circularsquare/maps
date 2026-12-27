@@ -18,18 +18,20 @@ function same(got: unknown, want: unknown, msg: string) {
   if (a !== b) throw new Error(`${msg}: got ${a}, want ${b}`);
 }
 
-same(TRACK_STATION_KINDS.map((k) => buildPlatforms[k].peek()), [200, 60, 80], "saved lengths, out of range back to the start");
+same(TRACK_STATION_KINDS.map((k) => buildPlatforms[k].peek()), [200, 60, 80, 120], "saved lengths, out of range back to the start");
 
 const ranges = () => TRACK_STATION_KINDS.map((k) => {
   const track = STATION_KINDS[k].track!;
   return [stepPlatform(track, track.platform[0], -1), stepPlatform(track, track.platform[1], 1)];
 });
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "bus", "port"], "kinds in published play");
-same(ranges(), [[60, 400], [20, 80], [40, 120]], "ranges in published play");
+same(ranges(), [[60, 400], [20, 80], [40, 120], [40, 200]], "ranges in published play");
 
 setChannel("next");
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "bus", "port"], "kinds under the next rules");
 setModeChecked("monorail", true);
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "bus", "port"], "kinds with Monorail ticked");
-same(ranges(), [[60, 400], [20, 80], [40, 120]], "ranges under the next rules");
+setModeChecked("rubberTyred", true);
+same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "rubberTyred", "bus", "port"], "kinds with Rubber-tired metro ticked too");
+same(ranges(), [[60, 400], [20, 80], [40, 120], [40, 200]], "ranges under the next rules");
 console.log("stationKinds: ok");

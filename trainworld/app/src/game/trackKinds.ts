@@ -29,6 +29,7 @@ export const TRACK_TYPES = {
   hsr: { type: "hsr", mode: "hsr", name: "toolBar.highSpeed", priceTip: "toolBar.priceTip", icon: "highSpeed", colour: "hsr", kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false },
   tram: { type: "tram", mode: "tram", name: "toolBar.tram", priceTip: "toolBar.priceTipTram", icon: "tram", colour: "tram", kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false },
   monorail: { type: "monorail", mode: "monorail", name: "toolBar.monorail", priceTip: "toolBar.priceTipMonorail", icon: "monorail", colour: "monorail", kind: TRACK_SPECS.monorail, look: "monorail", snaps: "rail", real: null, plain: false },
+  rubberTyred: { type: "rubberTyred", mode: "rubberTyred", name: "toolBar.rubberTyred", priceTip: "toolBar.priceTipRubberTyred", icon: "rubberTyred", colour: "rubberTyred", kind: TRACK_SPECS.rubberTyred, look: "rubberTyred", snaps: "rail", real: null, plain: false },
   busway: { type: "busway", mode: "bus", name: "toolBar.busway", priceTip: "toolBar.priceTipBusway", icon: "brt", colour: "brt", kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true },
 } as const satisfies Record<PropertyKey, {
   type: PropertyKey; mode: TransitMode; name: MessageKey; priceTip: MessageKey; icon: keyof typeof Icon; colour: keyof typeof MODE_ICON_COLOURS;

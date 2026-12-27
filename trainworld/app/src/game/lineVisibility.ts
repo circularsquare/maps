@@ -105,14 +105,14 @@ export function trackModes(w: WorldView) {
 export const ownStationMode = (s: { port?: unknown; brt?: boolean; tram?: boolean }) => (s.port ? MODE_BIT.ferry : s.brt ? MODE_BIT.bus : s.tram ? MODE_BIT.tram : 0);
 
 /** T-4400: each station's kinds as `MODE_BIT` bits: its own (a port the ferries', a BRT station the buses', a tram stop
- * the trams', a station on rail track its track's, train, high speed or monorail) and those of the lines stopping there, so a station
+ * the trams', a station on rail track its track's, train, high speed, monorail or rubber-tyred) and those of the lines stopping there, so a station
  * shared with a kind still shown stays */
 const stationModeMemo = new WeakMap<WorldView, Map<string, number>>();
 export function stationModes(w: WorldView): Map<string, number> {
   let m = stationModeMemo.get(w);
   if (m) return m;
   m = new Map();
-  const { nodes, edges } = trackModes(w), rail = MODE_BIT.train | MODE_BIT.hsr | MODE_BIT.monorail;
+  const { nodes, edges } = trackModes(w), rail = MODE_BIT.train | MODE_BIT.hsr | MODE_BIT.monorail | MODE_BIT.rubberTyred;
   // (a station inside a piece of track ends none, T-4037: its piece says the kind)
   for (const s of w.save.stations) m.set(s.id, ownStationMode(s) || (nodes.get(s.num) ?? edges.get(w.nodes.get(s.num)?.anchor ?? -1) ?? 0) & rail || MODE_BIT.train);
   for (const l of w.save.lines) {

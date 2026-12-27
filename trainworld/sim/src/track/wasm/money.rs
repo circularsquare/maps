@@ -558,8 +558,8 @@ pub(crate) struct FleetRow {
 }
 
 /// Every fleet, by fleet number: 0 ordinary cars, 1 high-speed cars, 2 Standard buses, 3 Medium boats,
-/// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses, 8 monorail cars.
-pub(crate) const FLEET_ROWS: [FleetRow; 9] = [
+/// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses, 8 monorail cars, 9 rubber-tyred metro cars.
+pub(crate) const FLEET_ROWS: [FleetRow; 10] = [
     FleetRow { price: CAR_PRICE, run_km: None, vehicle: 1 },
     FleetRow { price: HS_CAR_PRICE, run_km: None, vehicle: 1 },
     FleetRow { price: BUS_PRICE, run_km: Some(RUN_COST_BUS_KM), vehicle: 3 },
@@ -569,6 +569,7 @@ pub(crate) const FLEET_ROWS: [FleetRow; 9] = [
     FleetRow { price: LARGE_BOAT_PRICE, run_km: None, vehicle: 4 },
     FleetRow { price: ART_BUS_PRICE, run_km: Some(ART_RUN_COST_BUS_KM), vehicle: 3 },
     FleetRow { price: MONORAIL_CAR_PRICE, run_km: None, vehicle: 1 },
+    FleetRow { price: RUBBER_CAR_PRICE, run_km: None, vehicle: 1 },
 ];
 
 pub(super) const FLEETS: usize = FLEET_ROWS.len();

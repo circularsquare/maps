@@ -20,6 +20,8 @@ setChannel("next");
 same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types under the next rules");
 setModeChecked("monorail", true);
 same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "busway"], "types with Monorail ticked");
+setModeChecked("rubberTyred", true);
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "rubberTyred", "busway"], "types with Rubber-tired metro ticked too");
 
 // the level a type moves is put back by the next type
 buildLevel.value = -2;

@@ -10,12 +10,13 @@ import type { TrainType } from "./trainTypes";
 import type { LineStats } from "./types";
 
 /** In the order the Money tab lists them. */
-export const FLEETS = ["cars", "fastCars", "tramCars", "monorailCars", "buses", "artBuses", "smallBoats", "mediumBoats", "largeBoats"] as const;
+export const FLEETS = ["cars", "fastCars", "tramCars", "monorailCars", "rubberCars", "buses", "artBuses", "smallBoats", "mediumBoats", "largeBoats"] as const;
 export type Fleet = (typeof FLEETS)[number];
 export const busFleet = (size: BusSize): Fleet => (size === 1 ? "artBuses" : "buses");
 /** The pools of rail cars and boats by the sim's fleet number. */
 const TYPE_FLEETS: Record<(typeof TRAIN_TYPES)[TrainType]["fleet"], Fleet> = {
   0: "cars", 1: "fastCars", 3: "mediumBoats", 4: "tramCars", 5: "smallBoats", 6: "largeBoats", 8: "monorailCars",
+  9: "rubberCars",
 };
 export const trainFleet = (type: TrainType): Fleet => TYPE_FLEETS[TRAIN_TYPES[type].fleet];
 export const boatFleet = (boat: Boat): Fleet => TYPE_FLEETS[BOATS[boat].fleet];
@@ -35,6 +36,7 @@ const TABLE: Record<Fleet, { row: number; mode: TransitMode; price: (m: MoneySta
   fastCars: { row: 1, mode: "hsr", price: (m) => m.hsCarPrice },
   tramCars: { row: 4, mode: "tram", price: () => TRAIN_TYPES.tram.carPrice },
   monorailCars: { row: 8, mode: "monorail", price: () => TRAIN_TYPES.monorail.carPrice },
+  rubberCars: { row: 9, mode: "rubberTyred", price: () => TRAIN_TYPES.rubberTyred.carPrice },
   buses: { row: 2, mode: "bus", price: (m) => m.busPrice },
   artBuses: { row: 7, mode: "bus", price: (m) => m.artBusPrice },
   smallBoats: { row: 5, mode: "ferry", price: (m) => m.smallBoatPrice },

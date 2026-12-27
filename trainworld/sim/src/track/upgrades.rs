@@ -63,8 +63,8 @@ pub fn pooled_turn_s(turnaround_s: f64, margin_s: f64, tracks: f64) -> f64 {
 /// One upgrade's price, US$M, at a station on track of `kind`: tram track's km is at the tram kind's level table
 /// (T-3574). Passing tracks are priced as the track they lay (T-3972), 0 here.
 pub fn price(bit: u8, level: Lv, wet: bool, kind: TrackKind) -> f64 {
-    let tram = kind.spec().family != 0;
-    let mult = if tram { level.blend(|l| at_level(&kind.spec().level_mult, l)) } else { level.blend(level_mult) };
+    let own_table = kind.spec().family != 0;
+    let mult = if own_table { level.blend(|l| at_level(&kind.spec().level_mult, l)) } else { level.blend(level_mult) };
     let km = |km: f64| km * BASE_COST_PER_KM * mult * if wet { WATER_COST } else { 1.0 };
     match bit {
         TERMINAL => km(TERMINAL_KM),

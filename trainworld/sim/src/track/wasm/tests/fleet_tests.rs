@@ -3,12 +3,12 @@ use super::*;
 #[test]
 fn t7299_owned_fleets_replace_all_counts() {
     let mut a = api();
-    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     a.set_fleets(&[12, 11]);
-    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0]);
-    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10]);
-    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0, 0]);
+    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11]);
+    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1, 10]);
     a.set_fleets(&[]);
     assert_eq!(a.fleets(), [0; FLEETS]);
 }
@@ -426,6 +426,7 @@ fn t7691_type_rows_hold_todays_values() {
         (TrainType::SmallBoat, 65.0, 0.15, 0.15, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
         (TrainType::MediumBoat, 45.0, 0.15, 0.15, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
         (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
+        (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 3.5, 9, 2.5, Some(TrackKind::RubberTyred)),
     ];
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
     for (t, top_kmh, accel, brake, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
@@ -452,10 +453,10 @@ fn t7691_type_rows_hold_todays_values() {
 /// T-7691, docs/track-and-service.md "Trains and lines": a line's stops give its type, and a pick counts at train stations alone.
 #[test]
 fn t7691_a_lines_type_follows_its_stops_and_pick() {
-    use TrainType::{HighSpeed, Intercity, Metro, Monorail, Train, Tram};
-    assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail]);
+    use TrainType::{HighSpeed, Intercity, Metro, Monorail, RubberTyred, Train, Tram};
+    assert_eq!([0, 1, 2, 3, 4].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail, RubberTyred]);
     for pick in [Metro, Intercity, HighSpeed] {
-        assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail]);
+        assert_eq!([0, 1, 2, 3, 4].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail, RubberTyred]);
     }
 
     // T-7984: the type's longest train caps what a line runs, never what it was asked for

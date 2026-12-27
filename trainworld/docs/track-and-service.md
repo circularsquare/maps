@@ -256,7 +256,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stay on +3 to -3. **Ramp
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
-  most its 160's 200 m, tram and busway track 100 m, monorail 135 m), stored as 0 where it is 200 m off high-speed track.
+  most its 160's 200 m, tram and busway track 100 m, monorail 135 m,
+  rubber-tired metro track 100 m), stored as 0 where it is 200 m off high-speed track.
   Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
@@ -269,7 +270,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
   tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
   (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; under the next rules 75 m on tram and busway track and 86 m on
-  monorail, `NEXT_TRACK_SPECS`). Shorter ramps are refused ("Not enough room to
+  monorail, `NEXT_TRACK_SPECS`; rubber-tired metro track, next rules only, 60 m: 10%, 80 km/h). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
   or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
@@ -1729,11 +1730,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Two train kinds, chosen per line** (T-817; Anita 2026-10-21): **normal** (top speed 160
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram, monorail, metro, intercity and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
+  these two, tram, monorail, rubber-tired metro, metro, intercity and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
   does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
-  (`Network::fit_kind`); at tram stops and monorail stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  (`Network::fit_kind`); at tram stops, monorail stations and rubber-tired metro stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
   Under the next rules (T-8014) a normal train tops out at 140 km/h and carries 150 riders a car (225 packed), and a
   high-speed train accelerates at 0.8 m/s² (the bands below scale with it), stands 60 s at a stop and carries 140 a car
   (210 packed).
@@ -2720,7 +2721,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
   longer needs stay in the depot as spares and serve the next line that grows, any line's (T-631).
   Loaded fleets count as already paid. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
-  cars, tram cars, monorail cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
+  cars, tram cars, monorail cars, rubber-tired metro cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
   not in use (the same, faded), needed only at other hours or by a line not running, an inactive city's too; spare (tan),
@@ -2793,7 +2794,7 @@ and an amount each time a rider boards or disembarks there, riders changing trai
 
 | Station | Flat a day | Each rider boarding or disembarking |
 |---|---|---|
-| Train, monorail | US$10k | US$10 |
+| Train, monorail, rubber-tired metro | US$10k | US$10 |
 | the same, underground | US$40k | US$10 |
 | Port | US$2k | US$10 |
 | Tram stop | US$2k | US$5 |
