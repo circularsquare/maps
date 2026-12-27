@@ -73,4 +73,14 @@ Changelog, area performance: "Building while a save loads no longer restarts its
 - `trainworld/app/src/workers/demandKept.test.ts#*`
 - `trainworld/docs/demand-runtime.md`
 
+
+## Fixes from the check (T-7944-check.md, 12-26; they win over the text above)
+
+1. **The gap between the last pass and its final showing**: `dispatch`'s `unshown`/`newZones` also makes a solve run in step while the first final's days are still being worked out, even with `gameSolved` true. Once `gameSolved`, a city of that solve counts as shown. And `publish` clears `unsettled` for the load's solve even when a newer solve is already the current one.
+2. **`receive` sets `gameSolved` only when the solve's version is above `versionBeforeGame`**, so a late last pass of the game before a repair doesn't count.
+3. **One test, "the side worker can run"**, read by `refineAside`, `startFocus` and `restarts`: not a small device, not address limited, detail on auto, and memory not run short in this page. Without the last, a side worker that ran out of memory during a load would be started again at once. Where it says no, the 40% rule holds, as on phones.
+4. **Money**: line 30's "the new line's money held" is wrong. As after a load today, only a changed line's figures are held back; a new line earns by its first estimate once the clock runs, and by its real figures after. Keep it so, change nothing in demandFeed.ts.
+5. The side worker runs all its rounds, so it takes cores from the load on a computer with few: in step 1 note the load's length with and without an edit's side estimate if a run shows it anyway; no extra run for it.
+6. Two short master runs and one proof run are fine for this one: the measurement decides the design. Keep each to one load.
+
 VERDICT: simplest
