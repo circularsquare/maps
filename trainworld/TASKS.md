@@ -387,18 +387,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
-- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6 (taking, 2026-12-26, agent t7694)
-  - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
-  - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
-  - Other: Plan: notes/T-7694-plan.md; after T-7780. T-7595 waits for it
 - T-7795 [P3] {L:other-modes} {after:v0.6} Delete the switch that hides the new modes
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays. Also send a tram's cars times its ridersScale and delete TRAM_CARS' multiply (demand/api/service.rs).
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
-- T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time
-  - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
-  - Goal: Adding a stop on the way costs about its stand and braking time
-  - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
 - T-7883 [P2] {L:other-modes} {after:T-7928} Cable cars run as a kind of track
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. Its ends need not be stations. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
@@ -411,7 +403,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7581-landing4-plan.md, part C
-- T-7929 [P2] {L:other-modes} {after:T-7694 and T-7595} A line stores the type of train it runs
+- T-7929 [P2] {L:other-modes} {after:T-7595} A line stores the type of train it runs
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
