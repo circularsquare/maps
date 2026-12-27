@@ -22,7 +22,7 @@ players, and how a mode is picked. This session owns the design and the plan and
 
 ## Open questions
 1. Answered 12-27: with Modes and Advanced both gears in the track bar, hers: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."
-   Modes becomes a gray plus, Advanced keeps its gear. In T-8002.
+   Modes becomes a gray plus, Advanced keeps its gear. With T-8001's builder.
 2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
 3. (before cable stage 4, not now) Goal Track 4, the list of when drawn track is refused, needs a line for each of: crossing
    a cable on its level, a branch off a cable, a cable over more than 1 km of water.
@@ -68,14 +68,14 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel, T-7930 boats in the type table | | |
 | measured 12-27 | T-7995 the new train numbers on two player saves (landing 6, notes/T-7995.md): against the next rules, typical save riders -2.2%, profit -2.7%; big save riders -3.9%, profit -9.0%, 9.6% over today. The orchestrator asks Anita for landing 7 and T-8005 on it | | |
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
-| 2 | T-8001 monorail as a mode of its own, with its box (landing 15 part 2, first half; notes/T-8001-plan.md) | T-7885 landed (text files); checked, fixes in | T-7995, T-7996 |
+| 2 | T-8001 monorail as a mode of its own, with its box (landing 15 part 2, first half; notes/T-8001-plan.md) | nothing: built and reviewed 12-27; the gray plus on the Modes button is being added | T-7995, T-7996 |
 | 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-7996, T-8001; checked, fixes in | T-7995; not T-7996 or T-7997 (params.rs) |
 | 4 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md): her yes to both rules 12-27; read again on master 12-27 | T-7998 | T-7985; not T-7996, T-7997, T-7998 or T-7999 (params.rs) |
 | 5 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, T-7998 and T-7883, same files; goes ahead if T-7883's trial stops | T-7995 |
 | 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
-| 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in; the gray plus is in it. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
+| 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
 | her yes | landing 7, the new numbers | T-7995's figures; goes to her with the rule for old games short of cars (T-8005, notes/T-7581-short-of-cars.md, checked, fixes in; no code before her yes) | |
-| after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27 | |
+| after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27; the long trips (tree t7790) probably land 12-27, after those runs | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | T-8001 (text files); checked, fixes in; seen only with 0.6 | T-7995, T-7996 |
 

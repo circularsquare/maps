@@ -10,7 +10,7 @@ Hers: 12-24, one player-facing table that "lays out all the values, colors value
 
 ## What a player gets (next rules only)
 
-The gray plus in the track bar (a gear until this task) opens the wide window of the sketch: three tables one under the other (Speed and capacity, Cost, Track), the rows grouped as now, each figure shaded from worst (red) to best (green) against the other modes. The boxes stand before the names in the first table only. They take the small window's place: its list goes. Published play has no gear, so it never opens the window.
+The gray plus in the track bar (T-8001) opens the wide window of the sketch: three tables one under the other (Speed and capacity, Cost, Track), the rows grouped as now, each figure shaded from worst (red) to best (green) against the other modes. The boxes stand before the names in the first table only. They take the small window's place: its list goes. Published play has no gear, so it never opens the window.
 
 **Rows**: Metro, Train, Intercity, High speed; Tram, Monorail, then Rubber-tired metro and Maglev when they exist; Bus, Articulated bus, BRT, Bus on a busway; Small ferry, Ferry, Large ferry. Modes not ticked show their figures too: that is how a player picks. The sketch's two "today" rows were for her alone and are not built. No cable car until it exists.
 
@@ -64,7 +64,6 @@ Prices are the ones before a country's factor, as the Money tab's hovers give th
    - **Better high**: top speed, acceleration, the averages, riders per car, riders per hour, max grade. **Better low**: stop dwell, stop adds, all prices, running cost, both upkeeps, tightest curve. **Not shaded**: turning, longest, trains per hour, levels, fare, runs on.
    - The shade is a value's place among the column's different values, by rank (the sketch's `scores`), so one far-off value doesn't flatten the others. A range goes by its first number; an upkeep by its flat part.
 3. **ModesSheet.tsx**: its list is replaced by a `<table>` for each of the three. `Box`, the group's box and "Your game already has some" stay as they are. Everything with a unit goes through format.ts: km/h or mph, `distUnit()` in the headings of prices and upkeep, `shortLength` for curves and the 200 m platform, the shown currency; the averages are the list for the unit in use. Acceleration stays in m/s² everywhere.
-   **The button that opens the window is a gray plus, no longer a gear** (hers, 12-27: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."). In ui/ToolBar.tsx `modesGear`: `Icon.plus` in place of `Icon.gear`, with `style={{ color: "var(--muted)" }}`, the way the mode icons beside it get their color; same place, size and hover ("Choose modes"). Advanced keeps its gear. docs/ui-building.md's "a gear after the track type icons" becomes "a gray plus".
 4. **Look**, as the sketch: the game's tokens, 12 and 14 px, square corners, no lines between rows; the shade is `--good` or `--bad` mixed into the ground, 38% at most, so the figures stay readable light and dark. The figure itself is always there, so nothing depends on telling red from green. Level chips as the level buttons draw them. `width: min(1080px, window - 40px)`.
 5. **Narrower than that, a phone included**, each table scrolls sideways and its first column stays: `position: sticky; inset-inline-start: 0` as the timetable's hours have it, so right-to-left languages work; a solid `var(--bg)` behind it, or the figures show through; and at most 40% of the window's width, names wrapping, so a long German or Russian name leaves room for the figures.
 
@@ -107,7 +106,6 @@ New unless marked. Column names are the sketch's, which she worded.
 - `trainworld/app/src/game/trackSpecs.ts#*`
 - `trainworld/app/src/game/modeFigures.ts#*`
 - `trainworld/app/src/ui/ModesSheet.tsx#*`
-- `trainworld/app/src/ui/ToolBar.tsx#TrackBar`
 - `trainworld/app/src/ui/style.css`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/messages/ar.json`
