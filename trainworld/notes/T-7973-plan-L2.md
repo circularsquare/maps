@@ -49,10 +49,10 @@ Expected: 9506 from 48 and 56 G to about 2 each.
 
 **The rule: until something changes, the same search over new crossovers isn't made twice, whoever asks: pricing a place, the trial build, or the click.**
 
-1. `StopMemo` gets the last eight searches over new crossovers, kept where they are made (`route_cycle_in` with candidates), not around `propose_cycle_under`: its first pass has another view and no limit, so it is a question of its own. Kept: the whole input (`CycleRuns` as owned data, view, the line's own crossovers, the candidates, the cap), the limit in the search's own seconds (`ub`), the trip or none, and what it disabled. In a `RefCell`, since `best_or_nearest` and `pick_best_runs` only read the API.
+1. The last eight searches over new crossovers are kept where they are made (`route_cycle_in` with candidates), not around `propose_cycle_under`: its first pass has another view and no limit, so it is a question of its own. Kept: the whole input (`CycleRuns` as owned data, view, the line's own crossovers, the candidates, the cap), the limit in the search's own seconds (`ub`), the trip or none, and what it disabled. They live on the network in a `RefCell`, since `route_cycle_in` has nothing else to hand; a copy of the network starts with none.
 2. **The limit.** A kept trip answers a question with another limit only if its own cost, charges in, is under **both** limits: the one it was found with and the one asked now. Then no cheaper trip can have been cut, and it isn't cut now. "None" answers only the very same limit. Anything else is searched. Never make a "none" out of a kept trip.
-3. **Only on the map as it is.** `sketch*`, `dry_apply` and `apply_plan` change the network without dropping `StopMemo`. `TrackWorld` gets a count of what is on the map for a try: up in those, down in `unsketch`, `roll_back` and `take_back_plans` (`plans_on` counts some of it in tests already). The memory is read and written only at 0. `out.mark()` isn't enough: with Auto-build on, the line itself is sketched before `lay_input`.
-4. Dropped where `StopMemo` is dropped today.
+3. **Only on the map as it is.** `sketch*`, `dry_apply` and `apply_plan` change the network without dropping `StopMemo`. The network gets a count of what is on the map for a try: up in those, down in `unsketch`, `roll_back` and `take_back_plans` (`plans_on` counts some of it in tests already). The memory is read and written only at 0. `out.mark()` isn't enough: with Auto-build on, the line itself is sketched before `lay_input`.
+4. Dropped where `StopMemo` is dropped today, by one function that does both. T-7977 puts more beside it, by the same rules.
 5. Who gains: `price` in `price_slots` (both calls), `lay_input`'s first round, whose trip then goes on as T-7970's "trip in hand", and the click's pricing (`commit_line_in`, through `order_table::quickest_runs`).
 6. `Bound::Check`: a kept answer is compared with a fresh search, trip and disabled candidates, as `stop_pick` does.
 
@@ -79,7 +79,9 @@ Part A:
 - `trainworld/sim/src/track/wasm/stop_places.rs#choose`, only if the call changes
 
 Part B:
-- `trainworld/sim/src/track/world.rs#StopMemo#TrackWorld`
+- `trainworld/sim/src/track/net.rs#Network`
+- `trainworld/sim/src/track/world.rs#StopMemo`
+- `trainworld/sim/src/track/wasm/kept.rs`, `trainworld/sim/src/track/world/load.rs`, where `StopMemo` is dropped
 - `trainworld/sim/src/track/world/history.rs#sketch#dry_apply#unsketch#roll_back#take_back_plans`
 - `trainworld/sim/src/track/world/reroute.rs#apply_plan`
 - `trainworld/sim/src/track/net/cycle.rs#route_cycle_in`
