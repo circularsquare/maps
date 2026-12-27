@@ -71,3 +71,10 @@ No rule that stops after a number of places: it would refuse a click that works 
 - `trainworld/sim/src/track/world.rs#StopMemo`
 - `trainworld/sim/src/track/wasm/stop_edit_tests.rs`
 - `trainworld/docs/track-and-service.md`, only if it says what a hover keeps
+
+## Fixes from the check (T-7973-check.md, 12-26; they win over the text above)
+
+1. **Whether the kept answer has a route is kept on its own**, not read off `price.on_track`: that one is false for a route on existing track whose cost runs past the stop, while the line kept with it is still the routed one. Keep a flag, or the routed line itself, in `StopPick`.
+2. **The new cases extend an existing test of the hover's memory** (`t6972_accepted_click_after_hover_replays_its_op` or `t6972_refused_click_after_hover_skips_search`); no new test name, so the count of unnamed track tests stays.
+3. **Commands:** build the tree's WASM (`venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`) before `tree.mjs` and `edit-work.mjs`. `WHAT=hover,point` before `node` is refused to you: make a small copy of `tree.mjs` in your scratch folder that takes `hover` as an argument. Give master's WASM by its full path.
+4. The prints of section 4 come out before the last WASM build, the full tests and both counts.
