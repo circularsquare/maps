@@ -245,9 +245,13 @@ close to 0.6) and 19 after it; at 0.6, last: 8's level height, 16, then the dele
 
 ## Judged on the new long trips (hers, 12-25)
 
-Landing 19, T-8004. Rewritten 12-27, when the measurement for landing 6 (T-7995) had its probe and the trips switch its final rows. A measurement: nothing lands but notes.
+Landing 19, T-8004. Checked 12-27 (notes/T-8004-check.md): the simplest way, with fixes; they are folded in. A measurement: nothing lands but notes, and every number that comes out of it goes to Anita as a proposal.
 
-0.6 also carries the long trips changes (domestic, trips abroad, holiday places; notes/T-7600-joint.md). Her hope: "maintenance cost reductions for quiet lines will make most things easier so people wont complain about losing demand in some spots". So the final numbers of landing 7 (trains and high speed), T-7996 (stations by riders) and T-7997 (track by trains) are settled on trips after that switch. T-7995 measures on the trips before it: a first reading, enough for her yes on putting landing 7 in under the next rules.
+0.6 also carries the long trips changes (domestic, trips abroad, holiday places; notes/T-7600-joint.md). Her hope: "maintenance cost reductions for quiet lines will make most things easier so people wont complain about losing demand in some spots". So the upkeep numbers of T-7996 (stations by riders) and T-7997 (track by trains), and whether running costs go up, are settled here, on trips after that switch.
+
+**Landing 7's train and high-speed numbers are settled before this**, by her yes on T-7995's figures, and are not turned here: riders depend on them, so each change would need every game run again. If the first step below shows them costing lines much more than T-7995 did, that is told to her as a question of its own.
+
+**Trips are never tuned here**, neither inside a country nor abroad. They were settled against real figures; what this can change is what lines cost.
 
 **The question**: how many of the lines that lose riders to the new trips earn as much as before under the new rules, and which lines and players are worse off?
 
@@ -255,37 +259,64 @@ Landing 19, T-8004. Rewritten 12-27, when the measurement for landing 6 (T-7995)
 
 | Run | Trips | Rules | When |
 |---|---|---|---|
-| A | old | today's | **before the trips switch lands** |
+| A | old | today's | **before the trips switch lands**; with T-7995's builder since 12-27 |
 | B | new | today's | with C, from one build |
 | C | new | next | when the switch, landing 7, T-7996 and T-7997 are on master |
 
-B against A is what the new trips do, C against B what the new rules do, C against A what a player meets.
+**A can't be made afterwards.** The probe reads the game's own modules, which only a dev server serves, so a kept production build of the old game doesn't answer it, and a dev server on the old commit would read today's shared packs. If a landing between A and the switch moves trips (its figure diff says so), A is run again just before the switch.
 
-**A can't be made afterwards.** The probe reads the game's own modules, which only a dev server serves, so a kept production build of the old game doesn't answer it. A dev server on the old commit would read today's shared packs. What is kept is A's figures, one JSON a save. T-7995 has them already for the typical and the big save; the two others need a run each while its tree is there. If a landing between that run and the switch moves trips (its figure diff says so), A is run again just before the switch.
+**The saves**, small ones first and the big one last, so the small ones give an early reading:
 
-**The saves**: the typical and the big one (`checks/player-saves.json`) and two Community saves from `artifacts/trainworld/scratch/t7491/community/`:
-- `t4andbrb-r1.save`, 74 lines in Japan, Korea and China. Trips between Japan and Korea fall by half in the new rows (198 to 96 thousand a day) and between China and Japan by 59%.
-- `z9ibe6hi-r18.save`, Lisbon, 67 lines. Each of its 33 rail lines runs under 400 trains a day, both ways together. This is where her hope is tested.
+| Save | What | Why |
+|---|---|---|
+| `d5j8wq9b-r1`, `kc6i23y5-r1` | 10 lines on day 277, 15 lines on day 164 | small and early; the others are all big and rich |
+| `z9ibe6hi-r18` | Lisbon, 67 lines | each of its 33 rail lines runs under 400 trains a day, both ways together: where her hope is tested |
+| `t4andbrb-r1` | 74 lines in Japan, Korea and China | in the new rows Japan-Korea falls by half (198 to 96 thousand a day), China-Japan by 59% |
+| typical, big | `checks/player-saves.json` | the ones we judge on; the typical one has two busy US lines |
+| `54wwcscq-r1` | 128 lines, Vietnam to Taiwan and the US | spare: A only. It gets B and C if `t4andbrb` loses under 5% of its boardings on longer trips from A to B |
 
-Both were picked by reading the saves, no game run. If B shows `t4andbrb` losing under 5% of its long trips, `54wwcscq-r1.save` (128 lines, Vietnam to Taiwan and the US) takes its place, with an A of its own, so its A is made at the same time as the others.
+The Community saves are in `artifacts/trainworld/scratch/t7491/community/`. They were picked by reading them, no game run.
 
-**The probe's changes**, made once, before A's extra runs: the save's name is handed to it (it now tells the saves apart by their number of lines), and each line gets its boardings on longer trips (`dv.purposes.get("longer")`, holidays included). Fares aren't kept by purpose, so long trips are told apart in riders only. Before C, its upkeep sum takes in the riders' and the trains' parts with the functions T-7996 and T-7997 add, so its own check (the parts come to the game's total) covers them.
-The probe and tables.py go to `notes/T-7995-tools/`, and A's figures beside them or in a folder nobody clears: the scratch folder goes with T-7995's tree.
+**The probe** takes the save's name, the run's letter and the folder, and gives each line its boardings on longer trips (`dv.purposes.get("longer")`, holidays included). Fares aren't kept by purpose, so long trips are told apart in riders only. Before C:
+- **Its upkeep check stays on the flat part.** `m.upkeep.total` is flat upkeep before and after T-7996 and T-7997, so adding the new parts to that sum would stop the probe for good. It records beside it the riders' part (`income.use`) and the trains' part (T-7997's wear), for the network and each line.
+- Its profit check takes both: fares minus running costs minus flat, riders' and trains' upkeep is `dayProfit`.
+- It records each piece's cut (`upkeepCut`) and each station's. In C the cut is already off, and tables.py takes it off again as it stands.
+
+The scripts are in `notes/T-7995-tools/`; a worker copies them to its scratch folder to run them. A's JSONs stay in `artifacts/trainworld/scratch/t7995/before-switch/`, never in git. **Nobody clears that folder until T-8004 is done.**
+
+**C against B, one cause at a time**, in tables.py. B and C are the same track, so B's JSON has each piece's upkeep under today's rules:
+1. C's riders, fares and running costs with B's upkeep: the new train, tram and boat numbers alone.
+2. The same with upkeep by country.
+3. And stations by riders.
+4. And track by trains. This must come to C's own profit; if it doesn't, the steps are wrong.
 
 **Figures**, for each save:
-- Rides, boardings on longer trips, fares, running costs, upkeep in its four parts (track flat, track by trains, stations flat, stations by riders), profit.
+- Rides, boardings on longer trips, fares, running costs, upkeep in its four parts (track flat, track by trains, stations flat, stations by riders), and profit in A, B, the four steps.
 - **Her hope as a number**: of the lines that lost riders from A to B, how many earn at least as much in C as in A.
-- Lines that make a loss in A, B and C, and those that stop running, by name.
-- The 10 lines whose profit falls most from A to C and the 10 where it rises most: trains a day, riders, longer trips, country.
-- Profit by country, since upkeep follows income (the US pays about a third more than France, China about half).
+- The 10 lines whose profit falls most from A to C and the 10 where it rises most: trains a day, riders, longer trips, country. Profit by country.
+- **The first day of 0.6 for an old game**: cars short by pool, their price and the save's cash; trains newly held at stations; lines set by a headway or by hand; lines that go from profit to loss and from loss to profit, and those that stop running, by name.
 
-**What to expect, worked out, not measured** (regular track at ground): against the next rules without them, track by trains is cheaper under 400 trains a day, both ways together, and dearer above; a station is cheaper under 4,000 boardings and disembarkings a day. Against today's prices in the US, at 1.35 times, the lines are about 220 trains and 2,700 riders. So quiet lines gain and busy ones pay, and a busy line that also loses long trips is hit twice.
+**What to expect**, from T-7995's first runs (old trips, landing 7 not in): upkeep by riders is by far the largest number. In the big save stations go from 176 to 684 million a day under the next rules, 632 of it the $10 a rider, while track falls from 430 to 332. Profit still ends 6% above today's, because upkeep by country takes off half of today's bill there. Against today's prices in the US, at 1.35 times, a line is dearer to keep from about 220 trains or 2,700 riders a day. So quiet lines gain and busy ones pay, and a busy line that also loses long trips is hit twice.
 
-**What may change on it**: the cut, the $50 a train-km, the $10 a rider, and running costs (her 12-24 idea). Riders depend on none of them, so tables.py works each out from C's JSON with no more runs. The figures go to her with one proposal; the yes is hers.
+**Turning the numbers**, all in tables.py from C's JSON, no more games. In this order, stopping at the first setting that isn't too hard:
+1. C as it is.
+2. The $10 a rider lower, to $7.50, then $5. It is the largest part, so it is softened first.
+3. The $50 a train-km lower, to $40, then $30.
+4. The track cut higher, so quiet track costs less.
+Upkeep by country stays as it is. Running costs go up only if every save earns more in C than in A with the setting found, by 10% and then 20%, and only while the lines below still hold (her 12-24: "we could probably raise running costs a bit").
 
-**Cost**: A's extra saves about 15 minutes in T-7995's tree. B and C are eight games one after another on 3 cores, about an hour, two thirds of it the big save. The probe's changes and the tables 40 minutes, Sonnet.
+**Too hard** means any of these. They are my guesses to stop on, not limits of the game, and she sees them with the figures:
+- fewer than half of the lines that lost riders earn as much as in A;
+- a save's profit falls by more than a quarter from A, or a save goes to a loss;
+- a small save can't pay for the cars it is short of. No upkeep number mends that one: it goes to the orchestrator's rule for old games short of cars (landing 7).
 
-**Before trusting it**: fares minus running costs minus upkeep is the day's profit and the upkeep sum holds in all twelve runs; the saves' rides in B and C differ only through T-7995's known causes (trains' speed and room, the tram's).
+If step 4 is still too hard, the proposal says so and shows her the closest setting.
+
+**The answer for her**: one short table a save, one setting proposed, and what a player with a quiet line, a busy line and a small game would notice.
+
+**Running it**: as T-7995-plan.md steps 1 and 2 (`dev-nowatch.mjs <port>`, `play.mjs start <save> --port <port> --timeout 170`, `--query channel=next` for C and nothing for B, `do 'wait.final()'` asked again until it answers, the probe, `play.mjs stop`; `--banner-task` if a save opens with a banner). One game at a time on 3 cores. B and C are 12 games, a bit over an hour, half of it the big save. The probe's changes and the tables 60 minutes, Sonnet.
+
+**Before trusting it**: the two checks above hold in every run, step 4 comes to C's profit, and riders in B and C differ only on lines the new train, tram and boat numbers touch, or on lines that share riders with one.
 
 **Order**: before 8's level height, 16 and the switch's deletion (T-7795), which takes B away.
 

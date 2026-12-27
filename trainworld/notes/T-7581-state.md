@@ -18,7 +18,7 @@ players, and how a mode is picked. This session owns the design and the plan and
   order.
 - Everything that changes a number is behind a rules switch, hidden until 0.6 (plan, "Hidden until 0.6").
 - 12-25: 0.6 also carries the long trips changes (notes/T-7600-joint.md), and upkeep by use is judged on trips after
-  that switch: plan, "Judged on the new long trips", new landing 19. Rewritten 12-27 as T-8004, sent for its plan check.
+  that switch: plan, "Judged on the new long trips", new landing 19. Rewritten 12-27 as T-8004; checked, fixes in.
 
 ## Open questions
 1. (12-27, holds nothing up) With T-7981 the track bar has two gears: Modes, right after the mode icons, and today's
@@ -64,7 +64,7 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan in the table is checked but T-8004's.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan in the table is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
@@ -78,7 +78,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | 6 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
 | her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
 | her yes | landing 7, the new numbers | T-7995's figures | |
-| after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"), not checked | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch** | |
+| after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27 | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | T-8001 (text files); checked, fixes in; seen only with 0.6 | T-7995, T-7996 |
 
@@ -90,7 +90,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Fold in the check of T-8004 (the plan's section "Judged on the new long trips"). The rest waits for her two cable rules, or for T-7995's figures and her yes on them. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Nothing is left to plan now. The rest waits for her two cable rules, or for T-7995's figures and her yes on them. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
