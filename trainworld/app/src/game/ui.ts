@@ -564,7 +564,7 @@ function savedModes(v: unknown): Partial<Record<GearMode, boolean>> {
   }
   return out;
 }
-/** T-4479: the Build tab's mode gear (which modes are ticked); a missing entry takes its default in game/modes.ts. */
+/** T-4479: the Modes window's boxes (which modes are ticked); a missing entry takes its default in game/modes.ts. */
 export const buildModes = signal<Partial<Record<GearMode, boolean>>>(savedModes(saved.build?.modes));
 /** T-4105: the kind "auto" has found under the pointer (map/stationAuto.ts); null where nothing is */
 export const autoKind = signal<StationKind | null>(null);

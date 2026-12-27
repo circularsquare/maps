@@ -78,7 +78,7 @@ const toolKeys = Object.keys(TOOL_KEYS).join(", ");
 const tabKeys = Object.keys(TAB_KEYS).map((k) => k.toUpperCase()).join(", ");
 
 /** T-2863, T-4482: on a phone or tablet, only the rows a finger can do (no keys, no modifiers, no right button);
- * route-point rows follow the Build tab's mode gear, and a heading left with no rows is omitted. */
+ * route-point rows follow the Modes window, and a heading left with no rows is omitted. */
 function phoneSections(): [string, [string, string][]][] {
   const bus = modeShown("bus");
   const anyRoute = MODES.some((m) => m.key !== undefined && modeShown(m.id));

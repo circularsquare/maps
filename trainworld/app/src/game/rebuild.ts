@@ -98,14 +98,14 @@ function looksOf(d: ArrayLike<number>): Map<number, EdgeLook> {
 
 const barChoice = (): RebuildChoice => ({ level: rebuildLevel.peek(), kind: rebuildKind.peek() });
 
-/** Whether the selection bar offers Tram: shown as a mode, or the pick holds tram track. */
-export const tramOffered = () => pickedState.value.tram > 0 || modeShown("tram");
+/** Whether the selection bar offers the kind: shown as a mode, or the pick holds some of it. */
+export const kindOffered = (k: RebuildKind) => k === "regular" || pickedState.value[k] > 0 || modeShown(k);
 
 // T-3746: a pick that shares nothing with the last (a click on other track) starts with nothing chosen; one
 // grown or cut by Shift+click keeps the choices
 let lastPick = new Set<number>();
 effect(() => {
-  if (rebuildKind.value === "tram" && !tramOffered()) rebuildKind.value = null;
+  if (rebuildKind.value && !kindOffered(rebuildKind.value)) rebuildKind.value = null;
 });
 // Shift+click can add track that can't go as low as the chosen level
 effect(() => {

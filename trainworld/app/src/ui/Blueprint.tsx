@@ -9,7 +9,7 @@ import { zoneCountry } from "../game/cities";
 import { stationZone } from "../game/zonePlace";
 import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickWorld, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
-import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
+import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, kindOffered } from "../game/rebuild";
 import { moneyState } from "../game/money";
 import { Price } from "./MoneyText";
 import { tool } from "../game/ui";
@@ -291,7 +291,7 @@ export function BlueprintBar() {
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
   const typeOptions = trackTypeIcons()
     // only the types track can be retyped into each other: those that join train track
-    .filter((o) => joins(TRACK_TYPES[o.value].kind, TRACK_SPECS.regular) && (o.kind !== "tram" || tramOffered()))
+    .filter((o) => joins(TRACK_TYPES[o.value].kind, TRACK_SPECS.regular) && kindOffered(o.kind as RebuildKind))
     .map((o) => ({
       value: o.kind as RebuildKind,
       label: o.label,
@@ -322,7 +322,7 @@ export function BlueprintBar() {
               data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
               onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
           )}
-          {s.hsr + s.regular + trams > 0 && (
+          {s.hsr + s.regular + trams > 0 && typeOptions.length > 1 && (
             <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
           )}
           {bpPicked.value.edges.length > 0 && (

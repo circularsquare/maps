@@ -25,6 +25,7 @@ import { HelpPanel, HelpTopicPanel } from "./HelpPanel";
 import { SchedulePanel } from "./inspector/SchedulePanel";
 import { CrowdingPanel } from "./inspector/CrowdingPanel";
 import { AdvancedFares } from "./AdvancedFares";
+import { ModesSheet } from "./ModesSheet";
 import { startAccountUi } from "./AccountPanel";
 import { Icon } from "./widgets";
 import { tabKeyName } from "./toolKeys";
@@ -165,6 +166,7 @@ export function Dock() {
       <SchedulePanel />
       <CrowdingPanel />
       <AdvancedFares />
+      <ModesSheet />
       <section class={"pane" + (cur === "build" ? " build-pane" : "")} ref={paneRef}
         onScrollCapture={(e) => { if (!restoring.current) scrolls.current[cur] = (e.target as HTMLElement).scrollTop; }}>
         <Pane />

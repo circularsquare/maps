@@ -552,15 +552,13 @@ button.save-add:hover { color: var(--text); }
 .btn.lv:hover, .mode-toggles .btn:hover { background: color-mix(in srgb, var(--lc) 48%, var(--bg)); }
 :is(.btn.lv, .mode-toggles .btn).on { background: var(--lc); color: var(--lk); border-color: var(--net-ink); box-shadow: inset 0 0 0 1px var(--net-ink); }
 :root[data-shade="dark"] :is(.btn.lv, .mode-toggles .btn).on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-/* the four tools, two by two (T-1128), and the mode row with the mode gear at its end (T-4480) */
+/* the four tools, two by two (T-1128), and the mode row */
 .tool-pick { display: grid; grid-template-columns: 1fr 1fr; }
 .group.tool-pick > .btn:nth-child(n+3) { margin-top: -1px; }
 .group.tool-pick > .btn:nth-child(odd) { margin-left: 0; }
 .tool-modes { grid-column: 1 / -1; display: flex; align-items: center; position: relative; margin-top: -1px; }
 .tool-modes > .btn { flex: 1 1 0; min-width: 0; }
-.tool-modes > .btn + .btn, .tool-modes > .btn + .modes-gear { margin-left: -1px; }
-.modes-gear { display: inline-flex; flex: none; }
-.tool-modes > .modes-gear:first-child { margin-left: auto; }
+.tool-modes > .btn + .btn { margin-left: -1px; }
 #tool-notes .bus-acts { display: flex; gap: 4px; }
 .pane .price { margin-top: 4px; }
 #tool-notes { max-width: 640px; padding: 6px 10px; background: var(--bg); width: max-content; border: 1px solid var(--rule); }

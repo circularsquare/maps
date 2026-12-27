@@ -87,6 +87,10 @@ export function clearBadNotice() {
  * still (T-1130, game/fareUndo.ts). */
 export const editsSent = signal(0);
 
+/** Moves once the world holds an edit that can bring back track, stations or lines the player did not just build. */
+export const broughtBack = signal(0);
+const BRINGS_BACK: ReadonlySet<EditOp["op"]> = new Set(["undo", "redo", "pasteClip"]);
+
 /** What the player's click is about to do; a click behind folded or pasted edits names only the op. */
 export type Intent = EditOp | { op: "setTrainCount" | "setHeadway" | "lineCars" | "nudgeRow" };
 
@@ -192,6 +196,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   const ctxBefore = editContext?.();
   const stamp = game ?? ctxBefore?.game;
   const a = await asRun(run, () => sink!(op, early, game));
+  if (a.ok && BRINGS_BACK.has(op.op)) broughtBack.value++;
   const wantFinalize = a.ok && early !== "rows" && TRAITS[op.op].lineStops && "line" in op && typeof op.line === "number";
   const shouldFinalizeOutside = () => {
     if (!wantFinalize) return false;

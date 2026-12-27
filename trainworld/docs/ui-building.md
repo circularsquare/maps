@@ -11,17 +11,21 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
 [T-100; `ui/BuildTab.tsx`, `ui/Blueprint.tsx`; tools in `map/tools.ts`]
 
 - **Tools**: draw track (key 1), station (2), delete (3), select (4, [below](#the-select-tool)), in a
-  2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O),
-  followed by a **mode gear** button at the row's end [T-4334, T-4479..T-4482; `game/modes.ts`].
-  The gear opens a popover with checkboxes for Tram, Bus and Ferry (all three ticked by default, kept
-  per browser in `saved.build.modes`; trains are always shown). An unticked mode leaves the Build tab,
-  its shortcut key (U, O), the Track, Station and Select bars (falling back to Regular track or Train
-  station; with Train alone left, the station kind row hides), Station Auto detection, Settings' Line
-  shapes and "Buses obey one-way streets", its Help rows, and the real tram stops' rings while
-  placing stations, even when the game has some of it [T-5257]: its lines, track and stations stay on
-  the map and in their panels (Settings' Show modes hides those). A control showing what is active or
-  picked stays: a tool already on when its mode hides stays until left, and the Select bar keeps Tram
-  while the pick holds tram track. The gear is hidden for now (`SHOW_MODES_GEAR`, T-5256).
+  2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
+- **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`], under the next rules only:
+  a gear after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
+  type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Streets (Bus) and one
+  for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All are ticked by
+  default, kept per browser in `saved.build.modes`. A mode's build controls are offered while its box is
+  ticked or the game already has some of it (lines, track, stations or ports, blueprint included); such a box
+  is ticked and locked. What the game has is counted when it opens, after a copied network is pasted in, after
+  an undo or redo and when the window opens (`game/modesHeld.ts`), never after other edits. A mode that is off leaves the
+  Build tab, its shortcut key (U, O), the Track, Station and Select bars (falling back to Regular track or
+  Train station; with Train alone left, the station kind row hides), Station Auto detection, Settings' Line
+  shapes and "Buses obey one-way streets", its Help rows, and the real tram stops' rings while placing
+  stations. A control showing what is active or picked stays: a tool already on stays until left, and the
+  Select bar keeps Tram or High speed while the pick holds that track. Its track type buttons show only with
+  more than one to pick.
   The tools' options are on the map while the tool is on ([below](#the-track-and-station-bars)), so
   the tab holds the tools, the "N disabled" count and the blueprint [T-2282]. There is no terrain
   switch here: Settings > Show > Terrain is the one ([ui-map.md](ui-map.md)) [T-1394, T-2282].

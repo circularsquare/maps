@@ -101,6 +101,9 @@ export function trackModes(w: WorldView) {
   return m;
 }
 
+/** A station's own kind as its `MODE_BIT`; 0 for a train station, whose track says train or high speed. */
+export const ownStationMode = (s: { port?: unknown; brt?: boolean; tram?: boolean }) => (s.port ? MODE_BIT.ferry : s.brt ? MODE_BIT.bus : s.tram ? MODE_BIT.tram : 0);
+
 /** T-4400: each station's kinds as `MODE_BIT` bits: its own (a port the ferries', a BRT station the buses', a tram stop
  * the trams', a train station its track's, train or high speed) and those of the lines stopping there, so a station
  * shared with a kind still shown stays */
@@ -110,7 +113,7 @@ export function stationModes(w: WorldView): Map<string, number> {
   if (m) return m;
   m = new Map();
   const nodes = trackModes(w).nodes, rail = MODE_BIT.train | MODE_BIT.hsr;
-  for (const s of w.save.stations) m.set(s.id, s.port ? MODE_BIT.ferry : s.brt ? MODE_BIT.bus : s.tram ? MODE_BIT.tram : (nodes.get(s.num) ?? 0) & rail || MODE_BIT.train);
+  for (const s of w.save.stations) m.set(s.id, ownStationMode(s) || (nodes.get(s.num) ?? 0) & rail || MODE_BIT.train);
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id];
     if (!st) continue;

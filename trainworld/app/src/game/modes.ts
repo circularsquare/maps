@@ -1,9 +1,9 @@
 // T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, bus, ferry).
 // Plain mode lists across the UI (Show modes, Lines tab Type column and gear, Diagram mode buttons, Settings' Line
 // shapes, route-mode shortcut keys) derive from here. Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
-// Build tab's mode gear.
+// Modes window (ui/ModesSheet.tsx).
 
-import { effect } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
 import type { DiagramMode } from "../diagram/view";
 import type { MessageKey } from "../i18n";
 import type { Icon } from "../map/icons";
@@ -17,16 +17,25 @@ import type { Vehicle } from "./vehicle";
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
 export type ModeIconKey = "train" | "highSpeed" | "tram" | "bus" | "ferry";
 
-/** Modes listed in the Build tab's mode gear (train and high speed are always shown). */
-export type GearMode = "tram" | "bus" | "ferry";
+/** Modes with a box in the Modes window (train is always offered). */
+export type GearMode = "hsr" | "tram" | "bus" | "ferry";
+
+/** The Modes window's groups, in its order. `oneBox`: one box on the group's line instead of one per mode. */
+export const MODE_GROUPS = [
+  { id: "trains", name: "modesSheet.trains", oneBox: false },
+  { id: "ownTrack", name: "modesSheet.ownTrack", oneBox: false },
+  { id: "streets", name: "modesSheet.streets", oneBox: true },
+  { id: "water", name: "modesSheet.water", oneBox: true },
+] as const satisfies readonly { id: string; name: MessageKey; oneBox: boolean }[];
 
 export interface ModeSpec {
   id: TransitMode;
   name: MessageKey;
   icon: ModeIconKey;
+  group: (typeof MODE_GROUPS)[number]["id"];
   /** Station/track-tool mode colour (game/palette.ts `MODE_ICON_COLOURS`). */
   colour: string;
-  /** Default checkbox state in the Build tab's mode gear; omitted for always-shown modes. */
+  /** Default checkbox state in the Modes window; omitted for always-offered modes. */
   gear?: boolean;
   /** Route-mode shortcut key (lowercase), e.g. "u" for bus, "o" for ferry. */
   key?: string;
@@ -39,11 +48,11 @@ export interface ModeSpec {
 }
 
 export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } = {
-  train: { id: "train", name: "transitModes.train", icon: "train", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
-  hsr: { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", colour: MODE_ICON_COLOURS.hsr },
-  tram: { id: "tram", name: "transitModes.tram", icon: "tram", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
-  bus: { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
-  ferry: { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
+  train: { id: "train", name: "transitModes.train", icon: "train", group: "trains", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
+  hsr: { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", group: "trains", colour: MODE_ICON_COLOURS.hsr, gear: true },
+  tram: { id: "tram", name: "transitModes.tram", icon: "tram", group: "ownTrack", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
+  bus: { id: "bus", name: "transitModes.bus", icon: "bus", group: "streets", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
+  ferry: { id: "ferry", name: "transitModes.ferry", icon: "ferry", group: "water", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
 };
 
 export const MODES: readonly ModeSpec[] = Object.values(MODE_BY_ID);
@@ -51,14 +60,6 @@ export const MODES: readonly ModeSpec[] = Object.values(MODE_BY_ID);
 /** Index in `MODES` (the Lines tab's Type column sort order). */
 export const MODE_RANK: Readonly<Record<TransitMode, number>> =
   Object.fromEntries(MODES.map((m, i) => [m.id, i])) as Record<TransitMode, number>;
-
-/** Modes offered in the Build tab's mode gear, in display order. */
-export const GEAR_MODES: readonly (ModeSpec & { id: GearMode; gear: boolean })[] =
-  MODES.filter((m): m is ModeSpec & { id: GearMode; gear: boolean } => m.gear !== undefined);
-
-/** Default checkbox state for each gear mode. */
-export const GEAR_DEFAULTS: Readonly<Record<GearMode, boolean>> =
-  Object.fromEntries(GEAR_MODES.map((m) => [m.id, m.gear])) as Record<GearMode, boolean>;
 
 /** Route-mode shortcut keys (lowercase), by mode id. */
 export const MODE_KEYS: Readonly<Partial<Record<TransitMode, string>>> =
@@ -77,28 +78,24 @@ export const SHAPE_MODES: readonly { mode: TransitMode; vehicle: Vehicle; name: 
   MODES.filter((m): m is ModeSpec & { vehicle: Vehicle } => m.vehicle !== undefined)
     .map((m) => ({ mode: m.id, vehicle: m.vehicle, name: m.name }));
 
-/** Whether gear mode `m` is ticked in this browser's Build tab gear. */
+/** Whether mode `m`'s box is ticked in this browser. */
 export function modeChecked(m: GearMode): boolean {
-  return buildModes.value[m] ?? GEAR_DEFAULTS[m];
+  return buildModes.value[m] ?? MODE_BY_ID[m].gear!;
 }
 
-/** Set whether gear mode `m` is ticked in this browser's Build tab gear. */
 export function setModeChecked(m: GearMode, on: boolean): void {
-  if ((buildModes.peek()[m] ?? GEAR_DEFAULTS[m]) === on) return;
+  if ((buildModes.peek()[m] ?? MODE_BY_ID[m].gear) === on) return;
   buildModes.value = { ...buildModes.peek(), [m]: on };
 }
 
-/** Whether the Build tab's mode gear (and its mode-hiding) is shown (hidden for v0.5, T-5256). */
-export const SHOW_MODES_GEAR = false;
+/** The modes the game has some of, as last counted (game/modesHeld.ts). */
+export const modesHeld = signal<ReadonlySet<TransitMode>>(new Set());
 
-/** Whether mode `m`'s build and setup controls are offered: always for non-gear modes, otherwise while ticked in the
- * gear, whatever the game holds (a game holding the mode does not keep it; its lines, track and stations
- * stay on the map and in their panels). A control describing what is active or picked now stays with it (the open
- * bus or ferry tool, a pick holding tram track). */
+/** Whether mode `m`'s build and setup controls are offered: while its box is ticked or the game already has some of it;
+ * always for a mode with no box, and under the published rules. A control describing what is active or picked now stays
+ * with it (the open bus or ferry tool, a pick holding tram or high-speed track). */
 export function modeShown(m: TransitMode): boolean {
-  if (!SHOW_MODES_GEAR) return true;
-  const spec = MODE_BY_ID[m];
-  return spec.gear === undefined || modeChecked(m as GearMode);
+  return !nextRules() || MODE_BY_ID[m].gear === undefined || modeChecked(m as GearMode) || modesHeld.value.has(m);
 }
 
 /** What the station tool places, in the bar's order (track types are `TRACK_TYPES`, game/trackKinds.ts). */

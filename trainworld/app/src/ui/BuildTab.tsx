@@ -1,8 +1,7 @@
 // The Build tab: the tools and the blueprint quote. The track and station tools' options are on the
 // map while the tool is on (ToolBar.tsx, T-2282).
 
-import { useEffect, useRef, useState } from "preact/hooks";
-import { GEAR_MODES, modeChecked, modeShown, setModeChecked, SHOW_MODES_GEAR } from "../game/modes";
+import { modeShown } from "../game/modes";
 import { tool } from "../game/ui";
 import { t } from "../i18n";
 import { tipKeys } from "./tip";
@@ -11,47 +10,6 @@ import { BlueprintControls, BlueprintPick } from "./Blueprint";
 import { BUS_KEY, FERRY_KEY, pickTool, TOOLS } from "./toolKeys";
 import { newBusLine, newFerryLine } from "../game/lineActions";
 import { live } from "../map/live";
-
-/** T-4480 (T-4334 stage G2): the Build tab's mode gear and its popover (same pattern as LinesGear.tsx). */
-function ModesGear() {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    // before main.ts's Escape, which would clear the tool or selection too
-    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); };
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("keydown", key, true);
-    window.addEventListener("pointerdown", away, true);
-    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", away, true); };
-  }, [open]);
-  return (
-    <span class="modes-gear" ref={box}>
-      <button class={"btn icon" + (open ? " on" : "")} data-tip={t("buildTab.modesGear")} aria-label={t("buildTab.modesGear")} aria-expanded={open}
-        onClick={() => setOpen(!open)}><Icon.gear /></button>
-      {open && (
-        <div class="modes-gear-pop" role="group" aria-label={t("buildTab.modesGear")}>
-          <div class="gear-sec">
-            <div class="h">{t("buildTab.modesHead")}</div>
-            <div class="checks">
-              {GEAR_MODES.map((m) => {
-                const on = modeChecked(m.id);
-                const I = Icon[m.icon];
-                return (
-                  <label class="check" key={m.id}>
-                    <input type="checkbox" checked={on} onChange={() => setModeChecked(m.id, !on)} />
-                    <span class="mode-icon" style={{ color: m.colour }}><I /></span>
-                    <span>{t(m.name)}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-    </span>
-  );
-}
 
 /** The building tools, then the blueprint's quote and construction. */
 export function BuildTab() {
@@ -86,7 +44,6 @@ export function BuildTab() {
                 <span class="key muted">{FERRY_KEY.toUpperCase()}</span>
               </button>
             )}
-            {SHOW_MODES_GEAR && <ModesGear />}
           </div>
         </div>
         <BlueprintPick />

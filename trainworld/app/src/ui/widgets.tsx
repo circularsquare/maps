@@ -451,12 +451,14 @@ export interface ModeIconOption<T> {
 }
 
 /** Coloured mode-icon button group shared by the station bar, track bar (desktop and phone) and selection bar. */
-export function ModeIcons<T>({ options, isOn, onPick, label, cls = "" }: {
+export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children }: {
   options: readonly ModeIconOption<T>[];
   isOn: (v: T) => boolean;
   onPick: (v: T) => void;
   label: string;
   cls?: string;
+  /** buttons after the last option, in the same group */
+  children?: ComponentChildren;
 }) {
   return (
     <div class={"group" + (cls ? " " + cls : "")} role="group" aria-label={label}>
@@ -469,6 +471,7 @@ export function ModeIcons<T>({ options, isOn, onPick, label, cls = "" }: {
           </button>
         );
       })}
+      {children}
     </div>
   );
 }

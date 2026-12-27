@@ -1,5 +1,10 @@
 {
   "exactStops.anyTip": "Trains use any platform here",
+  "modesSheet.held": "Your game already has some",
+  "modesSheet.ownTrack": "Own track",
+  "modesSheet.streets": "Streets",
+  "modesSheet.trains": "Trains",
+  "modesSheet.water": "Water",
   "stopMarkers.anyLetter": "A",
   "stopMarkers.anyPlatform": "Any platform",
   "stopMarkers.anyOn": "Turn back on any platform",

@@ -9,6 +9,8 @@ import type { JSX } from "preact";
 import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, shortFromShown, shortLength, shortToShown, speed } from "../game/format";
 import { linking } from "../game/links";
 import { STATION_KINDS, stationKindShown, trackTypeShown } from "../game/modes";
+import { nextRules } from "../game/trackBuild";
+import { openModes } from "./ModesSheet";
 import { moneyState } from "../game/money";
 import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode } from "../game/buildMode";
@@ -202,6 +204,10 @@ function TrackBar() {
   const toggle = (k: "level" | "type" | "speed") => setOpen(open === k ? null : k);
   const typeOptions = trackTypeIcons().filter((o) => trackTypeShown(o.value));
   const pickedType = typeOptions.find((o) => o.value === tt) ?? typeOptions[0];
+  const modesGear = nextRules() && (
+    <button class="btn icon" aria-label={t("buildTab.modesGear")} data-tip={t("buildTab.modesGear")} aria-haspopup="dialog"
+      onClick={() => { setOpen(null); openModes(); }}><Icon.gear /></button>
+  );
   return (
     <>
       <div ref={watchSelectionHeight} class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
@@ -215,7 +221,7 @@ function TrackBar() {
           </p>
         </div>
         <div class="tb-row">
-          <div class="tb-wide"><ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={setTrackType} label={t("toolBar.trackType")} cls="tb-types" /></div>
+          <div class="tb-wide"><ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={setTrackType} label={t("toolBar.trackType")} cls="tb-types">{modesGear}</ModeIcons></div>
           <button class="btn icon tb-narrow tb-type" aria-label={pickedType.label} data-tip={pickedType.label} aria-expanded={open === "type"}
             style={{ color: pickedType.colour }} onClick={() => toggle("type")}><pickedType.icon /></button>
           {!plain && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
@@ -260,7 +266,7 @@ function TrackBar() {
       )}
       {open === "type" && (
         <div class="tool-bar-pop">
-          <ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={(ty) => { setTrackType(ty); setOpen(null); }} label={t("toolBar.trackType")} cls="tb-types" />
+          <ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={(ty) => { setTrackType(ty); setOpen(null); }} label={t("toolBar.trackType")} cls="tb-types">{modesGear}</ModeIcons>
         </div>
       )}
       {!plain && open === "speed" && (

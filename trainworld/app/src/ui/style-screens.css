@@ -498,9 +498,7 @@ svg { direction: ltr; }
 :root[dir="rtl"] .demand-selector .hint-cell + .btn { margin-left: 0; margin-right: -1px; }
 :root[dir="rtl"] .group.tool-pick > .btn:nth-child(odd) { margin-right: 0; }
 :root[dir="rtl"] .tool-modes > .btn + .btn,
-:root[dir="rtl"] .tool-modes > .btn + .modes-gear { margin-left: 0; margin-right: -1px; }
-:root[dir="rtl"] .tool-modes > .modes-gear:first-child { margin-left: 0; margin-right: auto; }
-:root[dir="rtl"] :is(.lines-gear-pop, .modes-gear-pop) { right: auto; left: 0; }
+:root[dir="rtl"] .lines-gear-pop { right: auto; left: 0; }
 :root[dir="rtl"] #topbar { padding: 0 16px 0 10px; }
 :root[dir="rtl"] .clock { padding-left: 0; padding-right: 14px; border-left: 0; border-right: 1px solid var(--rule); }
 :root[dir="rtl"] .pct { text-align: right; }

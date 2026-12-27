@@ -589,10 +589,9 @@ body.resizing, body.resizing * { user-select: none; }
 .list-vis > * { flex: none; }
 .lines-gear .btn.filtered::after { content: ""; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .lines-gear .btn.filtered { position: relative; }
-.lines-gear-pop, .modes-gear-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: max-content; max-width: 100%; box-sizing: border-box;
+.lines-gear-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: max-content; max-width: 100%; box-sizing: border-box;
   padding: 10px 12px; background: var(--bg); border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 14px; }
-:is(.lines-gear-pop, .modes-gear-pop) .h { margin: 0 0 4px; }
-.modes-gear-pop .mode-icon { display: inline-flex; flex: none; }
+.lines-gear-pop .h { margin: 0 0 4px; }
 .lines-gear-pop .h .check { font-weight: 700; }
 .lines-gear-pop .gear-cities { max-height: 186px; overflow-y: auto; gap: 4px; }
 .lines-gear-pop .gear-sec:has(.gear-cities) .h { margin-bottom: 6px; }
@@ -800,6 +799,14 @@ body.resizing, body.resizing * { user-select: none; }
 /* T-3826, T-3832: a part-ticked group box, a minus; the schematic's cities list and the Lines gear share it */
 .check input.some { border-color: var(--accent); background: var(--tint); }
 .check input.some::after { content: ""; width: calc(8 * var(--px)); height: calc(2 * var(--px)); background: var(--accent); }
+.check:has(input:disabled) { cursor: default; }
+.check input:disabled { opacity: 0.35; }
+/* T-7981: the Modes window */
+.saves-panel.modes-panel { width: min(300px, calc(var(--win-w) - 40px)); }
+.modes-group { display: grid; justify-items: start; gap: 6px; }
+.modes-group + .modes-group { margin-top: 14px; }
+.modes-row { display: inline-flex; align-items: center; gap: 8px; }
+.modes-panel .mode-icon { display: inline-flex; flex: none; }
 
 .chip {
   display: inline-grid; place-items: center; flex: none;
