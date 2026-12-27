@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-26-28",
+    "title": "New words in the track panel",
+    "text": "Your two notes on the track panel, drafted. OK like this? 1) Normal rail says train track: 'Double train track', 'Single train track', and with one track picked 'Part of double train track'. High-speed, tram and busway keep their names. 2) 'Slowest limit' becomes 'Curve speed limit' or 'Ramp speed limit', whichever holds trains back there. 3) The upkeep hover becomes short lines with only what applies, for example 'Bored tunnel: $130k per km per day', then 'Single track: 0.6x', then 'The lines here share it by their trains per day.'",
+    "since": "2026-12-26",
+    "by": "orch15",
+    "role": "main"
+  }
+]
