@@ -1,5 +1,8 @@
 # T-8043 plan: the figure comparison solves the network the game packs
 
+**Agreed (orchestrator, 12-27), with the check's fixes (T-8043-check.md, simplest, PASS WITH FIXES); these win over the text below.** 1. No `loadGame` in Node and no fallback: one explicit load in figure-net.mjs. Decode the save, convert its frame if it is an old one, `set_load_level(header.level ?? 0)`, `api.load(net)`, then `cs.api`, `cs.fares = loadFares(header.fares)`, `cs.borders`, `putInactive` if there are any, the bus street speeds from the local packs (`add_pack_streets`) when there are bus lines, then `buildSnapshot` -> `serviceFromSnapshot` -> `packService`. 2. demand_mem also calls `set_ferry` (T-8034 keeps it apart from NetIn), and `borders` is listed as "not used yet" so the unknown-key stop lets it pass. 3. test_worker_allowlist.py reads `figure_args` with `--meta` and `--save`: update it with the flags that go. 4. docs/orchestrator/landing.md has `--gaps` since 12-27: take it out again with the flag. 5. The builder runs master's `figures --player typical --rounds 3` in its own tree before its first edit, for the time comparison. 6. The script is started from the tree it measures (`os.path.join(TREE, ...)`). 7. The Rust test's comment names docs/demand-kernel.md, "Access and station-to-station times" and "Loading and crowding". The old landings T-7290, T-7654 and T-7243 are not run again. After T-8034.
+
+
 Read 12-27 on master (f2791091a). Nothing was run. App paths without a folder are in `trainworld/app/src/workers/`.
 **Go, after T-8034.** One landing for the network inputs. The fares are a second landing (see "Left for a second landing"): until it is in, the
 task's Goal is only partly true, so don't close the task on this one.
