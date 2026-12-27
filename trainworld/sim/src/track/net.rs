@@ -1516,6 +1516,8 @@ pub struct Network {
     pub conns_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
+    /// `line_vias` are as a save holds them, counted in the lines' rows, until `own_vias`.
+    pub vias_in_rows: bool,
     /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
     /// repair (`pair_window`/`off_track_in`) and split-direction migration (`store_old_side_ways`),
     /// then cleared right after. Never saved.

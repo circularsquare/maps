@@ -158,6 +158,7 @@ impl TrackWorld {
         // T-5416 / T-5677: migrate pre-level-72 saves (without `LRS1`) from `load_table` into `line_runs` before
         // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
         let migrated = self.net.migrate_runs();
+        self.net.own_vias();
         let mut fill_ops = !migrated.is_empty();
         // Old saves: keep every stop a line's stored route makes by recording passed complex neighbors as stand-ins
         // before `keep_backs`, fills and `settle_lines`.

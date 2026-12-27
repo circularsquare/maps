@@ -552,7 +552,7 @@ impl TrackApi {
             return self.refuse(Issue::StopTwice { line: id, node: station });
         }
         if let Some(slot) = insert {
-            if !split_via_hop(&mut d, r, after_idx, slot, station) {
+            if !split_via_hop(&self.w.net, &mut d, r, after_idx, slot, station) {
                 return self.refuse(Issue::LinePath { line: id });
             }
         }
@@ -575,21 +575,21 @@ impl TrackApi {
     }
 }
 
-/// The plain list shows forward waypoints followed by return waypoints in reverse order.
-fn split_via_hop(d: &mut LineData, run: usize, gap: u32, slot: u32, station: u32) -> bool {
-    let mirror = d.stops.len().checked_sub(gap as usize + 2);
-    if !d.exact && mirror.is_none() {
+/// Put `station` in the hop of the waypoints run `run`'s list shows after row `gap`, behind the first `slot` of them. A
+/// plain line can show that hop's other waypoints after earlier or later rows.
+fn split_via_hop(net: &Network, d: &mut LineData, run: usize, gap: u32, slot: u32, station: u32) -> bool {
+    if !d.exact && gap as usize + 1 >= d.stops.len() {
         return false;
     }
+    let gaps: Vec<Option<u32>> = d.vias.iter().map(|v| net.via_gap(d, v).filter(|_| v.run as usize == run)).collect();
+    let Some(hop) = gaps.iter().position(|&g| g == Some(gap)).map(|i| d.vias[i].hop_idx) else { return false };
     let mut held = 0;
-    for v in &mut d.vias {
-        let before = if v.run as usize == run && v.hop_idx == gap {
+    for (v, at) in d.vias.iter_mut().zip(gaps).filter(|(v, _)| v.run as usize == run && v.hop_idx == hop) {
+        let before = if at == Some(gap) {
             held += 1;
             held <= slot
-        } else if !d.exact && v.run as usize != run && Some(v.hop_idx as usize) == mirror {
-            true
         } else {
-            continue;
+            at < Some(gap)
         };
         if before {
             v.hop.1 = station;
@@ -598,7 +598,7 @@ fn split_via_hop(d: &mut LineData, run: usize, gap: u32, slot: u32, station: u32
             v.hop_idx += 1;
         }
     }
-    held > 0 && slot <= held
+    slot <= held
 }
 
 pub(super) fn move_visit(runs: &mut Runs, (r, idx): (usize, usize), station: u32, side: u8, place: Option<u8>, balloon: bool) {
@@ -654,7 +654,7 @@ fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool 
     !places.contains(&p) && net.against_places(s, side).contains(&p)
 }
 
-/// A clone of `d` with no stored route, stops synced, return stops kept, and waypoints re-hopped to them:
+/// A clone of `d` with no stored route, stops synced, return stops kept, and waypoints placed among them:
 /// what `lay_line` and not-running commits take.
 fn unrouted(net: &Network, d: &LineData) -> LineData {
     let mut ld = d.clone();
@@ -662,16 +662,10 @@ fn unrouted(net: &Network, d: &LineData) -> LineData {
     ld.back = None;
     ld.sync_stops(net);
     let back_stops = (!crate::track::net::line_runs_once(&ld)).then(|| ld.return_rows(net).0);
-    if let Some(stops) = back_stops.as_ref().filter(|s| s.len() >= 2) {
-        ld.back = Some(crate::track::net::RoutedBack { stops: stops.clone(), path: vec![] });
+    if let Some(stops) = back_stops.filter(|s| s.len() >= 2) {
+        ld.back = Some(crate::track::net::RoutedBack { stops, path: vec![] });
     }
-    if !ld.vias.is_empty() && (ld.stops.len() >= 2 || back_stops.as_ref().is_some_and(|s| s.len() >= 2)) {
-        let mut vias = net.hop_vias(&ld.stops, &ld.vias, 0);
-        if let Some(stops) = &back_stops {
-            vias.extend(net.hop_vias(stops, &ld.vias, 1));
-        }
-        ld.vias = vias;
-    }
+    net.place_vias(&mut ld);
     ld
 }
 
@@ -856,13 +850,15 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 }
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
-/// (unless `keep_kind` preserves `turn_end`'s explicit kind) and set each live waypoint's run (`set_via_runs`). Returns
+/// (unless `keep_kind` preserves `turn_end`'s explicit kind) and set each waypoint's run and place (`set_via_runs`). Returns
 /// `false` if a runs-once line still has an unmovable `run == 1` waypoint.
 pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) -> bool {
     if !keep_kind {
         unset_moved_kind(net, id, d);
     }
-    net.set_via_runs(d)
+    let ok = net.set_via_runs(d);
+    net.place_vias(d);
+    ok
 }
 
 /// Whether candidate `(c_new, r_new, ld_new)` beats `(c_old, r_old, ld_old)` under `choose_runs`'s single ranking:

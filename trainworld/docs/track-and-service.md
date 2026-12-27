@@ -1907,7 +1907,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, T-6488, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may
   hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
-  bound to one run and exact hop index (`hop_idx`, `run`: `0` forward along `stops`, `1` return along `back_run`), at
+  bound to one run and a hop among that run's own stops (`run`: `0` out, `1` back; `hop_idx`; `run_stop_nodes`), at
   most 4 a hop. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
   through its waypoints in order without repeating a directed `(piece, window, dir)` segment across sub-legs, each the
   first arrival on its own track. It counts only on the stretch the trains travel (`travelled`): one farther along the
@@ -1921,19 +1921,21 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   existing track (bounded by the best cycle found so far) and `propose_cycle` where crossovers are needed, picking the
   cheapest cycle in seconds (run 0 wins ties). A crossover that saves more than 20 s is laid once the place is picked,
   as for a stop (D1), so a hop that would win only with a new crossover isn't found. A waypoint on a piece that a new
-  crossover cuts stays at its spot on the ground. Exact Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)`
-  directly. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches
+  crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
+  hop between the two stops it names. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches
   use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
   requested stop order. Other stop edits keep each waypoint on its own occurrence (nearest forward `(a, b)` span to
-  `(hop_idx, hop_idx + 1)` before falling back to an adjacent stop or nearest hop); after every edit each takes the hop
-  its run's path passes it in, only one whose track is gone is dropped, and a live waypoint its path no longer passes
-  stays as it is. A reorder that runs a one-way waypoint's stops the other way moves it to the run that passes them in
+  `(hop_idx, hop_idx + 1)` before falling back to an adjacent stop or nearest hop). The place is set when the line's
+  stops are written (`place_vias`), never from its route: only a waypoint whose track is gone is dropped, and a live one
+  its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
+  span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
+  the run's own stops, after its own. A reorder that runs a one-way waypoint's stops the other way moves it to the run that passes them in
   its order, else the reorder is refused (T-6040). On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
   (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
-  `save-levels/T-5175.level`). The line tool puts one with a Shift click on track and takes it out with a click on its
+  `save-levels/T-5175.level`), both counted in the line's rows; a load turns them into own places once (`own_vias`). The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").
 - **Boarding-only and disembarking-only stops** (T-4013, T-4333; `LineData::only`, `BusRoute::only`,
   `TrackApi::set_stop_only`, notes/T-4013.md, notes/T-4333.md): a stop of a rail line (train or tram) or a bus line can

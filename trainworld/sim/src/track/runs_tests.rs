@@ -152,7 +152,6 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     let net = &mut s.a.w.net;
     net.line_stops[i] = net.stops.replace(net.line_stops[i], &[s.west, next, s.mid, s.east]);
     net.line_back[i].as_mut().unwrap().stops = vec![s.east, s.mid, next, s.west];
-    net.line_vias[i] = net.vias_now(l);
     let state = |a: &TrackApi| {
         let net = &a.w.net;
         assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
@@ -175,7 +174,7 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     assert_eq!(after.1.stops, order.iter().rev().copied().collect::<Vec<_>>());
     assert_eq!((&after.1.path, &after.2, &after.3), (&before.1.path, &before.2, &before.3), "nothing it runs over moves");
     let hops: Vec<_> = after.4.iter().map(|v| (v.0, v.1, v.2)).collect();
-    assert_eq!(hops, [(0, (next, s.east), 2), (1, (next, s.mid), 1)]);
+    assert_eq!(hops, [(0, (next, s.east), 1), (1, (s.east, s.mid), 0)]);
     assert_eq!(state(&load(a.save())), after, "and a save gives it all back");
 
     // Each waypoint is past a stop only the other way makes. Clicked in again, both go back where they were.

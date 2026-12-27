@@ -421,8 +421,8 @@ impl TrackWorld {
         ops
     }
 
-    /// T-4929, T-7190: one pass over stored line data naming gone track: updates waypoints for `aff_ids`
-    /// (`Network::vias_now`, before any clear) and clears `path` and `back` for any line in `pool` whose stored
+    /// T-4929, T-7190: one pass over stored line data naming gone track: takes the waypoints whose track is gone off
+    /// `aff_ids` (E5) and clears `path` and `back` for any line in `pool` whose stored
     /// path or kept return has a `gone_entry` (keeping stops, runs and waypoints).
     fn gone_ops(&self, aff_ids: &[u32], pool: &[u32]) -> Vec<Op> {
         let net = &self.net;
@@ -436,24 +436,19 @@ impl TrackWorld {
             if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) {
                 continue;
             }
-            let new_vias = if aff_ids.binary_search(&l).is_ok() && !net.line_vias(l).is_empty() {
-                let now = net.vias_now(l);
-                (now != net.line_vias(l)).then_some(now)
-            } else {
-                None
-            };
+            let vias_gone = aff_ids.binary_search(&l).is_ok() && net.line_vias(l).iter().any(|v| !net.via_live(v));
             let clear = if pool.binary_search(&l).is_ok() && net.line_broken.get(l as usize).copied().unwrap_or(false) {
                 let stored_back: &[PathEntry] = net.line_back.get(l as usize).and_then(Option::as_ref).map_or(&[], |b| &b.path);
                 net.gone_entry([net.line_path(l), stored_back]).is_some()
             } else {
                 false
             };
-            if new_vias.is_none() && !clear {
+            if !vias_gone && !clear {
                 continue;
             }
             let Some(mut d) = net.line_data(l) else { continue };
-            if let Some(v) = new_vias {
-                d.vias = v;
+            if vias_gone {
+                d.vias.retain(|v| net.via_live(v));
             }
             if clear {
                 d.path.clear();

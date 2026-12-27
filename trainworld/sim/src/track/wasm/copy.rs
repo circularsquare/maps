@@ -188,6 +188,7 @@ impl TrackApi {
             src.faces_onto_pieces();
         }
         crate::track::world::home_saved(&mut src);
+        src.own_vias();
         let edges: Vec<u32> = (0..src.edge_count() as u32).filter(|&e| src.edge_ok(e)).collect();
         let stations: Vec<u32> = (0..src.node_count() as u32).filter(|&n| src.station_data(n).is_some()).collect();
         let want = want_of(&src, &edges, &stations);

@@ -715,7 +715,6 @@ impl Network {
                 let mut d = self.line_data(l).unwrap();
                 if d.sync_back(self) {
                     self.line_back[i] = d.back;
-                    self.line_vias[i] = self.vias_now(l);
                     changed = true;
                 }
             }

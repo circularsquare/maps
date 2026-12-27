@@ -1683,7 +1683,9 @@ fn a_switch_keeps_the_line_running() {
         let (d, svc) = (net.line_data(l).unwrap(), &a.w.svc.lines[l as usize]);
         assert!(svc.ok && svc.running && !a.line_broken(l), "exact {}: the line stopped (ok {}, built {}, broken {})", d.exact, svc.ok, svc.built, a.line_broken(l));
         assert_eq!(d.back.as_ref().unwrap().stops, d.return_rows(net).0);
-        assert_eq!(net.vias_now(l), d.vias, "exact {}: a waypoint counted along the old stops", d.exact);
+        let own = crate::track::net::run_stop_nodes(&d);
+        let placed: Vec<_> = [0, 1].into_iter().flat_map(|r| net.hop_vias(&own[r], &d.vias, r as u8)).collect();
+        assert_eq!(placed, d.vias, "exact {}: a waypoint counted along the old stops", d.exact);
         let stops: Vec<Vec<_>> = d.runs.iter().map(|r| r.iter().map(|x| x.plat_key()).collect()).collect();
         let vias: Vec<_> = d.vias.iter().map(|v| (v.run, v.piece, v.key, v.s)).collect();
         (stops, d.path, d.back.unwrap().path, d.trains, svc.round_trip, vias)

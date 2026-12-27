@@ -7,7 +7,7 @@ use super::super::super::ferry::Boat;
 use super::super::super::moves::{self, Move, MoveKind};
 use super::super::super::net::{pack_only, Bundle, OuterGroup, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::super::super::params::*;
-use super::super::super::vias::Via;
+use super::super::super::vias::{listed_stops, Via};
 use super::super::decode::{lv_in, pis_from};
 use super::super::encode::put_pis;
 use super::super::{face_saveable, keyed_piece, live_rail, put_place, put_slot, resolve_place, OutPlace, R, W};
@@ -610,44 +610,28 @@ pub(crate) fn read_lxs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 
 // --- LRW1 / LRW2 ---
 
-/// The stops line `l`'s run `run` lists its waypoints' hops in.
-fn run_stops(net: &super::super::super::net::Network, l: u32, run: u8) -> Vec<u32> {
-    match &net.line_back[l as usize] {
-        _ if run == 0 => net.line_stops(l).to_vec(),
-        Some(b) => b.stops.clone(),
-        None => net.line_stops(l).iter().rev().copied().collect(),
-    }
-}
-
 pub(crate) fn write_lrw<const RUN: u8>(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     let vias = |l: u32| -> Vec<[u64; 4]> {
         if !c.net.line_vias(l).iter().any(|v| v.run == RUN) {
             return vec![];
         }
-        let stops = run_stops(c.net, l, RUN);
+        let Some(d) = c.net.line_data(l) else { return vec![] };
         let via = |v: &Via| {
             let e = c.edge(v.piece)?;
             let slot = c.net.edge_recs[v.piece as usize].slot_of(v.key)?;
-            let idx = v.hop_idx as usize;
-            // A return stop may use a picked stand-in station (`M` vs `S`), so its pair can differ from `stops`' there:
-            // the return run goes by position whenever that is in range.
-            let k = if idx + 1 < stops.len() && (RUN == 1 || (stops[idx], stops[idx + 1]) == v.hop) {
-                idx
-            } else {
-                stops.windows(2).position(|win| (win[0], win[1]) == v.hop)?
-            };
-            Some([e, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
+            Some([e, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, c.net.via_row(&d, v)? as u64])
         };
-        c.net.line_vias(l).iter().filter(|v| v.run == RUN).filter_map(via).collect()
+        d.vias.iter().filter(|v| v.run == RUN).filter_map(via).collect()
     };
     w.lists(tag, c.lines, vias, |w, via| w.all(via));
 }
 
 pub(crate) fn read_lrw<const RUN: u8>(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    c.net.vias_in_rows = true;
     for _ in 0..r.u()? {
         let i = r.ux()?;
         // a rail line that is there and no share, a live piece's track and two stops side by side
-        let stops = if c.whole_rail(i) { run_stops(c.net, i as u32, RUN) } else { vec![] };
+        let stops = if c.whole_rail(i) { listed_stops(c.net.line_stops(i as u32), c.net.line_back[i].as_ref(), RUN) } else { vec![] };
         for _ in 0..r.u()? {
             let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
             let hop = k.checked_add(2).and_then(|end| stops.get(k..end)).map(|win| (win[0], win[1]));

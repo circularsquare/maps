@@ -1515,10 +1515,10 @@ impl LineData {
                     at.insert(ins, k);
                 }
                 if fits && stops != self.stops {
-                    // The runs are as they were, so nothing need route the line again: what is stored by a stop's place
-                    // in the list moves with it here.
+                    // The runs are as they were, so nothing need route the line again: the return's list moves with
+                    // this one here.
                     self.stops = stops;
-                    self.sync_places(net);
+                    self.sync_back(net);
                     return;
                 }
             }
@@ -1526,17 +1526,10 @@ impl LineData {
         self.stops = stops;
     }
 
-    /// `sync_stops` for an edit that keeps both paths: no routing follows to write the return's list and the waypoints'
-    /// hops, which count along the lists.
+    /// `sync_stops` for an edit that keeps both paths: no routing follows to write the return's list.
     pub(crate) fn sync_kept(&mut self, net: &Network) {
         self.sync_stops(net);
-        self.sync_places(net);
-    }
-
-    fn sync_places(&mut self, net: &Network) {
         self.sync_back(net);
-        let (ones, vias) = (ones_of(net, &self.runs), self.vias.clone());
-        net.rehop_vias(self, crate::track::net::StopRules { ones: &ones, vias: &vias, ..crate::track::net::StopRules::NONE });
     }
 
     /// Write the stored return's list as `return_rows` has it, which the service matches it against: a normal line's has

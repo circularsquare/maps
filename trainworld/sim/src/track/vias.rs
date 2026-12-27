@@ -1,20 +1,21 @@
 //! T-4929: rail waypoints, points a rail line passes through without stopping (docs/track-and-service.md "Waypoints").
 //! A waypoint sits on one single track, a piece's track by its key at a chainage, and belongs to one hop of the line,
-//! named by the stops either side of it (`Via::hop`). A fresh route of that hop goes through it (`Network::route_cycle`);
-//! after every edit each waypoint takes the hop its path passes it in, one whose track is gone is
-//! dropped, and a live waypoint its path does not pass stays as it is (`Network::vias_now`, `TrackWorld::gone_ops`).
+//! named by its run and its place among that run's own stops (`Via::hop_idx`). A fresh route of that hop goes through it
+//! (`Network::route_cycle`). The place is set when the line's stops are written (`Network::place_vias`), never from a
+//! route; one whose track is gone is dropped (`TrackWorld::gone_ops`).
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
-use super::net::{path_edge, path_key, Network, PathEntry, StopRules};
-use super::runs::{both_stands, Stand};
+use super::net::{path_edge, path_key, run_stop_nodes, LineData, Network, PathEntry, StopRules};
+use super::runs::{service_rows, Stand};
+use std::ops::Range;
 
 /// Most waypoints one hop goes through.
 pub const MAX_HOP_VIAS: usize = 4;
 
 /// One waypoint of a rail line (`LineData::vias`), bound to an exact hop occurrence (`hop_idx`) and run direction
-/// (`run`: 0 forward along `stops`, 1 return along `back_run`). `hop` holds the two stop stations of that hop as a
-/// fallback when stops are inserted or removed around it.
+/// (`run`: 0 out, 1 back). `hop` holds the two stops of that hop, which find it again when stops are inserted or removed
+/// around it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Via {
     pub piece: u32,
@@ -24,10 +25,20 @@ pub struct Via {
     pub s: f32,
     /// The stops either side of it, in its run's order.
     pub hop: (u32, u32),
-    /// Exact 0-based hop index in its run's stop list (`stops` for run 0, return stops for run 1).
+    /// Its hop among its run's own stops (`run_stop_nodes`), from 0. A save counts it in the line's rows instead
+    /// (`Network::via_row`), which also list stops only the other run makes.
     pub hop_idx: u32,
-    /// Which run this waypoint belongs to: 0 = forward (`stops`), 1 = return (`back_run`).
+    /// Which run this waypoint belongs to: 0 out, 1 back.
     pub run: u8,
+}
+
+/// The rows a line with stops `stops` lists for run `run`: its stops, or its stored return's list.
+pub(crate) fn listed_stops(stops: &[u32], back: Option<&super::net::RoutedBack>, run: u8) -> Vec<u32> {
+    match back {
+        _ if run == 0 => stops.to_vec(),
+        Some(b) => b.stops.clone(),
+        None => stops.iter().rev().copied().collect(),
+    }
 }
 
 /// A waypoint as the cycle router carries it: piece, key and chainage in decimetres.
@@ -136,7 +147,8 @@ impl Network {
     /// inserted inside its hop); else reversed `(b, a)` in reversed order when the waypoint's track runs both ways; else
     /// the nearest hop between `a` and `b`, after `a`, before `b`, or overall (so a one-way waypoint whose hop reversed
     /// stays on its run and must be passed or refuse the edit). Those of the other run or whose track is gone are left
-    /// out.
+    /// out. `stops` are the run's own. In running order; the order within a hop stays, but for those a loop's lost first
+    /// stop leaves at the end of its closing hop.
     pub fn hop_vias(&self, stops: &[u32], vias: &[Via], run: u8) -> Vec<Via> {
         let n = stops.len();
         if n < 2 || vias.is_empty() {
@@ -151,17 +163,17 @@ impl Network {
                 .min_by(|&i, &j| self.via_hop_added_m(xy, stops[i], stops[i + 1]).total_cmp(&self.via_hop_added_m(xy, stops[j], stops[j + 1])))
                 .unwrap_or(lo.min(n_hops - 1))
         };
-        let mut out: Vec<(Via, bool)> = Vec::with_capacity(vias.len());
+        let mut out: Vec<(Via, bool, bool)> = Vec::with_capacity(vias.len());
         for v in vias.iter().filter(|v| v.run == run && self.via_live(v)) {
             let (a, b) = v.hop;
             let idx = v.hop_idx as usize;
             if idx < n_hops && pair(idx) == (a, b) {
-                out.push((Via { hop_idx: idx as u32, hop: (a, b), run, ..*v }, false));
+                out.push((Via { hop_idx: idx as u32, hop: (a, b), run, ..*v }, false, false));
                 continue;
             }
             if let Some((ia, ib)) = fwd_span(stops, a, b, idx) {
                 let k = if ib == ia + 1 { ia } else { best_dist(v, ia, ib) };
-                out.push((Via { hop_idx: k as u32, hop: pair(k), run, ..*v }, false));
+                out.push((Via { hop_idx: k as u32, hop: pair(k), run, ..*v }, false, false));
                 continue;
             }
             // Reversed stop list: flip onto `(b, a)` in reversed order when the waypoint's track runs both ways;
@@ -170,12 +182,14 @@ impl Network {
                 let mirror = n_hops.saturating_sub(1).saturating_sub(idx);
                 if let Some(k) = (0..n_hops).filter(|&k| pair(k) == (b, a)).min_by_key(|&k| k.abs_diff(mirror)) {
                     let at = out.iter().position(|o| o.1 && o.0.hop_idx == k as u32).unwrap_or(out.len());
-                    out.insert(at, (Via { hop_idx: k as u32, hop: (b, a), run, ..*v }, true));
+                    out.insert(at, (Via { hop_idx: k as u32, hop: (b, a), run, ..*v }, true, false));
                     continue;
                 }
             }
-            let ia = (0..n).filter(|&i| stops[i] == a).min_by_key(|&i| i.abs_diff(idx));
-            let ib = (0..n).filter(|&i| stops[i] == b).min_by_key(|&i| i.abs_diff(idx + 1));
+            // A loop's first stop is its last too: a hop leaves the first and arrives at the last. The other way round
+            // only for an open line that lost the stop past its end.
+            let ia = (0..n - 1).filter(|&i| stops[i] == a).min_by_key(|&i| i.abs_diff(idx)).or((stops[n - 1] == a).then_some(n - 1));
+            let ib = (1..n).filter(|&i| stops[i] == b).min_by_key(|&i| i.abs_diff(idx + 1)).or((stops[0] == b).then_some(0));
             let (lo, hi) = match (ia, ib) {
                 (Some(i), Some(j)) => (j.min(i), j.max(i)),
                 (Some(i), None) => (i.min(n_hops - 1), i.min(n_hops - 1) + 1),
@@ -183,9 +197,85 @@ impl Network {
                 (None, None) => (0, n_hops),
             };
             let k = best_dist(v, lo, hi);
-            out.push((Via { hop_idx: k as u32, hop: pair(k), run, ..*v }, false));
+            let wrapped = ia.is_none() && ib == Some(n - 1);
+            out.push((Via { hop_idx: k as u32, hop: pair(k), run, ..*v }, false, wrapped));
         }
+        out.sort_by_key(|o| (o.0.hop_idx, o.2));
         out.into_iter().map(|o| o.0).collect()
+    }
+
+    /// Set every waypoint's place among its run's own stops (`hop_vias`), in running order. Those on a run of
+    /// under two stops or whose track is gone stay as they are, behind their run's others.
+    pub(crate) fn place_vias(&self, d: &mut LineData) {
+        if d.vias.is_empty() {
+            return;
+        }
+        let own = run_stop_nodes(d);
+        d.vias = [0u8, 1].into_iter().flat_map(|run| {
+            let own = &own[usize::from(run)];
+            let mut placed = self.hop_vias(own, &d.vias, run);
+            placed.extend(d.vias.iter().filter(|v| v.run == run && (own.len() < 2 || !self.via_live(v))));
+            placed
+        }).collect();
+    }
+
+    /// The rows the service has for run `run` of `d`: each row's stop, and which of the run's own stops are in it.
+    fn service_table(&self, d: &LineData, run: u8) -> (Vec<u32>, Vec<Range<usize>>) {
+        if run == 0 { service_rows(&d.runs[0], &d.stops, false) } else { d.return_rows(self) }
+    }
+
+    /// The hop of its run's own stops that waypoint `v` of `d` is in, `v` counted in the line's rows (`listed_stops`).
+    /// None on a run of under two stops.
+    pub(crate) fn own_hop(&self, d: &LineData, v: &Via) -> Option<Via> {
+        let own = &run_stop_nodes(d)[usize::from(v.run == 1)];
+        let (_, rows) = self.service_table(d, v.run);
+        if own.len() < 2 {
+            return None;
+        }
+        if rows.len() != listed_stops(&d.stops, d.back.as_ref(), v.run).len() {
+            return self.hop_vias(own, std::slice::from_ref(v), v.run).pop();
+        }
+        let k = rows.iter().take(v.hop_idx as usize + 1).filter(|r| !r.is_empty()).last().map_or(0, |r| r.end - 1).min(own.len() - 2);
+        Some(Via { hop: (own[k], own[k + 1]), hop_idx: k as u32, ..*v })
+    }
+
+    /// The row of the line's list (`listed_stops`) that waypoint `v` of `d` comes after: of the rows its hop spans, the
+    /// one it lies nearest to. None where the list has under two stops.
+    pub(crate) fn via_row(&self, d: &LineData, v: &Via) -> Option<u32> {
+        if self.vias_in_rows {
+            return Some(v.hop_idx);
+        }
+        let listed = listed_stops(&d.stops, d.back.as_ref(), v.run);
+        let (nodes, rows) = self.service_table(d, v.run);
+        if rows.len() < 2 || v.run == 1 && nodes != listed {
+            return self.hop_vias(&listed, std::slice::from_ref(v), v.run).pop().map(|v| v.hop_idx);
+        }
+        let hop = v.hop_idx as usize;
+        let last = rows.len() - 2;
+        let lo = rows.iter().rposition(|r| !r.is_empty() && r.start <= hop).unwrap_or(0).min(last);
+        let hi = rows.iter().position(|r| !r.is_empty() && r.end > hop + 1).unwrap_or(last + 1);
+        let added = |k: usize| self.via_hop_added_m(self.via_xy(v), nodes[k], nodes[k + 1]);
+        (lo..hi.max(lo + 1)).min_by(|&i, &j| added(i).total_cmp(&added(j))).map(|k| k as u32)
+    }
+
+    /// Which hop of its list waypoint `v` of `d` shows after: an exact line's list has the run's own stops.
+    pub(crate) fn via_gap(&self, d: &LineData, v: &Via) -> Option<u32> {
+        if d.exact { Some(v.hop_idx) } else { self.via_row(d, v) }
+    }
+
+    /// Turn the waypoints of a decoded save, counted in each line's rows, into places among their runs' own stops. Once,
+    /// when the lines' runs are known and before any line is written.
+    pub(crate) fn own_vias(&mut self) {
+        if !std::mem::take(&mut self.vias_in_rows) {
+            return;
+        }
+        for l in 0..self.line_count() as u32 {
+            if !self.line_ok(l) || self.line_vias(l).is_empty() {
+                continue;
+            }
+            let Some(d) = self.line_data(l) else { continue };
+            self.line_vias[l as usize] = d.vias.iter().map(|v| self.own_hop(&d, v).unwrap_or(*v)).collect();
+        }
     }
 
     /// Set each live waypoint's run once from `d`'s runs (`run_stop_nodes`):
@@ -195,11 +285,11 @@ impl Network {
     /// - On a runs-once line (one-way loop or balloon), a live two-way return-run waypoint moves onto run 0.
     /// Returns `false` if a runs-once line still has a live `run == 1` waypoint that could not move onto run 0, or if
     /// a one-way waypoint's stops are reversed on its run and not forward on the other run.
-    pub fn set_via_runs(&self, d: &mut super::net::LineData) -> bool {
+    pub fn set_via_runs(&self, d: &mut LineData) -> bool {
         if d.vias.is_empty() {
             return true;
         }
-        let runs = super::net::run_stop_nodes(d);
+        let runs = run_stop_nodes(d);
         let runs_once = super::net::line_runs_once(d);
         let mut ok = true;
         for v in &mut d.vias {
@@ -231,14 +321,14 @@ impl Network {
         self.line_vias.get(l as usize).map_or(&[], |v| &v[..])
     }
 
-    /// Where a run's stored path `p` (matching rows `st` at path indices `at`) passes waypoint `v` on its own track, the run
-    /// stopping at `own` and shunting `e` m in.
-    fn via_in_run(&self, v: &Via, e: f64, own: &[u32], st: &[u32], p: &[PathEntry], at: &[usize]) -> Option<(usize, Via)> {
+    /// Where a run's stored path `p`, at its own stops `st` at path indices `at`, passes waypoint `v` on its own track, the
+    /// run shunting `e` m in.
+    fn via_in_run(&self, v: &Via, e: f64, st: &[u32], p: &[PathEntry], at: &[usize]) -> Option<(usize, Via)> {
         if st.len() < 2 {
             return None;
         }
         let hop_of = |i: usize| (0..st.len() - 1).rev().find(|&k| at[k] <= i).unwrap_or(0);
-        let hits: Vec<usize> = (0..p.len()).filter(|&i| self.via_hits(v.hop_via(), e, own, p, i)).collect();
+        let hits: Vec<usize> = (0..p.len()).filter(|&i| self.via_hits(v.hop_via(), e, st, p, i)).collect();
         if hits.is_empty() {
             return None;
         }
@@ -269,35 +359,13 @@ impl Network {
         Some((i, Via { hop: (st[k], st[k + 1]), hop_idx: k as u32, s, ..*v }))
     }
 
-    /// Where the rows `st` of run `rules.run` stand on its path `p` (`match_rows`), its line's own stops at `stands`.
+    /// Where run `rules.run`'s own stops `st` are on its path `p` (`match_rows`), its trains standing at `stands`.
     fn rows_at(&self, st: &[u32], stands: &[Vec<Stand>; 2], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
         if st.len() < 2 || p.is_empty() {
             return None;
         }
-        let own: Vec<u32> = stands[usize::from(rules.run)].iter().map(|s| s.node).collect();
-        let sn = self.stop_nodes_for(p, &own);
+        let sn = self.stop_nodes_for(p, st);
         self.match_rows(&sn.nodes, st, stands, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
-    }
-
-    /// Put each waypoint of `d` on the hop its run's path passes it in, once `stops` and `back` list their stops in
-    /// another order. One whose track is gone, or whose path misses it, stays as it is.
-    pub(crate) fn rehop_vias(&self, d: &mut super::net::LineData, rules: StopRules) {
-        if d.vias.is_empty() {
-            return;
-        }
-        let own = super::net::run_stop_nodes(d);
-        let stands = both_stands(&d.runs, d.one_way);
-        let fwd = self.rows_at(&super::runs::run_nodes(&d.runs, &d.stops, 0), &stands, &d.path, rules).map(|at| (&d.stops, &d.path, at));
-        let back = d.back.as_ref().and_then(|b| Some((&b.stops, &b.path, self.rows_at(&b.stops, &stands, &b.path, rules.for_run(1))?)));
-        let runs = [fwd, back];
-        let e = self.shunt_m(&own);
-        d.vias = d.vias.iter().map(|v| {
-            let r = usize::from(v.run == 1);
-            runs[r].as_ref()
-                .filter(|_| self.via_live(v))
-                .and_then(|(st, p, at)| self.via_in_run(v, e, &own[r], st, p, at))
-                .map_or(*v, |x| x.1)
-        }).collect();
     }
 
     /// Key of `v` after a running-side switch: on one-way track, the key `rekeyed` gives an entry on `v`'s track run
@@ -329,23 +397,11 @@ impl Network {
                 continue;
             }
             let runs_once = self.line_runs_once(l);
-            let (stops, path) = (self.line_stops(l), self.line_path(l));
-            let fwd_nodes = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
             let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
-            let fwd = self.rows_at(&fwd_nodes, &stands, path, self.line_rules(l)).map(|at0| {
-                let st0 = if fwd_nodes.len() == stops.len() { stops.to_vec() } else { fwd_nodes };
-                (st0, path.to_vec(), at0)
-            });
-            let back = (!runs_once)
-                .then(|| self.back_run(l))
-                .flatten()
-                .and_then(|(bs, bp)| {
-                    let at1 = self.rows_at(&bs, &stands, &bp, self.line_rules(l).for_run(1))?;
-                    Some((bs, bp, at1))
-                });
-            let runs = [fwd, back];
+            let paths = [self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()];
+            let at = [0, 1].map(|r| self.rows_at(&own[r], &stands, &paths[r], self.line_rules(l).for_run(r as u8)));
             let e = self.shunt_m(&own);
-            let passed = |v: &Via, r: usize| runs[r].as_ref().and_then(|(st, p, at)| self.via_in_run(v, e, &own[r], st, p, at));
+            let passed = |v: &Via, r: usize| at[r].as_ref().and_then(|at| self.via_in_run(v, e, &own[r], &paths[r], at));
             let vias = self.line_vias(l);
             let mut moved = false;
             let mut out: Vec<(u8, usize, Via)> = Vec::with_capacity(vias.len());
@@ -397,46 +453,5 @@ impl Network {
             }
         }
         changed
-    }
-
-    /// The waypoints line `l` keeps after an edit, read from its stored path and return run: each on the exact hop and
-    /// run its path passes it in, in running order; only waypoints whose track is gone (`!via_live`) are dropped, while
-    /// a live waypoint its run's path no longer passes stays as it is.
-    pub fn vias_now(&self, l: u32) -> Vec<Via> {
-        let vias = self.line_vias(l);
-        if vias.is_empty() {
-            return vec![];
-        }
-        let (stops, path) = (self.line_stops(l), self.line_path(l));
-        let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-        let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
-        let Some(at0) = self.rows_at(&fwd, &stands, path, self.line_rules(l)) else {
-            return vias.iter().copied().filter(|v| self.via_live(v)).collect();
-        };
-        let back = (!self.line_runs_once(l)).then(|| self.back_run(l)).flatten().and_then(|(bs, bp)| {
-            let at1 = self.rows_at(&bs, &stands, &bp, self.line_rules(l).for_run(1))?;
-            Some((bs, bp, at1))
-        });
-        let e = self.shunt_m(&own);
-        let mut out: Vec<(u8, usize, Via)> = vec![];
-        for (k, v) in vias.iter().enumerate().filter(|(_, v)| self.via_live(v)) {
-            if v.run == 0 {
-                if let Some((i, nv)) = self.via_in_run(v, e, &own[0], stops, path, &at0) {
-                    out.push((0, i, nv));
-                } else {
-                    out.push((0, path.len() + k, *v));
-                }
-            } else if let Some((bs, bp, at1)) = &back {
-                if let Some((i, nv)) = self.via_in_run(v, e, &own[1], bs, bp, at1) {
-                    out.push((1, i, nv));
-                } else {
-                    out.push((1, bp.len() + k, *v));
-                }
-            } else {
-                out.push((1, path.len() + k, *v));
-            }
-        }
-        out.sort_by_key(|x| (x.0, x.1));
-        out.into_iter().map(|x| x.2).collect()
     }
 }

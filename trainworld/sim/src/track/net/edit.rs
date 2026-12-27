@@ -500,6 +500,7 @@ impl Network {
                 if d.exact && crate::track::runs::fill_exact_blanks(self, &mut d.runs, balloon) {
                     crate::track::runs::share_ends(&mut d.runs, d.loop_kind);
                 }
+                self.place_vias(d);
             }
         }
         self.write_line_with_service(id, data, old, running)
