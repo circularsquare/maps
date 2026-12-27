@@ -698,7 +698,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
 - T-7964 [P2] {L:track-rework} {after:T-7959} Drawn bridges stop adding corners for their ramps
-  - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them. About 240 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner.
+  - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them, nor the separate code for long routes. About 320 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner. About 4 h.
   - Goal: Ten new bridges, before and after pictures seen by the track lead
   - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
