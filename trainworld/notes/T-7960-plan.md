@@ -68,13 +68,15 @@ node trainworld/checks/gates.mjs
 
 Any other changed result: stop and report it, with old and new. Changelog, `--area track`, one raw item: "a line on a long detour takes a shorter way when you build one".
 
+**If step 1's fallback is used** (second check, 12-26): `info.laid` in `op_info` holds only pieces that grew, not newly drawn ones, so add the new ones too; else a planned line misses a shortcut just drawn.
+
 ## Production files
 
 - `trainworld/sim/src/track/net/detour.rs` (new), `trainworld/sim/src/track/net.rs` (its `mod` line)
 - `trainworld/sim/src/track/wasm/detour.rs#each_detour#has_detour#line_hops#line_detours`
 - `trainworld/sim/src/track/wasm/mend.rs#relay_detours`
 - `trainworld/sim/src/track/world/impact.rs#affected_lines#rederive_ops#Why`
-- `trainworld/sim/src/track/world/impact_tests.rs#t5417_unrelated_frozen`, `trainworld/sim/src/track/wasm/detour_tests.rs` (its `line_hops` import)
+- `trainworld/sim/src/track/world/impact_tests.rs#t5417_unrelated_frozen`, `trainworld/sim/src/track/wasm/detour_tests.rs` (its `line_hops` import), `trainworld/sim/src/track/wasm/gap_tests.rs` (its `active_hops` import)
 - `trainworld/docs/track-rules.md` (R32), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md` (then `wiki_build.py`, which rewrites `trainworld/wiki/read/tracks.md`)
 - `trainworld/changelog/next.json`
 

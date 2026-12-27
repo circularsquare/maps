@@ -33,3 +33,7 @@ VERDICT: simplest
 - goals: none further away (checked all goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L55); no new refusal, no track moved, and player-picked stops/platforms/waypoints stay put per Track 6).
 
 CHECK: FAIL
+
+The FAIL above was for the first version. The plan was rewritten and checked again on 12-26: notes/T-7960-check2.md. Fixes taken into the plan.
+
+CHECK: PASS WITH FIXES
