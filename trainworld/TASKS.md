@@ -172,7 +172,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
-- T-7993 [P1] {L:edit-speed} Taking a stop off leaves every waypoint in its place (taking, 2026-12-27, agent t7993)
+- T-7993 [P1] {L:edit-speed} Taking a stop off leaves every waypoint in its place
   - Context: Taking the end stop off a normal line moves a waypoint before the new end, where no route passes it: 142 G a search, and the line stops (Boston, line 94). It should stay past the new end, as on lines with exact stops. First landing of notes/T-8011.md.
   - Goal: Both clicks are quick and the line keeps running past its waypoints
   - Other: notes/T-7993-diagnosis.md. Plan by the track lead
@@ -824,7 +824,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8037 [P3] {L:code-health} Split tools/agent_cargo.py into pool, gates, tests, and handlers
   - Context: notes/code-health-2026-12-27-tools.md finding 2: tools/agent_cargo.py (1,589 lines, 30 commits and 6 fixes in 14 days; test_agent_cargo.py 1,263 lines) bundles pool locking, test filtering, rerun gates, and a 172-line _execute checking cmd == test five times. Split into agent_cargo_pool.py, agent_cargo_gates.py, agent_cargo_tests.py, and per-subcommand handlers.
   - Goal: The four-subsystem monolith and interleaved 172-line _execute dispatch in tools/agent_cargo.py are gone.
-- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic
+- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic (taking, 2026-12-27, agent t8038)
   - Context: notes/code-health-2026-12-27-tools.md finding 4 (open since 11-28 #3): about 35 bare os.replace writes remain without Windows retry in tools/ (tasks.py save_board, reports.py, asks.py, changelog.py, agent_tokens.py, agy_session.py, question.py, recurring.py, ops/orch_watchdog.py, ops/discord_reader.py, ops/next_gemini_orch.py, aws/, country/) and board/ (build.py, history.py, linecounts.py, requests.py, helpers.py, watch.py). Route through shared_lock.write_atomic or tools/fileio.py.
   - Goal: The hand-written non-retrying os.replace writes across tools/ and board/, including tasks.py save_board for board-live.json, are gone.
 
@@ -861,7 +861,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-7559 [P2] {L:borders} {goal:D6} Commute and everyday border multipliers for each border
+- T-7559 [P2] {L:borders} {goal:D6} Commute and everyday border multipliers for each border (taking, 2026-12-27, agent t7559)
   - Context: Out in 0.6 at the earliest, after the long trips switch. Nine borders use official worker counts; open Europe shares 0.07 from four borders, most of the world takes 0.05. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows only the long trip multiplier beside trips that include commutes. Her 12-23: a lot of work before showing it.
   - Goal: Each border's multiplier has a stated source, and the country view shows commutes and long trips separately.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
@@ -921,7 +921,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries (taking, 2026-12-27, agent t6730g)
+- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7797 and T-7798 come first; T-7796 lands with F. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
