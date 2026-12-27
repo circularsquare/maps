@@ -1,5 +1,8 @@
 # T-8029 plan: the line panel's file and its import loop
 
+**Correction (12-27, T-8045):** counted from the landing log, LineInspector.tsx had 14 fixes in 14 days: 3 of the 7 commits below were fixes, and 11 more have no fix word in their subject. The task stays closed for the other reasons: the loop never caused a fault, the edits fall in `RailLineInspector`, which the moves don't shorten, and the split adds lines.
+
+
 Read 12-27 on master (1984c2a4f). Nothing was built or run in the game; the import loops were counted with a throwaway script. Paths without a folder are in
 `trainworld/app/src/ui/inspector/`.
 
