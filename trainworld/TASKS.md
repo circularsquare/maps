@@ -825,8 +825,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7775 [P1] {L:landings} Builders wait far less for Rust builds (taking, 2026-12-26, agent t7775)
-  - Context: Landings refused by a world job, the build setting (codegen-units 4096, half the processor time after an edit) and the check before filtered runs (T-7804) are done. Left: judge on a normal evening how long a one-line edit takes from asking to the first test (it was 5.4 minutes on a full machine). notes/build-waits-2026-12-24.md, notes/T-7775.md.
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
+  - Context: Landing A is in: one Rust test build a run, and an unchanged WASM isn't rebuilt. Left: judge the wait on a normal evening once T-7947's shared build folders are in.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening
   - Other: notes/build-waits-2026-12-24.md (being written)
 - T-7779 [P3] {L:checks} No false moved rail alarm after a delete
