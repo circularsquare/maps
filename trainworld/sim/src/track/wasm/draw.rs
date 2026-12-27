@@ -822,7 +822,7 @@ impl TrackApi {
         self.rail_lines().filter(|&l| net.line_broken[l as usize]).filter(|&l| {
             let Some(first) = net.line_run_stops(l).into_iter().flatten().next() else { return false };
             let i = parts.iter().position(|p| p.binary_search(&first).is_ok()).unwrap_or_else(|| {
-                parts.push(net.track_part([first].into_iter()).0);
+                parts.push(net.track_part([first].into_iter()));
                 parts.len() - 1
             });
             !self.line_within(l, &parts[i])
@@ -843,7 +843,7 @@ impl TrackApi {
         let net = &self.w.net;
         // (a two-pair quad's express pair can lie in another part)
         let express = self.route_express_first.map(|(e, _)| e).filter(|&e| net.edge_ok(e)).map(|e| net.edge_a[e as usize]);
-        let part = net.track_part([self.route_end].into_iter().chain(express)).0;
+        let part = net.track_part([self.route_end].into_iter().chain(express));
         let lines: Vec<u32> = cut_off.into_iter().filter(|&l| net.line_broken[l as usize] && self.line_within(l, &part)).collect();
         let mut laid = Laid::default();
         for l in lines {

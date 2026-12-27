@@ -257,7 +257,7 @@ impl TrackWorld {
             // A failed search can only see track joined to its stops.
             let part = std::cell::LazyCell::new(|| {
                 let ends = edges.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]]);
-                net.track_part(nodes.iter().copied().chain(ends)).0
+                net.track_part(nodes.iter().copied().chain(ends))
             });
             for l in (0..net.line_count() as u32).filter(|&l| is_rail_parent(net, l)) {
                 // Reads stored paths before `gone_ops` clears dead entries.

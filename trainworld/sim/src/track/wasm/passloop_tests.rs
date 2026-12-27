@@ -269,6 +269,112 @@ fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
         let l = line(&mut a, &st);
         assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "opposite={opposite}: line broken");
     }
+    // T-7935: an edit past a loop's far end changes the turns of the single at its near end, past the loop's own
+    // stations. Each derive compares every stub turn with the whole network's (`derive_with`).
+    for on_node in [true, false] {
+        far_end_edit(on_node);
+    }
+    long_double_constructed();
+}
+
+/// Single, then a built loop of two doubles, both its stations on the near one, and a long double drawn on past it.
+/// Constructing the long one alone makes the run too long for a loop, and the edit is a whole piece away from the loop's
+/// stations: only the stations found along the run (`beside_nodes`) lead back to the single.
+fn long_double_constructed() {
+    use crate::track::loops::passing_loop_end;
+    use crate::track::wasm::test_util::node_near;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1600.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    let double = |a: &mut TrackApi, x0: f64, x1: f64| {
+        let start = node_near(a, x0, 0.0) as f64;
+        assert_eq!(a.add_route(&[1.0, start, 0.0, 0.0, 0.0, 0.0, 0.0, x1, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    };
+    double(&mut a, 1600.0, 2200.0);
+    double(&mut a, 2200.0, 2400.0);
+    for x in [1750.0, 2050.0] {
+        assert_eq!(a.add_station(2, piece_at(&a, x), x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    double(&mut a, 2400.0, 5000.0);
+    let (near, mid, long) = (piece_at(&a, 1900.0), piece_at(&a, 2300.0), piece_at(&a, 4000.0));
+    assert!(near != mid && mid != long && !a.w.net.edge_built[long as usize], "three pieces, the long one drawn only");
+    assert!(passing_loop_end(&a.w.net, near));
+    let before = a.w.net.stubs.clone();
+    assert_eq!(a.construct(&[long], &[]), 0, "{}", a.issues());
+    assert!(!passing_loop_end(&a.w.net, near) && a.w.net.stubs != before);
+}
+
+/// Single, a passing loop, and an edit past the loop's far end that makes it no loop. `on_node`: the loop's station
+/// stands on the node between two doubles and only joins change, those a piece further on, whose second track then
+/// counts. Else two stations stand on the near part of a double split by a plain joint and one is built at its far end.
+fn far_end_edit(on_node: bool) {
+    use crate::track::wasm::test_util::{node_near, old_node_station};
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    // The singles go first: one drawn on from a double's end would be double too.
+    let doubles: &[f64] = if on_node { &[1700.0, 2000.0, 2300.0, 2600.0] } else { &[1600.0, 2200.0, 2400.0] };
+    let (from, to) = (doubles[0], doubles[doubles.len() - 1]);
+    for (x0, x1) in [(0.0, from), (4000.0, to)] {
+        assert_eq!(a.add_route(&[0.0, 0.0, x0, 0.0, 0.0, 0.0, 0.0, x1, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    }
+    for w in doubles.windows(2) {
+        let start = node_near(&a, w[0], 0.0) as f64;
+        let end = if w[1] == to { [1.0, node_near(&a, to, 0.0) as f64, 0.0, 0.0, 0.0] } else { [0.0, 0.0, w[1], 0.0, 0.0] };
+        let ends = [&[1.0, start, 0.0, 0.0, 0.0][..], &end].concat();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    }
+    if on_node {
+        let mid = node_near(&a, 2000.0, 0.0);
+        old_node_station(&mut a, mid, 200, "Mid");
+        assert!(a.w.net.anchor_of(mid).is_none(), "station stands on the node itself");
+    } else {
+        for x in [1750.0, 2050.0] {
+            assert_eq!(a.add_station(2, piece_at(&a, x), x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
+        }
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let at = |a: &TrackApi, x: f64| {
+        let n = node_near(a, x, 0.0);
+        assert!((a.w.net.node_x[n as usize] - x).abs() < 1.0 && a.w.net.port_count(n) == 2, "a joint at {x}");
+        n
+    };
+    let derive = |a: &mut TrackApi| {
+        let t = a.w.net.take_touch();
+        a.w.net.derive(&t);
+    };
+    let same_as = |a: &TrackApi, before: &crate::track::stubturn::StubTurns, same: bool| assert_eq!(a.w.net.stubs == *before, same, "on_node={on_node}");
+    if on_node {
+        let (far, past) = (at(&a, 2300.0), at(&a, 2600.0));
+        // Piece `far` to `past` joined by one of its tracks alone, so it counts as single.
+        let beyond = piece_at(&a, 2450.0);
+        let key_ends = a.w.net.edge_recs[beyond as usize].recs()[0].end;
+        let w = usize::from(a.w.net.end_node(beyond, 1) == far);
+        let whole = a.w.net.conns_at(past).to_vec();
+        let only = |a: &TrackApi, n: u32, id: u32| a.w.net.conns_at(n).iter().copied().filter(|&(x, y)| x == id || y == id).collect::<Vec<_>>();
+        let (at_far, at_past) = (only(&a, far, key_ends[w]), only(&a, past, key_ends[1 - w]));
+        assert!(!at_far.is_empty() && !at_past.is_empty() && at_past != whole);
+        a.w.net.set_conns(far, at_far);
+        a.w.net.set_conns(past, at_past.clone());
+        derive(&mut a);
+        assert_eq!(a.w.net.line_slots(beyond, false).len(), 1);
+        let before = a.w.net.stubs.clone();
+        for (conns, same) in [(whole, false), (at_past, true)] {
+            a.w.net.set_conns(past, conns);
+            derive(&mut a);
+            same_as(&a, &before, same);
+        }
+    } else {
+        at(&a, 2200.0);
+        let far = at(&a, 2400.0);
+        let before = a.w.net.stubs.clone();
+        let st = StationData { name: "Far".into(), at: Default::default(), id: None, platform: 40, ..a.w.net.station_data(station_near(&a, 1750.0)).unwrap() };
+        for (data, same) in [(Some(StationData { built: false, ..st.clone() }), true), (Some(st), false), (None, true)] {
+            a.w.net.set_station(far, data).unwrap();
+            derive(&mut a);
+            same_as(&a, &before, same);
+        }
+    }
 }
 
 /// Node station `n` stands on two double pieces whose tracks keep their place, 4 m apart, along its whole platforms and

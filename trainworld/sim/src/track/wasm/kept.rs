@@ -19,7 +19,7 @@
 //! passages and station buildings.
 
 use super::*;
-use crate::track::loops::beside_node;
+use crate::track::loops::beside_nodes;
 use crate::track::net::{app_entry, with_part, PathEntry, Spreads};
 use crate::track::service::LineSvc;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -664,9 +664,7 @@ impl Kept {
                 nodes.extend(k);
                 // a passing loop station is priced by what lies beyond its piece's ends (`loops::on_loop`): the stations
                 // on the pieces beside this one, and at their far ends, read it too
-                for v in k {
-                    beside_node(n, v, &[], &mut nodes);
-                }
+                beside_nodes(n, &k, &[], &mut nodes);
             }
             if now == was {
                 continue;
@@ -707,7 +705,7 @@ impl Kept {
         // (the same for a station placed, removed or changed with no edge edited: those beside the node it stood on)
         for v in nodes.clone() {
             let was = self.n.get(v as usize).and_then(|k| k.piece);
-            beside_node(n, v, &[was, n.anchor_of(v).map(|a| a.0)].into_iter().flatten().collect::<Vec<_>>(), &mut nodes);
+            beside_nodes(n, &[v], &[was, n.anchor_of(v).map(|a| a.0)].into_iter().flatten().collect::<Vec<_>>(), &mut nodes);
         }
         nodes.sort_unstable();
         nodes.dedup();

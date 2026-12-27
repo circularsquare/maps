@@ -251,9 +251,9 @@ impl Network {
         let reached = if let Some(saved) = saved {
             // A removed anchor no longer leads to its former host.
             let hosts = recut.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e));
-            let (part, reached_edges) = self.track_part(nodes.iter().chain(&t.stations).copied().chain(hosts));
-            self.update_stub_turns(saved, &reached_edges, &edges);
-            part
+            let starts: Vec<u32> = nodes.iter().chain(&t.stations).copied().chain(hosts).collect();
+            self.update_stub_turns(saved, &self.stub_reach(&starts), &edges);
+            self.track_part(starts.into_iter())
         } else {
             vec![]
         };

@@ -127,7 +127,7 @@ impl<'a> Search<'a> {
 impl Network {
     /// Cuts join their station to both ends of the host piece. Keep dead seeds too
     /// because a line may still refer to a stop just removed.
-    pub(crate) fn track_part(&self, seeds: impl Iterator<Item = u32>) -> (Vec<u32>, Vec<u32>) {
+    pub(crate) fn track_part(&self, seeds: impl Iterator<Item = u32>) -> Vec<u32> {
         use std::collections::HashSet;
         let mut nodes = HashSet::new();
         let mut pieces = HashSet::new();
@@ -136,8 +136,7 @@ impl Network {
             if !nodes.insert(n) || !self.node_ok(n) {
                 continue;
             }
-            let ends = self.node_ports[n as usize].ends().iter().map(|c| c >> 1);
-            for e in ends.chain(self.anchor_of(n).map(|x| x.0)).chain(self.dedges.bp_hosts.get(&n).copied()) {
+            for e in self.pieces_of(n) {
                 if self.edge_ok(e) && pieces.insert(e) {
                     todo.extend(self.piece_nodes(e));
                     todo.extend(self.stops_cut_on(e));
@@ -146,7 +145,81 @@ impl Network {
         }
         let mut nodes: Vec<_> = nodes.into_iter().collect();
         nodes.sort_unstable();
-        (nodes, pieces.into_iter().collect())
+        nodes
+    }
+
+    /// The pieces ending at live node `n` and the one it stands partway along.
+    fn pieces_of(&self, n: u32) -> impl Iterator<Item = u32> + '_ {
+        let ends = self.node_ports[n as usize].ends().iter().map(|c| c >> 1);
+        ends.chain(self.anchor_of(n).map(|x| x.0)).chain(self.dedges.bp_hosts.get(&n).copied())
+    }
+
+    /// The pieces whose stub turn can read one of nodes `starts` or a piece there. A stub walk ends at the first built
+    /// station, but at each node it asks whether a single beside it meets a passing loop, which reads the loop's
+    /// stations and the track past its far end. So the way back from there can hold one built station more, and any
+    /// number along the loop: this stops at the second, counting none on a run that could be a loop. A station
+    /// that reads a start (`beside_nodes`) is one too.
+    pub(super) fn stub_reach(&self, starts: &[u32]) -> Vec<u32> {
+        use std::collections::{HashMap, HashSet};
+        let hosts: Vec<u32> = starts.iter().filter(|&&n| self.node_ok(n)).flat_map(|&n| self.pieces_of(n)).collect();
+        let mut first = starts.to_vec();
+        crate::track::loops::beside_nodes(self, starts, &hosts, &mut first);
+        let (mut nodes, mut pieces) = (HashSet::new(), HashSet::new());
+        // Whether a piece's run could be a loop, worked out once for all its pieces.
+        let mut rooms: HashMap<(u32, bool), bool> = HashMap::new();
+        // By how many built stations the way there has passed.
+        let mut todo = [first, vec![]];
+        for passed in 0..todo.len() {
+            while let Some(n) = todo[passed].pop() {
+                if !nodes.insert(n) || !self.node_ok(n) {
+                    continue;
+                }
+                for e in self.pieces_of(n).filter(|&e| self.edge_ok(e)) {
+                    let mut reach = |m: u32, between: usize| {
+                        let here = usize::from(self.platform_len(m) > 0 && self.station_built(m));
+                        if let Some(next) = todo.get_mut(passed + between + here) {
+                            next.push(m);
+                        }
+                    };
+                    pieces.insert(e);
+                    let mut on_loop = false;
+                    for built in [false, true] {
+                        // Its run was taken in from another of its pieces, for no more stations than here.
+                        if let Some(&fits) = rooms.get(&(e, built)) {
+                            on_loop |= fits;
+                            continue;
+                        }
+                        let (run, fits) = crate::track::loops::loop_room(self, e, built);
+                        rooms.extend(run.iter().map(|&p| ((p, built), fits)));
+                        on_loop |= fits;
+                        for p in run.into_iter().filter(|_| fits) {
+                            pieces.insert(p);
+                            self.piece_nodes(p).for_each(|m| reach(m, 0));
+                        }
+                    }
+                    if !on_loop {
+                        for m in self.piece_nodes(e) {
+                            reach(m, self.stations_between(e, n, m));
+                        }
+                    }
+                }
+            }
+        }
+        pieces.into_iter().collect()
+    }
+
+    /// The built stations along piece `e` between nodes `n` and `m` on it.
+    fn stations_between(&self, e: u32, n: u32, m: u32) -> usize {
+        let cuts = self.cuts_of(e);
+        let place = |k: u32| {
+            if k == self.edge_a[e as usize] {
+                return 0.0;
+            }
+            let cut = cuts.iter().find(|c| c.2 == k).map(|c| c.1);
+            cut.or_else(|| self.host_at(k, e).map(|b| b.chainage())).unwrap_or(self.edge_len[e as usize])
+        };
+        let (a, b) = (place(n), place(m));
+        cuts.iter().filter(|c| a.min(b) < c.1 && c.1 < a.max(b) && self.station_built(c.2)).count()
     }
 
     pub fn bus_busways(&self, l: u32, ways: impl FnOnce() -> std::sync::Arc<bus::busway::Busways>) -> bus::BuswayUse {

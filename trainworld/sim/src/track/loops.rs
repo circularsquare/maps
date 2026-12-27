@@ -48,6 +48,30 @@ fn loop_cap(stations: usize, run: f64) -> f64 {
     k * (LOOP_PLATFORM_M + 2.0 * run) + 2.0 * CUT_ROOM_M + MIN_WINDOW_M * (k - 1.0)
 }
 
+/// Whether double track `pieces` is short enough to be the passing loop of the stations `on` takes there, `run` m past each.
+fn fits_loop(net: &Network, pieces: &[u32], run: f64, on: impl Fn(u32) -> bool) -> bool {
+    let long: f64 = pieces.iter().map(|&p| net.edge_len[p as usize]).sum();
+    if long <= loop_cap(1, run) {
+        return true;
+    }
+    let mut stations: Vec<u32> = pieces.iter().flat_map(|&p| net.platforms_on(p, 0.0).into_iter().map(|x| x.node)).filter(|&m| on(m)).collect();
+    stations.sort_unstable();
+    stations.dedup();
+    long <= loop_cap(stations.len(), run)
+}
+
+/// The `loop_run` through `e` and whether it is double track of a length that allows a passing loop. `passing_loop_end`
+/// holds on no other run, whatever lies beyond this one's ends.
+pub(crate) fn loop_room(net: &Network, e: u32, built: bool) -> (Vec<u32>, bool) {
+    if net.line_slots(e, built).len() != 2 {
+        return (vec![e], false);
+    }
+    let pieces = loop_run(net, e, built);
+    let run = pieces.iter().map(|&p| loop_run_out(net.edge_kind[p as usize])).fold(0.0, f64::max);
+    let fits = fits_loop(net, &pieces, run, |_| true);
+    (pieces, fits)
+}
+
 /// Piece `e` is a crossover's single: linked at both ends alongside a 2+ track piece to the same two nodes (T-3974 / T-5172).
 pub(crate) fn crossover(net: &Network, e: u32) -> bool {
     net.is_crossover_single(e)
@@ -149,16 +173,8 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
             if !pieces.iter().all(|&p| net.edge_ok(p) && tracks(p) == 2 && !crossover(net, p)) || !single_beyond(&pieces) {
                 return false;
             }
-            let run = loop_run_out(net.edge_kind[e as usize]);
-            let long: f64 = pieces.iter().map(|&p| net.edge_len[p as usize]).sum();
-            if long <= loop_cap(1, run) {
-                return true;
-            }
             // (built: the constructed stations alone, one still in the blueprint adds no room)
-            let mut on: Vec<u32> = pieces.iter().flat_map(|&p| net.platforms_on(p, 0.0).into_iter().map(|x| x.node)).filter(|&m| !built || m == n || net.station_built(m)).collect();
-            on.sort_unstable();
-            on.dedup();
-            long <= loop_cap(on.len(), run)
+            fits_loop(net, &pieces, loop_run_out(net.edge_kind[e as usize]), |m| !built || m == n || net.station_built(m))
         }
         None => {
             let pieces: Vec<u32> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&c| !built || net.edge_built[c as usize]).collect();
@@ -174,22 +190,21 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
     }
 }
 
-/// The nodes whose station reads node `v`: the stations at the ends of the pieces at `v` or among `pieces`, the
-/// anchors on any 2-track `loop_run` touching `v` (for `on_loop` across split loops of any length), and
+/// The nodes whose station reads one of nodes `vs`: the stations at the ends of the pieces at it or among `pieces`, the
+/// anchors on any 2-track `loop_run` touching it (for `on_loop` across split loops of any length), and
 /// the anchors whose platforms can reach them (`anchors_near`).
-pub(crate) fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
-    let ports: Vec<u32> = if (v as usize) < n.node_ports.len() && n.node_alive[v as usize] { n.node_ports[v as usize].ends().iter().map(|&c| c >> 1).collect() } else { vec![] };
-    let ys: Vec<u32> = pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)).collect();
+pub(crate) fn beside_nodes(n: &Network, vs: &[u32], pieces: &[u32], out: &mut Vec<u32>) {
+    let ports = vs.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| n.node_ports[v as usize].ends().iter().map(|&c| c >> 1));
+    let mut ys: Vec<u32> = pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)).collect();
+    ys.sort_unstable();
+    ys.dedup();
     for &y in &ys {
         out.extend([n.edge_a[y as usize], n.edge_b[y as usize]]);
-        if n.edge_recs[y as usize].n() == 2 {
-            for p in loop_run(n, y, false) {
-                out.extend(n.stops_cut_on(p));
-            }
-        }
-        if n.built_tracks(y) == 2 {
-            for p in loop_run(n, y, true) {
-                out.extend(n.stops_cut_on(p));
+        for built in [false, true] {
+            if n.line_slots(y, built).len() == 2 {
+                for p in loop_run(n, y, built) {
+                    out.extend(n.stops_cut_on(p));
+                }
             }
         }
     }
@@ -219,7 +234,7 @@ pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
                 }
                 let len = pieces.iter().map(|&p| net.edge_len[p as usize]).sum::<f64>();
                 snap_window(len, (0.0, net.platform_reach(n) + loop_run_out(net.edge_kind[e as usize]))).1 == len
-            }) || net.platforms_on(e, 0.0).iter().any(|p| on_loop(net, p.node, built))
+            }) || net.stops_cut_on(e).any(|m| on_loop(net, m, built))
         })
     })
 }

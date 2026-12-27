@@ -400,7 +400,7 @@ impl TrackWorld {
         nodes.extend(self.net.anchors_touching(&scope));
         for &n in longer {
             let cover: Vec<u32> = self.net.platform_cover(n).into_iter().map(|c| c.piece).collect();
-            crate::track::loops::beside_node(&self.net, n, &cover, &mut nodes);
+            crate::track::loops::beside_nodes(&self.net, &[n], &cover, &mut nodes);
         }
         let mut spread_owners = std::collections::BTreeSet::new();
         collect_spread_nodes(inv, &mut spread_owners);
