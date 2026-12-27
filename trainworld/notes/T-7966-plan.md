@@ -1,5 +1,8 @@
 # T-7966: an undo is answered like the click it takes back
 
+**Changed after step 0's counts (orchestrator, 12-27; wins over the text below; design and counts in notes/T-7966.md).** Undo itself is cheap (7.0 G on the big save); it pays the click's owed train work first (39.8 of 46.7 G). Steps 2 and 3 and the cash change are off. Instead, one landing: **B**, the settle runs one round at a time (rounds up to 2.3 G, not one call of 34 G), on its own copy, so nobody reads rates that are still moving; a click between rounds drops the unfinished settle and owes one for both. **A**, an undo of a lone click drops its owed work at any point before the timing. **Redo** of a dropped click answers as the click did. Same end state bit for bit, same total work within 1%. Stop if B passes 120 lines.
+
+
 Track lead, 12-26, from the code on master 7707cd079 and `T-7966-diagnosis.md` (by reading; nothing was run). Checked 12-26, PASS WITH FIXES (`T-7966-check.md`), its six fixes are in. One landing, Claude Opus, about 3 h. **After T-7959**, and after T-7782 and T-7778, which change the same files.
 
 ## 1. What is wrong
