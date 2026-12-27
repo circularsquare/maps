@@ -108,12 +108,13 @@ Gone against the old plan: E (T-7600's landing B does it), C and its 2.5 to 3 h 
 Minutes are guesses set beside T-7577 (47), T-7609 (33) and the old plan's figures. All Opus: a wrong number here is quiet.
 
 ### D. Sandbox border values above 1
+**The part to build is `T-7796-plan.md`, D and F together, with the check's fixes in. Where it differs from this section, it is right.**
 **Built and landed with F, never before it** (read of 12-25, `T-6730-read2-saves.md`, confirmed in the code). On master a saved 1 means "no border": `NO_BORDER` lifts both directions and the cap holds each at 1. The income rule gives the two directions different factors, so without `NO_BORDER` and the cap, but still on that rule, a saved 1
 (and any value near it) would push the richer side over no border and drop the poorer side under it. F replaces the income rule by a number for each direction, and trips abroad all change then anyway: from there a value is the pair's number for both directions together, its two directions keep their proportion, and an old save's 1 loads as 1.
 One shared limit beside `savedBorders` in `saveFile.ts` (finite, 0 to a top value), read by the clock worker's `border` op, `savedBorders` (so `sharedSave.ts` and both
 `clockSaveOpen.ts` calls follow), `stepBorder` and CountryView's typed value, which clamps to it so the worker never refuses a value the page sent (a refused value breaks
 undo: `T-6730-read-undo.md`). The cap at 1 and `NO_BORDER` go: a value is the pair's own number. Saved values of 0 to 1 load as they are. The top value: 100. **Commutes and everyday trips at 1 and up stand at their full level, as today at 1** (`ratioOf` in
-`borderMults.ts`); below 1 they scale as today. The hand-listed pairs of zones (`named`) too: `borders.rs` and `borderTrips` hold them by the long trips' ratio (`r.k.min(1/f)`), which at 1 and up can be far under 1 where the pair's own number is big (Norway to Spain 12), so at 1 and up they take 1/f; a pair at its own number, whatever it is, is untouched. A pair whose own number is
+`borderMults.ts`); below 1 they scale as today. The hand-listed pairs of zones (`named`) too: `borders.rs` and `borderTrips` hold them by the long trips' ratio (`r.k.min(1/f)`), which at 1 and up can be far under 1 where the pair's own number is big (Norway to Spain 12), so at 1 and up they take 1/f, worked out by `ratioOf` and handed to the sim, which can't tell; a pair at its own number, whatever it is, is untouched. A pair whose own number is
 over the top value keeps its own number until the player changes it, and can always be set back to it. One test's expected result changes: `a_pairs_trips_scale_by_its_ratios` (t4632.rs) asserts that a huge
 ratio is held at 1; it then asserts number x ratio, with no cap.
 
@@ -152,6 +153,7 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
 - A worker runs `--dry` only. The orchestrator's run writes `border_factors.json`, then `gtmdview_plan.py`. Nothing in the game reads either yet.
 
 ### F. The switch
+**The part to build is `T-7796-plan.md`. Where it differs from this section, it is right.**
 Built in the switch days' one tree, after T-7600 C, income by region and visitors. Run 1, sim and app:
 - T-7600 B's function (the four numbers of a zone or place for a domestic or an abroad pair) answers for an abroad pair: leaving nearby `g x near_open`, leaving faraway `pop`, arriving nearby `a`, arriving faraway `ta`. Everything about visitors from abroad, rooms and list, is in `tx`; F works it out with `extras()` (`market_zones.py`, H2's), and no file stores the extras.
 - **The 0.3 on nearby trips abroad** is one constant in the rule, beside W and the 1.4 (`longhaul.json`, copied into the registry's rule), read by Rust, `marketRule.ts`, `longtrip_fit.py` and `border_fit.py`, so fit and game can't differ; required, no default. Most readers get it where they get the border number (`pair_trip_rule`, `rule_b`, `TripPrep::factors`, `pairFactors`, `Market.directed`). **One works its trips out by itself and has to be changed by hand: `free` in `marketRule.ts#workSums`** (the country view's trips over each border), which `t1148` doesn't test. It applies to every pair of two countries, closed ones too, in near totals, zone pairs and solved pairs alike; commutes and everyday trips never take it.
@@ -169,7 +171,7 @@ Built in the switch days' one tree, after T-7600 C, income by region and visitor
   Not the column `makes`, which is for `fh`: its mean is weighted by faraway domestic trips and would raise trips abroad (Honduras about 20%, Hungary 13%). A place with no line takes its nearest listed neighbor's in the same country: `income_factors(places, "makes_abroad")`, step 2's lookup, takes the column's name.
   **`border_fit.py` reads `fx` and `tx` from the rows** and stops working them out (`field_legs`, `Inputs.tx`): one source, so fit and game can't differ. Rows without them are refused, as those without `near_open` are.
 - The border number comes from the table, in Rust and `marketRule.ts`. A closed border's long trips come from the table too; commutes and everyday trips across it stay 0.
-- Refused at load: a rule without the table, a row without `near_open`, `fx` or `tx`. No fallback, or a wrong curve would load quietly.
+- Refused at load: a rule without the table. A row without `near_open`, `fx` or `tx` is refused by `market_check.py` and `border_fit.py`, not at load: `market_pack` opens its rows before Python adds `fx` and `tx`, as with `fh`.
 Run 2, pipeline and text: `assign_places` writes the table into the rule; the rows step writes `fx`, `tx`; docs, wiki, changelog, tests; **and everything that reads what run 1 deletes, in the same landing**, or every world run fails:
 - `market_zones.Field._terms` reads `eps_t`, `D1_km`, `G` on every call: the old faraway sums go from `Field`, and `build` stops writing `zone_nt`; `build.rs` stops refusing files without it (files that have it stay valid).
 - `longtrip_fit.py`: `KNOBS`, `Scenario.ratios`, `Market.normalisers`, `Field.with_rule`, the `closed` table go; abroad is table x unit trips, near totals as the new rows hold them. `tools/demandview/helper.py` uses `Scenario.legs` and `average_pair`: checked with it.
@@ -186,7 +188,7 @@ With both kinds on one curve, `max(d, D1_km)^G / d^1.4` x the old tail becomes t
 moves W, so compare trips. Both can run on the tree's rows because A3 takes nothing from their near totals.
 
 ### G. The viewer follows, leftovers go
-`gtmdview_plan.py` stops reading the income rule. The `--near-open` command goes.
+`gtmdview_plan.py` stops reading the income rule. The `--near-open` command goes, and what is left of `longhaul_fit.py`: it fits a model the game no longer has (`BANDS`, `REGIONS` and `region_of` move to `tools/demandview/helper.py`).
 
 ## Deleted
 
