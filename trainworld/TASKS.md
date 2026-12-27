@@ -176,7 +176,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
-- T-7993 [P1] {L:edit-speed} Taking a stop off leaves every waypoint in its place
+- T-7993 [P1] {L:edit-speed} Taking a stop off leaves every waypoint in its place (taking, 2026-12-27, agent t7993)
   - Context: Taking the end stop off a normal line moves a waypoint before the new end, where no route passes it: 142 G a search, and the line stops (Boston, line 94). It should stay past the new end, as on lines with exact stops. First landing of notes/T-8011.md.
   - Goal: Both clicks are quick and the line keeps running past its waypoints
   - Other: notes/T-7993-diagnosis.md. Plan by the track lead
