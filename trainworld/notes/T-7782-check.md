@@ -33,4 +33,6 @@ VERDICT: simplest
 
 CHECK: PASS WITH FIXES
 
-This check read the first version of the plan. All its fixes are in the rewritten plan (track lead, 12-26), which needs its own check.
+This check read the first version of the plan. The rewritten plan was checked in `T-7782-check2.md`; the fixes of both are taken in (track lead, 12-26).
+
+CHECK: PASS WITH FIXES

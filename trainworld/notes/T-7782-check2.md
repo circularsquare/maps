@@ -37,4 +37,8 @@ VERDICT: simplest
 - **Landing 1 (own places):** CHECK: PASS WITH FIXES (fix `wasm/platforms.rs#unrouted`, update stale T-7785 / `t6022_unreachable_waypoint_breaks_line` 2-run rule in §1 & §6.1, and note the own-to-row empty-range clamp and `held-saves.mjs` pre-wasm order).
 - **Landing 2 (one-way loop switch + T-7833):** CHECK: PASS
 
+## Fixes taken into the plan
+
+Track lead, 12-26: `unrouted` listed and changed, the T-7785 claims and the stop rule rewritten, the shared-row case, the held saves run first. Landing 2 is now T-7956 with its own plan; its text is the one checked here, plus the undo line.
+
 CHECK: PASS WITH FIXES
