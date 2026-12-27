@@ -18,12 +18,12 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | What | Where it is | My next step |
 |---|---|---|
 | **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | both landings on master 12-25 | look at its screenshots before she tests |
-| **T-7950, T-7951**: a crossover beside a ramp breaks the whole line (her Edinburgh line 8, 12-26: 137 km detour, Broomhill blamed) | `notes/T-7950-plan.md`; T-7950 landed 12-26, T-7951 dropped 12-27 | 12-27: both clicks work on 8800 (f28573817) on a copy of her save, Auto-build on and off; she was asked that day to try. One odd thing, not explained: Broomhill's offer after Lorne's said "a crossover ($40.7M)", about the price of two; T-7951's game run looks at it. T-7950's builder comes with a count of ramps it can't hold: storing the ramp instead is T-7959 (P1, planned in `notes/T-7959-plan.md`, building since 12-26 22:15; then T-7964, new bridges: eleven picture pairs fine 12-27, lands after the long trips, changelog item asked; R7 and one new row OK'd by Anita 12-26; before T-7951, T-7760, T-7783). T-7958 folds into T-7959 landing 1. (T-7864 done; T-7556 planned, P2) Detour causes left: T-7960 (building since 12-26 22:15; R32's new wording OK'd by Anita 12-26), T-7961, T-7962; list in `notes/T-7960.md`. |
+| **T-7958** (P2): the check on 8800 that notes moved track also watches ramps | `notes/T-7958-plan.md`, handed over 12-27 | none. Edinburgh line 8 itself is done: Anita tried it 12-27, "fine" (T-7950, T-7959, T-7960, T-7964 on master, T-7951 dropped). Detour causes left: T-7961 (needs R80, her word), T-7962; list in `notes/T-7960.md` |
 | **T-7884, T-7885, T-7886**: three small ones (T-7863 is on 8800) | 12-26: T-7884 folds into T-7782; T-7885 planned, after T-7806 landing 3 and T-7546; T-7886 planned, after T-7847 landing 2; the orchestrator runs the checks | none; T-7885 has one new string for her review |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
 | Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
-| **T-7993, T-8011, T-7781, T-7783, T-7805**: a line is one circle of stops and waypoints (T-7782, T-7956 on master) | design `notes/T-8011.md`, four landings in that order; `notes/T-7993-plan.md` is landing 1: built 12-27, Boston 144 and 520 G to 2.1 and 0.6, both picks agreed (end passes to a one-way stop past it; pick up/drop off joined); landing. Landing 2 in three: A `T-8011-plan.md` (passed its check), B `T-8017-plan.md` (after its check 12-27: one-place edits keep waypoints by comparing the run before and after, carry rule only for whole new lists), C (circle) no plan yet | plan C after B; then new plans for T-7781 and T-7783 (the old ones are out of date) and the rows for R52, R53/D4, R22 to her, full texts. With T-7783: her "all hidden from the player" |
+| **T-7993, T-8011, T-7781, T-7783, T-7805**: a line is one circle of stops and waypoints (T-7782, T-7956 on master) | design `notes/T-8011.md`, four landings in that order; landing 1 (T-7993) on master 12-27. Landing 2 in three: A `T-8011-plan.md` (building since 12-27), B `T-8017-plan.md` (after its check 12-27: one-place edits keep waypoints by comparing the run before and after, carry rule only for whole new lists), C (circle) no plan yet | plan C after B; then new plans for T-7781 and T-7783 (the old ones are out of date) and the rows for R52, R53/D4, R22 to her, full texts. With T-7783: her "all hidden from the player" |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
 | Normal lines as a ring | her 12-27: "i also thought we were getting rid of the concept of "end" of line. did we also decide not to do that?" | landing 2 of `notes/T-8011.md` |
 | **T-7902, T-7908, T-7912, T-7894, T-7878** done, for 0.5.2. **T-7906** (one-way track under a two-track station): the update after, her 12-26 "yea"; being built, its plan is on master | orchestrator | none; look at T-7894's and T-7881's pictures before she tests |
@@ -43,7 +43,7 @@ With the orchestrator, nothing for me (12-26 evening): T-7727 landing 2, T-7885,
 
 ## Waiting on her
 
-Trying Line 8 in Edinburgh on 8800 (a-2026-12-27-6). T-7864's rules have her yes ("yes new rules ok.", "ok that rule for picking ends is fine."), and so does taking off all of a station's stops when zoomed out ("exception: yeah thats fine") and adding one each way on a new station ("yes exception fine").
+Nothing of mine is open with her (12-27). T-7864's rules have her yes ("yes new rules ok.", "ok that rule for picking ends is fine."), and so does taking off all of a station's stops when zoomed out ("exception: yeah thats fine") and adding one each way on a new station ("yes exception fine").
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
@@ -109,7 +109,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
   Later that day: "anyone whos using auto build off probably doesn't really want to rely on auto crossovers so we should mostly juts be looking at whats already there idk".
 - 12-25, the one-way warning only between joined tracks (R58, T-7829): "i think this rule is fine".
 - 12-25, C builds only the selection when there is one (T-6172): "yeah sure"
-- 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..."
+- 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..." 12-27, one price for every track (now 0.2 + 0.4 a track): "actually idk if this is worth doing"; told her to leave it, no task.
 - 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would
   thatconsistent rule be?"
 - 12-22, on doubling a line: "this crossover stuff seems like we are kinda creeping away from predictability".
