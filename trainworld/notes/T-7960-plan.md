@@ -83,3 +83,7 @@ Shares sim/src/track/wasm/detour.rs with T-7951: one after the other, either fir
 - `trainworld/changelog/next.json`
 
 
+
+## Change after the review (12-26)
+
+Section 2, point 2, "its shorter way uses such a piece", becomes: the shorter way passes a place this edit opened, which is a built piece on it, or a built crossover with an end on it. `least_hop_m` measures without asking how tracks join, so a crossover built on track that was already there is never on the short way itself.
