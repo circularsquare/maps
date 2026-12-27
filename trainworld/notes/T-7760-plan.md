@@ -114,3 +114,9 @@ Docs, `track-and-service.md`: the paragraph on saved marks ("From body level 16"
 - **After T-7970's landing 1** (tree t7970: `wasm/turns.rs`, `net/cycle.rs`; it adds no reader of these functions).
 - **Not beside** T-7928 (claims all of `net/cycle.rs`), T-7951 or T-7973 part B (`wasm/turns.rs`). T-7929 shares only `tram_tests.rs` and a doc, T-7927 nothing. T-7761 comes after.
 - About 35 lines out, 20 in, tests about 70 in. About 75 minutes, one landing. Claude Opus: a wrong answer here shows up as a line quietly losing its crossover.
+
+## Fixes from the second check (T-7760-check2.md, 12-27; they win over the text above)
+
+1. Section 6 item 3 can't be set up as written: a new planned station over a built crossover is refused, and stays refused. Only lengthening a planned station may move a built crossover (E32). Place a shorter planned station clear of the built crossover, then lengthen it over the crossover's end. Section 4's table row says "lengthening a platform".
+2. Four readers of `crossover(e)` only ask whether it is there and don't need the track beside it: one in world/impact.rs, one in net/propose.rs, two in net/xo_room.rs. They stay as they are; don't count them among those that need it.
+3. A save from before level 16 with a crossover across singles in `auto_turnbacks` would keep it unmarked. None of the 43 saves has one. When the load found the marks missing, mark the pieces in `auto_turnbacks` too if that is one line; if it takes more, leave it and say so in the report.
