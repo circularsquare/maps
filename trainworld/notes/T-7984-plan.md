@@ -60,7 +60,7 @@ Strings for her review: "Metro", "Intercity" (new), "Train", "High speed" (reuse
 - `trainworld/app/src/ui/inspector/LineInspector.tsx` (`TrainType`, `TrainLength`)
 - `trainworld/app/src/ui/inspector/LineTopSpeed.tsx#*`
 - `trainworld/app/src/ui/icons.tsx` (two icons; or wherever T-7979 put monorail's)
-- `trainworld/app/src/i18n/*`
+- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
 - `trainworld/sim/src/track/wasm/money.rs#set_line_type`
 - `trainworld/docs/ui-inspectors.md`
 
