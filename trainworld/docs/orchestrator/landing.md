@@ -31,13 +31,16 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 
 ## The landing agent
 
-One agent takes each finished change from its builder's report to master, one at a time, so the
+One agent takes each finished change from its builder's report to master, so the
 orchestrator doesn't. The orchestrator forwards it one line per report and resumes it by id.
 
 - It sweeps the reports and runs the review when the code has had none since its last change (`--hold --ask`).
 - After the review passes it resumes a "Code written" builder once: the builder fixes the findings, rebases, runs every remaining
   check itself and reports "ready to land" with the landing sentence and outcome. The landing agent doesn't run or read those checks.
 - It then compares the players' saves' figures for a simulation change, lands and marks the report read.
+- **A tree without sim/ changes doesn't wait for simulation work** (Anita, 12-27; notes/T-7976-plan.md). Once it is ready and not held, start its
+  `finish` in the background as soon as no other `finish` is still before its commit: also while you test a sim/ tree, and while master's full
+  tests run after a landing. Add no check the builder or `finish` already runs. Simulation trees still go one landing (or one `--and` round) at a time.
 - Its only command that may commit is `agent-tree.mjs finish`: no other commit, no push, publish, 8800 rebuild or code edits.
 - Back to the orchestrator: lines that moved over 0.1% without a known reason, a finding that changes a rule, an expected test
   result or what a player sees beyond the plan, new player text, a refused command, and files left uncommitted.

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7976 [P2] {L:landings} A script starts landings that are ready (2026-12-27): closed without code: Dropped by Anita 12-27 (ok cool, lets drop and add rule): finished work waits about 1.5 minutes a landing, a script can't know a hold. The rule for small landings is in docs/orchestrator/landing.md instead. notes/T-7976-plan.md.
 - T-7978 [P2] {L:checks} The board's In progress lists only what someone works on (2026-12-27): The board's In progress holds only tasks someone works on; written work has its own column, Waiting to go in, and nothing says Paused. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7974 [P3] {L:checks} Held saves accept a line's approved stop count change (2026-12-27): --stop-count accepts one named line's new stop count with a reason and prints old and new; polska line 24 is pinned at the player's own 22 stops. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too (2026-12-27): An island fits between tracks at an angle at every platform length, from either side of a track, and tracks too far apart get their own message. Close check (Neon): done.

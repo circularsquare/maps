@@ -856,10 +856,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-7976 [P2] {L:landings} A script starts landings that are ready
-  - Context: Anita 12-27, through the development speedups session: 'yes i think start landings with script seems good.' Ready work waits 17 minutes on average (median 6) for its landing to start. About half of that is another landing running, so at most 9 minutes per landing can be won.
-  - Goal: Reviewed work whose builder says done starts landing by itself; anything unclear still waits for the orchestrator
-  - Other: 239 waits since 12-23, 70 h, 33 h behind another landing; split out reviews and fixes first. Plan to be written: notes/T-7976-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
