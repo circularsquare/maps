@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c009",
+      "text": "fixed offered crossovers sometimes not building next to a ramp on a curve",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7950",
+      "by": "t7950",
+      "at": "2026-12-27T01:43:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c008",
+      "text": "buses with manual stops or wide spacing are faster outside dense centers: a stop added to a long line costs about a minute and a half at most (was over 4)",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7866",
+      "by": "t7866",
+      "at": "2026-12-27T01:10:59Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
       "id": "c007",
       "text": "You can place a waypoint trains cannot reach. The line stops running until they can reach it.",
       "edited": null,

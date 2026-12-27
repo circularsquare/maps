@@ -825,8 +825,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes (taking, 2026-12-26, agent t7903)
-  - Context: landings 3 (only a new fault fails a call) and 4 (one read for a line or a station, framed pictures); landing 5 waits to be judged a few days after landing 2
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+  - Context: landing 4 (one read for a line or a station, framed pictures), then landing 5 judged after a week's count
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
