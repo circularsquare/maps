@@ -6,21 +6,5 @@
     "since": "2026-12-27",
     "by": "Plan T-8049 the page that stays blank",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-27-34",
-    "title": "Publish 0.5.2.1 now?",
-    "text": "The small update 0.5.2.1 is ready: final build made, smoke 35 of 35, world data the same as the live game's in all 48,535 files, as fast as 0.5.2 within the normal range. May I publish it, meaning push the website with 0.5.2.1 on it? No world data is uploaded.",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-27-36",
-    "title": "Drop the track rule about shared end stops (R22)?",
-    "text": "One track rule can come off the list once lines have no ends (T-8050). Its text now: 'Each end of an open line is one stop shared by both runs: the arriving run holds the player's pick and the leaving run copies it.' In plain words: the last stop at each end of a line is one stop, and the platform you pick there counts for trains arriving and leaving. New text: none. For a player nothing changes: it stays true, since the game will store that stop only once. May it go?",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
   }
 ]

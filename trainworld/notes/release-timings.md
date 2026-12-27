@@ -101,3 +101,5 @@ Rules of thumb from this one:
 **Hotfix 0.5.1.1 (12-24):** her yes 12:55, live 13:20: about 25 min (upload 10, website push and Pages 2, then about 6 for Cloudflare's old copy of the page to run out, 10-minute cache). The final build and its checks were done before the ask, and all texts were OK'd before it.
 
 **0.5.2 (12-26):** branch cut 13:00, final build 14:03, rebuilt for the privacy page's date 15:11, upload 15:11 to 15:23, website push 15:24, live 15:35.
+
+**Hotfix 0.5.2.1 (12-27):** her yes 17:31, live and verified 17:36: 5 min, since no data went up (`--skip-data --data-prefix v0.5.2`); push 17:33, Pages 2 min 20 s. The final build and its checks were done before the ask. Branch to final build: 14:35 to 16:45.

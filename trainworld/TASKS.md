@@ -74,10 +74,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
   - Other: Anita 12-22: 'conversion is not that big of an issue cuz it only happens once', so nothing waits for it. notes/T-7504.md; after T-7511
-- T-7519 [P2] {L:loading} {goal:P2} Time what a middle player save really waits for (taking, 2026-12-27, agent t7519)
-  - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
-  - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
-  - Other: notes/T-7518-plan.md; also one comparison of the big player save's load with 0.4.7.4, which goal P2 still lacks (from T-6596)
 - T-7521 [P3] {L:loading} Delete the old market drives layout
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
@@ -107,6 +103,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way
   - Context: T-7937 landing 2 (notes/T-7937-plan.md): worker restarts and the clock worker's fixed 60 s limit go through T-7937's one owner for start files; four separate retry loops go. Opus, about 45 min, after T-7827; shares clockClient.ts with T-8006, T-8016 and T-7916.
   - Goal: Every worker's files are fetched by one owner with one retry rule
+- T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation
+  - Context: T-7519 (notes/T-7519.md): on a middle save calculating trips is about 60% of the wait, about 24 s of 40. Workers wait for each other between rounds; about 4% on New York.
+  - Goal: Each worker's wait between rounds is counted on the middle save, and dropped if over 5%, trips unchanged
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -226,9 +225,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
-- T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds
-  - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, two lines built together share alike (480 against 485 s, a real small fault, today too). They should hold at any speed.
-  - Goal: Each holds under the next rules, or the fault is fixed, before 0.6 makes those numbers live; the four guards go
 - T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip (taking, 2026-12-27, agent t8028)
   - Context: Moving a local or an express can lengthen an unmoved neighbor's trip (602 s in a test). timing.rs floor checks the next departure only for moved trains, so the late neighbor misses its return: a train appears at one end and goes at the other, or, at a set train count, the trip drops silently. notes/T-8024-check.md, end.
   - Goal: After any move every unmoved train makes its next trip, or the move is refused with its reason
@@ -565,7 +561,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
-- T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops
+- T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops (taking, 2026-12-27, agent t8017)
   - Context: Anita 12-27: a waypoint should be just like a stop. Landing B of T-8011's plan, after A (T-8011: one type holds a line's stops and waypoints). Opus, about 3 h. Its check (notes/T-8011-check2.md) found loading, pasting and five carry cases to settle first. Plan to come: notes/T-8017-plan.md.
   - Goal: A waypoint is an entry among a line's stops, and edits keep it where the player put it
 - T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
@@ -590,10 +586,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load (taking, 2026-12-27, agent t6838)
-  - Context: Folds in T-6833. Three checks (T-1029, T-6077, T-6673) failed on na640.save on 12-17, seen only with ?patch=check. If real, a player could see old crowding figures or a line drawn in the wrong place after an edit. The code behind all three has changed since: run it once, about 10 minutes, and close it if they pass.
-  - Goal: Her North America save and a stop drop run with no check errors, or each check left is fixed or removed
-  - Other: trainworld/notes/play-check-2026-12-17.md
 - T-6906 [P3] {L:track-rework} Snap beside any single track
   - Context: Her 12-17: 'i'd like to be able to snap next to any single track. really. including like passing tracks.' T-6905 did most of it: new track lies clear of the outermost track. Left, by reading: with a passing track on one side only, new track on the other side, or further along, lands too far out (wasm/beside.rs, trackSnap.ts).
   - Goal: Snap beside works next to any one track of a piece, passing tracks included.
@@ -619,7 +611,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a broken line the hover can't tell what's reachable; with Shift, 'Unreachable stop' shows above the one way hint (T-7793). Platform circles warn since landing 1.
   - Goal: An unreachable station says so on a broken line, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7781 [P1] {L:track-rework} {after:T-8011} Stops and waypoints share one hover and click path
+- T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
@@ -639,13 +631,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station
+- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station (taking, 2026-12-27, agent t8000)
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8011 [P1] {L:track-rework} A line is one circle of stops and waypoints
-  - Context: Anita 12-27: waypoints should be like stops, and a line shouldn't have ends. Today a waypoint is kept beside the stops and its place guessed after an edit, and a line is a way out and a way back. Design: notes/T-8011.md.
-  - Goal: Stops and waypoints are one stored list, and no edit asks whether a stop is an end
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees

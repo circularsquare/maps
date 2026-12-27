@@ -2617,3 +2617,7 @@
 {"t": "2026-12-27T22:11:28Z", "name": "t6838", "tasks": ["T-6838"], "tree": "t6838", "trivial": "One run of an existing save with ?patch=check and one stop drop; code only if a check still fails, and then a report instead"}
 {"t": "2026-12-27T22:11:40Z", "name": "t7519", "tasks": ["T-7519"], "tree": "t7519", "trivial": "A measurement with existing tools, no code"}
 {"t": "2026-12-27T22:18:07Z", "name": "t8020", "tasks": ["T-8020"], "tree": "t8020", "trivial": "Two one-place fixes named by a diagnosis, each proven by one run on a Helsinki save"}
+{"t": "2026-12-27T22:22:37Z", "name": "t7751", "tasks": ["T-7751"], "tree": "t7751"}
+{"t": "2026-12-27T22:25:14Z", "name": "t7302", "tasks": ["T-7302"], "tree": "t7302"}
+{"t": "2026-12-27T22:31:07Z", "name": "t8000", "tasks": ["T-8000"], "tree": "t8000"}
+{"t": "2026-12-27T22:36:48Z", "name": "t8017", "tasks": ["T-8017"], "tree": "t8017"}
