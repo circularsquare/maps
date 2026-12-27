@@ -435,6 +435,14 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 14 of the new modes plan, first of three. Anita 12-24: upkeep follows country prices as running costs do, with France paying today's. Only under the next rules.
   - Goal: Under the next rules every upkeep figure and the money charged are the world price times the country's running-cost factor over France's; published play is unchanged.
   - Other: Plan: notes/T-7983-plan.md. App only: beside T-7929, but not during T-7927 (same files)
+- T-7984 [P2] {L:other-modes} {after:T-7928} Pick Metro, Intercity and other trains in the line panel
+  - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
+  - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
+  - Other: Plan: notes/T-7984-plan.md, to be read again against landing 4's code
+- T-7985 [P3] {L:other-modes} {after:T-7984} Offer to turn old lines into Metro on first load
+  - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
+  - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
+  - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
