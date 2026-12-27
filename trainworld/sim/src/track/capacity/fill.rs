@@ -21,9 +21,12 @@ impl Capacity {
     /// the same room, they are cut by the same percentage. An empty `base`: every line starts level.
     /// `next` (one per wanted line, or empty): the rate a line gets of the room left before any line gets more, which is what
     /// a line whose stops or route the edit changed ran before it.
+    /// `ask` (one per wanted line, never under its `want`, or empty: the same): what lines short of room share it by, each
+    /// still stopping at its `want`.
     /// Lines not in `want` keep their rates and only take room. A rate that fits comes back unchanged.
     /// A wanted line takes room where it cannot be held back at the rate this fill gives it.
-    pub fn fill(&self, net: &Network, want: &[(u32, f64)], base: &[f64], next: &[f64], lev: usize) -> Vec<f64> {
+    pub fn fill(&self, net: &Network, want: &[(u32, f64)], ask: &[f64], base: &[f64], next: &[f64], lev: usize) -> Vec<f64> {
+        debug_assert!(ask.is_empty() || ask.len() == want.len());
         debug_assert!(base.is_empty() || base.len() == want.len());
         debug_assert!(next.is_empty() || next.len() == want.len());
         let mut slot = vec![u32::MAX; net.line_count()];
@@ -32,14 +35,14 @@ impl Capacity {
         }
         let lines: Vec<u32> = want.iter().map(|w| w.0).collect();
         self.read_lines(&lines, |rs| {
-            let (rates, retry) = self.fill_pass(net, want, base, next, lev, &slot, rs, None);
-            if retry { self.fill_pass(net, want, base, next, lev, &slot, rs, Some(&rates)).0 } else { rates }
+            let (rates, retry) = self.fill_pass(net, want, ask, base, next, lev, &slot, rs, None);
+            if retry { self.fill_pass(net, want, ask, base, next, lev, &slot, rs, Some(&rates)).0 } else { rates }
         })
     }
 
     /// One pass of `fill` over the resources `rs`.
     #[allow(clippy::too_many_arguments)]
-    fn fill_pass(&self, net: &Network, want: &[(u32, f64)], base: &[f64], next: &[f64], lev: usize, slot: &[u32], rs: &[u32], first_rates: Option<&[f64]>) -> (Vec<f64>, bool) {
+    fn fill_pass(&self, net: &Network, want: &[(u32, f64)], ask: &[f64], base: &[f64], next: &[f64], lev: usize, slot: &[u32], rs: &[u32], first_rates: Option<&[f64]>) -> (Vec<f64>, bool) {
         let mut retry = false;
         let mut limits: Vec<Limit> = vec![];
         for r in rs.iter().map(|&r| r as usize).filter(|&r| self.limits(r)) {
@@ -79,7 +82,8 @@ impl Capacity {
         }
         let all: Vec<f64> = want.iter().map(|w| w.1).collect();
         let none = vec![0.0; want.len()];
-        let level = grow(limits.iter(), &none, &all, 1.0);
+        let ask = if ask.is_empty() { &all[..] } else { ask };
+        let level = grow(limits.iter(), &none, ask, &all, 1.0);
         if level.iter().all(|x| x.is_none()) {
             return (all, retry);
         }
@@ -89,18 +93,19 @@ impl Capacity {
             (if f > 0.0 && (f as f64) > raw * (1.0 + 1e-12) { f32::from_bits(f.to_bits() - 1) } else { f }) as f64
         };
         if base.is_empty() {
-            return (all.iter().zip(&level).map(|(w, x)| x.map_or(*w, |s| floored(w * s))).collect(), retry);
+            return (all.iter().zip(ask).zip(&level).map(|((w, a), x)| x.map_or(*w, |s| floored(a * s))).collect(), retry);
         }
         let keep: Vec<f64> = all.iter().zip(base).map(|(w, b)| w.min(*b)).collect();
-        let cut = grow(limits.iter().filter(|l| l.at_base), &none, &keep, BASE_FITS);
+        let cut = grow(limits.iter().filter(|l| l.at_base), &none, &keep, &keep, BASE_FITS);
         let mut rates: Vec<f64> = keep.iter().zip(&cut).map(|(k, x)| x.map_or(*k, |s| floored(k * s))).collect();
         // a line cut short in one round is on full track: nothing more for it in a later one
         let mut full: Vec<bool> = cut.iter().map(|x| x.is_some()).collect();
         let next: Vec<f64> = all.iter().zip(next).map(|(w, n)| w.min(*n)).collect();
-        for up_to in [&next, &all].into_iter().filter(|u| !u.is_empty()) {
-            let more: Vec<f64> = (0..want.len()).map(|i| if full[i] { 0.0 } else { (up_to[i] - rates[i]).max(0.0) }).collect();
-            let got = grow(limits.iter(), &rates, &more, 1.0);
-            for i in (0..want.len()).filter(|&i| more[i] > 0.0) {
+        for (up_to, by) in [(&next[..], &next[..]), (&all[..], ask)].into_iter().filter(|u| !u.0.is_empty()) {
+            let room = |to: &[f64]| -> Vec<f64> { (0..want.len()).map(|i| if full[i] { 0.0 } else { (to[i] - rates[i]).max(0.0) }).collect() };
+            let (most, more) = (room(up_to), room(by));
+            let got = grow(limits.iter(), &rates, &more, &most, 1.0);
+            for i in (0..want.len()).filter(|&i| most[i] > 0.0) {
                 full[i] = got[i].is_some();
                 rates[i] = match got[i] {
                     None => up_to[i],
@@ -114,10 +119,13 @@ impl Capacity {
 }
 
 /// Progressive filling: from the rates `from`, every line grows in proportion to its `more` until a resource it uses
-/// fills; its lines then stop there. The share of its `more` each stopped line gets, None for all of it. A resource that
-/// takes `fits` of it takes all, and one already full (`FULL_RHO`) none: what rounding leaves on it would be a train a year.
-fn grow<'a>(limits: impl Iterator<Item = &'a Limit>, from: &[f64], more: &[f64], fits: f64) -> Vec<Option<f64>> {
+/// fills; its lines then stop there. A line that has grown by its `most` (at most its `more`) stops too. The share of its
+/// `more` each line stopped by a resource gets, None for all of its `most`. A resource that takes `fits` of it takes all, and
+/// one already full (`FULL_RHO`) none: what rounding leaves on it would be a train a year.
+fn grow<'a>(limits: impl Iterator<Item = &'a Limit>, from: &[f64], more: &[f64], most: &[f64], fits: f64) -> Vec<Option<f64>> {
     let limits: Vec<&Limit> = limits.collect();
+    // the scale at which each line has its `most`
+    let ends: Vec<f64> = more.iter().zip(most).map(|(a, m)| if m < a { m / a } else { 1.0 }).collect();
     let mut scale: Vec<Option<f64>> = vec![None; more.len()];
     loop {
         // the common scale at which each resource fills
@@ -135,7 +143,12 @@ fn grow<'a>(limits: impl Iterator<Item = &'a Limit>, from: &[f64], more: &[f64],
             if share < fits && used >= FULL_RHO { 0.0 } else { share.max(0.0) }
         }).collect();
         let first = at.iter().copied().fold(f64::INFINITY, f64::min);
-        if first >= fits { return scale; }
+        if first >= fits { return scale.iter().zip(&ends).map(|(x, end)| x.filter(|x| x < end)).collect(); }
+        let end = (0..ends.len()).filter(|&s| scale[s].is_none()).map(|s| ends[s]).fold(1.0, f64::min);
+        if end <= first {
+            for s in (0..ends.len()).filter(|&s| ends[s] <= end) { scale[s].get_or_insert(end); }
+            continue;
+        }
         for (l, _) in limits.iter().zip(&at).filter(|x| *x.1 <= first) {
             for &(s, _) in &l.coef { scale[s as usize].get_or_insert(first); }
         }

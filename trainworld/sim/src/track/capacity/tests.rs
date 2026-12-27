@@ -1194,7 +1194,7 @@ fn fill_cut_rate_cast_to_f32_does_not_overshoot_capacity() {
         let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
         set_counts(&mut w, l, [2, 0, 0]);
         let r = w.svc.cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
-        let got = w.svc.cap.fill(&w.net, &[(l, 40.0)], &[], &[], HIGH);
+        let got = w.svc.cap.fill(&w.net, &[(l, 40.0)], &[], &[], &[], HIGH);
         w.net.line_tph[l as usize][HIGH] = got[0] as f32;
         solve(&mut w.svc.cap, &w.net);
         assert!(w.svc.cap.rho[r][HIGH] <= 1.0 + 1e-12, "len {len}: rho {} after f32 store", w.svc.cap.rho[r][HIGH]);
@@ -1205,17 +1205,22 @@ fn fill_cut_rate_cast_to_f32_does_not_overshoot_capacity() {
             l
         });
         w.net.line_tph[l as usize][HIGH] = 0.0;
-        let room: f64 = w.svc.cap.fill(&w.net, &ids.map(|l| (l, 40.0)), &[], &[], HIGH).iter().sum();
+        let room: f64 = w.svc.cap.fill(&w.net, &ids.map(|l| (l, 40.0)), &[], &[], &[], HIGH).iter().sum();
         // (what the three want, have a place for, ran before the edit moved them, and get, as shares of the room)
         for (want, base, next, gets) in [
             ([4.0, 4.0, 4.0], [0.5, 0.0, 0.0], [0.0, 0.5, 0.0], [0.5, 0.5, 0.0]), // one line moved: it keeps what it ran
             ([4.0, 4.0, 4.0], [0.5, 0.0, 0.0], [0.0, 0.5, 0.25], [0.5, 1.0 / 3.0, 1.0 / 6.0]), // two that don't both fit
             ([0.5, 0.45, 4.0], [0.5, 0.0, 0.0], [0.0, 0.25, 0.0], [0.5, 0.25 + 0.2 * 0.25 / 4.2, 4.0 * 0.25 / 4.2]), // what is left goes by what each asks
         ] {
-            let got = w.svc.cap.fill(&w.net, &[0, 1, 2].map(|i| (ids[i], want[i] * room)), &base.map(|b| b * room), &next.map(|n| n * room), HIGH);
+            let got = w.svc.cap.fill(&w.net, &[0, 1, 2].map(|i| (ids[i], want[i] * room)), &[], &base.map(|b| b * room), &next.map(|n| n * room), HIGH);
             for (got, share) in got.iter().zip(gets) {
                 assert!((got - share * room).abs() < 1e-4 * room, "len {len}: {got} of {room}, not {share}");
             }
+        }
+        // two that ask the same get the same, though one's whole trains run 0.4% less
+        for base in [&[][..], &[0.0; 2][..]] {
+            let got = w.svc.cap.fill(&w.net, &[(ids[0], 4.0 * room), (ids[1], 3.984 * room)], &[4.0 * room; 2], base, &[], HIGH);
+            assert!(got[0] == got[1] && (got[0] - 0.5 * room).abs() < 1e-4 * room, "len {len}: {got:?} of {room}");
         }
     }
 }

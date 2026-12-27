@@ -219,15 +219,21 @@ fn a_weekend_row_shows_what_runs() {
 /// of either moves the local's, and both lines by the same seconds, so the express keeps its place and its waits.
 #[test]
 fn a_nudge_moves_a_timed_pair_together() {
-    // T-8024: should hold under the next rules too
-    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = super::super::overtake::tests::shinkansen();
     for id in [local, express] { set_headway(&mut w, id, [6.0, 0.0, 0.0]); }
     super::super::overtake::tests::set_passing(&mut w, &n[1..6], true);
     let pairs = w.svc.cap.follow_pairs(&w.net, HIGH);
     assert!(pairs.contains(&(express, local)), "{pairs:?}");
     let gap = |w: &TrackWorld| w.net.line_phase_of(express)[HIGH] - w.net.line_phase_of(local)[HIGH];
-    let (g0, holds) = (gap(&w), w.svc.lines[local as usize].runs[0].vars[HIGH].iter().map(|v| v.stop_holds.clone()).collect::<Vec<_>>());
+    // each local leaving 08:00 to 18:00, `by` seconds late: its run, its departure before that and its waits
+    let waits = |w: &TrackWorld, by: f64| -> Vec<(u8, f64, Vec<f64>)> {
+        let (ls, t0) = (&w.svc.lines[local as usize], 86400.0 + 8.0 * 3600.0 + by);
+        w.svc.line_trips(&w.net, local as usize, t0 - 7200.0, t0 + 36000.0).iter().filter(|t| t.dep >= t0 && t.dep < t0 + 36000.0).map(|t| {
+            let (run, lev) = (&ls.runs[t.run as usize], t.level as usize);
+            (t.run, t.dep - by, if t.var == 0 { &run.stop_holds[lev] } else { &run.vars[lev][t.var as usize - 1].stop_holds }.clone())
+        }).collect()
+    };
+    let (g0, holds) = (gap(&w), waits(&w, 0.0));
     let (l0, x0) = (deps(&w, local, 0), deps(&w, express, 0));
     assert!(nudge(&mut w, express, 0, 60.0));
     assert_eq!(w.net.offset_at(local, HIGH), Some(60.0), "the slower line holds it");
@@ -248,10 +254,12 @@ fn a_nudge_moves_a_timed_pair_together() {
         let (o, half, held, others) = w.row_nudge(l, 0, false).unwrap();
         assert!(o == 60.0 && (half - half_l).abs() < 0.1 && (half - 300.0).abs() < 2.0 && held && others == vec![other], "{l}: {o} {half} {held} {others:?}");
     }
-    let after: Vec<_> = w.svc.lines[local as usize].runs[0].vars[HIGH].iter().map(|v| v.stop_holds.clone()).collect();
-    // Every wait timetable from before the nudge still exists after (shifting +60 s across the 09:00 cliff where MEDIUM=0 can add one zero-wait edge variant)
-    assert!(after.len() >= holds.len() && after.len() <= holds.len() + 1, "as many timetables (or one extra slot-edge variant): {after:?} vs {holds:?}");
-    for y in &holds {
-        assert!(after.iter().any(|x| x.iter().zip(y).all(|(p, q)| (p - q).abs() < 1.0)), "the local's waits for its express stay: {y:?} not in {after:?}");
+    // (the day's first and last locals may meet another express, or none)
+    let after = waits(&w, 60.0);
+    assert!((0..2).all(|r| holds.iter().any(|x| x.0 == r && x.2.iter().any(|&s| s > 0.0))), "locals wait for their express both ways: {holds:?}");
+    assert_eq!(after.len(), holds.len(), "as many locals");
+    for (run, dep, was) in &holds {
+        let now = after.iter().find(|x| x.0 == *run && (x.1 - dep).abs() < 1e-2).map(|x| &x.2);
+        assert!(now.is_some_and(|now| now.len() == was.len() && now.iter().zip(was).all(|(p, q)| (p - q).abs() < 1.0)), "run {run}'s local of {dep}: {now:?}, not {was:?}");
     }
 }

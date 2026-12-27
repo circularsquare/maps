@@ -1597,7 +1597,9 @@ and after `tail_follow` on the timed variants for headway slots) when an edit to
 passing stations or a merge, saved in `LEK1`, restored on undo/redo/rollback (`LineRates::end_k`), and read unchanged on
 load (a save below `save::END_GAPS_LEVEL` searches once on its first load). When a search moves `line_end_k`,
 `TrackWorld::retime` resolves those lines, settles their `sharing_closure` and weekends once, and times once more; weekend
-trains stand the same seconds as weekday trains (`Network::weekday_tph`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
+trains stand the same seconds as weekday trains (`Network::weekday_tph`). A count line's search starts from the round trip and
+rate its stored wait made, so searching again can give another wait. Letting count lines that share a merge have this wait would
+need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
 does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is
@@ -1630,7 +1632,8 @@ that asks. Nothing extra is saved: the saved rates are each line's place, and a 
   on it by the same percent. A line cut further somewhere else leaves the rest of its share to the others. After the cut, what a line got is
   its place, so the last train of a line set by count, which may wait, takes nothing from the others.
 - **Lines that start in one edit** (constructed together, or put on headways or counts together) share what is left by the
-  same percent of what they ask.
+  same percent of what they ask. A headway line asks for its headway, even where its whole trains run up to 0.5% slower, so two
+  set to the same headway get the same one (a period whose hours several rows share asks for what its trains run).
 - **A line whose stops, waypoints, route or run times the edit changed** gets the room left before any line gets more, up to what it
   ran. Several share it by the same percent. One whose track was only split under it has not moved.
 - **A stop clicked off and straight back on** (or on and off, or a waypoint added and taken out) takes the first click back, as a new undo

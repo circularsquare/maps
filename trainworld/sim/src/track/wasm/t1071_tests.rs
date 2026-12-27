@@ -625,8 +625,6 @@ fn t7517_freed_room_goes_to_who_asks_for_it() {
 
 #[test]
 fn t7517_blueprints_constructed_together_share_alike_in_either_order() {
-    // T-8024: should hold under the next rules too
-    let _live = crate::track::params::live_rules_for_test();
     let built = |mid_first: bool| {
         let (mut a, x, stops) = long_line();
         assert_eq!(a.set_line_row_trains(x, vec![0; 3]), 0, "{}", a.issues());

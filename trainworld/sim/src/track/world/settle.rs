@@ -914,13 +914,18 @@ impl TrackWorld {
     }
 
     /// `Capacity::fill` on the rates of `ids` in the levels `active`; `probe`: to see how round trips answer, for which
-    /// every line starts level (each one's part of the change is read from its own growth, so all grow alike).
+    /// every line starts level (each one's part of the change is read from its own growth, so all grow alike). Otherwise a
+    /// headway line's part goes by the headway it is set to (`overtake::pattern_tph`), not by the hair more its whole trains
+    /// run, so lines set to the same headway get the same one.
     fn fill_rates(&mut self, ids: &[u32], active: &[bool; SLOTS], probe: bool) {
         for lev in (0..SLOTS).filter(|&lev| active[lev]) {
             let want: Vec<(u32, f64)> = ids.iter().map(|&id| (id, self.net.line_tph[id as usize][lev] as f64)).collect();
             let (base, next): (Vec<f64>, Vec<f64>) = self.first.as_ref().filter(|_| !probe)
                 .map_or((vec![], vec![]), |f| (ids.iter().map(|&id| f.place(id, lev) as f64).collect(), f.next(ids, lev)));
-            for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, &base, &next, lev)) {
+            let ask: Vec<f64> = if probe { vec![] } else {
+                want.iter().map(|&(id, w)| if self.net.mixed(id as usize, lev).is_some() { w } else { w.max(super::overtake::pattern_tph(&self.net, id, lev) as f64) }).collect()
+            };
+            for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, &ask, &base, &next, lev)) {
                 self.net.line_tph[id as usize][lev] = got as f32;
             }
         }

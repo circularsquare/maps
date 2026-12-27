@@ -352,31 +352,30 @@ fn t7192_count_pairs_wait_both_ways_at_every_phase() {
 }
 
 /// T-7192: `Network::line_end_k` survives save/load (`LEK1`), an old save without `LEK1` works it
-/// out once on load to the same timetable, a `trial_with` edit leaves `line_end_k` and `round_trip`
+/// out once on load and keeps it from then on, a `trial_with` edit leaves `line_end_k` and `round_trip`
 /// untouched, and undoing an edit that moved `k` puts both back.
 #[test]
 fn t7192_end_k_survives_a_reload() {
-    // T-8024: should hold under the next rules too
-    let _live = crate::track::params::live_rules_for_test();
-    let (mut w, n, local, express) = shinkansen();
-    for (id, k) in [(local, 11u32), (express, 12)] {
-        w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
-    }
-    set_passing(&mut w, &n[1..6], true);
-    let li = local as usize;
-    // Find a phase where the local needs k > 0 on slot 0 (HIGH).
-    let h = 3600.0 / w.net.line_tph[express as usize][0] as f64;
-    let has_k = |w: &TrackWorld| w.net.end_k_of(li)[0].is_some_and(|[a, b]| a + b > 0);
-    if !has_k(&w) {
-        for step in 1..24 {
-            let off = (h * step as f64 / 24.0) as f32;
-            w.apply(Op::Nudge(vec![crate::track::nudge::NudgeSet { line: express, weekend: false, slot: 0, offset: Some(Some(off)), phase: Some(off) }])).unwrap();
-            if has_k(&w) {
-                break;
-            }
+    // A phase of the express at which the local needs k > 0 on slot 0 (HIGH), set before the passing tracks are laid: the edit
+    // that lays them then searches with no k stored, as an old save's load does.
+    let laid = |step: u32, own_weekend: bool| {
+        let (mut w, n, local, express) = shinkansen();
+        for (id, k) in [(local, 11u32), (express, 12)] {
+            w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
         }
-    }
-    assert!(has_k(&w), "11/12 pair should need k > 0 at some phase");
+        if step > 0 {
+            let off = (3600.0 / w.net.line_tph[express as usize][0] as f64 * step as f64 / 24.0) as f32;
+            w.apply(Op::Nudge(vec![crate::track::nudge::NudgeSet { line: express, weekend: false, slot: 0, offset: Some(Some(off)), phase: Some(off) }])).unwrap();
+        }
+        if own_weekend {
+            w.apply(Op::Weekend { id: express, weekend: crate::track::net::Weekend { counts: Some([8, 8, 0]), ..Default::default() } }).unwrap();
+        }
+        set_passing(&mut w, &n[1..6], true);
+        (w, local, express)
+    };
+    let has_k = |w: &TrackWorld, l: u32| w.net.end_k_of(l as usize)[0].is_some_and(|[a, b]| a + b > 0);
+    let (step, (mut w, local, express)) = (0..24).map(|step| (step, laid(step, false))).find(|(_, (w, l, _))| has_k(w, *l)).expect("11/12 pair should need k > 0 at some phase");
+    let li = local as usize;
     let ek = w.net.end_k_of(li);
     let rt = w.svc.lines[li].round_trip;
     let tph = w.net.line_tph[li];
@@ -389,10 +388,19 @@ fn t7192_end_k_survives_a_reload() {
     assert_eq!(reloaded.net.line_tph[li], tph, "reload kept line_tph");
     assert_eq!(crate::track::save::encode(&reloaded.net), bytes, "reload kept save bytes");
 
-    // Strip LEK1 and read below END_GAPS_LEVEL to simulate an older save: works out k once on load and equals the edit's.
+    // Strip LEK1 and read below END_GAPS_LEVEL to simulate an older save: works out k once on load, and keeps it from then on.
+    // (its evening k may differ from the edit's: one train, the first after the change of period, decides it)
     let lek_pos = bytes.windows(4).rposition(|w| w == b"LEK1").expect("save has LEK1 block");
     let old_world = TrackWorld::new(crate::track::save::decode_at(&bytes[..lek_pos], crate::track::save::END_GAPS_LEVEL - 1).unwrap());
-    assert_eq!(old_world.net.end_k_of(li), ek, "old save worked out same line_end_k");
+    assert!(has_k(&old_world, local), "old save worked out a morning line_end_k");
+    let old_bytes = crate::track::save::encode(&old_world.net);
+    let old_again = TrackWorld::new(crate::track::save::decode(&old_bytes).unwrap());
+    for l in [li, express as usize] {
+        assert_eq!(old_again.net.end_k_of(l), old_world.net.end_k_of(l), "old save's reload kept line_end_k");
+        assert_eq!(old_again.svc.lines[l].round_trip, old_world.svc.lines[l].round_trip, "old save's reload kept round_trip");
+        assert_eq!(old_again.net.line_tph[l], old_world.net.line_tph[l], "old save's reload kept line_tph");
+    }
+    assert_eq!(crate::track::save::encode(&old_again.net), old_bytes, "old save's reload kept save bytes");
 
     // Trial of an edit to the local leaves line_end_k and round_trip as they were, without searching.
     let searches = || END_K_SEARCHES.with(|c| c.get());
@@ -412,11 +420,9 @@ fn t7192_end_k_survives_a_reload() {
     assert_eq!(w.svc.lines[li].round_trip, rt, "undo restored round_trip");
 
     // With weekends settled on their own, an edit that moves k updates weekend rates so reload agrees.
-    w.apply(Op::Weekend { id: express, weekend: crate::track::net::Weekend { counts: Some([8, 8, 0]), ..Default::default() } }).unwrap();
+    let (w, ..) = laid(step, true);
     assert!(w.net.rest_solved, "weekends are settled on their own");
-    w.apply(Op::AutoTrains { id: local, auto: Some([600, 600, 0]), trains: Some([11, 11, 0]) }).unwrap();
-    w.apply(Op::AutoTrains { id: local, auto: None, trains: Some([11, 11, 0]) }).unwrap();
-    assert!(has_k(&w), "local regained k > 0 while weekends are settled");
+    assert!(has_k(&w, local), "local regained k > 0 while weekends are settled");
     let bytes_w = crate::track::save::encode(&w.net);
     let reloaded_w = TrackWorld::new(crate::track::save::decode(&bytes_w).unwrap());
     assert_eq!(reloaded_w.net.line_tph_rest[li], w.net.line_tph_rest[li], "weekend reload kept line_tph_rest");
@@ -635,13 +641,11 @@ fn a_line_timed_otherwise_is_noted_changed() {
 }
 
 /// T-4546: on the 180 km passing-track line a local moved later as far as it goes keeps every other departure's own
-/// timetable, and still makes its next departure (its own waits fitted into the stand its move leaves, `floor`).
+/// timetable but those of locals timed with the expresses it takes along (T-4548), and still makes its next departure (its own waits fitted into the stand its move leaves, `floor`).
 /// 30/10 and 20/10 stand a headway more at one end (`Network::line_end_k`); a move once dropped that stand, a train
 /// of the fleet and the other run's own timetables.
 #[test]
 fn a_local_moved_later_keeps_its_runs_other_timetables() {
-    // T-8024: should hold under the next rules too
-    let _live = crate::track::params::live_rules_for_test();
     const DAY: f64 = 86400.0;
     for (hl, hx) in [(30.0f32, 10.0f32), (20.0, 10.0), (30.0, 30.0)] {
         let (mut w, n, local, express) = shinkansen();
@@ -660,6 +664,7 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
             tr.iter().map(|t| (t.run, t.dep.to_bits(), own(t))).collect::<std::collections::BTreeSet<_>>().into_iter().collect()
         };
         let before = vars(&w);
+        let timed = w.svc.clone();
         let ts = w.svc.line_trips(&w.net, local as usize, a + 3.0 * 3600.0, a + 5.0 * 3600.0);
         // the train on its own timetable that can move furthest later
         let room = |w: &TrackWorld, t: &Trip| w.move_range(local, t.run, t.dep).map_or(0.0, |r| r.hi);
@@ -679,7 +684,16 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
         assert!(moved_by > 0.0, "{hl}/{hx}: the local can move");
         let after = vars(&w);
         let diff: Vec<_> = before.iter().zip(&after).filter(|(x, y)| x != y).collect();
-        assert!(diff.len() <= 1 && diff.iter().all(|(x, _)| x.1 == t.dep.to_bits()), "{hl}/{hx}: only the moved train's timetable may change: {diff:?}");
+        // the expresses the move took along pass other locals than before: those timed with them, then or now, may change too
+        let train = |l: u32, run: u8, key: f64| w.svc.train_at(&w.net, l as usize, run, key);
+        let took = w.svc.moves_of(express as usize).iter().filter(|m| m.kind == moves::MoveKind::With).filter_map(|m| train(express, m.run, m.at)).collect::<Vec<_>>();
+        let may: Vec<Train> = took.iter().flat_map(|&x| timed.partners(x).into_iter().chain(w.svc.partners(x))).filter(|x| x.line == local).collect();
+        let lat = w.svc.lattice(&w.net, local as usize).unwrap();
+        for (x, _) in &diff {
+            let dep = f64::from_bits(x.1);
+            let me = train(local, x.0, moves::key_of(dep, lat.shift + lat.lead)).unwrap();
+            assert!((x.0 == t.run && dep == t.dep) || may.contains(&me), "{hl}/{hx}: run {} at {dep}: only the moved train's timetable and those of its expresses' other locals may change: {may:?}", x.0);
+        }
         let now = *w.svc.line_trips(&w.net, local as usize, t.draw - 600.0, t.draw + 3.0 * 3600.0).iter().find(|x| x.run == t.run && x.dep == t.dep).unwrap();
         assert!(now.next.is_some_and(|nx| now.end <= nx + 1e-3), "{hl}/{hx}: it makes its next departure ({:?} < {:?})", now.end, now.next);
         // a load keeps `line_end_k`: the moved train is timed on it, as before the save
