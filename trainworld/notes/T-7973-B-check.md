@@ -1,0 +1,47 @@
+VERDICT: simplest
+
+1. **Simpler model & rule:**
+   `VERDICT: simplest` — Carrying the winning `Proposal` + `(CycleInput, Candidates, disabled)` in `RouteMemo` (and `ViaPick`), gated on `out.mark()` + `CycleInput ==` + `Candidates ==`, plus a stack-local list inside `price_slots`, avoids any persistent cache or sketch counter on `Network`.
+   `rule: the trip over new crossovers that priced a picked place goes along with that pick to the commit (and identical searches inside one pricing pass aren't repeated), so laying starts from it without searching again; exceptions: none.`
+
+2. **Edit time:**
+   `edit time ok` — Strictly removes repeated `propose_cycle` calls on hovers and clicks with no new whole-world scans or growing state, and step 0 counts repeats on 5515 1:0 before anything further is built.
+
+3. **Derived state:**
+   `derived state: none` — No new persistent cache. `trip` rides inside the existing `RouteMemo` in `StopMemo`, which is already cleared on every `note_model_change` ([kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L525-L526)) and load ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L138)); `price_slots`'s list is stack-local to one call while `&Network` is immutable.
+
+4. **Visible extras:**
+   `visible: as asked` — No visible changes; identical answers everywhere.
+
+5. **Limits:**
+   `limits: ok` — No fixed seconds/memory stop rule, no removed penalty/rule/test limit, no track rule row changes. (Step 0's "over 25 G of repeats left" is deterministic work — roughly one 5515 1:0 search — used as a hand-back gate to the planner rather than a speed/memory limit; phrasing it as "> 1 repeated search" against step 0's list makes the gate independent of how fast one search is after T-7970.)
+
+6. **Gaps:**
+   `gaps: four fixes needed in Part B (platform-click wiring, past-trip limit guard, multi-pass cap tracking, Bound::Check switch); track-under-input checks pass; waypoints fit cleanly.`
+
+   - **Main question — can `CycleInput` + `Candidates` match while the track under them differs?**
+     - `pre_ops`: **Safe.** `fresh = self.untried() && pre_ops.is_empty() && kind != EditKind::Removal` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1393), [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1501-L1507)) already drops `known_route` whenever `!pre_ops.is_empty()`.
+     - Sketched edit with Auto-build on (`base_op` sketched at [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L759)): **Safe.** With `pre_ops` empty, `base_op` is `Op::Line { id, data }`, which writes only line `id`, not track; `propose_cycle` does not read line `id`'s stored data (`aimed_platform` excludes `self.c.line`, [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1021)), and any `fit_kind` / `end_at_turns` / `no_partway` difference changes `CycleInput`.
+     - Terminal scissors ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L933-L940)): **Safe only if** the mark for `trip` is captured in `seed_known(out, ...)` *before* `terminal_scissors` runs (line 933), matching `seed`. If `terminal_scissors` lays a crossover, `out.mark()` changes and `lay_input` rejects the handed-on `trip`. (Capturing the mark inside `lay_input` would be stale.)
+     - Retry after a failed place ([stop_places.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_places.rs#L358-L380), [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1376-L1385)): **Safe.** A failed trial leaves no edits behind; `try_places` clears `stop_memo` before retrying (line 365), `best_runs` writes the new pick's `RouteMemo`, and dry retries have `self.untried() == false`.
+     - Another message's edit between hover and click: **Safe.** Every edit/refusal/building/link/load clears `self.w.stop_memo` ([kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L525-L526), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L138)).
+     - Note: `out.runs(&now)` ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L45-L48)) matches `now.runs()` whenever `out.singles.is_empty()`, which holds when `out.mark()` is unchanged from `seed_known`. `Candidates` and `MidPieces` ([propose.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/propose.rs#L54-L88)) need `#[derive(PartialEq, Eq)]`.
+
+   - **Fix 1 (missing wiring for 5515 1:0 — platform hovers/clicks):** `plan_click` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1753-L1755)) calls `best_or_nearest` ([stop_places.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_places.rs#L312-L318)) -> `choose_runs` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1160)), which does `choose_slots(...).map(|c| c.0)` and **drops `RouteMemo` (`c.3`)**, and `platform_stop_in` never writes `stop_memo.pick`. On a platform hover (`dry_platform_stop`), `self.dry.is_some()` skips `quickest_runs` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1370)), so `commit_order_with` receives `known = None` and misses `stop_memo.pick` — `lay_input` never gets `trip` on 5515 1:0's hover (and on the click, `quickest_runs` misses `stop_memo.pick` at [order_table.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/order_table.rs#L491-L496) and prices `d.runs` again). Thread `(Price, RouteMemo)` (or `Option<RouteMemo>`) from `choose_runs` / `best_or_nearest` / `plan_click` through `put_stop` -> `try_place` -> `commit_line_in` (also feeding `quickest_runs`) -> `commit_order_with`.
+
+   - **Fix 2 (limit condition bug on `past` trips, plan line 58):** `Pass::search` prunes on `f - charged >= ub` regardless of `past` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1182)), while `RouteCost` ranks `(past, secs)` with `false < true` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L556-L558)). If a `past = true` trip has `cost_s < limit` under finite `limit`, a `past = false` trip with `cost_s >= ub` could have been cut, which `lay_input` (`ub = f64::INFINITY`) would return instead (same in `propose_on` clash resolution at [propose.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/propose.rs#L438-L443)). Require `limit.is_infinite() || (!p.cycle.past && p.cycle.cost_s < c.search_ub(limit))` (or `< limit` when `!p.cycle.past`; `< ub` also reuses ties within `0.001` s, and the built-track pass at [propose.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/propose.rs#L474) already runs with `f64::INFINITY` and `!p.cycle.past`).
+
+   - **Fix 3 (cap tracking across sub-searches, plan line 58):** `Pass::stopped()` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L949-L951), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1399)) only checks the *last* `Pass::search` call, whereas `propose_cycle_under` can run multiple searches (`with_cands` reuse passes, `propose_on` clash resolution, circle+balloon, lap 0 + lap 1, built-track pass). Accumulate `stopped |= pass.stopped()` across every `search` in `propose_cycle_under` (as `*cut |= pass.cut` does at [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1710)).
+
+   - **Fix 4 (check switch, plan line 62):** Use `Bound::Check`, not `CHECK_REUSE`. `CHECK_REUSE` ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L143), [turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L246)) stays `true` inside `with_bound(Bound::On, ...)`, which would run a fresh `propose_cycle` in `t6972_accepted_click_after_hover_replays_its_op` ([stop_edit_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_edit_tests.rs#L698)) and break the `SEARCH_COUNTS` test in Section 4.
+
+   - **Waypoints:** `price_vias` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L414-L418)) already calls `propose_cycle` (no limit) on `inp.without_plats()` with `Candidates::default()`, and `try_via` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L122)) calls `plan_crossovers_for_edit_inner` ([crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1267-L1274)) with the exact same `inp.without_plats()` and `Candidates::default()`. Carrying `trip` on `ViaPick` fits in a few lines (just give `CycleInput` `Debug` or skip `trip` in `ViaPick`'s `Debug`/`PartialEq` used at [vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L73)).
+
+   - **Unchecked:** `tools/worker_allowlist.py` could not be executed under read-only reviewer command rules (`git grep` / `git ls-files` / `Get-ChildItem` only).
+
+## Goals
+
+- No goal id in T-7973's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L173-L175)).
+- `goals: none further away` — Same answers everywhere, no new refusals or rule changes.
+
+CHECK: PASS WITH FIXES

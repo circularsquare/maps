@@ -107,3 +107,17 @@ Part A:
 - Tests & files: extends the existing `cut_off` test ([stop_edit_tests.rs]), 0 new track test names; `stop_edit_tests.rs` should also be listed under Part A's Production files.
 
 **Part B:** its points were about the memory in the search and the count of sketches. Both are gone (section 3 is newer than that check). What stays from it is in point 2: nothing is handed on from a search that stopped at its cap.
+
+## Part B: fixes from its check (T-7973-B-check.md, 12-27; they win over section 3)
+
+- **Fix 1 (missing wiring for 5515 1:0 — platform hovers/clicks):** `plan_click` ([platforms.rs]) calls `best_or_nearest` ([stop_places.rs]) -> `choose_runs` ([platforms.rs]), which does `choose_slots(...).map(|c| c.0)` and **drops `RouteMemo` (`c.3`)**, and `platform_stop_in` never writes `stop_memo.pick`. On a platform hover (`dry_platform_stop`), `self.dry.is_some()` skips `quickest_runs` ([platforms.rs]), so `commit_order_with` receives `known = None` and misses `stop_memo.pick` — `lay_input` never gets `trip` on 5515 1:0's hover (and on the click, `quickest_runs` misses `stop_memo.pick` at [order_table.rs] and prices `d.runs` again). Thread `(Price, RouteMemo)` (or `Option<RouteMemo>`) from `choose_runs` / `best_or_nearest` / `plan_click` through `put_stop` -> `try_place` -> `commit_line_in` (also feeding `quickest_runs`) -> `commit_order_with`.
+
+   - **Fix 2 (limit condition bug on `past` trips, plan line 58):** `Pass::search` prunes on `f - charged >= ub` regardless of `past` ([cycle.rs]), while `RouteCost` ranks `(past, secs)` with `false < true` ([cycle.rs]). If a `past = true` trip has `cost_s < limit` under finite `limit`, a `past = false` trip with `cost_s >= ub` could have been cut, which `lay_input` (`ub = f64::INFINITY`) would return instead (same in `propose_on` clash resolution at [propose.rs]). Require `limit.is_infinite() || (!p.cycle.past && p.cycle.cost_s < c.search_ub(limit))` (or `< limit` when `!p.cycle.past`; `< ub` also reuses ties within `0.001` s, and the built-track pass at [propose.rs] already runs with `f64::INFINITY` and `!p.cycle.past`).
+
+   - **Fix 3 (cap tracking across sub-searches, plan line 58):** `Pass::stopped()` ([cycle.rs], [cycle.rs]) only checks the *last* `Pass::search` call, whereas `propose_cycle_under` can run multiple searches (`with_cands` reuse passes, `propose_on` clash resolution, circle+balloon, lap 0 + lap 1, built-track pass). Accumulate `stopped |= pass.stopped()` across every `search` in `propose_cycle_under` (as `*cut |= pass.cut` does at [cycle.rs]).
+
+   - **Fix 4 (check switch, plan line 62):** Use `Bound::Check`, not `CHECK_REUSE`. `CHECK_REUSE` ([turns.rs], [turns.rs]) stays `true` inside `with_bound(Bound::On, ...)`, which would run a fresh `propose_cycle` in `t6972_accepted_click_after_hover_replays_its_op` ([stop_edit_tests.rs]) and break the `SEARCH_COUNTS` test in Section 4.
+
+   - **Waypoints:** `price_vias` ([vias.rs]) already calls `propose_cycle` (no limit) on `inp.without_plats()` with `Candidates::default()`, and `try_via` ([vias.rs]) calls `plan_crossovers_for_edit_inner` ([crossovers.rs]) with the exact same `inp.without_plats()` and `Candidates::default()`. Carrying `trip` on `ViaPick` fits in a few lines (just give `CycleInput` `Debug` or skip `trip` in `ViaPick`'s `Debug`/`PartialEq` used at [vias.rs]).
+
+   - **Unchecked:** `tools/worker_allowlist.py` could not be executed under read-only reviewer command rules (`git grep` / `git ls-files` / `Get-ChildItem` only).

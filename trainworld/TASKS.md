@@ -170,8 +170,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Each crossover of a trip gets its own full search, 25 G each on Boston's line 60 at 5515, where the first search already found the whole trip. Landing 1 lays the trip whole. Landing 2 is T-7935's landing 3 (crossovers that can't be laid aren't offered), after a new count.
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-26, agent t7973)
-  - Context: Landing 1 is built: a station's place is worked out once for all its platforms (573 from 339 to 52 G). Landing 2, notes/T-7973-plan.md: a station no train can come round through is refused at once (9506), and one search isn't made four times (5515). Line 28 at 573 stays slow the first time; T-7977 is for that.
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-27, agent t7973b)
+  - Context: Landing 1 is in: a station's place is worked out once for all its platforms. Landing 2, notes/T-7973-plan-L2.md: the first pointing at a station is quick.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7977 [P2] {L:edit-speed} A hover the player has left stops working
@@ -669,10 +669,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game lays and offers crossovers without asking whether the build accepts them. One refused crossover then takes the whole edit with it and the line gets no route (Anita 12-26, Broomhill). T-7959 takes away the ramp case; other refusals stay possible. Planned in notes/T-7951-plan.md, after T-7959 and T-7970's landing 1.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
   - Other: notes/T-7950-plan.md
-- T-7956 [P2] {L:track-rework} {goal:T6} One-way loops drop waypoints that only work backwards (taking, 2026-12-26, agent t7956)
-  - Context: Setting a loop to one way is refused when a waypoint only works the other way round. Anita 12-24: 'yes ok to take off waypoints that work in other direction'. Split off from T-7782.
-  - Goal: The switch goes in, waypoints that still work stay, the others come off, and one undo brings both back
-  - Other: notes/T-7956-plan.md; not at the same time as T-7782 (same test files)
 - T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
@@ -835,6 +831,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The across and line edits of checks/play.mjs construct a line, but the game adds blueprint crossovers after the harness's constructAll, so the line stays planned and wait.final times out. Found in T-7944's game run. Agents measure edits with these.
   - Goal: across and line edits end with a running line, and wait.final ends
   - Other: checks/lib/play.mjs; construct again once the crossovers are placed
+- T-7978 [P2] {L:checks} The board's In progress lists only what someone works on
+  - Context: Anita 12-27: she dislikes so many tasks under In progress marked Paused, and asks what the point of pausing is. Nothing was paused: the board says Paused when a builder has stopped and its work isn't on master. Six of 13 were the trips switch, written and held to land together.
+  - Goal: In progress has only tasks with something running; written work waiting has its own group, and nothing says Paused
+  - Other: board/build.py stages, board.js groups, board/test_running_now.py; a task with a helper or review running counts as running
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
