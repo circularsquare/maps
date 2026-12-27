@@ -145,10 +145,10 @@ import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
-import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
+import { choosing, lastLoadDied, loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
-import { outOfMemoryText } from "./game/loadText";
+import { outOfMemoryText, refusedWhy } from "./game/loadText";
 import { startSaveSafety } from "./game/saveSafety";
 import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/StartMenu";
 import { viewStart } from "./ui/locate";
@@ -156,7 +156,8 @@ import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
 import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
 import { openingFrom, switchNow, type GameChoice } from "./workers/clockSaves";
-import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
+import { askWorkerFiles } from "./workers/workerWarm";
+import type { FileFailed } from "./workers/wholeFiles";
 import { language, t } from "./i18n";
 import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
@@ -214,7 +215,6 @@ const asked = lastDied ? retryDiedLoad() : choiceFromUrl();
 const urlChoice = asked && openLighter(asked);
 if (urlChoice) openingFrom(urlChoice);
 if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, "page died last time, out of memory"); // i18n-ignore
-setFilesGate(workerFilesIn); // T-4725
 // T-4725: an error while the game starts (a worker the browser refuses, say) ends the load with its message at once,
 // not after the loading card's quiet time with the wrong cause
 const startFailed = (err: unknown) => {
@@ -226,10 +226,25 @@ const startFailed = (err: unknown) => {
 // they start before the map is set up (T-172). The clock worker's network snapshots go to
 // `submitNetwork` below (workers/demandClient.ts).
 // T-4725: the pool starts once the worker files are in the browser's cache (workers/workerWarm.ts), so a slow line
-// is not made slower by workers asking for them again; the clock worker's start reads the same outcome and reports a
-// failure
-const startDemandPool = (newGame: boolean) => {
-  workerFilesIn().then((why) => { if (!why) startDemand(HOME_CITY, newGame); }).catch(startFailed);
+// is not made slower by workers asking for them again
+const startFilesFailed = (f: FileFailed, game: boolean) =>
+  loadCannotFinish(f.gone ? refusedWhy(t("newVersion.note")) : `${t("clockClient.startTimeout")} (${f.message})`, game, `${game ? "clock worker start timed out" : "trips files did not download"}: ${f.message}`); // i18n-ignore: the reason and the report
+/** T-7937: what the clock worker's start waits for: null when it may be made, else why it cannot. It is made after the
+ * demand pool, since a network sent before there is a pool is lost. Without the trips' files the game still starts,
+ * behind the failure screen and its Play without demand. */
+const filesThenPool = async (startPool: (() => void) | null): Promise<string | null> => {
+  const files = askWorkerFiles(!!startPool);
+  const noClock = await files.clock;
+  if (noClock) {
+    startFilesFailed(noClock, true);
+    return noClock.message;
+  }
+  const noTrips = await files.trips;
+  if (noTrips) startFilesFailed(noTrips, false);
+  else if (startPool && !loadFailure.peek()) {
+    try { startPool(); } catch (err) { startFailed(err); }
+  }
+  return null;
 };
 // T-5327: a game named by the address shows its loading card, the bunny moving, before the rest of the setup (the map,
 // the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
@@ -240,7 +255,8 @@ const startLoad = (choice: GameChoice) => {
   startGameWait(waitKey(choice), choice);
   // T-3851: a game opened without calculating trips starts no demand pool at all
   if (choice.noTrips) startWithoutTrips();
-  else startDemandPool(!!choice.newGame && !choice.game?.real);
+  const filesIn = filesThenPool(choice.noTrips ? null : () => startDemand(HOME_CITY, !!choice.newGame && !choice.game?.real));
+  setFilesGate(() => filesIn);
 };
 if (urlChoice) startLoad(urlChoice);
 
@@ -1027,7 +1043,7 @@ onNetAhead(netAhead);
 // ---- T-677: the start menu; the pick starts demand, then the clock worker, in startup's order ----
 // T-3643: after a died load the failure screen is the page, and Try again reloads to the menu
 if (!urlChoice && !lastDied) {
-  warmWorkerFiles(); // T-4725: the worker files download while the menu is up
+  askWorkerFiles(); // T-4725: the worker files download while the menu is up; the pick asks for their outcome
   showStartMenu((picked) => {
     try {
       const choice = openLighter(picked);

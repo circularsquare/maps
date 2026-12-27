@@ -2031,7 +2031,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   Try again would open the start menu itself, a Back to start button sits beside it (it opens the address
   without its game switches, so the start menu) [T-6180]. The small muted line under the sentence (`.load-why`) is the
   slot for the failure's reason text. The screen gives no reason, only "Ran out of memory." and what to do on this device when
-  the failure was a failed allocation (`isMemoryFailure`, `game/loadText.ts`), else "Failed to load :( Try reloading
+  the failure was a failed allocation (`isMemoryFailure`, `game/loadText.ts`), "There's a new version of the game." when the
+  server no longer has this tab's files [T-7937], else "Failed to load :( Try reloading
   the page." [T-2545]; the cause goes to the console. The same sentences come
   back for a game or a real network the clock worker could not load, and as the hover of the status
   tag's "Demand could not load". A page that finds the flag set in sessionStorage at its start

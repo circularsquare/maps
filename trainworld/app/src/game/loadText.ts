@@ -27,7 +27,8 @@ export const isMemoryFailure = (why: string) => /out of memory|could not allocat
 
 /** The sentence for a load that failed with `why`; T-3948: a save from a newer version says so (`SAVE_NEWER`). */
 export const loadFailKey = (why: string): MessageKey => (why.includes("clockWorker.newer") ? "clockWorker.newer" : isMemoryFailure(why) ? outOfMemoryKey() : "loadText.failed");
-/** T-4744: a load the memory check stopped once its network was in carries the check's own sentence */
+/** T-4744: a failure with a sentence of its own for the screen: a load the memory check stopped once its network was in,
+ * a tab older than the published game */
 const REFUSED = "refused: ";
 export const refusedWhy = (text: string) => REFUSED + text;
 export const loadFailText = (why: string) => (why.startsWith(REFUSED) ? why.slice(REFUSED.length) : t(loadFailKey(why)));

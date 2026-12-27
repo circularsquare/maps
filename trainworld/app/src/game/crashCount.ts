@@ -21,6 +21,10 @@ export const demandRecovered = signal("");
 /** T-7606: a solve's figures have a hole in them (`why`, in words), and what came of it */
 export const figuresHole = (why: string, then: string) => { demandRecovered.value = `hole in figures: ${why}, ${then}`; }; // i18n-ignore
 
+/** T-7937: every file the workers start from came in, at least one of them after a failed try (workers/workerWarm.ts). Beside
+ * the starts that failed it says how often trying again works. */
+export const startFilesRetried = signal(false);
+
 const MAX_LINE = 120;
 
 /** An error's first line as sent: quoted text (a name a player typed could be in it), URLs and paths, long hex names and
@@ -61,4 +65,5 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
   effect(() => { if (modelStopped.value) report("model", "track model stopped"); });
   effect(() => { const why = figuresWhy.value; if (why) report("figures", why); });
   effect(() => { const line = demandRecovered.value; if (line) report("recovered", failureLine(line)); });
+  effect(() => { if (startFilesRetried.value) report("files", "start files in after another try"); });
 }

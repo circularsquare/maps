@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { countGraphicsFailure } from "../game/account";
 import { world } from "../game/world";
-import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, unitQuietMs } from "../game/loading";
+import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietText, unitQuietMs } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -104,6 +104,18 @@ function LoadingCard() {
     return () => window.removeEventListener("resize", onResize);
   }, [!!pos]);
 
+  // T-7937: while the game is not in, a connection gone quiet is said under the bar
+  const [quiet, setQuiet] = useState(0);
+  const starting = up && !world.value;
+  useEffect(() => {
+    if (!starting) return;
+    const look = () => { const ms = performance.now() - lastAlive(); setQuiet(ms >= SAY_QUIET_MS ? ms : 0); };
+    look();
+    const timer = setInterval(look, WATCH_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+  }, [starting, seq]);
+
   if (!shown) return null;
   const step = load?.step ?? STAGE_TEXT.game;
   const fraction = load?.fraction ?? 0;
@@ -145,7 +157,7 @@ function LoadingCard() {
         <BunnyTrain />
         <p class="big">{step}</p>
         <LoadBar fraction={fraction} step={step} />
-        <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{left != null && <span>{leftText(left)}</span>}</p>
+        <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{left != null ? <span>{leftText(left)}</span> : starting && quiet > 0 && <span>{quietText(quiet)}</span>}</p>
       </div>
     </div>
   </div>;
@@ -158,6 +170,8 @@ function LoadingCard() {
  * page counts no quiet. `?quietMs=N` sets both (checks).
  */
 const QUIET_MS = 180_000, QUIET_BAR_MS = 600_000, WATCH_MS = 5_000;
+/** T-7937: the quiet the card tells the player of */
+const SAY_QUIET_MS = 20_000;
 /** T-950: main.ts's setup ran to its end; an uncaught error before then means no game will start */
 let setupFinished = false;
 export function setupDone() {

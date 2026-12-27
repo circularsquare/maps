@@ -17,7 +17,11 @@ export const GROUND_CAP_MS = 600_000;
 /** `patientFetch`, also given up GROUND_CAP_MS after it began */
 export const groundFetch = (input: string, init: RequestInit = {}) => patientFetch(input, { ...init, signal: AbortSignal.timeout(GROUND_CAP_MS) });
 
-export async function patientFetch(input: string, init: RequestInit = {}, stallMs = STALL_MS): Promise<Response> {
+/** Several downloads over one line: none of them is silent while another gets bytes. `heard` is called at each one's
+ * headers and chunks, and sets `heardAt` (performance.now()). */
+export interface SharedLine { heardAt: number; heard(): void }
+
+export async function patientFetch(input: string, init: RequestInit = {}, stallMs = STALL_MS, line?: SharedLine): Promise<Response> {
   const ctl = new AbortController();
   const outer = init.signal;
   if (outer) {
@@ -26,12 +30,15 @@ export async function patientFetch(input: string, init: RequestInit = {}, stallM
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => clearTimeout(timer);
-  const poke = () => {
-    stop();
+  const silent = () => {
+    const left = line ? line.heardAt + stallMs - performance.now() : 0;
+    if (left > 0) timer = setTimeout(silent, left);
     // i18n-ignore: a developer diagnostic
-    timer = setTimeout(() => ctl.abort(new DOMException(`No data for ${stallMs / 1000} s`, "TimeoutError")), stallMs);
+    else ctl.abort(new DOMException(`No data for ${stallMs / 1000} s`, "TimeoutError"));
   };
-  poke();
+  const wait = () => { stop(); timer = setTimeout(silent, stallMs); };
+  const heard = () => { line?.heard(); wait(); };
+  wait();
   let r: Response;
   try {
     r = await fetch(input, { ...init, signal: ctl.signal });
@@ -40,14 +47,14 @@ export async function patientFetch(input: string, init: RequestInit = {}, stallM
     throw err;
   }
   if (!r.body || r.status === 204 || r.status === 205 || r.status === 304) { stop(); return r; }
-  poke();
+  heard();
   const reader = r.body.getReader();
   const body = new ReadableStream<Uint8Array>({
     async pull(c) {
       try {
         const { done, value } = await reader.read();
         if (done) { stop(); c.close(); return; }
-        poke();
+        heard();
         c.enqueue(value);
       } catch (err) {
         stop();
