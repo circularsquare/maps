@@ -1,5 +1,8 @@
 # T-8034 plan: a network goes to the sim in one call
 
+**Agreed (orchestrator, 12-27), with the check's fixes (T-8034-check.md, simplest, PASS WITH FIXES); these win over the text below.** 1. `netIn` in the app is the only caller of `NetIn::new`. The Rust test calls `NetIn::new(...)` itself, and one Node check through the built WASM sends a different value in each of the 14 fields through `netIn` and reads each back where the solver uses it, so a swapped pair fails (span and gaps, passages and apart, tram and ferry, back and bus_n, ups and street). 2. The Rust test's comment names its heading in docs/demand-kernel.md. 3. The typical-save comparison runs in the builder's own tree before the first edit and after the last, same worker count; no page on 8800. The three standing checks named in the plan get master's result beside them, or are left to the landing. 4. The tram stop flag in the saved result's key: a save with a tram stop on the street calculates its trips afresh once after the update; accepted, 0.6 changes the key anyway. One landing, no split. Starts after T-8035 and after T-7916 (the loading card goes first; rebase the plan's line numbers then).
+
+
 Read 12-27 on master (b81c6e19f). Nothing was run. App paths without a folder are in `trainworld/app/src/workers/`, Rust ones in `trainworld/sim/src/demand/`.
 **Go, as a tidy-up (P3).** About 200 production lines fewer and a little less memory. It fixes no fault a player has now: the one that came
 from this seam was closed on 11-21. "Ordered" is wrong: the setters have no order among themselves.
