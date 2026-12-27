@@ -170,12 +170,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
-- T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
+- T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once (taking, 2026-12-27, agent t7987)
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
-- T-7993 [P1] {L:edit-speed} Taking a stop off leaves every waypoint in its place
-  - Context: Taking the end stop off a normal line moves a waypoint before the new end, where no route passes it: 142 G a search, and the line stops (Boston, line 94). It should stay past the new end, as on lines with exact stops. First landing of notes/T-8011.md.
-  - Goal: Both clicks are quick and the line keeps running past its waypoints
-  - Other: notes/T-7993-diagnosis.md. Plan by the track lead
 - T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
   - Goal: A click waits at most about 2 seconds behind the loop buttons' question
@@ -389,11 +385,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7996 [P2] {L:other-modes} Station upkeep follows riders under the next rules
-  - Context: Anita agreed the figures 12-24: a small flat amount a day and a little each time a rider gets on or off, at the country's prices. Second of three parts, after T-7983. Published play doesn't change.
-  - Goal: A quiet station is cheap to keep, a busy one pays more, and every panel shows what is charged
-  - Other: Plan: notes/T-7996-plan.md
-- T-7997 [P2] {L:other-modes} {after:T-7996} Track upkeep follows trains under the next rules
+- T-7997 [P2] {L:other-modes} Track upkeep follows trains under the next rules
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
@@ -409,7 +401,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8004 [P2] {L:other-modes} {after:T-7996 and T-7997 and T-8014} Judge the new modes' numbers on the new long trips
+- T-8004 [P2] {L:other-modes} {after:T-7997 and T-8014} Judge the new modes' numbers on the new long trips
   - Context: Hers, 12-25: 0.6 carries the long trips changes too, and she hopes cheaper upkeep for quiet lines makes up for lost demand.
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
@@ -657,7 +649,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8011 [P1] {L:track-rework} {after:T-7993} A line is one circle of stops and waypoints
+- T-8011 [P1] {L:track-rework} A line is one circle of stops and waypoints
   - Context: Anita 12-27: waypoints should be like stops, and a line shouldn't have ends. Today a waypoint is kept beside the stops and its place guessed after an edit, and a line is a way out and a way back. Design: notes/T-8011.md.
   - Goal: Stops and waypoints are one stored list, and no edit asks whether a stop is an end
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
@@ -669,9 +661,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
-- T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
-  - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
-  - Goal: The move arrow's hover names what stops a train moving further
 - T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes (taking, 2026-12-27, agent t7266)
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
@@ -824,7 +813,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8037 [P3] {L:code-health} Split tools/agent_cargo.py into pool, gates, tests, and handlers
   - Context: notes/code-health-2026-12-27-tools.md finding 2: tools/agent_cargo.py (1,589 lines, 30 commits and 6 fixes in 14 days; test_agent_cargo.py 1,263 lines) bundles pool locking, test filtering, rerun gates, and a 172-line _execute checking cmd == test five times. Split into agent_cargo_pool.py, agent_cargo_gates.py, agent_cargo_tests.py, and per-subcommand handlers.
   - Goal: The four-subsystem monolith and interleaved 172-line _execute dispatch in tools/agent_cargo.py are gone.
-- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic (taking, 2026-12-27, agent t8038)
+- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic
   - Context: notes/code-health-2026-12-27-tools.md finding 4 (open since 11-28 #3): about 35 bare os.replace writes remain without Windows retry in tools/ (tasks.py save_board, reports.py, asks.py, changelog.py, agent_tokens.py, agy_session.py, question.py, recurring.py, ops/orch_watchdog.py, ops/discord_reader.py, ops/next_gemini_orch.py, aws/, country/) and board/ (build.py, history.py, linecounts.py, requests.py, helpers.py, watch.py). Route through shared_lock.write_atomic or tools/fileio.py.
   - Goal: The hand-written non-retrying os.replace writes across tools/ and board/, including tasks.py save_board for board-live.json, are gone.
 
@@ -892,7 +881,7 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones
+- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones (taking, 2026-12-27, agent t8027)
   - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
   - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
   - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
