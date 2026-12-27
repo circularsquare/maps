@@ -66,6 +66,8 @@ today's rules before and after the switch, and the new rules after it). The orde
 4. T-6730 F: trips abroad, `fx` times the place's `makes_abroad` from `pipeline/place_income.csv` (step 2's table; `makes` is the domestic one), in the border fit's `fx` too. Domestic equal to
    the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows> domestic` (step 1 is `abroad`, step 2 `income`; step 3 has its own, `h3_rows.py`).
 5. Rows (8 min), domestic refit (L, W), border fit again (the same trips; the table's numbers move if W does), rows again. Then solve work with its stop rule, the landing, one rows run on master, corridor file, freeze.
+   **The refit was left out by oversight and then judged not needed (12-27).** Solved again on `rows/6-abroad` with the same targets (`s3/final/refit.py`, `refit2.py`): L 0.9825 instead of 0.9993 (-1.7%), W +0.6%. The typical miss against the surveys is a factor of 1.50 (100-300 km) and 1.56 (over 300 km) either way.
+   All of the shift comes from the holiday step; income, China's draws and trips abroad move no country's rate by over 2%. L and W stay, so rows and the border table stay.
 6. After-checks once, on the whole: both plans' done-whens, the pile-up test, solved pairs in the three sets, a look at ten city pairs.
 7. She plays it. Then the publish, on her word.
 

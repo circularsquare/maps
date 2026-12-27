@@ -232,6 +232,8 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
        agent_cargo.py figures --parts --rounds 3 --zones nyc --market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck --player typical        New York
        agent_cargo.py figures --parts --rounds 3 --zones tyo --market tyo,ngo,osa,szo,shg --player typical                        Japan, dense
        agent_cargo.py figures --parts --rounds 3 --zones riy --market riy,jed,mec,mei,dam,byd,atf,tbu,ynb,baz,adw,waw --player big   Saudi Arabia, thinly settled
+   **Master's figures (12-27, main tree's `demand_mem.exe`, the same loads hashes as on 12-25):** served zone pairs New York 0.03 MB, Japan 1.76 MB, Saudi Arabia 1.22 MB; solve 1.0 s, 12 s, 225 s. Over 15% is above 2.02 MB in Japan and 1.40 MB in Saudi Arabia; New York's figure is too small for its two decimals to show 15%.
+   A pair takes the same memory in the switch's code, so the MB compare as counts. Logs: `artifacts/trainworld/scratch/t7600/s3/final/solve-*-master.log`.
 6. A look at five countries' biggest domestic pairs in the trip explorer, with the joint file's ten.
 
 Stop rules: any difference in 1 or in step 6's byte compare stops the switch. A country more than 5% off in 3 is reported, never tuned. C brings 2-4% more served zone pairs; over 15% on the whole
