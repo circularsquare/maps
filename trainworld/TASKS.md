@@ -181,6 +181,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Connor's Boston, line 50 at station 4991, automatic crossovers on (the default): an ordinary stop click takes 22 s, 0.3 s with them off. Nearly all of it is laying the crossover: half searches, half working the network out again after each. Track lead traces it and writes the plan.
   - Goal: Such a click answers in under about 2 seconds, with the same answer
   - Other: to repeat: node artifacts/trainworld/scratch/t7912lead/pclick.mjs connor 50:4991:0:1
+- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick
+  - Context: Counted for T-7778: undoing a stop click takes 41-42 G on the big save and 3.6-5.9 G on Connor's Boston, while the click itself now takes 4 to 12 G. Not looked into yet: what the undo recomputes, and whether other edits' undo costs as much. T-7792 may share a cause.
+  - Goal: An undo costs no more than the edit it takes back, on both big saves
+  - Other: notes/T-7778.md (counts, many.mjs); starts with a diagnosis
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
