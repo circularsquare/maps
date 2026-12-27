@@ -1,31 +1,47 @@
 # T-7600: ten city pairs, live, new and real (12-26)
 
-Thousands of trips on the average day, both ways, every way of travelling, nearby and faraway kinds together, before the player's network. The average day is a weekday times
-the game's own factor for the pair (1.22 to 1.44, from `longtrip_fit.py`), because every real count is a year divided by 365. **Never hold a weekday figure against a real one**:
-the rows report's figures are weekday and faraway only, which hides 40 thousand nearby trips on Tokyo - Osaka.
+Thousands of trips on the average day, both ways, every way of travelling, nearby and faraway kinds together, before the player's network, **as the game's riders make them with both cities open**.
+Until 12-26 evening this table was 3 to 12% too high on eight pairs, right on Shanghai - Wuhan and 3% low on Hanoi - Ho Chi Minh City; why is in the next section. **Never hold a weekday figure against a real one**: every real count is a year divided by 365.
+Live is the old figure times the same correction, not worked out again.
 
-| Pair | Live | Steps 1 and 2 | With holiday places (step 3's rows) | Real | New / real | Real figure from |
+| Pair | Live | New, with China (`rows/4-china`) | New, in the panel | Real | New / real | Real figure from |
 |---|---|---|---|---|---|---|
-| Beijing - Shanghai | 36.9 | 15.3 | 16.2 | 23.6 by air alone; about 50 with trains | 0.7 of air, 0.3 of all | air: Hangban Guanjia via 36Kr, 2024; trains: our estimate from three methods |
-| Shanghai - Guangzhou | 36.2 | 12.5 | 12.5 | about 27 (20-33) | 0.5 | estimate: airline seats 2024, trains guessed |
-| Shanghai - Wuhan | 27.0 | 11.6 | 11.6 | about 21 (13-32) | 0.6 | a guess from the trains' usual share, no count found |
-| Hanoi - Ho Chi Minh City | 59.0 | 18.1 | 15.3 | 24.4 by air alone | 0.6 | IATA, 8.9M passengers in 2025 (press) |
-| Madrid - Barcelona | 48.4 | 27.7 | 25.9 | 38.3; 30.7 without cars | 0.7 | CNMC 2025, cars modelled |
-| Tokyo - Osaka | 229.0 | 132.2 | 122.3 | 138.5 | 0.9 | MLIT trunk survey, fiscal 2015 |
-| New York - Chicago | 67.2 | 31.9 | 25.4 | 27.3 | 0.9 | US NextGen survey, 2022 |
-| New York - Los Angeles | 81.9 | 18.3 | 14.5 | 13.8 | 1.05 | US NextGen survey, 2022 |
-| San Francisco - Los Angeles | 43.9 | 54.9 | 46.4 | 40.9 | 1.1 | US NextGen survey, 2022 |
-| Moscow - St Petersburg | 94.4 | 59.6 | 56.6 | 38.2 by train and air | under 1.5: cars and buses not counted | RZD 2024, Rosaviatsia 2025 |
+| Beijing - Shanghai | 33.7 | 22.1 | 19.6 | 23.6 by air alone; about 50 with trains | 0.94 of air, 0.44 of all | air: Hangban Guanjia via 36Kr, 2024; trains: our estimate from three methods |
+| Shanghai - Guangzhou | 35.0 | 17.7 | 15.9 | about 27 (20-33) | 0.66 | estimate: airline seats 2024, trains guessed |
+| Shanghai - Wuhan | 26.9 | 14.8 | 13.5 | about 21 (13-32) | 0.70 | a guess from the trains' usual share, no count found |
+| Hanoi - Ho Chi Minh City | 60.6 | 15.8 | 14.6 | 24.4 by air alone | 0.65 | IATA, 8.9M passengers in 2025 (press) |
+| Madrid - Barcelona | 45.3 | 23.8 | 21.5 | 38.3; 30.7 without cars | 0.62 | CNMC 2025, cars modelled |
+| Tokyo - Osaka | 213.0 | 113.3 | 103.6 | 138.5 | 0.82 | MLIT trunk survey, fiscal 2015 |
+| New York - Chicago | 65.5 | 24.8 | 22.9 | 27.3 | 0.91 | US NextGen survey, 2022 |
+| New York - Los Angeles | 78.1 | 13.8 | 12.7 | 13.8 | 1.00 | US NextGen survey, 2022 |
+| San Francisco - Los Angeles | 41.9 | 44.3 | 40.8 | 40.9 | 1.08 | US NextGen survey, 2022 |
+| Moscow - St Petersburg | 84.6 | 50.7 | 46.7 | 38.2 by train and air | under 1.33: cars and buses not counted | RZD 2024, Rosaviatsia 2025 |
 
 - **Seven of the ten end below real**: Beijing - Shanghai, Shanghai - Guangzhou, Shanghai - Wuhan, Hanoi - Ho Chi Minh City, Madrid - Barcelona, Tokyo - Osaka, New York - Chicago.
-  The last two are within about 12%. Live, only San Francisco - Los Angeles was near real; Beijing - Shanghai was the one under it, the other eight 1.3 to 5.9 times over.
+  New York - Chicago is 9% off, Tokyo - Osaka 18%. Live, only San Francisco - Los Angeles was near real; Beijing - Shanghai was the one under it, the other eight 1.3 to 5.9 times over.
 - **All ten are where the plan put them**, but the plan judged Hanoi - Ho Chi Minh City against a 2008 count (10.1) and called it about real. Airlines alone carry 24.4 now, so it is below.
   `survey_targets.json` still holds the 2008 row (`vn-vitranss2-hanoi-ho-chi-minh-city`), which should get the 2025 air figure beside it. OAG has 11.08M seats in 2025; the two fit (80% full).
 - **Why China and Vietnam fall short**: the rule gives a country its total by how rich it is and how far apart its people live, and shares trips by size, density and distance. China's total is over real
   (2.5 faraway trips a year against 1.9), but its biggest pairs get too small a share. Raising a pair alone, or a country's number, is what the model was chosen to avoid (`T-7600-model.md`).
-- **The holiday column is step 3's real rows** (`rows/3-holidays`, 12-26), before the list's sizes are solved again. The trial it came from first is the same on all ten pairs, and no place's `ta`, `fh` or `hh` is 0.1% off it (`s3/ten/real3.py`).
+- **What the holiday places alone did** (step 3's rows, the same as the trial on all ten pairs, `s3/ten/real3.py`):
   Holiday places take from other pairs in the same country: New York - Chicago and New York - Los Angeles lose about 20%, San Francisco - Los Angeles and Hanoi - Ho Chi Minh City 15%.
 - Script: `artifacts/trainworld/scratch/t7600/s3/ten/ten.py`; live's `longtrip_fit.py --check` log is `s3/h3/longtrip0.log`, the new one `rows/work/longtrip2.log`.
+
+## What a weekend trip is counted as: three figures (12-26)
+
+A Saturday or Sunday has more long trips than a weekday, and more still to and from touristy zones (T-5958). Three places in the game and our scripts turn a weekday into an average day, each in its own way:
+
+| | How | Beijing - Shanghai |
+|---|---|---|
+| Riders on lines and stations, the trips of a selected area | 1.167 x (1 + 0.194 x (touristiness of the two **zones**)), zone pair by zone pair (`Market::day_weight`; on lines `lean_loads`, added in `demandSums.ts`) | 22.1 |
+| The panel's trips between places, city and market totals, and the rail riders in them | 1.167 for every pair (`longerScale`) | 19.6 |
+| Our scripts (`longtrip_fit.py`, `average_day`) | as the riders, with one touristiness for the whole **place** | 24.2 |
+
+- **The riders are what the game does.** The panel is under them by 7 to 12% on these ten pairs. `DECISIONS.md` (T-5958) left it so on purpose, as "a few %". Its rail share is right, since both halves of it are scaled the same way.
+- **The scripts are off** because a city's visits sit in a few zones while most trips begin and end in the others: Beijing is 0.74 touristy as a place, 0.24 averaged over its people. A place whose visits are spread thin comes out the other way (Hanoi - Ho Chi Minh City).
+- With only one of the two cities open, the closed one counts as not touristy, and the riders are 2 to 6% fewer than in the table.
+- Zone weights: residents' ends by people, arriving ends by the zone's draw; the zones' draws add up to each row's `ta` exactly. Script: `s3/ten/real_avg.py`, output `real_avg.txt`.
+- `longtrip_fit.py` should take the touristiness by zone too. Its pass or fail limits were set with the old factor.
 
 ## The holiday places' changelog line, against the live game
 
@@ -36,6 +52,8 @@ Puerto Vallarta 5.6 to 4.4, Los Cabos 5.9 to 4.9, Miami 68.4 to 60.1, Florianopo
 Scripts: `s3/ten/hol2.py`, `hol3.py`.
 
 ## Could a general change lift the short pairs? (12-26, for Anita's choice)
+
+(Average days here are by the scripts' old factor, up to 12% high. The comparison between the columns holds.)
 
 Tested on 1,622 pairs (`s3/ten/lift.py`, `lift2.py`): every place keeps its number of faraway trips, only where they go changes, so country totals stay. Holiday extras are left alone. New / real:
 
