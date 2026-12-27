@@ -372,10 +372,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Seen 2026-12-06: sea still ends in straight cuts at drawn grid edge (sheetMap rings along border). Jamaica Bay and Boso side not retried. Plan in notes/T-2511.md.
   - Other: notes/T-2497.md
 Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026-11-03d.md, her shots in artifacts/trainworld/anita-2026-11-03d/):
-- T-2201 [P3] {L:other-modes} {after:v0.5.1} Maglev track kind
-  - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
-  - Goal: A very dear track kind for 500 km/h trains, so trips of 400-1,000 km can beat the plane; a design to you first.
-  - Other: research/late-game-spending.md C.
 - T-4335 [P3] {L:other-modes} {after:v0.5.1} Monorail as a mode
   - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
@@ -404,18 +400,30 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
-- T-7930 [P2] {L:other-modes} Boats take their numbers from the train type table (taking, 2026-12-27, agent t7930)
-  - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
-  - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
-  - Other: Plan: notes/T-7930-plan.md (checked 12-27, a second check once T-7928 is in). notes/T-7581-simplify.md, 2 and 4
-- T-7984 [P2] {L:other-modes} Pick Metro, Intercity and other trains in the line panel (taking, 2026-12-27, agent t7984)
-  - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
-  - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
-  - Other: Plan: notes/T-7984-plan.md, to be read again against landing 4's code
-- T-7985 [P3] {L:other-modes} {after:T-7984} Offer to turn old lines into Metro on first load
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
+- T-7995 [P2] {L:other-modes} Measure the new train numbers on two players' games (taking, 2026-12-27, agent t7995)
+  - Context: The new modes come with slower trains and high-speed trains that stop longer and carry fewer. Anita, 12-24: measure them on the two player saves first. Nothing lands: figures only.
+  - Goal: Anita can say yes or no to the new numbers from one table a save
+  - Other: Plan: notes/T-7995-plan.md
+- T-7996 [P2] {L:other-modes} Station upkeep follows riders under the next rules
+  - Context: Anita agreed the figures 12-24: a small flat amount a day and a little each time a rider gets on or off, at the country's prices. Second of three parts, after T-7983. Published play doesn't change.
+  - Goal: A quiet station is cheap to keep, a busy one pays more, and every panel shows what is charged
+  - Other: Plan: notes/T-7996-plan.md
+- T-7997 [P2] {L:other-modes} {after:T-7996} Track upkeep follows trains under the next rules
+  - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
+  - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
+  - Other: Plan: notes/T-7997-plan.md
+- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules
+  - Context: Anita added it 12-23 as a mode on its own track, like monorail, and settled its ramps, running cost and look 12-24. Its other figures are guesses. Published play doesn't change.
+  - Goal: A rubber-tyred metro line can be drawn, constructed, run and saved, and its track is told from regular track at a glance
+  - Other: Plan: notes/T-7998-plan.md
+- T-7999 [P2] {L:other-modes} {after:T-7998,T-7997} Maglev track, stations and trains under the next rules
+  - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
+  - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
+  - Other: Plan: notes/T-7999-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -648,7 +656,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7885 [P3] {L:track-rework} Built stations on blueprint track keep their level
+- T-7885 [P3] {L:track-rework} Built stations on blueprint track keep their level (taking, 2026-12-27, agent t7885)
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
@@ -812,9 +820,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-7988 [P3] {L:checks} Repair standing check t5382-aux-invariants.mjs
-  - Context: No fault in the game. The check matches source text, and since T-7918 (3f9ae37ac) the auxMiss wait sits in fetchAux itself (demandClientPacks.ts), not in whenAuxOpen. Helium: test the behaviour or delete the text match.
-  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
