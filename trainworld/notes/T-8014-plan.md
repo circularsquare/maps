@@ -1,5 +1,8 @@
 # T-8014: the new Train and High speed numbers
 
+**Agreed while building (orchestrator, 12-27; wins over "no strings" below).** The hovers that name a train's top speed take it from the table instead of a number in the text: `trackInspector.speedHsr`, `lineInspector.fastTip` ({fast} and {speed}) and `lineInspector.normalTip` ({speed}), in every language, wording unchanged; High speed's own 320 comes from the table too, so miles and kilometers never mix. Twenty tests set up for today's speeds take `live_rules_for_test()`, their asserts unchanged; four of them carry a T-8024 comment.
+
+
 New modes, landing 7 (notes/T-7581-plan.md). Written 12-27 by reading master 893600005; nothing was run. Under the next rules only. The cash rule for old games short of cars is T-8016 (notes/T-8016-plan.md) since the check of 12-27, and neither waits for the other.
 
 Hers, 12-27, on T-7995's figures: "yeah just put them in. comparisons not very useful until everything (converting track to metro, new running costs, new demand to some extent) is swapepd out. so we can compare then and before then like u dont need approval at every step". T-8004 compares once all of it is in.
