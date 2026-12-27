@@ -224,10 +224,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
-- T-7948 [P1] {L:small-fixes} Add and remove track buttons are easy to tap (taking, 2026-12-26, agent t7948)
-  - Context: T-7943 made the selection bar's - and + 14 x 14 px (Anita 12-26, narrow and snug). On a touch screen that is hard to hit; other buttons in the bar are at least 36 px there.
-  - Goal: On touch screens each button's tap area reaches past its picture without covering the arrows or its neighbor; the look stays
-  - Other: For the small update, T-7946
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -654,7 +650,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
 - T-7782 [P1] {L:track-rework} A waypoint names the stop it follows
-  - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'.
+  - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'. The one-way switch is T-7956.
   - Goal: A waypoint names the stop it follows, set when stops are written with no repair after each route; every line on the held saves runs the same route
   - Other: notes/T-7782-plan.md; after T-7727 B and the 0.5.2 update; one-way loops take off waypoints that only fit the other direction (her yes, 12-24)
 - T-7783 [P2] {L:track-rework} One message adds, drops or moves a stop or waypoint
@@ -685,7 +681,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
   - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
   - Goal: Hovering track with a move open costs about what it does without one
-- T-7950 [P1] {L:track-rework} Cutting track on a curve never moves a ramp
+- T-7950 [P1] {L:track-rework} Cutting track on a curve never moves a ramp (taking, 2026-12-26, agent t7950)
   - Context: Anita 12-26, Edinburgh line 8: an offered crossover is refused with 'The platform would be on a ramp', so trains keep a 137 km detour between stops 1.6 km apart. A cut within about 50 m of a ramp's foot on a curve slides the ramp onto the platform. Also refuses hand-drawn branches there.
   - Goal: A ramp stays where it was built when track beside it is cut; her line 8 runs to Lorne and to Broomhill
   - Other: notes/T-7950-plan.md
@@ -693,6 +689,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
   - Other: notes/T-7950-plan.md
+- T-7956 [P2] {L:track-rework} {after:T-7727} {goal:T6} One-way loops drop waypoints that only work backwards
+  - Context: Setting a loop to one way is refused when a waypoint only works the other way round. Anita 12-24: 'yes ok to take off waypoints that work in other direction'. Split off from T-7782.
+  - Goal: The switch goes in, waypoints that still work stay, the others come off, and one undo brings both back
+  - Other: notes/T-7956-plan.md; not at the same time as T-7782 (same test files)
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
