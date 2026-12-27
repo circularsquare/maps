@@ -12,12 +12,16 @@ Other `is_bus()` readers ask something else (a route with no track, a bus's size
 
 ## The track
 
-- **Kind** Cable, its own join group, platform 20 m, always at +1, 21.6 km/h, drawn as two parallel cables, looking like double track zoomed in (hers, 12-26), but **one track** in the sim. Two tracks would need a crossover at each end and bring the end-turn rules back.
+- **Kind** Cable, its own join group, platform 20 m, 21.6 km/h, **always double track**, one way on each, as train track is laid (her question, 12-26: why one track and not two). So the two parallel cables she wants to see are the two tracks, and each direction's cabins have their own. No single cable, no third track, no setting a way.
+- **Turning at an end station**: a cabin goes round from one track to the other, with no crossover. The one new track rule. Today a turn must leave on the track it came in on (T-5049; *seen*: compile.rs near 827, `cut_from`, `turns_into`), so for a cable those three allow the other track and only that. What asks "does this path turn back here" goes by the side of the station and not by the track (*seen*, `turns_back`), so it should answer right as it is. Not run.
+  An earlier version had one track in the sim drawn as two, to keep clear of crossovers and the end-turn rules. That was the worse trade: it needed the split of the two directions, the ends and the drawing all told that this single track isn't one.
 - **A tower is a bend inside one piece**, never a node: ends that meet at a node must line up, so a cable couldn't turn there. Stations stand inside a piece without splitting it, as rail ones do. Clicked towers are the saved bends; the ones in between (at most 300 m apart on any ground) come from the length and are never saved. Farther apart in mountains was dropped 12-26: she doubted it was realistic, and real ones agree with her
   (Doppelmayr's usual range is 150 to 300 m; Genting Skyway, in mountains, averages about 160 m: 3,380 m on 22 towers. Longer spans exist where a cable crosses a valley.)
 - **A turn over 7 degrees** is a slow stretch, 15 m either side at 2 m/s, through `geom::cap_limits` (*seen*), which already does this for wrong-way track. In `edge_limits`, and in the drawing previews, which call `geom::limits` themselves.
-- **Levels**: a highest level beside `lowest_level` in the track table. **Water**: `WATER_SPAN_MAX`, one 30 km number today (*seen*), becomes a column: 1 km for a cable.
-- **Crossing other track** is always fine: one early return in `find_crossings`, one where new track is raised over old (wasm/bridges.rs `flat_spans`), and beside.rs near 685 to be read.
+- **Levels**: real ones, picked in the bar as for train track, from +1 up (her question, 12-26: why not a real grade, and no crossing through things). `lowest_level` +1 is a value in the table it already has, as monorail's is ground; no highest level of its own. A level is 8 m, so +2 or +3 suits a cable too. Its ramps are short, since cables climb steeply: 20 m a level (mine).
+- **Crossing other track**: on another level, fine, as for any track. On the same level, refused, and with the ramp switch on the cable goes over by itself (`flat_spans` and `ramp_over`, as they are). Train track may cross train track flat and trains wait for each other; a cable can't, so `find_crossings` calls a same-level crossing with a cable in it Bad, one condition. That is instead of three places that let a cable pass through anything.
+  Buildings and streets don't count, as for a viaduct.
+- **Water**: `WATER_SPAN_MAX`, one 30 km number today (*seen*), becomes a column: 1 km for a cable.
 - **Branches only at stations, and later** (hers, 12-26: "i think branching should maybe be allowed but only at stations. and its kinda like not a core feature ofc / not super necessary"). Until stage 7, cable joins cable end to end only, two pieces at a point. Away from a station a branch is always refused.
 - **One line on a cable** (mine): two lines would have to share a rope's cabins.
 
@@ -32,7 +36,7 @@ The drawing tool, dragging bends, the station tool and its key 2, blueprint and 
 
 ## What decides whether this works
 
-1. **One track with cabins going both ways.** Everything that asks "is this single track" has to be right for a cable: how stations split, which end a train uses, the sideways offset of the two directions, stations drawn with one track. **Tried first**: one cable, two stations, a cabin every 12 s, with the shared test in. If it fails, back here before anything else is built.
+1. **Turning onto the other track at an end station.** The router, the line's saved path, the round trip's time and where a cabin is drawn all have to take an end where it arrives on one track and leaves on the other, and no crossover may be laid or offered. **Tried first**: one cable, two stations, a cabin every 12 s, with the shared test in. If it fails, back here before anything else is built.
 2. **The kind's number.** A saved piece has 3 bits for its kind (*seen*, encode.rs, decode.rs `fl >> 5 & 7`): 0 to 5 are taken, 6 and 7 go to rubber-tyred metro and maglev (landings 11 and 12). Cable is 8 and takes a fourth bit, bit 11 of the same number, with a level file. Bit 11 was single track's in body levels under 4 and since then must be 0, so the reader's
    check at bits 10 and 11 changes with it. Whichever of the three lands first adds the bit.
 3. **7,200 departures a day each way.** The passes that work train by train skip a cable through the shared test. The boarding account doesn't, for any vehicle: measured in stage 1.
@@ -41,9 +45,9 @@ The drawing tool, dragging bends, the station tool and its key 2, blueprint and 
 
 | | What | Player sees |
 |---|---|---|
-| 1 (T-7883) | The kind, the cabin's row, `holds_track()`, crossing, level and water rules, the save bit; the trial above as its test; the departures measured | nothing |
+| 1 (T-7883) | The kind, the cabin's row, `holds_track()`, the turn at an end station, crossing, level and water rules, the save bit; the trial above as its test; the departures measured | nothing |
 | 2 | Towers: spacing, the price (US$7M a km, the same on any ground, and US$0.8M a tower, mine, for her to see), slow turns | nothing |
-| 3 | Drawing: two parallel cables a cabin's width apart when zoomed in, towers, cabins, stations. **Cabins seen slowing down through a station, and going round from one cable to the other at the end stations** (hers, 12-26). Real ones creep through at 0.25 m/s and go round a big wheel. With 40 s in a station and a cabin every 12 s, three or four are inside at once, so they creep one behind another and never stand on the same spot: the drawn place follows from the arrival and departure times, which don't change. Towers keep their place on the ground at every zoom and fade out far away (hers, 12-26; the rule in notes/T-7941-plan.md) | nothing |
+| 3 | Drawing: the two tracks as two cables when zoomed in, towers, cabins, stations. **Cabins seen slowing down through a station, and going round from one cable to the other at the end stations** (hers, 12-26). Real ones creep through at 0.25 m/s and go round a big wheel. With 40 s in a station and a cabin every 12 s, three or four are inside at once, so they creep one behind another and never stand on the same spot: the drawn place follows from the arrival and departure times, which don't change. Towers keep their place on the ground at every zoom and fade out far away (hers, 12-26; the rule in notes/T-7941-plan.md) | nothing |
 | 4 | The Cable car icon in the bar over the map (hers, 12-26), behind `nextRules()`, a tower a click, key 2 snapping to towers, lists, icon, text | under `?channel=next` |
 | 5 | The trip model: a cabin isn't a bus, no fans | under `?channel=next` |
 | 6 | Docs and wiki | the wiki |

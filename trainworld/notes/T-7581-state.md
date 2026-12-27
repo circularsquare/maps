@@ -49,12 +49,13 @@ brings each next landing with its plan, its check and its files.
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
-| T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md; plan to be written after T-7928 |
+| T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md (12-26: double track on real levels, after her question); plan to be written after T-7928 |
 | T-7930 | boats in the type table | design in notes/T-7581-simplify.md; plan to be written after T-7928 |
 | T-7595 | landing 2, a tram's riders | plan checked; after T-7692 and T-7694 |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan written, being checked; after T-7595 |
 
-Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()`; cable car stages 2 to 6 after T-7883; landing 14; landing 9 run 2.
+T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) waits for nothing.
+Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()`, and with it landing 15's first part (the gear after the mode icons opens the Modes sheet, plan row 15); cable car stages 2 to 6 after T-7883; landing 14; landing 9 run 2.
 Dropped: "upkeep worked out in one place". The app already does that.
 
 Anita, 12-26: "we should maybe run simplification passes for new modes plans to make sure we're not introducing big new schemes where we would be better off reusing existing ones."
