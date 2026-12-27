@@ -633,7 +633,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
-- T-7782 [P1] {L:track-rework} A waypoint names the stop it follows (taking, 2026-12-26, agent t7782)
+- T-7782 [P1] {L:track-rework} {goal:T6} A waypoint names the stop it follows (taking, 2026-12-26, agent t7782)
   - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'. The one-way switch is T-7956.
   - Goal: A waypoint names the stop it follows, set when stops are written with no repair after each route; every line on the held saves runs the same route
   - Other: notes/T-7782-plan.md; after T-7727 B and the 0.5.2 update; one-way loops take off waypoints that only fit the other direction (her yes, 12-24)
@@ -693,6 +693,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
+- T-7964 [P2] {L:track-rework} {after:T-7959} Drawn bridges stop adding corners for their ramps
+  - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them. About 240 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner.
+  - Goal: Ten new bridges, before and after pictures seen by the track lead
+  - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
