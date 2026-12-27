@@ -418,9 +418,13 @@ fn a_line_set_otherwise_is_worked_out_again() {
         f(&mut d);
         a.run(Op::Line { id, data: Some(d) })
     };
+    let stand = |a: &mut TrackApi, id: u32, f: fn(&mut (f32, f32))| {
+        let d = a.w.net.odd_stand(id, f);
+        a.run(Op::Line { id, data: Some(d) })
+    };
     let steps: [(&str, u32, &dyn Fn(&mut TrackApi, u32) -> u32); 8] = [
-        ("dwell", two_stops, &|a, l| set(a, l, |d| d.dwell_s += 15.0)),
-        ("turnaround", two_stops, &|a, l| set(a, l, |d| d.turnaround_s += 60.0)),
+        ("dwell", two_stops, &|a, l| stand(a, l, |s| s.0 += 15.0)),
+        ("turnaround", two_stops, &|a, l| stand(a, l, |s| s.1 += 60.0)),
         ("trains", beside, &|a, l| a.set_train_counts(l, 3, 2, 1)),
         ("trains with the rest of the line", beside, &|a, l| set(a, l, |d| (d.trains, d.auto) = (Some([2, 1, 1]), None))),
         ("cars", beside, &|a, l| a.set_line_cars(l, 2)),
@@ -607,8 +611,7 @@ fn t7462_daily_weekend_rates_hold_after_a_load() {
     w.net.line_tph_rest[other as usize][HIGH] += 1.0;
     let mut back = TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&w.net)).unwrap());
     assert_eq!(timetabled(&back), rate, "after a load");
-    let mut d = back.net.line_data(ls[0]).unwrap();
-    d.turnaround_s -= 2.0;
+    let d = back.net.odd_stand(ls[0], |s| s.1 -= 2.0);
     back.apply(Op::Line { id: ls[0], data: Some(d) }).unwrap();
     assert_eq!(timetabled(&back), rate, "after the first edit");
 }

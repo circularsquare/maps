@@ -521,10 +521,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
   track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
-  the pick goes back to Train, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
-  defaults. A tram line (its figures are the `TRAM` row of `TRAIN_TYPES`)
-  starts with a train's 30 s dwell (T-3921; a saved tram line at the old 15 s and 120 s loads at 30 s, any other
-  value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
+  the pick goes back to Train and over 4 cars become 2. A tram line (its figures are the `TRAM` row of `TRAIN_TYPES`)
+  has a train's 30 s dwell (T-3921), 120 s turnaround and, when new, 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
   like a train (`TRAM.brake`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
   the tram fleet ("Tram cars" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
@@ -1742,7 +1740,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
   these two, tram, monorail, metro and intercity (`Network::line_type` gives a line's, which the app reads as `LineStats.type`); a kind of track's row says only what the track
-  does. A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
+  does. A line stores no dwell or turnaround: they are its type's row, a bus's (`BUS_DWELL_S`, `BUS_TURN_S`) or its boat's
+  (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
   (`Network::fit_kind`); at tram stops and monorail stations the stops alone give the type. The game offers no way to pick metro or intercity yet.
   Each type's row sets its braking rate and a factor on all three acceleration bands:
@@ -2144,7 +2143,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Empty and one-stop lines are valid inactive drafts with an empty path. Older saves can list manually ordered
   lines in `LHO1`. The reader skips those indices and loads the saved stops in order. R77 applies at the
   next stop addition or removal on a normal open line (T-6283).
-  Copying preserves stops, exact path, dwell, turnaround, cars,
+  Copying preserves stops, exact path, cars,
   colour and custom badge as independent inputs, and starts with no trains (counts at 0, or a
   headway line's headways at none) until the player sets them, so a copy never doubles a
   service (T-1161); edits and removal are undoable.
@@ -2678,7 +2677,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   on tram track) stays and the rest is tried again, never one group or piece alone. Stations on track that changes
   family get a platform their new kind allows (a tram stop's 20 to 80 m, a rail station's 60 m and up; a piece that
   would leave a station where the two meet is refused), and lines on it become tram or train lines by their stops, a tram line losing its pick and
-  taking the new kind's dwell and turnaround where they had the old kind's defaults. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
+  taking the new kind's dwell and turnaround. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
   stations whose level at the platform middle or track type changed and of every station whose track changed family, and of the track beyond
   the pick as far as it changes (its track and road crossings over that stretch), as if built new at the new
   settings, with nothing back for the old (`TrackWorld::apply_priced` sets the charge), plus the trains the lines
@@ -3485,9 +3484,9 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   casing): solid kerbs, see-through between (the bus lines are drawn under the track and show through), no casing,
   and a white centre line dashed every 12 m of ground (6 px at least); its blueprint is tram track's. It takes
   no added track (`can_add_track`), and the tool lays it double whatever track count is remembered.
-- A new bus line starts at a bus every 8, 15 and 30 minutes by level (Anita, 2026-11-09; the bus default for new lines instead once set, T-3703), 30 s dwell at
-  train stations and 120 s turnaround (`NEW_LINE` in app/src/game/newLine.ts, the one place for what a new
-  line of each mode starts with, but for a train or tram line's dwell, turnaround and cars, its type's in `TRAIN_TYPES`). A copy is planned.
+- A new bus line starts at a bus every 8, 15 and 30 minutes by level (Anita, 2026-11-09; the bus default for new lines instead once set, T-3703; `NEW_LINE` in app/src/game/newLine.ts, the one place for what a new
+  line of each mode starts with, but for a train or tram line's cars, its type's in `TRAIN_TYPES`). Every bus stands 30 s at
+  train stations and turns around in 120 s (`BUS_DWELL_S`, `BUS_TURN_S`). A copy is planned.
 - **Loops** (T-2899; `bus::is_closed`): a route of four points or more whose last point is its first is a loop.
   A loop is a circle (T-798): its service kind is
   `LoopKind::Circle`, so everything a train circle does follows: one way or both ways (6.3, T-2981; a new bus
@@ -3626,7 +3625,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
 
   The route keeps its speeds as searched for a 45 km/h boat; a Small boat does each point over 10 km/h at the same
   share of the way from 10 to 65 km/h (`Boat::v`, as an old save's speeds are raised), its bends' limits rising
-  with it. Choosing a size is one undoable edit that also sets that size's dwell and turnaround; the boats it needs
+  with it. Choosing a size is one undoable edit, and the dwell and turnaround are the size's (`Boat::dwell_turn`); the boats it needs
   beyond that size's spares are bought, and the old ones stay as spares. Demand takes a boat as its train cars
   (the app's `BOATS`). Running costs are the design's (US$40, 40, 100) cut by a quarter (Anita, 2026-11-20, "for
   fun over realism").
@@ -3638,7 +3637,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   boats of every size as kind 13 and the route's metres (free) as kind 14. A new ferry line starts at a boat every
   20, 30 and 60 minutes at high, medium and low demand (T-2273, T-3400), or, over 40 km of route, a boat an hour at
   high and medium demand and none at night (T-3892, `NEW_LINE.ferryLong`); the ferry default for new lines instead
-  once set (T-3703). 60 s dwell, 300 s turnaround (`NEW_LINE.ferry` in app/src/game/newLine.ts, which the app passes).
+  once set (T-3703). A new line's Medium boat has 60 s dwell and 300 s turnaround (`Boat::dwell_turn`).
 - **Loops** (T-2899; `ferry::is_closed`): a line of four stops or more whose last port is its first is a loop,
   as for a bus line (6.7): a circle in the service, one way unless set both ways (T-2981). The route runs from the first
   port's berth round to it again, so its first and last `K_PORT` points are that berth. The port is named

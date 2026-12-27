@@ -232,7 +232,7 @@ fn an_edit_works_out_only_the_components_it_touches() {
     let ops: Vec<(&str, Op, bool)> = vec![
         ("a headway", Op::AutoTrains { id: a2, auto: Some([780; 3]), trains: w.net.line_trains[a2 as usize] }, true),
         ("a player's move", moved(&w, b2), true),
-        ("a dwell", data(&w, a1, &|d| d.dwell_s = 55.0), true),
+        ("a dwell", data(&w, a1, &|d| d.pick = super::params::TrainType::Intercity), true),
         ("a speed limit", data(&w, b1, &|d| d.limit = 50), true),
         ("a stop that takes no one on", data(&w, a2, &|d| d.only = vec![(na[2], crate::track::net::pack_only(ALIGHT_ONLY, ALIGHT_ONLY))]), true),
         ("a shorter route", shorter, true),
@@ -665,8 +665,7 @@ fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
     }
     let now = 3684.0 * DAY + 9.0 * 3600.0;
     let before1 = w.svc.before_edit(&w.net, now, None);
-    let mut d = w.net.line_data(a1).unwrap();
-    d.dwell_s = 55.0;
+    let d = w.net.odd_stand(a1, |s| s.0 = 55.0);
     w.apply(Op::Line { id: a1, data: Some(d) }).unwrap();
     w.retime();
     w.svc.note_changes(&w.net, &before1, now);
@@ -684,8 +683,7 @@ fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
     // second edit, ten minutes later, on the other corridor
     let now2 = now + 600.0;
     let before2 = w.svc.before_edit(&w.net, now2, None);
-    let mut d = w.net.line_data(b1).unwrap();
-    d.dwell_s = 55.0;
+    let d = w.net.odd_stand(b1, |s| s.0 = 55.0);
     w.apply(Op::Line { id: b1, data: Some(d) }).unwrap();
     w.retime();
     w.svc.note_changes(&w.net, &before2, now2);
@@ -717,8 +715,7 @@ fn gap_moves_do_not_depend_on_calendar() {
 
     let now = 3684.0 * DAY + 9.0 * 3600.0;
     let before = w.svc.before_edit(&w.net, now, None);
-    let mut d = w.net.line_data(b).unwrap();
-    d.dwell_s = 55.0;
+    let d = w.net.odd_stand(b, |s| s.0 = 55.0);
     w.apply(Op::Line { id: b, data: Some(d) }).unwrap();
     w.retime();
     w.svc.note_changes(&w.net, &before, now);

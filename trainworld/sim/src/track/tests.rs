@@ -927,7 +927,7 @@ fn a_steady_fleet_is_handed_over_without_standing() {
     let ls = &w.svc.lines[id as usize];
     let t0 = 3.0 * 86400.0 + 7.0 * 3600.0;
     for t in w.svc.trips(&w.net, t0, t0 + 3600.0) {
-        let ready = t.draw + ls.trip_len(&w.net, id, t.run as usize, t.level as usize);
+        let ready = t.draw + ls.trip_len(t.run as usize, t.level as usize);
         assert!(t.end - ready < 1.5, "a train stood {} s longer at a terminal mid-period", t.end - ready);
     }
     for k in 0..20 {
@@ -952,14 +952,14 @@ fn a_headway_line_runs_the_headway_set_and_waits_at_the_ends() {
     // the trains stand out the time left over, half at each end, and go on
     let ls = &w.svc.lines[id as usize];
     for (lev, t0, n, h) in [(HIGH, 3.0 * 86400.0 + 9.0 * 3600.0, 1.0, 3600.0), (MEDIUM, 3.0 * 86400.0 + 20.5 * 3600.0, 3.0, mid as f64)] {
-        let trip = ls.trip_len(&w.net, id, 0, lev) + ls.trip_len(&w.net, id, 1, lev);
+        let trip = ls.trip_len(0, lev) + ls.trip_len(1, lev);
         let trips: Vec<_> = w.svc.trips(&w.net, t0, t0 + 2.0 * 3600.0).into_iter().filter(|t| t.level as usize == lev && t.dep > t0 && t.dep + 2.0 * trip < t0 + 2.0 * 3600.0).collect();
         assert!(trips.len() >= 2, "level {lev}");
         let mut out: Vec<f64> = trips.iter().filter(|t| t.run == 0).map(|t| t.dep).collect();
         out.sort_by(f64::total_cmp);
         assert!(out.windows(2).all(|p| (p[1] - p[0] - h).abs() < 0.01), "level {lev}: {out:?}");
         for t in &trips {
-            let ready = t.draw + ls.trip_len(&w.net, id, t.run as usize, lev);
+            let ready = t.draw + ls.trip_len(t.run as usize, lev);
             assert!(t.next.is_some(), "{t:?} goes on");
             assert!((t.end - ready - 0.5 * (n * h - trip)).abs() < 1.5, "level {lev}: {t:?} stands {} s", t.end - ready);
         }
@@ -1045,7 +1045,7 @@ fn each_train_names_the_trip_it_takes_next() {
     let ls = &w.svc.lines[id as usize];
     let steady = w.svc.trips(&w.net, t0, t0 + 3600.0);
     for t in &steady {
-        let ready = t.draw + ls.trip_len(&w.net, id, t.run as usize, t.level as usize);
+        let ready = t.draw + ls.trip_len(t.run as usize, t.level as usize);
         if ready < t0 + 3000.0 {
             assert!(t.next.is_some(), "a steady fleet's train left service: {t:?}");
         }
@@ -1086,7 +1086,7 @@ fn every_window_hands_trains_over_alike() {
     // a standing train always leaves on a departure from that terminal
     let ls = &w.svc.lines[id as usize];
     for t in &b {
-        let ready = t.draw + ls.trip_len(&w.net, id, t.run as usize, t.level as usize);
+        let ready = t.draw + ls.trip_len(t.run as usize, t.level as usize);
         if t.end > ready + 1.5 {
             assert!(b.iter().chain(&a).any(|u| u.run != t.run && (u.draw - t.end).abs() < 1e-6), "{t:?} stood for nothing");
         }
@@ -1185,7 +1185,7 @@ pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
         p
     };
     let loop_kind = w.net.lap_kind(stops, &path);
-    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }
+    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }
 }
 
 #[test]
@@ -2056,11 +2056,11 @@ fn a_circle_runs_both_ways_with_its_own_trains() {
     // run 1 goes the other way round
     assert_eq!(ls.runs[1].nodes[1], ns[5]);
     // a lap is a run and the dwell at the first stop; each way has its own trains
-    let dwell = w.net.line_dwell[id as usize] as f64;
+    let dwell = w.net.line_stand_s(id).0 as f64;
     for lev in ROW_SLOT {
         let lap = |r: usize| ls.runs[r].prof[lev].duration + dwell;
         assert!((ls.round_trip[lev] - 2.0 * lap(0).max(lap(1))).abs() < 1e-9);
-        assert!((ls.trip_len(&w.net, id, 0, lev) - lap(0)).abs() < 1e-9);
+        assert!((ls.trip_len(0, lev) - lap(0)).abs() < 1e-9);
         let each = (lap(0).max(lap(1)) * w.net.line_tph[id as usize][lev] as f64 / 3600.0 - 1e-9).ceil() as u32;
         assert_eq!(ls.trains[lev], 2 * each, "level {lev}");
     }
@@ -2095,7 +2095,7 @@ fn a_circle_fleet_is_even_and_each_train_carries_on_round() {
     for t in mid {
         let n = t.next.expect("every train carries on");
         assert!(trips.iter().any(|u| u.line == id && u.draw == n && u.run == t.run), "{t:?} goes on round the same way");
-        let ready = t.draw + ls.trip_len(&w.net, id, t.run as usize, t.level as usize);
+        let ready = t.draw + ls.trip_len(t.run as usize, t.level as usize);
         assert!(n >= ready - 1.0 && n - ready < t.hw, "{t:?}: stands {} s", n - ready);
     }
     // headway mode keeps the count even
@@ -2141,7 +2141,7 @@ fn a_balloon_turns_back_at_its_first_stop() {
     assert_eq!(ls.runs[0].stop_idx.len(), 5);
     assert!(ls.runs[0].turn.iter().all(|&t| !t));
     // the closing stand is the turnaround; A is a dead-end terminus
-    let turn = w.net.line_turn[id as usize] as f64;
+    let turn = w.net.line_stand_s(id).1 as f64;
     for lev in ROW_SLOT {
         let lap = ls.runs[0].prof[lev].duration + turn;
         assert!((ls.round_trip[lev] - lap).abs() < 1e-9);
@@ -2192,7 +2192,7 @@ fn loops_save_round_trip_and_open_again() {
     edit_line(&mut w, c, d).unwrap();
     let ls = &w.svc.lines[c as usize];
     assert!(ls.ok && ls.kind == LoopKind::None);
-    assert!((ls.round_trip[HIGH] - (ls.runs[0].prof[HIGH].duration + ls.runs[1].prof[HIGH].duration + 2.0 * w.net.line_turn[c as usize] as f64)).abs() < 1e-9);
+    assert!((ls.round_trip[HIGH] - (ls.runs[0].prof[HIGH].duration + ls.runs[1].prof[HIGH].duration + 2.0 * w.net.line_stand_s(c).1 as f64)).abs() < 1e-9);
 }
 
 fn set_one_way(w: &mut TrackWorld, id: u32, on: bool) {
@@ -2215,7 +2215,7 @@ fn a_one_way_circle_goes_round_once_with_every_train() {
     let ls = &w.svc.lines[id as usize];
     assert!(ls.one_way && !ls.paired() && ls.live_runs() == 1);
     // the round trip is one lap: run 0 and the dwell at the first stop
-    let dwell = w.net.line_dwell[id as usize] as f64;
+    let dwell = w.net.line_stand_s(id).0 as f64;
     for lev in ROW_SLOT {
         assert!((ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + dwell)).abs() < 1e-9, "level {lev}");
         assert!((ls.round_trip[lev] - both[lev] / 2.0).abs() < 1.0, "half the both-ways round trip on a symmetric ring");
@@ -2261,7 +2261,7 @@ fn a_one_way_balloon_turns_once_a_round_trip() {
     let id = line(&mut w, &[a, m, k, m, a], [12.0, 6.0, 3.0]);
     set_one_way(&mut w, id, true);
     let ls = &w.svc.lines[id as usize];
-    let turn = w.net.line_turn[id as usize] as f64;
+    let turn = w.net.line_stand_s(id).1 as f64;
     assert!((ls.round_trip[HIGH] - (ls.runs[0].prof[HIGH].duration + turn)).abs() < 1e-9);
     assert!(w.svc.cap.users.iter().all(|u| u.line != id || u.run == 0));
 }

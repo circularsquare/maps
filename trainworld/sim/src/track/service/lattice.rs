@@ -498,17 +498,17 @@ impl Service {
     /// (1e-3 trains: what a settle leaves of a round trip that is whole headways); 0 for a fleet set by count and a loop.
     pub fn spare(&self, net: &Network, l: usize, lev: usize) -> f64 {
         let t = net.line_tph.get(l).map_or(0.0, |x| x[lev] as f64);
-        self.spare_with(net, l, lev, t, net.auto_at(l, lev))
+        self.spare_with(l, lev, t, net.auto_at(l, lev))
     }
     /// `spare` at `t` trains an hour for a place keeping headway `auto` (T-3542: a row's own rate in
     /// a slot its hours share with another).
-    pub fn spare_with(&self, net: &Network, l: usize, lev: usize, t: f64, auto: Option<u32>) -> f64 {
+    pub fn spare_with(&self, l: usize, lev: usize, t: f64, auto: Option<u32>) -> f64 {
         let Some(ls) = self.lines.get(l) else { return 0.0 };
         if t <= 0.0 || ls.is_loop() || !auto.is_some_and(|a| a > 0) {
             return 0.0;
         }
         let h = 3600.0 / t;
-        let trip = ls.trip_len(net, l as u32, 0, lev) + ls.trip_len(net, l as u32, 1, lev);
+        let trip = ls.trip_len(0, lev) + ls.trip_len(1, lev);
         ((trip / h - 1e-3).ceil() * h - trip).clamp(0.0, h)
     }
 
@@ -554,7 +554,7 @@ impl Service {
     /// turn, less what the turn may be cut by (`LineSvc::exact_early_s`).
     pub(crate) fn exact_turn<'a>(&'a self, net: &'a Network, l: usize) -> impl Fn(usize, u32) -> f64 + 'a {
         let ls = &self.lines[l];
-        let (lead, ps, early) = (ls.exact_lead(), net.period_slot(), ls.exact_early_s(net, l as u32));
+        let (lead, ps, early) = (ls.exact_lead(), net.period_slot(), ls.exact_early_s());
         move |r, sec| ls.trip_len_var(net, l as u32, r, DailySchedule::slot_of(sec, lead, &ps), 0) - early[r]
     }
     /// The trains an exact daily line `l` runs on kind of day `row` (`DailySchedule::fleet_needed`); 0 for a line not ok or
@@ -630,7 +630,7 @@ impl Service {
             if net.line_trains[l].is_none() {
                 return 0.0;
             }
-            let (h, there) = (3600.0 / t, ls.trip_len(net, l as u32, 0, lev));
+            let (h, there) = (3600.0 / t, ls.trip_len(0, lev));
             // T-2607, T-2972: a headway line's trains wait out the time its round trip leaves them,
             // the share the spacing chose at its last stop, the rest at its first
             (there + split[lev] as f64 * spare(lev, t)) % h
@@ -659,7 +659,7 @@ impl Service {
         // T-4227: a slot its hours share between rows shares its weekend rate out by the weekend's
         // trains (`fleet_on`), so a row with none there on weekdays runs its weekend ones
         let fleet_r = net.mix(l).and_then(|_| self.fleet_on(net, l, WEEKEND));
-        let spare_r = |lev: usize, t: f64| self.spare_with(net, l, lev, t, auto_r.map(|a| a[net.place(l, lev)]));
+        let spare_r = |lev: usize, t: f64| self.spare_with(l, lev, t, auto_r.map(|a| a[net.place(l, lev)]));
         // T-3542: pieces of a slot the line's hours share between rows run each row's own rate
         let hours_of = |rest: &[f32; SLOTS]| -> Hours {
             let Some(m) = net.mix(l) else { return Hours::NONE };
@@ -676,9 +676,9 @@ impl Service {
                 let k = pc.k as usize;
                 let (a, ar) = (auto.map(|a| a[k]), auto_r.map(|a| a[k]));
                 let tk = net.place_tph(l, s, k, tph[s], ls.round_trip[s]);
-                h.own[i][WEEKDAYS] = (tk, off_at(sr, tk, &split, &|lev, t| self.spare_with(net, l, lev, t, a)), phase_in(&p, sr, tk));
+                h.own[i][WEEKDAYS] = (tk, off_at(sr, tk, &split, &|lev, t| self.spare_with(l, lev, t, a)), phase_in(&p, sr, tk));
                 let tk = fleet_r.as_ref().map_or(rest[s], |f| net.place_tph_in(l, s, k, rest[s], ls.round_trip[s], f));
-                h.own[i][WEEKEND] = (tk, off_at(sr, tk, &split_r, &|lev, t| self.spare_with(net, l, lev, t, ar)), phase_in(&p_r, sr, tk));
+                h.own[i][WEEKEND] = (tk, off_at(sr, tk, &split_r, &|lev, t| self.spare_with(l, lev, t, ar)), phase_in(&p_r, sr, tk));
             }
             h
         };

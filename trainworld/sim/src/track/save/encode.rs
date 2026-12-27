@@ -100,8 +100,9 @@ fn write_lines(w: &mut W, c: &EncodeCtx, spans: bool) {
                 w.u(count as u64);
             }
         }
-        w.tenth(d.dwell_s);
-        w.tenth(d.turnaround_s);
+        // where the dwell and turnaround were stored: every line stands what its type does (`Network::stands`)
+        w.tenth(0.0);
+        w.tenth(0.0);
         w.u(d.cars as u64);
         w.deltas(d.stops.iter().map(node));
         // T-3959, T-3960 (body level 3): 1 + stored pick count (never 0: pre-T-5677 builds read 0 as "none stored");

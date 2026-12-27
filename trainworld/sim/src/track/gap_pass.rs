@@ -551,8 +551,8 @@ impl TrackWorld {
         svc.cap_words(net, l, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
         out.extend((0..SLOTS).flat_map(|lev| [0, 1].map(|r| ls.gaps_s(net, l, lev, r).to_bits())));
-        out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64]);
-        out.extend(ls.close_stands(net, l as u32).map(f64::to_bits));
+        out.extend([ls.stand.dwell_s, ls.stand.terminus_s].map(f64::to_bits));
+        out.extend(ls.close_stands().map(f64::to_bits));
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
         let n = ls.stops.len();
         for (r, run) in ls.runs.iter().enumerate() {
@@ -694,7 +694,7 @@ impl TrackWorld {
                 .filter(|t| (t.run as usize) < 2 && row_of_day(((t.dep + lat.shift) / DAY).floor() as i64) == row)
                 .collect();
             let in_day = |t: &crate::track::service::Trip| t.dep >= day && t.dep < day + DAY;
-            let stand = ls.close_stands(net, l as u32).map(|s| s.min(TURN_MIN_S));
+            let stand = ls.close_stands().map(|s| s.min(TURN_MIN_S));
             let occ = [occ[l][0].max(MIN_OWN_S), occ[l][1].max(MIN_OWN_S)];
             // the stops each run leaves for a shared stretch, as (stop, hop)
             let ks: [Vec<(usize, u32)>; 2] = std::array::from_fn(|r| {

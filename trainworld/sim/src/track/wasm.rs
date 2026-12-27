@@ -699,11 +699,11 @@ impl TrackApi {
         (0..ROWS).map(|row| self.w.net.row_slot(line as usize, row)).flat_map(|k| [l.round_trip[k], l.trains[k] as f64, l.delay[k]]).collect()
     }
     fn stop_seconds(&self, line: usize) -> f64 {
-        self.w.svc.lines[line].dwell_stops as f64 * self.w.net.line_dwell[line] as f64
+        let ls = &self.w.svc.lines[line];
+        ls.dwell_stops as f64 * ls.stand.dwell_s
     }
     /// Capacity holds are delay. A reversal covered by an end turnaround counts only once.
     pub fn line_dwell_split(&self, line: u32) -> Vec<f64> {
-        let n = &self.w.net;
         let Some(ls) = self.svc_line(line) else { return vec![0.0, 0.0] };
         let mut turns = 0.0;
         for r in 0..ls.live_runs() {
@@ -712,7 +712,7 @@ impl TrackApi {
             let mid_ends = run.ends.iter().filter(|x| !x.3).count();
             turns += (mid_stops + mid_ends + usize::from(!ls.carries_on[r])) as f64;
         }
-        vec![self.stop_seconds(line as usize), turns * n.line_turn[line as usize] as f64]
+        vec![self.stop_seconds(line as usize), turns * ls.stand.terminus_s]
     }
 }
 

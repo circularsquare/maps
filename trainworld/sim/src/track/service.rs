@@ -227,6 +227,8 @@ pub struct LineSvc {
     /// packed for demand as two one-way lines so trips are counted on both runs.
     pub asymmetric: bool,
     pub runs: [Run; 2],
+    /// What its trains stand at a stop and where they turn back, as of this build (`Network::stands`).
+    pub stand: super::net::TurnCosts,
     pub cars: u32,
     pub car_crush: f64,
     pub train_len: f64,
@@ -267,7 +269,7 @@ impl Default for LineSvc {
         Self {
             ok: false, built: false, running: false, stops: vec![], kind: Default::default(),
             carries_on: [false; 2], ends: Default::default(), dwell_stops: 0, one_way: false,
-            asymmetric: false, runs: Default::default(), cars: 0, car_crush: super::boarding::CRUSH_PER_CAR,
+            asymmetric: false, runs: Default::default(), stand: Default::default(), cars: 0, car_crush: super::boarding::CRUSH_PER_CAR,
             train_len: 0.0, round_trip: [0.0; SLOTS], loop_meet: None, trains: [0; SLOTS],
             delay: [0.0; SLOTS], shift: 0.0, bus: None, ferry: false, boat: Default::default(),
             bus_size: Default::default(), brt: false, timed: None, only: Default::default(),
@@ -519,8 +521,8 @@ impl LineSvc {
             && !cap.shares_merge(net, l as u32)
     }
     /// Seconds a trip of this direction is drawn: run, then the closing stand.
-    pub fn trip_len(&self, net: &Network, line: u32, run: usize, level: usize) -> f64 {
-        self.runs[run].prof[level].duration + self.close_stand(net, line, run)
+    pub fn trip_len(&self, run: usize, level: usize) -> f64 {
+        self.runs[run].prof[level].duration + self.close_stand(run)
     }
     /// `Lattice::lead` of this line `l`, s: half its one-way run at Medium (a loop's middle is half a lap from its first
     /// stop, T-798: the same figure), at most `LEAD_MAX_S` and, off an exact daily timetable, half its shortest row.
@@ -553,7 +555,7 @@ impl LineSvc {
     }
     /// T-7202: turnaround at run `r`'s end plus its stored overtake wait (s).
     pub fn end_stand(&self, net: &Network, l: usize, lev: usize, r: usize) -> f64 {
-        self.close_stand(net, l as u32, r) + self.gaps_s(net, l, lev, r)
+        self.close_stand(r) + self.gaps_s(net, l, lev, r)
     }
     /// T-7202: round trip `trip` (s) of line `l` in slot `lev` (`round_trip_at`) as its running part (s) and the whole
     /// headways its trains wait at the ends: it lasts the first plus the second times the headway.
@@ -590,11 +592,11 @@ impl LineSvc {
     /// its next departure as the slot's would, standing less at the end where it waited longer on
     /// the way, down to `params::TURN_MIN_S` (T-3346 stage 2); with the end's stored overtake wait on.
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
-        let mean = self.trip_len(net, line, run, level) + self.gaps_s(net, line as usize, level, run);
+        let mean = self.trip_len(run, level) + self.gaps_s(net, line as usize, level, run);
         if var == 0 {
             return mean;
         }
-        let stand = self.close_stand(net, line, run).min(super::params::TURN_MIN_S);
+        let stand = self.close_stand(run).min(super::params::TURN_MIN_S);
         mean.max(self.prof_of(run, level, var).duration + stand)
     }
     /// Seconds a trip still stands at its far end before the departure it really takes next, on its own timetable
@@ -625,7 +627,7 @@ impl LineSvc {
     }
     /// Re-solve `round_trip` for every worked slot from current profiles.
     pub fn resolve(&mut self, net: &Network, l: usize) {
-        let stand = self.close_stands(net, l as u32);
+        let stand = self.close_stands();
         for lev in net.slots() {
             let (a, b) = (self.runs[0].prof[lev].duration, self.runs[1].prof[lev].duration);
             self.round_trip[lev] = self.round_trip_at(net, l, lev, a, b, stand);
@@ -644,20 +646,20 @@ impl LineSvc {
     pub fn lap_m(&self) -> f64 {
         self.runs[..self.live_runs()].iter().map(|run| run.len).sum()
     }
-    pub fn close_stands(&self, net: &Network, line: u32) -> [f64; 2] {
-        [0, 1].map(|r| self.close_stand(net, line, r))
+    pub fn close_stands(&self) -> [f64; 2] {
+        [0, 1].map(|r| self.close_stand(r))
     }
-    pub fn close_stand(&self, net: &Network, line: u32, r: usize) -> f64 {
-        if self.carries_on[r] { net.line_dwell[line as usize] as f64 } else { net.line_turn[line as usize] as f64 }
+    pub fn close_stand(&self, r: usize) -> f64 {
+        if self.carries_on[r] { self.stand.dwell_s } else { self.stand.terminus_s }
     }
     /// T-7586: how long (s) before the end of its turn at the end of each run a train of an exact daily timetable may leave
     /// again: its departures are whole seconds, and its trips can lengthen a little after they are placed.
-    fn exact_early_s(&self, net: &Network, line: u32) -> [f64; 2] {
-        self.close_stands(net, line).map(|s| lattice::EXACT_EARLY_S.min(0.25 * s))
+    fn exact_early_s(&self) -> [f64; 2] {
+        self.close_stands().map(|s| lattice::EXACT_EARLY_S.min(0.25 * s))
     }
     /// How long before it is ready a train may take its next departure at the end of each run (`Service::hand_over`).
     fn early_s(&self, net: &Network, line: u32) -> [f64; 2] {
-        if net.daily_of(line as usize).is_some() { self.exact_early_s(net, line) } else { [HANDOVER_TOL_S; 2] }
+        if net.daily_of(line as usize).is_some() { self.exact_early_s() } else { [HANDOVER_TOL_S; 2] }
     }
     pub fn is_loop(&self) -> bool {
         self.kind != LoopKind::None
@@ -1320,7 +1322,7 @@ impl Service {
                         // a train moved later stands less at the far end, down to `TURN_MIN_S`; moved earlier it stands longer and is
                         // ready when it was
                         let ready = draw - moved + ready_len;
-                        let stand = ls.close_stand(net, l as u32, r).min(super::params::TURN_MIN_S);
+                        let stand = ls.close_stand(r).min(super::params::TURN_MIN_S);
                         (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
                     };
                     out.push(Trip { row: lattice::row_of_place(place), day, line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, next_prof: (0, 0, 0), var, moved: moved as f32, ready });

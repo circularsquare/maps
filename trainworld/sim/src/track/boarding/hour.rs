@@ -103,7 +103,7 @@ impl Boarding {
         let Some(Some(acc)) = self.accounts[day].get(l) else { return h.0 };
         h.u(acc.id);
         h.f(ls.rated());
-        for stand in ls.close_stands(net, l as u32) { h.f(stand); }
+        for stand in ls.close_stands() { h.f(stand); }
         for (r, ra) in acc.runs.iter().enumerate() {
             h.u(ra.n as u64);
             for k in 0..ra.n {
@@ -250,7 +250,7 @@ impl Boarding {
                 // T-1123: each train's arrival too, when its riders get off and on: its stand
                 // there before it leaves (the closing stand at a first stop), never before
                 // the train ahead left
-                let close = ls.close_stand(net, l as u32, ls.after(r));
+                let close = ls.close_stand(ls.after(r));
                 let a0 = arrive.len();
                 for j in first as isize - 1..=end as isize {
                     let (t, i) = at(j);

@@ -63,7 +63,7 @@ fn heading(net: &Network, p: PathEntry, incoming: bool) -> Option<Heading> {
 impl HopTable {
     #[cfg(test)]
     pub(super) fn prepare<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64) -> &'a mut Self {
-        Self::prepare_with(w, line, stops, limit, TurnCosts::line(&w.net, line), View::Planned.into())
+        Self::prepare_with(w, line, stops, limit, w.net.stands_on(line, [stops, &[]]).into(), View::Planned.into())
     }
 
     fn prepare_with<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64, turns: TurnCosts, view: LineView) -> &'a mut Self {
@@ -532,7 +532,7 @@ pub(super) fn quickest_runs(
         .or_else(|| current_best(net, &mut best, &mut clicked_route).map(|p| p.cost))
         .map(|c| c.search_limit())
     else { return (None, clicked_route); };
-    let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
+    let turns = net.stands(id, d, stops).into();
     let sees = from.see(net, d);
     HopTable::prepare_with(&mut api.w, id, stops, limit, turns, sees);
     let net = &api.w.net;
@@ -682,7 +682,6 @@ pub(super) fn unpassed_one_way_places(
     }
     let from = net.edit_from(id);
     let view = from.see(net, d);
-    let turns = TurnCosts::line(net, id);
     let back_path = d.back.as_ref().map(|b| b.path.as_slice()).unwrap_or(&[]);
     let Some(limit) = crate::track::net::CycleInput::of(net, id, d, view.view)
         .and_then(|inp| net.cycle_rank(&inp.runs(), &[d.path.clone(), back_path.to_vec()]))
@@ -696,6 +695,7 @@ pub(super) fn unpassed_one_way_places(
     let mut all_stops = d.stops.clone();
     all_stops.push(station);
     let tram = net.stops_tram(&all_stops);
+    let turns = net.stands_on(id, [&all_stops, &[]]).into();
     let mut table = HopTable {
         key: (id, tram, turns, view.view, view.own.concat()),
         stations: stops_set.clone(),

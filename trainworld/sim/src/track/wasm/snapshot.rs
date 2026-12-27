@@ -343,7 +343,7 @@ impl TrackApi {
                     out.extend(n.rows_of(s.round_trip));
                     out.extend(self.line_trains_now(i).map(|t| t as f64));
                     out.extend(n.rows_of(s.delay));
-                    out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, s.cars as f64]);
+                    out.extend([s.stand.dwell_s, s.stand.terminus_s, s.cars as f64]);
                     out.extend([s.lap_m(), s.carries_on[..s.live_runs()].iter().filter(|&&on| !on).count() as f64]);
                     out.push(self.stop_seconds(i));
                 }
@@ -351,7 +351,8 @@ impl TrackApi {
                     out.extend([0.0; 4]);
                     out.extend(self.line_trains_now(i).map(|t| t as f64));
                     out.extend([0.0; 3]);
-                    out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0, 0.0, 0.0, 0.0]);
+                    let (dwell, turn) = n.line_stand_s(l);
+                    out.extend([dwell as f64, turn as f64, 0.0, 0.0, 0.0, 0.0]);
                 }
             }
             out.push(svc.is_some_and(|s| s.built) as u8 as f64);

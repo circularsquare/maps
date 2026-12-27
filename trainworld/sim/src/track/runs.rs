@@ -1449,78 +1449,94 @@ pub(super) fn serve_unserved(runs: &mut Runs, stops: &[u32]) {
 }
 
 impl LineData {
+    /// Which stations this line lists with `runs` (ends shared, `share_ends`): run 0's in order, and the stops only run 1
+    /// makes, each by its place from that run's end. An exact line lists only a return-side one-way stop so (`one`), and
+    /// only where run 1 stops at all of run 0's stations: its other stops of run 1 only are a route of its own. Lines
+    /// whose runs share no order list run 0's alone.
+    fn listed(&self, net: &Network, runs: &Runs) -> (Vec<u32>, Vec<usize>) {
+        let mut stops: Vec<u32> = runs[0].iter().map(|s| s.serves).collect();
+        stops.dedup();
+        let mut back_only: Vec<usize> = vec![];
+        let back = |k: usize| &runs[1][runs[1].len() - 1 - k];
+        for idx in 0..runs[1].len() {
+            let s = back(idx);
+            if !stops.contains(&s.serves) && (!self.exact || s.one) && !back_only.iter().any(|&k| back(k).serves == s.serves) {
+                back_only.push(idx);
+            }
+        }
+        // (asked last: few lines have such a stop, and every candidate of a hover comes through here)
+        let r0_in_r1 = || runs[0].iter().all(|s| runs[1].iter().any(|x| x.serves == s.serves));
+        if !back_only.is_empty() && (crate::track::net::line_runs_once(self) || self.exact && !r0_in_r1() || simple_asymmetric(net, runs, &self.path)) {
+            back_only.clear();
+        }
+        (stops, back_only)
+    }
+
+    /// The stations `sync_stops` would list for this line with `runs` (ends shared), in no set order.
+    pub(crate) fn stations(&self, net: &Network, runs: &Runs) -> Vec<u32> {
+        let (mut stops, back_only) = self.listed(net, runs);
+        stops.extend(back_only.iter().map(|&k| runs[1][runs[1].len() - 1 - k].serves));
+        stops
+    }
+
     /// Sole writer of the derived `stops` view from `self.runs`.
     /// Called by `Network::set_line` for every non-share rail line.
     pub fn sync_stops(&mut self, net: &Network) {
         share_ends(&mut self.runs, self.loop_kind);
-        let mut stops: Vec<u32> = self.runs[0].iter().map(|s| s.serves).collect();
-        stops.dedup();
         // Merge run-1-only stations (e.g. opposite-leg or return-side one-way stops) into `stops` where run 0 passes
         // them, since every reader matches the whole list against each run's path; one it doesn't pass goes just before
-        // run 1's neighbouring stop. Lines whose runs share no order keep `stops == runs[0]`. An exact line lists only
-        // a return-side one-way stop so (`one`), and only where run 1 stops at all of run 0's stations: its other stops
-        // of run 1 only are a route of its own.
-        let closed0 = exact_closed(&self.runs[0]);
-        let r0_in_r1 = self.runs[0].iter().all(|s| self.runs[1].iter().any(|x| x.serves == s.serves));
-        let merge = !crate::track::net::line_runs_once(self) && !self.runs[1].is_empty() && (!self.exact || r0_in_r1);
-        if merge && !simple_asymmetric(net, &self.runs, &self.path) {
+        // run 1's neighbouring stop.
+        let (mut stops, back_only) = self.listed(net, &self.runs);
+        if !back_only.is_empty() {
+            let closed0 = exact_closed(&self.runs[0]);
             let r1_rev: Vec<u32> = self.runs[1].iter().rev().map(|s| s.serves).collect();
-            let one_side = |k: usize| self.runs[1][self.runs[1].len() - 1 - k].one;
             let start = usize::from(closed0);
-            let mut back_only: Vec<usize> = vec![];
-            for (idx, &st) in r1_rev.iter().enumerate() {
-                if !stops.contains(&st) && (!self.exact || one_side(idx)) && !back_only.iter().any(|&k| r1_rev[k] == st) {
-                    back_only.push(idx);
-                }
+            let [own, _] = crate::track::net::run_stop_nodes(self);
+            let sn = net.stop_nodes_for(&self.path, &own);
+            let ones = ones_of(net, &self.runs);
+            let rules = crate::track::net::StopRules { ones: &ones, ..crate::track::net::StopRules::NONE };
+            let fwd = service_rows(&self.runs[0], &stops, false).0;
+            let matched = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, &self.path), rules, &sn.arr);
+            // Whether the list as it stands has these stops, in both runs' order.
+            let in_order = |run: &[u32]| {
+                let mut list = self.stops.iter();
+                run.iter().all(|s| list.any(|x| x == s))
+            };
+            let mut back = r1_rev.clone();
+            back.retain(|st| stops.contains(st) || back_only.iter().any(|&k| r1_rev[k] == *st));
+            back.dedup();
+            let fits = self.stops.len() == stops.len() + back_only.len() && in_order(&stops) && in_order(&back);
+            // Partway through an edit the path can name split pieces and match nothing: that says nothing of the order.
+            if fits && matched.is_none() {
+                return;
             }
-            if !back_only.is_empty() {
-                let [own, _] = crate::track::net::run_stop_nodes(self);
-                let sn = net.stop_nodes_for(&self.path, &own);
-                let ones = ones_of(net, &self.runs);
-                let rules = crate::track::net::StopRules { ones: &ones, ..crate::track::net::StopRules::NONE };
-                let fwd = service_rows(&self.runs[0], &stops, false).0;
-                let matched = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, &self.path), rules, &sn.arr);
-                // Whether the list as it stands has these stops, in both runs' order.
-                let in_order = |run: &[u32]| {
-                    let mut list = self.stops.iter();
-                    run.iter().all(|s| list.any(|x| x == s))
+            // Each stop's place on the path; all 0 where the path doesn't match, which leaves no room to look in.
+            let mut at = matched.map_or_else(|| vec![0; stops.len()], |m| m.0);
+            // From the far end, each at the last pass before its next stop: the place that leaves the most room.
+            for &idx in back_only.iter().rev() {
+                let st = r1_rev[idx];
+                let next = r1_rev[idx + 1..]
+                    .iter()
+                    .find_map(|&next| stops[start..].iter().position(|&x| x == next).map(|p| p + start))
+                    .unwrap_or_else(|| if closed0 { stops.len().saturating_sub(1) } else { stops.len() });
+                let prev = r1_rev[..idx].iter().rev()
+                    .find_map(|&prev| stops[..next].iter().rposition(|&x| x == prev))
+                    .unwrap_or(next);
+                let place = |i: usize| at.get(i).copied().unwrap_or(0);
+                let (lo, hi) = (place(prev), place(next));
+                let (ins, k) = match (lo + 1..hi).rev().find(|&k| sn.nodes[k] == st) {
+                    Some(k) => (prev + 1 + at[prev + 1..next].partition_point(|&x| x <= k), k),
+                    None => (next, hi),
                 };
-                let mut back = r1_rev.clone();
-                back.retain(|st| stops.contains(st) || back_only.iter().any(|&k| r1_rev[k] == *st));
-                back.dedup();
-                let fits = self.stops.len() == stops.len() + back_only.len() && in_order(&stops) && in_order(&back);
-                // Partway through an edit the path can name split pieces and match nothing: that says nothing of the order.
-                if fits && matched.is_none() {
-                    return;
-                }
-                // Each stop's place on the path; all 0 where the path doesn't match, which leaves no room to look in.
-                let mut at = matched.map_or_else(|| vec![0; stops.len()], |m| m.0);
-                // From the far end, each at the last pass before its next stop: the place that leaves the most room.
-                for &idx in back_only.iter().rev() {
-                    let st = r1_rev[idx];
-                    let next = r1_rev[idx + 1..]
-                        .iter()
-                        .find_map(|&next| stops[start..].iter().position(|&x| x == next).map(|p| p + start))
-                        .unwrap_or_else(|| if closed0 { stops.len().saturating_sub(1) } else { stops.len() });
-                    let prev = r1_rev[..idx].iter().rev()
-                        .find_map(|&prev| stops[..next].iter().rposition(|&x| x == prev))
-                        .unwrap_or(next);
-                    let place = |i: usize| at.get(i).copied().unwrap_or(0);
-                    let (lo, hi) = (place(prev), place(next));
-                    let (ins, k) = match (lo + 1..hi).rev().find(|&k| sn.nodes[k] == st) {
-                        Some(k) => (prev + 1 + at[prev + 1..next].partition_point(|&x| x <= k), k),
-                        None => (next, hi),
-                    };
-                    stops.insert(ins, st);
-                    at.insert(ins, k);
-                }
-                if fits && stops != self.stops {
-                    // The runs are as they were, so nothing need route the line again: the return's list moves with
-                    // this one here.
-                    self.stops = stops;
-                    self.sync_back(net);
-                    return;
-                }
+                stops.insert(ins, st);
+                at.insert(ins, k);
+            }
+            if fits && stops != self.stops {
+                // The runs are as they were, so nothing need route the line again: the return's list moves with
+                // this one here.
+                self.stops = stops;
+                self.sync_back(net);
+                return;
             }
         }
         self.stops = stops;

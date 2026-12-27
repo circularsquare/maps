@@ -456,7 +456,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
     let mut moves: Vec<(u32, f64, f64, u32, u8, f64)> = vec![]; // node, pA, pB, line, run, at
     for (l, ls) in running(lines, cand) {
         let l = l as usize;
-        let dwell = net.line_dwell[l] as f64;
+        let dwell = ls.stand.dwell_s;
         for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
             let k_last = run.nodes.len() - 1;
             let hold_at = |k: usize| run.platform_span(net, k, ls.running).map_or(run.node_s[k], |(f, _)| f) - hold_back(lines, l);
@@ -536,7 +536,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
             let places = sel.map_or(whole, |m| m.count_ones() as u8);
             for t in at {
                 if sel.is_some_and(|m| t.4 == 0 || (t.4 & !m) != 0) { continue; }
-                let mut occ = upgrades::pooled_turn_s(net.line_turn[t.1 as usize] as f64, TERMINUS_MARGIN_S, places as f64);
+                let mut occ = upgrades::pooled_turn_s(lines[t.1 as usize].stand.terminus_s, TERMINUS_MARGIN_S, places as f64);
                 if here.iter().any(|x| x.2 != t.1 && (t.4 & (1u32 << x.1)) != 0) { occ += CROSS_TURN_S; cross = true; }
                 here_too |= t.6;
                 used |= t.4;

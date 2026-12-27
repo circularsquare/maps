@@ -276,7 +276,18 @@ impl TrackWorld {
         self.settle_scope = Some(scope.clone());
         // (an undo or redo puts back rates already settled; a nudge settles only in the timing)
         let settles = restored.is_none() && (*has_settle || !t.weekend.is_empty() || !edit.nudged.is_empty() || !self.end_k_owed.is_empty());
-        self.first = settles.then(|| FirstCome::new(snap, &t.route_lines, changed.iter().chain(&t.weekend).copied().collect()));
+        self.first = settles.then(|| {
+            // (T-7928: a line whose type or boat now stands another time, as its stops becoming tram stops makes it, takes
+            // its place on full track again, as a rerouted one does)
+            let timed = |l: &u32| match (snap.lines.get(*l as usize), self.svc.lines.get(*l as usize)) {
+                (Some(was), Some(now)) => was.ok && now.ok && was.stand != now.stand,
+                _ => false,
+            };
+            let mut routed: Vec<u32> = t.route_lines.iter().copied().chain(lines.iter().copied().filter(timed)).collect();
+            routed.sort_unstable();
+            routed.dedup();
+            FirstCome::new(snap, &routed, changed.iter().chain(&t.weekend).copied().collect())
+        });
         if *has_settle {
             // T-752: a switch between counts and headways never buys or sells a train
             self.switching = edit.switch;

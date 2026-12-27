@@ -135,7 +135,7 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 /// a split keeps its service unchanged (`same_service`).
 pub(super) fn line_service_changed(net: &Network, id: u32, was: &Option<LineData>) -> bool {
     match (was, net.line_data(id)) {
-        (Some(w), Some(n)) => !w.same_service(&n),
+        (Some(w), Some(n)) => !net.same_service(id, w, &n),
         (None, None) => false,
         _ => true,
     }

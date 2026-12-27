@@ -90,7 +90,7 @@ impl Boat {
         use super::params::*;
         match self { Boat::Small => SMALL_RUN_COST_BOAT_KM, Boat::Medium => RUN_COST_BOAT_KM, Boat::Large => LARGE_RUN_COST_BOAT_KM }
     }
-    /// A new line's dwell at the ports between its ends and its turnaround, s: what choosing it sets.
+    /// What it stands at the ports between a line's ends, and at the ends, s.
     pub fn dwell_turn(self) -> (f32, f32) {
         match self { Boat::Large => (300.0, 1200.0), _ => (60.0, 300.0) }
     }

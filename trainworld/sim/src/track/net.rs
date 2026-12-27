@@ -610,8 +610,6 @@ pub struct LineData {
     /// T-625: headway in seconds for high, medium and low demand (0 = no service). When set the
     /// whole-line counts follow it: the fewest trains that keep it over the round trip.
     pub auto: Option<[u32; 3]>,
-    pub dwell_s: f32,
-    pub turnaround_s: f32,
     /// Cars per train; 0 = as many as the shortest platform allows.
     pub cars: u8,
     /// The type of train the player picked: Train, Metro, Intercity or HighSpeed on a line of train stations alone, Train on
@@ -688,10 +686,10 @@ impl LineData {
         self.loop_kind == LoopKind::Balloon
     }
 
-    /// Whether `o` runs the same service: everything but the stops and path they run over (and what hangs on
-    /// those). An edit that keeps it sets no rates, so none is owed a settle (`sets_rates`) and `set_line`
-    /// leaves the rates as they are.
-    pub fn same_service(&self, o: &LineData) -> bool {
+    /// Whether `o` is set to the same service: everything but the stops and path they run over (and what hangs on
+    /// those). An edit that keeps it (`Network::same_service`) sets no rates, so none is owed a settle (`sets_rates`) and
+    /// `set_line` leaves the rates as they are.
+    fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
             let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None, ..d.clone() };
@@ -708,11 +706,11 @@ impl LineData {
     }
 
     /// Whether `o` runs over the same stops and track in the same time, so an edit from one to the other leaves the
-    /// trains the line's own track can take. (A kept return's change is `Touch::backs`.)
+    /// trains the line's own track can take. (A kept return's change is `Touch::backs`; stops changing kind under the
+    /// line, or another boat, are found by what the line stands, `TrackWorld::services_settle`.)
     pub fn same_route(&self, o: &LineData) -> bool {
         self.stops == o.stops && self.path == o.path && self.runs == o.runs && self.vias == o.vias
             && self.one_way == o.one_way && self.pick == o.pick && self.limit == o.limit
-            && self.dwell_s == o.dwell_s && self.turnaround_s == o.turnaround_s
     }
 
     /// T-4771: its `StopRules`, as line `line`'s, borrowing `rr` from `run_rules`.
@@ -1334,8 +1332,6 @@ pub struct Network {
     /// The lines and levels the last settle left circling (`TrackWorld::settle_counts`): line, level,
     /// rate and round trip bits, trains. Saved with the rates, so a load keeps them settled.
     pub settle_kept: Vec<(u32, usize, u32, u64, u32)>,
-    pub line_dwell: Vec<f32>,
-    pub line_turn: Vec<f32>,
     pub line_cars: Vec<u8>,
     pub line_pick: Vec<TrainType>,
     /// Per line: its bus route (T-1464), None for a rail line.
@@ -1424,6 +1420,9 @@ pub struct Network {
     pub mix_moved: Vec<u32>,
     #[cfg(test)]
     slots_pinned: bool,
+    /// The lines a test gave other times than their type's (`stands`).
+    #[cfg(test)]
+    odd_stands: std::collections::HashMap<u32, (f32, f32)>,
     /// Derived: the path uses a deleted edge or no longer fits the stops.
     pub line_broken: Vec<bool>,
     pub stops: Pool<u32>,

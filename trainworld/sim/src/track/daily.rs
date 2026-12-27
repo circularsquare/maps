@@ -884,7 +884,7 @@ mod tests {
         assert_eq!(api.set_line_daily_mode(exact, true), 0);
         let (net, svc, l) = (&api.w.net, &api.w.svc, exact as usize);
         let ls = &svc.lines[l];
-        let (high, medium) = (ls.trip_len(net, exact, 0, HIGH), ls.trip_len(net, exact, 0, MEDIUM));
+        let (high, medium) = (ls.trip_len(0, HIGH), ls.trip_len(0, MEDIUM));
         assert!(high > medium, "E's busy-hour trip ({high} s) runs longer than its evening one ({medium} s)");
         let day = crate::track::timing::DAY_REF as f64 * 86400.0;
         let trips = svc.line_trips(net, l, day - 86400.0, day + 2.0 * 86400.0);
@@ -898,7 +898,7 @@ mod tests {
         assert!(most <= bought, "E draws {most} trains at once but bought {bought}");
         // the fixture has the fault: every trip at the evening's length buys too few
         let daily = net.daily_of(l).unwrap();
-        let evening = daily.fleet_needed(WEEKDAYS, |r, _| ls.trip_len(net, exact, r, MEDIUM), ls.one_way, ls.is_loop()) as usize;
+        let evening = daily.fleet_needed(WEEKDAYS, |r, _| ls.trip_len(r, MEDIUM), ls.one_way, ls.is_loop()) as usize;
         assert!(evening < most, "evening-length fleet {evening}, drawn at once {most}");
     }
 

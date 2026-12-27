@@ -133,7 +133,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     let one_lap = |a: &TrackApi| {
         let ls = &a.w.svc.lines[l as usize];
         let lev = ROW_SLOT[0];
-        (ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + a.w.net.line_dwell[l as usize] as f64)).abs() < 1e-6
+        (ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + a.w.net.line_stand_s(l).0 as f64)).abs() < 1e-6
     };
     assert!(one_lap(&a));
     assert_eq!(a.w.net.line_trains[l as usize], Some([2, 2, 2]), "the count stays");
@@ -226,7 +226,7 @@ fn t6122_broken_ring_mends_when_track_allows() {
     let one_lap = |a: &TrackApi| {
         let ls = &a.w.svc.lines[l as usize];
         let lev = ROW_SLOT[0];
-        (ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + a.w.net.line_dwell[l as usize] as f64)).abs() < 1e-6
+        (ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + a.w.net.line_stand_s(l).0 as f64)).abs() < 1e-6
     };
     assert!(!a.w.svc.lines[l as usize].one_way && !one_lap(&a), "starts running two laps");
     assert_eq!(back_nodes(&a, l), vec![n[0], n[2], n[1], n[0]]);

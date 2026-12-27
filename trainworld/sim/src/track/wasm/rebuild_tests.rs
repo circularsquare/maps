@@ -1007,14 +1007,14 @@ fn rebuilds_between_rail_and_tram() {
     assert!(a.line_tram(line));
     assert_eq!(a.line_stops(line), st);
     let l = line as usize;
-    assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
+    assert_eq!(a.w.net.line_stand_s(line), (DEFAULT_DWELL_S, 120.0));
     assert!(a.w.svc.lines[l].running && !a.w.net.line_broken[l]);
     assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0 && a.fleets()[4] >= cars_needed(&a.w)[4]);
     // and back to rail: a tram stop's 80 m is long enough for a train
     assert_eq!(a.rebuild_pieces(&edges, &st, 99.0, 1), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular));
     assert!(!a.line_tram(line) && a.w.svc.lines[l].running);
-    assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (30.0, 180.0));
+    assert_eq!(a.w.net.line_stand_s(line), (30.0, 180.0));
     assert!(st.iter().all(|&n| a.w.net.platform_len(n) == 80));
 
     // part of a run
@@ -1037,7 +1037,7 @@ fn rebuilds_between_rail_and_tram() {
     assert_eq!((a.w.net.platform_len(st[0]), a.w.net.platform_len(st[1])), (80, 200));
     assert!(a.line_tram(line));
     let l = line as usize;
-    assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
+    assert_eq!(a.w.net.line_stand_s(line), (DEFAULT_DWELL_S, 120.0));
     assert!(a.w.svc.lines[l].running && !a.w.net.line_broken[l]);
     assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0);
 
@@ -1077,7 +1077,7 @@ fn rebuilds_between_rail_and_tram() {
     assert!(kinds(&a, TrackKind::Tram));
     assert!(st.iter().all(|&n| a.w.net.platform_len(n) == 80 && !a.w.net.station_built(n)));
     assert!(a.line_tram(line));
-    assert_eq!((a.w.net.line_dwell[line as usize], a.w.net.line_turn[line as usize]), (DEFAULT_DWELL_S, 120.0));
+    assert_eq!(a.w.net.line_stand_s(line), (DEFAULT_DWELL_S, 120.0));
     assert_eq!(a.cash(), cash);
     // already tram: nothing to do
     assert_eq!(a.set_edges_kind(&edges, 3), 1);

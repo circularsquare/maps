@@ -1,5 +1,5 @@
 // What a new line starts with, by mode (T-2919): the one place for these. The clock worker passes
-// them to the sim when it makes the line; nothing lets the player change dwell or turnaround after.
+// them to the sim when it makes the line. A line's dwell and turnaround are its type's, the sim's (`Network::stands`).
 
 import type { NewHeadways } from "../workers/saveFile";
 import { PERIODS, rowOfPeriod, rowsOf } from "./periods";
@@ -8,14 +8,12 @@ type Levels = [number, number, number];
 
 export const NEW_LINE = {
   /** Trains on the whole line at high, medium and low demand: none, so a line can be made first and
-   * its trains decided later (T-2123; Anita, 2026-11-09). Its dwell, turnaround and cars are its train
-   * type's (`TRAIN_TYPES`). */
+   * its trains decided later (T-2123; Anita, 2026-11-09). Its cars are its train type's (`TRAIN_TYPES`). */
   train: { trains: [0, 0, 0] as Levels },
-  /** A bus every 8, 15 and 30 minutes (Anita, 2026-11-09; 8, 10 and 20 before); the dwell is stood at
-   * train stations only. */
-  bus: { headwayS: [480, 900, 1800] as Levels, dwellS: 30, turnaroundS: 120 },
+  /** A bus every 8, 15 and 30 minutes (Anita, 2026-11-09; 8, 10 and 20 before). */
+  bus: { headwayS: [480, 900, 1800] as Levels },
   /** A boat every 20, 30 and 60 minutes (T-2273; the low-demand boat is T-3400). */
-  ferry: { headwayS: [1200, 1800, 3600] as Levels, dwellS: 60, turnaroundS: 300 },
+  ferry: { headwayS: [1200, 1800, 3600] as Levels },
   /** T-3892: a ferry line over `LONG_FERRY_KM`, a boat an hour by day and none at night: at every 20 minutes a long
    * crossing runs more boats than it fills (notes/T-3892.md 1). */
   ferryLong: { headwayS: [3600, 3600, 0] as Levels },

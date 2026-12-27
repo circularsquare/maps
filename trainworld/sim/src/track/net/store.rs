@@ -175,8 +175,6 @@ impl Network {
             rates_settled: false,
             rates_from_save: false,
             settle_kept: vec![],
-            line_dwell: vec![],
-            line_turn: vec![],
             line_cars: vec![],
             line_pick: vec![],
             line_bus: vec![],
@@ -212,6 +210,8 @@ impl Network {
             mix_moved: vec![],
             #[cfg(test)]
             slots_pinned: false,
+            #[cfg(test)]
+            odd_stands: Default::default(),
             line_broken: vec![],
             stops: Pool::default(),
             paths: Pool::default(),
@@ -533,8 +533,6 @@ impl Network {
         self.line_tph_rest.push([0.0; SLOTS]);
         self.line_trains.push(None);
         self.line_auto.push(None);
-        self.line_dwell.push(DEFAULT_DWELL_S);
-        self.line_turn.push(DEFAULT_TURNAROUND_S);
         self.line_cars.push(0);
         self.line_pick.push(TrainType::Train);
         self.line_bus.push(None);
@@ -649,8 +647,6 @@ impl Network {
                 tph: self.rows_of(self.line_tph[i]),
                 trains: self.line_trains[i],
                 auto: self.line_auto[i],
-                dwell_s: self.line_dwell[i],
-                turnaround_s: self.line_turn[i],
                 cars: self.line_cars[i],
                 pick: self.line_pick[i],
                 bus: self.line_bus[i].clone(),

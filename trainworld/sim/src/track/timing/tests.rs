@@ -223,7 +223,7 @@ fn t1965_track_express_never_through_its_local() {
         // its stand at the far end less `TURN_MIN_S`
         let late: Vec<f64> = trips
             .iter()
-            .map(|t| xs.prof_of(t.run as usize, 0, t.var).duration - xs.runs[t.run as usize].prof[0].duration - (w.net.line_turn[express as usize] as f64 - TURN_MIN_S))
+            .map(|t| xs.prof_of(t.run as usize, 0, t.var).duration - xs.runs[t.run as usize].prof[0].duration - (xs.stand.terminus_s - TURN_MIN_S))
             .filter(|&x| x > 0.0)
             .collect();
         eprintln!("{nl}+{nx}: trips missing their next departure {}", late.len());
@@ -249,7 +249,7 @@ fn headway_lines_waits_at_the_real_phase() {
             let mean: f64 = ls.runs[r].prof[0].duration;
             let t0 = 86400.0 + 8.0 * 3600.0;
             let own: Vec<f64> = w.svc.line_trips(&w.net, local as usize, t0, t0 + 4.0 * 3600.0).iter().filter(|t| t.run as usize == r).map(|t| ls.prof_of(r, 0, t.var).duration - mean).collect();
-            eprintln!("{}/{} run {r}: trips' own run over the averaged, s: {:?}; turnaround {} s", hl / 60, hx / 60, own.iter().map(|x| x.round()).collect::<Vec<_>>(), w.net.line_turn[local as usize]);
+            eprintln!("{}/{} run {r}: trips' own run over the averaged, s: {:?}; turnaround {} s", hl / 60, hx / 60, own.iter().map(|x| x.round()).collect::<Vec<_>>(), w.net.line_stand_s(local).1);
         }
     }
 }
@@ -519,7 +519,7 @@ fn headway_locals_make_their_next_departure() {
         // end for the one after (half a headway more than the slot's timetable stands there)
         let ls = &w.svc.lines[local as usize];
         let ew = [0, 1].map(|r| ls.gaps_s(&w.net, local as usize, 0, r));
-        let most = |r: u8| ls.close_stand(&w.net, local, r as usize) + w.svc.spare(&w.net, local as usize, 0) + ew[r as usize] + 0.5 * hl as f64;
+        let most = |r: u8| ls.close_stand(r as usize) + w.svc.spare(&w.net, local as usize, 0) + ew[r as usize] + 0.5 * hl as f64;
         let long = trips.iter().filter(|t| t.next.is_some() && t.end - (t.draw + ls.prof_of(t.run as usize, t.level as usize, t.var).duration) > most(t.run)).count();
         let fleet = w.net.line_trains[local as usize].unwrap()[0];
         eprintln!("{}/{}: stands at the ends {ends:.0?}, a headway more {ew:?}, {fleet} trains, round trip {:.0} s, trips timed per run {timed:?} of {}, {lost} leave service, {long} stand longer than {:.0?} s", hl / 60, hx / 60, ls.round_trip[0], trips.len(), [most(0), most(1)]);
@@ -718,7 +718,7 @@ fn t7200_line_rows_carry_each_ends_wait() {
         assert!((rows[0][5] - k0 as f64 * gap).abs() < 1e-6 && (rows[0][6] - k1 as f64 * gap).abs() < 1e-6, "{k0} and {k1} gaps of {gap} s: {:?}", rows[0]);
         for (f, (_, slots)) in rows.iter().zip(&slots).filter(|(f, _)| f[1] > 0.0) {
             let lev = *slots.iter().find(|&&s| ls.round_trip[s] == f[0]).unwrap();
-            let base = ls.round_trip_of(ls.runs[0].prof[lev].duration, ls.runs[1].prof[lev].duration, ls.close_stands(net, local));
+            let base = ls.round_trip_of(ls.runs[0].prof[lev].duration, ls.runs[1].prof[lev].duration, ls.close_stands());
             assert!((f[0] - f[5] - f[6] - base).abs() < 1e-6, "slot {lev}: {f:?} without its waits is not {base}");
         }
         let fast = a.line_rows(express);
@@ -882,10 +882,10 @@ fn t7202_undo_of_a_later_click_sizes_the_wait_again() {
         (w, n, local, express, plain)
     };
 
-    // Baseline: click 1 alone (change local turnaround slightly so it owes local).
+    // Baseline: click 1 alone (lower local's speed limit slightly so it owes local).
     let (mut w1, _, local1, _, _) = setup();
     let mut d1 = w1.net.line_data(local1).unwrap();
-    d1.turnaround_s += 10.0;
+    d1.limit = 155;
     assert!(matches!(w1.commit_local(Op::Line { id: local1, data: Some(d1.clone()) }).unwrap(), crate::track::world::Local::Answered(_)));
     w1.settle_owed();
 
@@ -893,7 +893,7 @@ fn t7202_undo_of_a_later_click_sizes_the_wait_again() {
     let (mut w2, _, local2, _, plain2) = setup();
     assert!(matches!(w2.commit_local(Op::Line { id: local2, data: Some(d1) }).unwrap(), crate::track::world::Local::Answered(_)));
     let mut dp = w2.net.line_data(plain2).unwrap();
-    dp.turnaround_s += 30.0;
+    dp.limit = 150;
     assert!(matches!(w2.commit_local(Op::Line { id: plain2, data: Some(dp) }).unwrap(), crate::track::world::Local::Answered(_)));
     w2.settle_owed();
     let searches = || END_K_SEARCHES.with(|c| c.get());
@@ -971,8 +971,7 @@ fn stretched_headway_at_passing_stations_stays_in_step() {
             if cur > k as f64 * 600.0 + 2.0 && cur <= k as f64 * 600.0 * AUTO_SLACK - 1.0 {
                 break;
             }
-            let mut d = w.net.line_data(id).unwrap();
-            d.turnaround_s = (d.turnaround_s as f64 + 0.45 * (target - cur)).max(60.0) as f32;
+            let d = w.net.odd_stand(id, |s| s.1 = (s.1 as f64 + 0.45 * (target - cur)).max(60.0) as f32);
             w.apply(Op::Line { id, data: Some(d) }).unwrap();
         }
         let rt2 = w.svc.lines[id as usize].round_trip[0];

@@ -26,7 +26,7 @@ use super::overtake::{self, Pass, PASS_CLEAR_S};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 use super::moves::{self, Move, Moves, Pair, Train};
-use super::service::{TimingKey, hold_plan, lattice_deps, lattice_deps_local, lattice_deps_local_moved, lattice_deps_moved, profile_with_plan, Cal, Dep, Lattice, Run, Service, Variant, HANDOVER_MAX_S, HANDOVER_TOL_S, NO_PLACE};
+use super::service::{TimingKey, hold_plan, lattice_deps, lattice_deps_local, lattice_deps_local_moved, lattice_deps_moved, profile_with_plan, Cal, Dep, Lattice, LineSvc, Service, Variant, HANDOVER_MAX_S, HANDOVER_TOL_S, NO_PLACE};
 
 /// Variants per run and slot, besides the slot's own timetable.
 pub const MAX_VARS: usize = 16;
@@ -93,15 +93,16 @@ impl Built {
     }
 
     /// `train_lost` of every slot.
-    fn lost(&mut self, net: &Network, svc: &Service, lat: &Lattice, l: u32, r: usize) -> Rc<Vec<Vec<f64>>> {
+    fn lost(&mut self, svc: &Service, lat: &Lattice, l: u32, r: usize) -> Rc<Vec<Vec<f64>>> {
         let mv = self.moves.get(l as usize).cloned().unwrap_or_default();
-        self.lost.entry((l, r as u8)).or_insert_with(|| Rc::new(train_lost(net, svc, lat, &mv, l as usize, r))).clone()
+        self.lost.entry((l, r as u8)).or_insert_with(|| Rc::new(train_lost(svc, lat, &mv, l as usize, r))).clone()
     }
 
     /// `profile_with`, or the same profile built before: by line, run, its free run (a rebuilt run
     /// differs there), the line's dwell and turnaround, and the holds.
-    fn prof(&mut self, net: &Network, l: u32, r: usize, run: &Run, stop_holds: &[f64], holds: &[Hold]) -> Profile {
-        let mut key: Vec<u64> = vec![run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, net.line_dwell[l as usize].to_bits() as u64, net.line_turn[l as usize].to_bits() as u64];
+    fn prof(&mut self, ls: &LineSvc, l: u32, r: usize, stop_holds: &[f64], holds: &[Hold]) -> Profile {
+        let run = &ls.runs[r];
+        let mut key: Vec<u64> = vec![run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, ls.stand.dwell_s.to_bits(), ls.stand.terminus_s.to_bits()];
         key.extend(stop_holds.iter().map(|x| x.to_bits()));
         key.push(u64::MAX);
         key.extend(holds.iter().flat_map(|h| [h.s.to_bits(), h.delay.to_bits(), h.span.to_bits()]));
@@ -118,7 +119,7 @@ impl Built {
                 pk.extend(holds.iter().flat_map(|h| [h.s.to_bits(), h.delay.to_bits(), h.span.to_bits()]));
                 let memo = self.plan_memos.entry((l, r as u8, pk[..3].to_vec())).or_default();
                 let plan = self.plans.entry((l, r as u8, pk)).or_insert_with(|| Rc::new(hold_plan(run, holds, memo))).clone();
-                profile_with_plan(net, l, run, stop_holds, &plan)
+                profile_with_plan(ls.stand, run, stop_holds, &plan)
             }
         };
         new.insert(k, p.clone());
@@ -223,8 +224,8 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, last: Option<&Grou
             }
             key.extend(moves(li));
         }
-        key.extend(ls.close_stands(net, l).map(f64::to_bits));
-        key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.is_loop() as u64, ls.one_way as u64]);
+        key.extend(ls.close_stands().map(f64::to_bits));
+        key.extend([ls.stand.dwell_s.to_bits(), ls.stand.terminus_s.to_bits(), ls.is_loop() as u64, ls.one_way as u64]);
         key.extend(net.line_split_of(l).iter().map(|x| x.to_bits() as u64));
         key.extend(net.slots().map(|lev| svc.spare(net, li, lev).to_bits()));
         key.extend(net.end_k_of(li).iter().map(|o| o.map_or(u64::MAX, |[a, b]| (a as u64) << 32 | b as u64)));
@@ -536,7 +537,7 @@ fn own_end_slot(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
 /// timetable (s), without stored overtake waits: the line's close stand and `share` (the share at
 /// the last stop) of a headway line's spare time (`Service::lattice`).
 fn stand_at(net: &Network, svc: &Service, l: usize, r: usize, lev: usize, share: f64) -> f64 {
-    svc.lines[l].close_stand(net, l as u32, r) + if r == 0 { share } else { 1.0 - share } * svc.spare(net, l, lev)
+    svc.lines[l].close_stand(r) + if r == 0 { share } else { 1.0 - share } * svc.spare(net, l, lev)
 }
 
 /// T-7202: `stand_at` plus the run's stored overtake wait (`LineSvc::gaps_s`).
@@ -555,7 +556,7 @@ fn slot_stand(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f
 /// next departure (`lead_in`, `following`, `tail_follow`). Leaves out the stored overtake wait:
 /// that is sized on these losses, and a loss taking it would keep it for good.
 fn loss_slack(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
-    (slot_stand(net, svc, l, r, lev) - TURN_MIN_S.min(svc.lines[l].close_stand(net, l as u32, r))).max(0.0)
+    (slot_stand(net, svc, l, r, lev) - TURN_MIN_S.min(svc.lines[l].close_stand(r))).max(0.0)
 }
 
 #[cfg(test)]
@@ -647,7 +648,7 @@ fn search_headway_end_k(
         }
         let mut need = [[0u32; 2]; SLOTS];
         for r in 0..2 {
-            let stand = ls.close_stand(net, l as u32, r).min(TURN_MIN_S);
+            let stand = ls.close_stand(r).min(TURN_MIN_S);
             let mut next: Vec<Dep> = vec![];
             lattice_deps_local(lat, 1 - r, DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 2) as f64 * DAY, &mut next);
             next.iter_mut().for_each(|x| x.0 -= lat.shift);
@@ -659,7 +660,7 @@ fn search_headway_end_k(
                     continue;
                 }
                 let slot_hw = 3600.0 / tph;
-                let mean = ls.trip_len(net, l as u32, r, lev);
+                let mean = ls.trip_len(r, lev);
                 for &(d, hw, place) in deps[lev].iter().filter(|x| !moved[lev].contains(&x.2)) {
                     let v = ls.runs[r].var_at(lev, place);
                     let own = ls.prof_of(r, lev, v).duration + stand;
@@ -703,12 +704,12 @@ fn count_end_wait_k(
     }
     let ls = &svc.lines[l];
     let n = net.trains_at(l, lev);
-    let close = ls.close_stands(net, l as u32);
+    let close = ls.close_stands();
     let base_rt = ls.round_trip_of(ls.runs[0].prof[lev].duration, ls.runs[1].prof[lev].duration, close);
     if !(base_rt > 0.0 && n > 1) {
         return None;
     }
-    let mean = [ls.trip_len(net, l as u32, 0, lev), ls.trip_len(net, l as u32, 1, lev)];
+    let mean = [ls.trip_len(0, lev), ls.trip_len(1, lev)];
     let stand = [close[0].min(TURN_MIN_S), close[1].min(TURN_MIN_S)];
     let mv = svc.moves_of(l);
     let mut run_data: [Option<WaitSetup>; 2] = [None, None];
@@ -855,7 +856,7 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
 /// earlier too: `line_end_k` is sized without its own waits.
 fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice>], built: &Built) {
     for l in (0..svc.lines.len()).filter(|&l| redo[l]) {
-        let need = svc.lines[l].close_stands(net, l as u32).map(|s| TURN_MIN_S.min(s) - 1.0);
+        let need = svc.lines[l].close_stands().map(|s| TURN_MIN_S.min(s) - 1.0);
         for lev in net.slots() {
             // T-3931/T-4369/T-7192: headway own-end slots and count slots with a stored `line_end_k`
             // keep their own waits and stand whole headways more at the end instead.
@@ -959,7 +960,7 @@ fn moved_places(lat: &Lattice, mv: &[Move], r: usize) -> Vec<HashSet<u32>> {
 /// far end that moves take: its own move later, and the move earlier of the departure that train takes next (the
 /// other run's departure nearest where the train would be ready with no move). Empty for a line with no moves.
 /// A train's own timetable and `retime`'s waits are fitted into what is left (`lead_in`, `following`, `floor`).
-fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize, r: usize) -> Vec<Vec<f64>> {
+fn train_lost(svc: &Service, lat: &Lattice, mv: &[Move], l: usize, r: usize) -> Vec<Vec<f64>> {
     let none = vec![vec![]; SLOTS];
     let ls = &svc.lines[l];
     if mv.is_empty() || lat.daily.is_some() || ls.is_loop() || ls.one_way || r > 1 {
@@ -995,7 +996,7 @@ fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize
             if v.is_empty() {
                 return vec![];
             }
-            let ready = ls.trip_len(net, l as u32, r, lev);
+            let ready = ls.trip_len(r, lev);
             v.iter()
                 .map(|&(d, m, _)| {
                     let r0 = d + ready;
@@ -1192,7 +1193,7 @@ fn stations_of(
         }
     }
     base_holds.iter_mut().for_each(|x| if *x < 1e-6 { *x = 0.0 });
-    let b = built.prof(net, l, r, run, &base_holds, &run.holds[lev]);
+    let b = built.prof(ls, l, r, &base_holds, &run.holds[lev]);
     let (lo, hi) = match win {
         Some(w) => w,
         None => {
@@ -1278,7 +1279,7 @@ fn passing_waits(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: 
                     for ((j, ..), &w) in setup.stations.iter().zip(rep) {
                         sh[*j] += w as f64 * STEP_S;
                     }
-                    let prof = built.prof(net, l, r as usize, run, &sh, &run.holds[lev]);
+                    let prof = built.prof(ls, l, r as usize, &sh, &run.holds[lev]);
                     Variant { stop_holds: sh, holds: run.holds[lev].clone(), prof }
                 })
                 .collect();
@@ -1342,7 +1343,7 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
         let spacing = items.iter().map(|x| x.1.spacing).fold(0.0, f64::max);
         let slow_deps_all: Vec<_> = items.iter().map(|&(su, _, _)| built.around(lats[su.line as usize].as_ref().unwrap(), su.line, su.run as usize)).collect();
         let days = built.days(flat, f, fr as usize);
-        let lost = built.lost(net, svc, flat, f, fr as usize);
+        let lost = built.lost(svc, flat, f, fr as usize);
         for lev in net.slots() {
             if flat.tph[lev] <= 0.0 || !items.iter().any(|&(su, _, _)| lats[su.line as usize].as_ref().is_some_and(|s| s.tph[lev] > 0.0)) {
                 continue;
@@ -1403,7 +1404,7 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
             let (reps, which) = cluster_follow(&items);
             // T-5527: enforce the target loss by `p1` so spread holds don't bleed past `p1`
             let retry = FollowRetry { base_sh: &frun.stop_holds[lev], base_holds: &frun.holds[lev], stand_at: a, span_end: p1_fat, base_dur: e0.duration, max_tries: 8, want_at: Some((p1_fat, reach(e0, p1_fat))) };
-            let vars = reps.iter().map(|&(stand, x0, d, lost_s, _)| fit_variant(net, built, f, fr as usize, frun, &retry, stand, x0, d, (slack - lost_s).max(0.0))).collect();
+            let vars = reps.iter().map(|&(stand, x0, d, lost_s, _)| fit_variant(fl, built, f, fr as usize, &retry, stand, x0, d, (slack - lost_s).max(0.0))).collect();
             out.push(Timed { line: f, run: fr as usize, lev, vars, pattern: pattern_of(&deps, &which) });
         }
     }
@@ -1471,7 +1472,7 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
         xs.push(b);
         let slow_deps = built.around(slat, su.line, su.run as usize);
         let days = built.days(flat, f, fr as usize);
-        let lost = built.lost(net, svc, flat, f, fr as usize);
+        let lost = built.lost(svc, flat, f, fr as usize);
         let slow_timed = sl.timed.is_some() && sl.timed == Some(slat.timing_key(&svc.moves_of(su.line as usize)));
         for lev in net.slots() {
             if flat.tph[lev] <= 0.0 || slat.tph[lev] <= 0.0 {
@@ -1490,7 +1491,7 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
                     holds.remove(i);
                 }
             }
-            let e0 = built.prof(net, f, fr as usize, frun, &frun.stop_holds[lev], &holds);
+            let e0 = built.prof(fl, f, fr as usize, &frun.stop_holds[lev], &holds);
             // the most a train may lose here: its round trip and fleet are sized on the averaged
             // loss, so one losing more than its stand at the far end allows over that (less
             // `TURN_MIN_S`) would miss its next departure and another train be drawn for it; past
@@ -1526,7 +1527,7 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
             let (reps, which) = cluster_follow(&items);
             // base_dur is the slot's averaged profile (`frun.prof[lev]`), not `e0` (which removed `d_mean`)
             let retry = FollowRetry { base_sh: &frun.stop_holds[lev], base_holds: &holds, stand_at: a, span_end: b, base_dur: frun.prof[lev].duration, max_tries: 4, want_at: None };
-            let vars = reps.iter().map(|&(stand, x0, d, lost_s, _)| fit_variant(net, built, f, fr as usize, frun, &retry, stand, x0, d, (slack - lost_s).max(0.0))).collect();
+            let vars = reps.iter().map(|&(stand, x0, d, lost_s, _)| fit_variant(fl, built, f, fr as usize, &retry, stand, x0, d, (slack - lost_s).max(0.0))).collect();
             out.push(Timed { line: f, run: fr as usize, lev, vars, pattern: pattern_of(&deps, &which) });
         }
     }
@@ -1594,7 +1595,7 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
         let spacing = items.iter().map(|x| x.1.spacing).fold(0.0, f64::max);
         let slow_deps_all: Vec<_> = items.iter().map(|&(su, _, _)| built.around(lats[su.line as usize].as_ref().unwrap(), su.line, su.run as usize)).collect();
         let days = built.days(flat, f, fr as usize);
-        let lost = built.lost(net, svc, flat, f, fr as usize);
+        let lost = built.lost(svc, flat, f, fr as usize);
         for lev in net.slots() {
             if flat.tph[lev] <= 0.0 || !items.iter().any(|&(su, _, _)| lats[su.line as usize].as_ref().is_some_and(|s| s.tph[lev] > 0.0)) {
                 continue;
@@ -1674,7 +1675,7 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
                         (&frun.vars[lev][v0 as usize - 1].holds, &frun.vars[lev][v0 as usize - 1].stop_holds)
                     };
                     let retry = FollowRetry { base_sh, base_holds, stand_at: p_last_fat, span_end: end_fat, base_dur: e_base.duration, max_tries: 4, want_at: None };
-                    fit_variant(net, built, f, fr as usize, frun, &retry, stand, x0, d, (slack - lost_s).max(0.0))
+                    fit_variant(fl, built, f, fr as usize, &retry, stand, x0, d, (slack - lost_s).max(0.0))
                 })
                 .collect();
             out.push(Timed { line: f, run: fr as usize, lev, vars, pattern: pattern_of(&deps, &which) });
@@ -1769,11 +1770,10 @@ struct FollowRetry<'a> {
 /// Build one follow-timed variant, shortening delay then stand until its profile fits `slack`
 /// (and, when `want_at` is set, keeping the T-5527 target loss at that offset).
 fn fit_variant(
-    net: &Network,
+    fl: &LineSvc,
     built: &mut Built,
     f: u32,
     fr: usize,
-    frun: &Run,
     cfg: &FollowRetry<'_>,
     mut stand: f64,
     x0: f64,
@@ -1791,7 +1791,7 @@ fn fit_variant(
             h.push(Hold { s: x0, delay: d, span: (cfg.span_end - x0).max(0.0) });
         }
         h.sort_by(|x, y| x.s.total_cmp(&y.s).then(x.delay.total_cmp(&y.delay)));
-        let prof = built.prof(net, f, fr, frun, cfg.base_sh, &h);
+        let prof = built.prof(fl, f, fr, cfg.base_sh, &h);
         let over = prof.duration - cfg.base_dur - slack + 1.0;
         tries += 1;
         if let Some((at, base_reach)) = cfg.want_at {

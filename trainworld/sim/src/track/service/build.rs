@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::track::capacity;
 use crate::track::derived::DEntry;
 use crate::track::geom;
-use crate::track::net::{CycleInput, CycleRuns, LoopKind, Network, PathEntry};
+use crate::track::net::{CycleInput, CycleRuns, LoopKind, Network, PathEntry, TurnCosts};
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
 use crate::track::runs::{reversals_ok, run_visits, service_rows, Visits};
@@ -69,7 +69,7 @@ struct Served<'a> {
     detail: RailDetail,
 }
 
-fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, train_len: f64, dwell: f64) -> Option<Run> {
+fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, train_len: f64) -> Option<Run> {
     let path = on.path;
     let mut run = Run { motion: on.cycle.motion, ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
@@ -272,7 +272,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         group_visits(&mut run, &row_of, rows.len());
     }
     run.limits = profile::widen(&raw, run.len, train_len / 2.0);
-    let turn = net.line_turn[l as usize] as f64;
+    let TurnCosts { terminus_s: turn, dwell_s: dwell } = c.turn_s;
     let dw = stand_times(&run, dwell, turn);
     run.hops = match with_ends(&run, &dw, dwell, turn) {
         None => profile::hops(&run.limits, &run.stop_s, &run.jump, run.motion),
@@ -510,7 +510,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
         ls.car_crush = crate::track::boarding::CRUSH_PER_CAR * net.line_type(l).spec().riders_scale;
         ls.train_len = ls.cars as f64 * CAR_LEN;
     }
-    let dwell = net.line_dwell[l as usize] as f64;
+    ls.stand = cycle.turn_s;
     let paths = [path, back.as_ref().map_or(&[][..], |b| &b.1)];
     let visits = [0, 1].map(|r| run_visits(net, &cycle, r, paths[r]));
     let (turns, turned) = match ls.kind {
@@ -519,9 +519,9 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
         kind => ([0, 1].map(|r| net.end_turns_on(cycle.runs[r], paths[r], &visits[r], kind, None)), [false; 2]),
     };
     let on = Served { detail, cycle, fwd_stops: &fwd_stops, rows: [&fwd_rows, &back_rows], path, visits, turns, built, kind: ls.kind };
-    let first = build_run(net, l, &on, back.as_ref(), false, ls.train_len, dwell);
+    let first = build_run(net, l, &on, back.as_ref(), false, ls.train_len);
     // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094)
-    let second = build_run(net, l, &on, back.as_ref(), true, ls.train_len, dwell).or_else(|| if ls.one_way { first.clone() } else { None });
+    let second = build_run(net, l, &on, back.as_ref(), true, ls.train_len).or_else(|| if ls.one_way { first.clone() } else { None });
     match (first, second) {
         (Some(a), Some(b)) => {
             ls.runs = [a, b];
@@ -601,7 +601,8 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     if plan.stops.len() < 2 {
         return ls;
     }
-    let dwell = net.line_dwell[l as usize] as f64;
+    ls.stand = TurnCosts::line(net, l);
+    let dwell = ls.stand.dwell_s;
     let n = plan.stops.len();
     let fwd_s: Vec<f64> = plan.stops.iter().map(|s| s.s).collect();
     // BRT stations need no extra dwell for any bus. Only a BRT line gets the shorter `BRT_STATION_STOP_S` stop.
@@ -703,7 +704,8 @@ fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> Li
         return ls;
     }
     let (n, len) = (plan.stops.len(), plan.len);
-    let dwell = net.line_dwell[l as usize] as f64;
+    ls.stand = TurnCosts::line(net, l);
+    let dwell = ls.stand.dwell_s;
     let fwd_s: Vec<f64> = plan.stops.iter().map(|s| s.s).collect();
     let rev_s: Vec<f64> = fwd_s.iter().rev().map(|s| len - s).collect();
     let dw: Vec<f64> = (0..n).map(|i| if i == 0 || i + 1 == n { 0.0 } else { dwell }).collect();
@@ -752,7 +754,7 @@ thread_local! {
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
-        cars: _, car_crush: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
+        stand: _, cars: _, car_crush: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         boat: _, bus_size: _, brt: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
@@ -765,13 +767,13 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
     a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_stops == b.dwell_stops
-        && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
+        && a.stand == b.stand && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
 /// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.
 #[cfg(test)]
 pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
-    same_build(ls, &build_line(net, l)) && (0..2).all(|r| net.slots().all(|lev| ls.runs[r].prof[lev] == profile_for(net, l, &ls.runs[r], lev)))
+    same_build(ls, &build_line(net, l)) && (0..2).all(|r| net.slots().all(|lev| ls.runs[r].prof[lev] == profile_for(net, l, ls.stand, &ls.runs[r], lev)))
 }
 
 /// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
@@ -780,23 +782,22 @@ fn same_track(a: &Run, b: &Run) -> bool {
         && a.motion == b.motion && a.revisits == b.revisits && a.end_back == b.end_back
 }
 
-fn profile_for(net: &Network, l: u32, run: &Run, level: usize) -> Profile {
+fn profile_for(net: &Network, l: u32, stand: TurnCosts, run: &Run, level: usize) -> Profile {
     if net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
         return run.free.clone();
     }
-    profile_with(net, l, run, &run.stop_holds[level], &run.holds[level])
+    profile_with(stand, run, &run.stop_holds[level], &run.holds[level])
 }
 
 /// A rail run's profile with these extra dwells per stop and track holds (T-3346 stage 2: a
 /// variant's, or the slot's).
-fn profile_with(net: &Network, l: u32, run: &Run, stop_holds: &[f64], holds: &[Hold]) -> Profile {
-    profile_with_plan(net, l, run, stop_holds, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
+fn profile_with(stand: TurnCosts, run: &Run, stop_holds: &[f64], holds: &[Hold]) -> Profile {
+    profile_with_plan(stand, run, stop_holds, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
 }
 
 /// `profile_with` for holds already planned (`hold_plan`).
-pub(crate) fn profile_with_plan(net: &Network, l: u32, run: &Run, stop_holds: &[f64], plan: &profile::HoldPlan) -> Profile {
-    let dwell = net.line_dwell[l as usize] as f64;
-    let turn = net.line_turn[l as usize] as f64;
+pub(crate) fn profile_with_plan(stand: TurnCosts, run: &Run, stop_holds: &[f64], plan: &profile::HoldPlan) -> Profile {
+    let TurnCosts { terminus_s: turn, dwell_s: dwell } = stand;
     let mut dw = stand_times(run, dwell, turn);
     for (d, h) in dw.iter_mut().zip(stop_holds) {
         *d += h;
@@ -993,7 +994,7 @@ impl Service {
                                 PROFILES_TAKEN.with(|c| c.set(c.get() + 1));
                                 w.prof[lev].clone()
                             }
-                            None => profile_for(net, l as u32, run, lev),
+                            None => profile_for(net, l as u32, ls.stand, run, lev),
                         };
                         changed = true;
                     } else if forced {
@@ -1006,7 +1007,7 @@ impl Service {
             if changed || resched {
                 // its variants are worked out again once the edit has settled (`timing::retime`)
                 ls.timed = None;
-                let stand = ls.close_stands(net, l as u32);
+                let stand = ls.close_stands();
                 for lev in net.slots() {
                     let (a, b) = (&ls.runs[0].prof[lev], &ls.runs[1].prof[lev]);
                     ls.delay[lev] = a.hold + if ls.one_way { 0.0 } else { b.hold };
@@ -1128,7 +1129,7 @@ impl Service {
             if !ls.ok || !affected[l as usize] {
                 return ls.round_trip;
             }
-            let stand = ls.close_stands(net, l);
+            let stand = ls.close_stands();
             std::array::from_fn(|lev| {
                 if !net.slot_worked(lev) {
                     return ls.round_trip[lev];

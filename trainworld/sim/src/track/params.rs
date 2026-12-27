@@ -150,6 +150,9 @@ pub const PLATFORM_STEP: u16 = 20;
 pub const CAR_LEN: f64 = 20.0;
 pub const DEFAULT_DWELL_S: f32 = 30.0;
 pub const DEFAULT_TURNAROUND_S: f32 = 180.0;
+/// What a bus stands at a train station, and where its line ends, s.
+pub const BUS_DWELL_S: f32 = 30.0;
+pub const BUS_TURN_S: f32 = 120.0;
 
 /// Traction: 1.0 m/s² up to 60 km/h, 0.5 m/s² to 200 km/h, 0.3 m/s² above, which only high-speed
 /// trains reach (T-817). A constant-power EMU falls off with speed; bands keep every phase at
@@ -712,7 +715,7 @@ pub struct TrainSpec {
     pub accel: f64,
     /// Service braking, m/s².
     pub brake: f64,
-    /// What a new line starts with.
+    /// What it stands at a stop, and where it turns back (`Network::stands`), s.
     pub dwell_s: f32,
     pub turnaround_s: f32,
     /// Share of an ordinary car's capacity at boarding. Demand applies TRAM_CARS independently.
@@ -834,10 +837,9 @@ impl TrainType {
         &rows[self as usize]
     }
 
-    /// `(cars, dwell_s, turnaround_s)` of a line of this type, its cars within the longest train.
-    pub fn line_params(self, raw_cars: u64) -> (u8, f32, f32) {
-        let spec = self.spec();
-        (raw_cars.clamp(1, spec.max_cars as u64) as u8, spec.dwell_s, spec.turnaround_s)
+    /// `raw_cars` within the longest train of this type.
+    pub fn line_cars(self, raw_cars: u64) -> u8 {
+        raw_cars.clamp(1, self.spec().max_cars as u64) as u8
     }
 }
 
@@ -1148,9 +1150,9 @@ mod kind_tests {
         assert_eq!(TrackKind::Regular.trace_radii(), (TRACE_MIN_RADIUS, R_CAP));
         assert_eq!(TrackKind::HighSpeed.trace_radii(), (TRACE_MIN_RADIUS, design_radius(320.0)));
 
-        assert_eq!(TrainType::Tram.line_params(2), (2, DEFAULT_DWELL_S, 120.0));
-        assert_eq!(TrainType::Tram.line_params(8), (4, DEFAULT_DWELL_S, 120.0));
-        assert_eq!(TrainType::Train.line_params(8), (8, DEFAULT_DWELL_S, 180.0));
+        assert_eq!(TrainType::Tram.line_cars(2), 2);
+        assert_eq!(TrainType::Tram.line_cars(8), 4);
+        assert_eq!(TrainType::Train.line_cars(8), 8);
     }
 
     #[test]

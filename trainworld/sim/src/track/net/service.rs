@@ -20,8 +20,6 @@ pub(crate) struct LineTables {
     pub settle_kept: Vec<(u32, usize, u32, u64, u32)>,
     pub settle_kept_rest: Vec<(u32, usize, u32, u64, u32)>,
     pub line_end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
-    pub line_dwell: Vec<f32>,
-    pub line_turn: Vec<f32>,
     pub line_daily: Vec<Option<std::rc::Rc<super::super::daily::DailySchedule>>>,
     pub line_rows: Vec<u8>,
     pub rows_default: u8,
@@ -64,7 +62,7 @@ impl LineTables {
         let LineTables {
             line_tph, line_tph_rest, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
-            line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+            line_end_k, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
             // (`ask_of` below)
             line_trains: _, line_auto: _, line_weekend: _,
         } = self;
@@ -88,8 +86,6 @@ impl LineTables {
             || line_x.get(l) != n.line_x.get(l)
             || moved(line_offset_rest, &n.line_offset_rest, l, [None; SLOTS])
             || moved(line_hold_rest, &n.line_hold_rest, l, z)
-            || line_dwell.get(l) != n.line_dwell.get(l)
-            || line_turn.get(l) != n.line_turn.get(l)
             || moved(line_daily, &n.line_daily, l, None)
             || moved(line_rows, &n.line_rows, l, 0)
             || moved(line_mix, &n.line_mix, l, None);
@@ -251,7 +247,7 @@ impl Network {
         let Network {
             line_tph, line_tph_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
-            line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+            line_end_k, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
 
             origin_lon: _, origin_lat: _, frame_kind: _, frame: _, right_hand: _,
             node_alive: _, node_x: _, node_y: _, node_level: _, node_flying: _, stations: _, station_free: _, node_station: _,
@@ -277,6 +273,8 @@ impl Network {
             mix_moved: _,
             #[cfg(test)]
             slots_pinned: _,
+            #[cfg(test)]
+            odd_stands: _,
 
             stops: _, paths: _, links: _, apart: _, node_conns: _, next_end: _, buildings: _, keeps: _, keep_free: _,
             keep_epoch: _, crossings: _, grid: _, edge_lines_off: _, edge_lines: _, water_mask: _, terrain: _, roads: _,
@@ -302,8 +300,6 @@ impl Network {
             settle_kept: settle_kept.clone(),
             settle_kept_rest: settle_kept_rest.clone(),
             line_end_k: line_end_k.clone(),
-            line_dwell: line_dwell.clone(),
-            line_turn: line_turn.clone(),
             line_daily: line_daily.clone(),
             line_rows: line_rows.clone(),
             rows_default: *rows_default,
@@ -321,7 +317,7 @@ impl Network {
         let LineTables {
             line_tph, line_tph_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
-            line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+            line_end_k, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
         } = t;
         swap(&mut self.line_tph, line_tph);
         swap(&mut self.line_tph_rest, line_tph_rest);
@@ -338,8 +334,6 @@ impl Network {
         swap(&mut self.settle_kept, settle_kept);
         swap(&mut self.settle_kept_rest, settle_kept_rest);
         swap(&mut self.line_end_k, line_end_k);
-        swap(&mut self.line_dwell, line_dwell);
-        swap(&mut self.line_turn, line_turn);
         swap(&mut self.line_daily, line_daily);
         swap(&mut self.line_rows, line_rows);
         swap(&mut self.rows_default, rows_default);

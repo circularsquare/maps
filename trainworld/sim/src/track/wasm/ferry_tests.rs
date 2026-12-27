@@ -401,7 +401,7 @@ fn boat_sizes_carry_buy_run_and_undo() {
     assert_eq!(a.set_ferry_boat(l, Boat::Large.code()), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
     assert_eq!((ls.crush(), ls.rated(), ls.cars), (1920.0, 1280.0, 1));
-    assert_eq!((a.w.net.line_dwell[l as usize], a.w.net.line_turn[l as usize]), (300.0, 1200.0));
+    assert_eq!(a.w.net.line_stand_s(l), (300.0, 1200.0));
     let large = cars_needed(&a.w)[6];
     assert!(large > 0 && cars_needed(&a.w)[3] == 0 && a.fleets()[3] == medium && a.fleets()[6] == large);
     assert!((cash - a.cash() - large as f64 * LARGE_BOAT_PRICE).abs() < 1e-6, "{}", cash - a.cash());
@@ -410,7 +410,7 @@ fn boat_sizes_carry_buy_run_and_undo() {
     assert_eq!(a.stop_times(l, 0, 0)[1], run_m, "Large runs at Medium's speed");
     // undone: Medium again with its old dwell, the Large boats kept as spares
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!((a.ferry_boat(l), a.w.net.line_dwell[l as usize], a.w.net.line_turn[l as usize]), (Boat::Medium.code(), 60.0, 300.0));
+    assert_eq!((a.ferry_boat(l), a.w.net.line_stand_s(l)), (Boat::Medium.code(), (60.0, 300.0)));
     assert_eq!(cars_needed(&a.w)[6], 0);
     // Small: 160 riders, 65 km/h in open water, so the run is shorter, at US$15M a boat
     let cash = a.cash();

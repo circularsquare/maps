@@ -1,0 +1,1 @@
+A line's stop and turning times come from its type, so its record holds 0 for both (no new bytes).

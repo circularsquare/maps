@@ -685,8 +685,7 @@ pub(super) fn blamed_pieces(net: &Network, cand: &[u32], issues: &[Issue]) -> Ve
 /// What changes with a piece's family (T-3088): each station on track that changes family gets a
 /// platform its kind then allows (a tram stop's when all its track is tram, else a rail station's:
 /// cut to a tram stop's longest, or out to a rail station's shortest), and each line that becomes a
-/// tram line or a train line (by its stops, T-3889) loses high-speed trains (to tram) and takes the
-/// new kind's dwell and turnaround where it had the old kind's. Every line on track that changes
+/// tram line (by its stops, T-3889) loses its picked trains. Every line on track that changes
 /// family is in the ops, so the edit checks it (a train line never runs on tram track).
 fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
     let Some(to) = w.kind else { return vec![] };
@@ -724,14 +723,8 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
             continue;
         }
         let Some(mut d) = net.line_data(l) else { continue };
-        let was = net.line_tram(l);
-        let tram = d.stops.iter().any(|&n| stop_after(n));
-        let [from, now] = [was, tram].map(|tram| TrainType::of_line(tram as u8, TrainType::Train).spec());
-        if tram {
+        if d.stops.iter().any(|&n| stop_after(n)) {
             d.pick = TrainType::Train;
-        }
-        if d.dwell_s == from.dwell_s && d.turnaround_s == from.turnaround_s {
-            (d.dwell_s, d.turnaround_s) = (now.dwell_s, now.turnaround_s);
         }
         ops.push(Op::Line { id: l, data: Some(d) });
     }

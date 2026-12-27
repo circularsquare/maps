@@ -235,7 +235,7 @@ mod circle_tests {
         assert!(w.net.line_path(express).iter().any(|&p| crate::track::net::path_edge(p) == new_edge));
         let (mut ops, _) = w.unjoin_near(edge, s - 1.0, 2.0).expect("the halves join");
         let mut slower = crate::track::world::ops::last_line(&ops, local).cloned().flatten().expect("the join carries both lines");
-        slower.dwell_s += 10.0;
+        slower.limit = 100;
         ops.push(Op::Line { id: local, data: Some(slower) });
         w.allow_invariant_breaks();
         w.net.touch.route_lines.clear();

@@ -98,7 +98,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     // the tram stop clicked: a tram line, with the tram's dwell and turnaround, that then takes the far station
     assert_eq!(a.add_stop(train, st[1]), 0, "{}", a.issues());
     assert!(a.line_tram(train));
-    assert_eq!((a.w.net.line_dwell[train as usize], a.w.net.line_turn[train as usize]), (DEFAULT_DWELL_S, 120.0));
+    assert_eq!(a.w.net.line_stand_s(train), (DEFAULT_DWELL_S, 120.0));
     assert_eq!(a.add_stop(train, st[2]), 0, "{}", a.issues());
     assert_eq!(a.line_stops(train), st);
     // T-5416 §2.3: removals always succeed; dropping the tram stop leaves the line not running (trains cannot run on tram track).
@@ -135,7 +135,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     });
     assert_eq!(a.set_line_type(lines[1], TrainType::HighSpeed as u8), 0, "{}", a.issues());
     let hash = a.save().iter().fold(0xcbf29ce484222325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3));
-    assert_eq!(hash, 16823372660358411448);
+    assert_eq!(hash, 14784849539533753848);
 
     let picks = [TrainType::Train, TrainType::HighSpeed, TrainType::Metro, TrainType::Intercity];
     for (l, pick) in lines.into_iter().zip(picks).skip(2) {
@@ -150,6 +150,87 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     let metro = lines[2];
     assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
     assert_eq!((a.w.net.line_pick[metro as usize], a.w.net.line_type(metro)), (TrainType::Train, TrainType::Tram));
+
+    a_tram_line_from_an_old_save_turns_in_two_minutes();
+}
+
+/// docs/track-and-service.md "Trains and lines" (T-7928): a line stands what its type does, whatever its save stored. A
+/// tram line saved with the 180 s an older version gave it turns around in 120; a bus, each boat and every other train
+/// type keep their own times.
+fn a_tram_line_from_an_old_save_turns_in_two_minutes() {
+    use crate::track::ferry::{Boat, K_PORT};
+    let (mut a, st) = tram_between_rail();
+    let tram = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(tram, &st[1..], 6, 3, 1, 30.0, 120.0, 2, 0, "Old tram".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
+    let ends = [station_at(&a, 1500.0, 0.0), st[2]];
+    let mut want = vec![(tram, (30.0, 120.0))];
+    for (pick, times) in [
+        (TrainType::Train, (30.0, 180.0)), (TrainType::HighSpeed, (30.0, 180.0)), (TrainType::Metro, (25.0, 180.0)), (TrainType::Intercity, (60.0, 180.0)),
+    ] {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &ends, 1, 1, 1, 30.0, 180.0, 4, 0, format!("{pick:?}")), 0, "{}", a.issues());
+        assert_eq!(a.set_line_type(l, pick as u8), 0, "{pick:?}: {}", a.issues());
+        want.push((l, times));
+    }
+    a.set_route_kind(5);
+    assert_eq!(route(&mut a, (0.0, -10_000.0), (5000.0, -10_000.0), 2), 0, "{}", a.issues());
+    let mono = [1000.0, 4000.0].map(|x| {
+        assert_eq!(a.add_station(2, edge_at(&a, x, -10_000.0), x, -10_000.0, 120, format!("M{x}")), 0, "{}", a.issues());
+        station_at(&a, x, -10_000.0)
+    });
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &mono, 1, 1, 1, 30.0, 180.0, 4, 0, "Monorail".into()), 0, "{}", a.issues());
+    assert_eq!(a.line_type(l), TrainType::Monorail as u8);
+    want.push((l, (30.0, 180.0)));
+    let l = a.new_line_id();
+    assert_eq!(a.set_bus_line(l, &[0.0, 10_000.0, 1.0, 6000.0, 10_000.0, 1.0], 480, 900, 1800, 30.0, 120.0, 0, "Bus".into()), 0, "{}", a.issues());
+    want.push((l, (30.0, 120.0)));
+    let ports = [0.0, 20_000.0].map(|x| {
+        assert_eq!(a.add_port(x, 29_900.0, x, 30_000.0, format!("P{x}")), 0, "{}", a.issues());
+        a.last_port()
+    });
+    for (boat, times) in [(Boat::Small, (60.0, 300.0)), (Boat::Large, (300.0, 1200.0))] {
+        let l = a.new_line_id();
+        let way = [0.0, 30_000.0, K_PORT as f64, 12.0, 20_000.0, 30_000.0, K_PORT as f64, 12.0];
+        assert_eq!(a.set_ferry_line(l, &ports, &way, 1200, 1800, 3600, times.0, times.1, 0, format!("{boat:?}")), 0, "{}", a.issues());
+        assert_eq!(a.set_ferry_boat(l, boat.code()), 0, "{}", a.issues());
+        want.push((l, times));
+    }
+
+    // the tram line's record as an older version wrote it: after its name, color, rates and trains, the two times in tenths
+    let mut bytes = a.save();
+    let name = b"Old tram";
+    let at = bytes.windows(name.len()).position(|w| w == name).unwrap() + name.len();
+    assert_eq!(bytes[at..at + 10], [0, 0, 0, 0, 1, 6, 3, 1, 0, 0]);
+    bytes.splice(at + 8..at + 10, [0xac, 0x02, 0x88, 0x0e]); // 30.0 and 180.0
+    let mut b = api();
+    assert!(b.load(&bytes));
+    for (l, times) in want {
+        let name = &b.w.net.line_name[l as usize];
+        assert_eq!(b.w.net.line_stand_s(l), times, "{name}");
+        let stand = b.w.svc.lines[l as usize].stand;
+        assert_eq!((stand.dwell_s as f32, stand.terminus_s as f32), times, "{name}: its service");
+    }
+
+    // a train line's first tram stop makes it a tram line, so its trip with the stop is priced as one before it is laid,
+    // while the edit still lists the stops it had
+    use crate::track::net::{CycleInput, TurnCosts, View};
+    let net = &b.w.net;
+    let mut d = net.line_data(tram + 1).unwrap();
+    let priced = |d: &LineData| CycleInput::of(net, tram + 1, d, View::Planned).unwrap().runs().turn_s;
+    assert_eq!(priced(&d), TurnCosts { terminus_s: 180.0, dwell_s: 30.0 });
+
+    // an exact line's stop on the way back only is not in its list, so it doesn't make the line a tram's
+    let mut exact = d.clone();
+    exact.exact = true;
+    exact.runs[1].insert(1, crate::track::runs::RunStop::auto(station_at(&b, -1000.0, 0.0)));
+    exact.sync_stops(net);
+    assert_eq!((&exact.stops, priced(&exact)), (&d.stops, priced(&d)));
+
+    let order = [-1000.0, 1500.0, 4000.0].map(|x| station_at(&b, x, 0.0));
+    d.runs = crate::track::runs::autofill(net, &d.runs, &order, false, crate::track::runs::PathHint::Search(View::Planned.into()));
+    assert_eq!(priced(&d), TurnCosts { terminus_s: 120.0, dwell_s: 30.0 });
 }
 
 /// A tram line across a train line at a flat crossing, built (the tram line's id, the train line's).
@@ -1861,7 +1942,7 @@ fn t7337_scene() -> (TrackApi, u32) {
     let second = station_at(&a, 1600.0, 0.0);
     auto_off(&mut a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, 30.0, 180.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo_far));
     (a, l)
 }

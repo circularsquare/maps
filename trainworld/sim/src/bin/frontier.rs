@@ -20,15 +20,12 @@ use trainworld_sim::demand::api::DemandApi;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{BUS_SIZE_CARS, PERIODS};
 use trainworld_sim::track::frame::{merc_k, Frame};
-use trainworld_sim::track::params::{TrainType, ECONOMY, PERIOD_HOURS};
+use trainworld_sim::track::params::{TrainType, BUS_DWELL_S, BUS_TURN_S, ECONOMY, PERIOD_HOURS};
 use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 
 /// A cell: the H3 resolution 9 mean area as a square (`demand::synth::CELL_M`).
 const CELL_M: f64 = 324.0;
 const ZONE_M: f64 = 2000.0;
-/// A new bus line's dwell and turnaround (app/src/game/newLine.ts `NEW_LINE.bus`).
-const BUS_DWELL_S: f32 = 30.0;
-const BUS_TURN_S: f32 = 120.0;
 /// Track kinds (`TrackKind`): tram track.
 const KIND_TRAM: u8 = 3;
 
@@ -181,10 +178,8 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
             return Err(format!("construct: {}", a.issue_kinds()));
         }
         let spec = TrainType::of_line(tram as u8, TrainType::Train).spec();
-        // a run may set its own dwell (a what-if, as a player can per line)
-        let dwell = run["dwell_s"].as_f64().map_or(spec.dwell_s, |v| v as f32);
         let cars = num(run, "cars") as u8;
-        if a.set_line_with_trains(line, &stations, 0, 0, 0, dwell, spec.turnaround_s, cars, 0x0a7d3b, "Line".into()) != 0 {
+        if a.set_line_with_trains(line, &stations, 0, 0, 0, spec.dwell_s, spec.turnaround_s, cars, 0x0a7d3b, "Line".into()) != 0 {
             return Err(format!("line: {}", a.issue_kinds()));
         }
         if run["fast"].as_bool().unwrap_or(false) && a.set_line_type(line, TrainType::HighSpeed as u8) != 0 {

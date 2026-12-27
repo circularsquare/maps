@@ -197,6 +197,8 @@ impl CycleInput {
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
         let mut exact = [d.runs[0].clone(), ex1];
         crate::track::runs::share_ends(&mut exact, if is_loop { d.loop_kind } else { LoopKind::None });
+        // (an edit not laid yet can still list in `d.stops` those it had before)
+        let stops = d.stations(net, &exact);
         Some(CycleInput {
             vias,
             exact,
@@ -205,9 +207,9 @@ impl CycleInput {
             no_partway,
             is_exact: d.exact,
             tram,
-            motion: net.run_type([&d.stops, &[]], d.pick).spec().motion(),
+            motion: net.run_type([&stops, &[]], d.pick).spec().motion(),
             line: id,
-            turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
+            turn_s: net.stands(id, d, &stops).into(),
             runs,
             view,
             own: own.concat(),
@@ -413,17 +415,24 @@ impl CycleInput {
 
 /// What reversing costs a cycle, s: every change of ends costs what the train stands for it in the sim — the line's
 /// turnaround (`terminus_s`), which at a stop replaces the dwell the train would stand anyway.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TurnCosts {
-    /// At the end of a run or any bare end: the line's turnaround (`LineData::turnaround_s`).
+    /// At the end of a run or any bare end: the line's turnaround (`Network::stands`).
     pub terminus_s: f64,
     /// The line's dwell at a stop: reversing partway at a stop replaces it (`change_ends(true)`).
     pub dwell_s: f64,
 }
 
+impl From<(f32, f32)> for TurnCosts {
+    /// `Network::stands`: the dwell, then the turnaround.
+    fn from((dwell, turn): (f32, f32)) -> TurnCosts {
+        TurnCosts { terminus_s: turn as f64, dwell_s: dwell as f64 }
+    }
+}
+
 impl TurnCosts {
     pub fn line(net: &Network, l: u32) -> TurnCosts {
-        TurnCosts { terminus_s: net.line_turn[l as usize] as f64, dwell_s: net.line_dwell[l as usize] as f64 }
+        net.line_stand_s(l).into()
     }
 
     /// Marginal cost of a change of ends: `terminus_s` at a bare end, or `(terminus_s - dwell_s).max(0.0)` at a stop
@@ -1514,10 +1523,7 @@ impl Network {
         let line = line.filter(|&l| self.line_ok(l));
         let (v0, v1) = (self.cycle_vias(runs[0], vias, 0), if one_way { vec![] } else { self.cycle_vias(runs[1], vias, 1) });
         let tram = self.stops_tram(runs[0]) || self.stops_tram(runs[1]);
-        let turn_s = line.map_or(
-            TurnCosts { terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64, dwell_s: crate::track::params::DEFAULT_DWELL_S as f64 },
-            |l| TurnCosts::line(self, l),
-        );
+        let turn_s = line.map_or_else(|| self.train_stands(runs, TrainType::Train), |l| self.stands_on(l, runs)).into();
         let motion = self.run_type(runs, line.map_or(TrainType::Train, |l| self.line_pick[l as usize])).spec().motion();
         let prefer_circle = closed && line.is_some_and(|l| !stops_closed(self.line_stops(l)) || self.line_kind[l as usize] == LoopKind::Circle);
         let try_lap = |lap: LapMode| {
@@ -1543,7 +1549,7 @@ impl Network {
         let rev: Vec<u32> = if one_way { vec![] } else { stops.iter().rev().copied().collect() };
         let runs = if one_way { [stops, &[][..]] } else { [stops, &rev[..]] };
         let tram = self.stops_tram(stops);
-        let turn_s = TurnCosts { terminus_s: DEFAULT_TURNAROUND_S as f64, dwell_s: DEFAULT_DWELL_S as f64 };
+        let turn_s = self.train_stands(runs, TrainType::Train).into();
         let cr = CycleRuns {
             runs, vias: [&[], &[]], one_way, tram, motion: self.run_type(runs, TrainType::Train).spec().motion(), line: None, turn_s,
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],

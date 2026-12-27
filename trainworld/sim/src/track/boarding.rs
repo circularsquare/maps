@@ -720,7 +720,7 @@ impl Boarding {
         h.add(ls.cars as u64);
         h.f(ls.crush());
         h.add(net.line_trains[l].is_some() as u64);
-        for stand in ls.close_stands(net, l as u32) { h.f(stand); }
+        for stand in ls.close_stands() { h.f(stand); }
         // the lattice's waits under a headway (T-2607), which the arrival masks read
         for lev in 0..ROWS {
             h.add(net.line_auto[l].map_or(0, |a| a[lev] as u64 + 1));

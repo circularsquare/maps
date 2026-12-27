@@ -62,7 +62,7 @@ fn t6537_turn_again_and_undo() {
     a.auto_turnbacks = true;
     assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
     a.settle_owed();
-    let stands = |a: &TrackApi| a.w.svc.lines[l as usize].close_stands(&a.w.net, l);
+    let stands = |a: &TrackApi| a.w.svc.lines[l as usize].close_stands();
     assert_eq!(stands(&a), [180.0, 180.0]);
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.settle_owed();
@@ -76,7 +76,7 @@ fn t6537_only_the_tail_uses_a_turnaround() {
     let l = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
     let ls = &s.a.w.svc.lines[l as usize];
-    assert_eq!(ls.close_stands(&s.a.w.net, l), [30.0, 180.0]);
+    assert_eq!(ls.close_stands(), [30.0, 180.0]);
     let plain = super::test_util::scenes::double_line();
     assert_eq!(plain.a.w.svc.lines[plain.line as usize].carries_on, [false; 2]);
 }
@@ -200,8 +200,8 @@ fn t5695_run_end_turnaround_counted_once() {
     let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, crate::track::runs::PathHint::Stops(&lap));
-    let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], xo_drops: vec![], back: None };
-    a.w.net.set_line(id, Some(d.clone())).unwrap();
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], xo_drops: vec![], back: None };
+    a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
     assert_eq!(a.w.net.end_turns(&stops, &lap, LoopKind::Balloon, lap.last().copied()).len(), 1);
     assert_eq!(a.w.net.turn_count(id, &stops, &lap), 1, "tail turn counted once");
@@ -216,8 +216,8 @@ fn t5695_run_end_turnaround_counted_once() {
     let rt_180 = a.w.svc.lines[id as usize].round_trip[0];
     let inp = CycleInput::line(&a.w.net, id, crate::track::net::View::Planned).expect("cycle input");
     assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6);
-    // Raising turnaround_s by 120 s lengthens the round trip by 120 s (1x, not 2x).
-    d.turnaround_s = 300.0;
+    // Raising the turnaround by 120 s lengthens the round trip by 120 s (1x, not 2x).
+    let d = a.w.net.odd_stand(id, |s| s.1 = 300.0);
     a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
     let rt_300 = a.w.svc.lines[id as usize].round_trip[0];
@@ -230,10 +230,10 @@ fn t5695_run_end_turnaround_counted_once() {
     let cy = cycle(&a, &[p, pu]).expect("lent turn at Suur-Paala");
     let mut d = a.w.net.line_data(l).unwrap();
     d.back = Some(RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() });
-    a.w.apply(Op::Line { id: l, data: Some(d.clone()) }).unwrap();
+    a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let split = a.line_dwell_split(l);
     assert_eq!(split, [30.0, 180.0], "lent turn counted once");
-    assert_eq!(a.w.svc.lines[l as usize].close_stands(&a.w.net, l), [180.0, 30.0]);
+    assert_eq!(a.w.svc.lines[l as usize].close_stands(), [180.0, 30.0]);
     let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
         .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == l))
         .map(|r| a.w.svc.cap.res[r].node)
@@ -242,7 +242,7 @@ fn t5695_run_end_turnaround_counted_once() {
     let inp = CycleInput::line(&a.w.net, l, crate::track::net::View::Planned).expect("cycle input");
     assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "open cycle_cost matches router");
     let rt_180 = a.w.svc.lines[l as usize].round_trip[0];
-    d.turnaround_s = 300.0;
+    let d = a.w.net.odd_stand(l, |s| s.1 = 300.0);
     a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let rt_300 = a.w.svc.lines[l as usize].round_trip[0];
     assert!((rt_300 - rt_180 - 120.0).abs() < 1e-6, "only the lent turn changed: {rt_180} -> {rt_300}");
@@ -268,28 +268,27 @@ fn t5695_run_end_turnaround_counted_once() {
     let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, crate::track::runs::PathHint::Run0(&cy.runs[0], Some(&cy.runs[1])));
-    let mut d = LineData {
+    let d = LineData {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
-        stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
-        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0],        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: false, runs: runs_data,
         vias: vec![], xo_drops: vec![], back: Some(RoutedBack { stops: vec![s.mid, s.first], path: cy.runs[1].clone() }),
     };
-    a.w.net.set_line(l, Some(d.clone())).unwrap();
+    a.w.net.set_line(l, Some(d)).unwrap();
     a.w.reload();
     let r0 = &a.w.svc.lines[l as usize].runs[0];
     assert!(r0.ends.iter().any(|x| r0.nodes[x.0 as usize] == s.tail_end && x.3), "tail_end marked as run end's own turn: {:?}", r0.ends);
     assert!(r0.end_back.is_some(), "return pass through First still dwells (`end_back`)");
     assert_eq!(a.line_dwell_split(l), [30.0, 180.0], "only First uses its turnaround");
-    assert_eq!(a.w.svc.lines[l as usize].close_stands(&a.w.net, l), [30.0, 180.0]);
+    assert_eq!(a.w.svc.lines[l as usize].close_stands(), [30.0, 180.0]);
     let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
         .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == l))
         .map(|r| a.w.svc.cap.res[r].node)
         .collect();
     assert!(!terms.contains(&s.tail_end), "no terminus at tail_end: {terms:?}");
     let rt_180 = a.w.svc.lines[l as usize].round_trip[0];
-    d.turnaround_s = 300.0;
+    let d = a.w.net.odd_stand(l, |s| s.1 = 300.0);
     a.w.net.set_line(l, Some(d)).unwrap();
     a.w.reload();
     let rt_300 = a.w.svc.lines[l as usize].round_trip[0];
@@ -354,7 +353,7 @@ fn t7671_a_tail_turn_before_the_stop_is_the_ends_own() {
     assert!(ls.runs[0].ends.is_empty() && ls.runs_on(&s.a.w.net, 1), "premise: the turn is before the stop alone");
     assert_eq!(ls.carries_on, [true, false], "round the loop at Mid, everyone off at First");
     assert_eq!(s.a.line_dwell_split(l), [30.0, 180.0]);
-    assert_eq!(ls.close_stands(&s.a.w.net, l), [30.0, 180.0]);
+    assert_eq!(ls.close_stands(), [30.0, 180.0]);
     let round_trip = ls.round_trip[0];
     assert!(round_trip < after_stop, "one stand at First, where stopping first and turning after stands there twice");
     let cap = &s.a.w.svc.cap;
@@ -362,8 +361,7 @@ fn t7671_a_tail_turn_before_the_stop_is_the_ends_own() {
     assert_eq!(turns, [(s.first, 16)], "First alone is held, and a Terminal is no help to trains that leave it forward");
     let past = Some(crate::track::net::EndWhy::Past);
     assert_eq!((ls.ends[1].why, cap.end_why((0..cap.res.len()).find(|&r| cap.wire_kind(r) == 16).unwrap())), (past, past));
-    let mut d = s.a.w.net.line_data(l).unwrap();
-    d.turnaround_s = 300.0;
+    let d = s.a.w.net.odd_stand(l, |s| s.1 = 300.0);
     s.a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     assert!((s.a.w.svc.lines[l as usize].round_trip[0] - round_trip - 120.0).abs() < 1e-6, "one turnaround at First");
 
@@ -448,8 +446,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
         crate::track::runs::settle_auto(&a.w.net, &mut runs_data, &[lap.clone(), vec![]], true, false, &[]);
         let d = LineData {
             rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0,
-            stops: stops.to_vec(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
-            cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+            stops: stops.to_vec(), path: lap.clone(), tph: [6.0, 3.0, 1.0],            cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
             outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
             only: vec![], fare_dist: false, exact: false, runs: runs_data,
             vias: vec![], xo_drops: vec![], back: None,

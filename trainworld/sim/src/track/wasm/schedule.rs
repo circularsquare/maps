@@ -707,7 +707,7 @@ impl TrackApi {
         }
         let ls = self.w.svc.lines.get(l).filter(|ls| ls.ok);
         let sp = Spacing {
-            trip0: ls.map_or(600.0, |ls| ls.trip_len(net, id, 0, MEDIUM)),
+            trip0: ls.map_or(600.0, |ls| ls.trip_len(0, MEDIUM)),
             one_way: self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way),
             loop_meet: ls.and_then(|ls| ls.loop_meet_times(MEDIUM)),
         };

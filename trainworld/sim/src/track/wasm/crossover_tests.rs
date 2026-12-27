@@ -303,7 +303,7 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
     let x_nodes = x_at(&a, es).expect("X scissors laid at E");
-    let turn_s = a.w.net.line_turn[l as usize] as f64;
+    let turn_s = a.w.net.line_stand_s(l).1 as f64;
     let occ_2 = crate::track::upgrades::pooled_turn_s(turn_s, crate::track::params::TERMINUS_MARGIN_S, 2.0);
     let occ_1 = crate::track::upgrades::pooled_turn_s(turn_s, crate::track::params::TERMINUS_MARGIN_S, 1.0);
 
@@ -796,7 +796,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     a.w.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None);
 
-    let turn_s = a.w.net.line_turn[l as usize] as f64;
+    let turn_s = a.w.net.line_stand_s(l).1 as f64;
     let occ_1 = upgrades::pooled_turn_s(turn_s, TERMINUS_MARGIN_S, 1.0);
     let occ_2 = upgrades::pooled_turn_s(turn_s, TERMINUS_MARGIN_S, 2.0);
     let max_term_occ = |a: &TrackApi| -> f64 {

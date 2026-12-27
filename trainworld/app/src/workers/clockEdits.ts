@@ -371,9 +371,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.construct_line(op.line) };
     case "addBusLine": {
       const id = a.new_line_id();
-      const { dwellS, turnaroundS } = NEW_LINE.bus;
       const [h, m, l] = headwaysFor("bus", cs.newLineHeadway)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, dwellS, turnaroundS, hexInt(op.colour), op.name || nextBusName(a))), id, "bus"));
+      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, 0, 0, hexInt(op.colour), op.name || nextBusName(a))), id, "bus"));
     }
     case "busRoute":
       return { r: a.set_bus_route(op.line, Float64Array.from(op.route)) };
@@ -393,11 +392,10 @@ function applyInner(op: EditOp): Applied {
       const ports = addPorts(a, op.ports);
       if (!ports) return { r: 1 };
       const id = a.new_line_id();
-      const { dwellS, turnaroundS } = NEW_LINE.ferry;
       // T-3892: a long crossing starts at the long ferry's headways (its route's km, as the tool's quote has them)
       const route = Float64Array.from(op.route), km = a.ferry_quote(0xffffffff, ports, route, 0)[0] / 1000;
       const [h, m, l] = headwaysFor("ferry", cs.newLineHeadway, 3, km)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, dwellS, turnaroundS, hexInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
+      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, 0, 0, hexInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
     }
     case "ferryRoute": {
       const ports = addPorts(a, op.ports);
@@ -410,7 +408,8 @@ function applyInner(op: EditOp): Applied {
       const [h, m, l] = NEW_LINE.train.trains;
       const tram = a.stops_tram(new Uint32Array(op.stops)); // T-3889: any tram stop
       const type = tram ? TRAIN_TYPES.tram : TRAIN_TYPES.train;
-      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, type.dwellS, type.turnaroundS, type.newCars ?? cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
+      // (the two 0s, here and for a bus or ferry line, are times only the sim's own tests read)
+      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, 0, 0, type.newCars ?? cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();

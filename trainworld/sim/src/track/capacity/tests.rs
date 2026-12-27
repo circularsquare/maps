@@ -692,8 +692,7 @@ fn a_reversal_limits_its_line_only_when_tighter_than_its_ends() {
     use super::super::tests::{reversal_fixture, set_rate};
     let (mut w, [_, t, _, m, br]) = reversal_fixture();
     let l = super::super::tests::line(&mut w, &[br, t, m], [3.0, 0.0, 0.0]);
-    let mut d = w.net.line_data(l).unwrap();
-    d.turnaround_s = 300.0;
+    let d = w.net.odd_stand(l, |s| s.1 = 300.0);
     w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     // more than fits: cut to the turn's 10 an hour
     set_rate(&mut w, l, [12.0, 6.0, 3.0]);
@@ -757,8 +756,7 @@ fn a_terminal_at_a_through_station_doubles_its_turns() {
 fn a_terminal_pair_at_a_two_minute_turnaround_turns_30_an_hour() {
     let (mut w, b, _, _) = turnback_fixture(false, false);
     let short = (0..w.net.line_count() as u32).filter(|&l| w.net.line_ok(l)).last().unwrap();
-    let mut d = w.net.line_data(short).unwrap();
-    d.turnaround_s = 120.0;
+    let d = w.net.odd_stand(short, |s| s.1 = 120.0);
     w.apply(Op::Line { id: short, data: Some(d) }).unwrap();
     let cap = &w.svc.cap;
     let dead = (0..cap.res.len()).find(|&r| cap.res[r].node != b && cap.res[r].kind == ResKind::Terminus && cap.users_of(r).iter().any(|u| u.line == short)).unwrap();
@@ -781,8 +779,7 @@ fn a_tram_section_takes_about_40_trains_an_hour() {
     }
     for n in [a, b, c] { station(&mut w, n, 40); }
     let l = line(&mut w, &[a, b, c], [6.0, 0.0, 0.0]);
-    let mut ld = w.net.line_data(l).unwrap();
-    ld.dwell_s = 15.0;
+    let ld = w.net.odd_stand(l, |s| s.0 = 15.0);
     w.apply(Op::Line { id: l, data: Some(ld) }).unwrap();
     let cap = &w.svc.cap;
     let sec = (0..cap.res.len())
@@ -802,8 +799,7 @@ fn pooled_turns_have_a_floor() {
     let (w, b, _, _) = turnback_fixture(false, false);
     let mut w = w;
     let short = (0..w.net.line_count() as u32).filter(|&l| w.net.line_ok(l)).last().unwrap();
-    let mut d = w.net.line_data(short).unwrap();
-    d.turnaround_s = 20.0;
+    let d = w.net.odd_stand(short, |s| s.1 = 20.0);
     w.apply(Op::Line { id: short, data: Some(d) }).unwrap();
     let cap = &w.svc.cap;
     let dead = (0..cap.res.len()).find(|&r| cap.res[r].node != b && cap.res[r].kind == ResKind::Terminus && cap.users_of(r).iter().any(|u| u.line == short)).unwrap();
@@ -1411,8 +1407,7 @@ fn t6542_turn_limits_no_self_tie() {
     use super::super::tests::{reversal_fixture, set_rate};
     let (mut w, [_, t, _, m, br]) = reversal_fixture();
     let l = super::super::tests::line(&mut w, &[br, t, m], [3.0, 0.0, 0.0]);
-    let mut d = w.net.line_data(l).unwrap();
-    d.turnaround_s = 300.0;
+    let d = w.net.odd_stand(l, |s| s.1 = 300.0);
     w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     set_rate(&mut w, l, [12.0, 6.0, 3.0]);
     for n in [m, br] { set_terminal(&mut w, n, true); }

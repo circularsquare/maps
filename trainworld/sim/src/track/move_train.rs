@@ -129,7 +129,7 @@ impl TrackWorld {
             }
             None => me.moved as f64,
         };
-        let stand = |r: u8| ls.close_stand(net, line, r as usize).min(TURN_MIN_S);
+        let stand = |r: u8| ls.close_stand(r as usize).min(TURN_MIN_S);
         let stops = net.line_stops(line);
         let (first, last) = if run == 0 { (stops.first(), stops.last()) } else { (stops.last(), stops.first()) };
         let (first, last) = (first.copied().unwrap_or(u32::MAX), last.copied().unwrap_or(u32::MAX));

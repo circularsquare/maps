@@ -83,7 +83,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         let colour = r.u32()?;
         let tph = [r.tenth()?, r.tenth()?, r.tenth()?];
         let trains = if r.u()? != 0 { Some([r.u32()?, r.u32()?, r.u32()?]) } else { None };
-        let (dwell_s, turnaround_s) = (r.tenth()?, r.tenth()?);
+        // the dwell and turnaround a line stored before its type gave them (`Network::stands`)
+        let _ = (r.tenth()?, r.tenth()?);
         let cars = r.u()? as u8;
         // T-2820: a broken line keeps what was deleted under it, written as an id past the dense
         // ones. Those point at one dead slot, in range and never reused, as in the game that saved it
@@ -133,8 +134,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 stops,
                 path,
                 tph,
-                dwell_s,
-                turnaround_s,
                 cars,
                 pick: Default::default(),
                 bus: None,
@@ -194,7 +193,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     for l in manual {
         fold_manual(&mut net, l);
     }
-    bump_tram_dwell(&mut net);
     net.take_touch();
     if !old_links.is_empty() {
         // body level 7's links (T-4826): which side of a node each end lies on comes from the derive, which a decode
@@ -761,18 +759,6 @@ pub(crate) fn fold_links(net: &mut Network, links: &[(u32, usize, usize, u16)]) 
         }
         net.next_end = net.next_end.max(next);
         net.set_conns(n, pairs);
-    }
-}
-
-/// T-3921: a tram line standing the old tram default (15 s dwell, 120 s turnaround) stands the
-/// new one; players cannot set dwell, so only lines made before stand 15 s. Any other value stays.
-fn bump_tram_dwell(net: &mut Network) {
-    let now = TrainType::Tram.spec();
-    for l in 0..net.line_count() {
-        let i = l as u32;
-        if net.line_ok(i) && net.line_bus[l].is_none() && net.line_ferry[l].is_none() && (net.line_dwell[l], net.line_turn[l]) == (15.0, now.turnaround_s) && net.line_tram(i) {
-            net.line_dwell[l] = now.dwell_s;
-        }
     }
 }
 
