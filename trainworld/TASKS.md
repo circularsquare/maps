@@ -227,7 +227,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/plan-0.5.2.1.md
 - T-8018 [P2] {L:small-fixes} Narrower boxes in the track bar
   - Context: Anita 12-27, with a screenshot: the boxes for flyover speed, track spacing and track count are wider than their numbers need. All share one 72 px minimum in style-main.css. She also wants 'Flyover target max speed' shortened to 'Flyover speed'.
-  - Goal: Each box is as wide as its widest ordinary value and doesn't jump while stepping; the label reads Flyover speed, in every language. Also hers, 12-27: the "31 disabled" line in the Build tab goes (its hover moves to the disabled cost), and the Bus and Ferry buttons' icons are purple and teal.
+  - Goal: Each box is as wide as its widest ordinary value and doesn't jump while stepping; the label reads Flyover speed, in every language. Also hers, 12-27: the "31 disabled" line in the Build tab goes (its hover moves to the disabled cost), and the Bus and Ferry buttons' icons are purple and teal. In dark mode all mode icons are a bit brighter.
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
