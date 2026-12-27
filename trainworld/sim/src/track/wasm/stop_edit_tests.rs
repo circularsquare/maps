@@ -46,7 +46,7 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
     // (an open line's way out and back is a ring, which the line takes its stops off)
     let drop_b = |runs: &mut Runs| {
         let Some(ring) = ring_of(runs) else { return drop_stops_where(runs, true, |_, _, s| s.node != 2) };
-        let edit = ring.without(|i| ring.stops[i].node != 2);
+        let edit = ring.without(true, |i| ring.stops[i].node != 2);
         *runs = cut(&edit.stops, edit.ends).0;
         edit.stops.len() < ring.stops.len()
     };
@@ -81,6 +81,21 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
         assert_eq!(shared[0], [RunStop { pin: Pin::Auto, ..a }, c]);
         assert_eq!(shared[1].last(), Some(&a));
     }
+
+    // An end taken off passes to the one-way stop past the stop before it, which keeps both its ways (T-7993).
+    let d = RunStop { one: true, ..RunStop::auto(4) };
+    let nodes = |runs: &Runs| runs.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+    let mut last = [vec![c, a, b], vec![b, d, a, c]];
+    assert!(drop_b(&mut last));
+    assert_eq!(nodes(&last), [vec![3, 1, 4], vec![4, 1, 3]]);
+    let mut first = [vec![b, d, a, c], vec![c, a, b]];
+    assert!(drop_b(&mut first));
+    assert_eq!(nodes(&first), [vec![4, 1, 3], vec![3, 1, 4]]);
+    // (never to one past the line's other end)
+    let run = |nodes: &[u32]| nodes.iter().map(|&n| RunStop::auto(n)).collect::<Vec<_>>();
+    let mut twice = [run(&[1, 3, 4, 5, 4, 2]), run(&[2, 1])];
+    assert!(drop_b(&mut twice));
+    assert_eq!(nodes(&twice), [vec![1, 3, 4, 5, 4], vec![4, 1]]);
 }
 
 #[test]

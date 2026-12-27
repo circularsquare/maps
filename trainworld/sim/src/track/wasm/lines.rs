@@ -223,22 +223,18 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let from_start = !(i < n - 1 - i);
-        let (kept, dropped) = if from_start { (&d.stops[..=i], &d.stops[i + 1..]) } else { (&d.stops[i..], &d.stops[..i]) };
+        let (kept, dropped) = if from_start { (d.stops[..=i].to_vec(), &d.stops[i + 1..]) } else { (d.stops[i..].to_vec(), &d.stops[..i]) };
         let keep = [
-            keep_cut_run(&d.runs[0], kept, dropped, from_start, from_start),
-            keep_cut_run(&d.runs[1], kept, dropped, !from_start, from_start),
+            keep_cut_run(&d.runs[0], &kept, dropped, from_start, from_start),
+            keep_cut_run(&d.runs[1], &kept, dropped, !from_start, from_start),
         ];
         if let Some(ring) = d.ring() {
             let Some(d) = d.ended_at(&self.w.net, &ring, keep, d.stops[i], from_start) else { return self.refuse(Issue::LinePath { line: id }) };
             return self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0);
         }
-        let mut runs = d.runs.clone();
-        crate::track::runs::drop_stops_where(&mut runs, d.exact, |r, idx, _| keep[r][idx]);
-        d.runs = if !super::platforms::routes_simply(&d) || self.w.net.exact_asymmetric(id) {
-            runs
-        } else {
-            refill(&self.w.net, id, &d, &runs, kept, &ComplexesOnce::new())
-        };
+        let simple = super::platforms::routes_simply(&d) && !self.w.net.exact_asymmetric(id);
+        d.drop_stops(&self.w.net, |r, idx, _| keep[r][idx]);
+        if simple { d.runs = refill(&self.w.net, id, &d, &kept, &ComplexesOnce::new()); }
         self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0)
     }
     /// T-1791 / T-5416: make a station the line passes a stop, mutating `runs` cleanly (preserving asymmetric return runs).
@@ -403,7 +399,7 @@ impl TrackApi {
             };
             d.sync_stops(&self.w.net);
         }
-        if let Ok(0) = self.commit_runs(id, d.runs, vec![], kind, kind == crossovers::EditKind::Removal) {
+        if let Ok(0) = self.commit_line(id, d, vec![], kind, kind == crossovers::EditKind::Removal) {
             return 0;
         }
         self.w.stop_memo.pick = pick;
@@ -1532,10 +1528,11 @@ pub(super) fn distinct_stops(stops: &[u32]) -> Vec<u32> {
 /// terminus, rather than reversing partway there. A loop stops at every pass of a station it stops
 /// at (T-3122, `every_pass`). `view` is the track the edited line is routed on.
 pub(super) fn edited_stops(net: &Network, stops: &[u32], line: Option<u32>, settled: Option<&[Via]>, view: LineView) -> Option<Vec<u32>> {
-    edited_stops_in(net, stops, line, settled, view, &ComplexesOnce::new())
+    edited_stops_in(net, stops, line, None, settled, view, &ComplexesOnce::new())
 }
 
-fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, settled: Option<&[Via]>, view: LineView, cx: &ComplexesOnce) -> Option<Vec<u32>> {
+/// `edited_stops` for line `line` as `left`, else as stored.
+fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option<&LineData>, settled: Option<&[Via]>, view: LineView, cx: &ComplexesOnce) -> Option<Vec<u32>> {
     let stops = distinct_stops(stops);
     if !closed(&stops) {
         return Some(stops);
@@ -1544,7 +1541,7 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, settled: Opt
     let prepared;
     let vias = if let Some(vias) = settled {
         vias
-    } else if let Some((l, mut d)) = line.and_then(|l| net.line_data(l).map(|d| (l, d))) {
+    } else if let Some((l, mut d)) = line.and_then(|l| left.cloned().or_else(|| net.line_data(l)).map(|d| (l, d))) {
         if !d.vias.is_empty() {
             d.runs = crate::track::runs::autofill_in(net, &d.runs, &stops, d.one_way, PathHint::Search(view), cx);
             if !super::platforms::settle_edit(net, l, &mut d, false) {
@@ -1626,12 +1623,13 @@ pub(super) fn without_station(net: &Network, l: u32, d: &LineData, station: u32,
 }
 
 fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) -> bool, cx: &ComplexesOnce) -> LineData {
+    let simple = super::platforms::routes_simply(d) && !net.exact_asymmetric(l);
     let mut left = d.clone();
     left.drop_stops(net, |_, _, s| keep(s));
     // A loop that still closes without the stop keeps what its two laps stop at.
     let laps_left = left.runs.iter().all(|r| crate::track::runs::exact_closed(r));
-    if super::platforms::routes_simply(d) && !net.exact_asymmetric(l) && !laps_left {
-        left.runs = refill(net, l, d, &left.runs, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), cx);
+    if simple && !laps_left {
+        left.runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), cx);
     }
     left
 }
@@ -1666,12 +1664,12 @@ fn keep_cut_run(
     keep
 }
 
-/// A simple line `d`'s runs (as `old`) filled for its stations `order`, in the order they had.
-fn refill(net: &Network, l: u32, d: &LineData, old: &Runs, order: &[u32], cx: &ComplexesOnce) -> Runs {
+/// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had.
+fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
     let view = from.see_stops(net, &Runs::default(), order, &d.vias);
-    let edited = edited_stops_in(net, order, Some(l), None, view, cx);
-    crate::track::runs::autofill_in(net, old, edited.as_deref().unwrap_or(order), d.one_way, PathHint::Search(view), cx)
+    let edited = edited_stops_in(net, order, Some(l), Some(d), None, view, cx);
+    crate::track::runs::autofill_in(net, &d.runs, edited.as_deref().unwrap_or(order), d.one_way, PathHint::Search(view), cx)
 }
 
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where

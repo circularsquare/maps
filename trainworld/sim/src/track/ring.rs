@@ -1,10 +1,10 @@
-//! The ring of an open exact line's stops (R48, R110): what a click changes, and the two stops the line is cut at.
+//! The ring of an open line's stops (R48, R110): what an edit changes, and the two stops the line is cut at.
 
 use super::net::{CycleInput, LineData, Network, PathEntry, RoutedBack};
-use super::runs::{drop_stops_where, exact_closed, serve_walk, settle_auto, stand_list, Pin, RunStop, Runs};
+use super::runs::{drop_stops_where, exact_closed, remove_at, serve_walk, settle_auto, stand_list, Pin, RunStop, Runs};
 use super::vias::Via;
 
-/// An open exact line's stops in running order, out and back, each end once: its trains run them round and round, and the
+/// An open line's stops in running order, out and back, each end once: its trains run them round and round, and the
 /// line's ends are only the two stops where the list is cut into runs (`cut`).
 #[derive(Clone, Debug)]
 pub struct Ring {
@@ -26,7 +26,7 @@ pub struct RingEdit {
     pub to: Vec<Option<usize>>,
 }
 
-/// The ring of an open exact line's runs. None for a loop, for no stops, and for a line without a way back.
+/// The ring of an open line's runs. None for a loop, for no stops, and for a line without a way back.
 pub fn ring(runs: &Runs) -> Option<Ring> {
     let [n0, n1] = [runs[0].len(), runs[1].len()];
     if n0 == 0 || exact_closed(&runs[0]) || (n0 > 1 && n1 == 0) {
@@ -155,31 +155,35 @@ impl Ring {
         edit
     }
 
-    /// The ring without the stops `keep` refuses. An end taken off passes to the stop before it in its run, else to the
-    /// one after. Two stops at one platform left next to each other are one stop.
-    pub fn without(&self, keep: impl Fn(usize) -> bool) -> RingEdit {
+    /// The ring without the stops `keep` refuses. An end taken off passes to the farther of the stops on each side
+    /// of it: the one before it in its run, unless trains stop there on the way back too and only once at the one after.
+    /// Two stops at one platform left next to each other are one stop, on a line that isn't `exact` at any platforms of
+    /// one station.
+    pub fn without(&self, exact: bool, keep: impl Fn(usize) -> bool) -> RingEdit {
         let n = self.stops.len();
         let mut stops: Vec<RunStop> = vec![];
         let mut to = vec![None; n];
         for i in (0..n).filter(|&i| keep(i)) {
-            match stops.last_mut().filter(|s| s.conflicts_with(&self.stops[i], true)) {
+            match stops.last_mut().filter(|s| s.conflicts_with(&self.stops[i], exact)) {
                 Some(s) => *s = s.prefer_pinned(self.stops[i]),
                 None => stops.push(self.stops[i]),
             }
             to[i] = Some(stops.len() - 1);
         }
         let last = stops.len().saturating_sub(1);
-        if last > 0 && stops[last].conflicts_with(&stops[0], true) {
-            stops[0] = stops[0].prefer_pinned(stops[last]);
+        if last > 0 && stops[last].conflicts_with(&stops[0], exact) {
+            // (the one trains arrive at first, as above)
+            stops[0] = stops[last].prefer_pinned(stops[0]);
             stops.pop();
             to.iter_mut().filter(|t| **t == Some(last)).for_each(|t| *t = Some(0));
         }
+        let once = |i: usize| stops.iter().filter(|s| s.serves == stops[i].serves).count() == 1;
         let end = |e: usize, other: Option<usize>| {
             let (from, stop_at) = (self.ends[e], self.ends[1 - e]);
-            let before = (0..((from + n - stop_at) % n).max(1)).map(|k| (from + n - k) % n);
-            before.chain((1..n).map(|k| (from + k) % n))
-                .filter_map(|i| to[i])
-                .find(|&i| other.is_none_or(|o| stops[i].node != stops[o].node))
+            let fits = |i: usize| to[i].filter(|&i| other.is_none_or(|o| stops[i].node != stops[o].node));
+            let before = (0..((from + n - stop_at) % n).max(1)).find_map(|k| fits((from + n - k) % n));
+            let after = (0..((stop_at + n - from) % n).max(1)).find_map(|k| fits((from + k) % n));
+            before.filter(|&b| once(b) || !after.is_some_and(once)).or(after)
         };
         let last_end = end(1, to[self.ends[0]]);
         let first_end = end(0, last_end).unwrap_or(0);
@@ -196,7 +200,7 @@ impl RingEdit {
 }
 
 impl LineData {
-    /// Its stops as a ring, where it is an open exact line.
+    /// Its stops as a ring, where it is an open exact line: any other open line has one only for taking stops off.
     pub(crate) fn ring(&self) -> Option<Ring> {
         self.exact.then(|| ring(&self.runs)).flatten()
     }
@@ -247,18 +251,31 @@ impl LineData {
 
     /// Take off every stop `keep(run, index, stop)` refuses, an end asked for by its arriving copy. Returns whether any went.
     pub(crate) fn drop_stops(&mut self, net: &Network, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
-        let Some(ring) = self.ring() else { return drop_stops_where(&mut self.runs, self.exact, keep) };
-        let edit = ring.without(|i| keep(ring.at[i].0, ring.at[i].1, &ring.stops[i]));
+        let Some(ring) = ring(&self.runs) else { return drop_stops_where(&mut self.runs, self.exact, keep) };
+        let edit = ring.without(self.exact, |i| keep(ring.at[i].0, ring.at[i].1, &ring.stops[i]));
         *self = self.recut(net, &ring, &edit, None);
         edit.stops.len() < ring.stops.len()
     }
 
     /// Take the one stop `(run, index)` off an open exact line's ring. False where it has no ring or no such stop.
-    pub(crate) fn drop_ring_stop(&mut self, net: &Network, (r, i): (usize, usize)) -> bool {
-        let Some(ring) = self.ring() else { return false };
-        let Some(&gone) = ring.places[r].get(i) else { return false };
-        *self = self.recut(net, &ring, &ring.without(|k| k != gone), None);
-        true
+    pub(crate) fn drop_ring_stop(&mut self, net: &Network, at: (usize, usize)) -> bool {
+        self.ring().is_some() && self.drop_visits(net, &[at])
+    }
+
+    /// Take the stops `at`, each a `(run, index)` and either copy of an end, off the line in one go. False where there are
+    /// none.
+    pub(crate) fn drop_visits(&mut self, net: &Network, at: &[(usize, usize)]) -> bool {
+        if let Some(ring) = ring(&self.runs) {
+            let gone: Vec<usize> = at.iter().filter_map(|&(r, i)| ring.places[r].get(i).copied()).collect();
+            *self = self.recut(net, &ring, &ring.without(self.exact, |k| !gone.contains(&k)), None);
+            return !gone.is_empty();
+        }
+        // (a lap's first and last stop are one)
+        let first = |(r, i): (usize, usize)| if exact_closed(&self.runs[r]) && i + 1 == self.runs[r].len() { (r, 0) } else { (r, i) };
+        let mut at: Vec<(usize, usize)> = at.iter().copied().map(first).collect();
+        at.sort_unstable();
+        at.dedup();
+        at.into_iter().rev().fold(false, |any, (r, i)| remove_at(&mut self.runs, r, i) || any)
     }
 
     /// Put `stop` in run `r` before index `pos`, through the ring where the line has one: never past an end there, which
@@ -279,7 +296,7 @@ impl LineData {
             keep[went][k] = false;
         }
         let (r, k) = arrives.map(|k| (came, k)).or(leaves.map(|k| (went, k)))?;
-        let mut edit = ring.without(|k| keep[ring.at[k].0][ring.at[k].1]);
+        let mut edit = ring.without(self.exact, |k| keep[ring.at[k].0][ring.at[k].1]);
         if let Some(k) = edit.to[ring.places[r][k]] {
             edit.ends[usize::from(last)] = k;
         }
@@ -412,6 +429,7 @@ impl LineData {
 
 /// Station `st`'s pick up and drop off only setting (`pack_only`) once its stops are as `edit` has them. A run's setting
 /// says whether riders board and alight at its stops, so a stop now in the other run, or an end no longer, takes it along.
+/// Where stops come to share a run's setting, riders board if they did at any of them, and alight likewise.
 fn only_after(st: u32, packed: u8, ring: &Ring, edit: &RingEdit) -> u8 {
     use super::net::{pack_only, unpack_only, ALIGHT_ONLY, BOARD_ONLY};
     let (n, m) = (ring.stops.len(), edit.stops.len());
@@ -424,17 +442,18 @@ fn only_after(st: u32, packed: u8, ring: &Ring, edit: &RingEdit) -> u8 {
     if stops.iter().all(|(old, new)| old == new) {
         return packed;
     }
-    let mut out = [0; 2];
-    for ([came, went], [comes, goes]) in stops {
-        let (no_alight, no_board) = (kinds[came] == BOARD_ONLY, kinds[went] == ALIGHT_ONLY);
-        if no_alight && !(comes == goes && no_board) {
-            out[comes] = BOARD_ONLY;
+    let kind = |r: usize| {
+        let closed = |side: usize, only: u8| {
+            let mut here = stops.iter().filter(|(_, new)| new[side] == r).peekable();
+            here.peek().is_some() && here.all(|(old, _)| kinds[old[side]] == only)
+        };
+        match (closed(0, BOARD_ONLY), closed(1, ALIGHT_ONLY)) {
+            (true, false) => BOARD_ONLY,
+            (false, true) => ALIGHT_ONLY,
+            _ => 0,
         }
-        if no_board && !(comes == goes && no_alight) {
-            out[goes] = ALIGHT_ONLY;
-        }
-    }
-    pack_only(out[0], out[1])
+    };
+    pack_only(kind(0), kind(1))
 }
 
 impl CycleInput {

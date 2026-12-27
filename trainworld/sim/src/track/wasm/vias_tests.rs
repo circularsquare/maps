@@ -879,7 +879,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.piece, v.hop, v.hop_idx)).collect::<Vec<_>>(), [(path_edge(last), (nc, nb), 1), (first, (nc, nb), 1)]);
     assert!(!t.line_broken(l), "{}", t.issues());
 
-    // An open line that loses its first or last stop keeps the waypoints past it on the new first or last hop.
+    // An open line that loses its first or last stop keeps the waypoints past it, on the hop that leaves the new end.
     let (mut t, l, stops, middle) = detour_line();
     let [a, x1, x2, b] = stops;
     assert_eq!(t.set_stops(l, &stops), 0, "{}", t.issues());
@@ -887,10 +887,49 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
         let e = detour_leg(&t, n, middle);
         assert_eq!(t.add_line_via_at(l, e, detour_slot(&t, e, 0), 0.5, 0, hop, pair.0 as i32, pair.1 as i32, None), 0, "{}", t.issues());
     }
-    for (gone, want) in [(0, [((x1, x2), 0), ((x2, b), 1)]), (3, [((a, x1), 0), ((x1, x2), 1)])] {
+    for (gone, want) in [(0, [(0, (x1, x2), 0), (0, (x2, b), 1)]), (3, [(0, (a, x1), 0), (1, (x2, x1), 0)])] {
         assert_eq!(t.drop_stop(l, gone), 0, "{}", t.issues());
-        assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.hop, v.hop_idx)).collect::<Vec<_>>(), want, "stop {gone} out");
+        assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx)).collect::<Vec<_>>(), want, "stop {gone} out");
         assert_eq!(t.undo(), 0);
+    }
+
+    // One each way past the new end stay in the order trains pass them, however the last stop is taken off, and trains
+    // run on to them and turn there.
+    for exact in [false, true] {
+        let (mut t, l, stops, middle) = detour_line();
+        let [_, x1, x2, b] = stops;
+        assert_eq!(t.set_stops(l, &stops), 0, "{}", t.issues());
+        if exact {
+            assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        }
+        let e = detour_leg(&t, x2, middle);
+        for (run, hop, from, to) in [(0, 2, x2, b), (1, 0, b, x2)] {
+            assert_eq!(t.add_line_via_at(l, e, detour_slot(&t, e, run), 0.5, run, hop, from as i32, to as i32, None), 0, "{}", t.issues());
+        }
+        let before = t.w.net.line_data(l).unwrap();
+        let keys: Vec<u8> = before.vias.iter().map(|v| v.key).collect();
+        let last = *before.runs[0].last().unwrap();
+        let open = !last.is_pinned() && platforms::open_end(&t.w.net, &before, b, last.side).1.is_some();
+        let place = if open { platforms::ANY_PLACE } else { last.place.map_or(platforms::NO_PLACE as u32, u32::from) };
+        for how in ["drop_stop", "end_line_at", "platform_stop", "toggle_stops"] {
+            let r = match how {
+                "drop_stop" => t.drop_stop(l, 3),
+                "end_line_at" => t.end_line_at(l, 2),
+                "platform_stop" => t.platform_stop(l, b, u32::from(last.side), place),
+                // (the clicks of a group go one by one on an exact line)
+                _ if exact => continue,
+                _ => t.toggle_stops(l, &[b, x1]),
+            };
+            let told = format!("exact {exact}, {how}: {} {:?}", t.issues(), t.w.net.line_vias(l));
+            assert_eq!(r, 0, "{told}");
+            assert!(!t.w.net.line_stops(l).contains(&b), "{told}");
+            let vias: Vec<_> = t.w.net.line_vias(l).iter().map(|v| (v.run, v.hop_idx, v.hop.0, v.piece, v.key)).collect();
+            assert_eq!(vias, [(1, 0, x2, e, keys[0]), (1, 0, x2, e, keys[1])], "{told}");
+            assert!(!t.line_broken(l) && !t.w.net.line_path(l).is_empty(), "{told}");
+            assert_eq!(t.undo(), 0);
+            let after = t.w.net.line_data(l).unwrap();
+            assert_eq!((after.runs, after.vias, after.path), (before.runs.clone(), before.vias.clone(), before.path.clone()), "{told}");
+        }
     }
 }
 

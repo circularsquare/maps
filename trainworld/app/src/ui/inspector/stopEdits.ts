@@ -10,10 +10,9 @@ export const indexOfRef = (stops: readonly string[], r: StopRef): number => {
   return -1;
 };
 
-/** `cur` (the plan as it now is) without the stop `at` points at, or null where it is gone. A loop stops at every pass
- * of a station (T-3122), so all its visits go, and the line closes again on its new first stop (T-3050). */
-export function withoutStop(cur: readonly string[], at: StopRef, loop: boolean): number[] | null {
-  if (!loop) { const k = indexOfRef(cur, at); return k < 0 ? null : cur.filter((_, j) => j !== k).map(Number); }
+/** Loop `cur` (the plan as it now is) without the stop `at` points at. A loop stops at every pass of a station (T-3122),
+ * so all its visits go, and the line closes again on its new first stop (T-3050). */
+export function withoutStop(cur: readonly string[], at: StopRef): number[] {
   const left = cur.filter((s) => s !== at.s);
   if (left.length && left[0] !== left[left.length - 1]) left.push(left[0]);
   return left.map(Number);

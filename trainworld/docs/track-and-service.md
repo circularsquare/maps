@@ -1894,7 +1894,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   order, each end once (`ring.rs` `ring`), the edit adds, moves or takes off one stop of it, and `cut` makes the two
   runs again, with waypoints and pick up or drop off only stops kept where they were (`LineData::recut`). A new stop is
   priced in every gap of the ring, and next to an end also as that end; the old end then stays the one stop it was, on
-  the way its trains arrived. An end taken off passes to the stop before it. Where the
+  the way its trains arrived. An end taken off passes to the stop before it, or to a
+  one-way stop just past that one. Where two stops come to share a pick up or drop off only setting (the two ways of a new
+  end), riders get on if they did at either, and off likewise (`only_after`). Where the
   quickest place can't be built, a click or shift-click on a station, a click on a platform, or Add a stop after, takes the next quickest that
   can or that a crossover offer can make run (`put_stop`); only where none can does the stop go in without a route and
   the line stop. **The ends are where trains turn around** (R110): each time a route is stored,
@@ -1926,7 +1928,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
   hop between the two stops it names. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches
   use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
-  requested stop order. Other stop edits keep each waypoint on its own occurrence (nearest forward `(a, b)` span to
+  requested stop order. Taking a stop off an open line takes it off the line's ring (`ring.rs` `drop_stops`, `drop_visits`)
+  and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
+  way that leaves it. Trains run on to it and turn there. Other stop edits, and those of a loop, keep each waypoint on its own occurrence (nearest forward `(a, b)` span to
   `(hop_idx, hop_idx + 1)` before falling back to an adjacent stop or nearest hop). The place is set when the line's
   stops are written (`place_vias`), never from its route: only a waypoint whose track is gone is dropped, and a live one
   its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
@@ -1985,7 +1989,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   and per node on the network (`set_list_order`, `list_order`), outside the undo history, saved in
   `LOR1`; a deleted line's rank stays with its id, so an undo puts it back in its place.
   The group view edits stops (`wasm/lines.rs`): `drop_stop(line, i)` takes a stop out of both
-  directions, an exact line's too, and routes the line again via `commit_runs`. `end_line_at(line,
+  directions, an exact line's too, and routes the line again via `commit_line`. `end_line_at(line,
   i)` drops the stops past `i` toward the nearer end (the later end when level) the same way.
   `stop_passed(line, station)` makes a station the path passes a stop. Each is
   one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `drop_stop` never refuses for a

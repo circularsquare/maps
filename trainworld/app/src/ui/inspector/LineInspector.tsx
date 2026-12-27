@@ -682,9 +682,17 @@ function RailLineInspector({ id }: { id: string }) {
   // a loop's closing row opens it: a turned line goes back to its way out (T-3021)
   // T-3122: a loop stops at every pass of a station, so the station goes with all its visits, as from the map
   const removeStop = (i: number) => {
-    if (st.loop && i > 0 && i === l.stops.length - 1) return stopEdit({ op: "openLoop", line: l.num });
+    if (!st.loop) return stopEditAt(i, "dropStop");
+    if (i > 0 && i === l.stops.length - 1) return stopEdit({ op: "openLoop", line: l.num });
     const at = refAt(l.stops, i);
-    return setStops((cur) => withoutStop(cur, at, !!st.loop));
+    return setStops((cur) => withoutStop(cur, at));
+  };
+  const stopEditAt = (i: number, op: "dropStop" | "endLineAt") => {
+    const at = refAt(l.stops, i);
+    return sendStops((cur) => {
+      const index = indexOfRef(cur, at);
+      return index < 0 ? null : { op, line: l.num, index };
+    });
   };
   const stopEdit = (op: EditOp) => sendStops(() => op);
   // T-2919: no question, since an undo brings the line back (track and stations stay)
@@ -742,11 +750,7 @@ function RailLineInspector({ id }: { id: string }) {
       tip: tr("busInspector.removeStop", { name: here }) + (end || loop || nStops < 3 || mobileDevice() ? "" : "\n" + tr("lineInspector.shiftEnd")),
       click: (e) => {
         if (again) return void removeStop(i);
-        const at = refAt(l.stops, i), shift = e.shiftKey && !end && !loop;
-        void sendStops((cur) => {
-          const k = indexOfRef(cur, at);
-          return k < 0 ? null : { op: shift ? "endLineAt" : "dropStop", line: l.num, index: k };
-        });
+        void stopEditAt(i, e.shiftKey && !end && !loop ? "endLineAt" : "dropStop");
       },
     };
   };

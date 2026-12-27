@@ -1652,6 +1652,23 @@ fn t7864_ends_are_where_trains_turn() {
     assert!(line.end_at_turns(net).is_some());
     assert_eq!((&line.runs, &line.path, &line.back.as_ref().unwrap().path), (&right.runs, &right.path, &back));
     assert_eq!((&line.vias, &line.only), (&right.vias, &right.only));
+
+    // A middle stop that becomes the end keeps a pick up or drop off only setting its two ways share, and riders can always
+    // get on or off there.
+    use crate::track::net::{pack_only, unpack_only, ALIGHT_ONLY as OFF, BOARD_ONLY as ON};
+    for exact in [false, true] {
+        let mut s = scenes::double_line();
+        assert_eq!(s.a.set_line_exact(s.line, exact), u32::from(!exact), "{}", s.a.issues());
+        for (was, want) in [((OFF, ON), (0, 0)), ((ON, OFF), (0, 0)), ((OFF, 0), (0, 0)), ((ON, ON), (ON, 0)), ((OFF, OFF), (0, OFF))] {
+            assert_eq!(s.a.set_stop_only(s.line, s.mid, pack_only(was.0, was.1)), 0, "{}", s.a.issues());
+            assert_eq!(s.a.drop_stop(s.line, 2), 0, "{}", s.a.issues());
+            assert_eq!(s.a.w.net.line_stops(s.line), &[s.west, s.mid]);
+            let now = unpack_only(s.a.w.net.stop_only(s.line, s.mid));
+            assert_ne!(now, (ON, OFF), "exact {exact}, {was:?}: nobody gets on or off");
+            assert!(exact || now == want, "{was:?}: {now:?}, not {want:?}");
+            assert_eq!((s.a.undo(), s.a.undo()), (0, 0));
+        }
+    }
 }
 
 /// T-7902: switching a line to exact stops and back changes only who picks its stops, also where a station is served one

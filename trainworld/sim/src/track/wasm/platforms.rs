@@ -7,7 +7,7 @@ use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
 use crate::track::net::{EditFrom, LineView, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, departing, end_pin, end_twin, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
+use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, departing, end_pin, end_twin, exact_closed, matches_plat, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 pub(super) const NO_PLACE: f64 = 255.0;
@@ -509,8 +509,8 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let at = ((run as usize).min(1), idx as usize);
-        let (run, idx) = d.stop_at_turns(&self.w.net, at);
-        if !d.drop_ring_stop(&self.w.net, (run, idx)) && !remove_at(&mut d.runs, run, idx) {
+        let at = d.stop_at_turns(&self.w.net, at);
+        if !d.drop_visits(&self.w.net, &[at]) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.commit_line(id, d, vec![], EditKind::Removal, true).unwrap_or(0)
@@ -1364,11 +1364,7 @@ impl TrackApi {
             let end = end.ok_or(PlatReach::NoRoute)?;
             let mut d = d;
             if end.lit {
-                for at in end.visits() {
-                    if !d.drop_ring_stop(&self.w.net, at) {
-                        remove_at(&mut d.runs, at.0, at.1);
-                    }
-                }
+                d.drop_visits(&self.w.net, &end.visits().collect::<Vec<_>>());
                 return Ok((d, EditKind::Removal, false));
             }
             end.open(&mut d);
@@ -1384,32 +1380,19 @@ impl TrackApi {
             return Ok((with_runs(&d, next), EditKind::Add, false));
         }
 
-        // 1. Off: if either run has a stop matching `(station, side, place)`, remove it (and shared terminus twin).
+        // 1. Off: the stops at `(station, side, place)` come off, an end whole.
         let ring = d.ring();
-        let mut off = d.clone();
-        let mut removed_any = false;
-        let mut stood_for: Vec<u32> = vec![];
-        let lit = |runs: &Runs| {
-            let mut at = (0..2).flat_map(|r| (0..runs[r].len()).map(move |i| (r, i)))
-                .filter(|&(r, i)| lights(&self.w.net, &runs[r], r, i, balloon, station, side, place, first_place, end.as_ref()));
-            match &ring {
-                // Stopped at twice, the platform loses its later stop, so no other stop's number changes.
-                Some(ring) => at.max_by_key(|&(r, i)| ring.places[r][i]),
-                None => at.next(),
-            }
-        };
-        while let Some((r, idx)) = lit(&off.runs) {
-            let s = off.runs[r][idx];
-            if s.serves != s.node {
-                stood_for.push(s.serves);
-            }
-            removed_any = true;
-            if off.drop_ring_stop(&self.w.net, (r, idx)) {
-                break;
-            }
-            remove_at(&mut off.runs, r, idx);
+        let mut lit: Vec<(usize, usize)> = (0..2).flat_map(|r| (0..d.runs[r].len()).map(move |i| (r, i)))
+            .filter(|&(r, i)| lights(&self.w.net, &d.runs[r], r, i, balloon, station, side, place, first_place, end.as_ref()))
+            .collect();
+        if let Some(ring) = &ring {
+            // Stopped at twice, the platform loses its later stop, so no other stop's number changes.
+            lit = lit.into_iter().max_by_key(|&(r, i)| ring.places[r][i]).into_iter().collect();
         }
-        if removed_any {
+        if !lit.is_empty() {
+            let stood_for: Vec<u32> = lit.iter().map(|&(r, i)| d.runs[r][i]).filter(|s| s.serves != s.node).map(|s| s.serves).collect();
+            let mut off = d.clone();
+            off.drop_visits(&self.w.net, &lit);
             let runs_off = &mut off.runs;
             // a stand-in left for the station taken off becomes a stop of its own (T-4749)
             for s in runs_off.iter_mut().flatten().filter(|s| s.serves == station && s.node != station) {
