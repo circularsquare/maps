@@ -20,7 +20,7 @@ A long trip's holiday part is b + (1 - b) x at the end it visits; b = 0.25 insid
 | | What | Model, minutes | Past task (measured) | When |
 |---|---|---|---|---|
 | 1 | One walk for the weighted long trips | Opus | T-5958, 56 | in, bd0a64022 |
-| 2 | Sim: the share and its answers, nothing shown | Opus | T-5998, 66 | written, its tests running |
+| 2 | Sim: the share and its answers, nothing shown | Opus | T-5998, 66 | done and reviewed 12-27, in the tree |
 | 3 | App: Holidays on screen, text, docs | Sonnet, 90 | T-6048, 42 | once landing 2's builder has stopped; same release (0.6) |
 
 3 must not land without the holiday rows: every place would show a flat 25%.
@@ -60,11 +60,11 @@ Paths under `app/src/`. Steps in this order.
 | 7 | `map/purposeRows.ts` 31 | `isLong(key)`: Holidays has long trips' timing |
 | 8 | `game/demand.ts`, new `allLong(dv)` | `PurposeLine`s of `longer` and `holidays` added up by line. `game/fareEstimate.ts` 95 and `game/transitModes.ts` 62 read it instead of `longer`. Adding two fare estimates would not do: the estimate works from each line's mean trip length |
 | 9 | `game/carryLoads.ts` | new `purposeOnLine(dv, lineId, filter)`: `splitFilter` with that line's `ridersPerDay` under both keys. `lineLoadsFor` starts with it, so line widths (`map/demandLayers.ts`), hovers and stretches all follow |
-| 10 | `map/trackHover.ts` (`lineTip`, `edgeRiders`), `diagram/view.ts` ~651, `ui/inspector/LineInspector.tsx#stretchLooks` | where a hover names the purpose, `purposeOnLine(...)`'s name in place of the filter's. `edgeRiders` adds up several lines: the first line whose answer isn't the filter names it. `busRows` goes through `lineTip` |
+| 10 | `map/trackHover.ts` (`lineTip`, `edgeRiders`), `diagram/view.ts` ~651, `ui/inspector/LineInspector.tsx#stretchLooks` | where a hover names the purpose, `purposeOnLine(...)`'s name in place of the filter's. `edgeRiders` adds up several lines: the first line whose answer isn't the filter names it. `busRows` calls `dailyRiders` and names the purpose itself, so it uses `purposeOnLine(dv, l.id, purpose)` too.|
 | 11 | `ui/inspector/PurposeSplit.tsx` | the parts follow the list. The highlighted part (`shown`) is `splitFilter`'s on the split's own two numbers |
 | 12 | `game/trip.ts` | `MarketPeriod.holidays` = trips x `v[29]`, 0 when that is under 0; `mergeMarketPeriods` adds it up; `marketKinds` returns it in legs; `MarketShown.long?` = the key asked for, when the filter is one of the two |
 | 13 | `map/tripView.ts` | `longOnly` (a boolean) becomes `long: "longer" \| "holidays" \| null` through `explore`, `farEnd`, `exploreMarket`. `exploreMarket` keeps that part of each period before merging: trips, rail, air and car x the period's share, or 1 - it. `farEnd` 596 asks `byPurpose` for that key; `beforeLine` 270 and `riderTrip` 487 use `isLong`. `noLongTrips` keeps `purpose: "longer"`, so `TripInspector.tsx` 435 doesn't change |
-| 14 | `ui/inspector/MarketTrip.tsx` | words by `m.long` (strings below). Under All purposes the panel stays as it is (orchestrator, 12-27: a new hover line there wasn't asked for, so it is left out) |
+| 14 | `ui/inspector/MarketTrip.tsx` | words by `m.long` (strings below). Under All purposes the panel stays as it is (orchestrator, 12-27: a new hover line there wasn't asked for, so it is left out). The heading (`marketTrip.interCityPeriod`, ~448) is `tripInspector.purposePeriod` with `purposeName(m.long)` when Holidays is picked |
 | 15 | `ui/inspector/OneRider.tsx` 64, 65 | `isLong` in both |
 | 16 | `game/marketRule.ts` | `MarketRow` gets `hh?`, `hx?`; new `holidayShare(a, b)`, a pair's share by "The rule": `directed` once with q's `a` and `ta` and once with its extras (`a` - `pop` x min(`inc`, 1)^`RULE.eps`, never under 0; `ta` x `hh`, or `hx` abroad), `pairFactors` both ways, curves 1 and 0 under `RULE.near_km`; b alone with no trips. `rowsAnswer` fills `holidays` with it |
 | 17 | `game/zoneLengths.ts#farTrips`, `game/tripLengths.ts#purposeLayers`, `ui/inspector/TripGraph.tsx` | `FarTrips.holidays` = `holidayShare` x (`v.trips` - `v.commutes`), 0 before the rows are in; `purposeLayers` puts it in `holidays`, the rest in `longer`. The graph asks `loadMarketRows()` only when it shows Purpose, and lists `marketRowsReady.value` in its memo |
@@ -106,7 +106,6 @@ No notice says so. Results kept in the browser by an older build have `longer` w
 - `trainworld/app/src/game/tripLengths.ts#FarTrips#purposeLayers`
 - `trainworld/app/src/workers/demandSums.ts#selectionFlows#PURPOSE_INDEX#purposeDemand#dayViews#dayViewsOf`
 - `trainworld/app/src/workers/demandQueries.ts#purposeModes`
-- `trainworld/app/src/workers/demandProtocol.ts#MARKET_TRIP_LAYOUT`
 - `trainworld/app/src/workers/marketWindow.test.ts`
 - `trainworld/app/src/map/purposeRows.ts#purposeRows`
 - `trainworld/app/src/map/tripView.ts#explore#exploreMarket#farEnd#riderTrip`
