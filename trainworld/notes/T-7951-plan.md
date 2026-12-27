@@ -63,7 +63,7 @@ In each, pointing gives the same answer as the click (`click_path`). Run scene 2
 
 - `agent_cargo.py test --full`; an expected result that changes is a stop.
 - `agent_cargo.py wasm`, then `edit-work.mjs`, typical and big: no step over 5% more. If one is, tell me before landing: it is one check per crossover laid, beside searches of 9 to 25 G.
-- One game run on Anita's save (path in `T-7950-plan.md`): Lorne's offer builds, and Broomhill runs with Auto-build on. T-7959 should do that alone; this must not undo it.
+- One game run on Anita's save (path in `T-7950-plan.md`): Lorne's offer builds, and Broomhill runs with Auto-build on. T-7959 should do that alone; this must not undo it. On 8800's f28573817 both work (track lead, 12-27). Look at one thing there with Auto-build off: take Lorne on, accept, Lorne off, then Broomhill on. The game asked for "a crossover ($40.7M)", about the price of two; the same calls in Node said one for $20.7M. If what is built isn't one crossover for that price, say so in the report.
 - Changelog: "crossovers the game offers can always be built", unless T-7950's or T-7959's item says it already.
 
 ## Production files
