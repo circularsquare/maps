@@ -403,7 +403,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
-  - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
+  - Other: Plan: notes/T-7985-plan.md
 - T-7995 [P2] {L:other-modes} Measure the new train numbers on two players' games (taking, 2026-12-27, agent t7995)
   - Context: The new modes come with slower trains and high-speed trains that stop longer and carry fewer. Anita, 12-24: measure them on the two player saves first. Nothing lands: figures only.
   - Goal: Anita can say yes or no to the new numbers from one table a save
