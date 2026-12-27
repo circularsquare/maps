@@ -24,7 +24,7 @@ The cost: an unnamed group the player made by dragging two lines together also g
 
 ## The change
 
-1. `groups.rs`: a helper `lone_group_op(&self, gone: u32) -> Option<Op>`. With `g` the deleted line's own group: None when `g` is 0, or when it has a name, a bullet or an outer group. Else walk the live lines' `group_chains` once. If exactly one other line has `g` at any depth, and has it as its own group, return `chain_ops`' op that gives that line an empty chain.
+1. `groups.rs`: a helper `lone_group_op(&self, gone: u32) -> Option<Op>`. With `g` the OUTERMOST group of the deleted line's chain (the last entry of its outer groups, or its own group when it has none): None when `g` is 0, or when `g` has a name or a bullet. Else walk the live lines' `group_chains` once. If exactly one other line has `g` at any depth, and has it as its own group, return `chain_ops`' op that gives that line an empty chain.
 2. `lines.rs` `remove_line`: when the helper gives an op, the edit is `Op::Batch(vec![remove, op])`, else the plain op as now. The same `op` goes down all three paths (constructed bus, planned bus or ferry, rail). One edit, so one undo brings back the line and the group. lines.rs has 1,999 of its 2,000 lines, so the helper must be in groups.rs and `remove_line` may have to give up a line; T-7977 frees about 11.
 3. `crossovers.rs` `run_and_clean` puts the edit it is given inside a second `Op::Batch` when it also clears unused crossovers. Every reader of `Op::Batch` found recurses (`ops.rs` `last_line`, `edge_set_in`, `sets_rates`; `history.rs`), so no change is expected there.
 4. Docs, one sentence each: `docs/track-and-service.md` "Line groups" after "A group lasts while at least one line carries it", and `docs/ui-inspectors.md` beside "stays listed with one line".
@@ -53,3 +53,6 @@ The app needs nothing: an open group panel closes itself when its group is gone 
 2. Read `n.line_group` and `n.line_group_outer` directly instead of cloning `group_chains`.
 3. Changelog with `--area bug --fix --task T-7839 --by <tree>`; `agent_cargo.py wasm` before the game run.
 4. No question in the report: an unnamed group without a bullet of its own goes, whoever made it (settled).
+
+## Plan change accepted by the orchestrator (12-27 08:59, from the Opus review)
+The rule is about the outermost group, not the deleted line's own: unnamed top-level group G holds line X and a nested group H with line A alone; deleting A ends H, and G must not stay with X alone. A nested group left with one line still stays, because that line's own group is not the outermost one. No extra branch. The test grows by this case (delete A: X is in no group; undo: G, H and A are back).
