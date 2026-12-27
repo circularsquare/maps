@@ -1,5 +1,13 @@
 # T-7997: under the next rules track upkeep follows the trains that run on it
 
+**Second check, 12-27 (notes/T-7997-check2.md: simplest, PASS WITH FIXES). These win over the text below:**
+1. **Tram stops, today's rules equal to the bit.** Don't store 2/75 as a share: `(2/75) * 90` isn't `2 * 90 / 75` in the last digit. `station_flat` is `Option<(f64, Option<f64>)>`: without the second number, today's exact `flat * at(level) / at(GROUND)`; with it (both tram kinds under the next rules, 4 and 0.2), the ground price at ground and that share of a train station's price at every other level, blended between.
+2. **T-7996 is ahead of this** (station upkeep by riders) and has already split texts and tests: change `format.upkeepLinesRiders` (keep its {rider} line; viaduct $30k, 0.5x/2.7x/3.7x, high speed $55k, wear per shown distance unit) and leave `format.upkeepLines` alone.
+3. In ground_tests.rs its branches exist: under --next also update `xo`, `turn`, `unrun`, `xo2`, the array `[1.44, 1.07, 0.37, 0.74, 0.7]` and the track loop of `upkeep_is_cheaper_for_track_that_stays_on_the_ground` for the $20k cut.
+4. In clockMoney.ts train wear drains evenly over the day (`* dc`, like costs), not by fares like the rider part, and stays out of `lineDayEntry[2]` (running cost only). In `regionLines()` read `carsFit` first, then `cars`, and the line's type (255 for bus and ferry).
+5. stretchMoney.ts: the memo's key takes `lineUpkeepFactor(l.num)` beside `lineRunFactor(l.num)`.
+6. T-7930 is on master; run single app tests by file name (`src/...test.ts`), never the whole suite.
+
 New modes, landing 14 (notes/T-7581-plan.md, "Upkeep by use"), last of three, right after T-7996, whose way of charging a line it uses. Written 12-27 by reading master f22d937a1, nothing run. Checked 12-27 (notes/T-7997-check.md): the simplest model; its six fixes are folded in. **After T-7930 and T-7996**; read it again once T-7996 is in.
 
 Hers, 12-24: figures and rule in the plan's "Upkeep by use"; the train part follows a country's prices and is shown as upkeep. Under the next rules only.
@@ -78,6 +86,7 @@ As in T-7996: nothing at the load, the new rates from the next hour. Double trac
 - `trainworld/app/src/game/regionRules.ts#*`, `trainworld/app/src/game/profitEstimate.ts#*`, `trainworld/app/src/game/today.ts#upkeepToday`, `trainworld/app/src/game/stretchMoney.ts#*`
 - `trainworld/app/src/game/format.ts#*`, `trainworld/app/src/ui/trackPrice.ts#*`, `trainworld/app/src/ui/inspector/TrackInspector.tsx` (the hover)
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
+- `trainworld/docs/track-and-service.md`
 
 About 225 lines, 80 minutes, Opus. A landing of its own, after T-7996's: together they would be about 480 lines in one review.
 
