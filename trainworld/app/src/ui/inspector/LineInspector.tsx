@@ -63,6 +63,7 @@ import type { EditOp } from "../../workers/protocol";
 import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
+import { marksFrom, markTip, type RouteMark } from "./lineMarks";
 import { StopChip, StopChipPop } from "./StopChip";
 import { ExactStops, ExactToggle, RowRemoveButton, useRailRows } from "./ExactStops";
 import { displayedStopCount } from "../../game/exactRows";
@@ -165,21 +166,6 @@ export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] 
   });
 }
 
-/** A flat junction or flat crossing on the route (T-629): `TrackApi.line_marks`, after the stop
- * `gap` and drawn on the stops diagram between it and the next. */
-interface RouteMark { crossing: boolean; gap: number; near: string; others: string[] }
-function marksFrom(d: Float64Array): RouteMark[] {
-  const lines = world.value ? linesByNum(world.value) : new Map<number, LineInput>();
-  const out: RouteMark[] = [];
-  for (let i = 0; i + 5 < d.length; ) {
-    const n = d[i + 5];
-    const others = Array.from(d.subarray(i + 6, i + 6 + n), (o) => lines.get(o)?.name ?? tr("lineInspector.lineNum", { num: o }));
-    out.push({ crossing: d[i] === 5, gap: d[i + 1], near: nearestStation(d[i + 3], d[i + 4])?.name ?? "", others });
-    i += 6 + n;
-  }
-  return out;
-}
-
 /** The marks of one gap between stops, spread evenly down it: the diagram is not to scale. */
 function RouteMarks({ marks }: { marks: RouteMark[] }) {
   return (
@@ -189,10 +175,6 @@ function RouteMarks({ marks }: { marks: RouteMark[] }) {
       ))}
     </>
   );
-}
-
-function markTip(m: RouteMark): string {
-  return tr(m.crossing ? "lineInspector.flatCrossing" : "lineInspector.flatJunction", { hasNear: !!m.near, near: m.near, hasOthers: m.others.length > 0, list: tSeries(m.others) });
 }
 
 function LoopDirection({ num, oneWay }: { num: number; oneWay: boolean }) {
@@ -983,7 +965,7 @@ function RailLineInspector({ id }: { id: string }) {
       </div>
       {editingStops && stopsBlock}
 
-      <Schedule l={l} st={st} period={period} limits={limits} caps={heldAnswer?.caps} crowd={periods} canAuto={hasTrip} copy={<ScheduleButtons l={l} st={st} />} />
+      <Schedule l={l} st={st} limits={limits} caps={heldAnswer?.caps} crowd={periods} canAuto={hasTrip} copy={<ScheduleButtons l={l} st={st} />} />
       {st.status !== "broken" && <TrainType l={l} st={st} lev={lev} />}
       {st.status !== "broken" && <TrainLength l={l} st={st} />}
       {st.status === "running" && held.length > 0 && (

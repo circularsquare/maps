@@ -11,9 +11,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock } from "../../game/clock";
 import { clockTime } from "../../game/format";
-import { t as tr, tList } from "../../i18n";
+import { t as tr } from "../../i18n";
 import { drawnReversed } from "../../game/northUp";
-import { nearestStation } from "../../game/places";
+import { marksFrom, markTip, type RouteMark } from "./lineMarks";
 import { display, shade as uiShade } from "../../game/ui";
 import { rgb } from "../../game/palette";
 import { linesByNum, stationNames, stopsById, world } from "../../game/world";
@@ -100,22 +100,9 @@ const tripsOf = lineTrips;
  * at-grade crossings of its path, by the network build. */
 export interface Links { shared: Map<number, Shared[]>; passes: Pass[] }
 
-/** A flat junction or crossing on the line's path that another line uses or crosses (`TrackApi.line_marks`). */
-interface Flat { crossing: boolean; s: number; tip: string }
-function flatsFrom(d: Float64Array, stopS: number[]): Flat[] {
-  const lines = world.value ? linesByNum(world.value) : new Map<number, LineInput>();
-  const out: Flat[] = [];
-  for (let i = 0; i + 5 < d.length; ) {
-    const n = d[i + 5], g = d[i + 1], f = d[i + 2];
-    if (n > 0) {
-      const crossing = d[i] === 5, near = nearestStation(d[i + 3], d[i + 4])?.name ?? "";
-      const list = tList(Array.from(d.subarray(i + 6, i + 6 + n), (o) => lines.get(o)?.name ?? tr("lineInspector.lineNum", { num: o })));
-      const s = (stopS[g] ?? 0) + f * ((stopS[g + 1] ?? 0) - (stopS[g] ?? 0));
-      out.push({ crossing, s, tip: tr(crossing ? "lineInspector.flatCrossing" : "lineInspector.flatJunction", { hasNear: !!near, near, hasOthers: true, list }) });
-    }
-    i += 6 + n;
-  }
-  return out;
+/** The marks on the line's path that another line uses or crosses, each `s` m along its first run. */
+function flatsOn(d: Float64Array, stopS: number[]): (RouteMark & { s: number })[] {
+  return marksFrom(d).filter((m) => m.others.length > 0).map((m) => ({ ...m, s: (stopS[m.gap] ?? 0) + m.at * ((stopS[m.gap + 1] ?? 0) - (stopS[m.gap] ?? 0)) }));
 }
 
 /** A train's trip: its profile's path (`path`, x in trip seconds, y px), its departure `x` s from the
@@ -197,7 +184,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     });
     return () => { on = false; };
   }, [otherNums, w.version, win.t0, win.t1]);
-  const flats = useClockQuery(st.bus ? null : { what: "lineMarks", line: l.num }, [l.num, w.version, !!st.bus], (d) => flatsFrom(d, st.stopS[0])) ?? [];
+  const flats = useClockQuery(st.bus ? null : { what: "lineMarks", line: l.num }, [l.num, w.version, !!st.bus], (d) => flatsOn(d, st.stopS[0])) ?? [];
 
   const names = stationNames(w), byId = stopsById(w);
   const n = l.stops.length;
@@ -517,7 +504,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         {flats.map((f) => {
           const x = GUTTER + PLOT_W + 9, y = yOf(f.s);
           return (
-            <g class={"marey-flat-mark " + (f.crossing ? "crossing" : "junction")} data-tip={f.tip}>
+            <g class={"marey-flat-mark " + (f.crossing ? "crossing" : "junction")} data-tip={markTip(f)}>
               <circle class="hit" cx={x} cy={y} r={7} />
               {f.crossing ? <path d={`M${x - 3.5} ${y - 3.5}l7 7m0 -7l-7 7`} /> : <rect x={x - 3} y={y - 3} width={6} height={6} transform={`rotate(45 ${x} ${y})`} />}
             </g>

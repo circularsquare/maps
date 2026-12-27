@@ -329,7 +329,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
       <div class={"sp-left" + (showOffsets ? " sp-nudge" : "")}>
         {daily.isDaily
           ? <ExactControls l={l} st={st} daily={daily} viewingWeekend={viewingWeekend} />
-          : <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} caps={weekday?.caps} restLimits={weekend?.limits} restCaps={weekend?.caps} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
+          : <Schedule l={l} st={st} limits={limits} caps={weekday?.caps} restLimits={weekend?.limits} restCaps={weekend?.caps} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">
@@ -353,7 +353,7 @@ function BusBody({ l, st }: { l: LineInput; st: LineStats }) {
   return (
     <div class="sp-body">
       <div class="sp-left">
-        <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} crowd={periods} label={t("schedulePanel.setBy")} weekends hours above={<Periods l={l} st={st} />} />
+        <Schedule l={l} st={st} crowd={periods} label={t("schedulePanel.setBy")} weekends hours above={<Periods l={l} st={st} />} />
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">

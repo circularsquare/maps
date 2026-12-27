@@ -12,7 +12,6 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { shown } from "../../game/pending";
 import { demandAt, lineSeconds } from "../../game/clock";
-import { periodAt } from "../../game/periods";
 import { count, distance, distUnit, duration, exact, metresFromShown, metresToShown, millions, money, perDistance, shortDistance, speed, upkeepHereLines } from "../../game/format";
 import { sayConstructed } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
@@ -560,7 +559,7 @@ export function BusInspector({ id }: { id: string }) {
       </div>
 
       {drawing && portsBlock}
-      <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} crowd={periods} copy={<ScheduleButtons l={l} st={st} />} />
+      <Schedule l={l} st={st} crowd={periods} copy={<ScheduleButtons l={l} st={st} />} />
       <ul class="rows">
         {ferry && <BoatSize l={l} st={st} bus={bus} />}
         {!ferry && <BusSizeRow l={l} st={st} bus={bus} />}

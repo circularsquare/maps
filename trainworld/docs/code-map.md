@@ -456,7 +456,7 @@ Network diagram (docs/ui-diagram.md).
 - `LineInspector.tsx`, `BusInspector.tsx`, `LineTitle.tsx`, `LineGroup.tsx`, `LineMoney.tsx`, `LineTopSpeed.tsx`, `LineProfile.tsx`, `schedule.tsx`: rail/bus/ferry panels, schedule, profile
 - `StopChip.tsx`, `ExactStops.tsx` (+ `exactRows.ts`, its DOM-free `line_visits` readers), `stopOnly.tsx`, `stopRowGuess.ts`, `RenameStops.tsx`, `RelatedStops.tsx`: stop chips, exact stops, rename, related diagram
 - `BusStopInspector.tsx`, `BusConnections.tsx`, `GroupInspector.tsx`: bus stop place and line group panels
-- `SchedulePanel.tsx`, `MareyChart.tsx`, `mareyShare.ts`, `TrainTable.tsx`, `ttRows.ts`, `TrainMove.tsx`, `trainPick.ts`, `lineTrips.ts`: timetable, Marey chart, train table, moves
+- `SchedulePanel.tsx`, `MareyChart.tsx`, `mareyShare.ts`, `TrainTable.tsx`, `ttRows.ts`, `TrainMove.tsx`, `trainPick.ts`, `lineTrips.ts`, `lineMarks.ts`: timetable, Marey chart, train table, moves
 - `CrowdingPanel.tsx`, `CrowdingUpgrades.tsx`: crowding breakdown and upgrades
 - `TrainInspector.tsx`, `TrainStops.tsx`, `OneRider.tsx`, `Speedometer.tsx`: train panel, next stops, sampled rider, speedometer
 - `TrackInspector.tsx`, `JunctionInspector.tsx`, `PieceLimit.tsx`, `MovePlanActions.tsx`, `ConstructButton.tsx`: track/junction panels, speed limit, move plan, construct
