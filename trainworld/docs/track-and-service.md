@@ -926,9 +926,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   while `beside_level` and spreads see every track side by side. The window runs left to right in the clicked piece's direction,
   its start read between the tracks' offsets as drawn (for Single template too). A window covering another piece puts
   one anchor on each covered piece, all
-  stop nodes of one station, one edit. A covered piece with a
-  station aligned within 12% of platform length takes its platforms on the tracks it lacks and the new anchors join that
-  station while it is a blueprint with no upgrades, else they are a station of their own named alike; a window whose
+  stop nodes of one station, one edit. Each new platform joins the station beside its own track, else one that another
+  track of the same click joins; if that station can't take platforms (built, or upgraded), the next one that can is
+  used, and if none can, all new platforms form one new station with the same name. Legs beside two different stations
+  join one each, with no island between them. A covered piece with a
+  station aligned within 12% of platform length takes its platforms on the tracks it lacks; a window whose
   every track has a platform is refused (`PlatformsThere`). A window wholly on the clicked piece is placed on it as above; T-5034, T-5067:
   one aligned within 12% of platform length with a station on another piece of the tracks side by side, and none on its
   own, is placed level with that station's middle, a stop of it on the same rule (`beside_level`, `joining`), so a

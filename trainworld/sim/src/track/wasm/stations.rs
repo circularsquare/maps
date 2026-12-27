@@ -548,12 +548,7 @@ impl TrackApi {
         let net = &self.w.net;
         if let Some(m) = self.anchor_joined(p, sp, platform) {
             if let Some((_, mid)) = net.anchor_of(m) {
-                return Ok(across::PlannedPiece {
-                    piece: p,
-                    from: p,
-                    place: across::Place::Join { node: m, mid, platform: net.platform_len(m) },
-                    plats,
-                });
+                return Ok(across::PlannedPiece { piece: p, from: p, place: across::Place::Join { node: m, mid, platform: net.platform_len(m) }, joins: None, plats });
             }
         }
         if allow_end {
@@ -574,24 +569,15 @@ impl TrackApi {
                     piece: slid.home,
                     from: p,
                     place: across::Place::End { end_node, dist, mid: slid.s, away_stop: slid.away_stop },
+                    joins: None,
                     plats: carried,
                 });
             }
         }
         if let Some((m, level)) = self.beside_level(p, sp, platform) {
-            return Ok(across::PlannedPiece {
-                piece: p,
-                from: p,
-                place: across::Place::Beside { node: m, mid: level },
-                plats,
-            });
+            return Ok(across::PlannedPiece { piece: p, from: p, place: across::Place::Beside { node: m, mid: level }, joins: Some(m), plats });
         }
-        Ok(across::PlannedPiece {
-            piece: p,
-            from: p,
-            place: across::Place::Here { mid: sp },
-            plats,
-        })
+        Ok(across::PlannedPiece { piece: p, from: p, place: across::Place::Here { mid: sp }, joins: None, plats })
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
@@ -753,7 +739,11 @@ impl TrackApi {
                 let (x, y, _) = geom::pos_at(self.w.net.edge_pieces(e), s);
                 self.neighbour_fare(x, y)
             };
-            let mut st = StationData { one: 0, fare, ..st.clone() };
+            let st = StationData { one: 0, fare, ..st.clone() };
+            let st = match part.joins {
+                Some(m) => self.joining(m, &st),
+                None => st,
+            };
             match part.place {
                 across::Place::Join { node: m, .. } => {
                     match self.join_op(m, &part.plats, pick.room) {
@@ -788,9 +778,6 @@ impl TrackApi {
                     continue;
                 }
                 across::Place::Beside { .. } | across::Place::Here { .. } => {}
-            }
-            if let Some(m) = across::leg_join(&part.place, facing) {
-                st = self.joining(m, &st);
             }
             // T-5166: auto-join a facing side-platform station across a qualifying island gap (no mid snap).
             let mut plats_buf: Option<Vec<PlatformAt>> = None;

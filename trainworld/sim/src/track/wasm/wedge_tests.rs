@@ -147,17 +147,25 @@ fn island_auto_wedge_in_y_and_undo() {
     let sy = 128.0 * k3 * angle.sin() + ny * off;
     assert_eq!(a3.add_station_as(3, ep3, sx, sy, 100, "Beside".into(), super::super::super::draw::TEMPLATE_SINGLE, 1, sx + nx * 2.0 * k3, sy + ny * 2.0 * k3), 0, "{}", a3.issues());
     let beside_m = a3.last_stations()[0];
+    let beside_before = a3.w.net.station_data(beside_m);
     let x3 = 120.0 * k3;
     let pick3 = hover_is_click(&mut a3, ea3, x3, 0.0, 100, TEMPLATE_ISLAND, 2, x3, 5.0 * k3, "WedgeBeside");
     assert_eq!(pick3[0], beside_m as f64, "hover joins station beside leg B: {pick3:?}");
+    let on_a = a3.last_stations().into_iter().find(|&m| a3.w.net.anchor_of(m).is_some_and(|(e, _)| e == ea3)).expect("anchor on leg A");
     let on_b = a3.last_stations().into_iter().find(|&m| a3.w.net.anchor_of(m).is_some_and(|(e, _)| e == eb3)).expect("anchor on leg B");
+    assert_eq!(a3.w.net.station_of(on_a), a3.w.net.station_of(beside_m));
     assert_eq!(a3.w.net.station_of(on_b), a3.w.net.station_of(beside_m));
+    assert_eq!(a3.w.net.station_name(on_a), "Beside");
+    assert_eq!(a3.w.net.station_name(on_b), "Beside");
     hover_matches_built(&a3);
-    // leg A takes a station of its own here, so neither the hover nor the map has an island
     assert_eq!(crate::track::wasm::test_util::preview_boxes_of(&a3).len(), 2);
-    assert!(a3.preview_island().is_empty() && a3.station_islands().is_empty(), "{:?} {:?}", a3.preview_island(), a3.station_islands());
+    assert_eq!(a3.preview_island().len(), 9, "hover draws island: {:?}", a3.preview_island());
+    assert_eq!(a3.station_islands().len(), 9, "map draws island: {:?}", a3.station_islands());
     let got_b_off = pick3[STATION_PICK_HEADER + 6];
     assert!(got_b_off.abs() < 0.2, "snapped leg B offset from its own middle: {got_b_off}");
+    assert_eq!(a3.undo(), 0);
+    assert_eq!(anchors(&a3), vec![beside_m]);
+    assert_eq!(a3.w.net.station_data(beside_m), beside_before);
 
     // Y wedge where the hovered leg is an 80 m end piece joined to a longer piece (200 m platform slides across the joint):
     // both legs stay highlighted on hover and match the click.
@@ -219,4 +227,97 @@ fn island_auto_wedge_in_y_and_undo() {
         assert_eq!(a.add_station_as(3, ea, x, y, 200, "Curve".into(), TEMPLATE_ISLAND, 2, x, y), 0, "{}", a.issues());
         assert_eq!(a.station_islands().len(), islands, "pointer {inward} m inside the rails");
     }
+
+    // T-8041: two double Y legs with single tracks beside their outer sides and stations level with the click:
+    // (1) both planned -> each leg joins its own, no island;
+    // (2) leg B built, leg A planned -> both join leg A's, one island, leg A keeps its name, built untouched;
+    // (3) leg B built, none beside leg A -> both form one new planned station named after B, one island, built untouched.
+    let angle = 10.0f64.to_radians();
+    for (has_a, b_built) in [(true, false), (true, true), (false, true)] {
+        let (mut a, ea, eb, k) = y_legs(2, 2, angle, 0.0, false);
+        let len = 2000.0 * k;
+        let (nx, ny) = (-angle.sin(), angle.cos());
+        let off = 8.0 * k;
+        let ends_pb = [0.0, 0.0, nx * off, ny * off, 0.0, 0.0, 0.0, len * angle.cos() + nx * off, len * angle.sin() + ny * off, 0.0];
+        assert_eq!(a.add_route(&ends_pb, &[], 1, false), 0, "{}", a.issues());
+        let ep_b = a.route_pieces[0];
+        let s_b = 152.0 * k;
+        let (bx, by) = (s_b * angle.cos() + nx * off, s_b * angle.sin() + ny * off);
+        assert_eq!(a.add_station_as(3, ep_b, bx, by, 100, "BesideB".into(), super::super::super::draw::TEMPLATE_SINGLE, 1, bx + nx * 2.0 * k, by + ny * 2.0 * k), 0, "{}", a.issues());
+        let st_b = a.last_stations()[0];
+        if b_built {
+            assert_eq!(a.construct(&[ep_b], &[st_b]), 0, "{}", a.issues());
+        }
+        let b_before = a.w.net.station_data(st_b);
+        let st_a = if has_a {
+            let ends_pa = [0.0, 0.0, 0.0, -off, 0.0, 0.0, 0.0, len, -off, 0.0];
+            assert_eq!(a.add_route(&ends_pa, &[], 1, false), 0, "{}", a.issues());
+            let ep_a = a.route_pieces[0];
+            let ax = 150.0 * k;
+            assert_eq!(a.add_station_as(3, ep_a, ax, -off, 100, "BesideA".into(), super::super::super::draw::TEMPLATE_SINGLE, 1, ax, -off - 2.0 * k), 0, "{}", a.issues());
+            Some(a.last_stations()[0])
+        } else {
+            None
+        };
+        let x = 150.0 * k;
+        assert_eq!(a.beside_level(eb, 152.0, 100).map(|(m, _)| m), Some(st_b), "leg B level with st_b");
+        if let Some(sa) = st_a {
+            assert_eq!(a.beside_level(ea, 150.0, 100).map(|(m, _)| m), Some(sa), "leg A level with st_a");
+        }
+        hover_is_click(&mut a, ea, x, 0.0, 100, TEMPLATE_ISLAND, 2, x, 10.0 * k, "WedgeClick");
+        hover_matches_built(&a);
+        let on_a = a.last_stations().into_iter().find(|&m| a.w.net.anchor_of(m).is_some_and(|(e, _)| e == ea)).expect("anchor on leg A");
+        let on_b = a.last_stations().into_iter().find(|&m| a.w.net.anchor_of(m).is_some_and(|(e, _)| e == eb)).expect("anchor on leg B");
+        match (st_a, b_built) {
+            (Some(sa), false) => {
+                assert_eq!(a.w.net.station_of(on_a), a.w.net.station_of(sa));
+                assert_eq!(a.w.net.station_of(on_b), a.w.net.station_of(st_b));
+                assert_ne!(a.w.net.station_of(on_a), a.w.net.station_of(on_b));
+                assert!(a.preview_island().is_empty() && a.station_islands().is_empty());
+            }
+            (Some(sa), true) => {
+                assert_eq!(a.w.net.station_of(on_a), a.w.net.station_of(sa));
+                assert_eq!(a.w.net.station_of(on_b), a.w.net.station_of(sa));
+                assert_eq!(a.w.net.station_name(sa), "BesideA");
+                assert_eq!(a.preview_island().len(), 9);
+                assert_eq!(a.station_islands().len(), 9);
+                assert_eq!(a.w.net.station_data(st_b), b_before);
+            }
+            (None, true) => {
+                assert_eq!(a.w.net.station_of(on_a), a.w.net.station_of(on_b));
+                assert_ne!(a.w.net.station_of(on_a), a.w.net.station_of(st_b));
+                assert_eq!(a.w.net.station_name(on_a), "BesideB");
+                assert_eq!(a.preview_island().len(), 9);
+                assert_eq!(a.station_islands().len(), 9);
+                assert_eq!(a.w.net.station_data(st_b), b_before);
+            }
+            (None, false) => unreachable!(),
+        }
+    }
+
+    // T-8041: three parallel single tracks with planned T on track 1 and built B on track 3 nearer along-track to the
+    // click: clicking over tracks 1 and 2 joins track 2 to T, keeps T's name, and leaves B untouched.
+    let mut a5 = TrackApi::new(-73.985, 40.758, true);
+    a5.set_cash(1e9);
+    a5.set_route_tangent(true);
+    let k5 = a5.w.net.k_at(0.0);
+    let len5 = 2000.0 * k5;
+    assert_eq!(a5.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, len5, 0.0, 0.0], &[], 1, false), 0, "{}", a5.issues());
+    let e1 = a5.route_pieces[0];
+    assert_eq!(a5.add_route(&[0.0, 0.0, 0.0, -12.0 * k5, 0.0, 0.0, 0.0, len5, -12.0 * k5, 0.0], &[], 1, false), 0, "{}", a5.issues());
+    let e3 = a5.route_pieces[0];
+    assert_eq!(a5.add_station_as(3, e1, 505.0 * k5, 0.0, 100, "PlannedT".into(), super::super::super::draw::TEMPLATE_SINGLE, 1, 505.0 * k5, 2.0 * k5), 0, "{}", a5.issues());
+    let st_t = a5.last_stations()[0];
+    assert_eq!(a5.add_station_as(3, e3, 500.0 * k5, -12.0 * k5, 100, "BuiltB".into(), super::super::super::draw::TEMPLATE_SINGLE, 1, 500.0 * k5, -14.0 * k5), 0, "{}", a5.issues());
+    let st_b = a5.last_stations()[0];
+    assert_eq!(a5.construct(&[e3], &[st_b]), 0, "{}", a5.issues());
+    assert_eq!(a5.add_route(&[0.0, 0.0, 0.0, -6.0 * k5, 0.0, 0.0, 0.0, len5, -6.0 * k5, 0.0], &[], 1, false), 0, "{}", a5.issues());
+    let e2 = a5.route_pieces[0];
+    let b_before = a5.w.net.station_data(st_b);
+    assert_eq!(a5.beside_level(e2, 500.0, 100).map(|(m, _)| m), Some(st_b), "track 2 sees built B as nearer beside");
+    hover_is_click(&mut a5, e2, 500.0 * k5, -6.0 * k5, 100, TEMPLATE_ISLAND, 2, 500.0 * k5, -3.0 * k5, "Click");
+    let on_2 = a5.last_stations().into_iter().find(|&m| a5.w.net.anchor_of(m).is_some_and(|(e, _)| e == e2)).expect("anchor on track 2");
+    assert_eq!(a5.w.net.station_of(on_2), a5.w.net.station_of(st_t));
+    assert_eq!(a5.w.net.station_name(st_t), "PlannedT");
+    assert_eq!(a5.w.net.station_data(st_b), b_before);
 }

@@ -47,7 +47,7 @@ impl TrackApi {
         }
         let [Some(a), Some(b)] = parts[..] else { return };
         // as on the map, only platforms of one station make an island
-        if self.leg_station(plan, a) != self.leg_station(plan, b) {
+        if self.leg_station(a) != self.leg_station(b) {
             return;
         }
         // (in `plan.parts`' order, the order the click makes their nodes and so the built island's two sides)

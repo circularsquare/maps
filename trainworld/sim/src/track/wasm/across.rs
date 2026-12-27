@@ -52,6 +52,8 @@ pub(super) struct PlannedPiece {
     /// Piece the pick started on before any loose-end hop (checked for pending moves).
     pub from: u32,
     pub place: Place,
+    /// Station node a new anchor here joins (`None` for a new station, or for `Place::Join`, whose node is in `place`).
+    pub joins: Option<u32>,
     pub plats: Vec<PlatformAt>,
 }
 
@@ -61,21 +63,6 @@ pub(super) struct StationPlan {
     pub runs: Vec<Vec<Lane>>,
     pub parts: Vec<PlannedPiece>,
     pub facing: Option<wedge::FacingJoin>,
-}
-
-/// The station node a new anchor at `place` joins of its own: the one it is level with, or its facing side platform.
-pub(super) fn leg_join(place: &Place, facing: Option<wedge::FacingJoin>) -> Option<u32> {
-    match *place {
-        Place::Beside { node, .. } => Some(node),
-        Place::Here { .. } => facing.map(|f| f.partner),
-        _ => None,
-    }
-}
-
-/// The station node all the legs of a pick across pieces start from: the first one added to, else the facing side
-/// platform's. A leg level with a station beside is not counted (`leg_join` is that leg's alone).
-pub(super) fn join_target(plan: &StationPlan) -> Option<u32> {
-    plan.parts.iter().find_map(|p| p.place.anchor()).or_else(|| plan.facing.map(|f| f.partner))
 }
 
 pub(super) fn key_of(p: &PlatformAt) -> Option<u8> {
@@ -388,14 +375,34 @@ impl TrackApi {
         }
         let runs = self.plan_runs(pick_e, pick_s, &parts, platform, pick);
         let facing = self.facing_island_partner(&parts, platform, pick);
+        let shared: Vec<u32> = parts
+            .iter()
+            .filter_map(|p| p.place.anchor())
+            .chain(parts.iter().filter_map(|p| match p.place {
+                Place::Beside { node, .. } => Some(node),
+                _ => None,
+            }))
+            .chain(facing.map(|f| f.partner))
+            .collect();
+        for part in &mut parts {
+            if part.place.anchor().is_some() {
+                continue;
+            }
+            let own = match part.place {
+                Place::Beside { node, .. } => Some(node),
+                Place::Here { .. } => facing.map(|f| f.partner),
+                _ => None,
+            };
+            let mut cands = own.into_iter().chain(shared.iter().copied());
+            part.joins = cands.clone().find(|&m| self.joins_into(m)).or_else(|| cands.next());
+        }
         Ok(StationPlan { runs, parts, facing })
     }
 
     /// T-4827, T-5062: place one station over `plan` (one piece or several pieces across a bundle / wedge). Where a
     /// covered piece has an aligned station (`Place::Join`), its platforms are added to it (`join_op`, as priced
     /// blueprints when built: T-5066); on a multi-piece pick, pieces whose station already has all picked tracks are
-    /// left out, and new anchors join that station while it is a blueprint with no upgrades (`joins_into`), else form
-    /// a station of their own named alike. One undoable edit.
+    /// left out, and new anchors go where `PlannedPiece::joins` says. One undoable edit.
     pub(super) fn place_planned(&mut self, plan: &StationPlan, st: &StationData, dry: bool, trial: Option<&mut Option<(Vec<Push>, Vec<u32>)>>, pick: Pick) -> u32 {
         if plan.parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.from) || self.w.net.move_plan.touches_edge(&self.w.net, p.piece)) {
             return self.refuse(Issue::PendingMove);
@@ -421,22 +428,17 @@ impl TrackApi {
             return self.refuse(Issue::PlatformsThere { node: full.unwrap_or(u32::MAX) });
         }
         let st = StationData { id: Some(net.next_station_id()), ..st.clone() };
-        let st = match join_target(plan) {
-            Some(m) => self.joining(m, &st),
-            None => st,
-        };
         self.station_ops_with(None, &parts_in, plan.facing, &st, dry, trial, pick, &[])
     }
 
     /// The station the click puts `part`'s platforms in, None for the new one: the one it adds to (`Place::Join`), else
-    /// the one it joins itself (`leg_join`), else the one all the legs start from (`join_target`), where that can take
-    /// them (`joins_into`).
-    pub(super) fn leg_station(&self, plan: &StationPlan, part: &PlannedPiece) -> Option<StationId> {
+    /// `part.joins` where that can take them (`joins_into`).
+    pub(super) fn leg_station(&self, part: &PlannedPiece) -> Option<StationId> {
         let net = &self.w.net;
         if let Some(m) = part.place.anchor() {
             return net.station_of(m);
         }
-        [leg_join(&part.place, plan.facing), join_target(plan)].into_iter().flatten().find(|&m| self.joins_into(m)).and_then(|m| net.station_of(m))
+        part.joins.filter(|&m| self.joins_into(m)).and_then(|m| net.station_of(m))
     }
 
     /// T-4827, T-5034: whether new platforms joining station `m`'s go in that station: while it is a blueprint with no
