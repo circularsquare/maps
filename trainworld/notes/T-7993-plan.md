@@ -78,3 +78,13 @@ Its "where" cell gains `ring.rs` `recut`, `drop_stops`. R25 keeps its words. `do
 - `trainworld/sim/src/track/wasm/vias_tests.rs`
 - `trainworld/docs/track-rules.md`
 - `trainworld/docs/track-and-service.md`
+
+## Fixes from the check (T-7993-check.md, 12-27; they win over the text above)
+
+1. `LineData::recut` returns early when fewer than 2 stops are left: drop the waypoints before that return, so a 2-stop exact line behaves like a normal one.
+2. `end_line_at`: read `routes_simply(&d)` before `d.drop_stops(...)` changes the line, as master and `line_without_in` do.
+3. `edited_stops_in` can read the stored line's old waypoints when taking an end off closes the list (`A - B - C - B` to `B - C - B`): give it the shortened line's, like `refill`.
+4. The work limits in section 4 are compared with master in the same run, not with a fixed 5 G: the clicks at line 94 should cost about what they cost with the line's waypoints taken off first.
+5. `slow.mjs` is copied into the worker's own scratch folder (`worker_copy.py`), pointed at its own WASM and master's.
+6. T-7977 lands first and moves code out of wasm/lines.rs and wasm/platforms.rs: read both again before writing.
+Goal Track 6 says anything the player picks, a waypoint too, stays through later edits. This is an exception to it: the question to Anita must say so, and the goal's text or the row names it after her yes.
