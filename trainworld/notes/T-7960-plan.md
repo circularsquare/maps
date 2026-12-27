@@ -74,7 +74,7 @@ Shares sim/src/track/wasm/detour.rs with T-7951: one after the other, either fir
 
 ## Production files
 
-- `trainworld/sim/src/track/net/detour.rs` (new), `trainworld/sim/src/track/net.rs` (its `mod` line)
+- `trainworld/sim/src/track/net/detour.rs` (new), `trainworld/sim/src/track/net.rs#use` (its `mod` line)
 - `trainworld/sim/src/track/wasm/detour.rs#each_detour#has_detour#line_hops#line_detours`
 - `trainworld/sim/src/track/wasm/mend.rs#relay_detours`
 - `trainworld/sim/src/track/world/impact.rs#affected_lines#rederive_ops#Why`
