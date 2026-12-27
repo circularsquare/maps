@@ -97,9 +97,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7916 [P2] {L:loading} The loading card's time left doesn't jump
   - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her: notes/load-time-left-plan.md, may go ahead whenever (hers, 12-26 evening). Step A first; if the starting number isn't within 2x, back to her before anything is built. The bar still stops at half while the time is an estimate.
   - Goal: The time left on the loading card falls steadily and ends near zero
-- T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save (taking, 2026-12-26, agent t7918)
-  - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
-  - Goal: While a save loads, the map and tags show what they can as soon as it's known
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
   - Context: Step 1 is in (typical save: colors at 43 s where master took 63, the final at 61 s on both). Left: the smoke's color limit on a first opening (measured 41 s on 3 cores), then step 2 of notes/T-7919.md if its numbers call for it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
@@ -186,7 +183,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Such a click answers in under about 2 seconds, with the same answer
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
-  - Context: Where trains can get to a platform, every place on it is still priced before the hover or click answers; T-7778 left this out. Big save: line 28 at 573 about 65 s (339 G). Boston: line 60 at 5515 167 G, line 52 at 9506 104 G.
+  - Context: Two faults, counted 12-26. Each platform hover works out again where its station goes: 286 of 339 G on the big save (line 28 at 573). And where no place works, every place is searched to its end, 55 s for the station hover alone. Boston's line 60 at 5515 is slow over new crossovers, partly T-7969's and T-7970's.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-5644 [P3] {L:small-fixes} Tags on lines
