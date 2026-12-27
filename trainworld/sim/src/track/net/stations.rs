@@ -1517,15 +1517,6 @@ impl Network {
     /// chainage (may lie off `e`), its track keys on `e`, its sorted anchor keys (`own`, index-aligned with `keys`),
     /// and whether `e` runs opposite to its anchor piece (`flip`).
     pub(crate) fn platforms_on(&self, e: u32, margin: f64) -> Vec<PlatformOn> {
-        self.platforms_on_with(e, margin, true)
-    }
-
-    /// Strict twin of `platforms_on`: no station's walk passes a crossover.
-    pub(crate) fn platforms_on_strict(&self, e: u32, margin: f64) -> Vec<PlatformOn> {
-        self.platforms_on_with(e, margin, false)
-    }
-
-    fn platforms_on_with(&self, e: u32, margin: f64, allow_over: bool) -> Vec<PlatformOn> {
         if !self.edge_ok(e) {
             return vec![];
         }
@@ -1540,7 +1531,7 @@ impl Network {
                 continue;
             }
             let reach = self.platform_len(n) as f64 / 2.0 + margin;
-            let Some(sides) = self.platform_walk_from(pe, mid, &own, reach, allow_over && self.over_crossovers(n)) else { continue };
+            let Some(sides) = self.platform_walk_from(pe, mid, &own, reach, self.over_crossovers(n)) else { continue };
             for hop in sides.into_iter().flat_map(|s| s.hops) {
                 if hop.piece == e && hop.covered < reach {
                     let mid_on_e = if hop.end == 0 { -hop.covered } else { len + hop.covered };

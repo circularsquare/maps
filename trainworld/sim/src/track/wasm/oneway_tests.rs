@@ -401,6 +401,125 @@ fn t7117_set_way_carries_past_a_crossover_end() {
     for &(e, ow, w) in &lower_before {
         assert_eq!((a.edge_oneway(e), a.w.net.edge_way(e)), (ow, w), "lower leg piece {e} still keeps its way");
     }
+
+    t7750_removing_crossover_keeps_player_directions();
+}
+
+fn t7750_removing_crossover_keeps_player_directions() {
+    use crate::track::wasm::test_util::{at_node, ends, free, scenes};
+
+    let build = |n: u8| -> (TrackApi, u32, u32, f64, usize, Option<(usize, u8)>) {
+        let mut s = scenes::straight(n, 2400.0, &[(200.0, "A"), (2200.0, "B")]);
+        if n >= 3 {
+            // Make the middle track one-way so the line needs an automatic crossover instead of running both ways on it.
+            let e0 = scenes::piece_near(&s.a, 1200.0, 0.0);
+            assert_eq!(s.a.set_tracks_way(&[e0], &[1], &[1]), 0, "{}", s.a.issues());
+        }
+        let l = s.a.new_line_id();
+        assert_eq!(
+            s.a.set_line_with_trains(l, &[s.stations[0], s.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()),
+            0,
+            "{}",
+            s.a.issues()
+        );
+        // Pick the automatic blueprint crossover closest to station A (x = 200).
+        let xo = s
+            .a
+            .placed_turnbacks
+            .iter()
+            .map(|&(e, _)| e)
+            .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
+            .min_by(|&a, &b| {
+                let xa = s.a.w.net.node_x[s.a.w.net.end_node(a, 0) as usize];
+                let xb = s.a.w.net.node_x[s.a.w.net.end_node(b, 0) as usize];
+                (xa - 200.0).abs().total_cmp(&(xb - 200.0).abs())
+            })
+            .expect("premise: line lays an automatic blueprint crossover near A");
+        let n0 = s.a.w.net.end_node(xo, 0);
+        let n1 = s.a.w.net.end_node(xo, 1);
+        let (sw_west, sw_east) = if s.a.w.net.node_x[n0 as usize] < s.a.w.net.node_x[n1 as usize] {
+            (n0, n1)
+        } else {
+            (n1, n0)
+        };
+        let west_x = s.a.w.net.node_x[sw_west as usize];
+        let east_x = s.a.w.net.node_x[sw_east as usize];
+        // Draw a non-crossover spur at sw_west so set_tracks_way stops there and mid stays one-way.
+        assert_eq!(
+            s.a.add_route(&ends(at_node(&s.a, sw_west), free(west_x + 250.0, 90.0)), &[], 1, false),
+            0,
+            "{}",
+            s.a.issues()
+        );
+        let outer_x = (200.0 + west_x) * 0.5;
+        let mid_x = (west_x + east_x) * 0.5;
+        let outer = scenes::piece_near(&s.a, outer_x, 0.0);
+        let mid = scenes::piece_near(&s.a, mid_x, 0.0);
+        assert_ne!(outer, mid, "premise: outer and mid are distinct pieces");
+        let xo_west_end = u32::from(s.a.w.net.end_node(xo, 1) == sw_west);
+        let two_slot = s
+            .a
+            .w
+            .net
+            .linked_ends(xo << 1 | xo_west_end, 0)
+            .into_iter()
+            .find_map(|(ce, slot)| ((ce >> 1) == outer).then_some(slot))
+            .expect("premise: crossover west end links to outer");
+        // Set the linked track on outer to two-way (3); for 3 tracks, also pin another track to its one-way direction.
+        let extra = if n >= 3 {
+            let mid_ways = s.a.w.net.slot_ways(mid);
+            let outer_ways = s.a.w.net.slot_ways(outer);
+            assert!(mid_ways.iter().all(|&w| w != 3), "premise: mid starts one-way: {mid_ways:?}");
+            let pin_slot = (0..n as usize).find(|&i| i != two_slot && i != 1).unwrap();
+            let pin_way = outer_ways[pin_slot];
+            assert_eq!(s.a.set_tracks_way(&[outer, outer], &[two_slot as u8, pin_slot as u8], &[3, pin_way]), 0, "{}", s.a.issues());
+            Some((pin_slot, pin_way))
+        } else {
+            assert_eq!(s.a.set_tracks_way(&[outer], &[two_slot as u8], &[3]), 0, "{}", s.a.issues());
+            None
+        };
+        let mid_after = scenes::piece_near(&s.a, mid_x, 0.0);
+        assert!(
+            s.a.w.net.slot_ways(mid_after).iter().all(|&w| w != 3),
+            "premise: mid stays one-way after set_tracks_way on outer: {:?}",
+            s.a.w.net.slot_ways(mid_after)
+        );
+        (s.a, l, xo, outer_x, two_slot, extra)
+    };
+
+    for n in [2u8, 3u8] {
+        // Without reload.
+        {
+            let (mut a, l, xo, outer_x, two_slot, extra) = build(n);
+            assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+            assert!(!a.w.net.edge_ok(xo), "n={n} direct: automatic crossover removed");
+            let e = scenes::piece_near(&a, outer_x, 0.0);
+            let recs = a.w.net.edge_recs[e as usize].recs();
+            assert_eq!(a.w.net.slot_ways(e)[two_slot], 3, "n={n} direct: two-way track stays two-way");
+            assert!(recs[two_slot].set, "n={n} direct: two-way track stays player-set");
+            if let Some((slot, way)) = extra {
+                assert!(recs[slot].set, "n={n} direct: player-set sibling track stays set");
+                assert_eq!(a.w.net.slot_ways(e)[slot], way, "n={n} direct: player-set sibling track keeps its way");
+            }
+        }
+        // With save and reload.
+        {
+            let (a, l, xo, outer_x, two_slot, extra) = build(n);
+            let raw = a.save();
+            let mut b = TrackApi::new(-73.985, 40.758, true);
+            assert!(b.load(&raw), "n={n} reload: save loads");
+            assert_eq!(b.remove_line(l), 0, "{}", b.issues());
+            assert!(!b.w.net.edge_ok(xo), "n={n} reload: automatic crossover removed");
+            let e = scenes::piece_near(&b, outer_x, 0.0);
+            let recs = b.w.net.edge_recs[e as usize].recs();
+            assert_eq!(b.w.net.slot_ways(e)[two_slot], 3, "n={n} reload: two-way track stays two-way");
+            assert!(recs[two_slot].set, "n={n} reload: two-way track stays player-set");
+            if let Some((slot, way)) = extra {
+                assert!(recs[slot].set, "n={n} reload: player-set sibling track stays set");
+                assert_eq!(b.w.net.slot_ways(e)[slot], way, "n={n} reload: player-set sibling track keeps its way");
+            }
+        }
+    }
 }
 
 #[test]

@@ -969,7 +969,7 @@ fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
         assert!(!a.w.net.edge_built[xo as usize], "drawn crossover starts as blueprint");
         assert!(a.w.net.orphan_host(xo).is_none(), "no host double beside two singles");
         let end0 = a.w.net.edge_recs[xo as usize].recs()[0].end[0];
-        a.placed_turnbacks.insert((xo, end0), TurnbackRecord::default());
+        a.placed_turnbacks.insert((xo, end0));
 
         a.set_auto_crossovers(true);
         let l = 0;

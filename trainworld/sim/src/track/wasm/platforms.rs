@@ -754,7 +754,7 @@ pub(in crate::track) struct CommitKey {
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::track) enum CommitOutcome {
     Refused { res: Result<u32, PlatReach>, issues: Vec<Issue> },
-    Accepted { op: Op, placed: Vec<((u32, u32), super::crossovers::TurnbackRecord)> },
+    Accepted { op: Op, placed: Vec<(u32, u32)> },
 }
 
 /// The same post-split line is returned unrouted when no cycle closes on existing track.
@@ -1532,8 +1532,8 @@ impl TrackApi {
                             }
                             if self.dry.is_some() {
                                 assert!(self.crossover_offer.is_none(), "stale accepted commit memo offer for line {id}");
-                                let placed_edges = |v: Vec<((u32, u32), super::crossovers::TurnbackRecord)>| -> Vec<(u32, super::crossovers::TurnbackRecord)> {
-                                    v.into_iter().map(|((e, _), r)| (e, r)).collect()
+                                let placed_edges = |v: Vec<(u32, u32)>| -> Vec<u32> {
+                                    v.into_iter().map(|(e, _)| e).collect()
                                 };
                                 assert_eq!(
                                     self.dry_single_op().map(|(_, p)| placed_edges(p)),

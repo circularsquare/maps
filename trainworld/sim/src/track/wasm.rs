@@ -95,10 +95,9 @@ pub struct TrackApi {
     /// ON by default in tests too so they route as the game does; tests of bare routing call `set_auto_crossovers(false)`.
     pub(super) auto_crossovers: bool,
     quad_by_direction: bool,
-    /// T-4798: auto-laid turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never
-    /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
-    /// never deletes a player-drawn two-way crossover.
-    placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,
+    /// Auto-laid turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never reused)
+    /// so cleanup only removes game-laid crossovers and never deletes a player-drawn two-way crossover.
+    placed_turnbacks: HashSet<(u32, u32)>,
     crossover_offer: Option<crossovers::OfferState>,
     /// T-5475: active during a dry run (`edits::dry`), holding the rollback stack for trial commits.
     dry: Option<edits::DryRun>,
@@ -410,7 +409,7 @@ impl TrackApi {
             auto_turnbacks: true,
             auto_crossovers: true,
             quad_by_direction: false,
-            placed_turnbacks: HashMap::new(),
+            placed_turnbacks: HashSet::new(),
             crossover_offer: None,
             dry: None,
             route_legs: vec![],

@@ -391,8 +391,7 @@ impl TrackApi {
                     if self.w.net.edge_ok(xo) && self.w.net.edge_tracks[xo as usize] == 1 {
                         let end0 = self.w.net.edge_recs[xo as usize].recs()[0].end[0];
                         if end0 != 0 {
-                            let rec = self.reconstruct_turnback_record(xo);
-                            self.placed_turnbacks.insert((xo, end0), rec);
+                            self.placed_turnbacks.insert((xo, end0));
                         }
                     }
                 }
@@ -564,7 +563,7 @@ impl TrackApi {
     }
     pub(super) fn auto_xos(&self) -> Vec<u32> {
         self.placed_turnbacks
-            .keys()
+            .iter()
             .map(|&(xo, _)| xo)
             .filter(|&xo| self.is_auto_turnback(xo))
             .collect()

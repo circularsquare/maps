@@ -1302,7 +1302,7 @@ pub(super) struct DryRun {
     mend: bool,
     pub(super) tried: bool,
     undo: Vec<Op>,
-    ops: Vec<(Op, bool, Vec<((u32, u32), super::crossovers::TurnbackRecord)>)>,
+    ops: Vec<(Op, bool, Vec<(u32, u32)>)>,
 }
 
 /// What a dry run (`TrackApi::dry`) returned and observed before rolling back.
@@ -1351,13 +1351,13 @@ impl TrackApi {
         }
     }
 
-    pub(super) fn note_dry_placed(&mut self, placed: &[((u32, u32), super::crossovers::TurnbackRecord)]) {
+    pub(super) fn note_dry_placed(&mut self, placed: &[(u32, u32)]) {
         if let Some(last) = self.dry.as_mut().and_then(|d| d.ops.last_mut()) {
-            last.2.extend(placed.iter().cloned());
+            last.2.extend_from_slice(placed);
         }
     }
 
-    pub(super) fn dry_single_op(&self) -> Option<(Op, Vec<((u32, u32), super::crossovers::TurnbackRecord)>)> {
+    pub(super) fn dry_single_op(&self) -> Option<(Op, Vec<(u32, u32)>)> {
         let d = self.dry.as_ref()?;
         (d.ops.len() == 1 && d.ops[0].1).then(|| (d.ops[0].0.clone(), d.ops[0].2.clone()))
     }

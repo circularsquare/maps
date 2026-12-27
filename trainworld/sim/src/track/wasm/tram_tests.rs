@@ -1898,7 +1898,7 @@ fn t7337_running_line_takes_drawn_crossover_when_constructed(reload: bool, auto:
     let mut drawn = draw_xo(&mut a, 380.0, 2.0, 460.0, -2.0);
     if auto {
         let end0 = a.w.net.edge_recs[drawn as usize].recs()[0].end[0];
-        a.placed_turnbacks.insert((drawn, end0), Default::default());
+        a.placed_turnbacks.insert((drawn, end0));
         assert!(a.is_auto_turnback(drawn));
     }
     if reload {

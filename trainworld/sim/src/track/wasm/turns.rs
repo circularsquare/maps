@@ -22,14 +22,14 @@ fn path_crossover(net: &Network, e: u32) -> bool {
 }
 
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
-/// record, single, preview and spec.
+/// `(edge, end0)`, single, preview and spec.
 #[derive(Default)]
 pub(in crate::track::wasm) struct Laid {
     pub ops: Vec<Op>,
     pub sketched: Vec<Op>,
     pub nodes: Vec<u32>,
     pub edges: Vec<u32>,
-    pub placed: Vec<((u32, u32), TurnbackRecord)>,
+    pub placed: Vec<(u32, u32)>,
     pub singles: Vec<u32>,
     pub previews: Vec<Vec<Pi>>,
     pub specs: Vec<CrossoverSpec>,
@@ -397,7 +397,7 @@ impl TrackApi {
                 out.ops.extend(plan.ops);
                 out.nodes.extend(plan.nodes);
                 out.edges.extend(plan.edges);
-                out.placed.push(((plan.single, plan.single_end0), TurnbackRecord::default()));
+                out.placed.push((plan.single, plan.single_end0));
                 out.singles.push(plan.single);
                 out.previews.push(plan.verts);
                 out.specs.push(CrossoverSpec { ends: [plan.ends[0].1, plan.ends[1].1], keys, way: 3, turn, node: None });
@@ -695,7 +695,7 @@ impl TrackApi {
                 out.sketched.push(inv);
                 out.ops.extend(plan.ops);
                 out.edges.extend(plan.edges);
-                out.placed.push(((plan.single, plan.single_end0), TurnbackRecord::default()));
+                out.placed.push((plan.single, plan.single_end0));
                 out.singles.push(plan.single);
                 true
             }
@@ -1276,10 +1276,10 @@ impl TrackApi {
         }
     }
 
-    /// Sketch removal of one crossover `xo` (clearing its links, restoring any turnback track ways /
-    /// station pin, and rejoining the halves of any piece really split for it where compatible), appending ops and inverses.
+    /// Sketch removal of one crossover `xo` (clearing its links and rejoining the halves of any piece
+    /// really split for it where compatible), appending ops and inverses.
     pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
-        let (n1, n2, mid, linked, rec) = {
+        let (n1, n2, mid, linked) = {
             let net = &self.w.net;
             let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
             let host = net.crossover(xo);
@@ -1293,9 +1293,7 @@ impl TrackApi {
                     real.then(|| net.linked_ends(xo << 1 | xw, 0).first().map(|&(c, _)| (c >> 1, c & 1))).flatten()
                 })
             });
-            let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
-            let rec = self.placed_turnbacks.get(&(xo, end0)).cloned();
-            (n1, n2, mid, linked, rec)
+            (n1, n2, mid, linked)
         };
         let mut del_ops = vec![Op::DeleteEdge { id: xo }];
         for n in [n1, n2] {
@@ -1307,82 +1305,6 @@ impl TrackApi {
         let Ok(inv1) = self.w.sketch(Op::Batch(del_ops.clone()), false) else { return };
         sketched.push(inv1);
         ops_out.extend(del_ops);
-        if let Some(rec) = rec {
-            let rh = self.w.net.right_hand;
-            let mid_ways = mid
-                .filter(|&m| self.w.net.edge_ok(m) && self.w.net.edge_tracks[m as usize] >= 3)
-                .map(|m| (m, self.w.net.edge_recs[m as usize].ways(rh)));
-            let mut restore_ops = vec![];
-            let mut done_edges = vec![];
-            for &(te, _, _, _) in &rec.buffer_ways {
-                if done_edges.contains(&te) || !self.w.net.edge_ok(te) {
-                    continue;
-                }
-                done_edges.push(te);
-                let Some(mut td) = self.w.net.edge_data(te) else { continue };
-                let n = td.tracks.n() as usize;
-                // Only restore if at least one recorded slot is still `way == 3` (never overwrite ways changed by hand).
-                let has_two_way = rec
-                    .buffer_ways
-                    .iter()
-                    .any(|&(e, tslot, _, _)| e == te && tslot < n && td.tracks.ways(rh).get(tslot).copied() == Some(3));
-                if !has_two_way {
-                    continue;
-                }
-                // T-5148: only count a way-3 slot as another crossover's stub if the middle piece's matching slot is
-                // not two-way (a track set two-way by hand runs through `mid` too).
-                let other_two_way = n >= 3
-                    && (0..n).any(|s| {
-                        td.tracks.ways(rh).get(s).copied() == Some(3)
-                            && !rec.buffer_ways.iter().any(|&(e, ts, _, _)| e == te && ts == s)
-                            && !mid_ways.as_ref().is_some_and(|&(m, ref mw)| {
-                                mid_slot_for(&self.w.net, te, s, m).and_then(|ms| mw.get(ms).copied()) == Some(3)
-                            })
-                    });
-                let mut changed = false;
-                for &(e, tslot, old_way, old_set) in &rec.buffer_ways {
-                    if e != te || tslot >= n {
-                        continue;
-                    }
-                    let is_two_way = td.tracks.ways(rh).get(tslot).copied() == Some(3);
-                    let is_frozen = n >= 3 && !other_two_way && !old_set && td.tracks.recs().get(tslot).is_some_and(|r| r.set);
-                    if is_two_way || is_frozen {
-                        if old_way == 0 {
-                            td.tracks.set_slot_way(tslot, 0, rh);
-                        } else if let Some(r) = td.tracks.recs_mut().get_mut(tslot) {
-                            r.way = old_way;
-                            r.set = old_set;
-                        }
-                        changed = true;
-                    }
-                }
-                if changed {
-                    restore_ops.push(Op::Edge { id: te, data: Some(td) });
-                }
-            }
-            if !restore_ops.is_empty() {
-                if let Ok(inv_r) = self.w.sketch(Op::Batch(restore_ops.clone()), false) {
-                    sketched.push(inv_r);
-                    ops_out.extend(restore_ops);
-                }
-            }
-            for &(st, ref old_at, buf_edge) in &rec.pinned_stations {
-                if self.w.net.node_ok(st)
-                    && self.w.net.is_station(st)
-                    && self.w.net.edge_ok(buf_edge)
-                    && !self.w.net.edge_recs[buf_edge as usize].own_ways()
-                {
-                    if let Some(mut sd) = self.w.net.station_data(st) {
-                        sd.at = old_at.clone();
-                        let st_op = Op::Station { node: st, data: Some(sd) };
-                        if let Ok(inv_s) = self.w.sketch(st_op.clone(), false) {
-                            sketched.push(inv_s);
-                            ops_out.push(st_op);
-                        }
-                    }
-                }
-            }
-        }
         if let Some(mid_e) = mid {
             if self.w.net.edge_ok(mid_e) {
                 let mid_len = self.w.net.edge_len[mid_e as usize];

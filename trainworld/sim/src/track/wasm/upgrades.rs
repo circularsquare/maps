@@ -71,9 +71,7 @@ impl TrackApi {
                     self.commit(Op::Batch(all), EditMode::free(false))
                 };
                 if r == 0 {
-                    for (k, rec) in placed {
-                        self.placed_turnbacks.insert(k, rec);
-                    }
+                    self.placed_turnbacks.extend(placed);
                     return 0;
                 }
                 self.release(&alloc_nodes, &alloc_edges);

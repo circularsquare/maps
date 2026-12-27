@@ -1194,24 +1194,6 @@ fn t7329_reload_two_way_and_twice_and_between_ends() {
     assert!((d_charge - l_charge).abs() < 1e-6, "charge matches after reload: {d_charge} vs {l_charge}");
     assert!(direct.w.svc.lines[dl as usize].running && loaded.w.svc.lines[dl as usize].running);
 
-    // 1b. reconstruct_turnback_record uses platforms_on_strict: Mid on one side of xo reaching onto a two-way
-    // piece on the other side (ending at a joint before any station) must not put that piece in buffer_ways.
-    let mut r = api_rich();
-    assert_eq!(r.add_route(&[free(0.0, 0.0), free(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", r.issues());
-    assert_eq!(r.add_route(&[free(400.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", r.issues());
-    let rxo = draw_xo(&mut r, 500.0, -2.0, 580.0, 2.0);
-    assert_eq!(r.construct_all(), 0, "{}", r.issues());
-    let other = edge_under(&r, 450.0, 0.0);
-    assert_eq!(r.set_tracks_way(&[other, other], &[0, 1], &[3, 3]), 0, "{}", r.issues());
-    let east_e = edge_under(&r, 650.0, 0.0);
-    assert_eq!(r.add_station_as(3, east_e, 650.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 650.0, 0.0), 0, "{}", r.issues());
-    let rmid = r.last_stations()[0];
-    assert_eq!(r.set_station_props(rmid, 340, "Mid".into()), 0, "{}", r.issues());
-    assert!(!r.w.net.platforms_on(other, 0.0).is_empty(), "non-strict walk reaches onto other side");
-    assert!(r.w.net.platforms_on_strict(other, 0.0).is_empty(), "strict walk stops at built crossover");
-    let rec = r.reconstruct_turnback_record(rxo);
-    assert!(!rec.buffer_ways.iter().any(|&(e, _, _, _)| e == other), "buffer_ways must not name far two-way piece: {:?}", rec.buffer_ways);
-
     // 2. Lengthened twice with a second crossover further out: both stand until Construct, then Construct moves both.
     let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (1800.0, "B")]);
     let xo1 = draw_xo(&mut s.a, 480.0, -2.0, 560.0, 2.0);
