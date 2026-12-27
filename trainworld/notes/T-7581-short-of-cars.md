@@ -1,6 +1,6 @@
 # T-8005: old games short of cars, the rule
 
-For landing 7 (Train 140 km/h, High speed 60 s stops and slower starts). Drafted 12-27 on the orchestrator's ask, whose rule it is to settle (Anita, 12-24: "thats otuof scope just let main orchknow"). No code before Anita's yes; it goes to her with landing 7's figures, in one message. The orchestrator took the rule as written and filed it as T-8005 (12-27); in its plan check.
+For landing 7 (Train 140 km/h, High speed 60 s stops and slower starts). Drafted 12-27 on the orchestrator's ask, whose rule it is to settle (Anita, 12-24: "thats otuof scope just let main orchknow"). No code before Anita's yes; it goes to her with landing 7's figures, in one message. The orchestrator took the rule as written and filed it as T-8005 (12-27); checked 12-27 (notes/T-8005-check.md): the simplest model, its fixes are folded in.
 
 ## The rule
 
@@ -9,7 +9,7 @@ For landing 7 (Train 140 km/h, High speed 60 s stops and slower starts). Drafted
 ## Why at every load, and not once at the change
 
 - It needs no mark in the save and no "first time under the new rules".
-- A game can't make itself short: every edit buys what it needs, and a save is written after that is settled (`saveBytes`, clockSaveOpen.ts). So a game that opens short was made short by an update, any update.
+- A game can't make itself short: every edit buys what it needs, and a save is written after that is settled (`saveBytes`, clockSaveOpen.ts). So a game that opens short was made short by an update, any update. The check went through every path (refused edits, undo, copies, sandbox, shared games) and found no way for a player to save a game short.
 - That happens already. Of 31 normal games read, 10 open short **before** landing 7's numbers. The player's next edit is charged for it, or refused if cash is short. One rule covers those and every later change to trains.
 - Nobody can make money of it: cars are never sold.
 
@@ -35,11 +35,15 @@ So the gift is small beside what these games have. What it saves the player from
 
 ## What the player sees
 
-One notice at load, only in a normal game of their own and only when something was given:
+One notice after the load, only in a normal game of their own and only when something was given (new, by count):
 
-- (new) `Your lines needed {count} more cars, so you got them for free`; by count, and `vehicles` in place of `cars` if buses or boats are among them.
+- `Your lines needed 919 more cars, so you got them for free`
+- `Your lines needed 1 more car, so you got it for free`
+- with a bus or a boat among them, `vehicles` / `vehicle` in place of `cars` / `car`, for the whole count. Those are fleets 2, 3, 5, 6 and 7 of `FLEET_ROWS` (wasm/money.rs); trams and monorail trains are cars.
 
-No notice in a sandbox, where cars cost nothing that matters, in a new game from a real start, or in a shared game that is only looked at.
+It waits until the game is ready, the loading card is gone (`!loadingCardShown()`) and no question is open: a notice stays 7 seconds, so one said at the load would be over before a big game is open. A game opened from a file says "Game loaded, day {day}." today; when cars were given, only the new notice is said.
+
+No notice in a sandbox, where cars cost nothing that matters, in a new game from a real start, or in a shared game that is only looked at. The cars are given there all the same.
 
 ## With the Metro offer (T-7985)
 
@@ -47,20 +51,33 @@ The cars are given at the load, the question comes after it. So the number in th
 
 ## Steps
 
-1. `openSave` (clockSaveOpen.ts, where `set_fleets` is): once the lines' own settings are in, the fleet is the larger of the saved count and `fleet_needed()`, kind by kind. For real starts too: they were made with the old numbers until landing 16.
-2. What was given goes to the page on the `loaded` message, beside `changes`; clockClient.ts says it.
-3. The game counts as changed, so the next autosave keeps the cars and the notice comes once.
-4. docs/track-and-service.md, "Trains": "Loaded fleets count as already paid" becomes this rule.
+1. `openSave` (clockSaveOpen.ts, where `set_fleets` is): once the lines' own settings are in, the fleet is the larger of the saved count and `fleet_needed()`, kind by kind. For real starts too: they were made with the old numbers until landing 16. How many were given, and whether a bus or boat is among them, is kept for `restart`, in `mainState` beside `convertedOnLoad`.
+2. `restart` (clockMain.ts) sends it on the `loaded` message, beside `changes`, only on a real load (not "rebuilt"), and clears it, as it does `convertedOnLoad`. It leaves it out for a sandbox (by the header's `mode`: `setMode` runs later than step 1), for a new game, and for a viewed one (`saves.loadingInto === ""`).
+3. **The slot is written again**, or the notice would come at every open. slots.ts sets `saves.dirty` anew after the load, so the flag goes in through `saves.loadLowered`, which it reads each time: true when the load lowered counts or gave cars. It marks no edit, so a second tab and a newer account copy behave as now. Its comment says both; rename it `loadChanged`, as it no longer only lowers.
+4. The page keeps what was given in a signal beside `loadChanges`; ToolNotes.tsx says it when the three conditions above hold. clockClient.ts leaves out "Game loaded" when there is something to say.
+5. docs/track-and-service.md, "Trains": "Loaded fleets count as already paid" becomes this rule.
 
-It isn't behind the next rules: today's short games are helped the day it lands. It can land alone, before 7.
+It isn't behind the next rules: today's short games are helped the day it lands. It can land alone, before 7. **No code before Anita's yes.**
 
-About 30 lines, 35 min, Sonnet. Done when: `vtqzeg83-r1.save` (7 cars short today) opens with 1,099 cars, its cash unchanged and the notice once; a free edit after it costs nothing; saved and opened again, no notice; the typical save opens as before, no notice. One changelog item.
+## Size and proof
+
+About 50 lines, 45 min, Sonnet. Budget row: App logic, plus the save check, as loading is touched.
+
+- One game run with `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7491/community/vtqzeg83-r1.save` (7 cars short today): it opens with 1,099 cars, its cash and ledger unchanged, and the notice comes once, after the loading card. A free edit after it costs nothing. Saved, and opened again: no notice, 1,099 cars.
+- The typical save opens as before: no notice, nothing written that wasn't.
+- `node trainworld/checks/t1826-saves.mjs`, in the tree and on master, both results in the report.
+- `node trainworld/checks/i18n.mjs --no-scan`.
+- Changelog: one item, `--area scheduling`, for example "old saves that are short of trains get the missing ones free when you open them". Draft; Anita words it.
 
 ## Production files
 
 - `trainworld/app/src/workers/clockSaveOpen.ts#openSave`
-- `trainworld/app/src/workers/clock.worker.ts#*`
+- `trainworld/app/src/workers/clockMain.ts#*`
+- `trainworld/app/src/workers/slots.ts#*`
 - `trainworld/app/src/workers/protocolState.ts#*`
 - `trainworld/app/src/workers/clockClient.ts#*`
+- `trainworld/app/src/game/ui.ts#*`
+- `trainworld/app/src/ui/ToolNotes.tsx#ToolNotes`
 - `trainworld/app/src/i18n/messages/en.json#*`
+- `trainworld/app/src/i18n/context.json#*`
 - `trainworld/docs/track-and-service.md`
