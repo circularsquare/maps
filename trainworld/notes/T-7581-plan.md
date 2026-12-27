@@ -329,9 +329,8 @@ If step 4 is still too hard, the proposal says so and shows her the closest sett
 - After 7 a full train line carries 6% less a train and a high-speed line is slower at stops. Lines set by a train
   count keep their trains and run less often. Lines set by a headway are recounted at load and need more cars than
   the game owns; today nothing buys them at load, and the player's next edit of any sort is charged for the whole
-  network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 needs a rule.
-  Her 12-24: not this plan's to settle; the orchestrator has it. The simplest I can see: a save from before 7 gets
-  the missing cars free at that load.
+  network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 needs a rule:
+  **notes/T-7581-short-of-cars.md** (12-27, draft on the orchestrator's ask): a game that opens has the cars its lines need, free.
 - The first-load offer lists lines with stops under 2.55 km apart on average and 12 cars or fewer.
 
 ## What the player will see
