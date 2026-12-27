@@ -174,12 +174,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8006 [P2] {L:edit-speed} One long search under a hover holds up a click (taking, 2026-12-27, agent t8006)
   - Context: Left from T-7977. A hover now stops between places, not inside one place's search or trial build. Boston 5515 28 G (about 8 s), its platform 1:0 87 G (23 s); big save, first two places of line 227's waypoint at 5248 71 G (13 s). notes/T-7977.md.
   - Goal: A click waits at most about 2 seconds behind any hover, because a search can stop on the way or is shorter
-- T-8020 [P2] {L:edit-speed} Departure checks fail after an edit on two Helsinki saves (taking, 2026-12-27, agent t8020)
+- T-8020 [P2] {L:edit-speed} Departure checks fail after an edit on two Helsinki saves
   - Context: Found by T-7993: helsinki day-97 and day-99, line 11, stops 317 and 319 off: 'left alone, and its holds moved'; day-99, line 29, stop 687 off: 'late scoped eras differ' (old way only). On master too.
   - Goal: Known whether a line keeps stale holds after such an edit; fixed if so
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s. See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
+- T-8059 [P3] {L:edit-speed} Weekend timetable changes reach every train under way
+  - Context: Seen in T-8020 (notes/T-8020-diagnosis.md), by reading: LineTables::line_moved compares a missing weekend offset or split with 0, the game falls back to the weekday value. A changed line could be skipped, its trains under way jump once.
+  - Goal: line_moved and the timetable read the weekend values through one function
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -227,9 +230,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
-  - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
-  - Goal: Both legs join the station beside, and the hover shows it
 - T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
@@ -763,7 +763,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8056 [P1] {L:checks} The idle nudge lists every task that can start
+- T-8056 [P1] {L:checks} The idle nudge lists every task that can start (taking, 2026-12-27, agent t8056)
   - Context: notes/idle-slots-2026-12-27.md, part A only (Neon's check: idle-slots-check.md): start_now, hold and unhold, stopped agents don't count, no core count. The Stop hook waits until this is tried for two days.
   - Goal: The nudge names every startable task with its command and none that is held or built
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
