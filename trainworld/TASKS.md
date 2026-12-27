@@ -174,9 +174,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
-- T-7977 [P2] {L:edit-speed} A hover the player has left stops working (taking, 2026-12-27, agent t7977)
-  - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it (line 28 at 573, 57 s; T-7805's waypoints too). Planned in notes/T-7977-plan.md: a hover stops between two places every half second, lets what waits go first, and goes on from there. After T-7973 part A.
-  - Goal: No click waits more than about 2 seconds for a hover, and hovers left behind stop
 - T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
 - T-7993 [P1] {L:edit-speed} Two stop clicks in Boston take minutes
@@ -690,7 +687,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps
+- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps (taking, 2026-12-27, agent t7964)
   - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them, nor the separate code for long routes. About 320 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner. About 4 h.
   - Goal: Ten new bridges, before and after pictures seen by the track lead
   - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
@@ -698,6 +695,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
+- T-8009 [P2] {L:track-rework} The target max speed has no upper limit
+  - Context: Anita 12-27: 'random reauest, someone wants curve radius target to be settable no upper limit. we should do this'. Curves are drawn for the target max speed, which stops at 320 km/h. Plan: notes/T-8009-plan.md.
+  - Goal: A player can type any target speed above 320 and gets curves as wide as the room allows
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -838,9 +838,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8007 [P2] {L:checks} A test run that loops ends by itself (taking, 2026-12-27, agent t8007)
   - Context: 12-27: a draft of modes.test.ts looped; the command timed out, but on Windows its node child ran on, three times, 7 hours on 3 cores. Nobody could stop them once the tree was gone. Anita: 'should we make a tool to stop then?'
   - Goal: A looping app test ends within 3 minutes with a clear message, and removing a tree leaves none of its processes running
-- T-8008 [P2] {L:checks} Builders can measure trips on their own tree's rows (taking, 2026-12-27, agent t8008)
-  - Context: agent_cargo.py figures always reads master's game rows, so a builder with new rows had to start demand_mem.exe by hand, which its permissions refuse (T-7600, 12-27; the long trips waited a night). Anita: 'yes they can run it'.
-  - Goal: A builder measures its own tree's trip figures with one allowed command
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
