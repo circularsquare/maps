@@ -412,7 +412,7 @@ fn a_line_set_otherwise_is_worked_out_again() {
     let (mut twin, _) = passing_pair_and_apart();
     twin.set_rebuild_all(true);
     let [local, _, beside, two_stops] = lines;
-    let all = |a: &TrackApi| format!("{}\n{:?}\n{:?}\n{:?}", figures(a), a.w.net.line_end_k, a.w.svc.moves, a.w.svc.pairs);
+    let all = |a: &TrackApi| (figures(a), a.w.net.line_end_k.clone(), a.w.svc.moves.clone(), a.w.svc.pairs.clone());
     let set = |a: &mut TrackApi, id: u32, f: fn(&mut crate::track::net::LineData)| {
         let mut d = a.w.net.line_data(id).unwrap();
         f(&mut d);
