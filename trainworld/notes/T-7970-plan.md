@@ -87,13 +87,14 @@ Landing 1:
 - `trainworld/sim/src/track/world/history.rs#sketch`
 - `trainworld/sim/src/track/wasm/tests/reach_tests.rs`
 
-Landing 2:
+Both: `trainworld/changelog/next.json`
+
+## Landing 2's files (claimed when landing 2 starts, after T-7959 is on master: it holds crossovers.rs)
+
 - `trainworld/sim/src/track/wasm/turns.rs#lay_input#Asked`
 - `trainworld/sim/src/track/net/propose.rs#Candidates#cands#far_cand#into_cands#turn_fits`
 - `trainworld/sim/src/track/net/xo_room.rs#turn_room`
 - `trainworld/sim/src/track/wasm/crossovers.rs#spot_past_split`
-
-Both: `trainworld/changelog/next.json`
 
 ## Fixes from the second check (T-7970-check.md, 12-26; they win over the text above)
 
