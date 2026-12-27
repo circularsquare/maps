@@ -49,7 +49,7 @@ Changelog: none, unless the pictures show a difference a player would notice.
 - `trainworld/sim/src/track/wasm/crossings.rs` (clears the same fields, line 720)
 - `trainworld/sim/src/track/wasm/flyover.rs#ramp_leg#ramp_levels#build_flyover#FlyoverPlan`
 - `trainworld/sim/src/track/wasm/rebuild.rs#ramp_in_at`
-- `trainworld/sim/src/track/wasm/edits.rs#edge_pis#set_edge_pis#preview_edge#EDGE_PI_N`
+- `trainworld/sim/src/track/wasm/edits.rs#edge_pis#set_edge_pis#preview_edge`
 - `trainworld/sim/src/track/wasm/move_plan.rs#set_edge_pis_plan#preview_edge_plan#add_point_move_plan`
 - `trainworld/app/src/map/edgeEdit.ts`, `trainworld/app/src/workers/clockEdits.ts#pisArr`, `trainworld/app/src/workers/clock.worker.ts`, `trainworld/app/src/workers/clockClient.ts#previewEdge`, `trainworld/app/src/workers/protocolEdits.ts#PiInput`
 - `trainworld/sim/src/track/wasm/bridge_tests.rs`
