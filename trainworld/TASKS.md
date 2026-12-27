@@ -158,7 +158,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick (taking, 2026-12-27, agent t7966)
+- T-7966 [P2] {L:edit-speed} {after:T-8006} Undoing a stop click on a huge save is quick
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
@@ -496,7 +496,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it (taking, 2026-12-27, agent t6212)
+- T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
@@ -949,7 +949,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Code in, every live zone file has the number (12-26); the new rows equal master's in all 4,944 but for it and the retired dep. They wait beside master until 0.5.2's commit is chosen (Trainworld's word). Left: put them on master, a freeze with H2's (it measures 117 countries again), and market_check.py's pass for a world without it goes.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
-- T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone
+- T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone (taking, 2026-12-27, agent t7840)
   - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
   - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged
   - Other: notes/T-7600-holidays.md section 2, Follow-up (60 to 80 min, a guess). For 0.6 only if it stays small; else later. Pipeline half world data's, sim half the trainworld orchestrator's
