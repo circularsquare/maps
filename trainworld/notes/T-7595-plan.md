@@ -1,5 +1,7 @@
 # T-7595: a tram section holds the same number of riders everywhere
 
+**Call made mid-build, 12-26 20:43 (orchestrator, to t7595):** Neon's review is good: live rules come out identical and every reader is covered (artifacts/trainworld/review/t7595-T-7595-code-written-20261226203847612141-neon.md). Two small fixes. 1: t7595_a_tram_section_boards_180 fails because of its own setup: carry_in is at 8:00 on day 0, before the simulated day 1 starts, so its riders are already counted. Pass (DAY + 8.0 * 3600.0, 400.0). This is a setup error in a new test, not a changed expectation. 2: the comment on TRAM_CARS in demand/network.rs:27 still ties it to the live riders_scale: correct it. Then finish the brief's checks: the filtered Rust tests of the modules you changed, typecheck, gates and one game run on the next rules (a tram line: the panel, load bar and hover show the same room) with one look that the live rules still show 160. Leave agent_cargo.py test --full: it runs in the landing round, after three other sim changes. Report with Fate: done if only that is left, and say so.
+
 Landing 2 of the new modes plan (notes/T-7581-plan.md). Starts once T-7694 (the switch) and T-7692 are in: it adds one field to T-7694's rows and stands
 beside T-7692's `Motion` in `LineSvc`. Written 12-26 by reading; nothing was run.
 
