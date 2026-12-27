@@ -416,14 +416,18 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
-- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules
+- T-7998 [P2] {L:other-modes} {after:T-8001} Rubber-tyred metro track, stations and trains under the next rules
   - Context: Anita added it 12-23 as a mode on its own track, like monorail, and settled its ramps, running cost and look 12-24. Its other figures are guesses. Published play doesn't change.
   - Goal: A rubber-tyred metro line can be drawn, constructed, run and saved, and its track is told from regular track at a glance
   - Other: Plan: notes/T-7998-plan.md
-- T-7999 [P2] {L:other-modes} {after:T-7998,T-7997} Maglev track, stations and trains under the next rules
+- T-7999 [P2] {L:other-modes} {after:T-8001,T-7998,T-7997} Maglev track, stations and trains under the next rules
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
+- T-8001 [P2] {L:other-modes} Monorail is its own mode, with a box in Modes
+  - Context: Anita, 12-26: a new game starts with today's modes on, the new ones off, each with its own box. Under the next rules monorail still counts as a train. T-7998 and T-7999 come after it and add their mode as a row.
+  - Goal: Monorail is off until ticked, and is its own kind in filters, timetables and trip shares
+  - Other: Plan: notes/T-8001-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
