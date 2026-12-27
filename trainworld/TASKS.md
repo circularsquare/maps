@@ -247,6 +247,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8041 [P3] {L:small-fixes} A station placed on a Y beside another joins it
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside).
   - Goal: Both legs join the station beside, and the hover shows it
+- T-8044 [P3] {L:small-fixes} A station's Everyday trips hover names the right section
+  - Context: Seen in T-7990: the hover on Everyday trips in the trip explorer ends 'Long trips are above.', but that section is below it.
+  - Goal: The hover points the right way or says nothing
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -410,15 +413,11 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8004 [P2] {L:other-modes} {after:T-7997 and T-8014} Judge the new modes' numbers on the new long trips
+- T-8004 [P2] {L:other-modes} {after:T-7997} Judge the new modes' numbers on the new long trips
   - Context: Hers, 12-25: 0.6 carries the long trips changes too, and she hopes cheaper upkeep for quiet lines makes up for lost demand.
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
-- T-8014 [P2] {L:other-modes} The new Train and High speed numbers
-  - Context: Landing 7 of the new modes. Anita 12-27 on T-7995's figures: 'yeah just put them in'. Two rows of NEXT_TRAIN_TYPES, under the next rules only. Checked. Sonnet.
-  - Goal: Under the next rules Train and High speed run on the agreed numbers
-  - Other: Plan: notes/T-8014-plan.md
 - T-8016 [P3] {L:other-modes} A game short of cars buys them when it opens
   - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' An update that changes trains leaves some old games short, and the next edit is refused or billed for it. They are bought at opening at the usual price, below zero if need be, with the notice the game has.
   - Goal: A game that opens short of cars buys them then, and no edit is refused for them
@@ -583,9 +582,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
-- T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code
-  - Context: Landing 2 of T-7751: drawn_tail_merge in route.rs is a second copy of the crossover code. Checked, fixes in. Opus, 75 min, after T-7964 (same function). About 130 lines fewer. The slowest track kind wins, which changes only merges onto track of mixed kinds.
-  - Goal: One piece of code lays every crossover and merge, with drawn track as before
 - T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops
   - Context: Anita 12-27: a waypoint should be just like a stop. Landing B of T-8011's plan, after A (T-8011: one type holds a line's stops and waypoints). Opus, about 3 h. Its check (notes/T-8011-check2.md) found loading, pasting and five carry cases to settle first. Plan to come: notes/T-8017-plan.md.
   - Goal: A waypoint is an entry among a line's stops, and edits keep it where the player put it
@@ -639,9 +635,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
-  - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
-  - Goal: A crossover is moved only when the longer platform fits nowhere else
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
@@ -794,18 +787,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs
   - Context: Found planning T-8034 (notes/T-8034-plan.md): demand_mem passes the solver only bus stretches and gaps, so the landing's figure diff misses changes to tram stops, stairs, passages, spans, islands and carry-on runs. Its --next run also uses today's riders a car for Train and High speed (notes/T-8014.md, end).
   - Goal: demand_mem gives the solver every network input the game does, under today's and the next rules
+- T-8045 [P3] {L:checks} The code health review counts only real fixes
+  - Context: Found planning T-8029: FIX_WORDS in tools/code_health.py matches words such as 'broken' and 'no longer' in commit subjects, so feature work counts as fixes and files rank too high. T-8033 and T-8037 were ranked by those counts.
+  - Goal: A file's fix count holds only commits that mend a fault, shown on the 12-27 numbers
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8029 [P3] {L:code-health} Split LineInspector and break inspector circular imports
-  - Context: notes/code-health-2026-12-27-ui.md finding 1: app/src/ui/inspector/LineInspector.tsx (1,014 lines, 7 fix commits in 14 days) mixes five responsibilities and hubs import cycles with BusInspector.tsx, CrowdingPanel.tsx, SchedulePanel.tsx, schedule.tsx, GroupInspector.tsx, and ExactStops.tsx. Extract panelSignals.ts, lineQueries.ts, lineParts.tsx, LineTrains.tsx, and StopRow.
-  - Goal: The four inspector circular-import cycles and the decoders, shared widgets, and train controls inside LineInspector.tsx are gone.
 - T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
   - Context: notes/code-health-2026-12-27-ui.md finding 8 and notes/code-health-2026-12-27-demand.md finding 7: bays, focus, and keepSlack in app/src/perfFlags.ts (used in map/rendererParts.ts, workers/demandAside.ts, workers/demandClientMemory.ts, docs/demand-runtime.md) have no live check or tool. LegacyPack, single_pack, Built.closed, and Built.legacy_commutes in sim/src/demand/intercity.rs and intercity/build.rs serve only sites fixtures in intercity/tests.rs. Keep fareHold and carryWasm.
   - Goal: The bays, focus and keepSlack switches and `legacy_commutes` are gone, and the old single pack is compiled only for tests.
 - T-8033 [P3] {L:code-health} Break DemandClient shared state bag and test scheduling rules
-  - Context: notes/code-health-2026-12-27-demand.md finding 1: split DemandClient modules in app/src/workers/ (demandClientSolve.ts, demandClientPublish.ts, demandClientMemory.ts, demandClientPacks.ts, demandQueries.ts, demandAside.ts, demandClientCache.ts, demandProgress.ts, demandLodState.ts) share 750 this.h. reaches, driving 18 fixes in Publish and Solve alone. Extract pure scheduling rules with Node tests, split 309-line receive(), and narrow sibling interfaces.
+  - Context: notes/code-health-2026-12-27-demand.md finding 1: split DemandClient modules in app/src/workers/ (demandClientSolve.ts, demandClientPublish.ts, demandClientMemory.ts, demandClientPacks.ts, demandQueries.ts, demandAside.ts, demandClientCache.ts, demandProgress.ts, demandLodState.ts) share 750 this.h. reaches, driving 18 fixes in Publish and Solve alone. Extract pure scheduling rules with Node tests, split 309-line receive(), and narrow sibling interfaces. Its fix counts may be too high (T-8045): read the commits first.
   - Goal: Direct cross-module writes to sibling DemandClient fields, the monolithic receive() handler, and bag-mocked scheduling tests in demandKept.test.ts are gone.
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
@@ -817,7 +810,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: notes/code-health-2026-12-27-tools.md finding 1: tools/gemini_agent.py (1,260 lines, imported by 17 files), tools/claude_agent.py, and tools/codex_agent.py duplicate 182-250-line run() lifecycles; codex_agent.py:471 already drifted by omitting state and say in runner_report(). Extract tools/worker_runner.py owning lifecycle and reporting, with thin adapters for agy, claude, and codex.
   - Goal: The three duplicated run() lifecycles, the silent codex_agent.py runner_report() drift, and utility imports from gemini_agent.py are gone.
 - T-8037 [P3] {L:code-health} Split tools/agent_cargo.py into pool, gates, tests, and handlers
-  - Context: notes/code-health-2026-12-27-tools.md finding 2: tools/agent_cargo.py (1,589 lines, 30 commits and 6 fixes in 14 days; test_agent_cargo.py 1,263 lines) bundles pool locking, test filtering, rerun gates, and a 172-line _execute checking cmd == test five times. Split into agent_cargo_pool.py, agent_cargo_gates.py, agent_cargo_tests.py, and per-subcommand handlers.
+  - Context: notes/code-health-2026-12-27-tools.md finding 2: tools/agent_cargo.py (1,589 lines, 30 commits and 6 fixes in 14 days; test_agent_cargo.py 1,263 lines) bundles pool locking, test filtering, rerun gates, and a 172-line _execute checking cmd == test five times. Split into agent_cargo_pool.py, agent_cargo_gates.py, agent_cargo_tests.py, and per-subcommand handlers. Its fix counts may be too high (T-8045): read the commits first.
   - Goal: The four-subsystem monolith and interleaved 172-line _execute dispatch in tools/agent_cargo.py are gone.
 
 ## Waits on a rebuild
