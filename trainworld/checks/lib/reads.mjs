@@ -369,18 +369,26 @@ export const STATE = {
     if (near) { const k = Math.cos((near[1] * Math.PI) / 180); for (const s of all) s.m = Math.hypot((s.lng - near[0]) * k, s.lat - near[1]) * 111320; all.sort((a, b) => a.m - b.m); }
     return all.slice(0, limit);
   },
-  /** lines: number, id, name, stop ids, status, trains needed by level, exact-stop flag and waypoints */
-  lines: () => {
-    const w = window.tw.world.value;
+  /** lines: number, id, name, stop ids, status, trains needed by level, exact-stop flag and waypoints; `detail` adds kind, cars, issue, km */
+  lines: (arg) => {
+    const w = window.tw.world.value, detail = !!arg?.detail;
     return w.save.lines.map((l) => {
       const st = w.lineStats[l.id];
-      return {
+      const row = {
         num: l.num, id: l.id, name: l.name,
         stops: l.stops.map(Number),
         status: st?.status ?? null,
         trains: st?.trainsNeeded ?? null,
         exact: !!st?.exact,
         vias: (st?.vias ?? []).map((v) => ({ index: v.index, edge: v.edge, slot: v.slot, at: v.at, gap: v.gap })),
+      };
+      if (!detail) return row;
+      return {
+        ...row,
+        kind: st?.bus?.ferry ? 'ferry' : st?.bus ? 'bus' : st?.tram ? 'tram' : st?.type ?? null,
+        cars: st?.cars ?? null,
+        issue: st?.issue ?? null,
+        km: st?.km ?? null,
       };
     });
   },

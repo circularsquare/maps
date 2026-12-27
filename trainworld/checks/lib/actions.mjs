@@ -20,6 +20,22 @@
 
 const PRESS_SETTLE_MS = 120;
 
+/** One row from `lines` or `stations` by number (or digits-only text), exact name, selection, or sole row. */
+function pickOne(rows, which, kind, selected) {
+  const num = (r) => r.num ?? r.id;
+  const show = (xs) => xs.slice(0, 10).map((r) => `${num(r)} "${r.name}"`).join(', ') + (xs.length > 10 ? ` (+${xs.length - 10} more)` : '');
+  const target = which ?? (selected?.kind === kind ? selected[kind] : null);
+  if (target === null || target === undefined) {
+    if (rows.length === 1) return rows[0];
+    throw new Error(`no ${kind} given and none selected; ${kind}s: ${rows.length ? show(rows) : 'none'}`);
+  }
+  const byNum = typeof target === 'number' || (typeof target === 'string' && /^\d+$/.test(target));
+  const matches = byNum ? rows.filter((r) => num(r) === Number(target)) : rows.filter((r) => r.name === target);
+  if (matches.length === 1) return matches[0];
+  if (!matches.length) throw new Error(`no ${kind} ${JSON.stringify(target)}; ${kind}s: ${rows.length ? show(rows) : 'none'}`);
+  throw new Error(`${matches.length} ${kind}s ${byNum ? 'with number' : 'named'} ${JSON.stringify(target)}: ${show(matches)}`);
+}
+
 /** poll `get` until `ok(value)`; the last value, or throws naming `what` after `timeout` ms */
 async function until(d, get, ok, { timeout = 30000, every = 150, what = 'a condition' } = {}) {
   const t0 = Date.now();
@@ -709,7 +725,12 @@ export function actions(d) {
     state: {
       counts: () => state('counts'),
       lines: () => state('lines'),
+      line: async (which) => pickOne(await state('lines', { detail: true }), which, 'line', which == null ? await state('selection') : null),
       stations: (opts) => state('stations', opts ?? {}),
+      station: async (which) => {
+        const s = pickOne(await state('stations', {}), which, 'station', which == null ? await state('selection') : null);
+        return { ...s, at: [s.lng, s.lat] };
+      },
       edgesFrom: (from = 0) => state('edgesFrom', { from }),
       drawing: () => state('drawing'),
       demand: () => state('demand'),

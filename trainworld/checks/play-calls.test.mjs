@@ -132,3 +132,137 @@ test('settled requires a fresh draw and two panel frames after a follow-up edit'
   delete tw.unsettled;
   assert.throws(() => settle(), /Restart Vite/);
 });
+
+test('state.line and state.station pick by number, digits, name, selection or sole row and throw on missing or doubled names', async () => {
+  const lines = [
+    { num: 1, id: '1', name: '28', stops: [10, 20], kind: 'train', cars: 4, issue: null, km: 5 },
+    { num: 28, id: '28', name: 'Red', stops: [20, 30], kind: 'tram', cars: 2, issue: null, km: 3 },
+    { num: 3, id: '3', name: 'Dup', stops: [10, 30], kind: 'bus', cars: 1, issue: null, km: 2 },
+    { num: 4, id: '4', name: 'Dup', stops: [20, 30], kind: 'ferry', cars: 1, issue: 'NoWayBack', km: 1 },
+  ];
+  const stations = [
+    { id: 10, name: '28', lng: -74, lat: 40.7, built: true, length: 200, upgrades: 0 },
+    { id: 28, name: 'Central', lng: -73.9, lat: 40.8, built: true, length: 200, upgrades: 0 },
+    { id: 12, name: 'Twin', lng: -73.8, lat: 40.6, built: true, length: 200, upgrades: 0 },
+    { id: 13, name: 'Twin', lng: -73.7, lat: 40.5, built: true, length: 200, upgrades: 0 },
+  ];
+  let selection = null, lineRows = lines, stationRows = stations;
+  const asked = [];
+  const { run } = probe({
+    state: (name, arg) => {
+      asked.push([name, arg]);
+      if (name === 'lines') return arg?.detail ? lineRows : lineRows.map(({ kind, cars, issue, km, ...r }) => r);
+      if (name === 'stations') return stationRows;
+      if (name === 'selection') return selection;
+      throw new Error(`unexpected ${name}`);
+    },
+  });
+  assert.equal((await run('state.line(1)')).num, 1);
+  assert.deepEqual(asked, [['lines', { detail: true }]]);
+  assert.equal((await run('state.line("28")')).name, 'Red');
+  assert.equal((await run('state.line("Red")')).num, 28);
+  assert.equal((await run('state.line("1")')).name, '28');
+  selection = { kind: 'line', line: '28' };
+  assert.equal((await run('state.line()')).name, 'Red');
+  assert.equal((await run('state.line(null)')).name, 'Red');
+  selection = { kind: 'station', station: '10' };
+  await assert.rejects(run('state.line()'), /no line given and none selected; lines: 1 "28", 28 "Red", 3 "Dup", 4 "Dup"/);
+  await assert.rejects(run('state.line("Missing")'), /no line "Missing"; lines: 1 "28", 28 "Red", 3 "Dup", 4 "Dup"/);
+  await assert.rejects(run('state.line("Dup")'), /2 lines named "Dup": 3 "Dup", 4 "Dup"/);
+  await assert.rejects(run('state("line")'), /no read state\.line/);
+
+  const st10 = await run('state.station(10)');
+  assert.equal(st10.id, 10);
+  assert.deepEqual(st10.at, [-74, 40.7]);
+  assert.equal(stations[0].at, undefined);
+  assert.equal((await run('state.station("28")')).name, 'Central');
+  assert.equal((await run('state.station("Central")')).id, 28);
+  assert.deepEqual(await run('state.station()').then((s) => [s.id, s.at]), [10, [-74, 40.7]]);
+  assert.deepEqual(asked.slice(-1)[0], ['selection', undefined]);
+  assert.equal(asked.some(([n, a]) => n === 'stations' && a === undefined), false);
+  await assert.rejects(run('state.station("Twin")'), /2 stations named "Twin": 12 "Twin", 13 "Twin"/);
+  await assert.rejects(run('state.station("Nope")'), /no station "Nope"; stations: 10 "28", 28 "Central", 12 "Twin", 13 "Twin"/);
+  await assert.rejects(run('state("station")'), /no read state\.station/);
+
+  lineRows = [lines[1]];
+  stationRows = [stations[1]];
+  selection = { kind: 'station', station: '99' };
+  assert.equal((await run('state.line()')).num, 28);
+  await assert.rejects(run('state.station()'), /no station "99"; stations: 28 "Central"/);
+  selection = null;
+  assert.deepEqual((await run('state.station()')).at, [-73.9, 40.8]);
+
+  lineRows = Array.from({ length: 12 }, (_, i) => ({ num: i + 1, id: String(i + 1), name: `L${i + 1}` }));
+  await assert.rejects(run('state.line("Missing")'), (err) => {
+    assert.match(err.message, /10 "L10" \(\+2 more\)/);
+    assert.doesNotMatch(err.message, /11 "L11"/);
+    return true;
+  });
+});
+
+test('STATE.lines keeps its default fields and adds kind, cars, issue and km only with detail', () => {
+  const tw = {
+    world: {
+      value: {
+        save: {
+          lines: [
+            { num: 1, id: '1', name: 'Express', stops: ['10', '20'] },
+            { num: 2, id: '2', name: 'Tram', stops: ['10'] },
+            { num: 3, id: '3', name: 'Bus', stops: ['20'] },
+            { num: 4, id: '4', name: 'Ferry', stops: ['20'] },
+            { num: 5, id: '5', name: 'Uncomputed', stops: [] },
+          ],
+        },
+        lineStats: {
+          1: { status: 'broken', trainsNeeded: [2, 1, 1], exact: true, vias: [{ index: 0, edge: 9, slot: 1, at: 0.5, gap: 0 }], type: 'highSpeed', tram: false, cars: 8, issue: 'NoWayBack', km: 12.5 },
+          2: { status: 'running', trainsNeeded: [1, 1, 1], exact: false, vias: [], type: 'tram', tram: true, cars: 2, km: 3 },
+          3: { status: 'running', trainsNeeded: [1, 1, 1], bus: { ferry: false }, cars: 1, km: 4 },
+          4: { status: 'running', trainsNeeded: [1, 1, 1], bus: { ferry: true }, cars: 1, km: 2 },
+        },
+      },
+    },
+  };
+  const readLines = runInNewContext(`(${STATE.lines})`, { window: { tw } });
+  const baseKeys = ['num', 'id', 'name', 'stops', 'status', 'trains', 'exact', 'vias'];
+  for (const arg of [undefined, null, {}, { detail: false }]) {
+    const rows = arg === undefined ? readLines() : readLines(arg);
+    assert.equal(rows.length, 5);
+    for (const r of rows) assert.deepEqual(Object.keys(r), baseKeys);
+    assert.deepEqual(rows[0].stops, [10, 20]);
+  }
+  const detailed = readLines({ detail: true });
+  assert.deepEqual(Object.keys(detailed[0]), [...baseKeys, 'kind', 'cars', 'issue', 'km']);
+  assert.deepEqual(detailed.map((r) => ({ kind: r.kind, cars: r.cars, issue: r.issue, km: r.km })), [
+    { kind: 'highSpeed', cars: 8, issue: 'NoWayBack', km: 12.5 },
+    { kind: 'tram', cars: 2, issue: null, km: 3 },
+    { kind: 'bus', cars: 1, issue: null, km: 4 },
+    { kind: 'ferry', cars: 1, issue: null, km: 2 },
+    { kind: null, cars: null, issue: null, km: null },
+  ]);
+});
+
+test('shot moves the camera before settling when given at, skips camera without at, and refuses zoom alone', async () => {
+  const events = [];
+  const { g, run } = probe({
+    camera: async (v) => events.push(['camera', v.center, v.zoom]),
+    state: async (name) => {
+      if (name === 'mapIdle') return true;
+      events.push([name]);
+    },
+  });
+  g.shot = (name, opts) => events.push(['shot', name, opts.at, opts.zoom, opts.element]);
+  await run('await shot("x", { at: [1, 2], zoom: 15, element: "#panel" })');
+  await run('await shot("y", { at: [3, 4] })');
+  await run('await shot("z")');
+  await run('await shot("v", { at: [5, 6], now: true })');
+  assert.deepEqual(events, [
+    ['camera', [1, 2], 15], ['settle'], ['shot', 'x', undefined, undefined, '#panel'],
+    ['camera', [3, 4], undefined], ['settle'], ['shot', 'y', undefined, undefined, undefined],
+    ['settle'], ['shot', 'z', undefined, undefined, undefined],
+    ['camera', [5, 6], undefined], ['shot', 'v', undefined, undefined, undefined],
+  ]);
+  events.length = 0;
+  await assert.rejects(run('shot("w", { zoom: 15 })'), /zoom needs at/);
+  await assert.rejects(run('shot("w", { at: null, zoom: 15 })'), /zoom needs at/);
+  assert.deepEqual(events, []);
+});

@@ -32,9 +32,11 @@
 //                        splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,
 //                        addExactStop, platformEdge, stationUpgrade; see.panel(), see.blueprintBar(),
 //                        see.platformPicture(), see.upgrades(), see.exactStops(), see.tags(), see.feedback(),
-//                        see.notes(), state.counts(), state.edgesFrom(), state.lines(), state.snapTargets(),
+//                        see.notes(), state.counts(), state.edgesFrom(), state.snapTargets(),
 //                        state.trackPoint(), state.snapAt(), state.dragHandles(), state.bonks(), state.movePlan(),
-//                        state.picked(), state.trips(), state.bubbles({ kind }), ...
+//                        state.picked(), state.trips(), state.bubbles({ kind }), ... (state.lines() is for all lines)
+//   state.line(which)    one line by number (digits mean the number), exact name, or selected/only one; adds kind, cars, issue, km. e.g. state.line('Red')
+//   state.station(which) one station the same way, plus at: [lng, lat]. e.g. state.station(12)
 //   state(name, arg), see(name, arg) take the raw read argument, e.g. state("edgesFrom", { from: 5 })
 //   edit(item)           one item as in `edits` below, e.g. await edit({ across: [-73.93, 40.66] })
 //   wait.settled()       edits shown, camera still, map and panels drawn. Returns { ms }. Trips and line lanes may follow.
@@ -44,7 +46,7 @@
 //   wait.bubbles({ kind, n })  demand bubbles drawn (each with its lngLat to press)
 //   wait.lines(n)        n lines or more;  wait.days(n)  the clock n game days on (it must run; ~90 s a day at speed 2)
 //   wait.until(get, ok)  any condition (`get` async, `ok` on its value)
-//   shot(name, opts)     waits for settled first. Use { now: true } for an immediate picture.
+//   shot(name, opts)     waits for settled first; { now: true } skips settling; { at: [lng, lat], zoom? } moves the camera first (stays there; zoom needs at). e.g. shot('a', { at: s.at, zoom: 15 })
 //   clock({ run, speed }) start/stop the clock, speed step 0-2;  sim(read, arg) as the sim command
 //   g, page              the game object and the Playwright page, for anything else
 // A wait gives up after 20 s ({ timeout: ms } for longer), the final and days at the call's --timeout (60 s). The answer:
@@ -594,7 +596,9 @@ export async function runDo(g, code, deadline, calls) {
     see: callTable('see', g.see, SEE, g.driver), state: callTable('state', g.state, STATE, g.driver),
     clock, sim: calls.sim,
     edit: async (item) => (await runEdits(g, [item], deadline, calls)).edits[0],
-    async shot(name, { now = false, ...opts } = {}) {
+    async shot(name, { now = false, at, zoom, ...opts } = {}) {
+      if (zoom != null && at == null) throw new Error('zoom needs at');
+      if (at != null) await g.act.camera(at, zoom);
       if (!now) await wait.settled(opts);
       return g.shot(name, opts);
     },
