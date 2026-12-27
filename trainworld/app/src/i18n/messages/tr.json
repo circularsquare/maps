@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "küçük vapur bilet ücreti",
   "moneyTab.ferrySmallTip": "Küçük teknelerdeki binişlerde yalnızca taban ücretin üzerindeki mesafe ücretini çarpar.",
   "moneyTab.ferryTip": "Orta boy teknelerdeki binişlerde yalnızca taban ücretin üzerindeki mesafe ücretini çarpar.",
-  "moneyTab.fleetName": "{fleet, select, cars {Tren vagonları} fastCars {Yüksek hızlı vagonlar} tramCars {Tramvay vagonları} buses {Otobüsler} artBuses {Körüklü otobüsler} smallBoats {Küçük vapurlar} mediumBoats {Orta boy vapurlar} largeBoats {Büyük vapurlar} other {Vapurlar}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Tren vagonları} fastCars {Yüksek hızlı vagonlar} tramCars {Tramvay vagonları} monorailCars {Monoray vagonları} buses {Otobüsler} artBuses {Körüklü otobüsler} smallBoats {Küçük vapurlar} mediumBoats {Orta boy vapurlar} largeBoats {Büyük vapurlar} other {Vapurlar}}",
   "moneyTab.hsCarTip": "Bir yüksek hızlı vagon {price} tutar. İşletme maliyeti {rule}. Yüksek hızlı trenli hatlar yalnızca bunları kullanır.",
   "moneyTab.hsr": "Yüksek hızlı",
   "moneyTab.hsrFare": "yüksek hızlı bilet ücreti",

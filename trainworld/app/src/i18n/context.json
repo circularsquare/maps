@@ -1726,6 +1726,7 @@
   "moneyTab.boatTip": "Hover on the name of a kind of boat in the Vehicles list. price: money, e.g. \"$3M\"; rule: a cost rule, e.g. \"$60 per boat-km\"; port: money, e.g. \"$20M\".",
   "moneyTab.boatsCost": "Last line of the hover on the Running trains row, when the network has boats. rule: a cost rule, e.g. \"$60 per boat-km\".",
   "moneyTab.tramCarTip": "Hover on the name Tram cars in the Vehicles list. price: money, such as $2M. rule: the running cost rule, such as $4 per train-km plus $2 per car-km.",
+  "moneyTab.monorailCarTip": "Hover on the name Monorail cars in the Vehicles list. price: money, such as $3M. rule: the running cost rule, such as $4 per train-km plus $2 per car-km.",
   "moneyTab.borrow": "Row label in the Money tab's loan section, beside three amount buttons.",
   "moneyTab.borrowTip": "Hover on a Borrow amount button. amount: money, e.g. \"$1B\"; payment: money, e.g. \"$40M\"; days: 30.",
   "moneyTab.borrowed": "Row label in the Money tab's loan section: the amount of the loan taken.",

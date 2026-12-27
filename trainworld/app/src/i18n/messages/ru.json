@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "тариф малого парома",
   "moneyTab.ferrySmallTip": "Умножает только тариф за расстояние сверх базового на малых судах.",
   "moneyTab.ferryTip": "Умножает только тариф за расстояние сверх базового на средних судах.",
-  "moneyTab.fleetName": "{fleet, select, cars {Вагоны поездов} fastCars {Скоростные вагоны} tramCars {Трамвайные вагоны} buses {Автобусы} artBuses {Сочленённые автобусы} smallBoats {Малые паромы} mediumBoats {Средние паромы} largeBoats {Большие паромы} other {Паромы}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Вагоны поездов} fastCars {Скоростные вагоны} tramCars {Трамвайные вагоны} monorailCars {Вагоны монорельса} buses {Автобусы} artBuses {Сочленённые автобусы} smallBoats {Малые паромы} mediumBoats {Средние паромы} largeBoats {Большие паромы} other {Паромы}}",
   "moneyTab.hsCarTip": "Скоростной вагон стоит {price}. Эксплуатационные расходы: {rule}. Линии со скоростными поездами используют только такие вагоны.",
   "moneyTab.hsr": "Скоростные",
   "moneyTab.hsrFare": "тариф скоростных линий",

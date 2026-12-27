@@ -1,7 +1,6 @@
 // Money and the ledger: the day and hour entries, regions, settling, and what the Money panel reads (T-2374).
 
 import type { TrackApi } from "../wasm/track/sim";
-import { TRAIN_TYPES } from "../game/trackSpecs";
 import { PERIODS } from "../game/periods";
 import { boardedBy, QUEUE_STRIDE, readBoardHour } from "../game/boarding";
 import { loanDrain } from "../game/loan";
@@ -229,9 +228,6 @@ export function moneyState(): MoneyBody {
   const a = cs.api!;
   dayEntry(ledgerDay(moneyNow()));
   hourEntry(Math.floor(moneyNow() / 3600));
-  // both by fleet number (money.rs `FLEET_ROWS`)
-  const [fleet, fleetFast, fleetBus, fleetFerry, fleetTram, fleetFerrySmall, fleetFerryLarge, fleetBusArt] = a.fleets();
-  const [carsNeeded, carsNeededFast, busesNeeded, boatsNeeded, tramsNeeded, boatsNeededSmall, boatsNeededLarge, busesNeededArt] = a.fleet_needed();
   return {
     cash: a.cash(),
     dayShift,
@@ -241,15 +237,7 @@ export function moneyState(): MoneyBody {
     ...(cs.modded ? { modded: true } : {}),
     ...(Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}),
     game,
-    fleet, carsNeeded,
-    fleetFast, carsNeededFast,
-    fleetBus, busesNeeded,
-    fleetBusArt, busesNeededArt,
-    fleetFerry, boatsNeeded,
-    fleetFerrySmall, boatsNeededSmall,
-    fleetFerryLarge, boatsNeededLarge,
-    fleetTram, tramsNeeded,
-    tramPrice: TRAIN_TYPES.tram.carPrice,
+    fleets: Array.from(a.fleets()), fleetsNeeded: Array.from(a.fleet_needed()),
     ...cs.prices,
     upkeep: { total: upkeepPerDay() },
     loan: cs.loan && { ...cs.loan },

@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "tarifa de ferri petit",
   "moneyTab.ferrySmallTip": "Multiplica només la tarifa per distància per sobre de la base en viatges en vaixells petits.",
   "moneyTab.ferryTip": "Multiplica només la tarifa per distància per sobre de la base en viatges en vaixells mitjans.",
-  "moneyTab.fleetName": "{fleet, select, cars {Vagons de tren} fastCars {Vagons d’alta velocitat} tramCars {Vagons de tramvia} buses {Autobusos} artBuses {Autobusos articulats} smallBoats {Vaixells petits} mediumBoats {Vaixells mitjans} largeBoats {Vaixells grans} other {Vaixells}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Vagons de tren} fastCars {Vagons d’alta velocitat} tramCars {Vagons de tramvia} monorailCars {Vagons de monocarril} buses {Autobusos} artBuses {Autobusos articulats} smallBoats {Vaixells petits} mediumBoats {Vaixells mitjans} largeBoats {Vaixells grans} other {Vaixells}}",
   "moneyTab.hsCarTip": "Un vagó d’alta velocitat costa {price}. Costos d’explotació: {rule}. Les línies amb trens d’alta velocitat només fan servir aquests vagons.",
   "moneyTab.hsr": "Alta velocitat",
   "moneyTab.hsrFare": "tarifa d’alta velocitat",

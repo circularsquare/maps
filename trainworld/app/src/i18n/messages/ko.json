@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "소형 페리 요금",
   "moneyTab.ferrySmallTip": "소형 선박 탑승 시 기본 요금을 초과하는 거리 요금에만 적용됩니다.",
   "moneyTab.ferryTip": "중형 선박 탑승 시 기본 요금을 초과하는 거리 요금에만 적용됩니다.",
-  "moneyTab.fleetName": "{fleet, select, cars {열차 차량} fastCars {고속 차량} tramCars {트램 차량} buses {버스} artBuses {굴절 버스} smallBoats {소형 배} mediumBoats {중형 배} largeBoats {대형 배} other {배}}",
+  "moneyTab.fleetName": "{fleet, select, cars {열차 차량} fastCars {고속 차량} tramCars {트램 차량} monorailCars {모노레일 차량} buses {버스} artBuses {굴절 버스} smallBoats {소형 배} mediumBoats {중형 배} largeBoats {대형 배} other {배}}",
   "moneyTab.hsCarTip": "고속 차량 1량: {price}. 운행비: {rule}. 고속 열차 노선에는 이 차량만 쓰여요.",
   "moneyTab.hsr": "고속",
   "moneyTab.hsrFare": "고속 요금",

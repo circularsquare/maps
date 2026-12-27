@@ -1897,7 +1897,7 @@
   "moneyTab.ferrySmallFare": "أجرة العبّارة الصغيرة",
   "moneyTab.ferrySmallTip": "يضرب أجرة المسافة فوق الأجرة الأساسية فقط للرحلات على القوارب الصغيرة.",
   "moneyTab.ferryTip": "يضرب أجرة المسافة فوق الأجرة الأساسية فقط للرحلات على القوارب المتوسطة.",
-  "moneyTab.fleetName": "{fleet, select, cars {عربات القطارات} fastCars {العربات فائقة السرعة} tramCars {عربات الترام} buses {الحافلات} artBuses {الحافلات المفصلية} smallBoats {القوارب الصغيرة} mediumBoats {القوارب المتوسطة} largeBoats {القوارب الكبيرة} other {القوارب}}",
+  "moneyTab.fleetName": "{fleet, select, cars {عربات القطارات} fastCars {العربات فائقة السرعة} tramCars {عربات الترام} monorailCars {عربات المونوريل} buses {الحافلات} artBuses {الحافلات المفصلية} smallBoats {القوارب الصغيرة} mediumBoats {القوارب المتوسطة} largeBoats {القوارب الكبيرة} other {القوارب}}",
   "moneyTab.hsCarTip": "تكلّف العربة فائقة السرعة {price}. تكاليف التشغيل {rule}. تستخدم خطوط القطارات فائقة السرعة هذه فقط.",
   "moneyTab.hsr": "فائق السرعة",
   "moneyTab.hsrFare": "أجرة فائق السرعة",

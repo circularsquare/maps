@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "小型船の運賃",
   "moneyTab.ferrySmallTip": "小型船の乗車について、基本運賃を超える距離運賃のみに掛かります。",
   "moneyTab.ferryTip": "中型船の乗車について、基本運賃を超える距離運賃のみに掛かります。",
-  "moneyTab.fleetName": "{fleet, select, cars {列車の車両} fastCars {高速車両} tramCars {トラム車両} buses {バス} artBuses {連節バス} smallBoats {小型船} mediumBoats {中型船} largeBoats {大型船} other {船}}",
+  "moneyTab.fleetName": "{fleet, select, cars {列車の車両} fastCars {高速車両} tramCars {トラム車両} monorailCars {モノレール車両} buses {バス} artBuses {連節バス} smallBoats {小型船} mediumBoats {中型船} largeBoats {大型船} other {船}}",
   "moneyTab.hsCarTip": "高速車両は1両{price}です。運行費は{rule}です。高速列車の路線はこの車両だけを使います。",
   "moneyTab.hsr": "高速",
   "moneyTab.hsrFare": "高速の運賃",

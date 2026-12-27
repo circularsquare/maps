@@ -2720,7 +2720,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
   longer needs stay in the depot as spares and serve the next line that grows, any line's (T-631).
   Loaded fleets count as already paid. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
-  cars, tram cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
+  cars, tram cars, monorail cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
   not in use (the same, faded), needed only at other hours or by a line not running, an inactive city's too; spare (tan),

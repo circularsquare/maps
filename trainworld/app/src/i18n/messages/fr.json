@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "tarif du petit ferry",
   "moneyTab.ferrySmallTip": "Multiplie uniquement le tarif kilométrique au-delà du tarif de base sur les petits bateaux.",
   "moneyTab.ferryTip": "Multiplie uniquement le tarif kilométrique au-delà du tarif de base sur les bateaux moyens.",
-  "moneyTab.fleetName": "{fleet, select, cars {Wagons de train} fastCars {Wagons grande vitesse} tramCars {Wagons de tramway} buses {Bus} artBuses {Bus articulés} smallBoats {Petits bateaux} mediumBoats {Bateaux moyens} largeBoats {Grands bateaux} other {Bateaux}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Wagons de train} fastCars {Wagons grande vitesse} tramCars {Wagons de tramway} monorailCars {Wagons de monorail} buses {Bus} artBuses {Bus articulés} smallBoats {Petits bateaux} mediumBoats {Bateaux moyens} largeBoats {Grands bateaux} other {Bateaux}}",
   "moneyTab.hsCarTip": "Un wagon grande vitesse coûte {price}. Frais d’exploitation : {rule}. Les lignes à grande vitesse n’utilisent que ces wagons.",
   "moneyTab.hsr": "Grande vitesse",
   "moneyTab.hsrFare": "tarif grande vitesse",

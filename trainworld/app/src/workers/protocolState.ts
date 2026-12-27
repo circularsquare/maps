@@ -41,12 +41,10 @@ export interface MoneyState {
    * before the slot list says it is playing, so the page scores a game only while this is the slot list's `game`
    * (T-3687). */
   game: number;
-  /** cars owned, and the cars the running lines need */
-  fleet: number;
-  carsNeeded: number;
-  /** high-speed cars owned and needed (T-817): spares of one kind never serve the other */
-  fleetFast: number;
-  carsNeededFast: number;
+  /** vehicles owned, and those the running lines need, one pool a kind (spares of one never serve another), by the
+   * sim's fleet number (money.rs `FLEET_ROWS`); game/fleets.ts reads a pool */
+  fleets: number[];
+  fleetsNeeded: number[];
   /** US$M per car, US$ per car-km and per train-km (the real figures) (sim/src/track/params.rs) */
   carPrice: number;
   runCostCarKm: number;
@@ -73,30 +71,17 @@ export interface MoneyState {
   upkeep: { total: number };
   /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002) */
   upkeepUpgradeShare: number;
-  /** T-1464: buses owned and needed; a bus's price US$M, its running cost a bus-km and a route's
-   * upkeep a road-km a day (real US$), a route's price a road-km US$M */
-  fleetBus: number;
-  busesNeeded: number;
+  /** T-1464: a bus's price US$M, its running cost a bus-km and a route's upkeep a road-km a day (real US$), a
+   * route's price a road-km US$M */
   busPrice: number;
   runCostBusKm: number;
   upkeepBusKm: number;
   busRouteKm: number;
-  /** T-5565: the above are Standard buses'; Articulated buses owned and needed, a bus's price US$M and its running
-   * cost a bus-km (real US$) */
-  fleetBusArt: number;
-  busesNeededArt: number;
+  /** T-5565: the above are Standard buses'; an Articulated bus's price US$M and its running cost a bus-km (real US$) */
   artBusPrice: number;
   runCostArtBusKm: number;
-  /** T-2193: boats owned and needed; a boat's price US$M, its running cost a boat-km (real US$), a
-   * port's upkeep a day (real US$) and its price US$M */
-  fleetFerry: number;
-  boatsNeeded: number;
-  /** T-3892: the above are Medium boats'; Small and Large boats owned and needed, their prices US$M and
-   * running costs a boat-km (real US$) */
-  fleetFerrySmall: number;
-  boatsNeededSmall: number;
-  fleetFerryLarge: number;
-  boatsNeededLarge: number;
+  /** T-3892: Small and Large boats' prices US$M and running costs a boat-km (real US$); Medium's, `boatPrice` and
+   * `runCostBoatKm`, are below */
   smallBoatPrice: number;
   runCostSmallBoatKm: number;
   largeBoatPrice: number;
@@ -106,10 +91,8 @@ export interface MoneyState {
   brtRouteKm: number;
   upkeepBrtKm: number;
   brtKmh: number;
-  /** T-2926: tram cars (20 m sections) owned and needed, and a car's price US$M */
-  fleetTram: number;
-  tramsNeeded: number;
-  tramPrice: number;
+  /** T-2193: a boat's price US$M, its running cost a boat-km (real US$), a port's upkeep a day (real US$) and its
+   * price US$M */
   boatPrice: number;
   runCostBoatKm: number;
   upkeepPort: number;

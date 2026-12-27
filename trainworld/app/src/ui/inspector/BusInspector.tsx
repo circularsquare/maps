@@ -18,8 +18,9 @@ import { sayConstructed } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { busKmByRegion } from "../../game/regionRules";
 import { zoneCountry } from "../../game/cities";
-import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
-import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
+import { BOATS, boatOf, type Boat } from "../../game/boats";
+import { boatFleet, busFleet, fleetStock } from "../../game/fleets";
+import { BUSES, busSizeOf, type BusSize } from "../../game/buses";
 import { capacity } from "../../game/boarding";
 import { t, tRich } from "../../i18n";
 import { Price } from "../MoneyText";
@@ -360,7 +361,7 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
     let s = t("busInspector.boatTip", { riders: exact(Math.round(capacity(BOATS[b].cars).crush)), speed: speed(BOATS[b].kmh) });
     const need = fleetOf(st);
     if (m && b !== now && ownsVehicles(st) && need > 0) {
-      const k = boatStock(m, b);
+      const k = fleetStock(m, boatFleet(b));
       s += "\n" + sizeBought("boat", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
     }
     return s;
@@ -386,7 +387,7 @@ function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus
     let s = t("busInspector.busSizeTip", { riders: exact(Math.round(capacity(BUSES[b].cars).crush)) });
     const need = fleetOf(st);
     if (m && b !== now && ownsVehicles(st) && need > 0) {
-      const k = busStock(m, b);
+      const k = fleetStock(m, busFleet(b));
       s += "\n" + sizeBought("bus", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
     }
     return s;

@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "小型渡輪票價",
   "moneyTab.ferrySmallTip": "僅對小型船隻搭乘中超出基本票價的里程票價生效。",
   "moneyTab.ferryTip": "僅對中型船隻搭乘中超出基本票價的里程票價生效。",
-  "moneyTab.fleetName": "{fleet, select, cars {列車車廂} fastCars {高速車廂} tramCars {路面電車車廂} buses {公車} artBuses {雙節公車} smallBoats {小型船} mediumBoats {中型船} largeBoats {大型船} other {船}}",
+  "moneyTab.fleetName": "{fleet, select, cars {列車車廂} fastCars {高速車廂} tramCars {路面電車車廂} monorailCars {單軌車廂} buses {公車} artBuses {雙節公車} smallBoats {小型船} mediumBoats {中型船} largeBoats {大型船} other {船}}",
   "moneyTab.hsCarTip": "一節高速車廂要{price}。運行費用為{rule}。有高速列車的路線只用這種車廂。",
   "moneyTab.hsr": "高速",
   "moneyTab.hsrFare": "高速票價",

@@ -1828,7 +1828,7 @@
   "moneyTab.ferrySmallFare": "taryfa małego promu",
   "moneyTab.ferrySmallTip": "Mnoży wyłącznie taryfę za dystans powyżej opłaty bazowej na małych łodziach.",
   "moneyTab.ferryTip": "Mnoży wyłącznie taryfę za dystans powyżej opłaty bazowej na średnich łodziach.",
-  "moneyTab.fleetName": "{fleet, select, cars {Wagony kolejowe} fastCars {Wagony dużych prędkości} tramCars {Wagony tramwajowe} buses {Autobusy} artBuses {Autobusy przegubowe} smallBoats {Małe łodzie} mediumBoats {Średnie łodzie} largeBoats {Duże łodzie} other {Łodzie}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Wagony kolejowe} fastCars {Wagony dużych prędkości} tramCars {Wagony tramwajowe} monorailCars {Wagony kolei jednoszynowej} buses {Autobusy} artBuses {Autobusy przegubowe} smallBoats {Małe łodzie} mediumBoats {Średnie łodzie} largeBoats {Duże łodzie} other {Łodzie}}",
   "moneyTab.hsCarTip": "Wagon dużych prędkości kosztuje {price}. Koszty eksploatacji: {rule}. Korzystają z nich tylko linie dużych prędkości.",
   "moneyTab.hsr": "Dużych prędkości",
   "moneyTab.hsrFare": "taryfa dużych prędkości",

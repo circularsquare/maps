@@ -1826,7 +1826,7 @@
   "moneyTab.ferrySmallFare": "tariffa traghetto piccolo",
   "moneyTab.ferrySmallTip": "Moltiplica solo la tariffa chilometrica oltre la base per le corse su barche piccole.",
   "moneyTab.ferryTip": "Moltiplica solo la tariffa chilometrica oltre la base per le corse su barche medie.",
-  "moneyTab.fleetName": "{fleet, select, cars {Carrozze dei treni} fastCars {Carrozze alta velocità} tramCars {Vetture tram} buses {Autobus} artBuses {Autobus autosnodati} smallBoats {Battelli piccoli} mediumBoats {Battelli medi} largeBoats {Battelli grandi} other {Battelli}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Carrozze dei treni} fastCars {Carrozze alta velocità} tramCars {Vetture tram} monorailCars {Vetture monorotaia} buses {Autobus} artBuses {Autobus autosnodati} smallBoats {Battelli piccoli} mediumBoats {Battelli medi} largeBoats {Battelli grandi} other {Battelli}}",
   "moneyTab.hsCarTip": "Una carrozza alta velocità costa {price}. Costi di esercizio {rule}. Le linee con treni ad alta velocità usano solo queste.",
   "moneyTab.hsr": "Alta velocità",
   "moneyTab.hsrFare": "tariffa alta velocità",

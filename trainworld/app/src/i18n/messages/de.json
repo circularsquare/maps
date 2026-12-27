@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "Fahrpreis kleine Fähre",
   "moneyTab.ferrySmallTip": "Multipliziert nur den Streckentarif über dem Grundtarif auf kleinen Booten.",
   "moneyTab.ferryTip": "Multipliziert nur den Streckentarif über dem Grundtarif auf mittleren Booten.",
-  "moneyTab.fleetName": "{fleet, select, cars {Zugwagen} fastCars {Hochgeschwindigkeitswagen} tramCars {Straßenbahnwagen} buses {Busse} artBuses {Gelenkbusse} smallBoats {Kleine Boote} mediumBoats {Mittelgroße Boote} largeBoats {Große Boote} other {Boote}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Zugwagen} fastCars {Hochgeschwindigkeitswagen} tramCars {Straßenbahnwagen} monorailCars {Einschienenbahnwagen} buses {Busse} artBuses {Gelenkbusse} smallBoats {Kleine Boote} mediumBoats {Mittelgroße Boote} largeBoats {Große Boote} other {Boote}}",
   "moneyTab.hsCarTip": "Ein Hochgeschwindigkeitswagen kostet {price}. Betriebskosten: {rule}. Linien mit Hochgeschwindigkeitszügen nutzen nur diese.",
   "moneyTab.hsr": "Schnell",
   "moneyTab.hsrFare": "Fahrpreis Hochgeschwindigkeit",

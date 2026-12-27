@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "tarif feri kecil",
   "moneyTab.ferrySmallTip": "Hanya mengalikan tarif jarak di atas tarif dasar untuk perjalanan kapal kecil.",
   "moneyTab.ferryTip": "Hanya mengalikan tarif jarak di atas tarif dasar untuk perjalanan kapal sedang.",
-  "moneyTab.fleetName": "{fleet, select, cars {Gerbong kereta} fastCars {Gerbong kecepatan tinggi} tramCars {Gerbong trem} buses {Bus} artBuses {Bus gandeng} smallBoats {Kapal kecil} mediumBoats {Kapal sedang} largeBoats {Kapal besar} other {Kapal}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Gerbong kereta} fastCars {Gerbong kecepatan tinggi} tramCars {Gerbong trem} monorailCars {Gerbong monorel} buses {Bus} artBuses {Bus gandeng} smallBoats {Kapal kecil} mediumBoats {Kapal sedang} largeBoats {Kapal besar} other {Kapal}}",
   "moneyTab.hsCarTip": "Satu gerbong kecepatan tinggi seharga {price}. Biaya operasi {rule}. Lini dengan kereta kecepatan tinggi hanya memakai gerbong ini.",
   "moneyTab.hsr": "Kecepatan tinggi",
   "moneyTab.hsrFare": "tarif kecepatan tinggi",

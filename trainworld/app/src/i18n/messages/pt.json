@@ -1738,7 +1738,7 @@
   "moneyTab.ferrySmallFare": "tarifa da balsa pequena",
   "moneyTab.ferrySmallTip": "Multiplica apenas a tarifa por distância acima da base em viagens de barcos pequenos.",
   "moneyTab.ferryTip": "Multiplica apenas a tarifa por distância acima da base em viagens de barcos médios.",
-  "moneyTab.fleetName": "{fleet, select, cars {Vagões de trem} fastCars {Vagões de alta velocidade} tramCars {Vagões de bonde} buses {Ônibus} artBuses {Ônibus articulados} smallBoats {Balsas pequenas} mediumBoats {Balsas médias} largeBoats {Balsas grandes} other {Balsas}}",
+  "moneyTab.fleetName": "{fleet, select, cars {Vagões de trem} fastCars {Vagões de alta velocidade} tramCars {Vagões de bonde} monorailCars {Vagões de monotrilho} buses {Ônibus} artBuses {Ônibus articulados} smallBoats {Balsas pequenas} mediumBoats {Balsas médias} largeBoats {Balsas grandes} other {Balsas}}",
   "moneyTab.hsCarTip": "Um vagão de alta velocidade custa {price}. Custos operacionais: {rule}. Linhas com trens de alta velocidade usam só esses.",
   "moneyTab.hsr": "Alta velocidade",
   "moneyTab.hsrFare": "tarifa de alta velocidade",
