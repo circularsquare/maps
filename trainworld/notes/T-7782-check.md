@@ -32,3 +32,5 @@ VERDICT: simplest
 - goals: none further away (Track 6 moves closer; Saves 1 stays safe once the load-conversion and `return_rows` fixes above are in the plan).
 
 CHECK: PASS WITH FIXES
+
+This check read the first version of the plan. All its fixes are in the rewritten plan (track lead, 12-26), which needs its own check.
