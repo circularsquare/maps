@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::daily::{DailySchedule, Spacing};
+use crate::track::move_train::Why;
 use crate::track::net::Extra;
 
 /// Numbers per row of `line_rows`; mirrored in `app/src/workers/infoRows.ts`.
@@ -16,6 +17,25 @@ pub(super) fn placed_headways(n: usize, mut a: [u32; 5], headways: &[u32]) -> Op
     if headways.len() != rows.len() { return None; }
     for (&k, &h) in rows.iter().zip(headways) { a[k] = h; }
     Some(a)
+}
+
+/// Why a train can go no further, by name, in the order of `WHY_LIST` in `app/src/game/trainMove.ts`: `train_room` sends
+/// a place in it.
+pub(super) const WHYS: [&str; 8] = ["Leaves", "Arrives", "Close", "Gap", "Far", "Midnight", "NoTimetable", "NoTrain"];
+
+/// `why` as the app reads it for a train of line `id`: its name, and the stop (a line for `Gap`, and for `Close` to another
+/// line's train) and game time it names.
+fn why_parts(why: Why, id: u32) -> (&'static str, Option<u32>, Option<f64>) {
+    match why {
+        Why::Leaves { node, at } => ("Leaves", Some(node), Some(at)),
+        Why::Arrives { node, at } => ("Arrives", Some(node), Some(at)),
+        Why::Close { line, at } => ("Close", (line != id).then_some(line), Some(at)),
+        Why::Gap { line, at } => ("Gap", Some(line), Some(at)),
+        Why::Far => ("Far", None, None),
+        Why::Midnight => ("Midnight", None, None),
+        Why::NoTimetable => ("NoTimetable", None, None),
+        Why::NoTrain => ("NoTrain", None, None),
+    }
 }
 
 /// T-3542: five hours as `params::Cuts` (None for another count or an hour past 255).
@@ -180,11 +200,17 @@ impl TrackApi {
     pub fn line_move_count(&self, id: u32) -> u32 {
         self.w.moved_count(id) as u32
     }
-    /// [lo <= 0, hi >= 0] in seconds from where the train is now, then the other timed lines in
+    /// [lo <= 0, hi >= 0] in seconds from where the train is now; for each of those ends why it goes no further, as its place
+    /// in `WHYS`, then the stop or line and the game time it names (NaN where it names none); then the other timed lines in
     /// line order. Empty for a train without a move range, including an exact departure.
     pub fn train_room(&self, id: u32, run: u32, dep: f64) -> Vec<f64> {
         let Ok(room) = self.w.move_room(id, u8::try_from(run).unwrap_or(u8::MAX), dep) else { return vec![] };
         let mut out = vec![room.lo, room.hi];
+        for why in [room.lo_why, room.hi_why] {
+            let (name, node, at) = why_parts(why, id);
+            let place = WHYS.iter().position(|&w| w == name).expect("every reason is in WHYS");
+            out.extend([place as f64, node.map_or(f64::NAN, f64::from), at.unwrap_or(f64::NAN)]);
+        }
         out.extend(room.partner_lines().into_iter().filter(|&l| l != id).map(f64::from));
         out
     }
@@ -196,21 +222,10 @@ impl TrackApi {
     /// any train moves), `Midnight` (the move would leave its own local day), `NoTimetable` (its line runs no timetable of its own) or `NoTrain` (no such train); `node` and `at`
     /// empty where the reason has none.
     pub fn move_refusal(&self, id: u32, run: u32, dep: f64, by: f64) -> String {
-        use crate::track::move_train::Why;
         let Err(e) = self.w.move_op(id, u8::try_from(run).unwrap_or(u8::MAX), dep, by) else { return String::new() };
-        let (why, node, at) = match e.why {
-            Why::Leaves { node, at } => ("Leaves", node.to_string(), at.to_string()),
-            Why::Arrives { node, at } => ("Arrives", node.to_string(), at.to_string()),
-            Why::Close { line, at } => {
-                let node = if line == id { String::new() } else { line.to_string() };
-                ("Close", node, at.to_string())
-            }
-            Why::Gap { line, at } => ("Gap", line.to_string(), at.to_string()),
-            Why::Far => ("Far", String::new(), String::new()),
-            Why::Midnight => ("Midnight", String::new(), String::new()),
-            Why::NoTimetable => ("NoTimetable", String::new(), String::new()),
-            Why::NoTrain => ("NoTrain", String::new(), String::new()),
-        };
+        let (why, node, at) = why_parts(e.why, id);
+        let node = node.map_or_else(String::new, |n| n.to_string());
+        let at = at.map_or_else(String::new, |t| t.to_string());
         format!("TrainMove:{why}:{}:{node}:{at}", e.limit)
     }
     /// T-4553: the pairs of trains of different lines the 90 s gap could not clear at the last `retime` (for diagnostics); 0 with the gap off.

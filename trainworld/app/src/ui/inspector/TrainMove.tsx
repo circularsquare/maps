@@ -1,12 +1,13 @@
 // T-4556 (T-4511 stage 14): the arrows above the picked train's column in the schedule window's timetable, moving it earlier
-// or later than its row puts it (game/trainMove.ts). At a limit the step knocks and the arrow's hover names the reason.
+// or later than its row puts it (game/trainMove.ts). With no room one way the arrow's hover names the reason; a step
+// past a limit knocks.
 
 import { useEffect } from "preact/hooks";
 import { t, tList, type MessageKey } from "../../i18n";
 import { edit, knock, world } from "../../game/world";
 import type { LineInput } from "../../game/types";
 import { useClockQuery } from "../useClockQuery";
-import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
+import { moveKey, moveLimit, movesSeen, pendingMove, roomLimits, stepMove, type MoveTarget, type MoveWhy } from "../../game/trainMove";
 import { Check, Stepper } from "../widgets";
 import { NUDGE_STEPS, offsetSize, offsetText, parseOffset } from "./schedule";
 import type { MovedBy } from "./lineTrips";
@@ -18,7 +19,7 @@ function hm(at: number, shift: number): string {
 }
 
 /** Why the train goes no further that way, or null to keep the arrow's own hover. */
-function limitText(l: MoveLimit, nameOf: (node: number) => string, lineName: (num: number) => string, shift: number): string | null {
+function limitText(l: MoveWhy, nameOf: (node: number) => string, lineName: (num: number) => string, shift: number): string | null {
   const station = l.node === null ? "" : nameOf(l.node), time = l.at === null ? "" : hm(l.at, shift);
   switch (l.why) {
     case "Leaves": return t("trainMove.leaves", { station, time });
@@ -128,22 +129,22 @@ export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { 
   useEffect(() => movesSeen(version), [version, p?.busy]);
   const now = p?.key === key ? p.target : moved;
   const l = moveLimit.value;
-  // the reason holds while the train is still at that end
-  const at = l && l.key === key && Math.abs(now - l.limit) < 0.5 ? l : null;
   const w = world.value;
+  // the reason holds while the train is still at that end and nothing has been edited since
+  const at = l && l.key === key && l.version === w?.version && Math.abs(now - l.limit) < 0.5 ? l : null;
   const lineName = (num: number) => w?.save.lines.find((x) => x.num === num)?.name ?? "";
   const why = at && limitText(at, nameOf, lineName, shift);
-  const [lo, hi, ...timed] = useClockQuery({ what: "trainRoom", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], (d) => Array.from(d)) ?? [];
-  const names = timed.map(lineName).filter(Boolean);
+  const limits = useClockQuery({ what: "trainRoom", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], roomLimits);
+  const names = (limits?.lines ?? []).map(lineName).filter(Boolean);
   const pending = now - moved;
   const tip = (dir: -1 | 1) => {
     if (at?.dir === dir && why) return why;
-    const bound = dir === 1 ? hi : lo;
-    const room = bound === undefined ? 0 : dir * (bound - pending);
+    const plain = t(dir === 1 ? "schedule.offsetLater" : "schedule.offsetEarlier");
+    if (!limits) return plain;
+    const room = dir * ((dir === 1 ? limits.hi : limits.lo) - pending);
     // Match the unit spacing in the Shift-click hint below the duration.
-    return room >= 0.5
-      ? t(dir === 1 ? "trainMove.roomLater" : "trainMove.roomEarlier", { by: offsetSize(room).replace(/(\d)(?=[a-z])/g, "$1 ") })
-      : t(dir === 1 ? "schedule.offsetLater" : "schedule.offsetEarlier");
+    if (room >= 0.5) return t(dir === 1 ? "trainMove.roomLater" : "trainMove.roomEarlier", { by: offsetSize(room).replace(/(\d)(?=[a-z])/g, "$1 ") });
+    return limitText(dir === 1 ? limits.hiWhy : limits.loWhy, nameOf, lineName, shift) ?? plain;
   };
   const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d, onExactMoved));
   const set = (v: number) => {

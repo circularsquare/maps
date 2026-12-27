@@ -48,10 +48,10 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
     assert!(base.iter().all(|r| r[5] == 0.0 && r[6] == 0.0 && r[4] == r[1]), "nothing moved, each drawn at its pattern's time");
     let t = pick(&a, c);
     let room = a.train_room(c, 0, t[4]);
-    assert!(room.len() == 2 && (room[0] + 120.0).abs() < 1.0 && (room[1] - 120.0).abs() < 1.0, "{room:?}");
+    assert!(room.len() == 8 && (room[0] + 120.0).abs() < 1.0 && (room[1] - 120.0).abs() < 1.0, "{room:?}");
     assert_eq!(a.move_train(c, 0, t[4], 60.0), 0, "{}", a.issues());
     let room = a.train_room(c, 0, t[4]);
-    assert!(room.len() == 2 && (room[0] + 180.0).abs() < 1.0 && (room[1] - 60.0).abs() < 1.0, "{room:?}");
+    assert!(room.len() == 8 && (room[0] + 180.0).abs() < 1.0 && (room[1] - 60.0).abs() < 1.0, "{room:?}");
     let now = rows(&a, c, t0, t1);
     assert_eq!(now.len(), base.len());
     let me = now.iter().find(|r| r[4] == t[4] && run_of(&a, r) == 0).unwrap();
@@ -75,6 +75,12 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
     let limit: f64 = f[2].parse().unwrap();
     assert!((limit - moved).abs() < 1e-3 && (limit - 120.0).abs() < 1.0 && f[4].parse::<f64>().is_ok(), "{why} at {moved}");
     assert_eq!(a.move_refusal(c, 0, t[4], -60.0), "", "the other way is open");
+    let room = a.train_room(c, 0, t[4]);
+    let at: f64 = f[4].parse().unwrap();
+    assert!(room[1].abs() < 1e-3 && schedule::WHYS[room[5] as usize] == "Leaves" && room[6] == f64::from(last) && room[7] == at, "{room:?} for {why}");
+    let ts = include_str!("../../../../app/src/game/trainMove.ts");
+    let list = schedule::WHYS.map(|w| format!("\"{w}\"")).join(", ");
+    assert!(ts.contains(&format!("const WHY_LIST = [{list}] as const")), "the app reads a reason by its place in WHY_LIST");
     for _ in 0..steps {
         assert_eq!(a.undo(), 0);
     }
@@ -254,7 +260,7 @@ fn close_refusal_names_partner_line_only_for_other_line() {
         let _ = a.move_train(express, 0, next_exp[4], -1800.0);
     }
     let room = a.train_room(local, 0, t[4]);
-    assert!(room[2..].contains(&(express as f64)), "{room:?}");
+    assert!(room[8..].contains(&(express as f64)), "{room:?}");
     let moved = a.w.move_range(local, 0, t[4]).unwrap().now;
     while a.move_train(local, 0, t[4], 60.0) == 0 {}
     let why = a.move_refusal(local, 0, t[4], 60.0);

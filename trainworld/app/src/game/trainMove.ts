@@ -18,15 +18,25 @@ const WHY_LIST = ["Leaves", "Arrives", "Close", "Gap", "Far", "Midnight", "NoTim
 const WHYS = new Set<string>(WHY_LIST);
 
 /** Why a train can't move further one way (`TrackApi.move_refusal`): `dir` the way (-1 earlier, 1 later), `limit` the seconds
- * it is moved at that end, the reason and the stop (for Gap, the other line's number) and game time it names (null where it names none). */
-export interface MoveLimit { key: string; dir: number; limit: number; why: (typeof WHY_LIST)[number]; node: number | null; at: number | null }
+ * it is moved at that end, the reason and the stop (for Gap, the other line's number) and game time it names (null where it names none).
+ * `version` is the world's when the step was refused: any edit since may have made room. */
+export interface MoveLimit { key: string; dir: number; limit: number; why: (typeof WHY_LIST)[number]; node: number | null; at: number | null; version: number }
 export const moveLimit = signal<MoveLimit | null>(null);
+export type MoveWhy = Pick<MoveLimit, "why" | "node" | "at">;
+/** `TrackApi.train_room`'s answer: the seconds the train can still move earlier (`lo` <= 0) and later from where it is
+ * now, why no further each way, and the other lines timed with it. Null for a train without a range. */
+export function roomLimits(d: Float64Array): { lo: number; hi: number; loWhy: MoveWhy; hiWhy: MoveWhy; lines: number[] } | null {
+  if (!d.length) return null;
+  const num = (v: number) => (Number.isNaN(v) ? null : v);
+  const why = (k: number): MoveWhy => ({ why: WHY_LIST[d[k]], node: num(d[k + 1]), at: num(d[k + 2]) });
+  return { lo: d[0], hi: d[1], loWhy: why(2), hiWhy: why(5), lines: Array.from(d.subarray(8)) };
+}
 /** A refusal's words (`TrainMove:<why>:<limit>:<node>:<at>`) for train `key` stepped way `dir`; null for another refusal. */
-export function moveLimitOf(key: string, dir: number, issue: string): MoveLimit | null {
+export function moveLimitOf(key: string, dir: number, issue: string, version: number): MoveLimit | null {
   const [kind, why, limit, node, at] = issue.split(":");
   if (kind !== "TrainMove" || !WHYS.has(why)) return null;
   const num = (s: string | undefined) => (s ? Number(s) : null);
-  return { key, dir, limit: Number(limit), why: why as MoveLimit["why"], node: num(node), at: num(at) };
+  return { key, dir, limit: Number(limit), why: why as MoveLimit["why"], node: num(node), at: num(at), version };
 }
 
 let sending: Promise<boolean> | null = null;
@@ -57,7 +67,7 @@ async function send(m: MoveTarget, key: string): Promise<boolean> {
     const dep = m.exact ? m.at + p.sent : m.at;
     const a = await edit({ op: "moveTrain", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep, by }, true, false);
     if (!a.ok) {
-      moveLimit.value = moveLimitOf(key, Math.sign(by), a.issues[0] ?? "");
+      moveLimit.value = moveLimitOf(key, Math.sign(by), a.issues[0] ?? "", world.peek()?.version ?? 0);
       knock();
       // the steps that went ahead show until the trips do
       put(key, { target: p.sent, busy: false, from: world.peek()?.version ?? 0 });

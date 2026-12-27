@@ -73,9 +73,9 @@ pub struct Range {
 pub struct Room {
     group: Vec<(u32, u8, f64, Range)>,
     pub lo: f64,
-    lo_why: Why,
+    pub lo_why: Why,
     pub hi: f64,
-    hi_why: Why,
+    pub hi_why: Why,
 }
 
 impl Room {
