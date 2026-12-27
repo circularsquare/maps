@@ -108,6 +108,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
+- T-7989 [P1] {L:loading} Opening a big save doesn't exhaust the browser's connections
+  - Context: On master and in 0.5.2, a save with hundreds of cities asks for all its city and market files at once, plus a slice of market-zones.bin per zone; the browser refuses some, and refused ones all retry together every 10 s without end. Seen 12-27 on Anita's Edinburgh save: notes/market-zones-loads-2026-12-27.md.
+  - Goal: Every pack download goes through one queue, a refused one backs off, and that save opens without a refused request.
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -170,8 +173,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Each crossover of a trip gets its own full search, 25 G each on Boston's line 60 at 5515, where the first search already found the whole trip. Landing 1 lays the trip whole. Landing 2 is T-7935's landing 3 (crossovers that can't be laid aren't offered), after a new count.
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-27, agent t7973b)
-  - Context: Landing 1 is in: a station's place is worked out once for all its platforms. Landing 2, notes/T-7973-plan-L2.md: the first pointing at a station is quick.
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
+  - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7977 [P2] {L:edit-speed} A hover the player has left stops working
@@ -413,10 +416,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
-- T-7980 [P2] {L:other-modes} Monorail stations in the station bar (taking, 2026-12-27, agent t7980)
-  - Context: Landing 10 of the new modes plan (T-7581), second half. The simulation places and prices monorail stations; the app only knows train stations and tram stops. Only under the next rules.
-  - Goal: Under the next rules a Monorail station can be placed on its track, by Auto and on open ground, and a line runs between two; published play is unchanged.
-  - Other: Plan: notes/T-7980-plan.md
 - T-7982 [P2] {L:other-modes} Trams, busways and monorail take shorter ramps in 0.6
   - Context: Landing 8 of the new modes plan, the ramp half of its table values (Anita's numbers, 12-24): 75 m a level for trams and busways, 86 for monorail. Only under the next rules.
   - Goal: Under the next rules the shortest ramps are 75 m a level for trams and busways and 86 m for monorail; published play is unchanged.
@@ -429,10 +428,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
-- T-7986 [P3] {L:other-modes} Refusals name monorail track
-  - Context: The simulation refuses to join or retype monorail with other track, but the app has no words for it, so a player gets the generic refusal; Busway has its own. Retyping a mixed pick of train track and monorail reaches it. Only under the next rules.
-  - Goal: A player is told monorail joins only monorail, where today the generic refusal shows
-  - Other: game/issues.ts; small, fold it into T-7980. From T-7979's report
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
