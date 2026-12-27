@@ -1,6 +1,6 @@
 # T-7970: one search lays a trip's crossovers
 
-Track lead, 12-26, from the code in tree t7969 and counts on its WASM. Rewritten the same night after `T-7970-check.md`: the trip is carried over each cut and laid by today's own code, no search is skipped at the end, and it is for clicks only. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
+Track lead, 12-26, from the code in tree t7969 and counts on its WASM. Rewritten the same night after `T-7970-check1.md`: the trip is carried over each cut and laid by today's own code, no search is skipped at the end, and it is for clicks only. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
 
 ## 1. Four questions, one trip
 
@@ -84,6 +84,7 @@ Landing 1:
 - `trainworld/sim/src/track/wasm/turns.rs#lay_input#Laid`
 - `trainworld/sim/src/track/net/propose.rs#Proposal`
 - `trainworld/sim/src/track/world/remap.rs#TrackRemap`
+- `trainworld/sim/src/track/world/history.rs#sketch`
 - `trainworld/sim/src/track/wasm/tests/reach_tests.rs`
 
 Landing 2:
@@ -93,3 +94,11 @@ Landing 2:
 - `trainworld/sim/src/track/wasm/crossovers.rs#spot_past_split`
 
 Both: `trainworld/changelog/next.json`
+
+## Fixes from the second check (T-7970-check.md, 12-26; they win over the text above)
+
+1. **The cuts come from the sketch**: it already gets them back (`Touch.cuts`, the exact `TrackRemap::Split`) and drops them. `sketch` returns them; building them again from `Op::Split` is not possible, since the lengths are gone by then. Production files gains `trainworld/sim/src/track/world/history.rs#sketch`.
+2. **What can't be carried ends the trip**, and the next round searches as today: a remaining crossover whose span lies across a cut (one at a node included), and any trip once `lay_join` has put a blueprint node into a built piece before its split.
+3. A round whose carried crossover was dropped doesn't count against `LAY_ROUNDS`.
+4. **Step 0 also prints a cycle that closes halfway** (`best_closed`, and whether `unlay_to(mark_closed)` fired): the check says skipping it can change an answer, when the second crossover makes the trip slower than the half-way one. One such case in the clicks: stop and tell the track lead.
+5. **The comparison** calls `a.save()` and `a.cash()` itself (the script named in the text doesn't exist) and takes master's build by its full path. The carried trip can differ from what a fresh search would find after the first cut, so the comparison decides: **any difference in the clicks or in a test's expected result is a stop**, never an accepted change.
