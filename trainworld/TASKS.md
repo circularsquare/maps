@@ -174,9 +174,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
 - T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick
-  - Context: Counted for T-7778: undoing a stop click takes 41-42 G on the big save and 3.6-5.9 G on Connor's Boston, while the click itself now takes 4 to 12 G. Not looked into yet: what the undo recomputes, and whether other edits' undo costs as much. T-7792 may share a cause.
+  - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
-  - Other: notes/T-7778.md (counts, many.mjs); starts with a diagnosis
+  - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
 - T-7969 [P2] {L:edit-speed} A stop click's first crossover laying isn't searched twice (taking, 2026-12-26, agent t7969)
   - Context: Landing 2 of T-7935: when the second try for a crossover loses, the click searches the first answer again, about 40 G of 139 on Connor's Boston (line 50 at 4991). Keep the first laying instead. Files: wasm/turns.rs, crossovers.rs, detour.rs, tests/reach_tests.rs.
   - Goal: The same click with the same answer, without the repeated search
