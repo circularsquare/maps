@@ -1,6 +1,6 @@
 # T-6212 plan: the Speed view colors each track by the trains that run on it
 
-**Agreed while building (orchestrator, 12-27).** From far out, where a bundle's tracks lie over each other, the fastest one shows: a depth test for the speed paint, as Reach has, the level counting first so a slow bridge stays over a fast track (rendererDraw.ts, rendererShaders.ts). `runTracks` keeps each run's direction; `tracks` is skipped for lines whose way didn't change.
+**Agreed while building (orchestrator, 12-27).** From far out, where a bundle's tracks lie over each other, the fastest one shows: a depth test for the speed paint, as Reach has, the level counting first so a slow bridge stays over a fast track (rendererDraw.ts, rendererShaders.ts). `runTracks` keeps each run's direction; `tracks` is skipped for lines whose way didn't change. Track that is really fading (a ramp to a hidden level, an opening crossover, faded track) has no place in that order and goes to the back; thin track keeps its place.
 
 
 Written 12-27 from master (5b739c4fd) by reading; nothing was run. Checked, fixes folded in (T-6212-check.md). Anita, 12-11: the color-by-speed map should look at which trains run on
