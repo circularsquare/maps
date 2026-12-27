@@ -1,4 +1,6 @@
 # T-7972: the track panel says what the track is, with shorter upkeep
+**Call made mid-build, 12-26 (orchestrator):** two additions accepted, seen in the diff and on the pictures. One track of a busway shows the busway's speed range in the one-track panel (a busway can be narrowed to one track, which the plan got wrong). `.top-speed .grow` in style.css keeps the "Top speed" label whole beside that range.
+
 Anita 12-26: say 'train track' for normal track; "slowest limit" is confusing; the upkeep hover should "show only the multipliers / base price that actually apply to this track."
 
 **Rule:** each line of the panel is about this track: its kind, what holds trains back on it, what its upkeep is made of. Nothing that doesn't apply, nothing said twice.
