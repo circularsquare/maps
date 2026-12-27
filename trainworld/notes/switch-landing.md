@@ -116,3 +116,5 @@ Later: **T-7840** (holiday visitors arrive at the hotels inside a zone; its plan
 7. Step 4 takes 8 to 11 minutes more on a busy computer.
 8. The landing agent opens the merge window just before step 5, for 120 minutes. The world queue is empty with its runner off (world data, 02:48): only look, nothing to pause.
 9. Variables don't carry over between commands: write full paths.
+10. **The two open questions are answered** (domestic session, 03:13; T-7600-joint.md step 5, T-7600-plan.md "Done when" 5). The home refit was forgotten and isn't needed: L would fall 1.7%, W rise 0.6%, the fit no better. L and W stay, so every hash here stays. Solve work: New York and Japan run in the tree from 03:12; **Saudi Arabia runs after step 2** (Mecca is one of the 47), beside step 3, and before step 5. Stop above 1.40 MB of served pairs (master 1.22).
+11. Correction 1 is wrong in one point: `agent_cargo.py figures` always reads master's rows, `--tree` or not. So the players' "after" figures are made on master after step 10, not in the tree.
