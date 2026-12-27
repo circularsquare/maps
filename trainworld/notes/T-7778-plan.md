@@ -48,8 +48,8 @@ No strings, no rule rows, nothing a player reads. About 40 lines in, 15 out.
 ## Production files
 
 - trainworld/sim/src/track/net/cut_off.rs#cut_off#gets_to
-- trainworld/sim/src/track/wasm/stop_places.rs#choose
-- trainworld/sim/src/track/wasm/platforms.rs#plan_click#best_or_nearest#nearest_runs
+- trainworld/sim/src/track/wasm/stop_places.rs#choose#best_or_nearest
+- trainworld/sim/src/track/wasm/platforms.rs#plan_click#nearest_runs
 - trainworld/sim/src/track/wasm/stop_edit_tests.rs#t7618_a_bound_drops_no_winner
 - trainworld/changelog/next.json
 
