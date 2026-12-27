@@ -4,6 +4,8 @@ Written 12-27 against master b4e78e6e2 for the first step only. The task stays o
 No solve was run. Checked by a scratch copy of the placing step on the live packs: `artifacts/trainworld/scratch/t7559-plan/final.py`.
 
 ## Where this differs from what Anita was told
+**Told 12-27, with these figures and the quiet directions below; she chose this plan** ("uh, lets just use aA i think") over keeping 0.07 and placing counts on nine borders.
+
 - **Poland to Germany: about 19,000, not a bit under 98,000.** The 98,000 is every resident of Poland registered in a German job.
   In June 2019, the last year found with places, 46% worked in western Germany, and only about 21% in the districts by the border
   (the ones the game's reach can fill). BBSR says itself that the count doesn't record how often people travel.
