@@ -835,6 +835,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
+- T-8007 [P2] {L:checks} A test run that loops ends by itself (taking, 2026-12-27, agent t8007)
+  - Context: 12-27: a draft of modes.test.ts looped; the command timed out, but on Windows its node child ran on, three times, 7 hours on 3 cores. Nobody could stop them once the tree was gone. Anita: 'should we make a tool to stop then?'
+  - Goal: A looping app test ends within 3 minutes with a clear message, and removing a tree leaves none of its processes running
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
