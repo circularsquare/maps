@@ -1,0 +1,48 @@
+# T-7839: A deleted copy leaves its line group behind
+
+Written 2026-12-27 by a planning agent, from the code; nothing was run. One landing, Neon (sim only), about 25 min. P3.
+
+## What happens
+
+Copy a line that is in no group: the game puts both in a new group. Delete the copy and the first line stays alone in that group.
+
+## Cause, read in code
+
+- `lines.rs` `copy_line` gives a source with no group `new_line_group()`, in the same edit as the copy.
+- `lines.rs` `remove_line` sets only `Op::Line { id, data: None }` and never looks at the group.
+- Rail, bus and ferry lines all copy and delete through these two, so all have the fault.
+
+**A copy-made group can't be told from one the player made by dragging.** Both store a number and nothing else (`line_group`, with an empty `line_group_name` and a default `line_group_look`), in the game and in the save. Telling them apart needs a mark in a new save block with a new save level, and groups in older saves would still have none. Not worth it for a P3.
+
+What can be told is whether the player did anything to the group: named it, gave it a bullet, or put it in another group.
+
+## The rule
+
+**Deleting a line never leaves one line alone in a group the player has not named, given a bullet or nested.** A group with any of those stays with one line, and so does any group a line is dragged out of (ui-inspectors.md: "stays listed with one line").
+
+The cost: an unnamed group the player made by dragging two lines together also goes when one of the two is deleted (question for Anita in the report).
+
+## The change
+
+1. `groups.rs`: a helper `lone_group_op(&self, gone: u32) -> Option<Op>`. With `g` the deleted line's own group: None when `g` is 0, or when it has a name, a bullet or an outer group. Else walk the live lines' `group_chains` once. If exactly one other line has `g` at any depth, and has it as its own group, return `chain_ops`' op that gives that line an empty chain.
+2. `lines.rs` `remove_line`: when the helper gives an op, the edit is `Op::Batch(vec![remove, op])`, else the plain op as now. The same `op` goes down all three paths (constructed bus, planned bus or ferry, rail). One edit, so one undo brings back the line and the group. lines.rs has 1,999 of its 2,000 lines, so the helper must be in groups.rs and `remove_line` may have to give up a line; T-7977 frees about 11.
+3. `crossovers.rs` `run_and_clean` puts the edit it is given inside a second `Op::Batch` when it also clears unused crossovers. Every reader of `Op::Batch` found recurses (`ops.rs` `last_line`, `edge_set_in`, `sets_rates`; `history.rs`), so no change is expected there.
+4. Docs, one sentence each: `docs/track-and-service.md` "Line groups" after "A group lasts while at least one line carries it", and `docs/ui-inspectors.md` beside "stays listed with one line".
+
+The app needs nothing: an open group panel closes itself when its group is gone (`GroupInspector.tsx`, `gone`).
+
+## Production files
+
+- trainworld/sim/src/track/wasm/groups.rs#lone_group_op
+- trainworld/sim/src/track/wasm/lines.rs#remove_line
+
+## Checks
+
+- Extend `copy_defaults_are_one_answered_edit` (`sim/src/track/wasm/tests/line_tests.rs`), after its last redo: delete the copy, the source's group is 0; undo, both are in the group again; name the group and delete the copy, the source keeps it; undo, copy once more and delete one of the three, the other two keep it. No existing expected result changes.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`. No routes or trains move, so not `--full`.
+- One game run: copy a line, delete the copy with the Lines tab open. The group's row should go with it, not one edit later (the app's quick message for `removeLine`, `clockWord.ts`, names only the deleted line). If it lags, report it rather than widening the task.
+- Strings: none. Changelog: `changelog.py add "deleting a copied line no longer leaves a group with one line" --area other --fix --task T-7839`.
+
+## Stop
+
+**Stop and report if** any test other than the one above fails on a group's number, or if undo brings back the line without the group.
