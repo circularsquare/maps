@@ -1700,6 +1700,20 @@ fn a_switch_keeps_the_line_running() {
     }
     assert_ne!(lists[0], lists[1], "premise: the two modes list the way back differently");
 
+    // T-7833: one-way track breaks the line and its old route stays stored; no switch then loses a waypoint or stop.
+    let mut b = api();
+    assert!(b.load(&s.a.save()));
+    let e = piece_near(&b, 1500.0, 0.0);
+    assert_eq!(b.set_tracks_way(&[e, e], &[0, 1], &[1, 1]), 0, "{}", b.issues());
+    let kept = |a: &TrackApi| (a.w.net.line_vias(l).to_vec(), a.w.net.line_data(l).unwrap().runs.map(|r| r.iter().map(|x| x.plat_key()).collect::<Vec<_>>()));
+    let had = kept(&b);
+    assert!(b.line_broken(l) && !b.w.net.line_path(l).is_empty() && had.0.len() == 2, "premise: broken, route stored");
+    for (exact, one_way) in [(false, false), (false, true), (false, false), (true, false)] {
+        assert!(b.set_line_exact(l, exact) <= 1, "{}", b.issues());
+        assert_eq!(b.set_line_one_way(l, one_way), 0, "{}", b.issues());
+        assert_eq!(kept(&b), had, "exact {exact}, one way {one_way}");
+    }
+
     for (on, stale) in [(true, 1), (false, 0)] {
         assert!(s.a.set_line_exact(l, on) <= 1);
         let mut old = s.a.w.net.line_data(l).unwrap();

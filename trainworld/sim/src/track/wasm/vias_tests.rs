@@ -640,7 +640,7 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     add_bypass_crossovers(&mut t, a_ja, jb_b, ja, jb);
     assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
 
-    // 1. Unpaired 1-way eastbound waypoint on run 1 of CCW loop [C, B, A, C]: making it one-way (CCW only) is refused.
+    // 1. Unpaired 1-way eastbound waypoint on run 1 of CCW loop [C, B, A, C]: making it one-way (CCW only) takes it off.
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[c, b, a, c], 6, 4, 2, 30.0, 180.0, 0, 0, "CCW".into()), 0, "{}", t.issues());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
@@ -649,10 +649,13 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     assert_eq!(t.w.net.line_vias(l)[0].run, 1);
 
     let vias_before = t.w.net.line_vias(l).to_vec();
-    assert_ne!(t.set_line_one_way(l, true), 0, "one-way refused when unpaired run-1 via cannot move to run 0");
+    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issues());
+    assert!(t.line_one_way(l));
+    assert!(t.w.net.line_vias(l).is_empty(), "unpaired run-1 via cannot move to run 0 and comes off");
+    assert!(!t.line_broken(l));
+    assert_eq!(t.undo(), 0, "{}", t.issues());
     assert!(!t.line_one_way(l));
     assert_eq!(t.w.net.line_vias(l), vias_before.as_slice());
-    assert!(!t.line_broken(l));
 
     // Breaking lap 1's access to `pass` breaks the line rather than falling back to one-way-by-track.
     assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[2, 1, 1]), 0, "{}", t.issues());
@@ -660,6 +663,13 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     assert_eq!(t.w.net.line_vias(l).len(), 1);
     assert_eq!(t.undo(), 0, "{}", t.issues());
     assert!(!t.line_broken(l));
+
+    // The waypoint's own track two-way behind one-way legs: moved over it leaves no route, so it comes off.
+    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 3, 1]), 0, "{}", t.issues());
+    assert!(t.w.net.via_two_way(&t.w.net.line_vias(l)[0]) && !t.line_broken(l), "premise: it would move over");
+    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issues());
+    assert!(t.line_one_way(l) && t.w.net.line_vias(l).is_empty() && !t.line_broken(l));
+    assert_eq!(t.undo(), 0, "{}", t.issues());
 
     // 2. When `pass` is two-way (has a partner), making the loop one-way moves the run-1 waypoint onto run 0.
     assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[3, 3, 3]), 0, "{}", t.issues());
@@ -740,6 +750,18 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     assert_eq!(t.w.net.line_vias(l).len(), 1);
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
     assert!(on(&t, l, pass), "run 0 still passes the forward waypoint");
+
+    // T-7833: a loop broken either way round, its route stored, keeps both ways' waypoints through the switch.
+    assert_eq!(t.set_edges_oneway(&[arc], &[0]), 0, "{}", t.issues());
+    assert_eq!(t.set_line_one_way(l, false), 0, "{}", t.issues());
+    assert_eq!(t.add_line_via_at(l, pass, 0, 0.5, 1, 2, b as i32, a as i32, None), 0, "{}", t.issues());
+    assert_eq!(t.set_edges_oneway(&[arc], &[2]), 0, "{}", t.issues());
+    assert!(t.line_broken(l) && !t.w.net.line_path(l).is_empty(), "premise: broken, route stored");
+    for way in [true, false] {
+        assert_eq!(t.set_line_one_way(l, way), 0, "{}", t.issues());
+        assert_eq!(t.w.net.line_vias(l).len(), 2, "one way {way}");
+        assert_eq!(t.w.net.line_stops(l), [a, b, c, a], "one way {way}");
+    }
 }
 
 /// T-6040 Guard W: reversing a line's stops moves an unpaired one-way waypoint to the run passing its stops in order

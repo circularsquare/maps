@@ -876,27 +876,29 @@ impl TrackApi {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
         if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.runs[0]) {
-            let had_ret_via = on && d.vias.iter().any(|v| v.run == 1 && self.w.net.via_live(v));
+            d.back = None;
+            // the line as it is without any waypoint from the way back, for when those that moved leave it no route
+            let mut unmoved = None;
             if on {
                 d.runs[1].clear();
-                if !self.w.net.set_via_runs(&mut d) {
-                    return self.refuse(Issue::LinePath { line: id });
-                }
+                let mut rest = d.clone();
+                rest.vias.retain(|v| v.run == 0 || !self.w.net.via_live(v));
+                self.w.net.set_via_runs(&mut d);
+                d.vias.retain(|v| v.run == 0 || !self.w.net.via_live(v));
+                unmoved = (rest.vias != d.vias).then_some(rest);
             } else if d.runs[1].is_empty() {
                 d.runs[1] = crate::track::runs::return_lap(&self.w.net, &d.runs[0], &[], &d.path);
                 if d.runs[1].is_empty() {
                     return self.refuse(Issue::NoLapBack { line: id });
                 }
             }
-            d.back = None;
-            if !d.path.is_empty() {
-                match self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Priced, true) {
-                    Ok(code) => return code,
-                    Err(why) if had_ret_via => return self.refuse_reach(id, why),
-                    Err(_) => {}
-                }
-            } else {
+            if d.path.is_empty() {
                 return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
+            }
+            for c in [Some(d.clone()), unmoved].into_iter().flatten() {
+                if let Ok(code) = self.commit_line(id, c, vec![], crossovers::EditKind::Priced, true) {
+                    return code;
+                }
             }
         }
         self.run(Op::Line { id, data: Some(d) })

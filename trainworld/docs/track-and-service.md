@@ -1931,7 +1931,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
   span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
   the run's own stops, after its own. A reorder that runs a one-way waypoint's stops the other way moves it to the run that passes them in
-  its order, else the reorder is refused (T-6040). On load of an old save, any waypoint whose own run's path does not
+  its order, else the reorder is refused (T-6040). Setting a loop One way is never refused over a waypoint: the way
+  back's waypoints that also work forward move to the forward run and the rest come off, those that moved too when the
+  loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
   (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
