@@ -1,5 +1,7 @@
 # T-7969: a stop click's first crossover laying isn't searched twice
 
+Call made mid-build, 2026-12-26 (orchestrator): the ids of the first laying are not held; `unsketch` frees them and the put-back ops claim them again, which is simpler. No drawn scene: the second try that loses is shown in the existing reach test. `lay_used` may be visible across `wasm/` for that test.
+
 This is landing 2 of notes/T-7935-plan.md: read that plan first, its "Landing 2" section is what to build, steps and test as written there.
 Landing 1 (one walk for the stub turns near an edit) is T-7935 and must be on master before this starts. T-7750 is on master.
 
