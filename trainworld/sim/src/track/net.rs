@@ -1079,6 +1079,8 @@ pub enum Issue {
     NotAtBrtStation { node: u32 },
     /// T-3963: the station tool's Island placed on single track (it goes between two tracks).
     IslandHere { node: u32 },
+    /// T-7900: the station tool's Island on single track whose nearest other track is too far for one platform.
+    IslandTooFar { node: u32 },
     /// T-3963: a platform placed over station `node` on 3 or more tracks, on tracks that all have one of its platforms.
     PlatformsThere { node: u32 },
     /// T-3976: station `node`'s platforms between tracks have no room to push them apart (`Network::station_spread`).

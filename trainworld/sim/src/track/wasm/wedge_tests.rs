@@ -135,4 +135,41 @@ fn island_auto_wedge_in_y_and_undo() {
     let states4: Vec<f64> = pick4[STATION_PICK_HEADER..].chunks_exact(STATION_PICK_STRIDE).map(|r| r[5]).collect();
     assert_eq!(states4, vec![1.0, 1.0], "both legs highlighted after hop: {states4:?}");
     assert!(a4.last_stations().iter().any(|&m| a4.w.net.anchor_of(m).is_some_and(|(e, _)| e == ea4_main)), "hovered leg slid onto main piece");
+
+    // T-7900: a 60 m platform on singles 6.6 deg apart that never join, leg B `gap` m left of leg A at the click, with
+    // the pointer on leg A or 5 m to its outer side (its right).
+    let angle = 6.6f64.to_radians();
+    let at = |gap: f64| (gap / angle.cos() - 5.0) / angle.tan();
+    for py in [0.0, -5.0] {
+        let (mut a, ea, _eb, k) = y_legs(1, 1, angle, 5.0, false);
+        let x = at(17.0) * k;
+        hover_is_click(&mut a, ea, x, 0.0, 60, TEMPLATE_ISLAND, 2, x, py * k, "Angle");
+        assert_eq!(a.station_islands().len(), 9, "pointer at {py}");
+    }
+    for (gap, kind) in [(45.0, "IslandTooFar"), (80.0, "IslandHere")] {
+        let (mut a, ea, _eb, k) = y_legs(1, 1, angle, 5.0, false);
+        let x = at(gap) * k;
+        let pick = a.preview_station_pick(ea, x, 0.0, 60, TEMPLATE_ISLAND, 2, x, 0.0);
+        assert_ne!(pick.first().copied(), Some(1.0), "{gap} m apart places");
+        assert_eq!(a.issue_kinds(), kind, "{gap} m apart");
+    }
+
+    // A double on a 250 m curve with a single 20 m inside it, hovered with a 200 m platform 5 m from the start: the
+    // platform slides about 100 m on, but the pointer is read where it is, so on the rails it takes no other track and
+    // 10 m inside them it takes the single.
+    for (inward, islands) in [(0.0, 0), (10.0, 9)] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e9);
+        a.set_route_tangent(true);
+        let k = a.w.net.k_at(0.0);
+        for (r, y0, tracks) in [(250.0 * k, 0.0, 2), (230.0 * k, 20.0 * k, 1)] {
+            let ends = [0.0, 0.0, 0.0, y0, 0.0, 0.0, 0.0, r, y0 + r, 0.0];
+            assert_eq!(a.add_route(&ends, &[r, y0, r, 0.0], tracks, false), 0, "{}", a.issues());
+        }
+        let ea = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == 2).unwrap();
+        let (t, r) = (5.0 / 250.0_f64, (250.0 - inward) * k);
+        let (x, y) = (r * t.sin(), 250.0 * k - r * t.cos());
+        assert_eq!(a.add_station_as(3, ea, x, y, 200, "Curve".into(), TEMPLATE_ISLAND, 2, x, y), 0, "{}", a.issues());
+        assert_eq!(a.station_islands().len(), islands, "pointer {inward} m inside the rails");
+    }
 }

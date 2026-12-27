@@ -53,6 +53,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   StationPorts: () => t("issues.stationHere"),
   // T-3963: the station tool's templates
   IslandHere: () => t("issues.islandHere"),
+  IslandTooFar: () => t("issues.islandTooFar"),
   NoRoomToSpread: () => t("issues.noRoomToSpread"),
   "NoRoomToSpread:Split": (spec) => t("issues.noRoomToSpreadSplit", { tram: onTram(spec) }),
   PlatformsThere: () => t("issues.platformsThere"),

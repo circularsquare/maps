@@ -1235,6 +1235,7 @@
   "issues.nodeOneSided": "Refusal of a track edit.",
   "issues.stationHere": "Refusal of placing a station or platform.",
   "issues.islandHere": "Refusal of placing a station with the Island platform choice on single track.",
+  "issues.islandTooFar": "Refusal of placing a station with the Island platform choice on single track, where the nearest other track is too far away.",
   "issues.noRoomForCrossover": "Refusal of drawing a crossover (single track between two tracks of a bundle) where it would be too short for the minimum curve radius.",
   "issues.crossoverOnPlatform": "Refusal of drawing a crossover that would overlap a station platform.",
   "issues.noRoomToSpread": "Refusal of placing a station whose platforms between tracks need the tracks pushed apart, where there is no room for that (a junction or another station too near, or other track beside it in the way).",

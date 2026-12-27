@@ -904,7 +904,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   gets the second track on its single side too, and the new tracks bend only past the platform ends, except where the piece
   ends too soon after the platform for the run-out. Where a loop cannot be
   laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
-  the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track or diverging Y leg) is refused (`IslandHere`); a single platform is the one-track station below.
+  the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track and no other track the island rule below reaches) is refused (`IslandHere`); a single platform is the one-track station below.
   On standalone one-way single track every template places one platform (T-4675). For all track counts and parallel
   bundles (T-4774, T-5062, T-6316), `lane_window` picks `count` tracks side by side (`1` for Single, `2..=16` for Side and
   Island, `3..=16` for Outer, putting platforms on the window's first and last track only and matching Side on 1–2 tracks), centred on the pointer and kept inside the bundle, a track still in the blueprint counting as built (T-4849:
@@ -941,9 +941,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   **Joined island platforms and tapering wedges** (T-3979, T-5166, T-7878, notes/T-5166.md; `wasm/wedge.rs`): one geometry rule
   (`island_stretch`) governs both Y-junction auto-wedges and facing side-platform stations on separate tracks: same
   family and level (within 2 m), heading sin ≤ 0.7 (~45°), clear platform width ≥ 4 m and ≤ 30 m (track
-  centres 8 m to ≤ 34 m), qualifying overlap stretch at least the minimum platform length (60 m rail, 20 m tram), and
-  no other same-level track between. Hovering **Island platform** between two diverging legs of a Y auto-snaps a
-  tapering wedge across both legs as one station (tighter than 4 m clear width refuses with `NoRoomToSpread`). Placing
+  centres 8 m to ≤ 34 m), both platforms facing each other for at least two thirds of the shortest platform (40 m rail,
+  about 13 m tram; T-7900: two 60 m platforms at an angle never share all 60 m), and no other same-level track between.
+  Hovering **Island platform** between two tracks, joined in a Y or separate, auto-snaps a tapering wedge across both as
+  one station. Within 2 m of a single track's centre line it looks both ways, further out on the pointer's side and then,
+  with neither an island nor a gap too narrow there, on the other; on 2 or more tracks only past the outer track, on the
+  pointer's side. Near a track end the platform slides back onto the track. A gap under 8 m refuses with
+  `NoRoomToSpread`; a single track whose other track is over 34 m away (up to 60 m at the platform's middle) refuses
+  with `IslandTooFar`. Placing
   a **Side**, **Outer** or **Single** station facing an existing non-lane station within that rule auto-joins it into one island
   platform (hover tag *"Joins {name} as an island platform"*; same `StationId` for an un-upgraded blueprint, same name
   for a built/upgraded station), keeping the placed position so overhangs stay ordinary side platforms. `Join to

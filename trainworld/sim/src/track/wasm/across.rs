@@ -369,10 +369,12 @@ impl TrackApi {
             Err(_) => false,
         };
         let raw_parts = if pick.template == TEMPLATE_ISLAND && pick.pt.is_some() && stays_on_e {
-            if let Some(w) = self.wedge_parts(e, s, platform, pick) {
+            // near an end the platform slides back onto the track, as side platforms do
+            if let Some(w) = self.wedge_parts(e, if pick_e == e { pick_s } else { s }, platform, pick) {
                 match w {
                     wedge::WedgePick::Parts(parts) => parts,
                     wedge::WedgePick::TooNarrow => return Err(Issue::NoRoomToSpread { node: u32::MAX, split: false }),
+                    wedge::WedgePick::TooFar => return Err(Issue::IslandTooFar { node: u32::MAX }),
                 }
             } else {
                 plan?

@@ -1235,6 +1235,7 @@
   "issues.nodeOneSided": "Track has to run through a station.",
   "issues.stationHere": "There is already a station here.",
   "issues.islandHere": "An island platform goes between two tracks.",
+  "issues.islandTooFar": "These tracks are too far apart for an island platform.",
   "issues.noRoomForCrossover": "No room for a crossover here.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
   "issues.noRoomToSpread": "No room to spread out tracks here.",
