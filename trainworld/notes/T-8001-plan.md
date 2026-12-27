@@ -1,5 +1,10 @@
 # T-8001: monorail is a mode of its own, with its own box in the Modes window
 
+**Calls made mid-build (12-27):**
+- 08:36, from Anita's answer at 08:28 (a-2026-12-27-4: "two gears: good point. uh. maybe instead of a gear for new modes, lets use a gray plus."): the button that opens the Modes window is a gray plus (Icon.plus, var(--muted)) in place of the gear; Advanced keeps its gear. Next rules only. She saw it at 09:26: "i like gray plus as is."
+- Monorail's color in the trip share bars is #5fd3bd. She saw it at 09:26: "yeah monorail looks ifne." (a-2026-12-27-19)
+- Found in the game run and fixed in this task: a station standing inside a piece of track takes that piece's kind (game/lineVisibility.ts stationModes), so hiding Monorail or High speed hides its stations too.
+
 New modes, landing 15 part 2, first half (notes/T-7581-plan.md). Written 12-27 by reading master 00519551a; nothing was run. Checked 12-27 (notes/T-8001-check.md): the simplest model; its fixes are folded in. Waits for nothing. **Before T-7998 and T-7999**, which then add their mode as one row each. The figures in the Modes window are the second half, T-8002.
 
 Hers, 12-26: "we can have just bus and ferry enabled in new game as current", so the new modes start off, and each has its own box in the plan she said yes to ("yep that looks great").
