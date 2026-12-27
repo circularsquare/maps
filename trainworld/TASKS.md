@@ -415,7 +415,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
-- T-7979 [P2] {L:other-modes} Monorail is a track type in the track bar
+- T-7979 [P2] {L:other-modes} Monorail is a track type in the track bar (taking, 2026-12-27, agent t7979)
   - Context: Landing 10 of the new modes plan (T-7581), second part, first half. The simulation has monorail track and the map draws it on pillars, but no button draws it. Only under the next rules (?channel=next).
   - Goal: Under the next rules the track bar has a Monorail icon that draws, selects and constructs monorail track from ground level up; published play is unchanged.
   - Other: Plan: notes/T-7979-plan.md. Touches no file of landing 4 (T-7929, T-7927, T-7928) but other items of game/ui.ts, so it can run beside them
@@ -435,7 +435,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 14 of the new modes plan, first of three. Anita 12-24: upkeep follows country prices as running costs do, with France paying today's. Only under the next rules.
   - Goal: Under the next rules every upkeep figure and the money charged are the world price times the country's running-cost factor over France's; published play is unchanged.
   - Other: Plan: notes/T-7983-plan.md. App only: beside T-7929, but not during T-7927 (same files)
-- T-7984 [P2] {L:other-modes} {after:T-7928} Pick Metro, Intercity and other trains in the line panel
+- T-7984 [P2] {L:other-modes} {after:T-7928,T-7981} Pick Metro, Intercity and other trains in the line panel
   - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
   - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
   - Other: Plan: notes/T-7984-plan.md, to be read again against landing 4's code
