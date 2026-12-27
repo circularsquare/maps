@@ -666,6 +666,7 @@ function settingEdit(seq: number, op: EditOp) {
 /** T-5049: finalize temporary auto-placed blueprint crossovers on `line` before writing a save on leave/reload/close. */
 function finalizeBeforeSave(line: number | undefined) {
   if (line === undefined || !cs.api || panicState.modelDown) return;
+  cs.edited = true;
   const res = cs.api.finalize_line_crossovers(line);
   bookTrains(cs.api.take_trains_bought());
   if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) {
@@ -676,6 +677,7 @@ function finalizeBeforeSave(line: number | undefined) {
 }
 
 async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
+  cs.edited = true;
   if (TRAITS[msg.op.op].ownState) return settingEdit(msg.seq, msg.op);
   // T-4214 stage D: a track run's segment sent on from the one before starts at that one's end node
   if (msg.op.op === "route") {
@@ -1125,6 +1127,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   flipSide: (msg) => {
     // T-3297: every train, tram and bus to the other side, in place (ids kept); what changes is every figure, so
     // the game goes on as after a rebuilt model: the hour's accounts afresh, demand asked again
+    cs.edited = true;
     const data = cs.api!.flip_right_hand();
     restart(gameNow(), "autosave", "sideSwitched");
     saves.dirty = true;

@@ -17,9 +17,10 @@
 // cores). Past `--timeout` it says still loading, and the next command waits for the load. `--timeout` is at most
 // 170 s (a tool call is moved to the background at 180 s): a wait that times out is simply asked again. The game
 // stops by itself after `--idle` minutes unused (30). `--ready` sets the game's open wait independently of `--timeout`.
-// Any red invariant banner fails start, reload, and probes unless the game was opened (or reloaded
-// with a save) with --banner-task naming an open P1-P3 task in TASKS.md, which covers only banners
-// tagged "since opening". Any banner "found later" still fails the call.
+// At start and reload, a "since opening" banner requires --banner-task naming an open P1-P3 task.
+// One first seen on do, sim or edits without a task appears in saveFaults once and again at stop.
+// "Found later" fails every call until reload. To check whether the save already had that fault,
+// reopen it and look before making any edit, even one the game refuses.
 //
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
@@ -70,7 +71,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { placeStationEdit } from './lib/actions.mjs';
-import { SEE, STATE, uncoveredBanners } from './lib/reads.mjs';
+import { SEE, STATE, newBanners, uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
 import { openTask } from './twpaths.mjs';
 
@@ -245,8 +246,8 @@ async function client(cmd, { pos, opt }) {
       try { process.kill(s.pid); } catch (e) { if (e.code !== 'ESRCH') fail(e.message); }
       killChrome(s.profile);
       if (!alive(s.pid)) removeState(s);
-      console.log(JSON.stringify({ ok: true, forced: true, note: r.error ?? null }));
-    } else console.log(JSON.stringify({ ok: true, stopped: `:${s.port} ${s.what}` }));
+      console.log(JSON.stringify({ ok: true, forced: true, note: r.error ?? null, saveFaults: r.saveFaults }));
+    } else console.log(JSON.stringify({ ok: true, stopped: `:${s.port} ${s.what}`, saveFaults: r.saveFaults }));
     return;
   }
   const timeout = secs(opt, 60);
@@ -294,6 +295,7 @@ async function serve(conf) {
   const coreWait = `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded;
   const calls = { sim, editedAfter: null };
+  const saveFaults = new Set();
   const ready = new Promise((r) => { loaded = r; });
   const [w, h] = (conf.size ?? '1400x900').split('x').map(Number);
 
@@ -332,7 +334,7 @@ async function serve(conf) {
       const what = req.url.slice(1);
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'bad request' }); }
-      if (what === 'stop') { reply({ ok: true }); setTimeout(() => shutdown(0), 50); return; }
+      if (what === 'stop') { reply({ ok: true, saveFaults: [...saveFaults] }); setTimeout(() => shutdown(0), 50); return; }
       const t0 = Date.now(), deadline = t0 + (body.timeout ?? 60) * 1000;
       try {
         await Promise.race([ready, timeoutAt(deadline, () => state.phase === 'waiting-core' ? coreWait : 'the game to load')]);
@@ -369,7 +371,17 @@ async function serve(conf) {
       out.ms = Date.now() - t0;
       const errs = g?.pageErrors() ?? [];
       if (errs.length > lastErr) { out.pageErrors = errs.slice(lastErr).map((s) => s.slice(0, 300)); lastErr = errs.length; }
-      const inv = g ? uncoveredBanners(await g.checkInvariants(), state.bannerTask) : [];
+      const banners = g ? await g.checkInvariants() : [];
+      const fresh = [];
+      const inv = what === 'reload' ? uncoveredBanners(banners, state.bannerTask) : newBanners(banners, (text) => {
+        if (state.bannerTask) return;
+        const fault = `${state.what}: ${text}. No open task named for this fault. Include it in the report.`;
+        if (saveFaults.has(fault)) return;
+        saveFaults.add(fault);
+        fresh.push(fault);
+      });
+      // Keep warnings ahead of a long result that emit may truncate.
+      if (fresh.length) out = { saveFaults: fresh, ...out };
       if (inv.length) {
         const msg = `red invariant banner (${inv.length}): ${inv.join(' | ')}`;
         const { ok: _ok, error: prevErr, ...rest } = out;

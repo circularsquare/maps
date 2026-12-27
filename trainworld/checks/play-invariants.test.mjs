@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { playStates } from './lib/play-state.mjs';
-import { SEE, STATE, formatInvariant, uncoveredBanners } from './lib/reads.mjs';
+import { SEE, STATE, formatInvariant, newBanners, uncoveredBanners } from './lib/reads.mjs';
 import { openTask } from './twpaths.mjs';
 
 test('game discovery keeps unreadable processes and removes only confirmed stale files', (t) => {
@@ -90,6 +90,9 @@ test('uncoveredBanners covers opening banners only when a task is named', () => 
   const later = formatInvariant({ inv: 'I5', cause: 'drawn gap', opening: false });
   assert.deepEqual(uncoveredBanners([opening, later], null), [opening, later]);
   assert.deepEqual(uncoveredBanners([opening, later], 'T-7183'), [later]);
+  const reported = [];
+  assert.deepEqual(newBanners([opening, later, 'unknown'], text => reported.push(text)), [later, 'unknown']);
+  assert.deepEqual(reported, [opening]);
 });
 
 test('openTask accepts P1-P3 head lines in TASKS.md and refuses P4 or missing ids', (t) => {

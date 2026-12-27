@@ -375,6 +375,7 @@ export const cs = {
   waitingStop: undefined as StopClick[] | undefined,
   stopFolds: new Map<number, Fold>(),
   trackVersion: 0,
+  edited: false, // Unlike saves.edited, survives autosaves so late invariant checks know whose fault they found.
 };
 
 const editYield = new MessageChannel();

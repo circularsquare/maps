@@ -19,8 +19,7 @@ let on = false;
 let queue = new Set<number>();
 const priority = new Set<number>();
 let sweptGame = -1;
-let opening = false;
-let editedGame = -1;
+let fastSweep = false;
 let queued = false;
 let drawnRead = -1;
 /** Whether the last sweep of kept rows had their places, so checked their joins */
@@ -32,10 +31,10 @@ export function startInvariants() {
   setInterval(tick, TICK_MS);
 }
 
-function post(json: string) {
-  if (!json) return;
-  const breaks = JSON.parse(json) as InvariantBreak[];
-  if (opening) for (const b of breaks) b.opening = true;
+function post(result: string | InvariantBreak[]) {
+  if (!result) return;
+  const breaks = typeof result === "string" ? JSON.parse(result) as InvariantBreak[] : result;
+  if (!cs.edited) for (const b of breaks) b.opening = true;
   if (breaks.length) send({ kind: "invariants", breaks });
 }
 
@@ -50,14 +49,13 @@ function checkDrawn(model: NonNullable<typeof cs.api>, ids: Uint32Array, kept: R
       breaks.push({ inv: "I5", line, node: null, cause: "kept rows out of date", detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
     }
   }
-  if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, opening, name: model.line_name(b.line) })) });
+  if (breaks.length) post(breaks.map((b) => ({ ...b, name: model.line_name(b.line) })));
 }
 
 /** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4) */
 export function checkEditInvariants() {
   if (!on || !cs.api) return;
-  editedGame = game;
-  opening = false;
+  fastSweep = false;
   post(cs.api.check_invariants_edit());
 }
 
@@ -83,7 +81,7 @@ async function sweepSome() {
     const changed = kept && sweptGame === game && drawnRead !== stateRows.readNumber
       ? stateRows.changedSince(drawnRead, 2) : undefined;
     if (sweptGame !== game || (!queue.size && !priority.size) || changed === null) {
-      opening = sweptGame !== game && editedGame !== game;
+      fastSweep = sweptGame !== game && !cs.edited;
       sweptGame = game;
       priority.clear();
       queue = new Set(model.invariant_lines());
@@ -100,7 +98,7 @@ async function sweepSome() {
       queue.delete(id);
       priority.add(id);
     }
-    const ids = new Uint32Array(Math.min(opening ? OPEN_LINES : IDLE_LINES, priority.size + queue.size));
+    const ids = new Uint32Array(Math.min(fastSweep ? OPEN_LINES : IDLE_LINES, priority.size + queue.size));
     for (let i = 0; i < ids.length; i++) {
       const pending = priority.size ? priority : queue;
       ids[i] = pending.values().next().value!;

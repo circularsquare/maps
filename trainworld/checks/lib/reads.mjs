@@ -256,8 +256,16 @@ export function formatInvariant(b) {
   return [b.inv, b.cause].filter(Boolean).join(' ') + (b.opening ? OPENING_TAG : ', found later');
 }
 
+export function newBanners(texts, onOpening) {
+  return texts.filter((text) => {
+    if (!text.endsWith(OPENING_TAG)) return true;
+    onOpening?.(text);
+    return false;
+  });
+}
+
 export function uncoveredBanners(texts, task) {
-  return task ? texts.filter((t) => !t.endsWith(OPENING_TAG)) : [...texts];
+  return task ? newBanners(texts) : [...texts];
 }
 
 export const STATE = {

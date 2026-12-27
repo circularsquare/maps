@@ -12,7 +12,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 
 let tick = () => {};
-let sent: { kind: string; message?: string; breaks?: { cause: string }[] }[] = [];
+let sent: { kind: string; message?: string; breaks?: { cause: string; opening?: boolean }[] }[] = [];
 Object.assign(globalThis, {
   self: globalThis,
   postMessage: (m: (typeof sent)[number]) => { sent.push(m); },
@@ -21,7 +21,7 @@ Object.assign(globalThis, {
 const { cs } = await import("./clockState");
 const { drawnLines, stateRows } = await import("./clockMain");
 const { settlePass } = await import("./linePlaces");
-const { startInvariants } = await import("./clockInvariants");
+const { startInvariants, checkEditInvariants } = await import("./clockInvariants");
 
 // Line 1's two rows are drawn 12 m apart, and the sim no longer has the rows it was drawn from.
 const k = kAtY(0, WORLD_ANCHOR);
@@ -41,7 +41,8 @@ Object.defineProperty(stateRows, "readNumber", { value: -1 });
 let simChecks = 0;
 cs.api = {
   set_invariants: () => {}, owed_left: () => 0, peek_changed_lines: () => [], invariant_lines: () => Uint32Array.of(1),
-  check_invariants_lines: () => { simChecks++; return ""; },
+  check_invariants_edit: () => JSON.stringify([{ cause: "edit check" }]),
+  check_invariants_lines: () => { simChecks++; return JSON.stringify([{ cause: "line check" }]); },
   line_polylines_of: () => Float64Array.of(0), stop_stand_points_of: () => Float64Array.of(0), line_name: () => "1",
 } as unknown as typeof cs.api;
 
@@ -59,13 +60,26 @@ async function sweep(): Promise<string[]> {
 
 setPlaces(true);
 startInvariants();
+async function editedSweep(when: string) {
+  cs.edited = true;
+  await sweep();
+  checkEditInvariants();
+  const breaks = sent.flatMap(m => m.breaks ?? []);
+  assert(breaks.length >= 3 && breaks.every(b => !b.opening), `edit ${when} tags both sim and drawn faults as later`);
+}
+await editedSweep("before the first sweep");
+cs.edited = false;
 for (const when of ["first", "next"]) {
   const pending = await sweep();
   assert(pending.includes("kept rows out of date"), `the ${when} sweep before the layout still checks the kept rows: ${pending}`);
   assert(!pending.includes("drawn gap"), `the ${when} sweep before the layout leaves the joins: ${pending}`);
 }
 settlePass(rails, { keys: new Map([[1, line.key]]), traffic: undefined, rows: Float64Array.of(0), places: new Int16Array(), held: 0 }, (p) => p);
+checkEditInvariants();
 const placed = await sweep();
 assert(placed.includes("drawn gap") && placed.includes("kept rows out of date"), `once the layout is in the joins are checked too: ${placed}`);
+checkEditInvariants();
+assert(sent.flatMap(m => m.breaks ?? []).every(b => b.opening), "layout follow-up and later sweeps still belong to the unedited save");
+await editedSweep("after layout");
 
 console.log("clockInvariants: the joins wait for the layout, the other checks don't; ok");
