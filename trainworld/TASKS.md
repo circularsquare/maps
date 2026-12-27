@@ -323,6 +323,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Step 3b of the switch, right after T-7939 in the same tree, by the same kind of builder. Python, docs, wiki and deletions. It needs no turn in the world queue; one rows run by the orchestrator follows it.
   - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
   - Other: Plan: notes/T-7600-h3b.md
+- T-7955 [P3] {L:demand-ideas} {after:T-7940} Richer places get more long trips in their country
+  - Context: Step 3c of the switch, in tree t7790, after T-7940's rows are made and copied. Anita 12-26: 'yeah i think we can just do A.' Big city pairs in China end far below real, because being rich makes trips but doesn't draw them. One new number a row, th, beside fh. Every place makes as many trips as before.
+  - Goal: Beijing - Shanghai gets about 24 thousand trips on the average day in place of 16, and no place makes more or fewer trips
+  - Other: Plan: notes/T-7600-draws.md
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
