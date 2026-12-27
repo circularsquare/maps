@@ -400,18 +400,14 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
-- T-7927 [P1] {L:other-modes} The app reads a line's train type from the sim (taking, 2026-12-27, agent t7927)
-  - Context: Landing 4 of the new modes plan (T-7581), second of three. The app asks about 25 times whether a line is high speed; with four train types it must ask which type. Players see nothing yet.
-  - Goal: Every price, speed, icon and rider count in the app comes from the line's train type
-  - Other: Plan: notes/T-7927-plan.md (part B of notes/T-7581-landing4-plan.md)
-- T-7928 [P1] {L:other-modes} {after:T-7927} Stop and turning times come from the train type
+- T-7928 [P1] {L:other-modes} Stop and turning times come from the train type (taking, 2026-12-27, agent t7928)
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7928-plan.md (part C of notes/T-7581-landing4-plan.md)
 - T-7930 [P2] {L:other-modes} {after:T-7928} Boats take their numbers from the train type table
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
-  - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
+  - Other: Plan: notes/T-7930-plan.md (checked 12-27, a second check once T-7928 is in). notes/T-7581-simplify.md, 2 and 4
 - T-7984 [P2] {L:other-modes} {after:T-7928} Pick Metro, Intercity and other trains in the line panel
   - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
   - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
@@ -420,7 +416,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
-- T-7991 [P2] {L:other-modes} {after:T-7927} Monorail cars get their own count and price
+- T-7991 [P2] {L:other-modes} Monorail cars get their own count and price
   - Context: Next rules only. The simulation keeps monorail cars apart, at 3 M each, but the page isn't told: a monorail line's schedule hover uses the ordinary cars' spare count and price, and the Money tab has no row for them.
   - Goal: The hover names the price that is charged, and the Money tab counts monorail cars
   - Other: Plan: notes/T-7991-plan.md
