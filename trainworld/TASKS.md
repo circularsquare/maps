@@ -666,7 +666,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
   - Goal: Hovering track with a move open costs about what it does without one
 - T-7951 [P2] {L:track-rework} An offered crossover can always be built
-  - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
+  - Context: The game lays and offers crossovers without asking whether the build accepts them. One refused crossover then takes the whole edit with it and the line gets no route (Anita 12-26, Broomhill). T-7959 takes away the ramp case; other refusals stay possible. Planned in notes/T-7951-plan.md, after T-7959 and T-7970's landing 1.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
   - Other: notes/T-7950-plan.md
 - T-7956 [P2] {L:track-rework} {goal:T6} One-way loops drop waypoints that only work backwards (taking, 2026-12-26, agent t7956)
