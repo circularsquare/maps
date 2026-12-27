@@ -69,7 +69,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
 | on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel, T-7930 boats in the type table | | |
-| 1 | T-7995 the new train numbers measured on two player saves (landing 6, notes/T-7995-plan.md) | nothing | anything: it changes nothing on master |
+| measured 12-27 | T-7995 the new train numbers on two player saves (landing 6, notes/T-7995.md): against the next rules, typical save riders -2.2%, profit -2.7%; big save riders -3.9%, profit -9.0%, 9.6% over today. The orchestrator asks Anita for landing 7 and T-8005 on it | | |
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
 | 2 | T-8001 monorail as a mode of its own, with its box (landing 15 part 2, first half; notes/T-8001-plan.md) | T-7885 landed (text files); checked, fixes in | T-7995, T-7996 |
 | 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-7996, T-8001; checked, fixes in | T-7995; not T-7996 or T-7997 (params.rs) |
