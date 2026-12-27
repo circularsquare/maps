@@ -435,6 +435,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
+- T-8004 [P2] {L:other-modes} {after:T-6730,T-7996,T-7997} Judge the new modes' numbers on the new long trips
+  - Context: Hers, 12-25: 0.6 carries the long trips changes too, and she hopes cheaper upkeep for quiet lines makes up for lost demand.
+  - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
+  - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -508,9 +512,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-7934 [P3] {L:map-look} Built busways have darker round patches where pieces meet (taking, 2026-12-27, agent t7934)
-  - Context: The see-through road is drawn twice where two pieces overlap, so any built busway shows it from about zoom 16. Seen while landing T-7924, on master too (artifacts/trainworld/scratch/t7924/cmp/tree_built_16.5.png).
-  - Goal: A built busway is one even shade along its length
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
