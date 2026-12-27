@@ -66,9 +66,9 @@ pub(super) mod placement {
         trip.iter().any(|&p| (path_edge(p), path_key(p)) == (e, key))
     }
 
-    /// Two different 1-track pieces that `slots` of `e` split onto across end `w`. Where a slot has several onward targets
-    /// it is the one a line's round trip `trip` uses; with no trip to ask, any two, as an upper bound.
-    pub(in crate::track) fn split_pair(net: &Network, e: u32, w: u32, slots: [usize; 2], trip: Option<&[PathEntry]>) -> Option<[(u32, u32, usize); 2]> {
+    /// Two different 1-track pieces that `slots` of `e` split onto across end `w`, as (piece, its end there). Where a slot
+    /// has several onward targets it is the one a line's round trip `trip` uses, or none; with no trip to ask, every two.
+    pub(in crate::track) fn split_pairs(net: &Network, e: u32, w: u32, slots: [usize; 2], trip: Option<&[PathEntry]>) -> Vec<[(u32, u32); 2]> {
         let [a, b] = slots.map(|s| {
             let mut targets = net.tracks_into(e, w as usize, s);
             if let Some(trip) = trip.filter(|_| targets.len() > 1) {
@@ -77,12 +77,13 @@ pub(super) mod placement {
             targets
         });
         if trip.is_some() && (a.len(), b.len()) != (1, 1) {
-            return None;
+            return vec![];
         }
         let single = |o: u32| net.edge_tracks[o as usize] == 1;
         a.iter().flat_map(|&x| b.iter().map(move |&y| (x, y)))
-            .find(|&(x, y)| x.0 != y.0 && single(x.0) && single(y.0))
-            .map(|(x, y)| [x, y].map(|(o, w, s)| (o, w as u32, s)))
+            .filter(|&(x, y)| x.0 != y.0 && single(x.0) && single(y.0))
+            .map(|(x, y)| [x, y].map(|(o, w, _)| (o, w as u32)))
+            .collect()
     }
 
     fn pair_past_merge(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
