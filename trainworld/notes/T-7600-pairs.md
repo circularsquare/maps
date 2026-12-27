@@ -4,7 +4,7 @@ Thousands of trips on the average day, both ways, every way of travelling, nearb
 the game's own factor for the pair (1.22 to 1.44, from `longtrip_fit.py`), because every real count is a year divided by 365. **Never hold a weekday figure against a real one**:
 the rows report's figures are weekday and faraway only, which hides 40 thousand nearby trips on Tokyo - Osaka.
 
-| Pair | Live | Steps 1 and 2 | With holiday places (trial) | Real | New / real | Real figure from |
+| Pair | Live | Steps 1 and 2 | With holiday places (step 3's rows) | Real | New / real | Real figure from |
 |---|---|---|---|---|---|---|
 | Beijing - Shanghai | 36.9 | 15.3 | 16.2 | 23.6 by air alone; about 50 with trains | 0.7 of air, 0.3 of all | air: Hangban Guanjia via 36Kr, 2024; trains: our estimate from three methods |
 | Shanghai - Guangzhou | 36.2 | 12.5 | 12.5 | about 27 (20-33) | 0.5 | estimate: airline seats 2024, trains guessed |
@@ -23,7 +23,7 @@ the rows report's figures are weekday and faraway only, which hides 40 thousand 
   `survey_targets.json` still holds the 2008 row (`vn-vitranss2-hanoi-ho-chi-minh-city`), which should get the 2025 air figure beside it. OAG has 11.08M seats in 2025; the two fit (80% full).
 - **Why China and Vietnam fall short**: the rule gives a country its total by how rich it is and how far apart its people live, and shares trips by size, density and distance. China's total is over real
   (2.5 faraway trips a year against 1.9), but its biggest pairs get too small a share. Raising a pair alone, or a country's number, is what the model was chosen to avoid (`T-7600-model.md`).
-- **The trial column** is this session's trial of the holiday rule on every place, before the list's sizes are solved again and before real rows; the nearby kind is held as it is. Redo it on step 3's rows.
+- **The holiday column is step 3's real rows** (`rows/3-holidays`, 12-26), before the list's sizes are solved again. The trial it came from first is the same on all ten pairs, and no place's `ta`, `fh` or `hh` is 0.1% off it (`s3/ten/real3.py`).
   Holiday places take from other pairs in the same country: New York - Chicago and New York - Los Angeles lose about 20%, San Francisco - Los Angeles and Hanoi - Ho Chi Minh City 15%.
 - Script: `artifacts/trainworld/scratch/t7600/s3/ten/ten.py`; live's `longtrip_fit.py --check` log is `s3/h3/longtrip0.log`, the new one `rows/work/longtrip2.log`.
 
