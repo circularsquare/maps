@@ -689,10 +689,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
-- T-7959 [P2] {L:track-rework} {after:T-7950 and T-7935} {goal:T1} Track stores where its ramps are
-  - Context: Her idea 12-26: 'maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Waits for its check, her yes on two rules, T-7950 and T-7935 landing 1.
+- T-7959 [P1] {L:track-rework} {after:T-7950 and T-7935} {goal:T1} Track stores where its ramps are
+  - Context: Anita 12-26: 'yeah maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Its two rules are OK'd. Waits for its check, T-7950 and T-7935 landing 1.
   - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
-  - Other: notes/T-7959-plan.md (a design, its section 5 is open)
+  - Other: notes/T-7959-plan.md (checked before it starts)
 - T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build
   - Context: Build a shortcut, redraw deleted track or turn one-way track back, and a line on a long detour stays on it: it only looks again when track it already runs on changes. Also a crossover drawn to cure the detour. Anita agreed 12-25: where track for a shorter way exists, the game takes it.
   - Goal: After such an edit a line with a detour takes the shorter way, unless the player picked its way; other lines stay put
