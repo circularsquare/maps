@@ -31,7 +31,7 @@ A Maglev track type and station kind after Rubber-tired metro. Trains reach 600 
 
 2. **Train**, `TrainType::Maglev`, last in `ALL` and both tables: 600 km/h, accel 1.4, dwell 90, turnaround the default, `riders_scale` 0.625 (100 a car, 150 full), 16 cars, `new_cars: None`, $10 a train-km and $5 a car-km, wear 0.1 ($10 a train-km in game money), the next free fleet, `pull` as the trains have it. `of_line` gets `5 => Maglev`. Not in `PICKS`.
 3. **Pool**: $10M a car (`MAGLEV_CAR_PRICE`), `fleetMaglev` at the end of `FLEET_FIELDS`, `maglevCars` in game/fleets.ts after `rubberCars`. An absent field reads as zero.
-4. **App lists**: every list in T-7998-plan.md's step 4 and its fixes, one row each (`maglev`, mode train, `snaps: "rail"`, `real: null`, `next: true`; saved platform `maglevPlatform`, start 200 m; colour `#7481d6`, hers). It takes high speed's default headways (`headwayKind`), so nothing new is saved.
+4. **App lists**: every list in T-7998-plan.md's step 4 and its fixes, one row each (`maglev`, a mode of its own as T-7998's is: `MODES` after rubber-tyred, `gear: false`, `next: true`, `MODE_BIT` 128, `MODE_OF_TYPE`, `TRANSIT_COLOURS` `#7481d6`; `snaps: "rail"`, `real: null`, `next: true`; saved platform `maglevPlatform`, start 200 m; colour `#7481d6`, hers). It takes high speed's default headways (`headwayKind`), so nothing new is saved.
 
 Icon (the sheet's): `<path d="M1.5 9.3h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.3H1.5zM9 3.6l1.6 2.6h2.8M2.5 11.6h2.2M6.9 11.6h2.2M11.3 11.6h2.2M1.5 14h13"/>`
 
@@ -64,7 +64,7 @@ Must change:
 
 Looked at, fine as it is: `trace_kind`, train spacing (70 s + speed / 0.6), braking, the pull bands (one band over 200 km/h), stored ramps (750 fits), piece and line speed limits (they read the kind's top), curve radii (no upper limit), `curve_speed` and `V_TOP` in geom.rs (used for crossovers, which have a lower speed limit of their own), the street snap's turn cost (already limited), the 300 km/h achievement, and the trip model, which takes minutes and fares. `V_HSR` is used by tests alone.
 
-Places that ask "is it high speed" and give maglev the right answer by not matching: `node_price_kind`, `node_hsr`, `set_edges_kind`, `line_mode` (train, until landing 14), passing.rs, crossings.rs.
+Places that ask "is it high speed" and give maglev the right answer by not matching: `node_price_kind`, `node_hsr`, `set_edges_kind`, passing.rs, crossings.rs.
 
 ## The look: hollow, two thin edges
 
@@ -90,6 +90,7 @@ All new:
 - Blueprint row: `{distance} maglev track, {level}`
 - Refusal: `Maglev track can only join other maglev track.`
 - Vehicles list: `Maglev cars`; its hover: `A maglev car costs {price}. Running costs {rule}. Maglev lines use only these.`
+- The mode's name: `Maglev`; its button's hover in the Show row: `Hide maglevs`, `Show maglevs`
 - Under a line's name: `maglev`; a track view's title and line: `Maglev track`, `maglev track`
 - Fares row: `Maglev`; its hover: `Multiplies only the distance fare above the base for rides on maglev lines.`; its label for screen readers: `maglev fare`
 
@@ -99,9 +100,9 @@ Changelog: none now for maglev; the new modes get their items with 0.6. One fix,
 
 - `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/net/aims.rs#new#table`, `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`, `trainworld/sim/src/track/wasm/edits.rs` (`edit_cap`'s two callers), `trainworld/sim/src/track/wasm/draw.rs#set_flyover_speed`, `trainworld/sim/src/track/wasm/bridges.rs#stored_ramp`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs#*`, `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`, `trainworld/sim/src/track/wasm/ramp_speed_tests.rs`
 - Only if 6 and 7 are both taken: `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
-- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts`, `ui.ts`, `modes.ts`, `palette.ts`, `fleets.ts`, `issues.ts`, `trainTypes.ts`, `income.ts`, `regionMoney.ts#lineRunFactor`, `pointsRules.ts#coverLine`, `fareCurve.ts`, `moneyRules.ts`, and trackKinds, stationKinds and fleets tests
+- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts`, `ui.ts`, `modes.ts`, `transitModes.ts`, `palette.ts`, `fleets.ts`, `issues.ts`, `trainTypes.ts`, `income.ts`, `regionMoney.ts#lineRunFactor`, `pointsRules.ts#coverLine`, `fareCurve.ts`, `moneyRules.ts`, and trackKinds, stationKinds and fleets tests
 - `trainworld/app/src/workers/`: `clockMoney.ts#regionLines`, `clockDemand.ts`, `demandPack.ts`, `demandCache.ts`, `demandClientCores.ts`, `protocolDemand.ts`, `demandProtocol.ts`, `saveFile.ts#FLEET_FIELDS`, `clockEdits.ts#reshapeFor`, `clock.worker.ts`, `clockClient.ts`, `protocolEdits.ts`
-- `trainworld/app/src/map/`: `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `lineAhead.ts`, `pick.ts`, `drawnJoins.ts`, `trackTagRows.ts#curveLabelled#curveLabels#legCurveLabels`, `blueprintBox.ts`, `edgeEdit.ts`, `nodeDrag.ts`, `tools.ts`, `toolMarks.ts`, `icons.tsx`, `strokeWidth.test.ts`
+- `trainworld/app/src/map/`: `visibility.ts`, `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `lineAhead.ts`, `pick.ts`, `drawnJoins.ts`, `trackTagRows.ts#curveLabelled#curveLabels#legCurveLabels`, `blueprintBox.ts`, `edgeEdit.ts`, `nodeDrag.ts`, `tools.ts`, `toolMarks.ts`, `icons.tsx`, `strokeWidth.test.ts`
 - `trainworld/app/src/ui/`: `ToolBar.tsx`, `Blueprint.tsx#LENGTH_ROW`, `MoneyTab.tsx`, `AdvancedFares.tsx`, `inspector/LineMoney.tsx`, `inspector/Speedometer.tsx`, `inspector/TrainInspector.tsx`
 - `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`; `trainworld/checks/lib/actions.mjs`
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/ui-building.md` "The track and station bars", `trainworld/docs/ui-map.md` (track looks, the Speed display)

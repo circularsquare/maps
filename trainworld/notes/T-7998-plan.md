@@ -28,8 +28,8 @@ A Rubber-tired metro track type and station kind after Monorail. Track goes at e
    The hill surcharge is regular's too: the first guess was half, but the sheet she was shown has train track's prices.
 2. **Train**, `TrainType::RubberTyred`, added at the end of `ALL` and of both tables (after T-7930's boats; the number is never saved): 80 km/h, accel 1.4, dwell 25, turnaround the default, riders 1.0, 10 cars, `new_cars: None`, $4 a train-km and $3 a car-km, fleet 9, and T-7930's `pull` as the trains have it. `of_line` gets `4 => RubberTyred`. Not in `PICKS`: its stations have one type, as monorail's do.
 3. **Pool**: fleet 9 in `FLEET_ROWS`, $2.5M a car (`RUBBER_CAR_PRICE`); `FLEET_FIELDS` gets `fleetRubber` at the end; `FLEETS`, `RAIL_FLEETS` and `TABLE` in game/fleets.ts get `rubberCars` after `monorailCars`. An absent field reads as zero, so old saves need nothing.
-4. **App lists**, one row each: `TRACK_TYPES` (`rubberTyred`, mode train, `snaps: "rail"`, `real: null`, `next: true`), `STATION_KIND_IDS`, `STATION_TRACKS` (start 120 m, saved as `rubberPlatform`), `STATION_KINDS`, `MODE_ICON_COLOURS` (`#2d7f96`, the sheet's) and `TRACK_TYPE_COLOURS`, `Icon.rubberTyred` (the sheet's tyre around a spoked wheel, below), `strokeLooks`, `LENGTH_ROW`, two rows in issues.ts (`JoinsOwnOnly:RubberTyred`, `KeepsKind:RubberTyred`), the pool's hover in MoneyTab.tsx, and `TRACK_TYPES` and `STATION_KINDS` in checks/lib/actions.mjs.
-   Like monorail it goes with trains in the Modes window for now; both become modes of their own in landing 14's second part.
+4. **App lists**, one row each: `TRACK_TYPES` (`rubberTyred`, `snaps: "rail"`, `real: null`, `next: true`), `STATION_KIND_IDS`, `STATION_TRACKS` (start 120 m, saved as `rubberPlatform`), `STATION_KINDS`, `MODE_ICON_COLOURS` (`#2d7f96`, the sheet's) and `TRACK_TYPE_COLOURS`, `Icon.rubberTyred` (the sheet's tyre around a spoked wheel, below), `strokeLooks`, `LENGTH_ROW`, two rows in issues.ts (`JoinsOwnOnly:RubberTyred`, `KeepsKind:RubberTyred`), the pool's hover in MoneyTab.tsx, and `TRACK_TYPES` and `STATION_KINDS` in checks/lib/actions.mjs.
+   **A mode of its own from the start** (changed 12-27: T-8001 lands first and does this for monorail): `mode: "rubberTyred"` in those rows; a row in `MODES` after monorail (group `ownTrack`, `gear: false`, `next: true`), so it has its box in the Modes window, unticked in a new game; a place in `TRANSIT_MODES`, `MODE_BIT` 64, `MODE_OF_TYPE`, and `TRANSIT_COLOURS` `#2f77c9` (a guess; the icon's own color is too near the ferry's).
 
 Icon: `<circle cx="8" cy="8" r="5.7" stroke-width="2.5"/><circle class="solid" cx="8" cy="8" r="1.2"/><path stroke-width="1.1" d="M8 8V3.9M8 8l3.9-1.3M8 8l2.4 3.3M8 8l-2.4 3.3M8 8L4.1 6.7"/>`
 
@@ -37,7 +37,7 @@ Icon: `<circle cx="8" cy="8" r="5.7" stroke-width="2.5"/><circle class="solid" c
 
 Hers, 12-24: "maybe rubber tyred metro can look slightly different"; the sketch (map-looks.png) "looks fine to me".
 
-- `F_RUBBER = F_HSR | F_BUSWAY`, one of the three combinations of the look bits still free. The shader compares the whole look (`strokeLook == ...`), so it is not taken for high speed or busway. visibility.ts gives it the train's bit through its default. `lineAhead.ts:150` keeps only `F_TRAM` for a line, so lines over it look like any train line, as over monorail.
+- `F_RUBBER = F_HSR | F_BUSWAY`, one of the three combinations of the look bits still free. The shader compares the whole look (`strokeLook == ...`), so it is not taken for high speed or busway. Its look gets its own row in visibility.ts's table (T-8001), so it hides as its own kind. `lineAhead.ts:150` keeps only `F_TRAM` for a line, so lines over it look like any train line, as over monorail.
 - Drawn as regular track at regular width, never wider. The dark middle takes the tram's wire path (rendererShaders.ts, the `tram && !casing && lm != 1` branch): one stripe down the middle while the pair is closed, one down each track once they part. Its offset is 0 and its colour is the track's own mixed half to black (`#58b04a` gives the sketch's `#2c5f27`). Not the high-speed stripe: that one is painted in the gap between parted tracks, which would read as a third track.
 - Width about 0.3 of the stroke, as in the sketch. strokeWidth.test.ts runs pieces of this shader: its list of names needs the new flag.
 
@@ -58,6 +58,7 @@ The game's English is American, so "tired", not "tyred". All new:
 - Blueprint row: `{distance} rubber-tired metro track, {level}`
 - Refusal: `Rubber-tired metro track can only join other rubber-tired metro track.`
 - Vehicles list: `Rubber-tired metro cars`; its hover: `A rubber-tired metro car costs {price}. Running costs {rule}. Rubber-tired metro lines use only these.`
+- The mode's name: `Rubber-tired metro`; its button's hover in the Show row: `Hide rubber-tired metros`, `Show rubber-tired metros` (`widgets.modeToggle` falls back without an error too)
 - Under a line's name: `rubber-tired metro`; a track view's title and line: `Rubber-tired metro track`, `rubber-tired metro track`
 
 Changelog: none now; the new modes get their items with 0.6.
@@ -65,14 +66,14 @@ Changelog: none now; the new modes get their items with 0.6.
 ## Files
 
 - `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/upgrades.rs#price`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs` (only if a column changes), `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`
-- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts#TRACK_TYPES`, `ui.ts#STATION_KIND_IDS#STATION_TRACKS`, `modes.ts#STATION_KINDS`, `palette.ts`, `fleets.ts`, `issues.ts`, and the three tests named above
-- `trainworld/app/src/map/`: `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `icons.tsx`, `strokeWidth.test.ts`
+- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts#TRACK_TYPES`, `ui.ts#STATION_KIND_IDS#STATION_TRACKS`, `modes.ts`, `transitModes.ts`, `trainTypes.ts`, `palette.ts`, `fleets.ts`, `issues.ts`, and the three tests named above
+- `trainworld/app/src/map/`: `visibility.ts`, `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `icons.tsx`, `strokeWidth.test.ts`
 - `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`, `trainworld/app/src/ui/MoneyTab.tsx`, `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
 - `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`
 - `trainworld/checks/lib/actions.mjs`
 - `trainworld/docs/track-and-service.md` (the ramp list, "Trains and lines", the Vehicles list), `trainworld/docs/ui-building.md` "The track and station bars", `trainworld/docs/ui-map.md` (the track looks)
 
-About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-7930. It shares params.rs with T-7996 and T-7997, so not beside them.
+About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-7930 and T-8001. It shares params.rs with T-7996 and T-7997, so not beside them.
 
 ## Test and run
 
@@ -89,4 +90,4 @@ Whether it is ever worth building beside a metro is landing 18's measurement. Re
 3. fleets.ts uses `TYPE_FLEETS`; the return type of `load()` in ui.ts needs `rubberPlatform`.
 4. The shader's cap rule may cut the middle out of a loose track end: one picture of a loose end close up, and one of a planned piece zoomed out, where the dark middle may be hidden.
 5. The guessed numbers are marked as guesses in one comment in params.rs. Budget: app logic plus Rust tests.
-6. It starts after T-7996 has landed (params.rs, app_tables.rs, money.rs, fleet_tests.rs, trackSpecs.ts, the text files) and before T-7997.
+6. It starts after T-8001 and T-7996 have landed (params.rs, app_tables.rs, money.rs, fleet_tests.rs, trackSpecs.ts, the text files) and before T-7997.
