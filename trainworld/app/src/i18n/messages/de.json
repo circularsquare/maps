@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "Betriebskosten auf dieser Linie: {factor}",
   "format.runCostRule": "{train} pro {unit} und Zug plus {car} pro {unit} und Wagen",
   "format.trainCostLine": "Ein Zug kostet {train} pro {unit}, plus {car} pro Wagen",
+  "format.upkeepHere": "Instandhaltung in {name}: {factor}",
   "format.upkeepLines": "{viaduct} pro {unit} Viadukt und Tag\nBodenniveau {ground}\nOffene Bauweise {cut}\nBohrtunnel {bored}\n{station} pro Station und Tag\n{under} unterirdisch\nHochgeschwindigkeitsstrecke {hsr}x",
   "goalTicks.real": "{dayed, select, true {Reales Netz: {share} % ÖPNV-Anteil in {city} {day}} other {Reales Netz: {share} % ÖPNV-Anteil in {city}}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {Stern bei {share} % ÖPNV-Anteil, erreicht am {when}} other {Ziel: {share} % ÖPNV-Anteil, erreicht am {when}}}} other {{star, select, true {Stern bei {share} % ÖPNV-Anteil in {city}} other {Ziel: {share} % ÖPNV-Anteil in {city}}}}}",

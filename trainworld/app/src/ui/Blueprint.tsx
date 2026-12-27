@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
 import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
-import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort } from "../game/format";
-import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
+import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepHereLines } from "../game/format";
+import { busUpkeepHere, edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
+import { edgeZone } from "../game/regionRules";
+import { zoneCountry } from "../game/cities";
+import { stationZone } from "../game/zonePlace";
 import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickWorld, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
-import { busUpkeepDay, moneyState } from "../game/money";
+import { moneyState } from "../game/money";
 import { Price } from "./MoneyText";
 import { tool } from "../game/ui";
 import type { BlueprintItem, TrackEdge } from "../game/types";
@@ -165,8 +168,8 @@ export function BlueprintControls() {
   const m = moneyState.value;
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
   let upkeep = 0;
-  // the pieces and station levels counted, for the hover
-  const paying: TrackEdge[] = [], added: TrackEdge[] = [], stationLevels = new Set<number>();
+  // the pieces and station levels counted, for the hover, and the regions they are in
+  const paying: TrackEdge[] = [], added: TrackEdge[] = [], stationLevels = new Set<number>(), regions = new Set<string | null>();
   if (w && m && total > 0) {
     for (const e of w.edges) {
       if (!e.built && !e.off) {
@@ -184,14 +187,15 @@ export function BlueprintControls() {
     for (const s of w.save.stations) if (!s.built && !s.off) {
       const u = nodeUpkeepHere(m, s);
       upkeep += u;
-      if (u > 0 && !s.tram && !s.brt && !s.port) stationLevels.add(s.level);
+      if (u > 0 && !s.tram && !s.brt && !s.port) { stationLevels.add(s.level); regions.add(stationZone(s)); }
     }
-    for (const { bus } of Object.values(w.lineStats)) {
+    for (const e of [...paying, ...added]) regions.add(edgeZone(w, e));
+    for (const [id, { bus }] of Object.entries(w.lineStats)) {
       if (!bus || bus.ferry || (bus.built && !bus.plannedBuswayM)) continue;
-      upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy * (bus.paidShare ?? 1);
+      upkeep += busUpkeepHere(w, id, m, true) - (bus.built ? busUpkeepHere(w, id, m) : 0);
     }
   }
-  const upkeepLines = m ? [...trackUpkeepLines(paying, m, added), ...new Set([...stationLevels].map((l) => stationUpkeepLine(l, m)))] : [];
+  const upkeepLines = m ? [...trackUpkeepLines(paying, m, added), ...new Set([...stationLevels].map((l) => stationUpkeepLine(l, m))), ...upkeepHereLines([...regions].map(zoneCountry))] : [];
   return (
     <div class="blueprint-controls">
       <div class="blueprint-head">

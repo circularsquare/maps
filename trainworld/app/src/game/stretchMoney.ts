@@ -27,10 +27,9 @@ import { faresOf, lineFareMul, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
 import { boatOf } from "./boats";
 import { lineRunningADay } from "./profitEstimate";
-import { baseTrips, busUpkeepDay, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
+import { baseTrips, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
-import { edgeUpkeepHere, lineRunFactor, nodeUpkeepHere } from "./regionMoney";
-import { inactiveCities } from "./inactiveCities";
+import { busUpkeepHere, edgeUpkeepHere, lineRunFactor, nodeUpkeepHere } from "./regionMoney";
 import { zonesLoaded } from "./zones";
 import { stopsById, world } from "./world";
 import { ROW } from "../map/runRows";
@@ -76,7 +75,7 @@ let memo: { shape: WorldView; t: MoneyTerms; dv: WeakRef<DemandView>; run: strin
 export const stretchMoney = computed<StretchMoney | null>(() => {
   const shape = moneyWorld.value, w = world.value, t = moneyTerms.value, dv = demandView.value;
   if (!shape || !w || !t || !dv) return null;
-  let run = inactiveCities().length ? String(zonesLoaded.value) : ""; // boundaries arriving re-place the edges and stations
+  let run = String(zonesLoaded.value); // boundaries arriving re-place the edges and stations
   for (const l of w.save.lines) run += `|${l.tphP.join()},${l.runCost.join()},${lineRunFactor(l.num)}`;
   for (const e of w.edges) if (e.built) run += `,${e.id}`;
   if (memo && memo.shape === shape && memo.t === t && memo.dv.deref() === dv && memo.run === run) return memo.out;
@@ -135,7 +134,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E * (st.bus.paidShare ?? 1) : 0;
+      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepHere(w, l.id, t) : 0;
       busFigs.set(l.id, { figs, running: lineRunningADay(l), upkeep });
     } else {
       const rr = st.runRows;

@@ -22,7 +22,7 @@ import { publishSlots, saves } from "./slots";
 import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMeta } from "../map/profiles";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
-import { forgetWorked, inactiveAtLoad } from "./clockWorked";
+import { forgetWorked, upkeepAtLoad } from "./clockWorked";
 import { lineDays, moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
@@ -891,7 +891,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;
   sendState();
-  inactiveAtLoad();
+  upkeepAtLoad();
   clearTimeout(snapTimer);
   takeSnapWhy();
   send({ kind: "snapshot", snapshot: buildSnapshot(), why: "load" });

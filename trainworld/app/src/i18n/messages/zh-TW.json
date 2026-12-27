@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "這條路線的運行費用：{factor}",
   "format.runCostRule": "每列列車每{unit}{train}，每節車廂每{unit}另加{car}",
   "format.trainCostLine": "列車運行費用每{unit}{train}，每節車廂另加{car}",
+  "format.upkeepHere": "{name}的維護費：{factor}",
   "format.upkeepLines": "高架每{unit}每天{viaduct}\n地面{ground}\n明挖隧道{cut}\n潛盾隧道{bored}\n每座車站每天{station}\n地下車站{under}\n高速軌道{hsr}倍",
   "goalTicks.real": "{dayed, select, true {真實路網：{city}{day}的大眾運輸分擔率{share}%} other {真實路網：{city}的大眾運輸分擔率{share}%}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {大眾運輸分擔率{share}%得一顆星，已在{when}達成} other {目標：大眾運輸分擔率{share}%，已在{when}達成}}} other {{star, select, true {{city}的大眾運輸分擔率達到{share}%得一顆星} other {目標：{city}的大眾運輸分擔率{share}%}}}}",

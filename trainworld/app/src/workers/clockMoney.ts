@@ -220,10 +220,10 @@ export function unsettleAfter(clockT: number): number {
   return back + upBack - net.fares;
 }
 
+/** The network's upkeep a game day, US$M: the track model's, which knows no countries, at its countries' prices. */
+const upkeepPerDay = (): number => (cs.api?.upkeep()[0] ?? 0) * cs.upkeepFactor;
 /** T-867: the upkeep charged, US$M a game hour: it drains evenly through the day, trains or none. */
-function upkeepPerHour(): number {
-  return (cs.api?.upkeep()[0] ?? 0) / 24;
-}
+const upkeepPerHour = (): number => upkeepPerDay() / 24;
 
 export function moneyState(): MoneyBody {
   const a = cs.api!;
@@ -251,7 +251,7 @@ export function moneyState(): MoneyBody {
     fleetTram, tramsNeeded,
     tramPrice: TRAIN_TYPES.tram.carPrice,
     ...cs.prices,
-    upkeep: { total: a.upkeep()[0] },
+    upkeep: { total: upkeepPerDay() },
     loan: cs.loan && { ...cs.loan },
     fares: { ...cs.fares },
     lineDays: savedLineDays(),

@@ -16,12 +16,12 @@ import { packToLngLat } from "./coords";
 import { world } from "./world";
 import type { WorldView } from "./types";
 import { ascendingBy, checkPatches, sameBuilt, worldDiff } from "./worldDiff";
-import { add, busKmByRegion, edgeUpkeepAt, lineSharesFor, norm, upkeepSharesFor, type LineShares, type Shares } from "./regionRules";
+import { add, busKmByRegion, edgeUpkeepAt, lineSharesFor, norm, upkeepFactorOver, upkeepSharesFor, type LineShares, type Shares } from "./regionRules";
 import type { PaidFor } from "../workers/protocol";
 import { newDay, newHour, type DayLedger, type HourLedger } from "../workers/saveFile";
 
 export type { Shares };
-export { edgeUpkeepHere, nodeUpkeepHere, stationUpkeep, stationUpkeepOf } from "./regionRules";
+export { busUpkeepHere, edgeUpkeepHere, nodeUpkeepHere, stationUpkeep, stationUpkeepOf } from "./regionRules";
 
 let sharesMemo: { w: WorldView; m: MoneyTerms; zl: number; dv: WeakRef<DemandView> | null; out: LineShares } | null = null;
 /** Each running line's split of its fares, its train rides (by where they board, T-565) and its
@@ -42,6 +42,9 @@ export const lineShares = computed<LineShares>(() => {
 /** T-2669: a running line's running cost over the world price list, by where its km are (its `run`
  * shares, `runFactorOf`); the clock worker charges it the same. 1 before the line is placed. */
 export const lineRunFactor = (num: number): number => runFactorOf(lineShares.value.get(num)?.run, zoneCountry);
+/** T-7983: a line's share of the upkeep over the world price list, by where its km are: the track model splits each
+ * piece's between its lines at world prices, so across a border this is near, not exact. */
+export const lineUpkeepFactor = (num: number): number => upkeepFactorOver(lineShares.value.get(num)?.run ?? []);
 
 export const edgeUpkeep = edgeUpkeepAt;
 
@@ -53,7 +56,7 @@ export const upkeepShares = computed<Shares>(() => {
   const w = world.value, m = moneyTerms.value;
   if (!w || !m || m.upkeepTrackKm === undefined) return (lastUpkeep = []);
   zonesLoaded.value; // boundaries arriving re-place the edges and stations
-  const next = upkeepSharesFor(w, m);
+  const next = upkeepSharesFor(w, m).shares;
   if (!sameShares(next, lastUpkeep)) lastUpkeep = next;
   return lastUpkeep;
 });

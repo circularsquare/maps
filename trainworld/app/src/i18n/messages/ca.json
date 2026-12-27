@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "Costos d’explotació en aquesta línia: {factor}",
   "format.runCostRule": "{train} per {unit} de tren més {car} per {unit} de vagó",
   "format.trainCostLine": "Fer circular un tren costa {train} per {unit}, més {car} per vagó",
+  "format.upkeepHere": "Manteniment a {name}: {factor}",
   "format.upkeepLines": "{viaduct} per {unit} de viaducte i dia\nEn superfície {ground}\nA cel obert {cut}\nTúnel perforat {bored}\n{station} per estació i dia\n{under} per estació subterrània\nAlta velocitat {hsr}x",
   "goalTicks.real": "{dayed, select, true {Xarxa real: {share} % de transport públic a {city} {day}} other {Xarxa real: {share} % de transport públic a {city}}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {Estrella: {share} % de transport públic, assolida {when}} other {Objectiu: {share} % de transport públic, assolit {when}}}} other {{star, select, true {Estrella: {share} % de transport públic a {city}} other {Objectiu: {share} % de transport públic a {city}}}}}",

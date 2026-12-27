@@ -12,6 +12,7 @@ import { forgetShareLines, lineSharesFor, placesUsed, upkeepSharesFor, type Line
 import { assemble, coverFor, covered, dayPoints, forgetPointLines, type CoverLine, type LinePoints } from "../game/pointsRules";
 import { goalsDue } from "../game/goalRules";
 import { inactiveCities } from "../game/inactiveCities";
+import { nextRules } from "../game/trackBuild";
 import { onZonesIn, zonesIn } from "../game/zonePlace";
 import { dropEmpty } from "./clockInactive";
 import { sameBuilt } from "../game/worldDiff";
@@ -71,6 +72,7 @@ export function forgetWorked() {
   cs.lineRides = new Map();
   cs.lineShares = new Map();
   cs.upkeep = [];
+  cs.upkeepFactor = 1;
   cs.linePoints = new Map();
   forgetIncomeLines();
   forgetShareLines();
@@ -88,18 +90,21 @@ export function workedInputs(): number {
   }
   return st.inputs;
 }
-onZonesIn(() => { if (st.on) soon(); });
+/** The sums follow a new state or outline: all of them once a feed came, and under the next rules the upkeep before that,
+ * whose countries are charged from the start. */
+const follows = () => st.on || nextRules();
+onZonesIn(() => { if (follows()) soon(); });
 
 /** A state posted to the page (`postState`), with the edges and nodes it changed (null: any): the page builds its world from
  * it, and so does this thread before its next sums. */
 export function workedState(s: ClockState, ids: { edges: number[]; nodes: number[] } | null) {
   st.state = s;
-  if (!st.on || !ids || !st.ids) st.ids = null;
+  if (!ids || !st.ids) st.ids = null;
   else {
     for (const id of ids.edges) st.ids.edges.add(id);
     for (const id of ids.nodes) st.ids.nodes.add(id);
   }
-  if (st.on) soon();
+  if (follows()) soon();
 }
 
 export function takeFeed(msg: DemandFeed) {
@@ -129,20 +134,36 @@ function soon() {
   if (!st.timer) st.timer = setTimeout(() => { st.timer = 0; work(false); }, 0);
 }
 
-/** `fed`: made for a feed, whose figures and word on held lines are the page's at its world `st.pageWorld` */
-function work(fed: boolean) {
-  // (`soon` runs outside the message queue: never on a downed or half-made model, nor a game half loaded; a load or a
-  // rebuild ends in `restart`, which forgets what was owed)
-  if (!st.on || !st.owed || !cs.api || panicState.modelDown || saves.rebuilding || cs.midLoad) return;
+/** this thread's own world, with the states posted since it was last asked for */
+function worldNow(): WorldView | null {
   if (st.state) {
     st.world = nextWorld(st.world, st.state, st.ids);
     st.state = null;
     st.ids = { edges: new Set(), nodes: new Set() };
   }
-  const w = st.world;
+  return st.world;
+}
+
+/** The one writer of the upkeep's split and factor; the page's total follows the factor. */
+function setUpkeep({ shares, factor }: ReturnType<typeof upkeepSharesFor>) {
+  // (adding up the pieces in another order moves the last digits)
+  const moved = Math.abs(factor - cs.upkeepFactor) > 1e-9;
+  cs.upkeep = shares;
+  cs.upkeepFactor = factor;
+  if (moved) sendMoney();
+}
+
+/** `fed`: made for a feed, whose figures and word on held lines are the page's at its world `st.pageWorld` */
+function work(fed: boolean) {
+  // (`soon` runs outside the message queue: never on a downed or half-made model, nor a game half loaded; a load or a
+  // rebuild ends in `restart`, which forgets what was owed)
+  if (!st.owed || !cs.api || panicState.modelDown || saves.rebuilding || cs.midLoad) return;
+  const w = worldNow();
   if (!w) return;
   const inputs = workedInputs(), t = termsNow(), zl = zonesIn();
   st.owed = false;
+  setUpkeep(upkeepSharesFor(w, t));
+  if (!st.on) return;
   const inc = incomeNow(w, t, zl);
   const dv0 = st.views[0];
   const sh = st.shares?.w === w && st.shares.t === t && st.shares.zl === zl && st.shares.dv === dv0 ? st.shares.out : lineSharesFor(w, t, dv0);
@@ -152,7 +173,6 @@ function work(fed: boolean) {
   st.coverLast = cov.next;
   const pts = pay(inc, covered(full, cov.cover), w.version, fed);
   cs.lineShares = sh;
-  cs.upkeep = upkeepSharesFor(w, t);
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
   const reached = giveGoals();
   const msg: WorkedFigures = {
@@ -164,14 +184,16 @@ function work(fed: boolean) {
   if (reached) sendMoney(); // the money state carries the stars and goals
 }
 
-/** T-7505: at a load, before the first feed brings the sums above: the upkeep goes to the active cities from the start, and
- * an inactive city with nothing left in it leaves the list. */
-export function inactiveAtLoad() {
-  const ids = inactiveCities();
-  if (!ids.length || !st.state) return;
-  const w = nextWorld(null, st.state, null);
-  dropEmpty(ids, placesUsed(w, (st.state.buildings ?? []).map((b) => packLngLat(b.corners[0], b.corners[1]))));
-  cs.upkeep = upkeepSharesFor(w, termsNow());
+/** At a load, before the first feed brings the sums above: the upkeep goes to the active cities (T-7505) at their
+ * countries' prices (T-7983) from the start, and an inactive city with nothing left in it leaves the list. */
+export function upkeepAtLoad() {
+  const ids = inactiveCities(), buildings = st.state?.buildings ?? [];
+  if (!ids.length && !nextRules()) return;
+  const w = worldNow();
+  if (!w) return;
+  if (ids.length) dropEmpty(ids, placesUsed(w, buildings.map((b) => packLngLat(b.corners[0], b.corners[1]))));
+  st.owed = false;
+  setUpkeep(upkeepSharesFor(w, termsNow()));
 }
 
 /** the lines of `now` whose entries differ from those last sent, `sent` moved to `now` */

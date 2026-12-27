@@ -13,9 +13,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { shown } from "../../game/pending";
 import { demandAt, lineSeconds } from "../../game/clock";
 import { periodAt } from "../../game/periods";
-import { count, distance, distUnit, duration, exact, metresFromShown, metresToShown, millions, money, perDistance, shortDistance, speed } from "../../game/format";
+import { count, distance, distUnit, duration, exact, metresFromShown, metresToShown, millions, money, perDistance, shortDistance, speed, upkeepHereLines } from "../../game/format";
 import { sayConstructed } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
+import { busKmByRegion } from "../../game/regionRules";
+import { zoneCountry } from "../../game/cities";
 import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
 import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
 import { capacity } from "../../game/boarding";
@@ -407,7 +409,7 @@ function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus
  * blueprint, filled once built. A click puts it in the blueprint or takes it out, or takes built lanes away (nothing
  * refunded); a constructed line's lanes in the blueprint are built by Construct beside it or the Build tab's. */
 function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
-  const m = moneyState.value;
+  const m = moneyState.value, w = world.value;
   const asked = shown<boolean | null>("line:" + l.num, "brt", null);
   const on = asked ?? (bus.brt || bus.brtBp);
   const built = on && asked === null && bus.brt && bus.built;
@@ -419,7 +421,7 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
   const price = m ? (bus.newM / 1000) * m.brtRouteKm * 1e6 : 0;
   const act = t(on ? (built ? "stationUpgrades.actBuilt" : "stationUpgrades.actPlanned") : "stationUpgrades.actAdd");
   const tip = m ? [t("busInspector.brt"), t("busInspector.brtTip", { speed: speed(m.brtKmh), price: millions(perDistance(m.brtRouteKm)), upkeep: money(perDistance(m.upkeepBrtKm * m.economy)), unit: distUnit(), town: distance(bus.townM) }),
-    ...(shared >= 50 ? [t("busInspector.brtShared", { shared: distance(shared) })] : []), ...(built ? [] : [t("stationUpgrades.costs", { price: money(price) })]), act].join("\n") : undefined;
+    ...(w ? upkeepHereLines([...busKmByRegion(w, l.id).keys()].map(zoneCountry)) : []), ...(shared >= 50 ? [t("busInspector.brtShared", { shared: distance(shared) })] : []), ...(built ? [] : [t("stationUpgrades.costs", { price: money(price) })]), act].join("\n") : undefined;
   const set = (to: boolean) => {
     void edit({ op: "busBrt", line: l.num, on: to }).then((a) => {
       if (!a.ok) return;

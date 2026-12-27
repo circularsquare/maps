@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "이 노선의 운행비: {factor}",
   "format.runCostRule": "열차 {unit}당 {train}, 1량 {unit}당 {car}",
   "format.trainCostLine": "열차 운행비는 {unit}당 {train}, 1량마다 {car} 추가",
+  "format.upkeepHere": "{name}의 유지비: {factor}",
   "format.upkeepLines": "고가 {unit}당 하루 {viaduct}\n지상 {ground}\n개착 {cut}\n굴착 터널 {bored}\n역 하나당 하루 {station}\n지하역 {under}\n고속철도 {hsr}배",
   "goalTicks.real": "{dayed, select, true {실제 노선망: {day} {city} 대중교통 분담률 {share}%} other {실제 노선망: {city} 대중교통 분담률 {share}%}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {별: 대중교통 분담률 {share}%, {when} 달성} other {목표: 대중교통 분담률 {share}%, {when} 달성}}} other {{star, select, true {별: {city} 대중교통 분담률 {share}%} other {목표: {city} 대중교통 분담률 {share}%}}}}",

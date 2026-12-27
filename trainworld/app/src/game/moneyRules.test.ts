@@ -154,7 +154,7 @@ const upkeep = { economy: 1, upkeepStation: 100, upkeepStationUnder: 300, upkeep
 const [one, ...others] = stations.map((s) => stationZone(s as never)!);
 assert(new Set([one, ...others]).size === 3, "each station is in a city of its own");
 setInactive([one]);
-assert(near(upkeepSharesFor(built, upkeep).reduce((n, [z, v]) => n + (z === one ? NaN : v), 0), 1), "the active cities share all that is charged");
+assert(near(upkeepSharesFor(built, upkeep).shares.reduce((n, [z, v]) => n + (z === one ? NaN : v), 0), 1), "the active cities share all that is charged");
 // a city with only a bus line in it, built or blueprint, still has something in it, so an inactive one stays on the list
 const { placesUsed } = await import("./regionRules");
 const { lngLatToPack } = await import("./coords");
@@ -190,5 +190,29 @@ assert(farCity && [...trackCities({ ...tracked, nodes: new Map(over) } as unknow
 for (const [id, want] of [["past", one], ["short", ""]]) {
   const { stops, all } = lineCities(tracked, { id, stops: [] as string[] } as Parameters<typeof lineCities>[1]);
   assert(stops.size === 0 && [...all].join() === want, `the ${id} line's cities by its track: ${[...all]}`);
+}
+// T-7983: upkeep follows the country's prices under the next rules, France paying the world price
+const { upkeepScale } = await import("./income");
+const { setChannel } = await import("./trackBuild");
+const { boughtUpkeep } = await import("./regionRules");
+setInactive([]);
+const pair = ["FR", "IN"].map((country) => {
+  const c = CITIES.find((x) => x.country === country)!;
+  return { id: country, lng: c.center[0], lat: c.center[1], level: 0, built: true };
+});
+const two = { ...built, save: { stations: pair, lines: [] } } as unknown as WorldView;
+for (const channel of ["live", "next"] as const) {
+  setChannel(channel);
+  const { shares: [[, fr], [, india]], factor } = upkeepSharesFor(two, upkeep);
+  const want = channel === "live" ? [0.5, 0.5, 1] : [0.8132, 0.1868, 0.6149];
+  assert([fr, india, factor].every((v, i) => channel === "live" ? v === want[i] : Math.abs(v - want[i]) < 1e-4), `${channel}: upkeep in France, in India and over world prices ${[fr, india, factor]}`);
+  // an upgrade at both, $10M in France and $30M in India: each at its own rate, the city there inactive or not
+  for (const off of [[], [stationZone(pair[1] as never)!]]) {
+    setInactive(off);
+    const got = boughtUpkeep(pair as never, (s) => (s.id === "FR" ? 10 : 30), { upkeepUpgradeShare: 0.002 });
+    assert(Math.abs(got - (channel === "live" ? 80000 : 20000 + 60000 * 17 / 74)) < 1e-6, `${channel}: upgrades in two countries, ${off.length} inactive: ${got}`);
+  }
+  setInactive([]);
+  assert(upkeepScale("XX") === 1 && upkeepScale(null) === 1, `${channel}: no income figure, no scale`);
 }
 console.log("moneyRules.test: ok");

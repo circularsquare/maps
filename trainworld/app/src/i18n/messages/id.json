@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "Biaya operasi di lini ini: {factor}",
   "format.runCostRule": "{train} per kereta-{unit} ditambah {car} per gerbong-{unit}",
   "format.trainCostLine": "Biaya menjalankan kereta {train} per {unit}, ditambah {car} per gerbong",
+  "format.upkeepHere": "Perawatan di {name}: {factor}",
   "format.upkeepLines": "{viaduct} per {unit} viaduk per hari\nPermukaan {ground}\nGalian terbuka {cut}\nTerowongan bor {bored}\n{station} per stasiun per hari\n{under} bawah tanah\nRel kecepatan tinggi {hsr}x",
   "goalTicks.real": "{dayed, select, true {Jaringan dunia nyata: pangsa angkutan umum {share}% di {city} {day}} other {Jaringan dunia nyata: pangsa angkutan umum {share}% di {city}}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {Bintang di pangsa angkutan umum {share}%, tercapai pada {when}} other {Target: pangsa angkutan umum {share}%, tercapai pada {when}}}} other {{star, select, true {Bintang di pangsa angkutan umum {share}% di {city}} other {Target: pangsa angkutan umum {share}% di {city}}}}}",

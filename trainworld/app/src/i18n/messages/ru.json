@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "Эксплуатационные расходы на этой линии: {factor}",
   "format.runCostRule": "{train} за {unit} пробега поезда плюс {car} за {unit} пробега вагона",
   "format.trainCostLine": "Эксплуатация поезда стоит {train} за {unit} плюс {car} за вагон",
+  "format.upkeepHere": "Содержание в стране {name}: {factor}",
   "format.upkeepLines": "{viaduct} за {unit} виадука в день\nНа земле {ground}\nТраншея {cut}\nГлубокий тоннель {bored}\n{station} за станцию в день\n{under} под землёй\nСкоростной путь {hsr}x",
   "goalTicks.real": "{dayed, select, true {Реальная сеть, {city}: доля общественного транспорта {share}% {day}} other {Реальная сеть, {city}: доля общественного транспорта {share}%}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {Звезда: доля общественного транспорта {share}%, достигнута: {when}} other {Цель: доля общественного транспорта {share}%, достигнута: {when}}}} other {{star, select, true {Звезда: доля общественного транспорта {share}%, {city}} other {Цель: доля общественного транспорта {share}%, {city}}}}}",

@@ -2,7 +2,7 @@
 // the pick too, and the selection bar at the top of the map holds every control (ui/Blueprint.tsx).
 
 import { isTram, specOf, TRACK_SPECS, trackLook } from "../../game/trackKinds";
-import { distance, levelLabel, money, speed } from "../../game/format";
+import { distance, levelLabel, money, speed, upkeepHereLines } from "../../game/format";
 import { trackUpkeepLines } from "../trackPrice";
 import { selection, tool } from "../../game/ui";
 import { t, tSeries } from "../../i18n";
@@ -13,6 +13,8 @@ import { BUS_KEY } from "../toolKeys";
 import { newLineOn } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeepHere } from "../../game/regionMoney";
+import { edgeZone } from "../../game/regionRules";
+import { zoneCountry } from "../../game/cities";
 import { trackBuilt } from "../../game/remove";
 import { kindTop, PieceLimit } from "./PieceLimit";
 import { bpPicked, limitPieces, pickedTracks, pickPlace, pickWorld } from "../../game/blueprintPick";
@@ -51,7 +53,8 @@ export function TrackInspector({ edge }: { edge: number }) {
   const look = trackLook(e);
   const kind = isTram(e) ? (spec === TRACK_SPECS.streetTram ? "streetTram" : "tram") : look !== "rail" ? look : e.tracks >= 2 ? "double" : "single";
   const movePlan = whole.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
-  const upkeepLines = m ? trackUpkeepLines(whole.filter((x) => edgeUpkeepHere(w, { ...x, built: true }, m) > 0), m) : [];
+  const paying = m ? whole.filter((x) => edgeUpkeepHere(w, { ...x, built: true }, m) > 0) : [];
+  const upkeepLines = m ? [...trackUpkeepLines(paying, m), ...upkeepHereLines(paying.map((x) => zoneCountry(edgeZone(w, x))))] : [];
   const upkeepTip = upkeepLines.length ? [...(e.built ? [] : [t("trackInspector.upkeepOnce")]), ...upkeepLines, t(e.kind === 4 ? "trackInspector.buswayUpkeepShare" : "trackInspector.upkeepShare")].join("\n") : undefined;
   return (
     <>

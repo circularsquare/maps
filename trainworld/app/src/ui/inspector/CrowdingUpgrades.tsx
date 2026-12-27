@@ -6,10 +6,11 @@ import { money } from "../../game/format";
 import { oneEach, stationNodes } from "../../game/links";
 import { moneyState } from "../../game/money";
 import { ahead } from "../../game/pending";
+import { boughtUpkeep } from "../../game/regionRules";
 import type { StationInput, WorldView } from "../../game/types";
 import { ask } from "../../game/ui";
 import { housedStationIds, oneTrackAny, upgradeBulkLists, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
-import { NO_PASSING, passingFromBatchCosts, UPGRADE, UPGRADE_TEXT, upgradeUpkeep, type PassingInfo, type UpgradeText } from "../../game/upgrades";
+import { NO_PASSING, passingFromBatchCosts, UPGRADE, UPGRADE_TEXT, type PassingInfo, type UpgradeText } from "../../game/upgrades";
 import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
 import { shownStation } from "../../map/stationAhead";
@@ -42,7 +43,6 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
   const buildBtn = useRef<HTMLButtonElement>(null);
   const removeBtn = useRef<HTMLButtonElement>(null);
 
-  const totalCost = toBuild.reduce((sum, s) => sum + priceOf(s), 0);
   const builtCost = toBuild.reduce((sum, s) => sum + (s.built ? priceOf(s) : 0), 0);
   const anyRemoveBuilt = toRemove.some((s) => s.built);
 
@@ -80,8 +80,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
     if (!toBuild.length) return;
     if (shiftKey) { void runBuild(); return; }
     const priced = builtCost > 1e-9;
-    const m = moneyState.value;
-    const builtUpkeep = priced && m ? upgradeUpkeep(builtCost, m) : 0;
+    const builtUpkeep = priced ? boughtUpkeep(toBuild.filter((s) => s.built), priceOf, moneyState.value) : 0;
     ask.value = {
       text: t("crowdingPanel.buildAllAsk", {
         name: u.name,
@@ -113,7 +112,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
   };
 
   const buildTip = toBuild.length
-    ? `${t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length })}\n${priceLines(totalCost)}`
+    ? `${t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length })}\n${priceLines(toBuild, priceOf)}`
     : undefined;
   const removeTip = toRemove.length
     ? `${t("crowdingPanel.removeAllTip", { name: u.name, count: toRemove.length })}${anyRemoveBuilt ? `\n${t("crowdingPanel.noRefund")}` : ""}`

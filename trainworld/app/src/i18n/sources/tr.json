@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "Running costs on this line: {factor}",
   "format.runCostRule": "{train} per train-{unit} plus {car} per car-{unit}",
   "format.trainCostLine": "Running a train costs {train} per {unit}, plus {car} per car",
+  "format.upkeepHere": "Upkeep in {name}: {factor}",
   "format.upkeepLines": "{viaduct} per {unit} of viaduct per day\nGround {ground}\nCut and cover {cut}\nBored tunnel {bored}\n{station} per station per day\n{under} underground\nHigh speed rail {hsr}x",
   "goalTicks.real": "{dayed, select, true {Real world network: {share}% transit share in {city} {day}} other {Real world network: {share}% transit share in {city}}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {Star at {share}% transit share, reached on {when}} other {Goal: {share}% transit share, reached on {when}}}} other {{star, select, true {Star at {share}% transit share in {city}} other {Goal: {share}% transit share in {city}}}}}",

@@ -3,7 +3,7 @@
 // junction inspector's flyover does. The passage (the player's link, T-197) starts a pick of the
 // other station instead; its passages are listed below the row.
 
-import { millionsRange, money, perArea, roughDistance } from "../../game/format";
+import { millionsRange, money, perArea, roughDistance, upkeepHereLines } from "../../game/format";
 import { LINK_MAX_M } from "../../game/complexes";
 import { BUILDING_PER_M2, offeredRectangle } from "../../game/buildings";
 import { buildingDraft, buildingOf } from "../../game/buildingView";
@@ -18,16 +18,21 @@ import type { StationInput } from "../../game/types";
 import { inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, passingFromStationCost, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
+import { boughtUpkeep, upkeepScaleAt } from "../../game/regionRules";
+import { zoneCountry } from "../../game/cities";
+import { stationZone } from "../../game/zonePlace";
 import { stationVehicle } from "../../game/vehicle";
 import { edit, linesAt, say, stationsById, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
 import { ahead } from "../../game/pending";
 import { shownStation } from "../../map/stationAhead";
 
-/** T-3922: the hover's price line and, once the money has come, its upkeep line under it. */
-export function priceLines(price: number): string {
-  const m = moneyState.value, costs = t("stationUpgrades.costs", { price: money(price * 1e6) });
-  return m ? `${costs}\n${t("common.upkeepDay", { amount: money(upgradeUpkeep(price, m)) })}` : costs;
+type PriceOf = (s: StationInput) => number;
+const priceOfAll = (list: readonly StationInput[], priceOf: PriceOf) => list.reduce((a, s) => a + priceOf(s), 0);
+/** T-3922: the hover's price line for an upgrade at each of `list` and, once the money has come, its upkeep line under it. */
+export function priceLines(list: readonly StationInput[], priceOf: PriceOf): string {
+  const m = moneyState.value, costs = t("stationUpgrades.costs", { price: money(priceOfAll(list, priceOf) * 1e6) });
+  return m ? `${costs}\n${t("common.upkeepDay", { amount: money(boughtUpkeep(list, priceOf, m)) })}` : costs;
 }
 
 export const UPGRADE_ICONS: Record<number, () => preact.JSX.Element> = {
@@ -128,7 +133,7 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
   const description = (on && u.bit === UPGRADE.terminal && terminalWhy(s)) || u.does(stationVehicle(s));
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={on}
-      data-tip={`${u.name}\n${description}\n${priceLines(price)}\n${act}`}
+      data-tip={`${u.name}\n${description}\n${priceLines([s], () => price)}\n${act}`}
       onClick={() => void toggle()}>
       <Ic />
     </button>
@@ -152,7 +157,10 @@ function BuildingButton({ s }: { s: StationInput }) {
   const d = buildingDraft.value;
   const drawing = tool.value === "building" && !!d && (b ? d.id === b.id : d.id === null);
   const state = drawing || b ? " on" : "";
-  const tip = t("stationUpgrades.buildingTip", { price: perArea(BUILDING_PER_M2 * 1e6), upkeep: perArea(upgradeUpkeep(BUILDING_PER_M2, moneyState.value), true), act: drawing ? "stop" : b ? "built" : "new" });
+  const lines = t("stationUpgrades.buildingTip", { price: perArea(BUILDING_PER_M2 * 1e6), upkeep: perArea(upgradeUpkeep(BUILDING_PER_M2, moneyState.value, 1), true), act: drawing ? "stop" : b ? "built" : "new" }).split("\n");
+  // under the upkeep, above what a click does
+  lines.splice(-1, 0, ...upkeepHereLines([zoneCountry(stationZone(s))]));
+  const tip = lines.join("\n");
   const click = () => {
     if (drawing) return live.tools?.exit();
     const w = world.peek();
@@ -180,7 +188,7 @@ function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
   const st = oneEach(members.map((id) => byId.get(id)).filter((x): x is StationInput => !!x && !(x.brt && u.bit === UPGRADE.waitingRoom)).map(shownStation));
   const nums = st.map((x) => x.num);
   const costs = useClockQuery({ what: "upgradeCosts", nodes: nums, bit: u.bit }, [nums.join(","), w?.version], (d) => Array.from(d));
-  const priceOf = (list: StationInput[]) => list.reduce((a, x) => a + (costs?.[nums.indexOf(x.num)] ?? 0), 0);
+  const priceOf = (x: StationInput) => costs?.[nums.indexOf(x.num)] ?? 0;
   const have = st.filter((x) => hasUpgrade(x.upgrades, u.bit)), missing = st.filter((x) => !hasUpgrade(x.upgrades, u.bit));
   const all = missing.length === 0, built = st.some((x) => x.built), name = st[0]?.name ?? "", allTram = st.length > 0 && st.every((x) => x.tram);
   const state = !all ? "" : have.some((x) => x.built) ? " on" : " planned";
@@ -190,20 +198,19 @@ function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
       <Ic />
     </button>
   );
-  const cost = priceOf(all ? st : missing);
   const act = all
     ? built ? t("stationUpgrades.allBuilt", { count: st.length }) : t("stationUpgrades.actPlanned")
     : t("stationUpgrades.someAct", { some: have.length > 0, have: have.length, count: st.length, missing: missing.length, blueprint: !built });
   const click = async () => {
     const to = all ? st : missing;
-    const a = await ahead({ cost: all ? 0 : priceOf(to.filter((x) => x.built)) }).send(() => edit({ op: "stationUpgrade", nodes: to.map((x) => x.num), bit: u.bit, on: !all }));
+    const a = await ahead({ cost: all ? 0 : priceOfAll(to.filter((x) => x.built), priceOf) }).send(() => edit({ op: "stationUpgrade", nodes: to.map((x) => x.num), bit: u.bit, on: !all }));
     if (!a.ok) return;
     if (!all) say(a.charge > 0 ? t("stationUpgrades.built", { name: u.name, station: name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name }));
     else if (built) say(t("stationUpgrades.removed", { name: u.name, station: name }));
   };
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={all}
-      data-tip={`${u.name}\n${u.doesAll!(allTram)}\n${priceLines(cost)}\n${act}`} onClick={() => void click()}>
+      data-tip={`${u.name}\n${u.doesAll!(allTram)}\n${priceLines(all ? st : missing, priceOf)}\n${act}`} onClick={() => void click()}>
       <Ic />
     </button>
   );
@@ -216,9 +223,9 @@ function PassageButton({ s }: { s: StationInput }) {
   const pairs = linksAmong([s.id]);
   const built = pairs.some(([a, b]) => byId.get(a)?.built && byId.get(b)?.built);
   const state = picking ? " on" : built ? " on" : pairs.length ? " planned" : "";
-  const most = Math.round(PASSAGE_BASE + PASSAGE_PER_KM * LINK_MAX_M / 1000), m = moneyState.value;
+  const most = Math.round(PASSAGE_BASE + PASSAGE_PER_KM * LINK_MAX_M / 1000), m = moneyState.value, scale = upkeepScaleAt(stationZone(s));
   // T-3922: a range as `millionsRange` writes one
-  const upkeep = `${money(upgradeUpkeep(PASSAGE_BASE, m))}-${money(upgradeUpkeep(most, m))}`; // i18n-ignore
+  const upkeep = `${money(upgradeUpkeep(PASSAGE_BASE, m, scale))}-${money(upgradeUpkeep(most, m, scale))}`; // i18n-ignore
   const lines = t("stationUpgrades.passageTip", { distance: roughDistance(LINK_MAX_M), range: millionsRange(PASSAGE_BASE, most), upkeep, picking }).split("\n");
   // T-4079: at a BRT station a transfer with no passage takes a minute more (sim demand `CONNECTION_MIN`), said after what it does
   if (s.brt) lines.splice(2, 0, t("stationUpgrades.passageSaves"));

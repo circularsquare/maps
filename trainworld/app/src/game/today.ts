@@ -17,6 +17,7 @@ import { demandView, type DemandView } from "./demand";
 import { linesCalculating, linesPending, type PendingKind } from "./lineFigures";
 import { sameNumbers } from "../same";
 import { lineRunningADay } from "./profitEstimate";
+import { lineUpkeepFactor } from "./regionMoney";
 import { clockTime } from "./format";
 import { hourSpan, hourText, PERIODS } from "./periods";
 import { CROWD_STOPS, crowdColour, crowdRgb } from "./palette";
@@ -223,7 +224,7 @@ export function dayNote(l: LineInput, st: LineStats): string | null {
 export const runningToday = (l: LineInput, _st: LineStats): number => lineRunningADay(l, todayService.value.get(l.id));
 
 /** A line's share of upkeep a day, US$: a line run on parallel tracks has its shares' in (the sim adds it). */
-export const upkeepToday = (_l: LineInput, st: LineStats): number => st.upkeep;
+export const upkeepToday = (l: LineInput, st: LineStats): number => st.upkeep * lineUpkeepFactor(l.num);
 
 /** T-2536: whether a line's profit has been worked out: it runs trains (or buses, boats) and a demand
  * result with an entry for it has landed. Before that its figures are only the upkeep. */

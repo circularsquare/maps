@@ -1089,6 +1089,7 @@
   "format.runCostLineFactor": "Costi di esercizio su questa linea: {factor}",
   "format.runCostRule": "{train} per treno-{unit} più {car} per carrozza-{unit}",
   "format.trainCostLine": "Far circolare un treno costa {train} per {unit}, più {car} per carrozza",
+  "format.upkeepHere": "Manutenzione a {name}: {factor}",
   "format.upkeepLines": "{viaduct} per {unit} di viadotto al giorno\nLivello terra {ground}\nCielo aperto {cut}\nTunnel scavato {bored}\n{station} per stazione al giorno\n{under} sotterranea\nAlta velocità {hsr}x",
   "goalTicks.real": "{dayed, select, true {Rete reale: {share}% di trasporto pubblico a {city} {day}} other {Rete reale: {share}% di trasporto pubblico a {city}}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {Stella al {share}% di trasporto pubblico, raggiunta {when}} other {Traguardo: {share}% di trasporto pubblico, raggiunto {when}}}} other {{star, select, true {Stella al {share}% di trasporto pubblico a {city}} other {Traguardo: {share}% di trasporto pubblico a {city}}}}}",

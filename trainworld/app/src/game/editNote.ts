@@ -23,6 +23,7 @@ import { loadProgress } from "./loading";
 import { incomeByDay, moneyState, type Income } from "./money";
 import { PERIOD_HOURS } from "./periods";
 import { dayProfit, estimateBase, lineRunningADay, estimateChange, type EstimateBase, type ProfitEstimate } from "./profitEstimate";
+import { upkeepToday } from "./today";
 import type { WorldView } from "./types";
 import { shownDay, shownDayPhrase } from "./ui";
 import { world } from "./world";
@@ -120,7 +121,7 @@ function figuresOf(w: WorldView, d: DayDemand | null, kind: number, inc: Income,
     if (lm) lm.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
     if (st.status === "running") run = lineRunningADay(l);
     // T-5001: a line on both pairs already carries its whole upkeep
-    lines.set(l.id, { riders: r, money: fares - run - st.upkeep });
+    lines.set(l.id, { riders: r, money: fares - run - upkeepToday(l, st) });
   }
   const coarse = new Map<string, boolean>(), rough = roughZones.peek();
   if (d) for (const [id, v] of d.cities) if ((v.railTripsPerDay ?? 0) > 0) coarse.set(id, rough.has(id));

@@ -3,7 +3,8 @@
 import { CURRENCY, isCurrency, roundTo, type CurrencySpec } from "./currency";
 import { fifths, type Level } from "./types";
 import { display } from "./ui";
-import { language, t, tCompact, tDuration, tDurationMin, tList, tMyriad, tNumber } from "../i18n";
+import { upkeepScale } from "./income";
+import { language, t, tCompact, tCountry, tDuration, tDurationMin, tList, tMyriad, tNumber } from "../i18n";
 
 // one formatter each: `toLocaleString` makes a new one per call, 5-10 µs, which a panel of a few
 // thousand rows felt (T-1165)
@@ -295,6 +296,10 @@ export function upkeepLines(m: UpkeepRates & { upkeepHsr: number }): string {
 /** T-2006, T-2676: the elevation hovers' line, "0.7x upkeep"; `mult` is the level's upkeep over a viaduct's, written (`ui/trackPrice.ts` `upkeepAt`). */
 export function levelUpkeepLine(mult: string): string {
   return t("format.levelUpkeepLine", { mult });
+}
+/** T-7983: under a list of upkeep prices, "Upkeep in Mexico: 0.53x" for each of `countries` whose upkeep is not at them. */
+export function upkeepHereLines(countries: Iterable<string | null>): string[] {
+  return [...new Set(countries)].flatMap((c) => (c && upkeepScale(c) !== 1 ? [t("format.upkeepHere", { name: tCountry(c), factor: factorText(upkeepScale(c)) })] : []));
 }
 /** T-1838: the Running trains row's hover: "Trains cost $4 per km, plus $2 per train car". */
 export function runCostLine(m: { runCostTrainKm: number; runCostCarKm: number }): string {

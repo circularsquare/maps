@@ -328,8 +328,9 @@ export const cs = {
   holidaysSent: "",
   rowsSent: "",
   lineShares: new Map<number, { fare: [string, number][]; ride: [string, number][]; run: [string, number][] }>(),
-  /** `upkeepSharesFor` */
+  /** `upkeepSharesFor`: written by clockWorked.ts `setUpkeep` */
   upkeep: [] as [string, number][],
+  upkeepFactor: 1,
   linePoints: new Map<number, [string, number[][]][]>(),
   stars: new Map<string, number>(),
   goals: new Map<string, Record<string, number>>(),

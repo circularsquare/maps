@@ -985,6 +985,7 @@
   "format.levelUpkeepLine": "{mult} upkeep",
   "format.runCostLine": "Trains cost {train} per {unit}, plus {car} per train car",
   "format.runCostHere": "Running costs in {name}: {factor}",
+  "format.upkeepHere": "Upkeep in {name}: {factor}",
   "format.runCostLineFactor": "Running costs on this line: {factor}",
   "format.trainCostLine": "Running a train costs {train} per {unit}, plus {car} per car",
   "format.buses": "{n, plural, one {# bus} other {# buses}}",

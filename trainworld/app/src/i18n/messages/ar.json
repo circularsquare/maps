@@ -1144,6 +1144,7 @@
   "format.runCostLineFactor": "تكاليف التشغيل على هذا الخط: {factor}",
   "format.runCostRule": "{train} لكل قطار-{unit} بالإضافة إلى {car} لكل عربة-{unit}",
   "format.trainCostLine": "يكلّف تشغيل القطار {train} لكل {unit}، بالإضافة إلى {car} لكل عربة",
+  "format.upkeepHere": "الصيانة في {name}: {factor}",
   "format.upkeepLines": "{viaduct} لكل {unit} من الجسر يومياً\nعلى الأرض {ground}\nحفر وردم {cut}\nنفق محفور {bored}\n{station} لكل محطة يومياً\n{under} تحت الأرض\nقطار فائق السرعة {hsr}x",
   "goalTicks.real": "{dayed, select, true {الشبكة الحقيقية: حصة نقل عام {share}% في {city} {day}} other {الشبكة الحقيقية: حصة نقل عام {share}% في {city}}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {نجمة عند حصة نقل عام {share}%، تحققت في {when}} other {الهدف: حصة نقل عام {share}%، تحقق في {when}}}} other {{star, select, true {نجمة عند حصة نقل عام {share}% في {city}} other {الهدف: حصة نقل عام {share}% في {city}}}}}",

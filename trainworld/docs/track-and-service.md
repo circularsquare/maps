@@ -2736,7 +2736,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   weekends, at world prices (`TrackApi::line_run_rates`, with the trains that finish after service
   ends, "Fares and the ledgers"). The charge and every profit figure (line panel, Lines tab, Profit
   track display, edit note, leaderboard) and the points' cover are those times the line's factor, and a network total is
-  the sum of its lines. Upkeep, construction and trains stay at world prices.
+  the sum of its lines. Construction and trains stay at world prices, and so does upkeep but for the next rules (below).
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
@@ -2768,6 +2768,15 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   blueprint total (the pieces switched off left out); the Money tab's hover states the rule, and the track
   inspector's and blueprint total's give what applies to their pieces (T-7972). The panels' upkeep
   figures (station, track and the Build tab's) are in the alert red, as a cost [T-1893].
+  **Under the next rules upkeep follows the country** (T-7983, Anita 12-24; published play stays at the prices above):
+  those are France's, and a country's are them times its running-cost factor over France's (`upkeepScale`,
+  game/income.ts: US 1.35x, China 0.53x, India 0.23x; 1 outside every country and for one without an income figure).
+  The track model knows no countries and gives the total and each line's share at world prices. The clock worker charges
+  that total times `upkeepSharesFor`'s `factor`, all upkeep at its countries' prices over all of it at world prices,
+  worked out with the shares, at a load before the first trips too (`setUpkeep`, workers/clockWorked.ts). A line's share
+  is the track model's times the mean of its km's countries (`lineUpkeepFactor`), so across a border it is near, not
+  exact. A figure for one thing is what is charged; a list of prices keeps world prices with "Upkeep in India: 0.23x"
+  under it (`upkeepHereLines`).
 
 #### Fares and the ledgers
 

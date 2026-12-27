@@ -5,7 +5,7 @@ import { clock } from "../../game/clock";
 import { t as tr, tNumber } from "../../i18n";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { stationDemand } from "../../game/demand";
-import { area, count, distance, duration, levelLabel, money, roughDistance } from "../../game/format";
+import { area, count, distance, duration, levelLabel, money, roughDistance, upkeepHereLines } from "../../game/format";
 import { groundDist, groundScale } from "../../game/coords";
 import { outlineArea } from "../../game/buildings";
 import { buildingMembersById, buildingOf, hallWaiting } from "../../game/buildingView";
@@ -37,6 +37,9 @@ import { stationLineOrder } from "../stationLines";
 import { sortByLine, sortLines } from "../../game/placeLineOrder";
 import { moneyState } from "../../game/money";
 import { nodeUpkeepHere } from "../../game/regionMoney";
+import { upkeepScaleAt } from "../../game/regionRules";
+import { zoneCountry } from "../../game/cities";
+import { stationZone } from "../../game/zonePlace";
 import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
@@ -517,7 +520,8 @@ function StationDetails({ s, lines, props, pic }: {
               : s.port
               ? tr("stationInspector.portUpkeep", { price: money(m.upkeepPort * m.economy) })
               : tr("stationInspector.stationUpkeep", { under: money(m.upkeepStationUnder * m.economy), other: money(m.upkeepStation * m.economy) }),
-              ...(s.upgradeUpkeep ? [tr("stationInspector.upgradesUpkeep", { amount: money(s.upgradeUpkeep) })] : [])].join("\n")}>
+              ...upkeepHereLines([zoneCountry(stationZone(s))]),
+              ...(s.upgradeUpkeep ? [tr("stationInspector.upgradesUpkeep", { amount: money(s.upgradeUpkeep * upkeepScaleAt(stationZone(s))) })] : [])].join("\n")}>
               {tr("inspector.perDay", { value: money(nodeUpkeepHere(m, s)) })}
             </span>
           </Row>

@@ -410,7 +410,8 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   putLineage(fresh ? { origin: newGameId(), ...(fresh.start ? { real: fresh.start } : {}) } : cleanLineage(h.lineage, h.copy), fresh ? undefined : typeof h.copy === "string" && h.copy ? h.copy : undefined);
   cs.modded = withModded(h.modded);
   cs.borders = h.mode === "sandbox" ? savedBorders(h.borders) : {};
-  cs.lineShares = new Map(); // the last game's, whose countries would price this one's lines
+  cs.lineShares = new Map(); // the last game's, whose countries would price this one's lines and upkeep
+  cs.upkeepFactor = 1;
   a.set_cash(h.cash + unsettleAfter(h.clock));
   setMode(h.mode === "sandbox" ? "sandbox" : "normal");
   cs.loan = mode === "sandbox" ? null : loanFromSave(h);

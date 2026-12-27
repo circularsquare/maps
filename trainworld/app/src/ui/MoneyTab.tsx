@@ -1,7 +1,7 @@
 // The Money tab: cash, the ledger, the fare curve and the fleet.
 
 import { FareLimitNote } from "./MoneyText";
-import { boatRunRule, busRouteRule, busRunRule, currencySpec, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, upkeepLines } from "../game/format";
+import { boatRunRule, busRouteRule, busRunRule, currencySpec, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, upkeepHereLines, upkeepLines } from "../game/format";
 import { roundTo } from "../game/currency";
 import { borrow, repay, setFareBus, setFareCityScale, setFareFerry, setFareHsr, setFareRef, setFareScale, setFareTransfer, stationsById, world } from "../game/world";
 import { LOAN_AMOUNTS, LOAN_RATE, LOAN_TERM, loanAllowed, loanBalance, loanPayment, loanProfit, type Loan } from "../game/loan";
@@ -38,10 +38,10 @@ const fix2 = (v: number) => tNumber(v, { minimumFractionDigits: 2, maximumFracti
 const ledgerNet = (d: DayLedger) => d.fares - d.running - (d.upkeep ?? 0) - (d.loan ?? 0) - d.trains - d.build;
 
 /** T-867: the Upkeep row's hover: the rule and the network's track and stations behind it. */
-function upkeepTip(m: MoneyState): string {
+function upkeepTip(m: MoneyState, country: string): string {
   // T-1838: Anita's lines, nothing else; T-3922: and station upgrades' share of their price
   const share = tNumber(m.upkeepUpgradeShare ?? 0, { style: "percent", maximumSignificantDigits: 2 });
-  return `${upkeepLines(m)}\n${t("moneyTab.upgradesUpkeep", { share })}`;
+  return [upkeepLines(m), t("moneyTab.upgradesUpkeep", { share }), ...upkeepHereLines([country])].join("\n");
 }
 
 /** The New trains row's hover once the network has buses or boats (T-1464, T-2194). */
@@ -409,7 +409,7 @@ export function MoneyTab() {
           <TodayCell zone={zone} v={(d) => -d.running} />
         </tr>
         <tr>
-          <td data-tip={upkeepTip(m)}>{t("moneyTab.upkeep")}</td>
+          <td data-tip={upkeepTip(m, country)}>{t("moneyTab.upkeep")}</td>
           {cell(prev, (d) => -(d.upkeep ?? 0))}
           <TodayCell zone={zone} v={(d) => -(d.upkeep ?? 0)} />
         </tr>

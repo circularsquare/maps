@@ -1021,6 +1021,7 @@
   "format.runCostLineFactor": "この路線の運行費：{factor}",
   "format.runCostRule": "列車1編成1{unit}あたり{train}、さらに1両1{unit}あたり{car}",
   "format.trainCostLine": "列車1編成の運行費は1{unit}あたり{train}、さらに1両につき{car}",
+  "format.upkeepHere": "{name}の維持費：{factor}",
   "format.upkeepLines": "高架：1{unit}あたり1日{viaduct}\n地上：{ground}\n開削トンネル：{cut}\nシールドトンネル：{bored}\n駅：1駅あたり1日{station}\n地下駅：{under}\n高速線路：{hsr}倍",
   "goalTicks.real": "{dayed, select, true {実在の路線網：{city}の公共交通分担率{share}%（{day}）} other {実在の路線網：{city}の公共交通分担率{share}%}}",
   "goalTicks.tip": "{reached, select, true {{star, select, true {星：公共交通分担率{share}%、{when}に達成} other {目標：公共交通分担率{share}%、{when}に達成}}} other {{star, select, true {星：{city}の公共交通分担率{share}%} other {目標：{city}の公共交通分担率{share}%}}}}",
