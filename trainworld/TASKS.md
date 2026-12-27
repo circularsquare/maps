@@ -97,7 +97,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7916 [P2] {L:loading} The loading card's time left doesn't jump
   - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her in another session: notes/load-time-left-plan.md. She said plan only: no yes yet to its first step or to building. The bar still stops at half while the time is an estimate (Anita 12-26). Not for 0.5.2.
   - Goal: The time left on the loading card falls steadily and ends near zero
-- T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save
+- T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save (taking, 2026-12-26, agent t7918)
   - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
   - Goal: While a save loads, the map and tags show what they can as soon as it's known
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
@@ -220,10 +220,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7943 [P1] {L:small-fixes} Add and remove track buttons are snug and centered (taking, 2026-12-26, agent t7943)
-  - Context: Anita 12-26: 'this minus looks really clunky', buttons should be narrower, snug side by side and centered on the direction arrows. Today each fills half of the 40 px (style-main.css 478-479, .tp-controls), so - and + sit at the outer edges.
-  - Goal: The selection bar's - and + are narrow, touching, centered above and below the arrows
-  - Other: Picture: artifacts/trainworld/scratch/orchestrator/arrows-minus-2026-12-26.png
+- T-7946 [P1] {L:small-fixes} A small update before 0.6
+  - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
+  - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
+  - Other: notes/plan-0.5.2.1.md
+- T-7948 [P1] {L:small-fixes} Add and remove track buttons are easy to tap (taking, 2026-12-26, agent t7948)
+  - Context: T-7943 made the selection bar's - and + 14 x 14 px (Anita 12-26, narrow and snug). On a touch screen that is hard to hit; other buttons in the bar are at least 36 px there.
+  - Goal: On touch screens each button's tap area reaches past its picture without covering the arrows or its neighbor; the look stays
+  - Other: For the small update, T-7946
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -552,7 +556,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-7938 [P2] {L:releases} A publish doesn't leave 18 GB on the drive
+- T-7938 [P2] {L:releases} A publish doesn't leave 18 GB on the drive (taking, 2026-12-26, agent t7938)
   - Context: Each release build copies all packs (6.9 GB) and the upload leaves another 3.3 GB. freeze.py should link the packs (TW_LINK_PACKS=1, about 60 MB a build), deploy.py remove its upload folder after a good upload, and disk.py --prune old publish folders already online. Also: agents' browser profiles and heap snapshots (about 9 GB) stay after their task closes, and undo copies (data/work/pre-T*) never expire. Anita was asked twice in three days.
   - Goal: The drive keeps its free space through a release
   - Other: notes/disk-2026-12-26.md; freeze.py build() line 860; tools/ops/disk.py prune_all() and _Prune.scratch()
@@ -815,6 +819,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-7947 [P2] {L:landings} Trees share six fixed Rust build folders
+  - Context: Landing B of T-7775's plan: rustc puts its folder in the key of its saved work, so the warm copy each new tree gets never helps, and a tree's first test build takes about 7.8 min against 2.9 later (12-23 to 12-26 logs). About 275 agent minutes a day by estimate.
+  - Goal: A tree's first test build takes about as long as a later one, and no tree can test another tree's program
+  - Other: notes/T-7947-plan.md, after T-7775 and T-7938
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
