@@ -301,22 +301,25 @@ export class DemandProgress {
     return (item) => this.h.packs.broken.has(item) || this.h.levels.releveling.has(item as CityId) || (isMarket(item) || sn === null || sn.has(item as CityId) ? this.h.packs.opened.has(item) : this.h.packs.isOpen(item));
   }
 
-  /** The time `items`' packs still need: downloads at the rate so far (T-793), openings from their sizes, less what the
+  /** The time `items`' packs still need: downloads at the rate so far (T-793), a file still in line (`FetchLine`)
+   * counted as the average one begun; openings from their sizes, less what the
    * solving workers have acked (the aux worker opens far faster; a market pack in counts less, as the market is composed
    * after a batch's last, T-1195) */
   private dataLeft(items: readonly string[], loaded: (item: string) => boolean, now: number): number {
-    let got = 0, total = 0, dlStart = Infinity, openLeft = 0;
+    let got = 0, total = 0, begun = 0, inLine = 0, dlStart = Infinity, openLeft = 0;
     const markets = items.filter(isMarket).length;
     for (const item of items) {
       let size = 0;
       for (const f of isMarket(item) ? [`${marketZone(item)}.market.json`] : [`${item}.json`, `${item}.bin`]) {
         const d = this.h.packs.downloads.get(f);
-        if (d) { got += Math.min(d.got, d.total || d.got); total += d.total || d.got; dlStart = Math.min(dlStart, d.at); size += d.total || d.got; }
+        if (d) { begun++; got += Math.min(d.got, d.total || d.got); total += d.total || d.got; dlStart = Math.min(dlStart, d.at); size += d.total || d.got; }
+        else if (!this.h.packs.bytes.has(item) && !loaded(item)) inLine++;
       }
       const mb = (this.h.packs.bytes.get(item) ?? (size || GUESS_BYTES)) / 1e6;
       const ms = isMarket(item) ? Math.max(OPEN_MARKET_MS, this.h.packs.marketOpenMs) / markets + mb * OPEN_MS_PER_MB.market : OPEN_CITY_MS + mb * OPEN_MS_PER_MB.city;
       if (!loaded(item)) openLeft += ms * (1 - Math.min(1, (isMarket(item) ? 0.3 : 0.9) * (this.h.packs.packAcks.get(item) ?? 0) / Math.max(1, this.h.placedHolders(item).length)));
     }
+    if (begun) total += inLine * total / begun;
     const downloaded = items.every((i) => this.h.packs.bytes.has(i) || loaded(i));
     const dlLeft = downloaded ? 0 : got > 0 && total > got ? (now - dlStart) * (total - got) / got : 300;
     return dlLeft + openLeft;

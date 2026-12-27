@@ -25,6 +25,7 @@ import { detoursAt, fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { MARKET, sha256 } from "./demandCache";
 import { patientFetch } from "./patientFetch";
+import { FetchLine } from "./fetchLine";
 import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
 import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
@@ -47,6 +48,11 @@ import {
   type Solve,
 } from "./demandClientCores";
 import { sameBytes } from "../same";
+
+/** `FetchLine` ranks: 0 the zone in view, 1 the selected one, then these */
+const RANK_NEARBY = 2, RANK_CITY = 3, RANK_MARKET = 4;
+/** What failed together is not tried again all in one moment; never longer than `ms` */
+const spread = (ms: number) => ms * (0.75 + Math.random() / 4);
 
 type AuxPack = { id: CityId; header: string; bin: ArrayBuffer };
 
@@ -100,7 +106,9 @@ export class DemandClientPacks {
   oldGameSwept = false;
   /** T-2756: when each pack download in flight started (before its headers came), for the status tag's slow-connection line */
   private downloadsOpen = new Map<object, number>();
-  private packsInFlight = new Map<CityId, Promise<[Uint8Array, Uint8Array]>>();
+  private packsInFlight = new Map<string, Promise<[Uint8Array, Uint8Array]>>();
+  /** every download of a city pack, a market pack, a slice of market-zones.bin or the market's rows */
+  private readonly line = new FetchLine();
   private keeping = false;
   private kept = new Map<CityId, [Uint8Array, Uint8Array, BinGz | null]>();
   /** T-173: worker 0 opens a small synthetic everyday layer before it is ready, and the other
@@ -120,9 +128,10 @@ export class DemandClientPacks {
   private bareMiss = new Map<CityId, { tries: number; until: number }>();
   private auxMiss = new Map<CityId, { tries: number; until: number }>();
   /** T-889: a market pack downloaded while others still download waits for them, so the solving
-   * workers compose the market once for them all (1.5-3.5 s a time on a big game's markets). */
-  private marketsDownloading = new Set<CityId>();
-  private marketsHeld: { id: CityId; bytes: Uint8Array; detours: Uint8Array }[] = [];
+   * workers compose the market once for them all (1.5-3.5 s a time on a big game's markets). Each with its newest
+   * asking, the one that sends it: a re-deal asks again while the first is under way. */
+  private marketsDownloading = new Map<CityId, LoadLog>();
+  private marketsHeld = new Map<CityId, { bytes: Uint8Array; detours: Uint8Array }>();
   private heldRows: Uint8Array | null = null;
   /** T-776: the world market's rows, downloaded once, beside the first market pack (a fraction of
    * its size, so in before it; preloading them with a zone's city pack cost a new game 0.2 s). */
@@ -135,9 +144,11 @@ export class DemandClientPacks {
   private drivesSha: Promise<string> | null = null;
   /** T-4199: the corridor file (about 420 KB), in with the rows, kept for a replacement worker */
   corridorFile: Uint8Array | null = null;
-  /** Items (a city id or "market:<id>") whose download failed, with when to try again. Demand
+  /** Items (a city id or "market:<id>") whose download failed, with the timer that tries again (0: never). Demand
    * carries on without them: they are left out of what is needed, waited for and solved. */
-  broken = new Map<string, { tries: number; timer: number }>();
+  broken = new Map<string, number>();
+  /** How many times in a row each item could not be had, kept while it is tried again: until it arrives or nothing wants it */
+  private misses = new Map<string, number>();
   /** T-492: items a worker could not open, with how many times: the zone stays flagged until the
    * item opens. The first failure is tried again once (the pack may have been rewritten while it
    * downloaded); a second one is final, since a pack that downloads whole and does not open twice is
@@ -260,8 +271,7 @@ export class DemandClientPacks {
       // T-3373: a big save's pool is cut before its packs open, by their estimate
       const need = memoryNeed([...reached]);
       this.h.memCtrl.capAhead(need.wasmGB * 2 ** 30 + MEM_WORKER, need.auxGB * 2 ** 30);
-      // T-1533: the zone in view's pack first (T-2453: then the selected zone's), then the markets,
-      // then the other zones
+      // T-1533: the zone in view first (T-2453: then the selected zone)
       const firsts = this.firstZones();
       const rank = (id: CityId) => { const k = firsts.indexOf(id); return k < 0 ? firsts.length : k; };
       const zones = [...this.withoutBroken(new Set(reached))].sort((x, y) => rank(x) - rank(y));
@@ -280,14 +290,13 @@ export class DemandClientPacks {
         this.prefetched.add(id);
         this.fetchCity(id, "full");
       };
-      for (const id of zones) if (rank(id) < firsts.length) fetchZone(id);
+      for (const id of zones) fetchZone(id);
       for (const id of mktZones) {
         const item = marketItem(id);
         if (this.fetching.has(item) || this.broken.has(item)) continue;
         a.markets.add(id);
         this.fetchMarket(id);
       }
-      for (const id of zones) fetchZone(id);
       this.h.asides.focusSoon(); // (T-2533: the focus pool's pack too)
       this.h.bars.progress();
     });
@@ -508,6 +517,7 @@ export class DemandClientPacks {
     if (reached?.size) addOpened(reached);
     for (const id of need) this.want(id, reached === null ? null : reached.has(id));
     if (this.nearbyOpen()) for (const id of nearbyZones.peek()) this.want(id, !!reached?.has(id));
+    this.line.pump();
     this.ensureAux();
     this.settleWaiters(); // (T-7552: a zone whose bubbles wait for their copy may be the one in view now)
     this.openCrossed(reached);
@@ -724,18 +734,24 @@ export class DemandClientPacks {
     else if (!this.fetchingBare.has(id) && !this.auxHeld.get(id)) this.fetchCity(id, "bare");
   }
 
+  private cityRank(id: CityId): number {
+    const first = this.firstZones().indexOf(id);
+    return first >= 0 ? first : nearbyZones.peek().includes(id) ? RANK_NEARBY : RANK_CITY;
+  }
+
   /** Download one pack file, tried again after a failure (T-484: a server restarting or a pack
    * being replaced fails a fetch for a moment). */
-  download(file: string, high = false): Promise<Uint8Array> {
-    return this.retried(() => this.fetchPackFile(file, high));
+  download(file: string, rank = () => RANK_MARKET): Promise<Uint8Array> {
+    return this.retried(rank, () => this.fetchPackFile(file, rank() <= 0));
   }
-  private async retried<T>(run: () => Promise<T>): Promise<T> {
+  /** Each try takes its own place in the line, and its clock (`timed`, `patientFetch`'s) starts there. */
+  private async retried<T>(rank: () => number, run: () => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.timed(run);
+        return await this.line.run(rank, () => this.timed(run));
       } catch (err) {
-        if (attempt >= RETRY_MS.length) throw err;
-        await new Promise((r) => setTimeout(r, RETRY_MS[attempt]));
+        if (attempt >= RETRY_MS.length || this.h.failed) throw err;
+        await new Promise((r) => setTimeout(r, spread(RETRY_MS[attempt])));
       }
     }
   }
@@ -745,31 +761,35 @@ export class DemandClientPacks {
     this.kept.clear();
   }
 
-  /** Callers asking for a pack at once (the load, the focus pool) share its download, each with
-   * its own .bin, since each hands it to a worker. The first caller's bytes too come a step after the download, so
+  /** Callers asking for an item at once (the load, the focus pool, a replacement worker) share its download, each with
+   * its own bytes, since each hands them to a worker. The first caller's bytes too come a step after the download, so
    * every copy is made before any caller runs (and transfers its own). */
+  private async shared(item: string, fetch: () => Promise<[Uint8Array, Uint8Array]>): Promise<[Uint8Array, Uint8Array]> {
+    const under = this.packsInFlight.get(item);
+    if (under) return under.then(([a, b]) => [a.slice(), b.slice()]);
+    const p = fetch();
+    this.packsInFlight.set(item, p);
+    p.finally(() => this.packsInFlight.delete(item)).catch(() => {});
+    return p;
+  }
+
   async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
-    const shared = this.packsInFlight.get(id);
-    if (shared) return shared.then(([header, bin]) => [header, bin.slice()]);
     const kept = this.kept.get(id);
     if (kept) {
       const [header, packed, z] = kept;
       return [header.slice(), z ? await unpackBin(packed, z) : packed.slice()];
     }
-    const p = this.fetchPack(id);
-    this.packsInFlight.set(id, p);
-    p.finally(() => this.packsInFlight.delete(id)).catch(() => {});
-    return p;
+    return this.shared(id, () => this.fetchPack(id));
   }
 
   /** A city pack's header and .bin from the same build of it: the header is read again after the
    * .bin and they are fetched again if it changed meanwhile (T-484: a pack rewritten mid-load). */
   private async fetchPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+    const rank = () => this.cityRank(id);
     for (let attempt = 0; ; attempt++) {
-      // T-1533: the zone in view's pack ahead of the other downloads waiting for a connection
-      const high = id === activeCity.peek();
-      const [header, bin] = await Promise.all([this.download(`${id}.json`, high), this.download(`${id}.bin`, high)]);
-      const again = await this.download(`${id}.json`, high);
+      const [header, bin] = await Promise.all([this.download(`${id}.json`, rank), this.download(`${id}.bin`, rank)]);
+      // (ahead of its like not begun: behind them, no city would open until every city was down)
+      const again = await this.download(`${id}.json`, () => rank() - 0.5);
       if (sameBytes(header, again)) {
         // T-2486: a published pack's .bin is gzip members; the workers and the sim get the raw layout
         const z = binGzOf(header);
@@ -786,6 +806,7 @@ export class DemandClientPacks {
   }
 
   private async timed<T>(run: () => Promise<T>): Promise<T> {
+    if (this.h.failed) throw new Error("the demand pool has stopped"); // i18n-ignore
     const token = {};
     this.downloadsOpen.set(token, performance.now());
     try {
@@ -802,6 +823,7 @@ export class DemandClientPacks {
     return o;
   }
 
+  /** `high` (T-1533): the zone in view's, ahead of the browser's other requests waiting for a connection */
   private async fetchPackFile(file: string, high: boolean): Promise<Uint8Array> {
     const r = await patientFetch(file === MARKET_ROWS ? file : dataUrl(file), high ? { priority: "high" } as RequestInit : undefined);
     if (!r.ok) throw new Error(`${r.status} ${r.url}`);
@@ -1020,6 +1042,7 @@ export class DemandClientPacks {
     if (!this.auxWanted().has(id)) this.sweep();
   }
   private auxMissed(id: CityId, why: string) {
+    if (this.h.failed) return;
     missed(id, why);
     this.auxFetching.delete(id);
     this.auxOpen.delete(id);
@@ -1107,6 +1130,7 @@ export class DemandClientPacks {
    * the zone stays as it is in every worker, and the copy may be asked for again after BROKEN_RETRY_MS (each miss the
    * next wait) */
   private bareMissed(id: CityId, why: string) {
+    if (this.h.failed) return;
     missed(id, why);
     this.fetchingBare.delete(id);
     const tries = (this.bareMiss.get(id)?.tries ?? 0) + 1;
@@ -1119,9 +1143,9 @@ export class DemandClientPacks {
   marketPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
     const detours = async () => {
       const at = await detoursAt(id);
-      return at ? this.retried(async () => gunzip(new Uint8Array(await fetchBytes(dataUrl("market-zones.bin"), ...at)))) : new Uint8Array(0);
+      return at ? gunzip(new Uint8Array(await this.retried(() => RANK_MARKET, () => fetchBytes(dataUrl("market-zones.bin"), ...at)))) : new Uint8Array(0);
     };
-    return Promise.all([this.download(`${id}.market.json`), detours()]);
+    return this.shared(marketItem(id), () => Promise.all([this.download(`${id}.market.json`), detours()]));
   }
 
   /** T-377: a zone's market pack, to every solving worker. */
@@ -1130,9 +1154,10 @@ export class DemandClientPacks {
     this.fetching.add(item);
     const log: LoadLog = { item, requestedAt: performance.now() };
     this.h.start.loads.push(log);
-    this.marketsDownloading.add(id);
+    this.marketsDownloading.set(id, log);
     Promise.all([this.marketPack(id), this.marketRows()]).then(([[bytes, detours], rows]) => {
       log.downloadedAt = performance.now();
+      if (this.marketsDownloading.get(id) !== log) return;
       this.recovered(item);
       this.bytes.set(item, bytes.byteLength);
       // T-279: the routed drives change the market's figures as its packs do
@@ -1141,10 +1166,11 @@ export class DemandClientPacks {
         Promise.all([sha256(bytes as Uint8Array<ArrayBuffer>), this.drivesSha ?? "", detours.length ? sha256(detours as Uint8Array<ArrayBuffer>) : ""]).then((hs) => h.set(hs.join("")), () => h.set("unhashed"));
       }
       this.marketsDownloading.delete(id);
-      this.marketsHeld.push({ id, bytes, detours });
+      this.marketsHeld.set(id, { bytes, detours });
       this.heldRows = rows;
       this.postMarkets();
     }).catch((err) => {
+      if (this.marketsDownloading.get(id) !== log) return;
       this.marketsDownloading.delete(id);
       this.unreachable(item, id, `market pack ${id}: ${String(err)}`); // i18n-ignore
       this.postMarkets();
@@ -1175,13 +1201,13 @@ export class DemandClientPacks {
 
   postMarkets() {
     this.resumeCopies();
-    if (!this.marketsHeld.length) return;
+    if (!this.marketsHeld.size) return;
     // T-1533: and after the city packs still downloading or held: a worker composing a big game's
     // market (a minute for China's 370) would hold up the zone in view's pack and its rough solve
     if (this.held?.length || this.stateHold || this.packsDownloading()) return;
     // (one closed or given up on meanwhile is not sent)
-    const held = this.marketsHeld.filter((m) => this.fetching.has(marketItem(m.id)));
-    this.marketsHeld = [];
+    const held = [...this.marketsHeld].filter(([id]) => this.fetching.has(marketItem(id))).map(([id, m]) => ({ id, ...m }));
+    this.marketsHeld.clear();
     if (held.length) this.post({ intercity: held, rows: this.heldRows ?? undefined });
   }
 
@@ -1213,13 +1239,10 @@ export class DemandClientPacks {
     this.h.levels.releveling.delete(item as CityId);
     this.onOpen = this.onOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
-    const tries = (this.broken.get(item)?.tries ?? 0) + 1;
-    const wait = BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1];
-    const timer = retry ? setTimeout(() => {
-      this.broken.delete(item);
-      this.ensure();
-    }, wait) as unknown as number : 0;
-    this.broken.set(item, { tries, timer });
+    const tries = (this.misses.get(item) ?? 0) + 1;
+    this.misses.set(item, tries);
+    const wait = spread(BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1]);
+    this.broken.set(item, retry ? setTimeout(() => this.again([item]), wait) as unknown as number : 0);
     this.settleWaiters(); // (as in `bareMissed`)
     const failures = new Map(zoneFailures.peek());
     failures.set(zone, t("demandClient.zoneFailed", { why, retry }));
@@ -1250,14 +1273,18 @@ export class DemandClientPacks {
     this.unreachable(item, r.id, `${r.market ? "market pack" : "city pack"} ${r.id} would not open: ${r.error}`, fails < 2); // i18n-ignore
   }
 
-  /** `item` downloaded: whatever failed before for it is over, unless it also did not open. */
+  /** The zone's city or market pack could not be had, or did not open, and is not in yet */
+  private failing(zone: CityId): boolean {
+    return [zone, marketItem(zone)].some((item) => this.misses.has(item) || this.openFails.has(item));
+  }
+
+  /** `item` downloaded, or nothing wants it any more: the zone's message goes unless its packs are still `failing`. */
   private recovered(item: string) {
-    const b = this.broken.get(item);
-    if (b) clearTimeout(b.timer);
+    clearTimeout(this.broken.get(item));
     this.broken.delete(item);
-    if (this.openFails.has(item)) return;
+    this.misses.delete(item);
     const zone = (isMarket(item) ? marketZone(item) : item) as CityId;
-    if (!zoneFailures.peek().has(zone) || this.broken.has(zone) || this.broken.has(marketItem(zone))) return;
+    if (!zoneFailures.peek().has(zone) || this.failing(zone)) return;
     const failures = new Map(zoneFailures.peek());
     failures.delete(zone);
     zoneFailures.value = failures;
@@ -1267,14 +1294,23 @@ export class DemandClientPacks {
   /** T-3628: the page came back to the foreground or the browser went online: every pack waiting out its
    * retry delay is tried now, once. One already downloading is not in `broken`, so it is left alone. */
   retryBroken() {
-    let any = false;
-    for (const [item, b] of this.broken) {
-      if (!b.timer) continue; // a pack that would not open twice is final
-      clearTimeout(b.timer);
+    this.again([...this.broken].filter(([, timer]) => timer).map(([item]) => item)); // (a pack that would not open twice is final)
+  }
+
+  /** Try `items` again now, those still wanted. */
+  private again(items: string[]) {
+    if (!items.length || this.h.failed) return;
+    for (const item of items) {
+      clearTimeout(this.broken.get(item));
       this.broken.delete(item);
-      any = true;
     }
-    if (any) this.ensure();
+    this.ensure();
+    for (const item of items) {
+      const id = item as CityId;
+      if (this.fetching.has(item) || this.fetchingBare.has(id) || this.fetchingUndecided.has(id) || this.broken.has(item)) continue;
+      this.openFails.delete(item);
+      this.recovered(item);
+    }
   }
 
   /** `ids` without the zones that can't be had, or are inactive (T-7505) */
@@ -1359,7 +1395,7 @@ export class DemandClientPacks {
     if (this.h.failed) return Promise.resolve(false);
     if ((this.opened.has(item) && this.h.memCtrl.allReady()) || this.bareOpen.has(item as CityId)) return Promise.resolve(true);
     // (a pack that would not open twice is not tried again, nor an inactive city's; its bare copy, open before, still answers)
-    if (this.broken.get(item)?.timer === 0 || isInactive(item as CityId)) return Promise.resolve(false);
+    if (this.broken.get(item) === 0 || isInactive(item as CityId)) return Promise.resolve(false);
     return new Promise((f) => this.onOpen.push({ item, f }));
   }
 

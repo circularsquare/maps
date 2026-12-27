@@ -426,7 +426,7 @@ function copies() {
   packs.auxOpen.add(VIEW);
   packs.opened.delete(BESIDE);
   packs.fetchCity(BESIDE, "full");
-  packs.marketsDownloading.add(VIEW);
+  packs.marketsDownloading.set(VIEW, {});
   packs.ensureAux();
   const waiting = [packs.whenAuxOpen(BESIDE, true), packs.whenAuxOpen(AFTER)];
   await end(BESIDE);

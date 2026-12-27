@@ -46,7 +46,6 @@ import {
   poolIn,
   poolSize,
   rememberCoresMem,
-  REOPEN_FETCHES,
   SCRIPT_WAITS_MS,
   shareCapped,
   SHARED_AUX_BYTES,
@@ -67,8 +66,6 @@ export class DemandClientMemory {
   /** T-3492: questions waiting for the solve that follows a replacement to be sent (`reopening`) */
   respawnWaits: (() => void)[] = [];
   private scriptTries: number[] = [];
-  private reopenBusy = 0;
-  private reopenQueue: (() => void)[] = [];
   stuckRestarted = 0;
 
   // --- T-1205: memory. An idle worker well above its need restarts; big games run fewer workers ---
@@ -265,39 +262,22 @@ export class DemandClientMemory {
     setTimeout(() => { const j = this.h.workers.indexOf(dead); if (j >= 0) this.workerDied(j, "its code did not download", false, true); }, SCRIPT_WAITS_MS[k]); // i18n-ignore
   }
 
-  /** Run one of a replacement's downloads when one of REOPEN_FETCHES places is free; `stale` (the replacement
-   * itself was replaced, or the pool stopped) ends the wait with an error the caller ignores. */
-  private async reopenSlot<T>(stale: () => boolean, run: () => Promise<T>): Promise<T> {
-    if (this.reopenBusy >= REOPEN_FETCHES) await new Promise<void>((go) => this.reopenQueue.push(go)); // (the place is handed on, not freed)
-    else this.reopenBusy++;
-    try {
-      if (stale()) throw new Error("replaced");
-      return await run();
-    } finally {
-      const next = this.reopenQueue.shift();
-      if (next) next(); else this.reopenBusy--;
-    }
-  }
-
   /** A replacement needs to download its packs again unless the page still holds them for
    * the load's first re-deal decision. */
   async reopen(i: number) {
     const r = this.respawn.get(i)!, aux = i === this.h.computeN;
     const items = aux ? [...this.h.packs.auxFetching] : [...this.h.packs.fetching].filter((x) => this.h.holds(i, x));
     const bare = i === this.h.auxAt ? [...this.h.packs.fetchingBare] : [];
-    // the downloads of every replacement share REOPEN_FETCHES places (T-3604: all of them at once, in three
-    // workers, ran the browser out of connections: ERR_INSUFFICIENT_RESOURCES, and the replacements never opened)
-    const stale = () => this.respawn.get(i) !== r || this.h.failed;
-    const city = (id: CityId) => this.reopenSlot(stale, async () => {
+    const city = async (id: CityId) => {
       const [header, bin] = await this.h.packs.downloadPack(id);
       return { id, header: new TextDecoder().decode(header), bin: bin.slice().buffer as ArrayBuffer, level: this.h.levels.levelPosted.get(id) ?? LOD_FINE };
-    });
+    };
     try {
       const markets = items.filter(isMarket).map(marketZone);
       const [packs, barePacks, intercity, rows, drives] = await Promise.all([
         Promise.all(items.filter((x) => !isMarket(x)).map((id) => city(id as CityId))),
         Promise.all(bare.map(city)),
-        Promise.all(markets.map((id) => this.reopenSlot(stale, async () => { const [pack, detours] = await this.h.packs.marketPack(id); return { id, pack, detours }; }))),
+        Promise.all(markets.map(async (id) => { const [pack, detours] = await this.h.packs.marketPack(id); return { id, pack, detours }; })),
         markets.length ? this.h.packs.download(MARKET_ROWS) : Promise.resolve(undefined),
         markets.length ? fetchMarketDrives().then((d) => d ?? undefined) : Promise.resolve(undefined),
       ]);
@@ -312,7 +292,7 @@ export class DemandClientMemory {
       if (bares.length) w.postMessage({ kind: "open", packs: bares, bare: true } satisfies ToDemand, bares.map((p) => p.bin));
       if (!r.left.size) this.reopened(i);
     } catch (err) {
-      if (this.respawn.get(i) === r) this.h.fail(`worker ${i}: its replacement could not reopen its packs: ${String(err)}`); // i18n-ignore
+      if (this.respawn.get(i) === r && !this.h.failed) this.h.fail(`worker ${i}: its replacement could not reopen its packs: ${String(err)}`); // i18n-ignore
     }
   }
 

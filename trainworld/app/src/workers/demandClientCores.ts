@@ -318,7 +318,7 @@ export interface Solve {
 export interface LoadLog { item: string; requestedAt: number; downloadedAt?: number; openedAt?: number; bare?: boolean; closedAt?: number }
 /** One file being downloaded, for the loading percentage (T-149). */
 export interface Download { got: number; total: number; at: number; end?: number }
-/** T-484: the waits before each new try of a failed pack download, and, once those are spent, before
+/** T-484: the longest waits before each new try of a failed pack download, and, once those are spent, before
  * the zone is tried again (the last repeating) */
 export const RETRY_MS = [500, 1500, 4000];
 export const BROKEN_RETRY_MS = [10000, 30000, 60000];
@@ -333,8 +333,6 @@ export const SCRIPT_WAITS_MS = [1_000, 4_000];
  * its peak) */
 export const MEM_NEED: [number, number] = [1.12, 1.07];
 export const MEM_BASE = 64 * 2 ** 20;
-/** T-3604: pack downloads a pool's replacement workers have under way at once, all of them together */
-export const REOPEN_FETCHES = 6;
 /** an idle worker restarts when its WASM is this many times its need and this much above it */
 export const MEM_OVER = 1.15;
 export const MEM_FREE = (Number(new URLSearchParams(location.search).get("memFree")) || 192) * 2 ** 20; // ?memFree=MB: checks
