@@ -247,6 +247,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8051 [P2] {L:small-fixes} A line 0.5.2 sent round takes its short way
   - Context: T-7906 keeps lines on course when a track goes one way, but a save where 0.5.2 already sent a line round (5.1 km for 1.7) opens with the detour, and setting the track both ways doesn't mend it; re-adding the stop does. Saves: artifacts/trainworld/scratch/r0521/oneway-052.save, oneway2-052.save. First: should a load mend it, or an edit there?
   - Goal: A line on such a detour takes the short way after an edit there, or the decision not to is written down
+- T-8052 [P2] {L:small-fixes} The Build tab's disabled cost fits on a phone
+  - Context: On a phone the line with "$179M disabled" is cut off and undo and redo are pushed out of sight, in 0.5.2 too (try of 0.5.2.1, 12-27; picture artifacts/trainworld/scratch/r0521/shots/phone-light.png). Since T-7972 the amount also shows when small.
+  - Goal: On a phone the disabled amount, undo and redo all show whole
+- T-8053 [P3] {L:small-fixes} Upkeep hover on track without lines skips the lines
+  - Context: On track with no lines the upkeep hover still says "The lines here share it by their trains per day." (try of 0.5.2.1, 12-27).
+  - Goal: The sentence shows only where a line runs
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -395,11 +401,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
-- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules
-  - Context: Anita added it 12-23 as a mode on its own track, like monorail, and settled its ramps, running cost and look 12-24. Its other figures are guesses. Published play doesn't change.
-  - Goal: A rubber-tyred metro line can be drawn, constructed, run and saved, and its track is told from regular track at a glance
-  - Other: Plan: notes/T-7998-plan.md
-- T-7999 [P2] {L:other-modes} {after:T-7998 and T-7997} Maglev track, stations and trains under the next rules
+- T-7999 [P2] {L:other-modes} {after:T-7997} Maglev track, stations and trains under the next rules
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
