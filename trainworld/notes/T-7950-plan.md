@@ -9,21 +9,56 @@ Track lead, 12-26, from Anita's report. Her save: `C:\Users\anita\Downloads\trai
 
 ## Why
 
-1. **A cut on a curve moves the ramp after it.** Piece 9492 is double, 1,057 m, ramp from 619 to 819 m, The Shore's platform from 854 m. A branch drawn from it and constructed alone: at 554 m it builds and the ramp stays; at 570, 580, 590, 600 and 612 m Construct is refused with `PlatformNotLevel`. So from about 50 m before the ramp's foot the ramp slides onto the platform. By reading: a cut in an arc gives each part a new PI, the ramp is centred between PIs, and `bridge::hold_ramps` is there to put it back (T-4112). `cut_vertices` keeps the slid ramp when `hold_ramps` returns None. That it returns None here is inferred, not printed.
+1. **A cut on a curve moves a ramp near it.** Piece 9492 is double, 1,057 m, ramp from 619 to 819 m, The Shore's platform from 854 m. A branch drawn from it and constructed alone: at 554 m it builds; at 570, 580, 590, 600 and 612 m Construct is refused with `PlatformNotLevel`. **At 554 m the ramp moves too** (measured with one `add_point`: its foot goes from 619 to 652 m, its top from 819 to 852 m); it only stops short of the platform. `cut_vertices` keeps the slid ramp when `bridge::hold_ramps` (T-4112) finds nothing. The arithmetic under T-7950 gives both numbers.
 2. **The offer is made without asking whether it can be built.** The placer puts The Shore's crossover at about 563 to 619 m, against the ramp's foot. `lay_plan` sketches it unchecked, so nobody notices. `price_laid`'s dry run is refused, and the refusal becomes a price of 0 (`unwrap_or(0.0)`): the offer in her save says 2 crossovers, price 0.
 3. **One refused crossover takes the others with it.** For Broomhill the plan has a crossover 105 to 191 m from Broomhill, which is fine as far as the plan goes, and the same bad one at The Shore. Nothing is laid, so the fault names Broomhill, where the turn is missing.
 4. The Shore doesn't need the second one. Her own crossover past the platform (9496) is used by the line that runs; with it deleted the line has no route at all. The game wants one before the platform because it is quicker.
 
 ## T-7950: cutting track never moves a ramp (Opus, 60 min; can start now)
 
-Rules it keeps: R3 (a placed rail moves only in an edit of that rail). No rule changes, no new text.
+Its check is taken in (`T-7950-check.md`). Keeps goal Track 1, R3 and R7. **No new refusal**, no rule change, no new text.
 
-- First print what `hold_ramps` meets for the cuts at 570 to 612 m, and write the cause here.
-- Fix it in `hold_ramps` / `build` (`bridge.rs`), so that a ramp starting a few metres after a cut on a curve is held. No special case for stations or crossovers: every cut goes through `cut_vertices`.
-- Then count, on the typical and the big player save, cuts every 10 m within 100 m of a ramp on a curve, both sides: how many still can't be held. None: `cut_vertices` returns an error where the hold fails, so a ramp can't slide unseen. Any left: stop and send me the count and one example, because an error there could refuse a Construct of something already drawn.
-- Files: `sim/src/track/bridge.rs`, `sim/src/track/net/paths.rs` (`cut_vertices`), `sim/src/track/wasm/t4112_tests.rs`.
-- Test: one case in `t4112_tests.rs`, the curve and ramp of piece 9492 copied from her save, cut at 554, 570, 590, 612 m and at 563 and 619 m together; the ramp stays within 1 m. It must fail on master at 570.
-- Done on her save: The Shore + Lorne, accept the offer: it builds, no detour. The Shore + Broomhill with Auto-build on: the line runs.
+**The cause, by reading and by the numbers above.** `hold_ramps` puts a corner at each end of the ramp. On a curve a corner is the middle of a stretch of one arc (`slice`), with no other corner between the ramp's two ends. The piece's own bridge left short arcs around its ramp: 424 to 814 m (corner at 619) and 814 to 824 m (corner at 819), then the rest of the curve. A cut at 600 m leaves 600 to 814 m of the first. A corner at 619 m would now have to be the middle of 600 to 638 m, and the arc's remainder up to 814 m would need a corner inside the ramp. So `slice` answers no, for every span tried, and the ramp ends up between the middles of what is left. Every cut within about 195 m of a ramp on a curve does this. The arcs are all one circle (radius 1,045 m), only stored in pieces.
+
+**The fix, in `hold_ramps` alone.** Where today's search holds every ramp, its answer stays. Where it finds nothing, make neighbouring corners whose arcs touch and are one circle into one corner, then run the same search again. "One circle": same direction, radii within what the stored millimetre and the map's scale give, joined turn under 90 degrees. `slice` can then cut the curve afresh around the ramp: for the cut at 600 m, corners for 600 to 638 m and 638 to 1,000 m. `settle` already refuses a result that leaves the old rails.
+
+- First print what `hold_ramps` meets for the cut at 600 m. If it isn't the above, stop and tell me.
+- **A cut just past the ramp's end** is the mirror case in the other part (`cut_vertices` holds both parts), and joining the arcs covers it: the corner at the ramp's foot takes the wide stretch, the one at its top the narrow one.
+- **`build` and `slice` don't change.** `bridge`, `ramp_over` and `bridge_long` call `build` with corners as they are and never go through `hold_ramps`, so their ramps stay where they are today. `bridge_tests.rs` and `ramp_tests.rs` pass unchanged.
+- **Two cuts of one crossover** are checked apart on the whole piece and applied one after the other. Both on one side of the ramp: the second cut meets the same rule on the part that is left, and only the nearer cut limits the room. One on each side: the corners need about a ramp's length (200 m) of curve beyond the ramp's two ends together, so two cuts that are close on both sides can each hold alone and not both. That stays as today, and is counted below.
+- **What can't be held keeps today's result**: `cut_vertices` keeps the slid ramp, no error and no assert.
+
+**Test.** R3 and R7 have their 5 tests each, so extend `t6145_a_point_on_a_ramped_curve_moves_no_rail`, no new `#[test]`: a second scene with piece 9492's corners copied from her save. Cuts at 554, 570, 600 and 612 m, and at 826, 840 and 880 m (past the ramp's end); then 563 and 612 m one after the other, in both orders. Every time: height within 0.05 m and rail within `RAIL_KEPT_M`, as the test asks now. On master the cuts at 554 and 600 m must fail; if not, stop. If the station is in the way of the cuts past the ramp, copy the piece without it.
+
+**Count on two saves**, a one-off `#[ignore]` test `t7950_scan` in `wasm/t4112_tests.rs`, deleted before the report. It reads the save named by `T6179_SAVE` (`mend_tests::save_net`, `decode_at`, derive), and for each piece with a ramp on a curve calls `split_plan_at` every 10 m up to 250 m from the ramp, both sides. It prints progress, cuts tried, cuts where the ramp moved over 1 m, and the first three of those (piece, metre). Run it once before the fix and once after:
+
+```
+venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --lib t7950_scan --ignored --nocapture --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7950/fetched/player-typical.save
+venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --lib t7950_scan --ignored --nocapture --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7950/fetched/player-big.save
+```
+
+Both counts go in the report. Any left after the fix: name what they have in common and go on; they behave as today, and I decide with the orchestrator whether they need more. Stop only if a cut that held before the fix doesn't after it.
+
+**Her save** (under two minutes; it prints ok or FAIL three times, then PASS; on 8800's build today it fails all three):
+
+```
+venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm
+node artifacts/trainworld/scratch/t7950/line8.mjs <the tree>/trainworld/app/src/wasm/track
+```
+
+Done when it says PASS: Lorne's offered crossovers build and the detour is gone, and Broomhill runs with Auto-build on. If the ramp holds and one of the three still fails, report which and the reason it prints; that part is T-7951's, not a reason to widen this one.
+
+Then `agent_cargo.py test --full` once (cuts change geometry) and `node trainworld/checks/gates.mjs`.
+
+What a player sees: drawing a branch, a crossover or a station on a curve near a ramp leaves the ramp where it is. Changelog, `--area track --fix`: "cutting into a curve near a ramp could move the ramp". Saves: nothing changes on load; ramps that already slid stay where they are.
+
+## Production files
+
+- `trainworld/sim/src/track/bridge.rs#hold_ramps`
+- `trainworld/sim/src/track/wasm/t4112_tests.rs#t6145_a_point_on_a_ramped_curve_moves_no_rail`
+- `trainworld/changelog/next.json`
+
+`net/paths.rs#cut_vertices` only if its comment needs a word; its behaviour stays.
 
 ## T-7951: a crossover plan is one the game can build (Opus, 75 min; after T-7727 landing 2 and T-7935 landing 3, same functions)
 

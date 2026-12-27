@@ -29,3 +29,9 @@ VERDICT: simplest
 - goal Track 4 further away: [T-7950-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7950-plan.md#L23) proposes making `cut_vertices` return an error when `hold_ramps` returns `None`. That adds a new refusal on drawing/branching track beside a ramp (and on constructing a blueprint node) that [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L8-L19) Track 4 does not list (Track 4 only lists "it would branch off a ramp"), even if the save scan finds 0 cases; there is no answered ask in `trainworld/notes/asks.json` approving it. Either drop the new refusal from T-7950 (e.g. keep a `debug_assert!` or test-only check) or get Anita's approval on Track 4 before launch.
 
 CHECK: FAIL
+
+## Fixes taken into the plan
+
+Track lead, 12-26. The FAIL above was for the new refusal in `cut_vertices`. It is out of the plan: a ramp that can't be held behaves as today, and the scan counts how often. Also taken in: cuts past the ramp's end, `build` and `slice` unchanged for the bridge tools, two cuts of one crossover, the existing test extended, the commands, and a "Production files" block. The fix itself is now spelled out in the plan (one circle stored as several corners is joined before the search); the check above hadn't seen that part.
+
+CHECK: PASS WITH FIXES
