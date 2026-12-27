@@ -1,6 +1,6 @@
 # T-7960: a line on a detour takes a shortcut you build
 
-Call made mid-build, 2026-12-26 (orchestrator): Construct does 5.4% (typical) and 7% (big save) more work, over the 5% bar; accepted, since it is 0.07 G instructions on one click and nothing else rises. Opened places are one question: pieces laid, constructed, given other tracks, ways or joins, and the pieces at a crossover's ends.
+Call made mid-build, 2026-12-26 (orchestrator): Construct does 5.4% (typical) and 7% (big save) more work, over the 5% bar; accepted, since it is 0.07 G instructions on one click and nothing else rises. Opened places are one question, before against after (second look, 23:46): new or constructed, more tracks, a direction gained, a join opened (by Op::Conns alone too), another type, a speed limit raised or cleared, and the pieces at the ends of a constructed crossover or merge. Track taken away, turned one way, unjoined or shifted opens nothing. About 40 lines in world/impact.rs, accepted. A hop is matched by its place in the run, and shorter means by over 1 m.
 
 Track lead, 12-26, on master 2cfe6656b. Read, nothing built. Causes and saves: `notes/T-7960.md`.
 
