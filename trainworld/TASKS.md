@@ -827,11 +827,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7974 [P3] {L:checks} Held saves accept a line's approved stop count change
+- T-7974 [P3] {L:checks} Held saves accept a line's approved stop count change (taking, 2026-12-26, agent t7974)
   - Context: Polska line 24 fails the held saves check on every landing: it opens with the player's own 22 stops, where older builds added 19. Anita said 22 is right (a-2026-12-26-3). The pin command refuses any line whose stop count changed, except by replacing the whole reference.
   - Goal: One named line's stop count is accepted with a reason, and polska line 24 is
   - Other: notes/heldsave-polska-24-cause.md; a flag of its own on held-saves.mjs pin and on finish, the old and new count printed; nothing else accepted by it
-- T-7975 [P3] {L:checks} Test edits with play.mjs end with a running line
+- T-7975 [P3] {L:checks} Test edits with play.mjs end with a running line (taking, 2026-12-26, agent t7975)
   - Context: The across and line edits of checks/play.mjs construct a line, but the game adds blueprint crossovers after the harness's constructAll, so the line stays planned and wait.final times out. Found in T-7944's game run. Agents measure edits with these.
   - Goal: across and line edits end with a running line, and wait.final ends
   - Other: checks/lib/play.mjs; construct again once the crossovers are placed
