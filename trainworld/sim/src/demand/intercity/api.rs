@@ -26,21 +26,6 @@ impl IntercityApi {
     pub fn set_network(&mut self, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32]) -> Result<f64, String> {
         self.set_network_in(st_xy, line_n, stops, times, tph, cars, None)
     }
-    /// T-276: per corridor, the commutes between zones in period `q`: legs and rail legs.
-    pub fn commute_corridors(&self, q: usize) -> Vec<f64> {
-        let legs = 0.5 * (TO_WORK[q] + TO_HOME[q]) as f64;
-        let m = &self.m;
-        self.per(q).filter(|_| m.cw.commuters > 0.).map_or(vec![], |s| {
-            let mut out = vec![0f64; 2 * m.n_corridors()];
-            for &(c, n) in &m.cw.commute {
-                out[2 * c as usize] = n * legs;
-            }
-            for (k, c) in m.open_corridors() {
-                out[2 * c + 1] = s.c_corridors.get(k);
-            }
-            out
-        })
-    }
     /// As `DemandApi::transfers` (T-176): this market's transfers over the periods held.
     pub fn transfers(&self, sel: &[u8]) -> Vec<f32> {
         let Some(svc) = self.svc.as_ref() else { return vec![] };
@@ -50,29 +35,6 @@ impl IntercityApi {
             transfer_pairs(&st.g, &st.xi, &st.xfer, &dsel, &mut out);
         }
         svc.out_pairs(out, sel)
-    }
-    /// Where the longer trips of a selection of local cells go and come from (T-118).
-    ///
-    /// The selection is points (`xy`: x, y per 600 m square, metres in that place's pack frame)
-    /// of one `market` (place) with the `share` (0..1) of that square's people, or jobs, that are
-    /// selected. A site's share of its zone's departures is its people over the zone's, of its
-    /// arrivals its attraction over the zone's.
-    ///
-    /// Returns, over the periods solved: the matched share of the points, then 8 numbers per
-    /// place at the far end (trips starting in the selection that end there: all modes, by rail,
-    /// all-mode trips times far x and y; then the same for trips ending in the selection), then
-    /// per global 6 km zone (`zone_count`) all and rail of starts and of ends, every zone's x, y
-    /// and place, then the commutes' tail (4 per place, 4 per zone), then everyday outings by kind (6 per zone). Places with no pack open here are counted by
-    /// place only.
-    pub fn selection_flows(&self, market: u32, xy: &[f32], share: &[f32]) -> Vec<f64> {
-        self.selection_flows_day(market, xy, share, WEEKDAY as u32)
-    }
-    /// A station's longer-trip rail riders over the periods solved (T-118): per place, riders
-    /// starting here bound for it, riders ending here from it, and those counts times the far
-    /// zone's x and y (starts x, starts y, ends x, ends y); then per global 6 km zone the riders
-    /// starting, then ending, then every zone's x, y and place. Empty with no such station.
-    pub fn station_flows(&self, station: u32) -> Vec<f64> {
-        self.station_flows_dense(station, WEEKDAY as u32)
     }
 
     /// T-5849: a place's resident trip legs a day from the regional market, by straight-line

@@ -11,7 +11,7 @@ fn share_step(s: f32) -> f64 {
 #[wasm_bindgen]
 impl IntercityApi {
     /// A market from a world composition (`{"world": registry rule and rows, "zones": [place
-    /// packs]}`) or an old single pack (`sites`: a closed world).
+    /// packs]}`); in tests also the old single-pack fixture (`sites`: a closed world).
     #[wasm_bindgen(constructor)]
     pub fn new(header: &str) -> Result<IntercityApi, String> {
         Ok(IntercityApi::on(Rc::new(parse(header)?)))
@@ -544,50 +544,7 @@ impl IntercityApi {
         }
         out
     }
-    /// T-2122: the corridors with longer trips or commutes (the main thread's corridor table,
-    /// T-1008), their corridor indices ascending; the `corridor_rows_*` columns come in this order.
-    /// The four whole-world arrays they replace (`corridor_pairs` and the like) are a few hundred
-    /// MB once the world has thousands of places, nearly all of it pairs with neither.
-    pub fn corridor_rows(&self) -> Vec<u32> {
-        let mut out = Vec::with_capacity(self.n_rows());
-        out.extend(self.table_rows().map(|(i, ..)| i as u32));
-        out
-    }
-    pub fn corridor_rows_pairs(&self) -> Vec<u32> {
-        let mut out = Vec::with_capacity(2 * self.n_rows());
-        out.extend(self.table_rows().flat_map(|(_, a, b, _)| [a as u32, b as u32]));
-        out
-    }
-    pub fn corridor_rows_trips(&self) -> Vec<f64> {
-        let mut out = Vec::with_capacity(self.n_rows());
-        out.extend(self.table_rows().map(|(.., t)| t));
-        out
-    }
-    /// As `commute_base` on the rows: empty where it is.
-    pub fn corridor_rows_commutes(&self) -> Vec<f64> {
-        let cw = &self.m.cw;
-        if cw.commuters <= 0. {
-            return vec![];
-        }
-        let mut k = 0;
-        let mut out = Vec::with_capacity(self.n_rows());
-        out.extend(self.table_rows().map(|(i, ..)| {
-            while k < cw.commute.len() && (cw.commute[k].0 as usize) < i {
-                k += 1;
-            }
-            if k < cw.commute.len() && cw.commute[k].0 as usize == i { cw.commute[k].1 } else { 0. }
-        }));
-        out
-    }
-    /// As `corridor_modes` on the rows.
-    pub fn corridor_rows_modes(&self) -> Vec<f32> {
-        let m = &self.m;
-        let mut out = Vec::with_capacity(2 * self.n_rows());
-        let directs = Directs::of(&m.places);
-        out.extend(self.table_rows().flat_map(|(_, a, b, _)| m.corridor_mode(&directs, a, b)));
-        out
-    }
-    /// T-2136: the table (`corridor_rows`) summed up for the page, which keeps no table: its row
+    /// T-2136: the corridor table (`each_table_row`) summed up for the page, which keeps no table: its row
     /// count, its key (FNV-1a over each row's corridor and the bits of its trips, commute legs and
     /// shares with no zone on two lands, as u32 words, then each row with zones on two lands' corridor and
     /// shares, then each place's own-row share on two lands that is not 0), then three numbers per place below `limit` over the rows between it
@@ -689,7 +646,7 @@ impl IntercityApi {
         (n, h)
     }
     /// T-2136: the table rows touching any of places `ps`, corridor ascending, seven numbers each:
-    /// the corridor, its two places, and its figures as the `corridor_rows_*` columns give them
+    /// the corridor, its two places, and its figures
     /// (longer trips a day, commute legs a day or 0, the shares flying and driving).
     pub fn place_rows(&self, ps: &[u32]) -> Vec<f64> {
         let np = self.m.places.len();
@@ -743,13 +700,12 @@ impl IntercityApi {
         }
         out
     }
-    /// T-1008: period `q`'s factors of `corridor_trips` and `commute_base`; empty where the period
-    /// is not solved here, as `corridor_summary` is.
+    /// T-1008: period `q`'s factors of daily longer trips and commutes; empty where the period
+    /// is not solved here.
     pub fn corridor_shares(&self, q: usize) -> Vec<f64> {
         self.per(q).map_or(vec![], |_| vec![SHARES[q] as f64, 0.5 * (TO_WORK[q] + TO_HOME[q]) as f64])
     }
-    /// T-1008: period `q`'s corridors with rail, as (corridor, rail trips, commute rail legs): the
-    /// pairs of `corridor_summary` and `commute_corridors` with rail, without the rest.
+    /// T-1008: period `q`'s corridors with rail, as (corridor, rail trips, commute rail legs).
     pub fn corridor_rail(&self, q: usize) -> Vec<f64> {
         let Some(s) = self.per(q) else { return vec![] };
         let commutes = self.m.cw.commuters > 0.;
@@ -810,19 +766,19 @@ impl IntercityApi {
     pub fn solved_mask(&self) -> u32 {
         (0..PERIODS).filter(|&q| self.per(q).is_some()).fold(0, |m, q| m | 1 << q)
     }
-    /// T-377: `selection_flows_day`'s all-mode numbers alone (rail zero) over the periods in
+    /// T-377: a selection's all-mode numbers alone (rail zero) over the periods in
     /// `mask`, solved or not: a market composed of every open pack answers them, its parts add
     /// their rail (`selection_rail_day`). T-2747: packed: the matched share, 8 per place, the
     /// commutes 4 per place, the holiday part of the longer trips 4 per place (all, rail of those starting in the
     /// selection, then of those ending there), then the far zones the
     /// selection reaches: their count, then each (global zone ascending) with its x, y and place and
     /// `SEL_Z` numbers.
-    /// `air`: the selection's airport terminals (T-3500), as `selection` takes them.
+    /// `air`: the selection's airport terminals (T-3500), as `selection_all` takes them.
     pub fn selection_all_day(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32, mask: u32) -> Vec<f64> {
         self.selection_all(market, xy, share, air, day, mask).pack(&self.m)
     }
     /// T-1204: which corridors' figures this market reads; compositions of one world with rows
-    /// (and their parts) share them, so `corridor_pairs`, `corridor_trips`, `commute_base` and
+    /// (and their parts) share them, so `table_summary`, `place_rows`, `rows_at`, `corridor_trips` and
     /// `corridor_modes` are the same for every market with the same id.
     pub fn corridors_id(&self) -> u32 {
         self.m.cw.id

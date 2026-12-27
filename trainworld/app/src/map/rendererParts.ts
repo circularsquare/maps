@@ -6,7 +6,6 @@ import { BAD_RED, rgbf } from "../game/palette";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
-import { perfOff } from "../perfFlags";
 import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { TrafficBands } from "./trafficBands";
@@ -77,8 +76,6 @@ export const MUTE = [0.45, 0.5] as const;
 /** T-5748: a piece of the selected track picked in part (one track of it, or between stations): the picked track and the
  * rest of the piece, each as polylines (local x, y, z triples), which the stroke shader tells apart by the nearer */
 export interface PickShape { on: Float32Array[]; off: Float32Array[] }
-/** T-2980: trains take a place at their line's ends (`?perfOff=bays`: all at the end of the arrival track, as before) */
-export const BAYS = !perfOff("bays");
 export const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);

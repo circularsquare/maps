@@ -192,7 +192,7 @@ pub(super) fn sorted(mut v: Vec<u32>) -> Vec<u32> {
     v
 }
 /// T-1849: every place's airports' direct places as bits, for a pass over millions of pairs
-/// (`corridor_rows_modes`), where searching the lists was most of the time; about 2.5 MB for the
+/// (`book_rows` / `table_summary`), where searching the lists was most of the time; about 2.5 MB for the
 /// world's 4,500 places, made for the pass and dropped.
 pub(super) struct Directs {
     pub(super) words: usize,

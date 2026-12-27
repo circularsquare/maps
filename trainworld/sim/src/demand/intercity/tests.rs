@@ -98,29 +98,66 @@ fn intercity_market_is_symmetric_and_conserved() {
     }
     assert!((SHARES.iter().sum::<f32>() - 1.).abs() < 1e-6);
 }
-/// T-2122: the table's rows are the corridors with trips or commutes, their columns the whole-world
-/// arrays' at those corridors, to the bit.
-#[test]
-fn corridor_rows_are_the_corridors_with_trips() {
-    let mut a = api();
-    network(&mut a, 6., 1.);
-    a.solve(0);
-    let (pairs, trips, base, modes) = (a.corridor_pairs(), a.corridor_trips(), a.commute_base(), a.corridor_modes());
-    let want: Vec<u32> = (0..trips.len()).filter(|&i| trips[i] > 0. || base.get(i).is_some_and(|&b| b > 0.)).map(|i| i as u32).collect();
-    let rows = a.corridor_rows();
-    assert!(!rows.is_empty());
-    assert_eq!(rows, want);
-    let (rp, rt, rc, rm) = (a.corridor_rows_pairs(), a.corridor_rows_trips(), a.corridor_rows_commutes(), a.corridor_rows_modes());
-    assert_eq!(rc.is_empty(), base.is_empty());
-    for (j, &i) in rows.iter().enumerate() {
-        let i = i as usize;
-        assert_eq!([rp[2 * j], rp[2 * j + 1]], [pairs[2 * i], pairs[2 * i + 1]]);
-        assert_eq!(rt[j].to_bits(), trips[i].to_bits());
-        if !base.is_empty() {
-            assert_eq!(rc[j].to_bits(), base[i].to_bits());
-        }
-        assert_eq!([rm[2 * j].to_bits(), rm[2 * j + 1].to_bits()], [modes[2 * i].to_bits(), modes[2 * i + 1].to_bits()]);
+impl IntercityApi {
+    /// Per corridor (place pair): its two places, longer trips in period `q` and their rail trips.
+    fn corridor_summary(&self, q: usize) -> Vec<f64> {
+        self.per(q).map_or(vec![], |s| {
+            let m = &self.m;
+            let mut out: Vec<f64> = m.each_corridor().flat_map(|(a, b)| [a as f64, b as f64, 0., 0.]).collect();
+            for (c, t) in m.table().with_trips() {
+                out[4 * c + 2] = t * SHARES[q] as f64;
+            }
+            for (k, c) in m.open_corridors() {
+                out[4 * c + 3] = s.corridors.get(k);
+            }
+            out
+        })
     }
+    /// T-1008: per corridor, the commutes between zones that `commute_corridors` counts, before the
+    /// period's legs (`corridor_shares(q)[1]`); empty where it gives none.
+    fn commute_base(&self) -> Vec<f64> {
+        let m = &self.m;
+        if m.cw.commuters <= 0. {
+            return vec![];
+        }
+        let mut out = vec![0f64; m.n_corridors()];
+        for &(c, n) in &m.cw.commute {
+            out[c as usize] = n;
+        }
+        out
+    }
+    /// T-276: per corridor, the commutes between zones in period `q`: legs and rail legs.
+    fn commute_corridors(&self, q: usize) -> Vec<f64> {
+        let legs = 0.5 * (TO_WORK[q] + TO_HOME[q]) as f64;
+        let m = &self.m;
+        self.per(q).filter(|_| m.cw.commuters > 0.).map_or(vec![], |s| {
+            let mut out = vec![0f64; 2 * m.n_corridors()];
+            for &(c, n) in &m.cw.commute {
+                out[2 * c as usize] = n * legs;
+            }
+            for (k, c) in m.open_corridors() {
+                out[2 * c + 1] = s.c_corridors.get(k);
+            }
+            out
+        })
+    }
+}
+/// Reference corridor table built from `each_corridor`, `corridor_trips`, `cw.commute` and `corridor_modes`:
+/// the corridors with trips or commutes, ascending, with `[corridor, p0, p1, trips, commutes, air, car]`.
+fn table_rows_ref(a: &IntercityApi) -> Vec<[f64; 7]> {
+    let trips = a.corridor_trips();
+    let modes = a.corridor_modes();
+    let mut commute = vec![0f64; trips.len()];
+    if a.m.cw.commuters > 0. {
+        for &(c, n) in &a.m.cw.commute {
+            commute[c as usize] = n;
+        }
+    }
+    a.m.each_corridor()
+        .enumerate()
+        .filter(|&(i, _)| trips[i] > 0. || commute[i] > 0.)
+        .map(|(i, (x, y))| [i as f64, x as f64, y as f64, trips[i], commute[i], modes[2 * i] as f64, modes[2 * i + 1] as f64])
+        .collect()
 }
 /// T-2136: a place's rows (`place_rows`, `rows_at`) are the table's rows touching it, to the bit, and
 /// the summary's sums and row count are the table's.
@@ -129,19 +166,20 @@ fn place_rows_are_the_table_rows_of_a_place() {
     let mut a = api();
     network(&mut a, 6., 1.);
     a.solve(0);
-    let (rows, rp, rt, rc, rm) = (a.corridor_rows(), a.corridor_rows_pairs(), a.corridor_rows_trips(), a.corridor_rows_commutes(), a.corridor_rows_modes());
+    let table = table_rows_ref(&a);
+    let rows: Vec<u32> = table.iter().map(|r| r[0] as u32).collect();
+    assert!(!rows.is_empty());
     let np = a.m.places.len();
-    let col = |j: usize| [rows[j] as f64, rp[2 * j] as f64, rp[2 * j + 1] as f64, rt[j], rc.get(j).copied().unwrap_or(0.), rm[2 * j] as f64, rm[2 * j + 1] as f64];
     for p in 0..np as u32 {
-        let want: Vec<f64> = (0..rows.len()).filter(|&j| rp[2 * j] == p || rp[2 * j + 1] == p).flat_map(col).collect();
+        let want: Vec<f64> = table.iter().filter(|r| r[1] as u32 == p || r[2] as u32 == p).flatten().copied().collect();
         let got = a.place_rows(&[p]);
         assert_eq!(got.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), want.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), "place {p}");
     }
     let all: Vec<u32> = (0..np as u32).collect();
     assert_eq!(a.place_rows(&all).len(), 7 * rows.len());
     let at = a.rows_at(&rows);
-    for j in 0..rows.len() {
-        assert_eq!(at[6 * j..6 * j + 6].iter().map(|x| x.to_bits()).collect::<Vec<_>>(), col(j)[1..].iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+    for (j, r) in table.iter().enumerate() {
+        assert_eq!(at[6 * j..6 * j + 6].iter().map(|x| x.to_bits()).collect::<Vec<_>>(), r[1..].iter().map(|x| x.to_bits()).collect::<Vec<_>>());
     }
     summary_is_the_table(&a);
     // T-3509: a world with trips within a place, for the own rows' sums
@@ -153,25 +191,24 @@ fn place_rows_are_the_table_rows_of_a_place() {
 }
 /// `table_summary` against the table's columns, to the bit; the own rows' longer trips summed.
 fn summary_is_the_table(a: &IntercityApi) -> f64 {
-    let (rows, rp, rt, rc, rm) = (a.corridor_rows(), a.corridor_rows_pairs(), a.corridor_rows_trips(), a.corridor_rows_commutes(), a.corridor_rows_modes());
+    let table = table_rows_ref(a);
     let np = a.m.places.len();
     let s = a.table_summary(np as u32);
-    assert_eq!(s[0] as usize, rows.len());
+    assert_eq!(s[0] as usize, table.len());
     let step = |x: f32| if x.is_nan() { f64::NAN } else { ((x as f64).clamp(0., 1.) * 65534.).round() / 65534. };
     let mut want = vec![0f64; 6 * np];
-    for j in 0..rows.len() {
-        let (x, y) = (rp[2 * j] as usize, rp[2 * j + 1] as usize);
+    for r in &table {
+        let (x, y, t, c, air) = (r[1] as usize, r[2] as usize, r[3], r[4], r[5] as f32);
         if x == y {
             // T-3509: each place's own row
-            want[3 * np + 2 * x] = rt[j];
-            want[3 * np + 2 * x + 1] = rc.get(j).copied().unwrap_or(0.);
+            want[3 * np + 2 * x] = t;
+            want[3 * np + 2 * x + 1] = c;
             continue;
         }
-        let c = rc.get(j).copied().unwrap_or(0.);
         for p in [x, y] {
-            want[3 * p] += rt[j];
+            want[3 * p] += t;
             want[3 * p + 1] += c;
-            want[3 * p + 2] += rt[j] * step(rm[2 * j]);
+            want[3 * p + 2] += t * step(air);
         }
     }
     assert_eq!(s[2..].iter().map(|x| x.to_bits()).collect::<Vec<_>>(), want.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
@@ -186,7 +223,8 @@ fn corridor_parts_rebuild_the_summary() {
     for q in [0, 2] {
         a.solve(q);
     }
-    let (pairs, trips, base) = (a.corridor_pairs(), a.corridor_trips(), a.commute_base());
+    let pairs: Vec<u32> = a.m.each_corridor().flat_map(|(x, y)| [x as u32, y as u32]).collect();
+    let (trips, base) = (a.corridor_trips(), a.commute_base());
     assert_eq!(pairs.len(), 2 * trips.len());
     for q in 0..SHARES.len() {
         let full = a.corridor_summary(q);
@@ -1404,8 +1442,6 @@ fn holiday_visitors_arrive_at_the_hotels() {
         let rail: f64 = (0..np).map(|p| rail[1 + 8 * p + 5]).sum();
         let rail_legs = a.zone_legs_day(0, xy, day, all_q, 1, true);
         assert!(rail > 0. && close(rail_legs[5], selection::LEGS_OF_LONG * rail), "square {s}: {} {rail}", rail_legs[5]);
-        let whole = a.selection_flows_day(0, xy, &[1.], day);
-        assert!(close(arriving(&whole), arriving(&sel)));
         let one = pick(a, xy, 1);
         for far in [1usize, 2] {
             let h = a.market_trip(0, day, 0, xy, &[1.], 1, far as u32, -1);
@@ -3167,13 +3203,15 @@ fn shown_legs_with_other_places_survive_a_new_network() {
     }
 }
 
-/// T-2762: `selection_all_day` + `selection_rail_day` match `selection_flows_day` across exact and chunked
-/// solves, weekdays and rush days, and unserved vs served market parts.
+/// T-2762 (docs/demand-market.md "Distances and the regional API"): a market split in two (`base` and `part`)
+/// answers as one opened whole (`direct`) across exact and chunked solves, weekdays and rush days, and unserved
+/// vs served parts; in the sampled case, rail per far zone sums per far place to the sampled pairs' `pair_rail`
+/// times the load factors and spreads within each place by `eachway`.
 #[test]
-fn selection_all_and_rail_match_selection() {
+fn selection_split_matches_direct_and_spreads_sampled_rail() {
     let packs = world_packs();
     let rows = rows_json(&packs);
-    for chunk in [0., MARKET_CHUNK] {
+    for chunk in [0., MARKET_CHUNK, 2000.] {
         let base = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
         let mut part = base.beside();
         let mut unserved = base.beside();
@@ -3186,6 +3224,15 @@ fn selection_all_and_rail_match_selection() {
         unserved.set_chunk(chunk);
         unserved.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
         solve_all(&mut unserved);
+        let (_, sel_z) = IntercityApi::selected_weights(&part.m, 0, &[0., 0.], &[1.]);
+        assert_eq!(sel_z.len(), 1);
+        let (z0, w_arr) = (sel_z[0].0, sel_z[0].1.longer());
+        if chunk > MARKET_CHUNK {
+            let omitted = (0..part.m.zones.len()).any(|b| part.solvable(z0, b) && part.pair_at(z0, b) == u32::MAX);
+            assert!(omitted, "sampled case (chunk {chunk}) must leave out some solvable pair from z0 with trips");
+        }
+        let np = part.m.places.len();
+        let head = 1 + 8 * np;
         for day in 0..3u32 {
             let whole = direct.selection_flows_day(0, &[0., 0.], &[1.], day);
             let all = base.unpack_selection(&base.selection_all_day(0, &[0., 0.], &[1.], &[], day, 31));
@@ -3195,6 +3242,41 @@ fn selection_all_and_rail_match_selection() {
             assert!(none.iter().all(|v| *v == 0.), "chunk {chunk} day {day}: unserved part must be all zero");
             for i in 0..whole.len() {
                 assert!((whole[i] - (all[i] + rail[i])).abs() <= 1e-9 * whole[i].abs().max(1.), "chunk {chunk} day {day} [{i}]: {} vs {} + {}", whole[i], all[i], rail[i]);
+            }
+            if chunk > 0. {
+                let za = &part.m.zones[z0];
+                for dir in 0..2usize {
+                    let w = w_arr[dir];
+                    let mut by_place: HashMap<usize, Vec<(usize, f64, f64)>> = HashMap::new();
+                    for b in (0..part.m.zones.len()).filter(|&b| part.solvable(z0, b)) {
+                        let zb = &part.m.zones[b];
+                        let scale = w * market::end_shares(part.m.residents(za, zb))[dir] * part.m.day_weight(day as usize, dir, za, Some(zb), zb.place);
+                        let unweighted = rail[head + 4 * zb.gid as usize + 2 * dir + 1] / scale;
+                        by_place.entry(zb.place).or_default().push((b, part.m.eachway(za, zb), unweighted));
+                    }
+                    let mut pair_sum = vec![0f64; np];
+                    for q in 0..PERIODS {
+                        let Some(per) = part.per(q) else { continue };
+                        let f = load_factor(day as usize, LONGER, q) as f64;
+                        for (k, pair) in part.pairs.iter().enumerate() {
+                            let (a, b) = (pair.a as usize, pair.b as usize);
+                            if (dir == 0 && a == z0) || (dir == 1 && b == z0) {
+                                let far = if dir == 0 { b } else { a };
+                                pair_sum[part.m.zones[far].place] += per.pair_rail[k] as f64 * f;
+                            }
+                        }
+                    }
+                    for (p, list) in by_place {
+                        let want = pair_sum[p];
+                        let got: f64 = list.iter().map(|e| e.2).sum();
+                        assert!((got - want).abs() <= 1e-6 * want.abs().max(1e-9), "day {day} dir {dir} place {p}: {got} vs {want}");
+                        let t_sum: f64 = list.iter().map(|e| e.1).sum();
+                        for (b, trips, unweighted) in list {
+                            let exp = want * trips / t_sum;
+                            assert!((unweighted - exp).abs() <= 1e-6 * want.abs().max(1e-9), "day {day} dir {dir} zone {b}: {unweighted} vs {exp}");
+                        }
+                    }
+                }
             }
         }
     }

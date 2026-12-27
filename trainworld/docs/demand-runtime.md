@@ -455,7 +455,7 @@ every pair). Each destination is searched as
 the window first needs it (`pass_searched`, T-3256), the cities' cached tables dropped first
 (the market solves last in its cluster). The longer trips' zone pairs are dealt in chunks
 ([regional.md](regional.md) 5.1, T-780), so the logsums and the far-zone table shrink with the
-pairs; the far-zone table a station click reads (`station_flows`) holds only the entries a station's
+pairs; the far-zone table a station click reads (`station_flows_day`) holds only the entries a station's
 zones can fill (`StPattern`, a tenth of all on Japan), and the zone pairs are counted before their
 table is made, so it is never grown by doubling. While a pass runs, the table's start half (trips
 starting at a station, by destination zone) is filled one zone's column at a time, in a second array
@@ -718,7 +718,7 @@ asked at once (a question that waits for a round is kept by its solve and round,
 meanwhile); a round put in without the shown version or round
 changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. A zone selected while
 a solve runs reorders the opens at once, but the solve itself only from the next one.
-**The focus pool** (T-6594, `workers/demandFocus.ts`, `?perfOff=focus` disables it). The zone in
+**The focus pool** (T-6594, `workers/demandFocus.ts`). The zone in
 view gets a pool on demand (except on a phone, tablet or
 device of 4 GB or less, `smallDevice`, where its workers would be a few hundred MB more in a tab of about
 2 GB, T-2122):

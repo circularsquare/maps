@@ -49,7 +49,7 @@ is the composition's (T-1354), since its shares flying and on two lands are the 
 from the table, `apart` from the open zones). It is the book with no zone on two lands (the file's, made with no zone
 open, or a walk of the table, about 3.6 s on the real save, 8,523 places), then each row whose modes the open zones on
 two lands change (`apart`'s corridors, 22 on the New York save) moved to its own plane share, corridor
-ascending: the same bits either way. It depends on the packs open, never on the order they arrived in. The table is the corridors with longer trips or commutes (`table_rows`, 8.5M
+ascending: the same bits either way. It depends on the packs open, never on the order they arrived in. The table is the corridors with longer trips or commutes (`each_table_row`, 8.5M
 of the world's place pairs on 2026-11-18), never made whole (T-2136): `table_summary` walks it once for the
 page's book, `place_rows` gives a few places' rows when the page asks, `rows_at` the rows with rail; its
 split by plane and car included, worked out for those rows alone: what a pair's two ways share (the car,
@@ -80,8 +80,8 @@ once per commuter on its home-to-work station pairs (rail against the car on the
 end with rides, [regional.md](regional.md) 5.3), outward legs at `TO_WORK[q]`, the trip home at `TO_HOME[q]` on the
 same pairs reversed; their own assignment (`c_avg`) is the work purpose's share of the market's
 loads (`commute_loads`; the worker moves it from longer trips to work), with their own corridors
-(`commute_corridors`), their row of the market's totals (`part_summary`, [zones.md](zones.md) "Totals by purpose")
-and a tail on `selection_flows` (legs of commuters living in the selection by work zone, of those
+(`corridor_rail`), their row of the market's totals (`part_summary`, [zones.md](zones.md) "Totals by purpose")
+and a tail on `selection_all_day` / `selection_rail_day` (legs of commuters living in the selection by work zone, of those
 working there by home zone). A station's far-zone rows hold both parts and take the longer trips'
 weekend rates (a known approximation: the commuters in them follow those too, T-296). Measurements on the real New York network: notes/T-276.md.
 
@@ -181,14 +181,14 @@ Longer-trip queries (T-118, [regional.md](regional.md) 5.2) come from the region
 keeps rail trips per directed served zone pair (T-174) and, per station, rail trips starting and ending there by
 far zone (T-120; one f32 per station, direction and served zone, the only zones a rail trip reaches, T-398;
 the market's whole period is about 7 MB on the real save), both from the same
-assignment pass that loads the lines. `selection_flows` sums the market's zone pairs (each
+assignment pass that loads the lines. `selection_all_day` and `selection_rail_day` sum the market's zone pairs (each
 selected zone's row computed when asked, T-174) for the 600 m
 squares a selection of local cells lies in (a partly selected square counts its selected share;
 homes by population share of the zone's departures, destinations by attraction share of its arrivals,
 the longer trips' with hotel rooms mixed in, [regional.md](regional.md) 5.2; `Market::square_shares`).
 A pair's trips are held each way, so a selection splits them by whose they are (`Market::residents`,
 the directed share): the starting end gets its own people's, the ending end the other places' [T-5624];
-`station_flows` reads the per-station row. Both answer by market (the inspector's places) and by
+`station_flows_day` reads the per-station row. Both answer by market (the inspector's places) and by
 far zone (all modes and rail, starts and ends; the bubbles), then every zone's own x and y, which
 are the same on every worker and so are not added up by the client. Both answer over the periods a
 worker holds, versioned and round-aware like `flows`. Tests: place and zone totals equal the

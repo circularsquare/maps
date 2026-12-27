@@ -14,7 +14,6 @@ import { lighter } from "../game/lighter";
 import { gameLoadArmed, gameWait, memoryResolve, noteLoadWorkers } from "../game/loading";
 import { lastWait, sameSize } from "../game/loadBar";
 import { PERIODS } from "../game/periods";
-import { perfOff } from "../perfFlags";
 import { LOD_FINE } from "./demandLod";
 import type { FromDemand, Heap, ToDemand } from "./demandProtocol";
 import { MARKET_UNIT, type RedealChange } from "./demandPlan";
@@ -478,7 +477,7 @@ export class DemandClientMemory {
     // T-4204: a replacement holds nothing solved, so the whole network is solved again (4-5 minutes of "calculating
     // trips" on a 140-zone Asia save, for figures that do not change): a worker's slack above its need stays until the
     // pool is short of memory, or a growth solves everything again anyway
-    if (!(n > n0 && gap <= 0) && !this.memShort() && !perfOff("keepSlack")) {
+    if (!(n > n0 && gap <= 0) && !this.memShort()) {
       if (over.length) console.info(`demand: workers kept over their need, the pool not short of memory: ${over.map((o) => `${o.i} ${mb(o.wasm)} MB of WASM, about ${mb(o.need)} MB needed`).join("; ")}`); // i18n-ignore
       if (n > n0) this.memSoon(gap);
       return void (this.waitSince = null);

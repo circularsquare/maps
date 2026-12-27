@@ -2,7 +2,8 @@
 
 use super::super::days::OUT;
 use super::market::PairEnd;
-use super::selection::{Selection, LEGS_OF_LONG, LONG_HOLIDAYS, LONG_REST, SEL_HOL, SEL_Z};
+use super::selection::{Selection, LEGS_OF_LONG, SEL_HOL, SEL_Z};
+use super::zone_legs::{LONG_HOLIDAYS, LONG_REST};
 use super::t7789::{home_rows, packs};
 use super::tests::{composition, solve_all};
 use super::*;
@@ -156,8 +157,9 @@ fn a_lines_holidays_are_its_pairs_riders_times_their_share() {
     }
 }
 
-/// docs/demand-market.md "The holiday share": `selection_all` and `selection_rail` together give `selection`'s
-/// holidays, every pair solved or sampled.
+/// docs/demand-market.md "The holiday share": with one square selected, each far zone's holiday part
+/// in `selection_all_day` and `selection_rail_day` is its trips times `holiday_parts` of the two zones,
+/// and the place-level holiday totals match the far zones' sums, every pair solved or sampled.
 #[test]
 fn holidays_of_all_modes_and_of_rail_match_the_selection() {
     for chunk in [0., MARKET_CHUNK] {
@@ -166,24 +168,39 @@ fn holidays_of_all_modes_and_of_rail_match_the_selection() {
         ride(&mut a);
         let np = a.m.places.len();
         let (h0, h1) = (Selection::hol_at(np), Selection::head_len(np));
-        let (xy, share) = squares(&a, 0);
+        let (xy, _) = squares(&a, 0);
+        let xy = &xy[..2];
+        let (_, sel_z) = IntercityApi::selected_weights(&a.m, 0, xy, &[1.]);
+        assert_eq!(sel_z.len(), 1);
+        let za = &a.m.zones[sel_z[0].0];
         for day in [WEEKDAY as u32, SATURDAY, OUT as u32] {
-            // the numbers the holidays are: by place, then by far zone
-            let read = |v: Vec<f64>| -> (Vec<f64>, BTreeMap<u32, [f64; 4]>) {
-                let zones = v[h1 + 1..].chunks_exact(4 + SEL_Z).map(|r| (r[0] as u32, r[4 + SEL_HOL..].try_into().unwrap())).collect();
-                (v[h0..h1].to_vec(), zones)
-            };
-            let whole = read(a.selection(0, &xy, &share, &[], day, ALL_Q, true).pack(&a.m));
-            let all = read(a.selection_all_day(0, &xy, &share, &[], day, ALL_Q));
-            let rail = read(a.selection_rail_day(0, &xy, &share, &[], day));
-            assert!(whole.0.iter().skip(1).step_by(2).any(|&v| v > 0.) && !whole.1.is_empty());
-            for i in 0..4 * np {
-                assert!(close(whole.0[i], all.0[i] + rail.0[i]), "chunk {chunk} day {day} number {i}: {} {} {}", whole.0[i], all.0[i], rail.0[i]);
-            }
-            for (gid, w) in &whole.1 {
-                for i in 0..4 {
-                    let at = |v: &BTreeMap<u32, [f64; 4]>| v.get(gid).map_or(0., |r| r[i]);
-                    assert!(close(w[i], at(&all.1) + at(&rail.1)), "chunk {chunk} day {day} zone {gid} number {i}");
+            let all = a.selection_all_day(0, xy, &[1.], &[], day, ALL_Q);
+            let rail = a.selection_rail_day(0, xy, &[1.], &[], day);
+            assert!(rail[h0..h1].iter().skip(1).step_by(2).any(|&v| v > 0.));
+            for (is_rail, v) in [(false, &all), (true, &rail)] {
+                let k = is_rail as usize;
+                let mut by_place = vec![[0f64; 2]; np];
+                let mut checked = 0usize;
+                for r in v[h1 + 1..].chunks_exact(4 + SEL_Z) {
+                    let (gid, p) = (r[0] as usize, r[3] as usize);
+                    let zb = &a.m.zones[a.m.comp_of_gid[gid] as usize];
+                    for dir in 0..2 {
+                        by_place[p][dir] += r[4 + SEL_HOL + 2 * dir + k];
+                    }
+                    if a.m.eachway(za, zb) >= a.m.rule.min_trips {
+                        let hol = a.m.holiday_parts(PairEnd::Zone(za), PairEnd::Zone(zb)).0;
+                        for dir in 0..2 {
+                            let (trips, got) = (r[4 + 2 * dir + k], r[4 + SEL_HOL + 2 * dir + k]);
+                            assert!(close(got, trips * hol[dir]), "chunk {chunk} day {day} rail {is_rail} zone {gid} dir {dir}: {got} vs {}", trips * hol[dir]);
+                        }
+                        checked += 1;
+                    }
+                }
+                assert!(checked > 0, "chunk {chunk} day {day} rail {is_rail}: no far zones checked");
+                for p in 0..np {
+                    for dir in 0..2 {
+                        assert!(close(v[h0 + 4 * p + 2 * dir + k], by_place[p][dir]), "chunk {chunk} day {day} rail {is_rail} place {p} dir {dir}");
+                    }
                 }
             }
         }

@@ -101,7 +101,7 @@ impl IntercityApi {
 
     /// The trip explorer between zones (T-866) in solved period `q` on kind of day `day`: the
     /// longer trips of a selection (`xy`, `share`: 600 m squares of place `market`, as
-    /// `selection_flows`) starting there (`dir` 0) or ending there (1), with far place `far`, or
+    /// `selection_all_day`) starting there (`dir` 0) or ending there (1), with far place `far`, or
     /// only its 6 km zone `far_gid` (global id; -1 the whole place). Packed, f64:
     ///
     /// `MT_HEAD` numbers: status (1 answered, 0 period not solved here), the period's crowding
@@ -119,7 +119,7 @@ impl IntercityApi {
     /// car goes), trip weighted; zone pairs counted; then (T-1229) the everyday outings across a
     /// zone line between the two ends, as the pairs choose them: legs a day, rail legs and walking
     /// legs (the rest go by car); then (T-880) the commutes between zones with homes at the
-    /// commuting end and work at the other, as `selection` counts them: legs a day and rail legs
+    /// commuting end and work at the other, as `selection_all` / `selection_rail` count them: legs a day and rail legs
     /// (the rest drive); then (T-1902) the modes but rail as rail's choice weighs them together
     /// (the reference less ln(rest) over the scale), trip weighted over the same pairs and income
     /// groups as rail's cost (-1 none); then (T-4742) the car's real minutes on the road and its road km, each zone
@@ -352,7 +352,7 @@ impl IntercityApi {
                     no_alt = true;
                 }
                 // T-1373, T-1374, T-5958: a day's trips lean by their places and zones; a selection's
-                // are those of the residents of the end they start at, as `selection` counts them
+                // are those of the residents of the end they start at, as `selection_all` counts them
                 let theirs = || if both { 1. } else { m.residents(za, zb) };
                 let t = || w * trips * theirs() * sh * m.day_weight(day as usize, 0, za, Some(zb), zb.place);
                 let share = || {

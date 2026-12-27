@@ -584,7 +584,7 @@ impl Market {
     pub(super) fn corridors_of(&self, commute_rows: Option<&[Vec<(u32, f64)>]>) -> Corridors {
         let (commute, commuters) = self.corridor_commutes(commute_rows);
         let (table, daily, pairs) = self.corridor_table();
-        Corridors { id: next_corridors_id(), daily, table: table.into(), book: None, commute, commuters, place_pairs: pairs, rows: Default::default() }
+        Corridors { id: next_corridors_id(), daily, table: table.into(), book: None, commute, commuters, place_pairs: pairs }
     }
     /// The commutes on each corridor, both ways (corridor ascending), and the commuters: `corridors_of`'s.
     pub(super) fn corridor_commutes(&self, commute_rows: Option<&[Vec<(u32, f64)>]>) -> (Vec<(u32, f64)>, f64) {
@@ -677,12 +677,14 @@ impl Market {
     }
     /// Every global zone's position (x, y in the output frame) and place: open ones their own,
     /// others their place's centre.
+    #[cfg(test)]
     pub(super) fn write_zone_xy(&self, out: &mut [f64]) {
         for g in 0..self.n_gid {
             out[3 * g..3 * g + 3].copy_from_slice(&self.gid_xy(g));
         }
     }
-    /// `write_zone_xy` of one global zone.
+    /// One global zone's position (x, y in the output frame) and place: open ones their own,
+    /// others their place's centre.
     pub(super) fn gid_xy(&self, g: usize) -> [f64; 3] {
         let c = self.comp_of_gid[g];
         let (x, y) = if c != u32::MAX {
@@ -757,26 +759,6 @@ impl Market {
                 }
             }
         }
-    }
-    /// Zone `z`'s pairs with every other open zone (the zone, trips each way, `residents`, each way's holiday share),
-    /// partner ascending; then
-    /// (T-4759) per far place its zone pairs under `min_trips` (`lumped`) added up, one figure a place as the zones run
-    /// by place; `each` is also given each such pair (the same four) for the far zone bubbles.
-    #[inline(never)]
-    pub(super) fn zone_row(&self, z: usize, mut each: impl FnMut(usize, f64, f64, [f64; 2])) -> (Vec<(usize, f64, f64, [f64; 2])>, Vec<(usize, f64)>) {
-        let (mut out, mut lumps) = (vec![], vec![]);
-        self.zone_row_each(
-            z,
-            |b, t, res, hol, kept| {
-                if kept {
-                    out.push((b, t, res, hol));
-                } else {
-                    each(b, t, res, hol);
-                }
-            },
-            |p, t| lumps.push((p, t)),
-        );
-        (out, lumps)
     }
     /// Trip rules from `market` to each closed place in `closed`, worked out once per selection without `pair_mode_rule`
     /// (`zone_place_eachway` uses only the trip rule).

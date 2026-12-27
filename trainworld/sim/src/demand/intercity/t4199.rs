@@ -50,7 +50,6 @@ fn corridors_from_the_file_are_those_worked_out() {
         assert!(b.m.cw.table.get().is_none(), "rows answered without the table");
         // asked for every corridor, the table is made, the same
         assert_eq!(bits(&a.corridor_trips()), bits(&b.corridor_trips()));
-        assert_eq!(a.corridor_rows(), b.corridor_rows());
     }
     assert!(crossed > 0, "no corridor between zones on two lands");
 }

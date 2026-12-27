@@ -12,18 +12,20 @@
 //! airport, by place (the same whatever the network); it is not built, has no capacity and loads
 //! nothing.
 //!
-//! A pack in the old single-pack form (`sites` with a market column: the tests' fixtures) opens as
+//! A pack in the old single-pack form (`sites` with a market column: test fixtures only) opens as
 //! a closed world over its own zones with the ground curve alone.
 use super::{
     api::{fare_x_usd, same_bits, FareInputs, scale_triples, DemandApi, Service, FARE_MIN_PER_USD, PEAK_HOUR_FACTOR, TO_HOME, TO_WORK},
     clock::now_ms,
-    days::{lean_sign, load_factor, share_out, share_ret, tour_tilt, WEEKDAY},
+    days::{lean_sign, load_factor, share_out, share_ret, tour_tilt},
     everyday::KIND_COUNT,
     kernel::*,
     network::PERIODS,
     pack::City,
     purpose::{count_crossing, everyday as everyday_purpose, kinds_crossing, Cross, HOLIDAY_B, LONGER, OUTWARD, RETURN, WORK},
 };
+#[cfg(test)]
+use super::days::WEEKDAY;
 use crate::shared::{
     frame::{Frame, EARTH_R},
     PERIOD_HOURS,
@@ -70,8 +72,9 @@ fn border_table<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<Strin
     }).collect()
 }
 impl Rule {
-    /// A closed world's rule (the old single pack): the ground curve at the pack's trip rate, no
+    /// A closed world's rule (the old single-pack test fixture): the ground curve at the pack's trip rate, no
     /// tail, no border, one income.
+    #[cfg(test)]
     fn closed(rate: f64) -> Rule {
         Rule {
             r: rate,
@@ -162,11 +165,14 @@ impl Rule {
 pub const ONSET_KM: f32 = 25.;
 /// T-276: the ground curve's power, fitted to NHTS 2017 (that fit script went in T-5976; its targets are
 /// pipeline/survey_targets.json).
+#[cfg(test)]
 const DECAY_A: f64 = 2.37;
 /// Pairs with fewer trips a day each way are dropped, both directions together.
+#[cfg(test)]
 const MIN_TRIPS: f64 = 0.01;
 /// T-362 decision 6: places whose centres are nearer than this pair 6 km zone to 6 km zone;
 /// farther ones place to place, spread inside each end.
+#[cfg(test)]
 const NEAR_KM: f64 = 250.;
 
 /// A frame as the registry and the packs write it: `kind` "equirect" or "lcc", origin in degrees.
@@ -187,7 +193,8 @@ fn make_frame(f: &PackFrame) -> Result<Frame, String> {
     }
 }
 
-/// The old single pack: sites `[x, y, people, jobs, market]` in one frame (or one plane).
+/// The old single-pack test fixture: sites `[x, y, people, jobs, market]` in one frame (or one plane).
+#[cfg(test)]
 #[derive(Deserialize)]
 struct LegacyPack {
     #[serde(default = "default_zone_m")]
@@ -199,21 +206,15 @@ struct LegacyPack {
     sites: Vec<[f64; 5]>,
     #[serde(default)]
     frame: Option<PackFrame>,
-    #[serde(default)]
-    site_park: Vec<f32>,
-    #[serde(default)]
-    commute_home: Vec<u32>,
-    #[serde(default)]
-    commute_work: Vec<u32>,
-    #[serde(default)]
-    commute_trips: Vec<f32>,
 }
+#[cfg(test)]
 fn legacy_markets() -> Vec<String> {
     ["New York", "Philadelphia", "Trenton / Mercer County"].map(str::to_owned).to_vec()
 }
 fn default_zone_m() -> f64 {
     6000.
 }
+#[cfg(test)]
 fn default_trip_rate() -> f64 {
     0.015
 }
@@ -1092,8 +1093,6 @@ struct Corridors {
     table: std::cell::OnceCell<Table>,
     /// T-4199: the corridor book (`IntercityApi::table_summary`) as the corridor file holds it
     book: Option<Book>,
-    /// T-1849: how many corridors have trips or commutes (`IntercityApi::table_rows`), once counted
-    rows: std::cell::OnceCell<usize>,
 }
 /// Each corridor's longer trips a day both ways: the corridors with any, a bit each of the world's
 /// corridors (T-2496: 2 MB where their indices took 31), and their trips in corridor order, as f32
@@ -1135,8 +1134,8 @@ impl Table {
     }
 }
 impl Corridors {
-    /// T-2136: corridor `c`'s commute legs a day as `corridor_rows_commutes` gives them (0 without,
-    /// or with no commuters), and whether they make it a table row (`IntercityApi::table_rows`).
+    /// T-2136: corridor `c`'s commute legs a day (0 without,
+    /// or with no commuters), and whether they make it a table row (`IntercityApi::each_table_row`).
     fn commute_of(&self, c: usize) -> (f64, bool) {
         if self.commuters <= 0. {
             return (0., false);
@@ -1195,7 +1194,7 @@ struct EPair {
     walk: f32,
 }
 /// T-1229: the everyday kinds that cross zone lines (`Purpose::cross`), which
-/// `IntercityApi::selection` lists by kind.
+/// `IntercityApi::selection_all` and `selection_rail` list by kind.
 pub const E_CROSS: [usize; count_crossing(CROSSING)] = kinds_crossing(CROSSING);
 const CROSSING: &[Cross] = &[Cross::Homes, Cross::Site, Cross::Airport];
 /// T-3500: the kind crossing by the airport's own draw, whose outings across a zone line end at
@@ -1228,6 +1227,7 @@ mod setup;
 mod exports;
 mod mem;
 mod selection;
+mod zone_legs;
 mod corridor_file;
 mod borders;
 use corridor_file::*;

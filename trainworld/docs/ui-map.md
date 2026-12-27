@@ -846,7 +846,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   same track share its places. Each arriving train takes the place that frees first (its own track
   on a tie); a place is free 60 s after its train leaves. The pick is worked out in the clock
   worker from the timetable, with the hour before the window, so every window draws the same
-  (`assignBays`, four numbers per trip sent with the trips; `?perfOff=bays` turns it off). Drawn: a
+  (`assignBays`, four numbers per trip sent with the trips). Drawn: a
   train assigned to the other platform follows the sim's partner way in and out (`runRows.alt`, packed into
   `lineTail` and read by `trainRowAt` in `map/terminalBays.ts`), taking only the real track and crossovers; past a
   turning stop, it lies on the sim's walk of that platform's track (`runRows.walks`), and `endClear` caps the overhang

@@ -9,12 +9,11 @@ pub(super) struct Built {
     pub(super) rows: Option<Vec<Row>>,
     pub(super) world: bool,
     pub(super) closed: bool,
-    /// legacy: each pack site's place and index in its place's input (commutes name pack sites)
-    pub(super) legacy_commutes: Vec<(u32, u32, f32)>,
     pub(super) drives: Rc<Drives>,
     pub(super) attractions: Vec<[f64; 3]>,
     pub(super) borders: BorderIn,
 }
+#[cfg(test)]
 pub(super) fn single_pack(pack: LegacyPack) -> Result<Built, String> {
     let zm = pack.zone_m;
     let markets = pack.markets.len();
@@ -24,13 +23,9 @@ pub(super) fn single_pack(pack: LegacyPack) -> Result<Built, String> {
     if let Some(f) = &pack.frame {
         make_frame(f)?;
     }
-    if !pack.site_park.is_empty() && (pack.site_park.len() != pack.sites.len() || pack.site_park.iter().any(|p| !p.is_finite() || *p < 0.)) {
-        return Err("invalid site parking".into());
-    }
     let mut zones: Vec<ZoneRaw> = (0..markets).map(|m| ZoneRaw { place: m, frame: pack.frame.clone(), zone_m: zm, inc: 1., ..Default::default() }).collect();
     let mut keys: Vec<HashMap<(i32, i32), usize>> = vec![HashMap::new(); markets];
-    let mut at = Vec::with_capacity(pack.sites.len());
-    for (si, s) in pack.sites.iter().enumerate() {
+    for s in &pack.sites {
         if s.iter().any(|x| !x.is_finite()) || s[2] < 0. || s[3] < 0. || s[4] < 0. || s[4].fract() != 0. || s[4] >= markets as f64 {
             return Err("invalid intercity weights".into());
         }
@@ -42,38 +37,10 @@ pub(super) fn single_pack(pack: LegacyPack) -> Result<Built, String> {
         if z == n {
             zi.zones.push([k.0, k.1]);
         }
-        at.push((m as u32, zi.sites.len() as u32));
         zi.sites.push([s[0], s[1], s[2], s[3], z as f64]);
-        if let Some(&p) = pack.site_park.get(si) {
-            zi.site_park.push(p);
-        }
     }
-    let nc = pack.commute_trips.len();
-    if pack.commute_home.len() != nc || pack.commute_work.len() != nc {
-        return Err("commute arrays disagree".into());
-    }
-    let mut legacy_commutes = Vec::with_capacity(nc);
-    for i in 0..nc {
-        let (h, w, n) = (pack.commute_home[i] as usize, pack.commute_work[i] as usize, pack.commute_trips[i]);
-        if h >= at.len() || w >= at.len() || !n.is_finite() || n < 0. {
-            return Err("invalid commute between zones".into());
-        }
-        legacy_commutes.push((h as u32, w as u32, n));
-    }
-    // the commutes name pack sites: keep each site's place and place-local index for them
-    let site_at = at;
     let zones = zones.into_iter().map(|z| Rc::new(ZoneIn::from(z))).collect();
-    let mut built = Built { zones, rule: Rule::closed(pack.trip_rate), out: pack.frame.clone(), places: markets, rows: None, world: false, closed: true, legacy_commutes: vec![], drives: Rc::default(), attractions: vec![], borders: BorderIn::default() };
-    built.legacy_commutes = legacy_commutes
-        .into_iter()
-        .map(|(h, w, n)| {
-            let (hp, hs) = site_at[h as usize];
-            let (wp, ws) = site_at[w as usize];
-            // packed: place in the top 8 bits is enough for the old packs (at most 255 places)
-            ((hp << 24) | hs, (wp << 24) | ws, n)
-        })
-        .collect();
-    Ok(built)
+    Ok(Built { zones, rule: Rule::closed(pack.trip_rate), out: pack.frame.clone(), places: markets, rows: None, world: false, closed: true, drives: Rc::default(), attractions: vec![], borders: BorderIn::default() })
 }
 pub(super) fn compose(c: ComposeIn) -> Result<Built, String> {
     if !c.world.rule.ok() {
@@ -81,7 +48,7 @@ pub(super) fn compose(c: ComposeIn) -> Result<Built, String> {
     }
     make_frame(&c.world.frame)?;
     let borders = BorderIn::default();
-    Ok(Built { zones: c.zones.into_iter().map(Rc::new).collect(), rule: c.world.rule, out: Some(c.world.frame), places: c.world.places, rows: c.world.rows, world: true, closed: false, legacy_commutes: vec![], drives: Rc::default(), attractions: c.world.attractions, borders })
+    Ok(Built { zones: c.zones.into_iter().map(Rc::new).collect(), rule: c.world.rule, out: Some(c.world.frame), places: c.world.places, rows: c.world.rows, world: true, closed: false, drives: Rc::default(), attractions: c.world.attractions, borders })
 }
 
 pub(super) fn build(b: Built) -> Result<Market, String> {
@@ -92,7 +59,7 @@ pub(super) fn build(b: Built) -> Result<Market, String> {
 /// `reuse`: the corridors' figures of an earlier composition of the same world with rows; else `file`'s
 /// (T-4199: the market's corridor file) where its samples agree.
 pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Corridors>>, file: Option<&CorridorFile>) -> Result<Market, String> {
-    let Built { mut zones, rule, out, places: np, rows, world, closed, legacy_commutes, drives, attractions, borders: border_in } = b;
+    let Built { mut zones, rule, out, places: np, rows, world, closed, drives, attractions, borders: border_in } = b;
     let out_frame = match &out {
         Some(f) => Some(make_frame(f)?),
         None => None,
@@ -535,7 +502,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         e_home: (vec![], vec![]),
         e_act: (vec![], vec![]),
         e_base: [(0., 0.); KIND_COUNT],
-        cw: Rc::new(Corridors { id: 0, table: Default::default(), book: None, commute: vec![], commuters: 0., daily: 0., place_pairs: 0, rows: Default::default() }),
+        cw: Rc::new(Corridors { id: 0, table: Default::default(), book: None, commute: vec![], commuters: 0., daily: 0., place_pairs: 0 }),
     };
     for (c, z) in m.zones.iter().enumerate() {
         m.comp_of_gid[z.gid as usize] = c as u32;
@@ -570,15 +537,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     }
     // ---- commutes
     let mut by_pair: BTreeMap<(u32, u32), f64> = BTreeMap::new();
-    if closed {
-        for &(h, w, n) in &legacy_commutes {
-            let site = |v: u32| pack_first_site[(v >> 24) as usize] + (v & 0xff_ffff) as usize;
-            let (zh, zw) = (m.cell_zone[site(h)], m.cell_zone[site(w)]);
-            if zh != zw {
-                *by_pair.entry((zh as u32, m.zones[zw].gid)).or_default() += n as f64;
-            }
-        }
-    } else {
+    if !closed {
         for zin in zones.iter().filter(|z| near_for.is_none_or(|f| f[z.place])) {
             let nc = zin.commute_trips.len();
             if zin.commute_home.len() != nc || zin.commute_place.len() != nc || zin.commute_work.len() != nc {
@@ -801,7 +760,7 @@ impl MarketPacks {
     pub fn market(&self) -> Result<IntercityApi, String> {
         let w = self.world.clone();
         let rows = w.rows.is_some();
-        let b = Built { zones: self.zones.values().cloned().collect(), rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, legacy_commutes: vec![], drives: self.drives.clone(), attractions: w.attractions, borders: self.borders.clone() };
+        let b = Built { zones: self.zones.values().cloned().collect(), rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, drives: self.drives.clone(), attractions: w.attractions, borders: self.borders.clone() };
         let reuse = self.corridors.borrow().clone();
         let tabled = !self.borders.table.is_empty();
         if tabled {
@@ -835,12 +794,16 @@ pub(super) fn parse_built(header: &str) -> Result<Built, String> {
     if header.starts_with("{\"world\":") {
         return compose(serde_json::from_str(header).map_err(|e| e.to_string())?);
     }
-    let v: serde_json::Value = serde_json::from_str(header).map_err(|e| e.to_string())?;
-    if v.get("sites").is_some() {
-        single_pack(serde_json::from_value(v).map_err(|e| e.to_string())?)
-    } else {
-        compose(serde_json::from_value(v).map_err(|e| e.to_string())?)
+    #[cfg(test)]
+    {
+        let v: serde_json::Value = serde_json::from_str(header).map_err(|e| e.to_string())?;
+        if v.get("sites").is_some() {
+            return single_pack(serde_json::from_value(v).map_err(|e| e.to_string())?);
+        }
+        return compose(serde_json::from_value(v).map_err(|e| e.to_string())?);
     }
+    #[cfg(not(test))]
+    compose(serde_json::from_str(header).map_err(|e| e.to_string())?)
 }
 /// T-5849: the world JSON string for `MarketPacks::new` from `registry.json` and `market-rows.json`,
 /// with the attractions (`pack::parse_attractions`) the game gives it, so zones are as touristy as in

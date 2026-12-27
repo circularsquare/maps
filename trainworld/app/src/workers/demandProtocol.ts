@@ -378,12 +378,12 @@ export type ToDemand =
    * added up (`DemandApi.flows`, one worker) */
   | { kind: "flows"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array; sums: Float32Array }
   /** longer trips (T-118) of a bubble selection's cells over this worker's periods
-   * (`IntercityApi.selection_flows`); `end` 0 homes, 1 jobs; `cells` pack cell ids of `city` */
+   * (`IntercityApi.selection_all_day` + `selection_rail_day`); `end` 0 homes, 1 jobs; `cells` pack cell ids of `city` */
   | { kind: "icSel"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array;
       /** T-336: the selection's squares, from the aux worker's `bareSquares`, for a zone open bare
        * there (this worker does not hold it); `cells` and `end` are then unread */
       sq?: SelSquares }
-  /** a station's longer-trip rail riders over this worker's periods (`IntercityApi.station_flows`) */
+  /** a station's longer-trip rail riders over this worker's periods (`IntercityApi.station_flows_day`) */
   | { kind: "icStation"; id: number; city: CityId; version: number; round: number; station: number }
   /** one everyday purpose's local trip legs per cell by mode over this worker's periods
    * (`EverydayApi.cell_modes_of`, T-158); `purpose` indexes `EVERYDAY_KEYS` (game/purposes.ts) */
@@ -652,9 +652,9 @@ export type FromDemand =
   | { kind: "flowRail"; id: number; city: CityId; version: number; mask: number; sums: Float32Array | null }
   /** `[rail, walk, drive, cut rail, cut walk, cut drive, n, n cells.., rail.., walk.., drive.., none, cut none, none..]` */
   | { kind: "flows"; id: number; city: CityId; version: number; packed: Float32Array | null }
-  /** `mask` as `subSums`; `packed` as `IntercityApi.selection_flows` (null: no network, or not `version`) */
+  /** `mask` as `subSums`; `packed` as `IntercityApi.selection_all_day` / `selection_rail_day` (null: no network, or not `version`) */
   | { kind: "icSel"; id: number; city: CityId; version: number; mask: number; packed: Float64Array | null }
-  /** `packed` as `IntercityApi.station_flows` */
+  /** `packed` as `IntercityApi.station_flows_day` */
   | { kind: "icStation"; id: number; city: CityId; version: number; mask: number; packed: Float64Array | null }
   /** eight blocks of one value per cell as `cellModes`, trip legs; empty when the city has no such
    * purpose; null: no network, or not `version` and `round` */

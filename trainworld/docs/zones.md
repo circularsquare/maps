@@ -573,7 +573,7 @@ from both sides, so the everyday draw does not stop at the line.
   never walk far (demand-mode.md 4.3), is the pack's share. Their
   loads join each purpose's in the purpose filter; their legs, rail and walking join the market's
   summary, by purpose.
-- **In selections and the trip explorer** (T-1229). A bubble selection's blocks (`selection`, after
+- **In selections and the trip explorer** (T-1229). A bubble selection's blocks (`selection_all_day` / `selection_rail_day`, after
   the commutes') hold them by purpose (errands, social, school, university, airport, medical) and
   far zone: legs a day, rail legs and walking legs, a residents' end by people and an activity end by
   attraction; an airport's end instead by its terminals' share selected, by their airport legs

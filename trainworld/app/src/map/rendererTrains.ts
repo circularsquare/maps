@@ -12,7 +12,7 @@ import type { EditTouched } from "../workers/protocol";
 import { profileLine, type ProfileMeta } from "./profiles";
 import { BAY_STRIDE } from "./terminalBays";
 import { LINES_W, PROBE_FS, PROBE_VS, TEX_W } from "./rendererShaders";
-import { BAYS, EPOCH_S, STAGE_WAIT_MS, type TexName, type TripArgs, noBays } from "./rendererParts";
+import { EPOCH_S, STAGE_WAIT_MS, type TexName, type TripArgs, noBays } from "./rendererParts";
 import { attrib, buffer, texture, type TexKind } from "./rendererStrokes";
 import { bindTrainTextures } from "./rendererDraw";
 import type { NetworkRenderer } from "./renderer";
@@ -341,7 +341,7 @@ export function putTrips(rnd: NetworkRenderer, epoch: number, version: number, d
   const old = rnd.tripsBy.get(epoch);
   if (old && old.version > version) return;
   const hour = board ? readBoardHour(epoch, board) : undefined;
-  rnd.tripsBy.set(epoch, { version, data, ends: ends && ends.length === data.length / 2 ? ends : undefined, nexts: nexts && nexts.length === data.length / 2 ? nexts : undefined, bays: BAYS && bays && bays.length === (data.length / 2) * BAY_STRIDE ? bays : undefined, board: hour && hour.trips === data.length / 2 ? hour : undefined });
+  rnd.tripsBy.set(epoch, { version, data, ends: ends && ends.length === data.length / 2 ? ends : undefined, nexts: nexts && nexts.length === data.length / 2 ? nexts : undefined, bays: bays && bays.length === (data.length / 2) * BAY_STRIDE ? bays : undefined, board: hour && hour.trips === data.length / 2 ? hour : undefined });
   if (epoch === rnd.tripEpoch) rnd.tripVersion = -1; // re-upload on the next draw
 }
 

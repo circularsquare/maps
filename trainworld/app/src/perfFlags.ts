@@ -7,12 +7,9 @@
 // (dev server: `window.twPerfOff`, the set of names, switches them in a running game, for paired runs in one game)
 //
 // Loading and memory:
-//   keepSlack an idle demand worker well over its need restarts (and the network is solved again) with the pool not short of memory (T-4204)
-//   focus    no focus pool: the zone in view is solved in the main pool with the rest of a load
 //   `?focusWorkers=n` sets the focus pool's solving workers (default FOCUS_WORKERS).
 //
 // Drawing:
-//   bays     every train stands at the end of its arrival track, one place a line end (before T-2980; `renderer.bays`)
 //   fareHold a line's figures from a result that did not solve the regional market replace its shown ones whatever the fares (T-3303)
 //
 // The network diagram:
@@ -22,4 +19,4 @@ const q = new URLSearchParams(location.search);
 const off = new Set((q.get("perfOff") ?? "").split(",").filter(Boolean));
 if (import.meta.env.DEV) (globalThis as { twPerfOff?: Set<string> }).twPerfOff = off;
 
-export const perfOff = (part: "keepSlack" | "bays" | "focus" | "carryWasm" | "fareHold") => off.has(part);
+export const perfOff = (part: "carryWasm" | "fareHold") => off.has(part);

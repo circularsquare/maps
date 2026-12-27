@@ -150,6 +150,7 @@ impl IntercityApi {
         best.map(|b| b.1)
     }
     /// The index in `pairs` of the pair from zone a to zone b, `u32::MAX` if none.
+    #[cfg(test)]
     pub(super) fn pair_at(&self, a: usize, b: usize) -> u32 {
         let key = (a.min(b) as u32, a.max(b) as u32);
         let at = |m: usize| (self.pairs[2 * m].a, self.pairs[2 * m].b);

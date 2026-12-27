@@ -194,7 +194,7 @@ impl Market {
             }
         }
         let (commute, commuters) = self.corridor_commutes(Some(commute_rows));
-        Some(Corridors { id: next_corridors_id(), daily: f.daily, table: Default::default(), book: Some(f.book.clone()), commute, commuters, place_pairs: f.place_pairs, rows: Default::default() })
+        Some(Corridors { id: next_corridors_id(), daily: f.daily, table: Default::default(), book: Some(f.book.clone()), commute, commuters, place_pairs: f.place_pairs })
     }
 }
 
@@ -259,7 +259,7 @@ impl MarketPacks {
             return Err("a corridor file needs the world's rows".into());
         }
         let borders = BorderIn::default();
-        let b = Built { zones: vec![], rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, legacy_commutes: vec![], drives: self.drives.clone(), attractions: vec![], borders };
+        let b = Built { zones: vec![], rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, drives: self.drives.clone(), attractions: vec![], borders };
         let api = IntercityApi::on(Rc::new(build_for(b, None, None, None)?));
         let m = &*api.m;
         if !m.apart().cross.is_empty() || !m.apart().own.is_empty() {

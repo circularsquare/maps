@@ -7,7 +7,6 @@ import { FOCUS_WORKERS, FocusPool } from "./demandFocus";
 import { addressLimited, smallDevice } from "./deviceMemory";
 import { gameLoadArmed, markStep } from "../game/loading";
 import { isMemoryFailure } from "../game/loadText";
-import { perfOff } from "../perfFlags";
 import { zonesLoadForView } from "../game/zones";
 import { LOD_COARSE, LOD_FINE } from "./demandLod";
 import type { FromDemand } from "./demandProtocol";
@@ -128,7 +127,7 @@ export class DemandAside {
   private startFocus() {
     // (none on a small device: its workers would be a second copy of the zone in the tab's memory, T-2122)
     // (nor once the page has run out of memory: a pool that did would start again at the next edit)
-    if (this.fpool || perfOff("focus") || smallDevice() || addressLimited() || this.h.memCtrl.ranOut || this.h.failed) return;
+    if (this.fpool || smallDevice() || addressLimited() || this.h.memCtrl.ranOut || this.h.failed) return;
     // (at most FOCUS_WORKERS solving workers: each worker is memory of its own, T-2045's follow-up)
     const n = Math.max(1, Math.min(this.h.computeN, Number(new URLSearchParams(location.search).get("focusWorkers")) || FOCUS_WORKERS));
     this.fpool = new FocusPool(n, Array.from({ length: n }, (_, i) => periodsOfWorker(i, n)), {
