@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7935 [P2] {L:edit-speed} A stop click that lays a crossover is quick (2026-12-26): A stop click that lays a crossover takes about 14 s on Connor's Boston, with the same result; T-7969 and T-7970 hold the rest of the way to 2 s. Rest: T-7969, T-7970. Close check (Neon): done.
 - T-7945 [P2] {L:loading} Tags and city bars tell their news during a load (2026-12-26): The loading card stands in only for the load's stage, bar and time left; failed terrain, the base map note, city bars and edits' progress show with it up. Close check (Neon): done.
 - T-7950 [P1] {L:track-rework} Cutting track on a curve never moves a ramp (2026-12-26): An offered crossover next to a ramp on a curve now builds (Edinburgh line 8 runs to Lorne and Broomhill); ramps where curves of different radius meet still move, which T-7959 holds. Rest: T-7959. Close check (Neon): done.
 - T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time (2026-12-26): closed without code: Done, landed cd436515b 12-26: a bus is kept to local streets for 500 m around a stop between its ends (was 2 km), so a stop added to a long line costs about a minute and a half at most. Belgrade save: 143 of 231 bus lines faster, none slower, riders +0.9%, loss -0.6% (notes/T-7866.md). Closed by hand because done reads the builder's older 'left' report.
