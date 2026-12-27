@@ -270,3 +270,5 @@ cl-ops1.json and cl-ops2.json what was applied, preview2.md the result). Compare
   "stopped unexpectedly" (a text Anita OK'd), a new name for the Community section, plain words for ABAB alone.
 - c1179 is word for word as Anita OK'd it 12-26; no other item names those countries.
 - Result: 97 lines (40 of them in 5 closed groups), 7 highlights. The start-menu line is not set: it is Anita's. Later items have no reviewedRev.
+
+12-27, 0.5.2.1 (13 lines, notes/plan-0.5.2.1.md): the blind reader found five unclear; reworded r0521-4, -9, -12, -13. Kept "bubble colors": the game uses the word. None hidden.
