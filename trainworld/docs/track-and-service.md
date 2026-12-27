@@ -1983,7 +1983,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   parent)` puts lines and groups straight in a group (0: none) as one undoable edit, making a new
   one inside `parent`, refused for a group put in itself or in one inside it; `set_line_group(lines,
   group)` is the same for lines alone, a new group at the top. A joining line takes the group's
-  chain. A group lasts while at least one line carries it at any depth.
+  chain. A group lasts while at least one line carries it at any depth, except that deleting a line
+  also dissolves its outermost group in the same edit when only one line is left directly in it and
+  that group has no name or custom bullet (T-7839).
   `set_line_group_name` renames the group on every line in it at any depth, in one edit. Copy line puts the copy in its
   source's group, making a new one of the two when the source had none (one edit). The service
   never reads the group: a group edit rebuilds the lines' service like a colour change, wakes no

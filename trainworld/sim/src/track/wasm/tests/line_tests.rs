@@ -42,6 +42,45 @@ fn copy_defaults_are_one_answered_edit() {
     assert_eq!(a.redo(), 0);
     assert_eq!(a.line_row_headways(copy), h);
     assert_eq!(a.line_badges(&[source]), ["Line 2", "2"]);
+    // T-7839: deleting a line dissolves an unnamed, unbulleted, top-level group left with one line.
+    let g = a.line_group(source);
+    assert_eq!(a.remove_line(copy), 0);
+    assert_eq!(a.line_group(source), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.line_group(source), g);
+    assert_eq!(a.line_group(copy), g);
+    assert_eq!(a.set_line_group_name(g, "Main".into()), 0);
+    assert_eq!(a.remove_line(copy), 0);
+    assert_eq!(a.line_group(source), g);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.set_line_group_look(g, String::new(), 0x112233), 0);
+    assert_eq!(a.remove_line(copy), 0);
+    assert_eq!(a.line_group(source), g);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    let outer = a.new_line_group();
+    assert_eq!(a.set_group_members(&[], &[g], outer, 0), 0);
+    assert_eq!(a.remove_line(copy), 0);
+    assert_eq!(a.line_group(source), g);
+    assert_eq!(a.line_group_outer(source), [outer]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    let copy2 = a.new_line_id();
+    assert_eq!(a.copy_line(source, copy2, "Line 3".into(), None, None, None), 0);
+    assert_eq!(a.remove_line(copy2), 0);
+    assert_eq!(a.line_group(source), g);
+    assert_eq!(a.line_group(copy), g);
+    // Outermost unnamed group G holds source directly and nested H holding copy alone:
+    // deleting copy ends H and dissolves G; one undo restores G, H, and copy.
+    let sub = a.new_line_group();
+    assert_eq!(a.set_group_members(&[copy], &[], sub, g), 0);
+    assert_eq!(a.remove_line(copy), 0);
+    assert_eq!(a.line_group(source), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.line_group(source), g);
+    assert_eq!(a.line_group(copy), sub);
+    assert_eq!(a.line_group_outer(copy), [g]);
 }
 
 #[test]

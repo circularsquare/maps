@@ -983,7 +983,8 @@ impl TrackApi {
     }
     /// Remove a line. A constructed bus route goes for good, like constructed track (T-1464).
     pub fn remove_line(&mut self, id: u32) -> u32 {
-        let op = Op::Line { id, data: None };
+        let remove = Op::Line { id, data: None };
+        let op = match self.lone_group_op(id) { Some(g) => Op::Batch(vec![remove, g]), None => remove };
         // T-3378: free, though another BRT line's lanes counted again where they were shared can move the built value
         if let Some(r) = self.w.net.line_bus.get(id as usize).and_then(|b| b.as_ref()) {
             return if r.built { self.commit(op, EditMode::free(true)) } else { self.run_answered(op) };

@@ -239,7 +239,8 @@ purpose filter the purpose drawn is ringed in the bar.
   for that group's own members and outside for any other. While dragging, the row's bullet and name follow
   the pointer, the dragged row is faded, the row it would join is outlined (and the group it joins) and a gap is a 2 px
   line in the accent colour; a drop that would change nothing shows nothing; Esc cancels. A group
-  stays listed with one line or one nested group. Drag the last member above the group's row to
+  stays listed with one line or one nested group when a line is dragged out of it; deleting a line
+  dissolves an unnamed, unbulleted, top-level group left with one line directly in it (T-7839). Drag the last member above the group's row to
   remove the group, even if the order of the lines stays the same.
   **The hand order**: a drop into a gap that moves a row puts the
   whole list, every line in every place, in the player's own order (the order shown, then the
