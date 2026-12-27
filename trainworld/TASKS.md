@@ -245,9 +245,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
   - Goal: Both legs join the station beside, and the hover shows it
-- T-8047 [P3] {L:small-fixes} The failed load check cuts the WASM file again
+- T-8047 [P3] {L:small-fixes} The failed load check cuts the WASM file again (taking, 2026-12-27, agent t8047)
   - Context: checks/loadfail.mjs fails on master: its route pattern also matches a small script that only the development server sends for sim_bg.wasm, so it cuts that and never the WASM file itself. Found by the landing of T-7937 (12-27), where a corrected copy passes. About two lines, in the check only.
   - Goal: loadfail passes on master, and fails when the workers no longer retry a failed WASM start
+- T-8048 [P1] {L:small-fixes} The target speed's + goes on past 320
+  - Context: Anita 12-27: 'i still cant set target speed >320'. T-8009 took the limit off, but only for a typed number: ToolBar.tsx stepSpeed walks DESIGN_SPEEDS, which ends at 320, so + does nothing there. For the small update (T-7946) as well.
+  - Goal: Pressing + at 320 goes on to 400, 500, 600 and so on, and - comes back the same way; the flyover speed still stops at 320
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
