@@ -29,7 +29,7 @@ T-7983 (upkeep by country) and T-7981 (the Modes window) landed meanwhile: money
 - `trainworld/app/src/map/lineTool.ts#*`
 - `trainworld/app/src/map/lineToolAhead.ts#*`
 - `trainworld/app/src/map/networkLines.ts#*`
-- `trainworld/app/src/ui/inspector/LineInspector.tsx#*`
+- `trainworld/app/src/ui/inspector/LineInspector.tsx#TrainLength#TrainType#RailLineInspector`
 - `trainworld/app/src/ui/inspector/LineTopSpeed.tsx#*`
 - `trainworld/app/src/ui/inspector/LineMoney.tsx#*`
 - `trainworld/app/src/ui/MoneyTab.tsx#*`
