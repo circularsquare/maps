@@ -16,6 +16,8 @@ A new row field **`th`**: what the place's faraway draw `ta` is multiplied by fo
 
 A pair's faraway trips inside a country are then people x `fh` x curve x `ta` x `th` of the destination.
 
+**Not the same job as step 2's `makes`.** `makes` says how many faraway trips a place's own people make; `th` says how many of everyone's come to it. Both start from the same income and the same power, and both stay: `makes` alone leaves Beijing - Shanghai at a third of real, `th` alone would undo step 2. Neither touches the other: `makes` is a factor in `fh`, and S0 / S1 leaves each place's number of trips where `makes` put it. The table gets no new column.
+
 **Why not in `ta`**: `ta` is shared with trips abroad, which this must not move, and the sim's row builder makes it from the zones. **Why not on the zones**: `th` is one number a place, and the pair rule is already worked out place to place, so every zone pair gets it with no zone changed.
 
 ## The build
@@ -30,9 +32,9 @@ A pair's faraway trips inside a country are then people x `fh` x curve x `ta` x 
 | `pipeline/longtrip_fit.py` | the far part inside a country times the arriving place's `th` (1 when absent) |
 | `checks/market_check.py` | fails on a `th` not above 0, and on a country whose sum of `ta` x `th` is over 1e-5 off its sum of `ta` |
 | `docs/regional.md` "Sites, pairs and what is solved", `docs/demand-market.md` "The world market" | the rule, in place of "Density and resorts change where people go" and wherever the pair's formula is written |
-| `wiki/between-cities.md` "Who goes" | "bigger and denser places get more" becomes "bigger, denser and richer places get more"; then the wiki build |
+| `wiki/between-cities.md` "Who goes" | "bigger and denser places get more" becomes "bigger, denser and richer places get more"; then the wiki build. 3b's new sentence there, on richer places making more, stays as it is |
 
-- **No changelog item.** Against the live game most big city pairs still fall, so a line about richer cities getting more would be false.
+- **Changelog: nothing changes again.** Step 2's item is hidden by 3b, the item on Beijing and Shanghai getting fewer stays true (37 to 24 on the average day), and the holiday item is looked at once more on these rows. No new item: against the live game most big city pairs still fall, so a line about richer cities getting more would be false.
 - `hh` stays the extras' part of `ta`. The holiday share of the faraway trips a place gets from its own country is now `hh` / `th`; `T-7842-plan.md` says so. Nothing in the switch reads that share.
 - Anything else that sums a country's faraway draw from `ta` and is found on the way gets `th`, and the report names it. `tools/gtmdview_plan.py` works from the field, for trips abroad, and stays.
 
@@ -53,7 +55,7 @@ Everything stays uncommitted. Allowed: `agent_cargo.py test --demand`, `agent_ca
 
 ## Done when (on the new rows)
 
-1. `python artifacts/trainworld/scratch/t7600/s2/inventory/draws_rows.py <3b's rows> <these rows> <the tree's trainworld folder>` says 0 differences, in about 10 s. It works out every `th` and `fh` again by its own code and fails on any over 0.001% off, on any other field changed, and on any place making more or fewer faraway trips. Tried on all 4,944 trial rows: 0 differences on the right set; two sets broken on purpose (five single faults; `th` in without its `fh`) fail.
+1. `python artifacts/trainworld/scratch/t7600/s2/inventory/draws_rows.py <3b's rows> <these rows> <the tree's trainworld folder>` says 0 differences, in about 10 s. It works out every `th` and `fh` again by its own code and fails on any over 0.001% off, on any other field changed, and on any place making more or fewer faraway trips. No other field changed is also the proof that trips abroad are the same to the digit: they read `g`, `t`, `a`, `ta` and the near totals. Tried on all 4,944 trial rows: 0 differences on the right set; two sets broken on purpose (five single faults; `th` in without its `fh`) fail.
 2. `market_check.py`, `t1148-market-rule.mjs` (the app's copy against the sim's), `longtrip_fit.py --check`.
 3. The pairs below, within a few percent. They come from the same trial, before the holiday list's sizes are solved again.
 
@@ -79,7 +81,8 @@ Thousands of trips both ways. Weekday is faraway trips only; the average day has
 ## Risks
 
 - **It rests mostly on China**: one sourced pair and two estimates. The US and Japan counts fit equally well with and without it. She knows, and chose it.
-- **Poorer cities people do go to on holiday lose visitors**: Fortaleza, Recife and Salvador about 30%. They aren't on the holiday list; adding them there is the mend if it looks wrong.
+- **It pushes three pairs further over real** (average day, before and after): San Francisco - Los Angeles 1.14 to 1.32, Moscow - St Petersburg 1.48 to 1.66 (cars and buses aren't in its count, so really less), New York - Los Angeles 1.05 to 1.14. Anita was shown the first and the last, and told of Moscow in short.
+- **Poorer cities people do go to on holiday lose faraway visitors from their own country**: Fortaleza 32%, Recife 26%, Salvador 27%. **The holiday list gives none of it back**: they aren't on it, and the solve only resizes places that are (in Brazil: Natal, Maceio, Porto Seguro, Florianopolis, Foz do Iguacu), whose sizes do go up to meet their own counts. The mend, if it looks wrong, is to add the three with a sourced count, which is Anita's list and her yes. She has been told; it isn't part of this step.
 - **Inside a place**, `th` moves hotel zones and homes alike, though only the homes' part depends on income. The place's total is right.
 
 ## Production files
