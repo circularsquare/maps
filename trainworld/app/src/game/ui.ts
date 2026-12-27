@@ -643,8 +643,20 @@ export const snapRoads = signal(saved.build?.roads === true && saved.build?.snap
 // T-3046: the two snaps exclude each other in the bar; a save holding both keeps the real network
 export const snapBeside = signal(saved.build?.beside === true && saved.build?.snap !== true);
 /** T-817: the speed the track tool lays curves out for, km/h (`TrackApi::set_design_speed`): T-3121,
- * any speed from DESIGN_MIN up, typed in or stepped through DESIGN_SPEEDS. */
+ * any speed from DESIGN_MIN up, typed in or stepped through DESIGN_SPEEDS and every 100 past them. */
 export const DESIGN_SPEEDS = [20, 40, 60, 80, 100, 120, 140, 160, 200, 250, 320] as const;
+const LISTED: readonly number[] = DESIGN_SPEEDS;
+const LAST_LISTED = LISTED[LISTED.length - 1];
+export const isSpeedStep = (kmh: number): boolean => LISTED.includes(kmh) || (kmh > LAST_LISTED && kmh % 100 === 0);
+/** T-3121: the next step up or down from `now`, which may be a typed one between steps; undefined past an end. */
+export function nextSpeed(now: number, dir: number, max: number): number | undefined {
+  const to = dir > 0
+    ? LISTED.find((v) => v > now + 1e-6) ?? (Math.floor((now + 1e-6) / 100) + 1) * 100
+    : now > LAST_LISTED + 1e-6
+      ? Math.max(LAST_LISTED, (Math.ceil((now - 1e-6) / 100) - 1) * 100)
+      : [...LISTED].reverse().find((v) => v < now - 1e-6);
+  return to === undefined || to > max ? undefined : to;
+}
 export const DESIGN_MIN = 20;
 // a guard on the numbers, far past any speed a player means (`DESIGN_GUARD_KMH` in the sim)
 export const DESIGN_GUARD = 1_000_000;

@@ -165,9 +165,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   and **track reach** there. Closing Advanced leaves the settings in effect. The browser remembers whether it is open
   (`build.advanced`), closed at first. **Target max speed** (hover "Attempt to draw
   track straight enough to reach this speed."), a stepper through 20, 40, 60, 80, 100, 120, 140, 160,
-  200, 250 and 320 km/h whose value can be clicked and typed in the shown unit, any speed from 20
-  km/h up (T-8009; a step from a typed speed goes to the next step past it; a stepped speed shows to the
-  nearest 5, a typed one as typed) [T-3121], 160 by default, its box fitting "320 km/h";
+  200, 250 and 320 km/h, then every 100 (400, 500 ...), whose value can be clicked and typed in the
+  shown unit, any speed from 20 km/h up (T-8009, T-8048; a step from a typed speed goes to the next step
+  past it; a stepped speed shows to the nearest 5, a typed one as typed) [T-3121], 160 by default, its
+  box fitting "1000 km/h";
   higher lays the curves of newly drawn track wider and lower
   tighter, [track-and-service.md](track-and-service.md) 6.1 [T-817, T-1127, T-3121]; picking High speed sets it to 320
   (it can still be stepped down) and picking Regular again puts back the speed from before [T-817].

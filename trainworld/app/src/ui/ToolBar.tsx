@@ -19,7 +19,7 @@ import { defaultWayFor } from "../game/trackShare";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_GUARD, DESIGN_SPEEDS, designSpeed, display, FLYOVER_MAX, flyoverSpeed,inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, stationTrack, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_GUARD, DESIGN_SPEEDS, designSpeed, display, FLYOVER_MAX, flyoverSpeed, inClickOrder, isSpeedStep, keepPlacing, nextSpeed, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, stationTrack, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -54,23 +54,23 @@ export function clickColour(mode: ClickMode): string {
   return CLICK_MODE_COLOURS[mode];
 }
 
-/** T-3121: the next step up or down from the speed set, which may be a typed one between steps. */
-function stepSpeed(sig: Signal<number>, s: number) {
-  const now = sig.value;
-  const to = s > 0 ? DESIGN_SPEEDS.find((v) => v > now + 1e-6) : [...DESIGN_SPEEDS].reverse().find((v) => v < now - 1e-6);
+function stepSpeed(sig: Signal<number>, s: number, max: number) {
+  const to = nextSpeed(sig.value, s, max);
   if (to === undefined) return false;
   sig.value = to;
   return undefined;
 }
 
 /** A target speed: a step's to the nearest 5, as a round km/h figure reads in mph; a typed one as typed. */
-const speedShown = (v: number) => speed(v, (DESIGN_SPEEDS as readonly number[]).includes(v) ? 5 : 1);
+const speedShown = (v: number) => speed(v, isSpeedStep(v) ? 5 : 1);
 
 /** A target speed's stepper, its value typed in the shown unit (T-3121): the design speed, or the
  * flyover target max speed (T-3169). */
 function SpeedStepper({ sig = designSpeed, max = DESIGN_GUARD, label = t("toolBar.targetSpeedLabel") }: { sig?: Signal<number>; max?: number; label?: string }) {
   const v = sig.value;
-  return <Stepper value={speedShown(v)} sizes={DESIGN_SPEEDS.map(speedShown)} wide label={label} onStep={(s) => stepSpeed(sig, s)}
+  // room for four digits in the shown unit, where the stepper goes that far
+  const widest = speedShown(Math.min(max, kmhFromShown(1000)));
+  return <Stepper value={speedShown(v)} sizes={[...DESIGN_SPEEDS.map(speedShown), widest]} wide label={label} onStep={(s) => stepSpeed(sig, s, max)}
     type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n), max); } }} />;
 }
 
