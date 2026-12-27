@@ -61,12 +61,12 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 
 - Each tree rebases, makes its commit and runs the checks that apply by itself; `finish` prints when it runs them again and why. Use
   `--skip-checks` only for a known failure on master.
-- **Before landing a sim/ change** (until T-7780 is judged), run `agent_cargo.py test` with no test names in the rebased tree before
+- **Before landing any other sim/ change** than those in the next point, run `agent_cargo.py test` with no test names in the rebased tree before
   `finish`, or name the run that passed on that exact code. Cover every module the change touches, even those the builder left out.
 - **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: "can run all the tests before merging changes to those";
   twice that night the full run failed after a merge and held up every other landing): `agent_cargo.py test --full` in the rebased tree, after
   the review. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
-- **A sim/ landing runs the full Rust tests after it is on master** (a trial until 12-27, T-7780), in its last tree. Tasks, reports and the board
+- **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them. Tasks, reports and the board
   are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
   Parking leaves it alone until that sim/ passes or master has a different sim/. A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
