@@ -16,11 +16,11 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-27-35",
-    "title": "may a line sit on its own rail",
-    "text": "Ask Anita: may a line sit on its own rail for the seconds before its place arrives (opening a save, or a new line), instead of about 1 px nearer the double's middle? I'd say yes. (from r-9b58ed94 T-7302, report)",
+    "id": "a-2026-12-27-36",
+    "title": "Drop the track rule about shared end stops (R22)?",
+    "text": "One track rule can come off the list once lines have no ends (T-8050). Its text now: 'Each end of an open line is one stop shared by both runs: the arriving run holds the player's pick and the leaving run copies it.' In plain words: the last stop at each end of a line is one stop, and the platform you pick there counts for trains arriving and leaving. New text: none. For a player nothing changes: it stays true, since the game will store that stop only once. May it go?",
     "since": "2026-12-27",
-    "by": "Plan T-7302, delete old line drawing",
+    "by": "orch15",
     "role": "main"
   }
 ]

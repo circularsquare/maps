@@ -244,6 +244,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8053 [P3] {L:small-fixes} Upkeep hover on track without lines skips the lines
   - Context: On track with no lines the upkeep hover still says "The lines here share it by their trains per day." (try of 0.5.2.1, 12-27).
   - Goal: The sentence shows only where a line runs
+- T-8057 [P2] {L:small-fixes} Blueprint edits survive a planned move beside them
+  - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
+  - Goal: An elevation or type change on such track is kept, or refused with its reason
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
