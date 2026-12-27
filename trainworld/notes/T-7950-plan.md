@@ -60,17 +60,6 @@ What a player sees: drawing a branch, a crossover or a station on a curve near a
 
 `net/paths.rs#cut_vertices` only if its comment needs a word; its behaviour stays.
 
-## T-7951: a crossover plan is one the game can build (Opus, 75 min; after T-7727 landing 2 and T-7935 landing 3, same functions)
+## T-7951
 
-Rules it keeps: R36 (a preview and its edit agree), R80 (else the nearest fitting spot). No rule changes, no new text.
-
-What a player sees: an offered crossover always builds when accepted. Where one spot doesn't work, the game uses the next one. Where a crossover is only there to save time and can't be built, the line gets the others and runs.
-
-- The placer judges each crossover by the checks the build runs. A refused spot is out for the rest of that edit, and the search goes on with the next spot, then without that candidate. T-7935 landing 3 already carries refused candidates through one edit: use that list, don't add a second.
-- `price_laid`: a refused dry run means no offer, never a price of 0.
-- Cost: the check runs per laid crossover. Count the edits with `edit-work.mjs` as the brief's row says; over 5% on any click, tell me before landing.
-- Files: `sim/src/track/wasm/turns.rs`, `wasm/crossovers.rs`, `wasm/detour.rs`.
-- Test: a scene where the quickest spot is refused for a reason other than a ramp, with a second spot that fits, and one where no spot fits at the end that already has a crossover: the line runs, with the other end's crossover laid. Offers off and on (Auto-build).
-- **Two gaps left by T-7727, both only with Auto-build off** (measured there, `T-7727.md`): a clicked platform takes a crossover where a trip on existing track would do (the fix cost 13 to 17% more search on connor 245:4961 and changed no answer), and `quickest_runs` doesn't try a slower stop order on existing track when the clicked order needs a crossover. After T-7935 has made the search cheaper, try each once with `edit-work.mjs`. Under 5% on every step: take it in. Over: leave it and write the figure in `T-7727.md`; the player sees the crossover and is asked before it is built, so nothing is lost or charged wrongly. No task of their own.
-- The hover (`click_path`) and the click give the same answer in both scenes.
-- Waypoints use the same placer (`PendingLineEdit::Via`), so they get this too; one of the scenes is run with a waypoint.
+Planned again on its own in `T-7951-plan.md`, after T-7959 and T-7970.
