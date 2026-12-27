@@ -312,7 +312,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
-- T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1
+- T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1 (taking, 2026-12-26, agent t7790)
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Built and landed with the switch (T-6730 F), in its tree after F's run 1, never before: earlier it changes trips in saves with a border at 1.
   - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
   - Other: notes/T-6730-plan.md section D
