@@ -1,6 +1,6 @@
 # T-7970: one search lays a trip's crossovers
 
-Track lead, 12-26, from the code in tree t7969 and counts on its WASM. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
+Track lead, 12-26, from the code in tree t7969 and counts on its WASM. Rewritten the same night after `T-7970-check.md`: the trip is carried over each cut and laid by today's own code, no search is skipped at the end, and it is for clicks only. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
 
 ## 1. Four questions, one trip
 
@@ -23,57 +23,67 @@ That each round lays the next crossover of the *same* trip is read from the code
 
 ## 2. The rule
 
-**A trip found is laid whole. The game searches again only where a crossover of it can't be laid, or where the trip as laid is slower than the search said.**
+**While a player's edit lays crossovers, the trip a search found is followed to its end: each of its crossovers is laid in turn, and the game searches again only once they are all laid or one of them can't be.**
 
-Why the last search can go too: the trip found was the cheapest of all, each new crossover charged 20 s (`XO_TIE_S`). A trip that beats it once it is laid would have had to beat it then, unless the laid one came out slower than its estimate, and then by no more than that difference.
+The last search stays. It is what says that nothing better is left, and it catches a trip that came out slower than it was priced, so the answer rests on the same question as today.
 
 ## 3. Landing 1
 
 Paths under `sim/src/track/`.
 
-**Step 0, prints, before any change.** For 60:5515 both platforms, 50:4991, 52:12481, 245:4961, each round: `p.laid` (piece, part, keys, place), the trip's `cost_s`, what was laid (its spec), the laid trip's `laid_rank`, and whether it was refused. Then answer: is round n+1's first crossover round n's second, at the same spot? How far is a laid trip from its estimate, charges taken off? **If the rounds are of different trips, stop and send me the table.** Take the prints out before the last build.
+**Step 0, prints, before any change.** For 60:5515 both platforms, 50:4991, 52:12481, 245:4961, each round: `p.laid` (piece, part, keys, place), what was laid (its spec), and whether it was refused. Then answer: is round n+1's crossover round n's second one, at the same spot? **If the rounds are mostly of different trips, stop and send me the table.** Take the prints out before the last build.
 
-**Step 1, `lay_input` (`wasm/turns.rs`).** With `p` in hand and more than one crossover in `p.laid`:
-1. On the map as it is, lay each candidate of `p.laid` by itself with `lay_candidate`, read its `CrossoverSpec` from `out.specs`, and take it off (`unlay_to`). Specs are places on the ground, so a cut doesn't change them.
-2. Lay them all with `lay_specs`, in the trip's order. Each goes into `laid_for` with its own `Asked`, worked out before the first is laid.
-3. **Anything else goes today's way**, with nothing left over from the try: a candidate that is refused, lays nothing, lays more or less than one spec, or is on a spot the player removed (`on_dropped`), or a spec that no longer fits beside the others. Then only the first is laid, as now, and the refusal handling is untouched.
+**Step 1, a trip goes over a cut** (a small function on `Proposal`). `TrackRemap` (`world/remap.rs`) already carries stored paths over a cut: `path` for entries, `place` for a spot on a piece. The proposal gets the same for the cuts of what was just laid: `cycle.runs` through `path`; each candidate still to lay through `place`, with its part counted on the piece it is then on.
+- For a turn at a stop (`reverses` at the crossing), piece and part are those of the carried entry that arrives at the stop.
+- A lane change whose own part was cut can't be carried (`path` would run both tracks over both halves): None.
+- Take the cuts from the sketch that made them. If the sketch doesn't hand them out, build them from the `Op::Split`s in `out.ops`, in the one place that builds a `TrackRemap::Split` today.
 
-A trip with one crossover goes today's way.
+**Step 2, `lay_input` (`wasm/turns.rs`), only for `MidRun::Lay`.** After a round lays its crossover, it keeps the rest of the trip, carried. The next round, with a trip in hand:
+1. does not route (`existing_cycle`) and does not search;
+2. takes the trip's next candidate and does what a round does with one: the `laid_for` question (`Asked::of` on the carried trip), `lay_candidate` with the carried trip, `on_dropped`, `laid_for.push`;
+3. **lets the trip go where anything but "laid" comes out** (can't be carried, asked for already, refused, laid nothing, a spot the player removed). What this one candidate laid comes off, what was laid before it stays, nothing is disabled and `refused` isn't set. The next round routes and searches as today, and finds and handles that refusal itself.
 
-**Step 2, the last search.** After a trip was laid whole, route once on what's there (`existing_cycle`, as each round does now). If that trip isn't `past` where `p` wasn't, and its `laid_rank` is at most 1 s over `p`'s cost without the charges, don't call `propose_cycle`: go straight to what an empty `p.laid` does now (`lay_far_end`, or done). Otherwise search as now.
-- Not for `MidRun::LastTry`: it searches with other candidates and its own saving to beat.
-- `UntilClosed` and `OwnTrack` offer fewer candidates once a cycle closes, so the reasoning holds for them too.
-- After `lay_far_end` lays one, the search stays: that crossover was never offered to the first search.
-- `Bound::Check` runs the skipped search and asserts it lays nothing, or gains no more than the 1 s.
+With the last candidate laid the trip is done, and the next round is today's.
 
-Expected: 1:0's trial build 173 to about 60 G, 0:3's 68 to about 25. Pointing at 1:0: 298 to about 185, and to about 145 with T-7973's landing 1.
+What this keeps, against the check's points:
+- **Built or blueprint** (R56): `lay_candidate` gets `built` as today, and `lay_specs` isn't used. No look over the whole network.
+- **Spots, scissors, half a part each:** `lay_candidate` runs on the map with the earlier ones laid, as in today's next round, so it takes the spot today's round takes for the same trip.
+- **Refusals:** at worst one laying tried in vain per search (about 1 G against 9 to 25), and never two in a row without a search between.
+- **Loops:** the search after the trip still runs, so a second lap sees the first lap's crossovers as real.
+- **Loads and repairs** (`UntilClosed`, `OwnTrack`, `LastTry`, `Never`) are as today: they offer other crossovers once a cycle closes, so a round in between matters there.
 
-**Could an answer change?** Yes, in two ways, and both have to be looked at: a later crossover's spot was chosen beside the earlier ones and is now chosen on the clear map; and a near tie within 1 s. `clicks.mjs` (scratch `t7912lead`) prints a hash of stops, paths and plan per click: 20 stop clicks on Boston, the five of step 0 among them, and 10 on the big save, master against yours. **Any difference is a stop**: send me the case with both trips, their seconds and the spots.
+`mark_closed` is set by the first round that routes again. **One case to look at:** today a cycle that closes halfway through a trip is remembered, and with nothing better found later, what came after it is taken off. With the trip laid whole that middle is never priced. Each crossover was charged 20 s in the search, so the whole trip was cheaper than stopping halfway. If step 0 shows a trip that master cut short like that, send it to me.
+
+Expected: 1:0's trial build 173 to about 77 G, 0:3's 68 to about 32. Pointing at 1:0: 298 to about 200, and to about 160 with T-7973's landing 1.
+
+**Same answers.** A copy of `clicks.mjs` in the builder's scratch, with two additions: a case can be a platform (`60:5515:1:0`, by `platform_stop`, as in `shorelead/t7973/tree.mjs`), and the hash also takes the saved track (as `scratch/t7757/compare-saves.mjs` does), which has each crossover's spot, and the money the click took. 20 clicks on Boston, the five of step 0 and both platforms among them, and 10 on the big save, master against yours. **Any difference is a stop**: send me the case with both trips, their seconds and the spots.
 
 ## 4. Landing 2
 
-Landing 3 of `T-7935-plan.md`, its three points as they stand (section "Landing 3"), about refusals. **Count again first**: the same five clicks on landing 1, with how many rounds end in a refusal. If refusals are under a tenth of what's left, don't build it; send me the count.
+Landing 3 of `T-7935-plan.md`, its three points as they stand (section "Landing 3"), about refusals. Its point 3 (a refused crossover stays refused after a cut) uses step 1's function. **Count again first**: the same five clicks on landing 1, with how many rounds end in a refusal. If refusals are under a tenth of what's left, don't build it; send me the count.
 
 With that count, print for the dearest search of each click: labels held, `settled`, how many passes one search takes, and how many labels were settled before the first full trip. On 0:3 `Pass::search` itself is 64 of 157 G, and the room checks are small. So the search visits too much, and this says whether a better lower bound would help. **Don't change the search.**
 
 ## 5. What this doesn't reach
 
-The goal is 2 s, about 10 G. After both landings and T-7973's first, 1:0 is still at about 145 G: 73 for pricing the platform's places, 25 for one search and the rest around it. Two things are left, both for T-7973's landing 2 or after it:
+The goal is 2 s, about 10 G. After both landings and T-7973's first, 1:0 is still at about 160 G: 73 for pricing the platform's places, 25 for the search that finds the trip, 28 for the two that say nothing more is left, and the rest around them. Two things are left, both for T-7973's landing 2 or after it:
 - The trial build's first search may be the one the winning place was priced with (24.7 and 24.9 G). If the inputs are equal, that trip can be handed on, from hover to trial build to click. T-7973's builder has `platforms.rs`, so it is looked at there.
 - One search costs 25 G. That needs the numbers of section 4.
+- The two last searches could go only with a proof that nothing better is left. The check showed mine had holes (the 1.5 s for a stop at another platform, second laps), so not here.
 
 ## 6. Tests and done
 
-- In an existing test that lays two or more crossovers for one stop click (`reach_tests.rs`, `t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints` or a neighbour): the searches are counted (`SEARCH_COUNTS`), one for the trip; and the same line, spots and price as with the old way. One case where the second crossover has no room beside the first: it ends as on master. No new test name.
+- In an existing test that lays two or more crossovers for one stop click (`reach_tests.rs`, `t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints` or a neighbour): the searches are counted (`SEARCH_COUNTS`), one for the trip and one after it, with master's line, spots and price as the expected result. One case where the second crossover has no room beside the first: it ends as on master. No new test name.
 - Each landing: `agent_cargo.py test --full`, `track-rules.mjs`, `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work. An expected result that changes is a stop.
-- Loads lay crossovers through `lay_input` too, so `held-saves.mjs --landing` runs at the landing.
+- Loads aren't touched, so no save check beyond the landing's own.
 - Changelog: T-7935's item, if it isn't there yet: "clicking a stop is faster on big connected networks when it builds crossovers", `--area performance`.
 
 ## Production files
 
 Landing 1:
-- `trainworld/sim/src/track/wasm/turns.rs#lay_input`
-- `trainworld/sim/src/track/wasm/crossovers.rs#lay_specs`
+- `trainworld/sim/src/track/wasm/turns.rs#lay_input#Laid`
+- `trainworld/sim/src/track/net/propose.rs#Proposal`
+- `trainworld/sim/src/track/world/remap.rs#TrackRemap`
 - `trainworld/sim/src/track/wasm/tests/reach_tests.rs`
 
 Landing 2:
