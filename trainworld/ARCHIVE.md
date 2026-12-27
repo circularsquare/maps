@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8052 [P2] {L:small-fixes} The Build tab's disabled cost fits on a phone (2026-12-27): In a narrow pane the blueprint's cost takes its own line, so it is no longer cut off and undo and redo stay in view. Close check (Neon): done.
+- T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails (2026-12-27): Under the next rules the test failed about half the time because a map prints in a random order; 20 of 20 runs pass now, 9 of 20 before. No game code changed. Close check (Astra): done.
 - T-8051 [P2] {L:small-fixes} A line 0.5.2 sent round takes its short way (2026-12-27): closed without code: no code needed: master already does it (T-7960) Setting the track to both ways clears the detour on master; both 0.5.2 saves tried in Node. A load doesn't mend this kind, left out as a rare leftover (notes/T-8051-plan.md). 0.5.2.1 doesn't have T-7960: there, removing the stop and adding it back does it..
 - T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules (2026-12-27): Only under the next rules: rubber-tired metro has its own track, stations, cars and costs. Published play shows nothing of it. Close check (Neon): done.
 - T-7937 [P2] {L:loading} The game starts on a slow or broken connection (2026-12-27): The files the game starts from are fetched together under one rule: a try that got further than the last starts the count of tries again, so a slow or breaking connection gets there, and a dead one still ends in the failure screen. Restarted workers are T-8042. Close check (Neon): done.

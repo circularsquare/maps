@@ -1,25 +1,26 @@
 [
   {
-    "id": "a-2026-12-27-6",
-    "title": "Try Line 8 in Edinburgh on 8800",
-    "text": "Test: on 8800, open the North America save, Line 8, Edit stops. Take Broomhill off and add it back: the line should run. Then with only The Shore, add Lorne: about 1.6 km, no detour (with Auto-build off it offers 2 crossovers, and Build crossovers should build them).",
+    "id": "a-2026-12-27-32",
+    "title": "(optional, not in the plan): the page is",
+    "text": "Ask Anita (optional, not in the plan): the page is blank while its scripts load on a slow line. Want a small \"Loading\" or the logo there? (from r-b005a570 T-8049, report)",
     "since": "2026-12-27",
-    "by": "track-lead"
+    "by": "Plan T-8049 the page that stays blank",
+    "role": "main"
   },
   {
-    "id": "a-2026-12-27-23",
-    "title": "Ireland's \"Border\" (Donegal to Monaghan) and \"Mid-East\" (Louth,",
-    "text": "Ask Anita: Ireland's \"Border\" (Donegal to Monaghan) and \"Mid-East\" (Louth, Meath, Kildare, Wicklow) have no main city. Are their biggest towns, Letterkenny and Drogheda, fine as names, or would you rather have \"Donegal\" and keep \"Mid-East\"? I'd use the towns. (from r-7a9654c8 T-8027, report)",
-    "since": "2026-12-27",
-    "by": "Plan T-8027 everyday place names",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-27-25",
-    "title": "Remove the old program that starts Claude builders?",
-    "text": "We have an older program that starts Claude builders by itself, outside a session. You kept it on December 9 as a fallback when builders moved into the sessions. It ran 10 times since December 13, last on December 22, against about 390 builders started the new way. Removing it takes out about 780 lines. What we lose: a Claude builder that keeps going after its session closes, and your Neon orchestrator in Antigravity couldn't start Claude builders. The builders' permission rules stay as they are. I'd remove it. OK?",
+    "id": "a-2026-12-27-34",
+    "title": "Publish 0.5.2.1 now?",
+    "text": "The small update 0.5.2.1 is ready: final build made, smoke 35 of 35, world data the same as the live game's in all 48,535 files, as fast as 0.5.2 within the normal range. May I publish it, meaning push the website with 0.5.2.1 on it? No world data is uploaded.",
     "since": "2026-12-27",
     "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-35",
+    "title": "may a line sit on its own rail",
+    "text": "Ask Anita: may a line sit on its own rail for the seconds before its place arrives (opening a save, or a new line), instead of about 1 px nearer the double's middle? I'd say yes. (from r-9b58ed94 T-7302, report)",
+    "since": "2026-12-27",
+    "by": "Plan T-7302, delete old line drawing",
     "role": "main"
   }
 ]

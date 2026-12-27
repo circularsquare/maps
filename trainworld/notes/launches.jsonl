@@ -2539,3 +2539,81 @@
 {"t": "2026-12-27T03:32:09Z", "name": "t7790", "tasks": ["T-7796"], "tree": "t7790"}
 {"t": "2026-12-27T03:53:40Z", "name": "t7956", "tasks": ["T-7956"], "tree": "t7956"}
 {"t": "2026-12-27T04:11:34Z", "name": "t7900", "tasks": ["T-7900"], "tree": "t7900"}
+{"t": "2026-12-27T04:41:53Z", "name": "t7970", "tasks": ["T-7970"], "tree": "t7970"}
+{"t": "2026-12-27T04:48:02Z", "name": "t7974", "tasks": ["T-7974"], "tree": "t7974", "trivial": "one check gets one named exception; the task text says what and how to see it works"}
+{"t": "2026-12-27T04:48:46Z", "name": "t7975", "tasks": ["T-7975"], "tree": "t7975", "trivial": "one test helper; the task text names the change and how to see it works"}
+{"t": "2026-12-27T05:02:11Z", "name": "t7973b", "tasks": ["T-7973"], "tree": "t7973b"}
+{"t": "2026-12-27T05:03:31Z", "name": "t7978", "tasks": ["T-7978"], "tree": "t7978", "trivial": "one board list is split by whether something runs; the task names the files and the result"}
+{"t": "2026-12-27T05:19:03Z", "name": "t7979", "tasks": ["T-7979"], "tree": "t7979"}
+{"t": "2026-12-27T05:36:15Z", "name": "t7790", "tasks": ["T-7842"], "tree": "t7790"}
+{"t": "2026-12-27T05:45:38Z", "name": "t7983", "tasks": ["T-7983"], "tree": "t7983"}
+{"t": "2026-12-27T06:12:30Z", "name": "t7981", "tasks": ["T-7981"], "tree": "t7981"}
+{"t": "2026-12-27T06:32:54Z", "name": "t7929", "tasks": ["T-7929"], "tree": "t7929"}
+{"t": "2026-12-27T06:50:27Z", "name": "t7980", "tasks": ["T-7980"], "tree": "t7980"}
+{"t": "2026-12-27T07:12:30Z", "name": "t7790", "tasks": ["T-7842"], "tree": "t7790"}
+{"t": "2026-12-27T07:41:49Z", "name": "t7989", "tasks": ["T-7989"], "tree": "t7989"}
+{"t": "2026-12-27T07:58:18Z", "name": "t7927", "tasks": ["T-7927"], "tree": "t7927"}
+{"t": "2026-12-27T08:31:36Z", "name": "t7760", "tasks": ["T-7760"], "tree": "t7760"}
+{"t": "2026-12-27T08:58:31Z", "name": "t7928", "tasks": ["T-7928"], "tree": "t7928"}
+{"t": "2026-12-27T10:11:03Z", "name": "t7991", "tasks": ["T-7991"], "tree": "t7991"}
+{"t": "2026-12-27T10:14:39Z", "name": "t7951", "tasks": ["T-7951"], "tree": "t7951"}
+{"t": "2026-12-27T11:10:39Z", "name": "t7930", "tasks": ["T-7930"], "tree": "t7930"}
+{"t": "2026-12-27T11:11:49Z", "name": "t7977", "tasks": ["T-7977"], "tree": "t7977"}
+{"t": "2026-12-27T11:13:00Z", "name": "t7984", "tasks": ["T-7984"], "tree": "t7984"}
+{"t": "2026-12-27T11:55:26Z", "name": "t7988", "tasks": ["T-7988"], "tree": "t7988", "trivial": "one standing check whose text match went stale; cause and place named in the task"}
+{"t": "2026-12-27T12:04:23Z", "name": "t7885", "tasks": ["T-7885"], "tree": "t7885"}
+{"t": "2026-12-27T12:14:46Z", "name": "t7995", "tasks": ["T-7995"], "tree": "t7995"}
+{"t": "2026-12-27T12:21:10Z", "name": "t7934", "tasks": ["T-7934"], "tree": "t7934"}
+{"t": "2026-12-27T13:09:14Z", "name": "t8001", "tasks": ["T-8001"], "tree": "t8001"}
+{"t": "2026-12-27T13:33:48Z", "name": "t8007", "tasks": ["T-8007"], "tree": "t8007", "trivial": "small tooling change, everything settled in the decisions"}
+{"t": "2026-12-27T13:36:49Z", "name": "t8008", "tasks": ["T-8008"], "tree": "t8008", "trivial": "one option on an allowed command, settled in the decisions"}
+{"t": "2026-12-27T13:43:53Z", "name": "t7964", "tasks": ["T-7964"], "tree": "t7964"}
+{"t": "2026-12-27T13:44:30Z", "name": "t7839", "tasks": ["T-7839"], "tree": "t7839"}
+{"t": "2026-12-27T13:56:01Z", "name": "t7993", "tasks": ["T-7993"], "tree": "t7993"}
+{"t": "2026-12-27T14:34:12Z", "name": "t7869", "tasks": ["T-7869"], "tree": "t7869"}
+{"t": "2026-12-27T14:43:04Z", "name": "t8012", "tasks": ["T-8012"], "tree": "t8012", "trivial": "one count that asks a check that exists already, and one kind of file it compares by key; the steps are settled in the decisions"}
+{"t": "2026-12-27T14:44:12Z", "name": "t8009", "tasks": ["T-8009"], "tree": "t8009"}
+{"t": "2026-12-27T14:45:00Z", "name": "t7996", "tasks": ["T-7996"], "tree": "t7996"}
+{"t": "2026-12-27T14:54:55Z", "name": "t8015", "tasks": ["T-8015"], "tree": "t8015", "trivial": "checks tooling only, no game code; the plan settles every step"}
+{"t": "2026-12-27T15:13:57Z", "name": "t7819", "tasks": ["T-7819"], "tree": "t7819"}
+{"t": "2026-12-27T15:15:08Z", "name": "t7732", "tasks": ["T-7732"], "tree": "t7732", "trivial": "one word in one place, its rule is in docs/text-style.md"}
+{"t": "2026-12-27T15:17:17Z", "name": "t8014", "tasks": ["T-8014"], "tree": "t8014"}
+{"t": "2026-12-27T15:31:14Z", "name": "t8018", "tasks": ["T-8018"], "tree": "t8018", "trivial": "one CSS minimum and one label, settled by Anita with a screenshot"}
+{"t": "2026-12-27T15:40:37Z", "name": "t7966", "tasks": ["T-7966"], "tree": "t7966"}
+{"t": "2026-12-27T15:41:42Z", "name": "t7653", "tasks": ["T-7653"], "tree": "t7653"}
+{"t": "2026-12-27T15:48:17Z", "name": "t7242", "tasks": ["T-7242"], "tree": "t7242"}
+{"t": "2026-12-27T15:49:15Z", "name": "t6212", "tasks": ["T-6212"], "tree": "t6212"}
+{"t": "2026-12-27T16:01:24Z", "name": "t7840", "tasks": ["T-7840"], "tree": "t7840"}
+{"t": "2026-12-27T16:04:52Z", "name": "t7674", "tasks": ["T-7674"], "tree": "t7674"}
+{"t": "2026-12-27T16:25:56Z", "name": "t6730g", "tasks": ["T-6730"], "tree": "t6730g"}
+{"t": "2026-12-27T16:31:41Z", "name": "t7266", "tasks": ["T-7266"], "tree": "t7266"}
+{"t": "2026-12-27T16:37:39Z", "name": "t8013", "tasks": ["T-8013"], "tree": "t8013"}
+{"t": "2026-12-27T16:47:26Z", "name": "t7827", "tasks": ["T-7827"], "tree": "t7827"}
+{"t": "2026-12-27T17:06:10Z", "name": "t8038", "tasks": ["T-8038"], "tree": "t8038", "trivial": "one existing helper replaces hand-written copies of itself; the finding names every file (notes/code-health-2026-12-27-tools.md, finding 4)"}
+{"t": "2026-12-27T17:06:37Z", "name": "t7559", "tasks": ["T-7559"], "tree": "t7559"}
+{"t": "2026-12-27T17:20:01Z", "name": "t8027", "tasks": ["T-8027"], "tree": "t8027"}
+{"t": "2026-12-27T17:21:13Z", "name": "t7987", "tasks": ["T-7987"], "tree": "t7987"}
+{"t": "2026-12-27T17:47:12Z", "name": "t8035", "tasks": ["T-8035"], "tree": "t8035"}
+{"t": "2026-12-27T17:54:33Z", "name": "t7998", "tasks": ["T-7998"], "tree": "t7998"}
+{"t": "2026-12-27T17:59:11Z", "name": "t8031", "tasks": ["T-8031"], "tree": "t8031"}
+{"t": "2026-12-27T18:15:15Z", "name": "t7937", "tasks": ["T-7937"], "tree": "t7937"}
+{"t": "2026-12-27T18:19:41Z", "name": "t7990", "tasks": ["T-7990"], "tree": "t7990", "trivial": "One count label in the trip explorer: which words stand after the number under All purposes. No model, no figures change."}
+{"t": "2026-12-27T18:52:08Z", "name": "t8045", "tasks": ["T-8045"], "tree": "t8045", "trivial": "One line in a report tool decides which commits count as fixes; it should read the landing log instead of guessing from words."}
+{"t": "2026-12-27T18:55:51Z", "name": "t8011", "tasks": ["T-8011"], "tree": "t8011"}
+{"t": "2026-12-27T18:57:05Z", "name": "t8024", "tasks": ["T-8024"], "tree": "t8024"}
+{"t": "2026-12-27T18:59:04Z", "name": "t7916", "tasks": ["T-7916"], "tree": "t7916"}
+{"t": "2026-12-27T19:21:27Z", "name": "t8047", "tasks": ["T-8047"], "tree": "t8047", "trivial": "about two lines in one check file, no game code"}
+{"t": "2026-12-27T19:26:31Z", "name": "t8048", "tasks": ["T-8048"], "tree": "t8048", "trivial": "a few lines in one stepper"}
+{"t": "2026-12-27T19:41:39Z", "name": "t7958", "tasks": ["T-7958"], "tree": "t7958"}
+{"t": "2026-12-27T20:07:35Z", "name": "t8041", "tasks": ["T-8041"], "tree": "t8041"}
+{"t": "2026-12-27T20:56:04Z", "name": "t8025", "tasks": ["T-8025"], "tree": "t8025", "trivial": "one test line, diagnosed in notes/T-8025.md"}
+{"t": "2026-12-27T21:00:49Z", "name": "t8049", "tasks": ["T-8049"], "tree": "t8049"}
+{"t": "2026-12-27T21:06:44Z", "name": "t7997", "tasks": ["T-7997"], "tree": "t7997"}
+{"t": "2026-12-27T21:14:31Z", "name": "t8052", "tasks": ["T-8052"], "tree": "t8052", "trivial": "one row's layout on a phone, seen in a picture"}
+{"t": "2026-12-27T22:02:41Z", "name": "t8028", "tasks": ["T-8028"], "tree": "t8028"}
+{"t": "2026-12-27T22:03:26Z", "name": "t8006", "tasks": ["T-8006"], "tree": "t8006"}
+{"t": "2026-12-27T22:06:52Z", "name": "t8034", "tasks": ["T-8034"], "tree": "t8034"}
+{"t": "2026-12-27T22:07:42Z", "name": "t7883", "tasks": ["T-7883"], "tree": "t7883"}
+{"t": "2026-12-27T22:11:28Z", "name": "t6838", "tasks": ["T-6838"], "tree": "t6838", "trivial": "One run of an existing save with ?patch=check and one stop drop; code only if a check still fails, and then a report instead"}
+{"t": "2026-12-27T22:11:40Z", "name": "t7519", "tasks": ["T-7519"], "tree": "t7519", "trivial": "A measurement with existing tools, no code"}
+{"t": "2026-12-27T22:18:07Z", "name": "t8020", "tasks": ["T-8020"], "tree": "t8020", "trivial": "Two one-place fixes named by a diagnosis, each proven by one run on a Helsinki save"}

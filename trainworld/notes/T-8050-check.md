@@ -1,0 +1,36 @@
+VERDICT: simplest
+
+1. **Simpler model & player rule:**
+   - The `[Vec<Entry>; 2]` + `closed: bool` + derived `runs` model in [T-8050-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8050-plan.md#L12-L23) is simpler than [T-8011-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8011-plan.md#L58)'s one list with two index marks (which every insert/remove must shift and keep off waypoints), and a single unsplit list cannot tell the cycle router where the way out ends. Old saves convert in `of_runs` on load with no fallback kept; loops' leaving copy is explicitly deferred to C3.
+   - rule: An open line is one circle of stops where each end stop is stored once and keeps one platform pick for both ways; exceptions: loops keep their closing stop separate until C3 (keep: C3 first checks whether every reader can take a circle's leaving side from the path), and a line whose only stops are multiple platforms of one station stays as separate stops (keep: matches [ring.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/ring.rs#L72-L75) and [runs.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs.rs#L1432-L1435)).
+   - **Line-shape check:** holds for open lines, one-way intermediate stops, one-way loops (`line_runs_once` is only true for closed loops, [net/cycle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/net/cycle.rs#L59-L61)), middle-stop reversals, 1- and 2-stop lines, two platforms of one station, loops, and waypoints past the last stop (first in `lap 1`, prepended by `lap0.last()` so still hop 0). **Fails on one unjoined-line shape** (see gap 1 below).
+   - **Five remaining "where trains turn" places ([T-8050-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8050-plan.md#L76-L86)):** verified in [wasm/platforms.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/wasm/platforms.rs#L129-L154) and [ring.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/ring.rs#L127-L156), [ring.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/ring.rs#L291-L403). All five implement player-facing rules (R49, R93, R110, extending/shortening), not doubled-end storage; none can go without changing game rules.
+   - **C1/C2 cut:** C1 alone leaves a sound state on master (`Circuit.runs()` still serves `Ring` and all readers); splitting C1 further would leave half the writers seeing two copies. C1 and C2 (with C2's mid-point stop after step 3) are the cleanest two-landing cut.
+
+2. **Edit time:**
+   edit time ok
+   - Rebuilding `runs` from `laps` is one pass over a single line's stops (no track or whole-world scan). `of_runs` in `quickest_runs`/`one_way_slot` replaces `share_ends` in [net/cycle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/net/cycle.rs#L199), and is checked with `edit-work.mjs` on `typical` and `big` against master.
+
+3. **Derived state:**
+   derived state: `Circuit.runs` derived from `Circuit.laps` and `closed` (private fields, refreshed in every `circuit.rs` door by one function); `LineData.stops` unchanged (`sync_stops`). Recomputing on read would allocate on or rewrite ~465 `&Runs` readers across 43 files.
+
+4. **Visible extras:**
+   visible: as asked
+   - No new player text, changelog item, or route/time/train/wait change on running lines (`of_runs` + prepending `RunStop { pin: Auto, ..arriving }` matches `share_ends` at [runs.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs.rs#L1424-L1431); `LBZ1`/`LBL1`/`LKU1`/`LXD1`/`LLT1` between `LRS1` and `share_run_ends` do not read `line_runs`, [save/blocks/late.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/save/blocks/late.rs#L308-L407)).
+
+5. **Limits:**
+   limits: ok
+   - No fixed speed/memory stop numbers, no removed penalties/refusals/test limits, 0 new or rewritten track rule rows (R22 stays until Anita approves removing it).
+
+6. **Gaps:**
+   gaps: four fixes needed before launch
+   - **Unjoined open line can forge a loop:** In [T-8050-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8050-plan.md#L43), an unjoined line whose ends each appear elsewhere in the other run (e.g. `[A, B, C]` / `[B, A, C]`) keeps both lists in `laps` with `closed = false`. Prepending `lap1.last()` (`C`) to `lap0` yields `runs[0] = [C, A, B, C]`, so `exact_closed(&runs[0])` ([runs.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs.rs#L334-L336)) becomes `true` while `Circuit.closed` is `false` — misleading every `&Runs` reader and flipping `closed` to `true` on the next `set_runs`. Specify how `of_runs` prevents `runs[0]` from closing on an unjoined open line (e.g. collapse/drop the duplicate or treat unjoined lines explicitly in `of_runs`).
+   - **Missing C1 production files/symbols for `end_pin` / `departing`:** `exact_stop_blank` ([runs.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs.rs#L23-L27)) is called by `fill_exact_blanks` ([runs.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs.rs#L30-L35)), which takes `&mut Runs` and is called at [net/edit.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/edit.rs#L569), [world/load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L548) (`settle_exact`), and [wasm/exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L1192). Likewise `exact_stops_has_new_dup` ([runs.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs.rs#L447-L499), re-exported at [net.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net.rs#L677)) takes `&Runs` and calls `departing`. Add `runs.rs#fill_exact_blanks#new_dup_refused`, `world/load.rs#settle_exact`, and `net.rs` to C1's production files.
+   - **Test setup silently weakened:** `t7155_reload_syncs_and_routes_unjoined_line` ([runs_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8011/trainworld/sim/src/track/runs_tests.rs#L1348-L1355)) constructs its unjoined save via `d.circuit.set_runs([vec![B], vec![M, T, M]])` then `encode`. After C1, `set_runs` joins it before encoding, so the test no longer exercises unjoined `LRS1` bytes on load; note how the test keeps testing decode-time joining.
+   - **Master result for `held-saves.mjs` omitted:** Section 13 ([T-8050-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8050-plan.md#L193)) asks the worker to run `node trainworld/checks/held-saves.mjs` on master and the tree, but does not state master's current result. Also note that `worker_allowlist.py` refuses `..` in `node` args ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L688)), so running `held-saves.mjs --new <master wasm dir>` must use main's absolute path (all other done commands pass `worker_allowlist.py` and the sim/save budget).
+
+## Goals
+- T-8050 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L568-L570)) has no `{goal:...}` head tag.
+- goals: none further away
+
+CHECK: PASS WITH FIXES

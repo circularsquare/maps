@@ -74,7 +74,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
   - Other: Anita 12-22: 'conversion is not that big of an issue cuz it only happens once', so nothing waits for it. notes/T-7504.md; after T-7511
-- T-7519 [P2] {L:loading} {goal:P2} Time what a middle player save really waits for
+- T-7519 [P2] {L:loading} {goal:P2} Time what a middle player save really waits for (taking, 2026-12-27, agent t7519)
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md; also one comparison of the big player save's load with 0.4.7.4, which goal P2 still lacks (from T-6596)
@@ -94,7 +94,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7916 [P2] {L:loading} The loading card's time left doesn't jump (taking, 2026-12-27, agent t7916)
+- T-7916 [P2] {L:loading} The loading card's time left doesn't jump
   - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her: notes/load-time-left-plan.md, may go ahead whenever (hers, 12-26 evening). Step A first; if the starting number isn't within 2x, back to her before anything is built. The bar still stops at half while the time is an estimate.
   - Goal: The time left on the loading card falls steadily and ends near zero
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
@@ -162,7 +162,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
 - T-7970 [P2] {L:edit-speed} One search lays all the crossovers a stop click needs
-  - Context: Landing 1 is in: a trip's crossovers are laid whole from one search and judged one by one (Boston's line 60 at 5515 from 333 to 249 G a click). Landing 2, crossovers that can't be laid aren't offered: notes/T-7970-plan.md section 4, after the new modes and a new count.
+  - Context: Landing 1 is in: a trip's crossovers are laid whole from one search (Boston's line 60 at 5515 from 333 to 249 G a click). Its landing 2 (crossovers that can't be laid aren't offered) is now T-7751 landing 2, notes/T-7751-plan2.md. Left here: count 5515's trial build again after it, then close or say what is left
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
@@ -172,10 +172,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
   - Goal: A click waits at most about 2 seconds behind the loop buttons' question
-- T-8006 [P2] {L:edit-speed} One long search under a hover holds up a click
+- T-8006 [P2] {L:edit-speed} One long search under a hover holds up a click (taking, 2026-12-27, agent t8006)
   - Context: Left from T-7977. A hover now stops between places, not inside one place's search or trial build. Boston 5515 28 G (about 8 s), its platform 1:0 87 G (23 s); big save, first two places of line 227's waypoint at 5248 71 G (13 s). notes/T-7977.md.
   - Goal: A click waits at most about 2 seconds behind any hover, because a search can stop on the way or is shorter
-- T-8020 [P2] {L:edit-speed} Departure checks fail after an edit on two Helsinki saves
+- T-8020 [P2] {L:edit-speed} Departure checks fail after an edit on two Helsinki saves (taking, 2026-12-27, agent t8020)
   - Context: Found by T-7993: helsinki day-97 and day-99, line 11, stops 317 and 319 off: 'left alone, and its holds moved'; day-99, line 29, stop 687 off: 'late scoped eras differ' (old way only). On master too.
   - Goal: Known whether a line keeps stale holds after such an edit; fixed if so
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
@@ -229,10 +229,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds
   - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, two lines built together share alike (480 against 485 s, a real small fault, today too). They should hold at any speed.
   - Goal: Each holds under the next rules, or the fault is fixed, before 0.6 makes those numbers live; the four guards go
-- T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails (taking, 2026-12-27, agent t8025)
-  - Context: t7237_open_ground_click_does_no_train_work failed once under --next and passed the next run untouched (T-8014, 12-27): a shared count or the order of tests.
-  - Goal: It passes whatever runs beside it, or goes if it proves nothing
-- T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip
+- T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip (taking, 2026-12-27, agent t8028)
   - Context: Moving a local or an express can lengthen an unmoved neighbor's trip (602 s in a test). timing.rs floor checks the next departure only for moved trains, so the late neighbor misses its return: a train appears at one end and goes at the other, or, at a set train count, the trip drops silently. notes/T-8024-check.md, end.
   - Goal: After any move every unmoved train makes its next trip, or the move is refused with its reason
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
@@ -244,9 +241,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (taking, 2026-12-27, agent t8049)
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
-- T-8052 [P2] {L:small-fixes} The Build tab's disabled cost fits on a phone
-  - Context: On a phone the line with "$179M disabled" is cut off and undo and redo are pushed out of sight, in 0.5.2 too (try of 0.5.2.1, 12-27; picture artifacts/trainworld/scratch/r0521/shots/phone-light.png). Since T-7972 the amount also shows when small.
-  - Goal: On a phone the disabled amount, undo and redo all show whole
 - T-8053 [P3] {L:small-fixes} Upkeep hover on track without lines skips the lines
   - Context: On track with no lines the upkeep hover still says "The lines here share it by their trains per day." (try of 0.5.2.1, 12-27).
   - Goal: The sentence shows only where a line runs
@@ -386,7 +380,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays. Also send a tram's cars times its ridersScale and delete TRAM_CARS' multiply (demand/api/service.rs).
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
-- T-7883 [P2] {L:other-modes} Cable cars run as a kind of track
+- T-7883 [P2] {L:other-modes} Cable cars run as a kind of track (taking, 2026-12-27, agent t7883)
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md. Design: notes/T-7883-track-design.md
@@ -394,7 +388,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7997 [P2] {L:other-modes} Track upkeep follows trains under the next rules (taking, 2026-12-27, agent t7997)
+- T-7997 [P2] {L:other-modes} Track upkeep follows trains under the next rules
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
@@ -537,7 +531,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
 - T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
-  - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
+  - Context: Landing 1 is in. Landing 2 is planned: the search offers a turn only where its crossover fits, which takes in T-7970's landing 2. After it and T-8017: offers after track is drawn (T-7769), and what is left of T-7406, T-7338, T-6903 (notes/T-7751-plan2.md, last section). Plan: notes/T-7751-plan2.md
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed)
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
@@ -587,7 +581,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
+- T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load (taking, 2026-12-27, agent t6838)
   - Context: Folds in T-6833. Three checks (T-1029, T-6077, T-6673) failed on na640.save on 12-17, seen only with ?patch=check. If real, a player could see old crowding figures or a line drawn in the wrong place after an edit. The code behind all three has changed since: run it once, about 10 minutes, and close it if they pass.
   - Goal: Her North America save and a stop drop run with no check errors, or each check left is fixed or removed
   - Other: trainworld/notes/play-check-2026-12-17.md
@@ -782,7 +776,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8033 [P3] {L:code-health} {after:T-7916} Tests hold when the city in view is calculated
   - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
   - Goal: Putting each of the three old conditions back makes a test fail
-- T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
+- T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct (taking, 2026-12-27, agent t8034)
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
   - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
 - T-8036 [P2] {L:code-health} Unify three worker runners into shared tools/worker_runner.py
