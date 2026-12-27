@@ -108,7 +108,7 @@ fn t4864_off_group_and_off_blueprint_station_not_constructed() {
     // Add an ON blueprint extension from nb to (5000, 0).
     let ext_ends: Vec<f64> = [1.0, nb as f64, 3000.0, 0.0, 0.0].iter().chain(free(5000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ext_ends, &[], 2, false), 0, "{}", a.issues());
-    let e_bp = a.edges_info().chunks(10).find(|c| c[0] as u32 != e1).unwrap()[0] as u32;
+    let e_bp = a.edges_info().chunks(EDGE_INFO_STRIDE).find(|c| c[0] as u32 != e1).unwrap()[0] as u32;
 
     // Move nb north -> enters MovePlan (with e1 and e_bp), then switch the group OFF.
     assert_eq!(a.move_node(nb, 3000.0, 200.0), 0, "{}", a.issues());

@@ -571,7 +571,7 @@ fn ramps_beyond_a_rebuilt_piece() {
             let p = piece_at(&a, 700.0, 0.0);
             let far = node_near(&a, 3000.0, 1777.0);
             let curve = live(&a).into_iter().find(|&e| ends_of(&a, e).contains(&far)).unwrap();
-            let info = |a: &TrackApi, e: u32| a.edges_info().chunks(10).find(|c| c[0] as u32 == e).unwrap().to_vec();
+            let info = |a: &TrackApi, e: u32| a.edges_info().chunks(EDGE_INFO_STRIDE).find(|c| c[0] as u32 == e).unwrap().to_vec();
             let length = |a: &TrackApi| live(a).iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>();
             let (before, was, shape) = (info(&a, curve), length(&a), a.w.net.edge_pieces(curve).to_vec());
             let q = a.rebuild_quote(&[p], &[], level as f64, 0);

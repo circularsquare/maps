@@ -105,7 +105,7 @@ fn t6362_station_over_built_and_planned_track() {
         assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
         assert_eq!(a.add_station(2, piece_near(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Loop".into()), 0, "{}", a.issues());
         let st = station_named(&a, "Loop");
-        let edges: Vec<u32> = a.edges_info().chunks(10).map(|c| c[0] as u32).collect();
+        let edges: Vec<u32> = a.edges_info().chunks(EDGE_INFO_STRIDE).map(|c| c[0] as u32).collect();
         if station_alone {
             assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
         } else {
@@ -314,7 +314,7 @@ fn blueprint_construct_run() {
     // Removing constructed track refunds nothing and breaks the line.
     let cash = a.cash();
     // pick a mainline edge between stations (not a turnback stub carrying a station)
-    let e0 = a.edges_info().chunks(10).map(|c| c[0] as u32)
+    let e0 = a.edges_info().chunks(EDGE_INFO_STRIDE).map(|c| c[0] as u32)
         .find(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.stops_cut_on(e).next().is_none() && !a.w.net.is_station(a.w.net.edge_a[e as usize]) && !a.w.net.is_station(a.w.net.edge_b[e as usize]))
         .unwrap();
     assert_eq!(a.delete_edge(e0), 0, "{}", a.issues());
@@ -335,7 +335,7 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     let nodes = a.nodes_info();
     let n0 = nodes[0] as u32;
     let n0 = tool_station(&mut a, n0, 200, "A");
-    let edges: Vec<u32> = a.edges_info().chunks(10).map(|c| c[0] as u32).collect();
+    let edges: Vec<u32> = a.edges_info().chunks(EDGE_INFO_STRIDE).map(|c| c[0] as u32).collect();
     let all = a.blueprint_cost();
     let first = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum::<f64>();
     assert!((all - first).abs() < 1e-8);

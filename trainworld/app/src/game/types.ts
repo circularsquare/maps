@@ -153,6 +153,8 @@ export interface TrackEdge {
   cost: number;
   /** lowest curve speed limit on it, km/h (the kind's cap at most; never the player's limit) */
   vminKmh: number;
+  /** a ramp, not a curve, sets `vminKmh` */
+  slowRamp?: boolean;
   /** T-3405: the player's speed limit on it, km/h; absent for none */
   limit?: number;
   /** T-3893: the ramp length per level its ramps aim for, m; absent for the default. Pieces join only when equal. */

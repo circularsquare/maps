@@ -1,8 +1,8 @@
 // Packed Float64Array row layouts shared between Rust WASM (`sim/src/track/wasm/snapshot.rs`,
 // `stations.rs`, `service.rs`) and TypeScript callers. Checked against Rust constants by cargo tests.
 
-/** `TrackApi::edges_info` / `edges_info_of`: 10 numbers per live edge. */
-export const EDGE_INFO_STRIDE = 10;
+/** `TrackApi::edges_info` / `edges_info_of`: 11 numbers per live edge. */
+export const EDGE_INFO_STRIDE = 11;
 export const EDGE_COL = {
   id: 0,
   a: 1,
@@ -14,6 +14,7 @@ export const EDGE_COL = {
   speed: 7,
   levelMin: 8,
   levelMax: 9,
+  slowRamp: 10, // 1 when a ramp, not a curve, is what sets `speed`
 } as const;
 
 /** `TrackApi::nodes_info` / `nodes_info_of`: 10 numbers per live node. */

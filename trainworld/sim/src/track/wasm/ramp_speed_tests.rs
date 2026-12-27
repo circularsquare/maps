@@ -235,6 +235,7 @@ fn a_curve_on_a_ramp_shows_the_lower_of_the_two() {
         assert_eq!(a.w.net.edge_ramp[alive(&a)[0] as usize], 188);
         assert!((built(&a).0 - want).abs() < 0.5, "{r} m: trains {}", built(&a).0);
         assert!((built_kmh(&a) - want).abs() < 0.5, "{r} m: built curve label {}", built_kmh(&a));
+        assert_eq!(a.edges_info()[EDGE_INFO_STRIDE - 1], ramp.len() as f64, "{r} m: the ramp is the lowest limit");
     }
 }
 

@@ -549,7 +549,7 @@ export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSet
   const { kind, setWay, autoWay, crossover } = own;
   const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id);
   return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}),
-    lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
+    lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], slowRamp: ei[i + EDGE_COL.slowRamp] === 1, limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
     bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
 
@@ -572,7 +572,7 @@ export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: Edge
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.platNext ?? NO_OFFSETS, tk.platNext.get(id) ?? NO_OFFSETS)
-    && Object.is(r.lengthM, ei[i + EDGE_COL.length]) && Object.is(r.cost, ei[i + EDGE_COL.cost]) && Object.is(r.vminKmh, ei[i + EDGE_COL.speed]) && r.levelMin === ei[i + EDGE_COL.levelMin] && r.levelMax === ei[i + EDGE_COL.levelMax];
+    && Object.is(r.lengthM, ei[i + EDGE_COL.length]) && Object.is(r.cost, ei[i + EDGE_COL.cost]) && Object.is(r.vminKmh, ei[i + EDGE_COL.speed]) && r.levelMin === ei[i + EDGE_COL.levelMin] && r.levelMax === ei[i + EDGE_COL.levelMax] && r.slowRamp === (ei[i + EDGE_COL.slowRamp] === 1);
 }
 
 /** a node's own calls (T-2194: a port has no track, so no platform line) */

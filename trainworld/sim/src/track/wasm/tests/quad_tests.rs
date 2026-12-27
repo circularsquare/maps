@@ -20,7 +20,7 @@ fn blueprint_beside_shared_track_wakes_no_demand() {
     assert_eq!(a.construct_line(l4), 0, "{}", a.issues());
     let times = |a: &TrackApi| [a.stop_times(l4, 0, 0), a.stop_times(l5, 0, 0), a.stop_times(l4, 1, 1)];
     let before = times(&a);
-    let edge = a.edges_info().chunks(10).find(|c| c[5] > 5000.0).unwrap()[0];
+    let edge = a.edges_info().chunks(EDGE_INFO_STRIDE).find(|c| c[5] > 5000.0).unwrap()[0];
     // a branch from the middle of the shared edge, splitting it
     let branch = [2.0, edge, 3000.0, 0.0, 0.0, 0.0, 0.0, 4500.0, 900.0, 0.0];
     assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issues());

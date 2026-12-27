@@ -287,11 +287,6 @@ export function runCostRule(m: { runCostTrainKm: number; runCostCarKm: number })
 type UpkeepRates = { upkeepTrackKm: number; upkeepViaductKm: number; upkeepCutKm: number; upkeepBoredKm: number; upkeepStation: number; upkeepStationUnder: number; economy: number };
 /** T-2676: an upkeep rate over a viaduct's, "0.7x" (the level whose cost multiple is 1.0x too). */
 const upkeepMult = (v: number, m: UpkeepRates) => tNumber(m.upkeepViaductKm > 0 ? v / m.upkeepViaductKm : 1, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "x"; // i18n-ignore
-/** T-867, T-1931, T-2619, T-2676: "$50k per km of viaduct per day, 0.7x that on the ground, 2.0x in cut and cover and 2.6x in a bored tunnel, plus $50k per station and $200k per underground station per day", at the game's economy, in the shown unit. */
-export function upkeepRule(m: UpkeepRates): string {
-  const km = (v: number) => money(perDistance(v * m.economy));
-  return t("format.upkeepRule", { viaduct: km(m.upkeepViaductKm), unit: distUnit(), ground: upkeepMult(m.upkeepTrackKm, m), cut: upkeepMult(m.upkeepCutKm, m), bored: upkeepMult(m.upkeepBoredKm, m), station: money(m.upkeepStation * m.economy), under: money(m.upkeepStationUnder * m.economy) });
-}
 /** T-1838, T-1931, T-2619, T-2676: the Upkeep row's hover, seven lines: "$50k per km of viaduct per day", "Ground 0.7x", "Cut and cover 2.0x", "Bored tunnel 2.6x", "$50k per station per day", "$200k underground", "High speed rail 1.5x". */
 export function upkeepLines(m: UpkeepRates & { upkeepHsr: number }): string {
   const km = (v: number) => money(perDistance(v * m.economy));
@@ -315,10 +310,6 @@ export const factorText = (f: number) => tNumber(f, { minimumFractionDigits: 2, 
 export const runCostHere = (name: string, f: number) => t("format.runCostHere", { name, factor: factorText(f) });
 /** T-2669: a line's running costs over the world list, "Running costs on this line: 0.39x". */
 export const runCostLineFactor = (f: number) => t("format.runCostLineFactor", { factor: factorText(f) });
-/** The upkeep rule as a sentence; `lead` is "Upkeep" or "Once constructed, upkeep". */
-export function upkeepText(m: UpkeepRates & { upkeepHsr: number; upkeepSingle: number }, lead: string): string {
-  return t("format.upkeepText", { lead, rule: upkeepRule(m), hsr: m.upkeepHsr, single: m.upkeepSingle });
-}
 type Fleets = { carPrice: number; runCostTrainKm: number; runCostCarKm: number; hsCarPrice: number; hsRunCostTrainKm: number; hsRunCostCarKm: number; fleet: number; carsNeeded: number; fleetFast: number; carsNeededFast: number; fleetTram: number; tramsNeeded: number; tramPrice: number };
 /** One kind of train's car price, running costs and spare cars (T-817: high-speed or ordinary). */
 export function trainKind(m: Fleets, fast: boolean, tram = false): { carPrice: number; runCostTrainKm: number; runCostCarKm: number; spare: number } {

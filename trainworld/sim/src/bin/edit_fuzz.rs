@@ -39,7 +39,7 @@ fn watchdog() {
         }
     });
 }
-use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
+use trainworld_sim::track::wasm::{TrackApi, EDGE_INFO_STRIDE, LINE_INFO_STRIDE};
 
 thread_local! {
     static LAST: RefCell<String> = const { RefCell::new(String::new()) };
@@ -98,7 +98,7 @@ fn view(a: &TrackApi) -> View {
     let ni = a.nodes_info();
     let nodes: Vec<_> = ni.chunks(10).map(|c| (c[0] as u32, c[1], c[2], c[3])).collect();
     let stations = ni.chunks(10).filter(|c| c[7] > 0.0).map(|c| (c[0] as u32, c[1], c[2])).collect();
-    let edges = a.edges_info().chunks(10).map(|c| (c[0] as u32, c[1] as u32, c[2] as u32, c[3] as u32, c[4] > 0.0)).collect();
+    let edges = a.edges_info().chunks(EDGE_INFO_STRIDE).map(|c| (c[0] as u32, c[1] as u32, c[2] as u32, c[3] as u32, c[4] > 0.0)).collect();
     let lines = a.lines_info().chunks(LINE_INFO_STRIDE).map(|c| c[0] as u32).collect();
     View { nodes, stations, edges, lines }
 }
@@ -357,7 +357,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         }
         "construct" => {
             let e = u(0);
-            let ends: Vec<u32> = a.edges_info().chunks(10).filter(|c| c[0] as u32 == e).flat_map(|c| [c[1] as u32, c[2] as u32]).collect();
+            let ends: Vec<u32> = a.edges_info().chunks(EDGE_INFO_STRIDE).filter(|c| c[0] as u32 == e).flat_map(|c| [c[1] as u32, c[2] as u32]).collect();
             a.construct_with_buses(&[e], &ends, &[]);
         }
         "constructAll" => {

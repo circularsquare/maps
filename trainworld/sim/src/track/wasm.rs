@@ -556,7 +556,7 @@ mod groups;
 mod gap;
 mod invariants;
 mod snapshot;
-pub use snapshot::LINE_INFO_STRIDE;
+pub use snapshot::{EDGE_INFO_STRIDE, LINE_INFO_STRIDE};
 mod runrows;
 mod demand;
 mod stopchip;

@@ -2,7 +2,8 @@
 // the pick too, and the selection bar at the top of the map holds every control (ui/Blueprint.tsx).
 
 import { isTram, specOf, TRACK_SPECS } from "../../game/trackKinds";
-import { distance, levelLabel, money, speed, upkeepText } from "../../game/format";
+import { distance, levelLabel, money, speed } from "../../game/format";
+import { trackUpkeepLines } from "../trackPrice";
 import { selection, tool } from "../../game/ui";
 import { t, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
@@ -13,7 +14,7 @@ import { newLineOn } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeepHere } from "../../game/regionMoney";
 import { trackBuilt } from "../../game/remove";
-import { PieceLimit } from "./PieceLimit";
+import { kindTop, PieceLimit } from "./PieceLimit";
 import { bpPicked, limitPieces, pickedTracks, pickPlace, pickWorld } from "../../game/blueprintPick";
 import { edgeOf } from "../../game/worldDiff";
 import { boundOf, placeTracks, trackDir } from "../../game/oneTrack";
@@ -48,25 +49,26 @@ export function TrackInspector({ edge }: { edge: number }) {
   const spec = specOf(e);
   const kind = isTram(e) ? (spec === TRACK_SPECS.streetTram ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
   const movePlan = whole.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
-  const upkeepTip = m ? upkeepText(m, e.built ? t("trackInspector.upkeepLead") : t("trackInspector.upkeepLeadPlanned")) : "";
+  const upkeepLines = m ? trackUpkeepLines(whole.filter((x) => edgeUpkeepHere(w, { ...x, built: true }, m) > 0), m) : [];
+  const upkeepTip = upkeepLines.length ? [...(e.built ? [] : [t("trackInspector.upkeepOnce")]), ...upkeepLines, t(e.kind === 4 ? "trackInspector.buswayUpkeepShare" : "trackInspector.upkeepShare")].join("\n") : undefined;
   return (
     <>
       <div class="title">
         <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : isTram(e) ? t(spec === TRACK_SPECS.streetTram ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
       </div>
       <div class="sub muted">
-        {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [spec === TRACK_SPECS.busway ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
+        {tSeries([distance(e.lengthM), spec === TRACK_SPECS.busway ? t("trackInspector.kindBusway") : four && kind === "double" ? t("trackInspector.kindTrain") : t("trackInspector.kind", { kind }), lv])}
       </div>
       <Built built={e.built} />
       {movePlan && <MovePlanActions root={movePlan.root} />}
       {!e.built && e.off && <p class="muted" data-tip={t("trackInspector.disabledTip")}>{t("trackInspector.disabled")}</p>}
       <ul class="rows top-speed">
-        {e.kind !== 4 && <PieceLimit e={e} />}
-        <Row label={t("trackInspector.slowest")}>{speed(Math.min(...whole.map((x) => x.vminKmh)))}</Row>
+        <PieceLimit e={e} />
+        <SlowestRow pieces={whole} top={false} />
         <Row label={t("trackInspector.cost")}>{money(cost)}</Row>
         {m && (
           <Row label={t("trackInspector.upkeep")}>
-            <span class="money-neg" data-tip={t(e.kind === 4 ? "trackInspector.buswayUpkeepTip" : "trackInspector.upkeepTip", { text: upkeepTip })}>
+            <span class="money-neg" data-tip={upkeepTip}>
               {t("inspector.perDay", { value: money(whole.reduce((s, x) => s + edgeUpkeepHere(w, { ...x, built: true }, m), 0)) })}
             </span>
           </Row>
@@ -75,6 +77,17 @@ export function TrackInspector({ edge }: { edge: number }) {
       <LinesHere e={e} lines={lines} />
     </>
   );
+}
+
+/** What holds trains back on these pieces: the slowest one's curve or ramp, where that is under its kind's top
+ * speed. `top`: no Top speed row is above, so the top speed shows here where nothing holds them. */
+function SlowestRow({ pieces, top }: { pieces: readonly TrackEdge[]; top: boolean }) {
+  // a curve names a tie with a ramp, as within a piece
+  const slowest = pieces.reduce((a, b) => (b.vminKmh < a.vminKmh || (b.vminKmh === a.vminKmh && !b.slowRamp) ? b : a));
+  const figure = speed(slowest.vminKmh);
+  const held = figure !== speed(kindTop(slowest));
+  if (!held && !top) return null;
+  return <Row label={t(!held ? "trackInspector.topSpeed" : slowest.slowRamp ? "trackInspector.rampLimit" : "trackInspector.curveLimit")}>{figure}</Row>;
 }
 
 /** The lines on any of the pieces `rows`, whole. */
@@ -116,7 +129,7 @@ function LinesHere({ e, lines }: { e?: TrackEdge; lines: readonly LineInput[] })
 }
 
 /** T-3956: the panel of one track of a piece of two or more: "Eastbound track", "Part of double track" (or of more), its
- * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price
+ * length and level; T-3957: a traced track's whole length, its levels and speed limit over all its pieces. Price
  * and upkeep stay the pieces', shown on the whole pick. */
 function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks: readonly OneTrack[] }) {
   const w = world.value!;
@@ -141,12 +154,13 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
       <div class="title">
         <span class="name">{title}</span>
       </div>
-      <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
+      <div class="sub muted">{tSeries([t(specOf(e) === TRACK_SPECS.regular ? "trackInspector.partOfTrain" : "trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
       {/* T-4847: a track added to constructed track is blueprint until Construct */}
       <Built built={rows.every((x) => trackBuilt(x, tracks.find((o) => o.edge === x.id)?.slot))} />
       {movePlan && <MovePlanActions root={movePlan.root} />}
       <ul class="rows top-speed">
-        <Row label={t("trackInspector.slowest")}>{speed(Math.min(...rows.map((x) => x.vminKmh)))}</Row>
+        {e.kind === 4 && <PieceLimit e={e} />}
+        <SlowestRow pieces={rows} top={e.kind !== 4} />
       </ul>
       <LinesHere e={e} lines={lines} />
     </>

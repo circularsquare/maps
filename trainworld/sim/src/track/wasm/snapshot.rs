@@ -5,7 +5,7 @@ use super::*;
 use super::touched::Ahead;
 
 /// Packed row strides for `edges_info`, `nodes_info`, and `lines_info` (`app/src/workers/infoRows.ts`).
-pub(super) const EDGE_INFO_STRIDE: usize = 10;
+pub const EDGE_INFO_STRIDE: usize = 11;
 pub(super) const NODE_INFO_STRIDE: usize = 10;
 pub const LINE_INFO_STRIDE: usize = 26;
 
@@ -165,8 +165,8 @@ impl TrackApi {
     }
 
     // ---- the network, for the main thread's snapshot
-    /// Per live edge, 10 numbers: id, a, b, tracks, constructed (1/0), length m, cost US$M,
-    /// lowest speed limit km/h, lowest and highest level.
+    /// Per live edge, `EDGE_INFO_STRIDE` numbers: id, a, b, tracks, constructed (1/0), length m, cost US$M,
+    /// lowest speed limit km/h, lowest and highest level, whether a ramp sets that limit (1/0).
     pub fn edges_info(&self) -> Vec<f64> {
         let mut out = vec![];
         for e in 0..self.w.net.edge_count() as u32 {
@@ -693,7 +693,7 @@ mod drawn_tests {
 }
 
 impl TrackApi {
-    /// `edges_info`'s 10 numbers for edge `e`, if it is live.
+    /// `edges_info`'s numbers for edge `e`, if it is live.
     fn edge_info_into(&self, e: u32, out: &mut Vec<f64>) {
         let n = &self.w.net;
         if (e as usize) >= n.edge_count() || !n.edge_ok(e) {
@@ -701,10 +701,11 @@ impl TrackApi {
         }
         let i = e as usize;
         // the track's own: the player's limit on it (T-3405) is not a curve
-        let vmin = n.edge_limits(e, n.v_kind_cap(e)).iter().map(|l| l.v).fold(n.v_kind_cap(e), f64::min);
+        // a ramp is named only where it is slower than every curve
+        let (vmin, slow_ramp) = n.edge_limits(e, n.v_kind_cap(e)).iter().fold((n.v_kind_cap(e), false), |(v, ramp), l| if l.v < v || (l.v == v && !l.ramp) { (l.v, l.ramp) } else { (v, ramp) });
         let zs = n.edge_vert(e).iter().map(|v| v[1]);
         let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
-        let row: [f64; EDGE_INFO_STRIDE] = [e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels()];
+        let row: [f64; EDGE_INFO_STRIDE] = [e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels(), slow_ramp as u8 as f64];
         out.extend(row);
     }
 

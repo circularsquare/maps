@@ -43,7 +43,7 @@ import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 import { terrainBlock } from './lib/edit-steps.mjs';
 
-const { StateRows, upgradesOf, Regions, PlatformLines, LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } = await loadApp("export { LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } from '@app/src/workers/infoRows.ts';export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
+const { StateRows, upgradesOf, Regions, PlatformLines, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } = await loadApp("export { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } from '@app/src/workers/infoRows.ts';export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const { makeFrame } = await loadApp("export { makeFrame } from '@app/src/game/frame.ts';");
 const FRAME_LL = makeFrame({ kind: 'merc', lon: 0, lat: 0 });
@@ -211,7 +211,7 @@ function makeModel(seed) {
     const ni = api.nodes_info(), ei = api.edges_info(), li = api.lines_info();
     const nodes = [], stations = [], edges = [], lines = [];
     for (let i = 0; i < ni.length; i += 10) { nodes.push({ id: ni[i], x: ni[i + 1], y: ni[i + 2], platform: ni[i + 7], built: ni[i + 8] === 1, ports: ni[i + 4], builtPorts: ni[i + 5] }); if (ni[i + 7] > 0) stations.push(nodes[nodes.length - 1]); }
-    for (let i = 0; i < ei.length; i += 10) edges.push({ id: ei[i], a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1 });
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) edges.push({ id: ei[i], a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1 });
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) lines.push({ id: li[i], running: li[i + LINE_COL.running] === 1, ok: li[i + LINE_COL.ok] === 1, bus: api.is_bus(li[i]) });
     return { nodes, stations, edges, lines };
   };

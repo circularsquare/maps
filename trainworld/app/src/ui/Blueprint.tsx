@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
 import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
-import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
+import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort } from "../game/format";
 import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
 import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickWorld, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
@@ -10,7 +10,7 @@ import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked,
 import { busUpkeepDay, moneyState } from "../game/money";
 import { Price } from "./MoneyText";
 import { tool } from "../game/ui";
-import type { BlueprintItem } from "../game/types";
+import type { BlueprintItem, TrackEdge } from "../game/types";
 import { constructBlueprints, constructPick } from "../game/lineActions";
 import { edit, world } from "../game/world";
 import { shown } from "../game/pending";
@@ -23,6 +23,7 @@ import { savesOpen } from "./SavesPanel";
 import { redo, undo } from "../game/fareUndo";
 import { Icon, LevelButtons, ModeIcons, Stepper, trackTypeIcons } from "./widgets";
 import { usePieceLimit } from "./inspector/PieceLimit";
+import { stationUpkeepLine, trackUpkeepLines } from "./trackPrice";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
@@ -162,17 +163,33 @@ export function BlueprintControls() {
   const m = moneyState.value;
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
   let upkeep = 0;
+  // the pieces and station levels counted, for the hover
+  const paying: TrackEdge[] = [], added: TrackEdge[] = [], stationLevels = new Set<number>();
   if (w && m && total > 0) {
-    for (const e of w.edges) if (!e.built && !e.off) upkeep += edgeUpkeepHere(w, { ...e, built: true }, m);
-    // T-4085: and the tracks still in the blueprint on constructed track
-    else if (e.plannedSlots) upkeep += edgeUpkeepHere(w, { ...e, plannedSlots: undefined }, m) - edgeUpkeepHere(w, e, m);
+    for (const e of w.edges) {
+      if (!e.built && !e.off) {
+        const u = edgeUpkeepHere(w, { ...e, built: true }, m);
+        upkeep += u;
+        if (u > 0) paying.push(e);
+      } else if (e.plannedSlots) {
+        // T-4085: and the tracks still in the blueprint on constructed track
+        const u = edgeUpkeepHere(w, { ...e, plannedSlots: undefined }, m) - edgeUpkeepHere(w, e, m);
+        upkeep += u;
+        if (u > 0) added.push(e);
+      }
+    }
     // T-2194: a port's upkeep is its own, a fifth of a station's
-    for (const s of w.save.stations) if (!s.built && !s.off) upkeep += nodeUpkeepHere(m, s);
+    for (const s of w.save.stations) if (!s.built && !s.off) {
+      const u = nodeUpkeepHere(m, s);
+      upkeep += u;
+      if (u > 0 && !s.tram && !s.brt && !s.port) stationLevels.add(s.level);
+    }
     for (const { bus } of Object.values(w.lineStats)) {
       if (!bus || bus.ferry || (bus.built && !bus.plannedBuswayM)) continue;
       upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy * (bus.paidShare ?? 1);
     }
   }
+  const upkeepLines = m ? [...trackUpkeepLines(paying, m, added), ...new Set([...stationLevels].map((l) => stationUpkeepLine(l, m)))] : [];
   return (
     <div class="blueprint-controls">
       <div class="blueprint-head">
@@ -186,7 +203,7 @@ export function BlueprintControls() {
         </div>
       </div>
       {m && upkeep > 0 && (
-        <p class="small money-neg blueprint-upkeep" data-tip={upkeepText(m, t("blueprint.upkeepLead"))}>
+        <p class="small money-neg blueprint-upkeep" data-tip={upkeepLines.length ? [t("trackInspector.upkeepOnce"), ...upkeepLines].join("\n") : undefined}>
           {t("blueprint.upkeepDay", { money: money(upkeep) })}
         </p>
       )}

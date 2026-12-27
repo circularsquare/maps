@@ -1752,7 +1752,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   number of pieces, constructed or blueprint). It lowers the piece's cap
   (`Network::v_cap`; the kind's own is `v_kind_cap`), so every train on it, the run times, headway fleets, routing
   times, the map's speed colours and the stop-time hover ("A speed limit on the track") follow; with a line's limit
-  too, the lower holds. The track panel's "Slowest curve" and the curve labels leave it out. A split keeps it on
+  too, the lower holds. The track panel's curve and ramp speed limits and the curve labels leave it out. A split keeps it on
   both halves; pieces join under a new station only where their limits match (`unjoin_near`, as for one-way track).
   Saved in the `LPS1` block (count, then edge index and km/h), save level 20; old saves load with none.
 - **Lines**: ordered stops, plus the exact path between them stored as edges with a direction, so
@@ -2758,7 +2758,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   (`upkeepShares`, game/regionMoney.ts). The ledgers keep it as `upkeep` beside `running`. Shown
   in the Money tab's Upkeep row, an Upkeep row a day in the station panel (constructed stations)
   and the track inspector , and "$X / day upkeep" under the Build tab's
-  blueprint total (the pieces switched off left out); each hover states the rule. The panels' upkeep
+  blueprint total (the pieces switched off left out); the Money tab's hover states the rule, and the track
+  inspector's and blueprint total's give what applies to their pieces (T-7972). The panels' upkeep
   figures (station, track and the Build tab's) are in the alert red, as a cost [T-1893].
 
 #### Fares and the ledgers

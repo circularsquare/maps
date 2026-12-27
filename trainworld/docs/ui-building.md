@@ -108,8 +108,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   multiples are probably just easier to understand"; T-2006 had dollars a km a day) (the three lines
   are `levelTip` in `ui/trackPrice.ts`; the price's chip hover in the track bar ends with the same
   upkeep line). The Money tab's Upkeep hover gives a viaduct's dollars a km a day and the other levels
-  as these multiples, and so do the blueprint's and the track inspector's upkeep hovers (`upkeepLines`,
-  `upkeepRule`); totals stay in dollars. Shift+1 to Shift+7 pick the drawing level (+3 to -3; the outer levels
+  as these multiples (`upkeepLines`); the blueprint's and the track inspector's upkeep hovers list only what
+  applies to their track (`trackUpkeepLines` in `ui/trackPrice.ts`, T-7972): each level's dollars a km a day, then
+  the kind's and the track count's multiple where it isn't 1, and on the blueprint total the station prices.
+  Totals stay in dollars. Shift+1 to Shift+7 pick the drawing level (+3 to -3; the outer levels
   -5, -4, +4 and +5 have no key, T-3691) from
   any tab, by key code, 4 being 0 [T-1701, T-1834], and Shift+= / Shift+- raise or lower it by 1 within Settings' Track levels [T-5279], except that while the selection bar shows a blueprint pick
   with its level buttons they put the pick at that level, as the buttons do, and leave the drawing level alone [T-2285]; every segment's open-ground end takes the level
@@ -1201,16 +1203,18 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   own (Anita, 2026-11-19: "we can have the controls only show in the selection bar at the top. if 1 piece is
   selected, or if many pieces"): a click on track while plain selecting opens it and makes that piece the pick, so
   the selection bar ([below](#the-select-tool)) shows above the map with every control for it. The title names the
-  track: Double track, Single track or High-speed track [T-817], or the tram kinds, and "4 tracks"
-  for 4 tracks picked whole, whose cost, upkeep, slowest curve and lines are all of them [T-3950] (its hover,
+  track: Double train track, Single train track or High-speed track [T-817, T-7972], or the tram kinds, and "4 tracks"
+  for 4 tracks picked whole, whose cost, upkeep, speed limit and lines are all of them [T-3950] (its hover,
   not on touch: "Shift+click to add to selection.", since the gesture has no control); under it the
   length, kind and level, "Blueprint" and "Disabled" while they hold. A **Top speed** row gives the track's cap,
   160 km/h or 320 on high-speed track (the tram kinds' 60 and 80), its hover saying which trains run up to what while
   no limit is set [T-817]; with a limit set, a **Speed limit** row gives it [T-3405; `ui/inspector/PieceLimit.tsx`];
-  then Slowest curve (on high-speed track counted up to 320), Cost to construct and
+  then **Curve speed limit** or **Ramp speed limit**, whichever holds trains under the kind's top speed, and no
+  row where neither does [T-7972; `SlowestRow`] (one track picked has no Top speed row above, so it says Top speed
+  then; a busway's one track shows the busway range instead); a busway's Top speed is a range, in town and in open country. Then Cost to construct and
   Upkeep with its hover. Then the lines here (one track picked or traced has them too: the lines that run on it [T-5690]; a busway lists the bus lines routed along it [T-7169]),
   each opening its line, and with none a **+** for a new line from the
-  stations on it [T-1669]. On a busway **+** opens the bus tool. It stays for what the bar cannot hold: the lines through the piece, its slowest curve, its
+  stations on it [T-1669]. On a busway **+** opens the bus tool. It stays for what the bar cannot hold: the lines through the piece, its speed limit, its
   cost and upkeep. It has no corner list and no curve radius: corners are dragged on the map.
 - **One piece in the selection bar** [T-3746, T-2283; `PickOnePiece`, `PickOneWay`, `PickLimit` in
   `ui/Blueprint.tsx`]: the bar's controls work on a pick of one piece as on many: the levels, track type and count,

@@ -160,16 +160,20 @@ export function busKmByRegion(w: WorldView, line: string): Map<string, number> {
   return out;
 }
 type UpkeepTerms = Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "economy">;
+/** A piece's rate per km of double track a day, before the economy, and the height that sets it.
+ * T-1931: the dearest structure the edge touches, as the track model counts it (`cost::upkeep_km_along`); T-4754: a height
+ * between two levels pays the two either side blended. The rate only falls toward the ground and rises away from it, so the
+ * dearest height is one of the edge's two ends. */
+export function upkeepRateAt(e: { levelMin: number; levelMax: number }, m: UpkeepTerms): { rate: number; level: number } {
+  const at = (l: number) => blendLevels(l, (w) => w <= -2 ? m.upkeepBoredKm : w === -1 ? m.upkeepCutKm : w > 0 ? m.upkeepViaductKm : m.upkeepTrackKm);
+  const low = at(e.levelMin), high = at(e.levelMax);
+  return { rate: Math.max(low, high, m.upkeepTrackKm), level: low > high ? e.levelMin : e.levelMax };
+}
 /** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint; T-4085: its tracks still in the blueprint,
  * `plannedSlots`, left out). */
 export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms): number {
   if (!e.built) return 0;
-  // T-1931: the dearest structure the edge touches, as the track model counts it (`cost::upkeep_km_along`); T-4754: a height
-  // between two levels pays the two either side blended. The rate only falls toward the ground and rises away from it, so the
-  // dearest height is one of the edge's two ends.
-  const at = (l: number) => blendLevels(l, (w) => w <= -2 ? m.upkeepBoredKm : w === -1 ? m.upkeepCutKm : w > 0 ? m.upkeepViaductKm : m.upkeepTrackKm);
-  const rate = Math.max(at(e.levelMin), at(e.levelMax), m.upkeepTrackKm);
-  return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle) * specOf(e).upkeep * m.economy;
+  return (e.lengthM / 1000) * upkeepRateAt(e, m).rate * builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle) * specOf(e).upkeep * m.economy;
 }
 /** T-867: a station's upkeep a day: a tram stop's is its own figure (T-2926), and a BRT station's the same (T-3378, sim
  * `UPKEEP_BRT_STATION`), without what is bought on it; T-2619: dearer below ground, as the track model counts it
