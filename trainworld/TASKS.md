@@ -108,7 +108,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
-- T-7989 [P1] {L:loading} Opening a big save doesn't exhaust the browser's connections
+- T-7989 [P1] {L:loading} Opening a big save doesn't exhaust the browser's connections (taking, 2026-12-27, agent t7989)
   - Context: On master and in 0.5.2, a save with hundreds of cities asks for all its city and market files at once, plus a slice of market-zones.bin per zone; the browser refuses some, and refused ones all retry together every 10 s without end. Seen 12-27 on Anita's Edinburgh save: notes/market-zones-loads-2026-12-27.md.
   - Goal: Every pack download goes through one queue, a refused one backs off, and that save opens without a refused request.
   - Other: Plan: notes/T-7989-plan.md
@@ -337,6 +337,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: The script gives a whole city one touristiness, but visits sit in a few zones (Beijing 0.74 as a place, 0.24 over its people), so its average days come out 3-12% too high on eight of ten pairs. Its limits were set with the old factor.
   - Goal: The script's average day matches the game's riders, and its limits are set again on that
   - Other: notes/T-7600-pairs.md (end). Tooling only, no trips change.
+- T-7990 [P3] {L:demand-ideas} Trip explorer says when long trips include holidays
+  - Context: Since T-7842 the trip explorer under All purposes says '133k long trips' for Tokyo to Nagoya, holidays included, and '94k long trips' with the Long trips filter. The same words mean two things. Seen in the switch tree, 12-27.
+  - Goal: Under All purposes it reads '133k holidays and long trips' (string for Anita's review), and the parts add up to it.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -401,7 +404,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
-- T-7927 [P1] {L:other-modes} {after:T-7929} The app reads a line's train type from the sim
+- T-7927 [P1] {L:other-modes} The app reads a line's train type from the sim (taking, 2026-12-27, agent t7927)
   - Context: Landing 4 of the new modes plan (T-7581), second of three. The app asks about 25 times whether a line is high speed; with four train types it must ask which type. Players see nothing yet.
   - Goal: Every price, speed, icon and rider count in the app comes from the line's train type
   - Other: Plan: notes/T-7927-plan.md (part B of notes/T-7581-landing4-plan.md)
@@ -409,18 +412,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7928-plan.md (part C of notes/T-7581-landing4-plan.md)
-- T-7929 [P1] {L:other-modes} A line stores the type of train it runs (taking, 2026-12-27, agent t7929)
-  - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
-  - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
-  - Other: Plan: notes/T-7929-plan.md (part A of notes/T-7581-landing4-plan.md). T-7927 waits for this one
 - T-7930 [P2] {L:other-modes} {after:T-7928} Boats take their numbers from the train type table
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
-- T-7982 [P2] {L:other-modes} Trams, busways and monorail take shorter ramps in 0.6
-  - Context: Landing 8 of the new modes plan, the ramp half of its table values (Anita's numbers, 12-24): 75 m a level for trams and busways, 86 for monorail. Only under the next rules.
-  - Goal: Under the next rules the shortest ramps are 75 m a level for trams and busways and 86 m for monorail; published play is unchanged.
-  - Other: Plan: notes/T-7982-plan.md. About 15 lines: cheapest folded into another simulation landing
 - T-7984 [P2] {L:other-modes} {after:T-7928} Pick Metro, Intercity and other trains in the line panel
   - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
   - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
