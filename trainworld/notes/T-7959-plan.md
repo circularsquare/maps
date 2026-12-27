@@ -55,11 +55,11 @@ A new body level: corners without a level, then the ramps. For a save from befor
 
 ## 5. This task and the next
 
-**This task is one landing (Opus, about 5 h).** The type, the store, every writer and the save format can't be parted without two models side by side. It takes away `bridge.rs` `hold_ramps` (and T-7950's joining, if that landed), the ramp steps in `cut_vertices` and `ramp_spans`, `heights_kept` with `RAMP_KEPT_M`, and joint corners kept for their level.
+**This task is one landing (Opus, about 5 h).** The type, the store, every writer and the save format can't be parted without two models side by side. It takes away `bridge.rs` `hold_ramps` whole, with what T-7950 added to it (`join_arcs`, `end_in_legs`, the second search; its Edinburgh scene stays as a test), the ramp steps in `cut_vertices` and `ramp_spans`, `heights_kept` with `RAMP_KEPT_M`, and joint corners kept for their level.
 
 **T-7958, the placed-track check watching height, is its last step.** If the context is getting long, leave it: T-7958 stays open and follows on its own.
 
-**T-7964 comes after** (`T-7964-plan.md`): drawn bridges stop adding corners, and the app stops sending a level per corner. Until then `edge_pis` fills that column from the piece's heights, and `set_edge_pis` and `preview_edge` ignore it, so no app file changes here.
+**T-7964 comes after** (`T-7964-plan.md`): drawn bridges stop adding corners, and the app stops sending a level per corner. Until then `edge_pis` fills that column from the piece's heights, and `set_edge_pis` and `preview_edge` ignore it, so no app file changes here. **Drawing is the same in between:** a stroke, its preview and `bridge.rs` work in `Pi` with levels from the app's click to the laid piece, extra corners included, and `decide` turns those levels into ramps as the piece is laid, by the rule that places them today.
 
 ## 6. What the player sees
 
@@ -77,14 +77,14 @@ A new body level: corners without a level, then the ramps. For a save from befor
 
 ## 8. Tests and done
 
-1. **T-7950's scan, 0 moved** over 1 cm on both saves, every cut (`scratch/t7950/bridge-with-scan.rs`, `t4112_tests-with-scan.rs`), run once, not kept. Its named test, `t6145_a_point_on_a_ramped_curve_moves_no_rail`, is kept with every cut in it, 600 m included.
+1. **T-7950's scan, 0 moved** over 1 cm on both saves, every cut (in `notes/T-7950/`, with how to run it), run once, not kept. Its named test, `t6145_a_point_on_a_ramped_curve_moves_no_rail`, is kept with every cut in it, 600 m included.
 2. **Her save**: `scratch/t7950/line8.mjs` says PASS 3 of 3.
 3. **Loading changes nothing**: on every held save each piece's `edge_vert` is within 1 mm of master's, and its price and time differ by no more than that rounding (0.1 mm). `held-saves.mjs --landing`, plus a one-off comparison in scratch.
 4. Cut and join are inverses, both ways round and flipped: into `lateral.rs`' `t5418_split_flip_concat_keep_the_profile`. `keep_on_ground`: one new test on R114's row (R7 already has five): a drag that leaves room, one that shortens the ramp, one refused.
 5. Save, load, save: the same bytes.
 6. `agent_cargo.py test --full`; `edit-work.mjs` on both saves, no step over 5% more (derive does less, so less is expected); one `perf_bench` for memory.
 
-Copy `line8.mjs` and the two scan files into this task's own scratch folder first (`worker_copy.py`); another task's folder is refused. Master passes `held-saves.mjs --landing`.
+Copy `line8.mjs` (`artifacts/trainworld/scratch/t7950/`) into this task's own scratch folder first (`worker_copy.py`); another task's folder is refused. Master passes `held-saves.mjs --landing`.
 
 Tests that count corners after a cut will change. List each with old and new; any other changed result: stop and report.
 
@@ -94,7 +94,7 @@ Tests that count corners after a cut will change. List each with old and new; an
 
 - `trainworld/sim/src/track/heights.rs` (new)
 - `trainworld/sim/src/track/geom.rs#vertical#fit_capped#Pi`
-- `trainworld/sim/src/track/bridge.rs#hold_ramps`
+- `trainworld/sim/src/track/bridge.rs#hold_ramps#join_arcs#end_in_legs`
 - `trainworld/sim/src/track/lateral.rs#t5418_split_flip_concat_keep_the_profile`
 - `trainworld/sim/src/track/net.rs#EdgeData`
 - `trainworld/sim/src/track/net/store.rs#edge_vertices#fit_edge`
