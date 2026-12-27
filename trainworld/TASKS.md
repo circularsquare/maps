@@ -225,9 +225,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
-- T-8018 [P2] {L:small-fixes} Narrower boxes in the track bar (taking, 2026-12-27, agent t8018)
+- T-8018 [P2] {L:small-fixes} Narrower boxes in the track bar
   - Context: Anita 12-27, with a screenshot: the boxes for flyover speed, track spacing and track count are wider than their numbers need. All share one 72 px minimum in style-main.css. She also wants 'Flyover target max speed' shortened to 'Flyover speed'.
   - Goal: Each box is as wide as its widest ordinary value and doesn't jump while stepping; the label reads Flyover speed, in every language. Also hers, 12-27: the "31 disabled" line in the Build tab goes (its hover moves to the disabled cost), and the Bus and Ferry buttons' icons are purple and teal.
+- T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
+  - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
+  - Goal: The cause of each is known, and a gap a player can see is gone
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -487,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
+- T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it (taking, 2026-12-27, agent t6212)
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
@@ -653,7 +656,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover (taking, 2026-12-27, agent t7819)
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
-- T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves (taking, 2026-12-27, agent t7869)
+- T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
@@ -692,7 +695,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
-- T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
+- T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further (taking, 2026-12-27, agent t7242)
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
 - T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes

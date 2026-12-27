@@ -1,5 +1,8 @@
 # T-7993: taking a stop off leaves every waypoint in its place
 
+**Agreed while building (orchestrator and track lead, 12-27).** The end passes to the farther of the two stops beside the one taken off, unless trains stop there both ways and only once at the one after. Where two visits become one, riders may get on if they could at either, off likewise (`only_after`). Taking the last stop off keeps the pick up and drop off settings by circle, so `(a,x1) 0, (x1,x2) 1` becomes `(a,x1) 0` out and `(x2,x1) 0` back. The three asserts of `withoutStop` for lines that aren't loops go with that branch. The other 47 differing removals were routed too: 96 of 101 end the same, 5 couldn't be compared. 2.1 G on Boston's line 94 is accepted.
+
+
 Track lead, 12-27, written new after Anita's no to the first version (waypoints past the new end coming off). Landing 1 of the design in `notes/T-8011.md`: read its "The model" first. Facts: `notes/T-7993-places-audit.md`, `notes/T-7993-diagnosis.md`. Read, nothing run. Start after T-7977 (on master). Opus, about 90 min. No new text, no rule row, no save change.
 
 ## 1. The rule

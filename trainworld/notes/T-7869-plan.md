@@ -1,5 +1,8 @@
 # T-7869: a stop's other platform is not a station passed
 
+**Agreed while building (orchestrator, 12-27).** From the review's FIX 1: the offered stations stand in the order they lie along the way out, inside a gap too, whichever way found them (an insert position while walking the way back). The test cases stand inside `an_auto_stop_stands_at_the_complex_station_serving_its_way`. On the saves 3,825 offers became 3,789, none added; 12 of the 45 suspects stay because the passing train could stop there; three one-way stops of Saint Petersburg's line 61 go too, covered by the rule.
+
+
 Rewritten 2026-12-27 after `notes/T-7869-diagnosis.md`: the first version had the wrong cause and scene. One landing, Neon (sim only), about 25 min. P3. Needn't wait for T-7993 or T-8011.
 
 ## What happens
