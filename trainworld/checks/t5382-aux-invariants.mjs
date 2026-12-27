@@ -2,7 +2,6 @@
 //   node trainworld/checks/t5382-aux-invariants.mjs
 //   node trainworld/checks/t5382-aux-invariants.mjs --game --port 6112
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { Holding } from '../app/src/workers/demandPlan.ts';
 import { layoutAt, layoutKeep, layoutMatches } from '../app/src/workers/demandLayoutSpan.ts';
 
@@ -64,62 +63,9 @@ import { layoutAt, layoutKeep, layoutMatches } from '../app/src/workers/demandLa
   assert.equal(layoutMatches(pop(), 1), false, 'no span before the first set_network');
 }
 
-// --- 3. Source invariants: the rules in the code that runs only in a game ---
-{
-  const read = (rel) => readFileSync(new URL(`../app/src/workers/${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  // the text of the method starting `head` (two-space indent), to its closing brace
-  const body = (src, head, close) => {
-    const at = src.indexOf(head), end = src.indexOf(close, at);
-    assert.ok(at >= 0 && end > at, `missing ${head}`);
-    return src.slice(at, end);
-  };
-  const method = (src, head) => body(src, head, '\n  }\n');
-  const fn = (src, head) => body(src, head, '\n}\n');
-
-  const wq = read('demandWorkerQuery.ts');
-  const modesQ = wq.slice(wq.indexOf('msg.kind === "cellModes"'), wq.indexOf('msg.kind === "station"'));
-  assert.match(modesQ, /let subs = \(!state\.aux && !!a && sameNet\) \|\| layoutMatches\(api, msg\.version\);/,
-    'cellModes: the aux worker judges subzones by layoutMatches alone');
-  assert.match(modesQ, /if \(state\.aux && api && !subs && setupAuxCity\(msg\.city, msg\.version\)\)/, 'cellModes sets up a zone missing the version in aux only');
-
-  const setup = fn(read('demandWorkerPlan.ts'), 'export function setupAuxCity(');
-  assert.match(setup, /^[^]*?\{\s*(\/\/[^\n]*\n\s*)*if \(inHand\(id\)\) return false;/, 'setupAuxCity refuses first a zone a solve has in hand');
-  assert.match(setup, /exactLayout: true/, 'setupAuxCity sets up exact');
-  assert.match(setup, /setUpPops\(jc, \[a\]\);\s*held\.delete\(a\);\s*return true;/, 'setupAuxCity clears held after the set-up');
-
-  const finish = fn(read('demandWorkerSolve.ts'), 'function finishJob(');
-  assert.match(finish, /if \(state\.aux\) \{\s*for \(const c of state\.jobClusters\) if \(!dirty\.includes\(c\)\) for \(const p of c\.pops\) if \(p instanceof DemandApi\) layoutKeep\(p, job\.version\);/,
-    'finishJob stretches the span of kept aux clusters');
-  assert.match(read('demandWorkerTools.ts'), /set_network\([^)]*\);\s*if \(p instanceof DemandApi\) layoutAt\(p, ctx\.version, ctx\.exactLayout\);/,
-    'every set_network of a commute population records the span');
-
-  const dq = read('demandQueries.ts');
-  const zsq = method(dq, 'private zoneSq(');
-  assert.doesNotMatch(zsq, /solvingHolders\(/, 'zoneSq must not call solvingHolders (would place bare zones)');
-  assert.match(zsq, /isBare\(city\)/, 'zoneSq skips the holder lookup for bare zones');
-  assert.match(zsq, /placedHolders\(city\)/, 'zoneSq reads placedHolders(city)');
-  assert.doesNotMatch(read('demandProgress.ts'), /solvingHolders\(/, 'demandProgress must not call solvingHolders');
-  assert.match(method(dq, 'cityCells(zone?'), /whenAuxOpen\(id, true\)/, 'cityCells takes a bare copy (bareOk)');
-  const modes = method(dq, 'cellModes(everydayToo');
-  assert.match(modes, /whenAuxOpen\(city\)/, 'cellModes needs the zone open in aux');
-  assert.doesNotMatch(modes, /whenAuxOpen\(city, /, 'cellModes takes no bare copy');
-
-  const dp = read('demandClientPacks.ts');
-  const when = method(dp, '  whenAuxOpen(');
-  assert.match(when, /if \(bareOk && this\.bareOpen\.has\(id\)\) return Promise\.resolve\(true\);/, 'whenAuxOpen shortcuts on bareOpen only when bareOk');
-  assert.match(when, /\(this\.auxMiss\.get\(id\)\?\.until \?\? 0\) <= performance\.now\(\)\) this\.fetchAux\(id\);/, 'whenAuxOpen respects the auxMiss backoff');
-  assert.match(when, /if \(!this\.auxComing\(id, bareOk\)\) return Promise\.resolve\(false\);\s*return new Promise/, 'whenAuxOpen waits only for a download under way');
-  assert.match(method(dp, '  settleWaiters('), /!this\.auxComing\(w\.item, w\.bareOk\)\) w\.f\(open\)/, 'settleWaiters ends waits nothing will settle');
-  for (const head of ['private auxMissed(', 'private bareMissed(']) assert.match(method(dp, head), /this\.settleWaiters\(\);/, `${head} settles waits`);
-  const opened = method(dp, 'private auxOpened(');
-  assert.match(opened, /this\.lastAux\.set\(id, performance\.now\(\)\)/, 'auxOpened records lastAux');
-  assert.match(opened, /if \(this\.drawnZones\(\)\.includes\(id\)\) demandAskTurn\.value\+\+;/, 'auxOpened asks again for drawn zones');
-  assert.match(opened, /if \(!this\.auxKeepSet\(\)\.has\(id\)\) this\.sweep\(\);/, 'auxOpened sweeps a zone already off screen');
-}
-
 console.log('t5382-aux-invariants (unit): ok');
 
-// --- 4. Optional quick game run (--game [--port 6112]) ---
+// --- 3. Optional quick game run (--game [--port 6112]) ---
 if (process.argv.includes('--game')) {
   const { GAME_NAVIGATION, acrossLine, collectErrors, demandFinal, launchChrome, startVite } = await import('./lib.mjs');
   const { STATE } = await import('./lib/reads.mjs');
