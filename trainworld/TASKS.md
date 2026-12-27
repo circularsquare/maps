@@ -108,7 +108,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
-- T-7944 [P2] {L:loading} Building while a save loads doesn't restart its trips
+- T-7944 [P2] {L:loading} Building while a save loads doesn't restart its trips (taking, 2026-12-26, agent t7944)
   - Context: By reading (T-7918's planner, 12-26): an edit while the opening save's trips are calculated starts the whole calculation again, so a player who builds during a load puts its end off with each edit; minutes on a big save. Anita 12-26: a save still loading is a game in use.
   - Goal: Edits during a load don't put its final figures off by more than their own part
   - Other: Needs a diagnosis first: how much is redone, on both player saves. After T-7920
@@ -154,10 +154,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7778 [P2] {L:edit-speed} A platform click for a stop is quick (taking, 2026-12-26, agent t7778)
-  - Context: Pointing is quick since T-7724, but a platform click still prices every place where one side can't reach its platform: big save, line 50 at 4991, about 60 s for two clicks (one-way station); line 28 at 621, about 1,000 searches and 70 s a click with Auto-build off (T-7727, 12-25). The same on master before T-7727.
-  - Goal: On the big save, a platform click answers in under about 2 seconds on either side, same result
-  - Other: notes/T-7724.md; after T-7724 and T-7744
 - T-7792 [P3] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
@@ -178,11 +174,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 2 of T-7935: when the second try for a crossover loses, the click searches the first answer again, about 40 G of 139 on Connor's Boston (line 50 at 4991). Keep the first laying instead. Files: wasm/turns.rs, crossovers.rs, detour.rs, tests/reach_tests.rs.
   - Goal: The same click with the same answer, without the repeated search
   - Other: notes/T-7935-plan.md, Landing 2 (needs its own short plan file to launch)
-- T-7970 [P2] {L:edit-speed} {after:T-7969} Stop clicks aren't offered crossovers that can't be laid
-  - Context: Landing 3 of T-7935. A Boston click that lays crossovers is still about 14 s after landing 1 and about 5 s after this one by the plan's numbers, so count the three clicks again and plan what is left. Files: wasm/turns.rs, crossovers.rs, net/propose.rs, xo_room.rs.
-  - Goal: Such a click answers in under about 2 seconds, with the same answer
+- T-7970 [P2] {L:edit-speed} {after:T-7969} One search lays all the crossovers a stop click needs
+  - Context: Each crossover of a trip gets its own full search, 25 G each on Boston's line 60 at 5515, where the first search already found the whole trip. Landing 1 lays the trip whole. Landing 2 is T-7935's landing 3 (crossovers that can't be laid aren't offered), after a new count.
+  - Goal: The trial build at 5515 goes from 173 to about 60 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-26, agent t7973)
   - Context: Two faults, counted 12-26. Each platform hover works out again where its station goes: 286 of 339 G on the big save (line 28 at 573). And where no place works, every place is searched to its end, 55 s for the station hover alone. Boston's line 60 at 5515 is slow over new crossovers, partly T-7969's and T-7970's.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
@@ -229,9 +225,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
-- T-7971 [P2] {L:small-fixes} Picking one track highlights only that track (taking, 2026-12-26, agent t7971)
-  - Context: Anita 12-26: with one arrow picked in the selection bar (panel says Track 1, Westbound), the map still shows the whole double track as selected, in Traffic at least. Confusing. notes/T-7971-diagnosis.md.
-  - Goal: The map highlights exactly the tracks that are selected, in every view
 - T-7972 [P3] {L:small-fixes} Track panel says what the track is, with shorter upkeep (taking, 2026-12-26, agent t7972)
   - Context: Anita 12-26: call normal rail 'train track' in the track panel, as against high speed and tram; 'Slowest limit' is confusing, say curve or ramp speed limit; the upkeep hover is hard to read, reword it and show only the price and multipliers that apply to this track. Draft: notes/T-7972-draft.md.
   - Goal: The panel names the track's kind and the limit's cause, and the hover holds only this track's upkeep
@@ -399,10 +392,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7595 [P2] {L:other-modes} Trams hold the same number of riders everywhere (taking, 2026-12-26, agent t7595)
-  - Context: Found reading for T-7581: when riders choose a route a tram section holds 120 (180 at crush), but the full-train count and the load bars use 160 (240). So a tram can look less full than riders treat it.
-  - Goal: One number of riders per tram section for route choice, full trains and load bars
-  - Other: notes/T-7581.md; artifacts/trainworld/scratch/t7581/survey/findings.md, fault 1. Moves tram trip figures: decide the number with her answers in T-7581
 - T-7676 [P3] {L:other-modes} Bus preview links to the station the stop belongs to
   - Context: Found reviewing T-7544: while redrawing a bus route held to a station, the preview highlights the nearest station and draws the dashed link to it, even when the stop belongs to another. The route saves right; only the picture while drawing is wrong. No player report.
   - Goal: While drawing a bus route, the highlight and link show the station each stop will belong to
@@ -427,7 +416,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7581-landing4-plan.md, part C
-- T-7929 [P2] {L:other-modes} {after:T-7595} A line stores the type of train it runs
+- T-7929 [P2] {L:other-modes} A line stores the type of train it runs
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
@@ -657,10 +646,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
-- T-7782 [P1] {L:track-rework} {goal:T6} A waypoint names the stop it follows (taking, 2026-12-26, agent t7782)
-  - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'. The one-way switch is T-7956.
-  - Goal: A waypoint names the stop it follows, set when stops are written with no repair after each route; every line on the held saves runs the same route
-  - Other: notes/T-7782-plan.md; after T-7727 B and the 0.5.2 update; one-way loops take off waypoints that only fit the other direction (her yes, 12-24)
 - T-7783 [P2] {L:track-rework} One message adds, drops or moves a stop or waypoint
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
@@ -701,11 +686,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
-- T-7959 [P1] {L:track-rework} {goal:T1} Track stores where its ramps are
+- T-7959 [P1] {L:track-rework} {goal:T1} Track stores where its ramps are (taking, 2026-12-26, agent t7959)
   - Context: Anita 12-26: 'yeah maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Its two rules are OK'd. Waits for its check, T-7950 and T-7935 landing 1.
   - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
   - Other: notes/T-7959-plan.md (checked before it starts)
-- T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build
+- T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build (taking, 2026-12-26, agent t7960)
   - Context: Build a shortcut, redraw deleted track or turn one-way track back, and a line on a long detour stays on it: it only looks again when track it already runs on changes. Also a crossover drawn to cure the detour. Anita agreed 12-25: where track for a shorter way exists, the game takes it.
   - Goal: After such an edit a line with a detour takes the shorter way, unless the player picked its way; other lines stay put
   - Other: notes/T-7960.md; world/impact.rs affected_lines; compare R32
@@ -855,10 +840,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-7947 [P2] {L:landings} Trees share six fixed Rust build folders (taking, 2026-12-26, agent t7947)
-  - Context: Landing B of T-7775's plan: rustc puts its folder in the key of its saved work, so the warm copy each new tree gets never helps, and a tree's first test build takes about 7.8 min against 2.9 later (12-23 to 12-26 logs). About 275 agent minutes a day by estimate.
-  - Goal: A tree's first test build takes about as long as a later one, and no tree can test another tree's program
-  - Other: notes/T-7947-plan.md, after T-7775 and T-7938
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
