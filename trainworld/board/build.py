@@ -43,14 +43,15 @@ AREAS = [
 # Board order of columns; a line takes the first of these that any of its open tasks has, except
 # that "done" is only for lines with no open tasks.
 COLUMNS = [
-    ("progress", "In progress"),   # the tasks agents are on, as cards like Up next
+    ("progress", "In progress"),   # tasks with something running, as cards like Up next
+    ("waiting", "Waiting to go in"),   # taken tasks with nothing running, as cards too
     ("upnext", "Up next"),         # the queue in board-live.json; no line takes it as its column
     ("you", "Waiting on you"),
     ("ready", "Ready"),            # one pool; lines sort inside a cell by their best task's priority (board.js)
     ("after", "Waiting on another task"),
     ("done", "Done this week"),
 ]
-LINE_ORDER = ["you", "ready", "after"]   # "progress" and "upnext" list tasks, not lines
+LINE_ORDER = ["you", "ready", "after"]   # the other columns list tasks, not lines
 UPDATES = {"track-stations": "Track and stations update", "scheduling-fares": "Scheduling and fares update"}
 UNSORTED = "not-sorted"
 DONE_DAYS = 7
@@ -201,9 +202,11 @@ def wait_status(t, ends):
 
 
 def task_status(t, busy, ends=None):
-    if t["id"] in busy or t["taking"]:
+    """busy: the ids something is running on."""
+    if t["id"] in busy:
         return "progress"
-    return wait_status(t, ends)
+    status = wait_status(t, ends)
+    return "waiting" if t["taking"] and status != "you" else status
 
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -261,7 +264,7 @@ def filter_live_agents(agents, root=TW, alive_fn=None, runs=None):
     return [a for a in agents if a.get("name") not in stale]
 
 
-# Approved 8-stage display list (notes/T-6008.md), ordered from highest to lowest precedence.
+# The running stages (notes/T-6008.md), ordered from highest to lowest precedence.
 STAGES = (
     ("landing", "Landing"),
     ("measuring", "Measuring"),
@@ -269,7 +272,6 @@ STAGES = (
     ("building", "Building"),
     ("diagnosis", "Diagnosis or design"),
     ("planning", "Planning"),
-    ("between", "Between runs"),
     ("helper", "Helper"),
 )
 STAGE_LABEL = dict(STAGES)
@@ -287,9 +289,13 @@ def _local_to_iso(s):
     return dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else ""
 
 
-def _is_waiting(tasks_by_id, tid, ends=None):
-    t = tasks_by_id.get(tid)
-    return bool(t and wait_status(t, ends) != "ready")
+def _names_by_task(rows):
+    """{task id: the name of the first row on it}."""
+    out = {}
+    for row in rows:
+        for tid in TASK_TOKEN_RE.findall(str(row.get("task") or "")):
+            out.setdefault(tid, row.get("name"))
+    return out
 
 
 def _task_for_tree(tree, raw_agents, tasks_by_id):
@@ -436,35 +442,28 @@ def _measuring_items(cores_data, procs, open_trees, raw_agents, tasks_by_id):
 def _helper_items(root, tasks_by_id):
     out = []
     for h in board_helpers.load(root):
-        stage = h.get("stage")
-        if stage not in STAGE_LABEL:
-            continue
+        stage = h["stage"]
         task = str(h.get("task") or "")
-        tree = str(h.get("tree") or "")
+        topic = str(h.get("topic") or "")
+        doing = str(h.get("doing") or "")
+        tids = TASK_TOKEN_RE.findall(task)
+        closed = bool(tids) and not any(tid in tasks_by_id for tid in tids)
         if stage == "helper":
-            out.append({
-                "name": h["name"],
-                "task": "",
-                "topic": str(h.get("topic") or h.get("doing") or h["name"]),
-                "tree": tree,
-                "stage": "helper",
-                "stage_label": STAGE_LABEL["helper"],
-                "doing": str(h.get("doing") or ""),
-                "started": str(h.get("started") or ""),
-            })
+            # a general helper outlives the task it names; one on an open task counts as running it
+            task = "" if closed or not tids else task
+            topic = topic or doing or h["name"]
+            if task:
+                doing = doing or topic
+        elif closed:
             continue
-        if task:
-            tids = TASK_TOKEN_RE.findall(task)
-            if tids and not any(tid in tasks_by_id for tid in tids):
-                continue
         out.append({
             "name": h["name"],
             "task": task,
-            "topic": str(h.get("topic") or ""),
-            "tree": tree,
+            "topic": topic,
+            "tree": str(h.get("tree") or ""),
             "stage": stage,
             "stage_label": STAGE_LABEL[stage],
-            "doing": str(h.get("doing") or ""),
+            "doing": doing,
             "started": str(h.get("started") or ""),
         })
     return out
@@ -517,9 +516,41 @@ def _last_reports(root, rows):
     return out
 
 
+def _waiting_items(root, live_names, raw_agents, tasks_by_id, busy, runs, ends):
+    """Board-live.json rows whose run stopped (launched, not landed or released), cut to the tasks that wait."""
+    stopped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
+    if not stopped:
+        return []
+    if runs is None:
+        runs = run_history.runner_runs(str(root), run_history.ALL_RUN_DIRS)
+    reports_by_name = _last_reports(root, stopped)
+    out = []
+    for a in stopped:
+        tids = TASK_TOKEN_RE.findall(str(a.get("task") or ""))
+        waiting = [tid for tid in tids
+                   if tid in tasks_by_id and task_status(tasks_by_id[tid], busy, ends) == "waiting"]
+        if tids and not waiting:
+            continue
+        task = ", ".join(waiting)
+        latest = run_history._latest_runner(a, runs)
+        report = reports_by_name.get(a.get("name")) or {}
+        done = re.search(r"^Fate: done\s*$", str(report.get("text") or ""), re.M)
+        out.append({
+            "name": str(a.get("name") or ""),
+            "task": task,
+            "tree": str(a.get("tree") or ""),
+            "stage": "waiting",
+            "stage_label": "Written" if done else "Waiting",
+            "doing": _agent_doing({**a, "task": task}, tasks_by_id),
+            "started": str(a.get("started") or ""),
+            "reported": report.get("at") or _local_to_iso((latest or {}).get("ended")),
+        })
+    return sorted(out, key=lambda it: (it["started"] or it["reported"], it["name"]))
+
+
 def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, procs=None,
                   runs=None, ends=None):
-    """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
+    """Display-only rows: everything running (T-6008), then, with stage "waiting", the stopped board rows."""
     if procs is None:
         procs = process_lines() or []
     open_trees = {
@@ -553,33 +584,6 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
             item["readonly"] = ro
         items.append(item)
 
-    # Stage 2 (not running): board-live.json rows that filter_live_agents dropped (launched, not released/landed).
-    # "Between runs" is the work waiting for its landing; anything else that stopped is paused.
-    dropped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
-    if dropped:
-        if runs is None:
-            runs = run_history.runner_runs(str(root), run_history.ALL_RUN_DIRS)
-        reports_by_name = _last_reports(root, dropped)
-        for a in dropped:
-            task = str(a.get("task") or "")
-            tids = TASK_TOKEN_RE.findall(task)
-            if tids and not any(tid in tasks_by_id and not _is_waiting(tasks_by_id, tid, ends) for tid in tids):
-                continue
-            latest = run_history._latest_runner(a, runs)
-            report = reports_by_name.get(a.get("name")) or {}
-            reported = report.get("at") or _local_to_iso((latest or {}).get("ended"))
-            done = re.search(r"^Fate: done\s*$", str(report.get("text") or ""), re.M)
-            items.append({
-                "name": str(a.get("name") or ""),
-                "task": task,
-                "tree": str(a.get("tree") or ""),
-                "stage": "between",
-                "stage_label": STAGE_LABEL["between"] if done else "Paused",
-                "doing": _agent_doing(a, tasks_by_id),
-                "started": str(a.get("started") or ""),
-                "reported": reported,
-            })
-
     # Deduplicate by task/tree, keeping the highest-precedence stage per work unit
     by_key = {}
     for it in items:
@@ -611,7 +615,9 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
                 it = {**it, "tree": fallback_tree}
             out.append(it)
 
-    out.sort(key=lambda it: (STAGE_RANK[it["stage"]], it.get("started") or it.get("reported") or "", it["name"]))
+    out.sort(key=lambda it: (STAGE_RANK[it["stage"]], it.get("started") or "", it["name"]))
+    out.extend(_waiting_items(root, live_names, raw_agents, tasks_by_id, _names_by_task([*(live_agents or []), *out]),
+                              runs, ends))
     for it in out:
         for key in ("doing", "topic"):
             if (whole := it.get(key)) and (cut := short(whole)) != whole:
@@ -673,15 +679,13 @@ def main():
                              heads=heads, ask_rows=asks)
     tasks = parse_tasks(tasks_text, ends)
     tasks_by_id = {t["id"]: t for t in tasks}
-    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=runs, ends=ends)
-    busy, task_stage = {}, {}
-    for a in agents:
-        for tid in TASK_TOKEN_RE.findall(str(a.get("task", ""))):
-            busy.setdefault(tid, a.get("name"))
-    for it in running:
-        for tid in TASK_TOKEN_RE.findall(str(it.get("task", ""))):
-            if it["stage"] == "between" and not _is_waiting(tasks_by_id, tid, ends):
-                busy.setdefault(tid, it.get("name"))
+    rows = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=runs, ends=ends)
+    running = [r for r in rows if r["stage"] != "waiting"]
+    waiting = [r for r in rows if r["stage"] == "waiting"]
+    busy = _names_by_task([*agents, *running])
+    task_stage = {}
+    for it in rows:
+        for tid in TASK_TOKEN_RE.findall(it["task"]):
             task_stage.setdefault(tid, (it["stage"], it["stage_label"]))
 
     by_slug = {}
@@ -705,7 +709,9 @@ def main():
         # a P4 task nobody is on and nobody waits on is parked: it is left out of the open counts
         t["p4"] = t["pri"] == "P4" and t["status"] in ("ready", "after")
         t["agent"] = busy.get(t["id"]) or t["taker"]
-        if t["status"] == "progress" and t["id"] in task_stage:
+        if t["status"] == "waiting":
+            t["stage"], t["stage_label"] = task_stage.get(t["id"], ("waiting", "Waiting"))
+        elif t["status"] == "progress" and t["id"] in task_stage:
             t["stage"], t["stage_label"] = task_stage[t["id"]]
         h = run_history.history(str(live_root), [t["id"]], src=run_sources)
         if h["runs"]:
@@ -761,7 +767,8 @@ def main():
         "tasks": task_out,
         "upnext": [i for i in task_tool.chain_first(live.get("upnext") or [], heads) if i in task_out],
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
-                 "builds": builds, "agents": agents, "running": running, "runs": live.get("runs") or []},
+                 "builds": builds, "agents": agents, "running": running, "waiting": waiting,
+                 "runs": live.get("runs") or []},
         "cores": co,
         "rebuildq": queue,
         "worktrees": wt,

@@ -126,7 +126,8 @@ def load(root):
     found = {}
     for t in build.parse_tasks(Path(paths.tasks).read_text(encoding="utf-8")):
         t["line"] = t["lines"][0] if t["lines"] else ""
-        t["status"] = build.task_status(t, busy)
+        # this drawing shows a taken task as running: it doesn't read which runs have stopped
+        t["status"] = build.task_status(t, {*busy, t["id"]} if t["taking"] else busy)
         t["agent"] = busy.get(t["id"]) or t["taker"]
         t["queue"] = queue.index(t["id"]) + 1 if t["id"] in queue else None
         if t["status"] == "ready" and t["queue"]:

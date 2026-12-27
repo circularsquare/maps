@@ -132,7 +132,7 @@ class RunningNowTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in running if r.get("task") == "T-103"), 1)
 
         self.assertEqual(by_task["T-101"]["stage"], "building")
-        self.assertEqual(by_task["T-102"]["stage"], "between")
+        self.assertEqual(by_task["T-102"]["stage"], "waiting")
         self.assertTrue(by_task["T-102"].get("reported"))
         self.assertEqual(by_task["T-103"]["stage"], "review")
         self.assertEqual(by_task["T-103"]["doing"], "close check")
@@ -174,11 +174,20 @@ class RunningNowTests(unittest.TestCase):
         rows = build.build_running(live, [row], self.tasks_by_id, [], None, root=self.root, procs=[])
         return rows[0]["stage_label"]
 
-    def test_handed_back_paused_says_paused(self):
-        self.assertEqual(self._row_after("Paused: half done.\nFate: left: the rest\nEND OF REPORT"), "Paused")
+    def test_handed_back_unfinished_says_waiting(self):
+        self.assertEqual(self._row_after("Paused: half done.\nFate: left: the rest\nEND OF REPORT"), "Waiting")
 
-    def test_waiting_for_its_landing_says_between_runs(self):
-        self.assertEqual(self._row_after("Done.\nFate: done\nEND OF REPORT"), "Between runs")
+    def test_handed_back_finished_says_written(self):
+        self.assertEqual(self._row_after("Done.\nFate: done\nEND OF REPORT"), "Written")
+
+    def test_a_helper_runs_one_task_of_a_stopped_row(self):
+        board_helpers.add(self.root, "rows", "helper", task="T-102", topic="the checks")
+        row = {"name": "t101", "task": "T-101, T-102", "tree": "t101"}
+        rows = build.build_running([], [row], self.tasks_by_id, [], None, root=self.root, procs=[])
+        self.assertEqual([(r["stage"], r["task"]) for r in rows], [("helper", "T-102"), ("waiting", "T-101")])
+        busy = build._names_by_task([r for r in rows if r["stage"] != "waiting"])
+        self.assertEqual([build.task_status(self.tasks_by_id[i], busy) for i in ("T-101", "T-102")],
+                         ["waiting", "progress"])
 
     def test_running_but_quiet_says_building(self):
         self.assertEqual(self._row_after(quiet_min=8), "Building")

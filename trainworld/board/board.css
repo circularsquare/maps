@@ -8,6 +8,7 @@
   --soft: #f0f0f0;
   --accent: #4a6f94;
   --s-progress: #3d7dca;
+  --s-waiting: #b0608f;
   --s-upnext: #1f9399;
   --s-you: #d9822b;
   --s-ready: #2f9a55;
@@ -33,6 +34,7 @@
     --soft: #222222;
     --accent: #8fb0cf;
     --s-progress: #5a9be6;
+    --s-waiting: #cf82af;
     --s-upnext: #3bb0b5;
     --s-you: #e6994a;
     --s-ready: #46b56d;
@@ -318,7 +320,7 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
 #strip .sitem.agent { white-space: normal; }
 #strip .stage { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: #eef1f5; color: #374151; vertical-align: baseline; }
 #strip .stage.st-building { background: #dbeafe; color: #1d4ed8; }
-#strip .stage.st-between { background: #fef3c7; color: #92400e; }
+#strip .stage.st-waiting { background: #fef3c7; color: #92400e; }
 #strip .stage.st-review { background: #ede9fe; color: #5b21b6; }
 #strip .stage.st-diagnosis { background: #e0f2fe; color: #0369a1; }
 #strip .stage.st-landing { background: #dcfce7; color: #166534; }
@@ -342,8 +344,8 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 #grid-wrap { overflow-x: auto; }
 #grid {
   display: grid;
-  grid-template-columns: 120px repeat(7, minmax(150px, 1fr));
-  min-width: 1200px;
+  grid-template-columns: 120px repeat(8, minmax(150px, 1fr));
+  min-width: 1350px;
 }
 .colhead {
   position: sticky;

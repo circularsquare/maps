@@ -1,7 +1,7 @@
 // The track rework view (T-5782). Open tasks are laid out by build.py (track_layout); done tasks sit in the band below.
 
 const TRACK_MIN_RE = /\babout (\d+) min/i;
-const TRACK_STATES = [['done', 'Done'], ['progress', 'In progress'], ['upnext', 'Up next'], ['ready', 'Ready'], ['after', 'Waiting']];
+const TRACK_STATES = [['done', 'Done'], ['progress', 'In progress'], ['waiting', 'Waiting to go in'], ['upnext', 'Up next'], ['ready', 'Ready'], ['after', 'Waiting']];
 let TRACK_LAYOUT = {};   // id -> {row, col, after}, as last drawn
 
 function trackModel() {
@@ -20,7 +20,7 @@ function trackModel() {
 
 /** the task's state on this view: one of TRACK_STATES' keys */
 function trackState(t) {
-  if (t.status === 'progress') return 'progress';
+  if (t.status === 'progress' || t.status === 'waiting') return t.status;
   if ((DATA.upnext || []).includes(t.id)) return 'upnext';
   return t.status === 'ready' ? 'ready' : 'after';
 }
@@ -38,8 +38,7 @@ function trackCard(t, m, q) {
   const min = trackMinutes(t);
   const planned = m.tr.planned.includes(t.id);
   const runText = agent
-    ? `${(agent.stage_label || 'running').toLowerCase()}${agent.reported ? `, reported ${ago(agent.reported)}`
-      : agent.started ? ` ${ago(agent.started)}` : ''}`
+    ? `${(agent.stage_label || 'running').toLowerCase()}${agent.started ? ` ${ago(agent.started)}` : ''}`
     : null;
   card.append(...[el('div', { class: 'tv-tags' },
     el('span', { class: `tv-plan${planned ? ' yes' : ''}` }, planned ? 'Planned' : 'No plan'),

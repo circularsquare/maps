@@ -82,7 +82,7 @@ class TaskWaits(unittest.TestCase):
         self.assertIn("T-2", tasks.start_candidates(self.r)[2])
         card = build.parse_tasks(text, ends)[1]
         self.assertEqual(build.task_status(card, {}, ends), "ready")
-        self.assertFalse(build._is_waiting({"T-2": card}, "T-2", ends))
+        self.assertEqual(build.wait_status(card, ends), "ready")
 
     def test_release(self):
         tag = "{after:v0.5.0.3}"

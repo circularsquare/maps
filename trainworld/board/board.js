@@ -649,35 +649,11 @@ function renderStrip() {
   strip.replaceChildren();
   const row = (label, ...kids) => el('div', { class: 'srow' }, el('span', { class: 'slab' }, label), el('div', { class: 'sitems' }, ...kids));
 
-  // agents on the same task doing the same thing in the same stage share one item
   const running = live.running || live.agents || [];
-  const groups = [];
-  for (const a of running) {
-    const stage = a.stage || 'building';
-    const stageLabel = a.stage_label || (stage === 'building' ? 'Building' : stage);
-    const doing = a.doing || '';
-    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.stage === stage && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
-    if (g) g.names.push(a.name);
-    else groups.push({ task: a.task, topic: a.topic || '', full: a.full || null, stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
-  }
   strip.append(row(`Running now ${running.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
-    groups.length ? groups.map((g) => {
-      const badge = el('span', { class: `stage st-${g.stage}` }, g.stageLabel);
-      const timing = g.stage === 'between' && g.reported
-        ? el('span', { class: 'time' }, ` reported ${ago(g.reported)}`)
-        : (g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : (g.age ? el('span', { class: 'time' }, ` ${g.age}`) : null));
-      if (g.stage === 'helper' && !g.task) {
-        return el('span', { class: 'sitem agent' }, badge, ' ', el('b', { title: g.full }, `helper: ${g.topic || g.names.join(', ')}`), timing);
-      }
-      return el('span', { class: 'sitem agent' },
-        badge, ' ',
-        el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
-        g.doing ? el('span', { class: 'doing', title: g.full }, ' ', rich(g.doing)) : null,
-        g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
-        g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
-        timing);
-    })
-      : el('span', { class: 'quiet' }, 'None running')));
+    running.length ? stripItems(running) : el('span', { class: 'quiet' }, 'None running')));
+  const waiting = live.waiting || [];
+  if (waiting.length) strip.append(row(`Waiting to go in ${waiting.length}`, stripItems(waiting)));
 
   const wt = DATA.worktrees || [];
   if (wt.length) {
@@ -700,6 +676,35 @@ function renderStrip() {
       c && c.cap != null ? el('span', { class: 'sitem' }, `${c.claimed} of ${c.cap} claimed`) : el('span', { class: 'sitem quiet' }, 'ledger not readable'),
       claims.map((x) => el('span', { class: 'sitem' }, el('b', {}, x.name), ` ${x.cores}`, el('span', { class: 'time' }, ` ${x.age}`))),
       rebuildQueue(DATA.rebuildq))));
+}
+
+// agents on the same task doing the same thing in the same stage share one item
+function stripItems(rows) {
+  const groups = [];
+  for (const a of rows) {
+    const stage = a.stage || 'building';
+    const stageLabel = a.stage_label || (stage === 'building' ? 'Building' : stage);
+    const doing = a.doing || '';
+    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.stage === stage && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
+    if (g) g.names.push(a.name);
+    else groups.push({ task: a.task, topic: a.topic || '', full: a.full || null, stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
+  }
+  return groups.map((g) => {
+    const badge = el('span', { class: `stage st-${g.stage}` }, g.stageLabel);
+    const timing = g.stage === 'waiting' && g.reported
+      ? el('span', { class: 'time' }, ` reported ${ago(g.reported)}`)
+      : (g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : (g.age ? el('span', { class: 'time' }, ` ${g.age}`) : null));
+    if (g.stage === 'helper' && !g.task) {
+      return el('span', { class: 'sitem agent' }, badge, ' ', el('b', { title: g.full }, `helper: ${g.topic || g.names.join(', ')}`), timing);
+    }
+    return el('span', { class: 'sitem agent' },
+      badge, ' ',
+      el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
+      g.doing ? el('span', { class: 'doing', title: g.full }, ' ', rich(g.doing)) : null,
+      g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
+      g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
+      timing);
+  });
 }
 
 // tools/rebuildq.py: what runs, how many wait (on her only when held on her words), the last to end
@@ -820,8 +825,8 @@ function renderGrid() {
     if (m !== null) shown.set(line.slug, m);
   }
   const perCol = {};
-  perCol.upnext = upnextTasks(q).length;
-  perCol.progress = progressTasks(q).length;
+  const cardCols = { progress: statusTasks('progress', q), waiting: statusTasks('waiting', q), upnext: upnextTasks(q) };
+  for (const [k, ts] of Object.entries(cardCols)) perCol[k] = ts.length;
   for (const line of VIEW) if (shown.has(line.slug)) { const k = colId(line); perCol[k] = (perCol[k] || 0) + 1; }
   const asks = (DATA.asks || []).filter((a) => !q || `${a.title || ''} ${a.text}`.toLowerCase().includes(q));
   if (asks.length) perCol.you = (perCol.you || 0) + asks.length;
@@ -845,8 +850,8 @@ function renderGrid() {
     grid.append(el('div', { class: 'rowhead' }, area.name, colGrip(0)));
     for (const [i, col] of cols.entries()) {
       const cell = el('div', { class: 'cell', 'data-area': area.slug, 'data-status': col.key }, i + 1 < last ? colGrip(i + 1) : null);
-      if (col.key === 'upnext' || col.key === 'progress') {
-        for (const t of col.key === 'upnext' ? upnextTasks(q) : progressTasks(q)) if (upnextArea(t) === area.slug) cell.append(taskCard(t, col.key));
+      if (cardCols[col.key]) {
+        for (const t of cardCols[col.key]) if (upnextArea(t) === area.slug) cell.append(taskCard(t, col.key));
         grid.append(cell);
         continue;
       }
@@ -935,16 +940,17 @@ function askPanel(id) {
 function upnextTasks(q) {
   return (DATA.upnext || []).map((id) => DATA.tasks[id]).filter((t) => t && (!q || taskHits(t, q)));
 }
-// "In progress" lists the tasks agents are on, like Up next, in priority then id order.
-function progressTasks(q) {
-  return Object.values(DATA.tasks).filter((t) => t.status === 'progress' && (!q || taskHits(t, q)))
+// "In progress" and "Waiting to go in" list tasks, like Up next, in priority then id order.
+function statusTasks(status, q) {
+  return Object.values(DATA.tasks).filter((t) => t.status === status && (!q || taskHits(t, q)))
     .sort((a, b) => (PRI_RANK[a.pri] || 9) - (PRI_RANK[b.pri] || 9) || num(a.id) - num(b.id));
 }
 function upnextArea(t) { return (lineOf(t.line) || {}).area || 'ops'; }
 function taskCard(t, col) {
   const line = lineOf(t.line);
+  const note = col === 'progress' ? t.agent : col === 'waiting' ? t.stage_label : null;
   return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
-    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), col === 'progress' && t.agent ? el('div', { class: 'agent', title: t.agent }, t.agent) : null, priBadge(t.pri)),
+    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), note ? el('div', { class: 'agent', title: note }, note) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),
     el('div', { class: 'foot' }, line ? el('div', { class: 'sub' }, line.name) : null, runBadge(t)));
 }
