@@ -28,8 +28,9 @@ use super::profile::{self, Hold, Profile};
 use super::moves::{self, Move, Moves, Pair, Train};
 use super::service::{TimingKey, hold_plan, lattice_deps, lattice_deps_local, lattice_deps_local_moved, lattice_deps_moved, profile_with_plan, Cal, Dep, Lattice, LineSvc, Service, Variant, HANDOVER_MAX_S, HANDOVER_TOL_S, NO_PLACE};
 
-/// Variants per run and slot, besides the slot's own timetable.
-pub const MAX_VARS: usize = 16;
+/// Variants per run and slot, besides the slot's own timetable: all a trip's `var` (a byte) can name. Merging past it makes
+/// trains wait where nothing passes them, so it is as high as it goes.
+pub const MAX_VARS: usize = u8::MAX as usize;
 /// The numbers a trip's profile index keeps per (line, run, slot): every `Trip::var`, a byte
 /// (`((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`). The index only names a profile; `profile_meta` holds
 /// no more rows than a line has.
@@ -57,7 +58,7 @@ mod group;
 pub use group::GroupKey;
 
 /// By line, then by run and what each was built from.
-pub type Memo = HashMap<u32, HashMap<(u8, Vec<u64>), Profile>>;
+pub type Memo = HashMap<u32, HashMap<(u8, Vec<u64>), std::sync::Arc<Profile>>>;
 type Plans = HashMap<(u32, u8, Vec<u64>), Rc<profile::HoldPlan>>;
 
 /// Profiles built this time, and those built last time to take again (`Service::timing_memo`).
@@ -100,7 +101,7 @@ impl Built {
 
     /// `profile_with`, or the same profile built before: by line, run, its free run (a rebuilt run
     /// differs there), the line's dwell and turnaround, and the holds.
-    fn prof(&mut self, ls: &LineSvc, l: u32, r: usize, stop_holds: &[f64], holds: &[Hold]) -> Profile {
+    fn prof(&mut self, ls: &LineSvc, l: u32, r: usize, stop_holds: &[f64], holds: &[Hold]) -> std::sync::Arc<Profile> {
         let run = &ls.runs[r];
         let mut key: Vec<u64> = vec![run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, ls.stand.dwell_s.to_bits(), ls.stand.terminus_s.to_bits()];
         key.extend(stop_holds.iter().map(|x| x.to_bits()));
@@ -119,7 +120,7 @@ impl Built {
                 pk.extend(holds.iter().flat_map(|h| [h.s.to_bits(), h.delay.to_bits(), h.span.to_bits()]));
                 let memo = self.plan_memos.entry((l, r as u8, pk[..3].to_vec())).or_default();
                 let plan = self.plans.entry((l, r as u8, pk)).or_insert_with(|| Rc::new(hold_plan(run, holds, memo))).clone();
-                profile_with_plan(ls.stand, run, stop_holds, &plan)
+                std::sync::Arc::new(profile_with_plan(ls.stand, run, stop_holds, &plan))
             }
         };
         new.insert(k, p.clone());
@@ -1157,7 +1158,7 @@ fn wait_resources_of(cap: &super::capacity::Capacity, res: impl Iterator<Item = 
 
 /// Shared passing-station setup for one slow run and slot (`passing_waits` and `count_end_wait_k`).
 struct WaitSetup {
-    base: Profile,
+    base: std::sync::Arc<Profile>,
     base_holds: Vec<f64>,
     hcap: f64,
     stations: Vec<(usize, f64, Vec<Pass>)>,
@@ -1812,7 +1813,9 @@ fn fit_variant(
 }
 
 /// `cluster` for following keys `(stand, x0, delay, lost, v0)`: alike ones merge to the larger stand
-/// and delay and the earlier start, keeping unlike `(lost, v0)` apart as a last resort.
+/// and delay and the earlier start, keeping unlike `(lost, v0)` apart as a last resort. Trains with
+/// neither stand nor delay run one timetable whatever their start and `lost`, so their keys share the
+/// smallest of each (the latest start, 0), which moves nothing they merge with.
 fn cluster_follow(items: &[(f64, f64, f64, f64, u8)]) -> (Vec<(f64, f64, f64, f64, u8)>, Vec<usize>) {
     let mut starts: Vec<f64> = items.iter().map(|x| x.1).collect();
     starts.sort_by(f64::total_cmp);
@@ -1820,10 +1823,18 @@ fn cluster_follow(items: &[(f64, f64, f64, f64, u8)]) -> (Vec<(f64, f64, f64, f6
     // an earlier start is the larger key's part, as `cluster` merges by the larger part
     let keys: Vec<Vec<i64>> = items
         .iter()
-        .map(|&(st, x0, dl, lost, v0)| vec![step(st), -(starts.iter().position(|&s| s == x0).unwrap() as i64), step(dl), step(lost), v0 as i64])
+        .map(|&(st, x0, dl, lost, v0)| {
+            let (start, lost) = if step(st) == 0 && step(dl) == 0 { (starts.len() - 1, 0) } else { (starts.iter().position(|&s| s == x0).unwrap(), step(lost)) };
+            vec![step(st), -(start as i64), step(dl), lost, v0 as i64]
+        })
         .collect();
-    let (reps, which) = cluster(&keys, |m, is| is.iter().all(|&i| keys[i][3] == m[3] && keys[i][4] == m[4]));
-    let out = reps.into_iter().map(|k| (k[0] as f64 * STEP_S, starts[(-k[1]) as usize], k[2] as f64 * STEP_S, k[3] as f64 * STEP_S, k[4] as u8)).collect();
+    // (by what each train did lose: one with no stand or delay may not take on another's past its room)
+    let (reps, which) = cluster(&keys, |m, is| is.iter().all(|&i| step(items[i].3) == m[3] && keys[i][4] == m[4]));
+    let mut out: Vec<_> = reps.into_iter().map(|k| (k[0] as f64 * STEP_S, starts[(-k[1]) as usize], k[2] as f64 * STEP_S, 0.0f64, k[4] as u8)).collect();
+    // the most any of its trains did lose, which the key of one with no stand or delay leaves out
+    for (x, &k) in items.iter().zip(&which) {
+        out[k].3 = out[k].3.max(step(x.3) as f64 * STEP_S);
+    }
     (out, which)
 }
 

@@ -731,8 +731,9 @@ impl TrackWorld {
     }
 
     /// The gap pass, then the trains' own timetables worked out from its moves. The pass reads the pairs timed at the
-    /// player's spacing (`timing::spaced_pairs`) and each slot's own timetable (`line_trips_plain`), so nothing it moves
-    /// feeds back into it and one round is enough.
+    /// player's spacing (`timing::spaced_pairs`) and each slot's own timetable without the stored end wait
+    /// (`line_trips_plain`), so neither its moves nor that wait feeds back into it and one round is enough. The exception is
+    /// a line with auto-space on, whose stored wait is room for the pass.
     fn gap_and_time(&mut self, snap: Option<&RunSnap>, changed: &mut Vec<bool>) -> Vec<(u32, [Option<[u32; 2]>; SLOTS])> {
         #[cfg(test)]
         crate::track::scans::count("rt.gap_rounds", 1);

@@ -119,7 +119,8 @@ pub struct Run {
 pub struct Variant {
     pub stop_holds: Vec<f64>,
     pub holds: Vec<Hold>,
-    pub prof: Profile,
+    /// Shared with `Service::timing_memo`.
+    pub prof: Arc<Profile>,
 }
 
 impl Run {
@@ -1311,7 +1312,7 @@ impl Service {
                     } else {
                         0
                     };
-                    let len = ls.trip_len_var(net, l as u32, r, lev as usize, var);
+                    let len = if plain && !net.autospace(l) { ls.trip_len(r, lev as usize) } else { ls.trip_len_var(net, l as u32, r, lev as usize, var) };
                     let ready_len = if for_floor { ls.trip_len_var(net, l as u32, r, lev as usize, 0) } else { len };
                     let (end, ready) = if moved == 0.0 {
                         (draw + len, draw + ready_len)
@@ -1501,7 +1502,9 @@ impl Service {
         near.map_or_else(|| ((dep + self.lines[l].shift) / DAY_S).floor() as i64, |t| t.day)
     }
 
-    /// The 90 s gap pass pairs the same trains before applying its own moves.
+    /// The 90 s gap pass pairs trains before applying its own moves. The stored end wait (`LineSvc::gaps_s`) is left out: it
+    /// is sized on the trains as the pass moves them, so a pass reading it would no longer fit it. Only a line with auto-space
+    /// on may use that wait as room.
     pub fn line_trips_plain(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
         let mut out: Vec<Trip> = vec![];
         if l < self.lines.len() {

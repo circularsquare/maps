@@ -1505,7 +1505,7 @@ stop before the stretch. Behind the one slower line it is timetabled with, the d
 each faster train behind the slower train ahead of it (T-3346 stage 2, `timing::follow_one`): a train
 that never comes within `s` of it loses nothing; one that would runs slower from the node before the
 first place it would, losing just enough to keep `s` at every node of the stretch (and stands at the
-stretch's start if it reaches it too close), in at most 16 versions per slot as for waits at passing
+stretch's start if it reaches it too close), in at most 255 versions per slot as for waits at passing
 stations below; the averaged loss stays the figure. A train loses at most the averaged loss plus its
 stand at the far end less 60 s (`timing::TURN_MIN_S`), so it still takes its next departure (the fleet
 is sized on the averaged loss); past that it is held behind the slower train by the display guard.
@@ -1566,8 +1566,8 @@ timed behind it to there, standing at the stretch's start or running slower, no 
 the far end allows (`timing::lead_in`, T-3929; T-4858: across multiple slower lines sharing a trunk), and the slower
 train's waits read it as it runs. Past the last passing point (`timing::tail_follow`, T-4858), faster trains catching a
 slower train on the rest of the shared stretch are likewise timed behind it to the stretch's end, keeping any `lead_in`
-holds. A run keeps at most 16 versions of its timetable per slot (`timing::MAX_VARS`; waits
-rounded up to whole 2 s, and past 16 the two versions, of any, that add the least waiting merge into
+holds. A run keeps at most 255 versions of its timetable per slot (`timing::MAX_VARS`; waits
+rounded up to whole 2 s, and past 255 the two versions, of any, that add the least waiting merge into
 one whose waits cover both, T-3931). A merged version can wait longer at a station than one of its
 trains needs and leave just in front of the next faster train, so a train runs one only where it then
 meets no faster train at a station its own waits do not (`overtake::conflicts`; at its own, only where

@@ -550,7 +550,9 @@ impl TrackWorld {
         lat_words(&lat, out);
         svc.cap_words(net, l, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
-        out.extend((0..SLOTS).flat_map(|lev| [0, 1].map(|r| ls.gaps_s(net, l, lev, r).to_bits())));
+        if net.autospace(l) {
+            out.extend((0..SLOTS).flat_map(|lev| [0, 1].map(|r| ls.gaps_s(net, l, lev, r).to_bits())));
+        }
         out.extend([ls.stand.dwell_s, ls.stand.terminus_s].map(f64::to_bits));
         out.extend(ls.close_stands().map(f64::to_bits));
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));

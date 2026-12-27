@@ -173,11 +173,31 @@ fn variants_come_back_after_a_load() {
 
 #[test]
 fn cluster_keeps_every_departure_under_its_variant() {
-    let each: Vec<Vec<i64>> = (0..40).map(|i| vec![(i * 7) % 13, (i * 3) % 5, 0]).collect();
+    let each: Vec<Vec<i64>> = (0..400).map(|i| vec![(i * 7) % 29, (i * 3) % 31, 0]).collect();
     let (reps, which) = cluster(&each, |_, _| true);
-    assert!(reps.len() <= MAX_VARS);
+    assert_eq!(reps.len(), MAX_VARS);
     for (e, &k) in each.iter().zip(&which) {
         assert!(reps[k].iter().zip(e).all(|(r, x)| r >= x), "{e:?} under {:?}", reps[k]);
+    }
+
+    // `cluster_follow`: (stand, start, delay, lost, v0). No two of these may merge safely, and the cheapest merge is the last
+    // two trains' (no stand or delay) with the first
+    let mut trains = vec![(2.0, 200.0, 2.0, 2.0, 0)];
+    trains.extend((1..MAX_VARS).map(|i| (200.0 * i as f64, 300.0, 2.0, 2.0, i as u8)));
+    trains.extend([(0.0, 100.0, 0.0, 40.0, 0), (0.0, 200.0, 0.0, 10.0, 0)]);
+    for few in [true, false] {
+        let trains = &trains[if few { MAX_VARS - 5 } else { 0 }..];
+        let (reps, which) = cluster_follow(trains);
+        let n = trains.len();
+        assert_eq!(reps.len(), if few { n - 1 } else { MAX_VARS });
+        assert_eq!(which[n - 1], which[n - 2], "no stand or delay: one timetable");
+        assert!(few || which[n - 1] == which[0], "the merge past the limit");
+        for (x, &k) in trains.iter().zip(&which) {
+            let r = reps[k];
+            assert!(r.0 >= x.0 && r.2 >= x.2, "{x:?} under {r:?}");
+            assert!(r.0 + r.2 == 0.0 || r.3 >= x.3,"{x:?} under {r:?}: more than its room");
+            assert!(x.2 == 0.0 || r.1 == x.1, "{x:?} under {r:?}: its delay from its own start");
+        }
     }
 }
 
