@@ -188,6 +188,7 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 - `trainworld/pipeline/test_crossunit_borders.py#*`
 - `trainworld/tools/demandview/helper.py#*`
 - `trainworld/tools/snap_wasm.py#*`
+- `trainworld/tools/pack_integrity.py`
 - `trainworld/checks/market_check.py#*`
 - `trainworld/checks/t1148-market-rule.mjs#*`
 - `trainworld/checks/landings.test.mjs#*`
@@ -206,3 +207,4 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 1. **A missing number stops a build (run 2):** `trainworld/tools/pack_integrity.py`, the gate before every build and freeze, also refuses a row whose `fx`, `tx` or `near_open` is missing or not over 0 where its country has a border number, and a registry whose market rule has no `border_table`. Otherwise the game would load such rows and quietly make no trips abroad. If some places rightly have 0, say which and why.
 2. **Run 1 also leaves `pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed` (tests.rs) failing**, since `longhaul.json` gets `near_abroad` in run 2. From run 2 on that test adds an empty `border_table` itself. `corridor_file()` takes `BorderIn::default()` once `closed` is gone.
 3. **A sandbox value of 0 on a named pair (run 1):** the pair's number is now the final multiplier, so `borders.rs` accepts 0 (it drops `f > 0.`). Changed expected result, approved: `t4632.rs`, `{"p0|p1": 0}`, from `base.0 * 20.` to 0.
+4. **`tools/snap_wasm.py`'s `INPUTS` line moves to run 2**: T-7947 holds that file while run 1 builds.
