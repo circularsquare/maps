@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves (2026-12-27): closed without code: done. On master (71613b058). The first report couldn't reproduce it; a later diagnosis on real saves did, and the fix took 3,825 offers of passed stations to 3,789 on 20 files, none added, with two test cases..
+- T-8009 [P2] {L:track-rework} The target max speed has no upper limit (2026-12-27): The target max speed takes any number from 20 km/h up, and curves are as wide as it asks for or as the track beside them allows. The flyover speed still stops at 320. Close check (Neon): done.
+- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps (2026-12-27): Ramps of new bridges are worked out along the line and stored beside its corners, so dragging one leaves no bends. The search over ramp places and the separate code for long routes are gone, about 430 lines. Bridges in saved games stay as they are. Close check (Neon): done.
 - T-8015 [P3] {L:checks} One read for a line or station, framed pictures (2026-12-27): closed without code: done. On master (288fb451d): one read for a line or station by number or name, pictures framed on a place; tried in a real game, t3556-play passes..
 - T-7732 [P3] {L:small-fixes} Account panel says Sign in, not Logged in (2026-12-27): Signing in has one wording across the game: the account panel, the saved games hover and the privacy page say signed in, and the two panels share their lines. Close check (Neon): done.
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (2026-12-27): closed without code: done. H1 on 12-25, H2 and H3 with the long trips switch (b9808a32b, rows 1996bff4d): places get visitors by one rule from all hotel rooms. Arrivals inside a zone are T-7840..
