@@ -111,6 +111,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
+- T-7944 [P2] {L:loading} Building while a save loads doesn't restart its trips
+  - Context: By reading (T-7918's planner, 12-26): an edit while the opening save's trips are calculated starts the whole calculation again, so a player who builds during a load puts its end off with each edit; minutes on a big save. Anita 12-26: a save still loading is a game in use.
+  - Goal: Edits during a load don't put its final figures off by more than their own part
+  - Other: Needs a diagnosis first: how much is redone, on both player saves. After T-7920
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -212,6 +216,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
+- T-7943 [P1] {L:small-fixes} Add and remove track buttons are snug and centered (taking, 2026-12-26, agent t7943)
+  - Context: Anita 12-26: 'this minus looks really clunky', buttons should be narrower, snug side by side and centered on the direction arrows. Today each fills half of the 40 px (style-main.css 478-479, .tp-controls), so - and + sit at the outer edges.
+  - Goal: The selection bar's - and + are narrow, touching, centered above and below the arrows
+  - Other: Picture: artifacts/trainworld/scratch/orchestrator/arrows-minus-2026-12-26.png
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -299,7 +307,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Hers, 12-24: 'ok with 0.7 and 0.75', trips abroad too: 'yes i think so, consistent'. Step 2 of the switch days, on top of T-7790 in its tree (t7790), uncommitted there, never landed alone.
   - Goal: People in a country's richer regions make more of its faraway trips and people in poorer ones fewer, and the country's total stays
   - Other: Plan: notes/T-7600-income.md; notes/T-7600-joint.md section 4
-- T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places
+- T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places (taking, 2026-12-26, agent t7790)
   - Context: Step 3a of the switch, in tree t7790. The zone files already hold each holiday place's extra visitors, unread. The sim reads them, and the old resort rules leave the sim and the app. The rows of T-7790 and T-7933 must be made and copied before this starts, because it changes the row builder.
   - Goal: The sim's tests pass with extra visitors in the zone files, and no old resort rule is left in the sim or the app
   - Other: Plan: notes/T-7600-h3a.md
