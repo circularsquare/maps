@@ -117,6 +117,12 @@ export function loadingHeld(): boolean {
   return clock.held.value && !loadFailure.value && !demandIdle.value && !choosing.value; // T-318: nothing to load over dead space
 }
 
+/** True while the loading card is up in the middle of the map (T-180, T-4346). The card stands in only for the load's own
+ * news (its stage, bar and time left); everything else is said with it up too. */
+export function loadingCardShown(): boolean {
+  return loadingHeld() && !cardDismissed.value && !quietLoad.value;
+}
+
 /** T-1051: the game in hand has been loaded and its first demand is in (the moment the clock is let go,
  * or demand failed or was given up on). False from the start menu's pick and from every whole-game load. */
 export const gameReady = signal(false);

@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { countGraphicsFailure } from "../game/account";
 import { world } from "../game/world";
-import { cardDismissed, cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietLoad, unitQuietMs } from "../game/loading";
+import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, unitQuietMs } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -63,11 +63,6 @@ function LoadingScreen() {
       </div>
     </div>
   </div>;
-}
-
-/** True while the loading card is up in the middle of the map (T-180, T-4346). */
-export function loadingCardShown(): boolean {
-  return loadingHeld() && !cardDismissed.value && !quietLoad.value;
 }
 
 /** T-180: while a loaded game's clock waits for its first demand estimate, a card in the middle of

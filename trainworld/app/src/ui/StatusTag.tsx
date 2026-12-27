@@ -10,11 +10,10 @@ import { activeCity, cityById, viewedZone, type CityId } from "../game/cities";
 import { barPlace, leftOf, leftText, STAGE_TEXT, tickWait, type Wait } from "../game/loadBar";
 import { editLeftOf, editPrior } from "../game/editLeft";
 import { loadFailText } from "../game/loadText";
-import { cityNames,demandIdle, demandStopped, loadFailure, loadLines, loadProgress, memoryResolve, oldestDownload, solveLeft, tripsOff, zoneFailures, zoneLoads, zoneSteps } from "../game/loading";
+import { cityNames,demandIdle, demandStopped, loadFailure, loadingCardShown, loadLines, loadProgress, memoryResolve, oldestDownload, solveLeft, tripsOff, zoneFailures, zoneLoads, zoneSteps } from "../game/loading";
 import { selection } from "../game/ui";
 import { tripView } from "../game/trip";
 import { LoadBar } from "../map/LoadBar";
-import { loadingCardShown } from "./LoadingScreen";
 import { bubblesWaiting, farWaiting } from "../map/commuterView";
 import { groundNet, shadeDownloads } from "../game/terrain";
 import { retryGround } from "../workers/clockClient";
@@ -226,40 +225,51 @@ export function StatusTag() {
   const load = loadProgress.value;
   // T-484, T-492: the zone in view could not load (the others carry on); its text says whether it is tried again
   const zoneFailure = viewedZone.value ? zoneFailures.value.get(activeCity.value) : undefined;
-  // T-2613: terrain on its way or failed, said after a load's own news
+  // T-2613: terrain on its way, said after a load's own news; failed terrain before it
   const terrain = terrainText();
+  const terrainBroken = !!terrain && !terrainSlow.value;
   // T-757: after startup the alert under the demand buttons says it instead (terrain still shows)
   const stopped = demandStopped.value;
   // T-2870: the basemap's tiles missing for 3 s
   const mapWait = basemapSlow.value ? t("statusTag.loadingMap") : null;
-  const busy = stopped ? (loadingCardShown() ? null : terrain ?? mapWait)
+  // the loading card says the load's own news (its stage, figures or bubbles wanted, trips being calculated), so
+  // none of that is said here while it is up; the words, hover and bar below all go by these
+  const card = loadingCardShown();
+  const ownLoad = card ? null : load;
+  const unseen = !card && wholeSolveUnseen.value;
+  const noView = !card && !demandView.value;
+  const bubbles = !card && bubblesWaiting.value;
+  const behind = !card && behindDays.value >= 1;
+  const rough = !card && viewRecomputing.value;
+  const capped = !card && clock.capped.value;
+  const afterChange = capped || (!card && editUnsettled.value);
+  const busy = stopped ? terrain ?? mapWait
     : loadFailure.value ? t("statusTag.demandFailed")
     : zoneFailure ? t("statusTag.placeFailed", { name: tPlace(activeCity.value, cityById(activeCity.value).name) })
-    // T-180: while the clock waits, the card in the middle of the map says it instead
-    : loadingCardShown() ? null
+    : terrainBroken ? terrain
     // T-212: "Loading data", not the cities' names (those are in the hover)
     // T-243: a thin bar after it, not a percentage
     // T-4346: when the first load's card is closed while calculating trips, show the calculating trips wording
-    : load ? (load.step === STAGE_TEXT.demand ? recomputing() : t("statusTag.loadingData"))
+    : ownLoad ? (ownLoad.step === STAGE_TEXT.demand ? recomputing() : t("statusTag.loadingData"))
     : terrain ? terrain
     : mapWait ? mapWait
-    : wholeSolveUnseen.value ? t("statusTag.recomputingCities", { count: demandSolving.value?.size ?? demandScope.value })
-    : !demandView.value ? (demandIdle.value || tripsOff.value ? null : t("statusTag.loadingDataDots")) // T-318: nothing to load over dead space; T-3851: nor with trips off
+    : unseen ? t("statusTag.recomputingCities", { count: demandSolving.value?.size ?? demandScope.value })
+    : noView ? (demandIdle.value || tripsOff.value ? null : t("statusTag.loadingDataDots")) // T-318: nothing to load over dead space; T-3851: nor with trips off
     // T-1493: the zone in view has figures but its bubbles are still on their way
-    : bubblesWaiting.value ? t("statusTag.loadingDataDots")
+    : bubbles ? t("statusTag.loadingDataDots")
     // T-3427: edits made while paused, held for the game to run ("Recalculate trips while paused" off)
     : demandHeld.value ? t("statusTag.heldPaused")
     // T-2523: a click whose answer waits says what the game is working on
     : clickWait.value ? waitText(clickWait.value)
-    : behindDays.value >= 1 ? t("statusTag.behind", { count: behindDays.value })
+    : behind ? t("statusTag.behind", { count: behindDays.value })
     // T-1851: every case where the trips in view are rough, early, from before an edit or on their way
     // say one thing; once the zone in view is final, other zones still solving show nothing
     // T-1904: and whether that is the zone in view alone or a whole solve of many, which takes longer
-    : viewRecomputing.value ? recomputing()
+    : rough ? recomputing()
     // T-2622: the clock capped for an edit whose figures elsewhere are not in, the zone in view final;
     // T-3601: or an edit's whole solve still running after its local result showed (lines there hold the
     // longer trips of before the edit until its final)
-    : clock.capped.value || editUnsettled.value ? t("statusTag.calculatingAfterChange") : null;
+    : afterChange ? t("statusTag.calculatingAfterChange") : null;
   if (!busy) { waitOn(null); tickBar(false); tickSlow(false); return null; }
   // T-3427: edits held while paused: nothing is working, so a hover and no bar
   if (demandHeld.value && busy === t("statusTag.heldPaused")) {
@@ -269,21 +279,21 @@ export function StatusTag() {
   const onTerrain = busy === terrain, terrainFailed = onTerrain && !terrainSlow.value;
   const onMap = !onTerrain && busy === mapWait;
   const base = onMap ? "" : onTerrain ? (terrainFailed ? t("statusTag.terrainFailTip") : "")
-    : (loadFailure.value ? loadFailText(loadFailure.value) : undefined) ?? (zoneFailure ? zoneFailure : load && !loadingCardShown() ? [load.cities.length ? t("statusTag.loadingTip", { cities: cityNames(load.cities), pct: Math.floor(load.fraction * 100), step: load.step }) : load.step, load.leftMs != null ? leftText(load.leftMs) : ""].filter(Boolean).join("\n")
-    : wholeSolveUnseen.value ? (shownLeft() !== null ? afterChangeLeft() : "")
+    : (loadFailure.value ? loadFailText(loadFailure.value) : undefined) ?? (zoneFailure ? zoneFailure : ownLoad ? [ownLoad.cities.length ? t("statusTag.loadingTip", { cities: cityNames(ownLoad.cities), pct: Math.floor(ownLoad.fraction * 100), step: ownLoad.step }) : ownLoad.step, ownLoad.leftMs != null ? leftText(ownLoad.leftMs) : ""].filter(Boolean).join("\n")
+    : unseen ? (shownLeft() !== null ? afterChangeLeft() : "")
     // T-4264: a wait behind a running solve has that solve's time left
-    : !demandView.value ? (demandUpdating.value && shownLeft() !== null ? afterChangeLeft() : busy)
-    : bubblesWaiting.value ? (demandUpdating.value && shownLeft() !== null ? afterChangeLeft() : "")
+    : noView ? (demandUpdating.value && shownLeft() !== null ? afterChangeLeft() : busy)
+    : bubbles ? (demandUpdating.value && shownLeft() !== null ? afterChangeLeft() : "")
     : clickWait.value ? waitTip(clickWait.value)
     : busy === t("statusTag.calculatingAfterChange") ? afterChangeLeft()
     // (a wait past a game day at the cap, 6 min, says how far behind instead: the same time left)
-    : behindDays.value >= 1 && busy === t("statusTag.behind", { count: behindDays.value }) && demandUpdating.value ? afterChangeLeft()
+    : behind && busy === t("statusTag.behind", { count: behindDays.value }) && demandUpdating.value ? afterChangeLeft()
     // T-3599: the zone in view's trips recomputed after an edit
-    : viewRecomputing.value && busy === recomputing() && demandUpdating.value && demandBehindFrom.value !== null ? afterChangeLeft("view")
+    : rough && busy === recomputing() && demandUpdating.value && demandBehindFrom.value !== null ? afterChangeLeft("view")
     // T-3882, T-6202: a load's whole solve, timed by its passes once the first is in, before then by the load's own estimate
-    : viewRecomputing.value && busy === recomputing() && demandUpdating.value && shownLeft() !== null ? afterChangeLeft()
+    : rough && busy === recomputing() && demandUpdating.value && shownLeft() !== null ? afterChangeLeft()
     : "");
-  const tip = [base, !onTerrain && clock.capped.value ? t("statusTag.capped", { cap: DEMAND_CAP }) : ""].filter(Boolean).join("\n") || undefined;
+  const tip = [base, !onTerrain && capped ? t("statusTag.capped", { cap: DEMAND_CAP }) : ""].filter(Boolean).join("\n") || undefined;
   const failed = onTerrain ? terrainFailed : !!loadFailure.value || !!zoneFailure;
   // T-2693: a bar in every case: the load's own bar or a zone's (placed already), else the running solve's (`tagSolve`), the
   // terrain downloads finished, or the tag's own wait (`tagWait`); T-4264: past half only where bounded
@@ -292,10 +302,10 @@ export function StatusTag() {
     const zone = (id: CityId) => zoneLoads.value.get(id) ?? null;
     if (onMap) kind = "map";
     else if (onTerrain) { kind = "terrain"; const left = groundNet.value.pending + shadeDownloads.value; counted = terrainPeak > 1 ? 1 - left / terrainPeak : null; }
-    else if (load) { kind = "load"; placed = load.fraction; }
-    else if (wholeSolveUnseen.value) timed = solveShare();
-    else if (!demandView.value) { kind = "data"; placed = zone(activeCity.value); if (placed === null) timed = solveShare(); }
-    else if (bubblesWaiting.value) { kind = "bubbles"; placed = zone(activeCity.value); if (placed === null) timed = solveShare(); }
+    else if (ownLoad) { kind = "load"; placed = ownLoad.fraction; }
+    else if (unseen) timed = solveShare();
+    else if (noView) { kind = "data"; placed = zone(activeCity.value); if (placed === null) timed = solveShare(); }
+    else if (bubbles) { kind = "bubbles"; placed = zone(activeCity.value); if (placed === null) timed = solveShare(); }
     else if (clickWait.value) { kind = "click"; placed = zone(clickWait.value); if (placed === null) timed = solveShare(); }
     else { timed = solveShare(); if (timed === null) placed = zone(activeCity.value); }
   }

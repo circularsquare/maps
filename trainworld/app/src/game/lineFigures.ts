@@ -103,8 +103,14 @@ export function startLineFigures() {
 
   /** each line's last signature and status, null before the first world */
   let prev: Map<string, { sig: string; running: boolean; l: LineInput; st: LineStats | undefined }> | null = null;
+  /** the game `prev` is of */
+  let seen = -1;
   world.subscribe((w) => {
     if (!w) { prev = null; return; }
+    // another game, or one numbered again: nothing to compare with and nothing pending (its world versions are its own).
+    // From its first world on, what changes is the player's, a load still running or not.
+    const game = gameStamp.peek();
+    if (game !== seen) { seen = game; prev = null; settleAll(); }
     const next = new Map<string, { sig: string; running: boolean; l: LineInput; st: LineStats | undefined }>();
     const changed: [string, PendingKind][] = [];
     for (const l of w.save.lines) {
@@ -117,18 +123,15 @@ export function startLineFigures() {
       next.set(l.id, { sig, running, l, st });
       if (prev && was?.sig !== sig && running) changed.push([l.id, was?.running ? "change" : "build"]);
     }
-    const loading = clock.held.peek();
-    if (prev && !loading) for (const [id, was] of prev) if (was.running && !next.get(id)?.running) { lineStopped(); break; }
-    if (prev && !loading) for (const { l, st } of next.values()) {
+    if (prev) for (const [id, was] of prev) if (was.running && !next.get(id)?.running) { lineStopped(); break; }
+    if (prev) for (const { l, st } of next.values()) {
       if (st?.status !== "inactive" || prev.get(l.id)?.st?.status === "inactive") continue;
       const text = nowInactiveText(w, l);
       if (text) say(text);
       break;
     }
     prev = next;
-    // a loaded game starts with nothing pending (its world versions are its own)
-    if (loading) settleAll();
-    if (loading || !changed.length) return;
+    if (!changed.length) return;
     const set = new Map(linesPending.peek());
     const owed = new Map(linesOwed.peek());
     // a line still constructing stays so until its riders land
@@ -143,7 +146,7 @@ export function startLineFigures() {
       linesPending.value = set;
     });
     // T-2658: an edit no network came for (nothing demand reads changed) leaves the figures as they are
-    const game = gameStamp.peek(), version = w.version;
+    const version = w.version;
     const check = () => {
       if (gameStamp.peek() !== game || networkWorld.peek() >= version || !since.size) return;
       if (demandUpdating.peek() || demandHeld.peek()) setTimeout(check, NO_SOLVE_MS);

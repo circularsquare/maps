@@ -5,7 +5,7 @@
 // load). T-350: the grey is the outside shade itself (shadeLayer.ts), which every other zone already lies
 // under and which the zone in view is not left out of while it loads. It opens in one step when the
 // zone's figures arrive. A zone re-solving after an
-// edit keeps its figures and is never grey. The bars hide while the startup card is up, which says
+// edit keeps its figures and is never grey. The bars hide while the loading card is up, which says
 // the same thing in the middle of the map.
 
 import { t, tNumber } from "../i18n";
@@ -16,7 +16,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { cityBoundary } from "../game/boundaries";
 import { activeCity, cityById, viewedZone, type CityId } from "../game/cities";
 import { cityDemandViews } from "../game/demand";
-import { loadFailure, loadingHeld, loadLines, mapBlank, quietLoad, zoneLoads, zoneSteps } from "../game/loading";
+import { loadFailure, loadingCardShown, loadLines, mapBlank, zoneLoads, zoneSteps } from "../game/loading";
 import { nearbyZones } from "../game/zones";
 import { zoneShown } from "../game/realms";
 import { LoadBar } from "./LoadBar";
@@ -109,9 +109,7 @@ export function startZoneLoading(map: MlMap, shade: ShadeLayer): () => void {
   };
 
   const draw = () => {
-    // (T-4110: a quiet reload shows the bars, with no card)
-    const cardUp = loadingHeld() && !quietLoad.value;
-    shownBars = cardUp ? new Map<CityId, number>() : barsShown();
+    shownBars = loadingCardShown() ? new Map<CityId, number>() : barsShown();
     for (const [id, el] of bars) if (!shownBars.has(id)) { render(null, el); el.remove(); bars.delete(id); }
     for (const id of shownBars.keys()) {
       askBox(id);
@@ -152,8 +150,6 @@ export function startZoneLoading(map: MlMap, shade: ShadeLayer): () => void {
     const shown = cityDemandViews.value;
     const ids = new Set(loads.keys());
     if (!loadFailure.value) for (const id of nearbyZones.value) if (!shown.has(id) && zoneShown(id)) ids.add(id);
-    loadingHeld(); // the bars follow the initial load's hold
-    quietLoad.value;
     zoneSteps.value; // and their hovers the stage and time left
     const blank = mapBlank.value; // T-1051: no grey either while a game loads
     grey = !blank && ids.has(activeCity.value);

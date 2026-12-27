@@ -195,7 +195,10 @@ wide so a longer date moves nothing [T-1868].
 - **Status** [T-349, `ui/StatusTag.tsx`]: a small tag (small type style, background, thin border)
   on the map's top row, to the right of the demand buttons and centred with them (`ui/DemandSelector.tsx`;
   the buttons stay at the top left). It appears and goes in one step and moves nothing; the whole
-  text is its hover. On a map column under 520 px the tag (and the busy tag after it) goes under the
+  text is its hover. The loading card stands in only for the load's own news (its stage, bar and time left), so while
+  it is up the tag leaves those out: "Loading data" for the load, or for figures or bubbles wanted, and every case of
+  trips being calculated or behind. It still says that terrain or the map could not load or is on its way, that edits
+  are held while paused, and what a click waits for. On a map column under 520 px the tag (and the busy tag after it) goes under the
   day and night picture at the top right, right-aligned and as wide as its text (`MapSky`), taking no
   row of its own [T-1704, T-2202]; the demand row stops short of the day and night picture
   at the top right [T-1868]. Top-centre bars and notices can share the find button's row [T-6344].
@@ -256,8 +259,7 @@ wide so a longer date moves nothing [T-1868].
   anchor) and "Updating the network" (a state after an edit). The tag is drawn and a frame painted
   before the work starts, and it goes when the work ends, in one step. Only work expected to take
   over 150 ms on this device shows it: each kind's time per unit (a state's edges and nodes) is
-  learnt from its last runs in this page, so a fast desktop rarely sees it and a phone often. Not
-  while the loading card is up.
+  learnt from its last runs in this page, so a fast desktop rarely sees it and a phone often.
 
 ### Cash and the clock
 
@@ -1986,14 +1988,14 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   which waits for the solve that gives it some; a city with figures (from a look at it: zones open bare first) is
   then in the calculation the status shows as calculating trips [T-4359]. The load holds only the cities wanted now: one the view has left drops out of it and closes on its own timer [T-4362]. A zone's own bar says "Loading city data"
   only until its packs are open, then "Calculating trips".
-- **Terrain on its way** [T-2613, notes/T-2613.md]: after a city's "Loading data" and before every
-  case below, the status says "Downloading terrain…" with the spinner once a terrain download has
+- **Terrain on its way** [T-2613, notes/T-2613.md]: after a city's "Loading data" (a failure before it) and
+  before every case below, the status says "Downloading terrain…" with the spinner once a terrain download has
   been on its way 1.5 s (the clock worker's terrain classes, water masks or world water, or the hill
   shading's tiles while Terrain is on), and "Terrain could not load" with no spinner while one of the
   clock worker's failed, hover "Check your internet connection. Click to try again, or wait up to 30 s."
   (it is: 2 s after the failure, doubling to 30 s, while the view or the blueprint still needs it). A click
   on the failed tag tries at once and starts the wait over at 2 s (T-3479). Both
-  show also after demand stopped, and neither while the loading card is up. Construct waits for the
+  show also after demand stopped, and with the loading card up. Construct waits for the
   ground under the blueprint and is refused while it could not load (track-and-service.md 6.4).
 - **Bubbles on their way** [T-1493]: with Homes, Destinations or Total on, a zone in view that has its
   figures but whose own bubbles are not drawn yet (being asked for, waiting behind a solve, built)
@@ -2016,8 +2018,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   (the zone's load's, else the running whole solve's; none for the zone's own solve; after an edit, the
   edit's, as the capped tag's above), counted down each
   second, or "No progress for 1 min" after 90 s with nothing arriving, as a zone's bar has it
-  ([ui-demand-views.md](ui-demand-views.md)). While the loading card is up it says the same in the
-  middle of the map, and the status shows nothing.
+  ([ui-demand-views.md](ui-demand-views.md)).
 - If demand cannot load, a screen says so and offers Try again (a reload into the game that was loading: a
   shared network, file or backup still opening opens again, never the game left for it; once a game is open, its
   slot, or for a shared network viewed in no slot, that network again [T-6180]), Submit feedback (the feedback form,
