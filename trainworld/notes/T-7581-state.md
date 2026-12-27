@@ -25,6 +25,11 @@ players, and how a mode is picked. This session owns the design and the plan and
 1. (12-27, holds nothing up) With T-7981 the track bar has two gears: Modes, right after the mode icons, and today's
    Advanced at the bar's end. My pick: Advanced gets a sliders icon. Until she answers both stay gears.
 
+2. (12-27, before T-7883 lands) Her OK for two new track rules: a cable is always two tracks, one each way, and a cabin
+   goes round onto the other at the end station; no other track crosses a cable on its own level or branches off one.
+3. (before cable stage 4, not now) Goal Track 4, the list of when drawn track is refused, needs a line for each of: crossing
+   a cable on its level, a branch off a cable, a cable over more than 1 km of water.
+
 One more thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
 player wanted loops of about 14 m, which 15 does not quite allow (plan, under the ramp table).
 
@@ -51,7 +56,7 @@ brings each next landing with its plan, its check and its files.
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
-| T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md (12-26: double track on real levels, after her question); plan to be written after T-7928 |
+| T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md (12-26: double track on real levels, after her question); planned 12-27 in notes/T-7883-plan.md, to be read again once T-7928 lands |
 | T-7930 | boats in the type table | planned 12-27 (notes/T-7930-plan.md), its marked parts to be read again once T-7928 lands |
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
@@ -59,7 +64,7 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan below is written unless marked; none of the 12-27 ones is checked yet.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan below is written unless marked. Checked 12-27, fixes in: T-7979 to T-7984, T-7930. Not yet: T-7883.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
@@ -71,7 +76,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | after T-7959 | T-7982 shorter ramps | T-7959 | anything; cheapest folded into another simulation landing |
 | after T-7928 | T-7984 the picker in the line panel | T-7928, T-7981 for high speed's box | T-7930, T-7883 |
 | after T-7928 | T-7930 boats in the type table (notes/T-7930-plan.md) | T-7928 | T-7984 |
-| after T-7928 | T-7883 cable cars, stage 1 (plan being drafted) | T-7928; not at the same time as T-7930, both add rows in params.rs | T-7984 |
+| after T-7928 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md) | T-7928; not at the same time as T-7930, both add rows in params.rs | T-7984 |
 | after those | landing 6 (measuring on two player saves), then 7 (new numbers) | T-7928, then her yes on the figures | the cable stages |
 | after 7 | upkeep: stations by riders, track by trains (landing 14, second and third) | T-7983, landing 7 for the release; no plans yet | the cable stages |
 | later | rubber-tyred metro (11), maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |

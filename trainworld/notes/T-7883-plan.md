@@ -1,168 +1,119 @@
-**Replaced 12-26 by notes/T-7883-track-design.md: cable cars are built as track, not as ferry routes. Don't build from this.**
+# T-7883: cable cars as a kind of track, stage 1 of 6
 
-# T-7883: cable car lines run and save in the simulation
+Written 12-27 by reading master b289283db; nothing was run. Design: notes/T-7883-track-design.md. Built after landing 4; claims marked **(after T-7928)** name code that landing rewrites: look them up again before the build.
 
-The first of eight stages of T-4336 (landing 13 of notes/T-7581-plan.md; the design is notes/T-4334.md section 3, answered by
-Anita 11-27, with her station price of 12-24). No player can make a cable line until stage C3 adds the button, so nothing
-is visible and nothing goes behind the rules switch (T-7694).
+**The rule:** a cable is two tracks, one each way, its cabins go round from one to the other at an end station, and they wait for nothing. Everything else is as on train track.
 
-**The rule:** a cable line is a ferry route whose vehicle runs in the air. What a vehicle does (speed, acceleration, room,
-price, times at stops) is its row in one list, and air or water is asked only where the route's shape differs.
+## Where the design is wrong, or a simpler way exists
+1. **The turn: right in kind, one part false.** The three places it names are the only ones that decide the turn, and what comes after them answers right as it is (table below). But "no crossover is laid or offered" does not follow: the router looks for crossovers on any piece of two tracks (net/propose.rs:225), and a Terminal lays scissors (wasm/turns.rs:1244). Two guards, step 3.
+2. **No fourth save bit.** Take the next free kind number: 6 today. It fits the 3 bits, so no save code changes. Number 8 would need two empty rows in every table indexed by kind (`TrackKind::ALL`, `TRACK_SPECS`, `NEXT_TRACK_SPECS`), and the app's `specOf` (game/trackKinds.ts:15) looks a kind up by position and throws on a gap.
+   The bit is the job of whichever of cable, rubber-tyred metro and maglev lands third.
+3. **`holds_track()` is needed for the trial itself**, not only for tidiness: with a turn counted as a train's, one end takes a cabin every 240 s (`POOLED_TURN_MIN_S`, upgrades.rs), 15 an hour in place of 300.
+4. **Nothing gives the 12 s floor today**: the only limit is 1,000 vehicles a line (world/settle.rs:222). Step 5 makes both one number.
+5. **A 20 m ramp slows cabins**: a ramp's limit is 0.8 km/h a metre, so 16 km/h. At 27 m a level they keep 21.6. The row says aim 27, shortest 20.
+6. **Already done:** `crush()` reads `car_crush` (service.rs:466), so a 10-rider cabin needs only its row.
+7. TASKS.md:399 says "its ends need not be stations". A line always ends at stations; the cable itself may run on past the last one, bare. That works and stays allowed.
 
-This is one list with a fourth row, in place of a separate "medium" beside the boat: a route could then say "air" and "Large boat" at once.
+## The turn, place by place
+A to B and back on one cable: out on track 1, round at B, back on track 2, round at A.
 
-## The model
+| Place | Today | Verdict |
+|---|---|---|
+| compile.rs:827 `build_node_tracks`, station at a node | a turn needs `x.track == y.track` | **change** |
+| compile.rs:1461 `cut_from`, station inside a piece | same part, same track, other way | **change** |
+| compile.rs:1481 `turns_into`, the cut half | same track only; its node half asks `turns_from` and follows | **change** |
+| the router (net/steps.rs, cycle.rs, aims.rs), `check_line`, `steps_on`, `runs_gap`, `cycle_gap` | ask `turns_from`, or `turns_back` (validate.rs:736), which goes by side of the station; the cycle closes on the entry it started from | works |
+| the saved path; `reverse_entry`, `partner_entry` (compile.rs:590), `partner_back` (perdir.rs:643) | the way back is each entry's partner track | works, and is exactly a cable's way back |
+| net/stations.rs:855 `first_stop_point_as`, net/paths.rs:509 | a run's first stand is on the track it arrived on, by `turns_into` | works after the change |
+| service/build.rs `rail_line`, `end_short`, round trip (service.rs:716) | by side; one turnaround an end | works |
+| net/turn_end.rs:442 `end_turn` | `path_key(depart) != path_key(arrive)` gives no second platform and no reason | works, by luck; the test holds it |
+| capacity.rs:509 | a turn holds the arrival platform | skipped by `holds_track()` |
+| stub turns, shunts (stubturn.rs, shunt.rs) | start from single track, or a track that runs both ways | never on a cable |
+| net/propose.rs:225 `build_cands` | offers crossovers on any 2+ tracks | **change** (guard) |
+| net/turn_end.rs:168 `turn_need` (scissors, crossovers.rs:961, links.rs:282) | pairs the two tracks for scissors | **change** (guard) |
+| wasm/gap.rs:854, order_table.rs, cut_off.rs, detour.rs, route_search.rs | by side, or through `turns_from` | works |
+| wasm/polylines.rs:306, runrows.rs:48 `mirrors` | the way back is drawn on the partner track | works |
+| app map/terminalBays.ts:303 | an end with one platform holds one train, the next waits short of it; a cabin stands on track 1, then starts on track 2 | **stage 3**: cabins would queue outside, and jump sideways |
 
-1. **`ferry::Boat` becomes `ferry::Craft`** with a fourth row, `Cabin` (code 3), and `air()`, true for it alone. Fields `FerryRoute::boat` and
-   `LineSvc::boat` become `craft`. The wasm exports keep their names (`ferry_boat`, `set_ferry_boat`), so the app doesn't change.
+- **Track running on past the end station**: the router turns at the stop (`turn_end`), at a cut or a node alike. A bare end gets no cable turn, so nothing goes there.
+- **Can't be known without running**: that the router picks this turn with nothing else in the way, and that the settle leaves a line with no limits alone. Step 1.
 
-   | Row | Cabin | Where it was |
-   |---|---|---|
-   | riders at crush | 10, a twenty-fourth of `CRUSH_PER_CAR` | `cars()` is a whole number, so `crush()` replaces it: 1, 2, 8 cars' worth (`BOAT_CRUSH` for Medium, as now) and 10 riders |
-   | speed | at most 6 m/s (21.6 km/h) whatever the route says | `v` |
-   | acceleration and braking | 1.0 m/s² | new `accel()`; the three boats give `BOAT_A`, 0.15 as now |
-   | dwell / turnaround | 40 s / 60 s | `dwell_turn` |
-   | fleet | 9 | `fleet` |
-   | price, running cost | US$0.1M, US$0.30 a km | `price`, `run_km`; the three new constants (these two and `CABLE_STATION_COST`) stand in ferry.rs beside `BOAT_A`, so params.rs isn't touched (12-26) |
-   | length | 4 m | `len_m` |
+## Steps
+1. **The trial, alone, before anything else.** The track row, the cabin row, `ring` (step 2), the three turn places, the two guards, `holds_track()`, the 12 s floor, and the test below. Copy the scene of `t4485_monorail_cars_are_a_fleet_of_their_own` (wasm/tests/fleet_tests.rs:360) with `set_route_kind(6)`, 20 m stations and level +1.
+   **Stop here and report** if, after 2 runs, the line has an issue or is broken, a crossover was laid, either end does not change track, or it does not run a cabin every 12 s. Send: both runs' entries (piece, track, way), `issues()`, the crossover count, round trip, trains, and which row of the table above was wrong. No second way of turning is tried.
+2. **One column, `TrackSpec::ring`**, true for the cable alone: its two tracks are one ring. The turn, the crossover guards and the track checks read it; no code asks for the kind by name.
+   One helper, `Network::turn_track(t)`: the partner on a ring, else `t`. compile.rs:827 becomes `station && y.track == turn_track(x.track)` for a ring (never at a bare end), else as now; `cut_from` and `turns_into` use the same helper.
+3. **Guards**: `build_cands` returns nothing on a ring, `turn_need` returns None. `set_station_upgrade` (wasm/upgrades.rs:29) refuses a Terminal there, as on a one-track station.
+4. **`LineSvc::holds_track()`**, false for a bus, a boat and a cable, from a `holds_track` column in the train type table (boats' rows take it over if T-7930 is in). It replaces `!is_bus()`, and `!ferry` beside it, in these 19:
+   capacity.rs 393, 794, 1011, 1016; capacity/sections.rs 50; spacing.rs 186, 245, 272; nudge.rs 90; move_train.rs 114, 258; gap_pass.rs 547, 678, 891, 935; gap_pass/auto.rs 382; span/gaps.rs 113, 189, 213.
+   - The design's list is complete. The other `is_bus()` readers ask "has it a track, a platform, a bus's size" and stay: boarding.rs 1079, boarding/hour.rs, service.rs, all of wasm/, world/history.rs 1849, sim/src/demand/network.rs 498.
+   - timing.rs and overtake.rs have no such test: they start from shared capacity rows, and a cable has none.
+5. **The floor**: column `min_gap_s`, 12 for a cabin, 0 for the rest. `most_trains(round trip, type)` in world/settle.rs is the smaller of 1,000 and round trip / `min_gap_s`; `fleet_for` and `count_caps` ask it in place of `MAX_VEHICLES`. `count_caps` gives no cap today where no track limits the line: it must for a cable.
+   Callers of `fleet_for`: lattice.rs:582; settle.rs:239, 505, 578, 621. The app's copy (`headwayFloor`, `autoTrainsFor`, game/world.ts:410) follows at stage 4, when a player can set one.
+6. **What a cable may be**, in `check_edge` and `check_node_with` (net/validate.rs), so every tool and automatic edit is refused in one place, with `Issue::Tracks`:
+   - two tracks, one each way, partners (the test inside perdir.rs:185 `one_way_kept`, moved out and shared). This refuses add track, delete one track, one way, both ways, passing tracks, one-track drawing and hand-laid crossovers, with nothing in those tools.
+   - at most two pieces at a point, on opposite sides, and no blueprint branch point on the piece (`Tracks::blueprint_nodes`: a planned branch doesn't split the piece, so counting pieces misses it).
+   - Already refused by the join group: joining or retyping to another kind (`check_node_with`, `kind_ok`). Automatic flyovers and old-save loops skip it (family 0 or single track only).
+7. **One line on a cable**: in `validate`'s loop over the edited lines, not in `check_line`, which also decides whether a standing line is broken: there, a second line would break the first.
+8. **Crossings**: `find_crossings` (net/derive.rs:647) calls a hit Flat only where neither piece is a ring, else Bad. `crossing_issue` then answers `FlatCrossing`, whose words fit; `Crossing` talks about ramps. A cable crossing itself or another cable is covered.
+   `flat_spans` reads levels, never kinds, so track drawn over a cable ramps over it and a cable over track, as they are.
+9. **Levels**: `lowest_level: Lv::of(1)`; `check_edge` 271 already takes any value. bridges.rs needs nothing: `raise_end` and `bridged` act on ground level only, and `shaped` goes up first from +1. Its second try goes down to 0, which `check_edge` refuses.
+10. **Water**: `WATER_SPAN_MAX` becomes the column `water_span_m`, 30,000 and 1,000. Readers: validate.rs 290, 367, 368, no others. Joined pieces share a kind, so the first piece's value serves the walk.
+11. **Tables**: `trackSpecs.ts` regenerated (`write_track_specs`), `FLEET_ROWS` row 9, `fleetCable` in saveFile.ts `FLEET_FIELDS` (clockPanic.ts:210 compares the two lengths), readers of a line's type in the app **(after T-7928)**.
 
-2. **`StationData::berth` and `Station::berth` become `Option<Berth>`**, `enum Berth { Water([f64; 2]), Air }`. About forty places ask only
-   `is_some()` or `is_none()` (no track here), and stay right for a cable station unchanged. `Network::station_berth` still gives a
-   point: the berth, or for `Air` the station's own place, so a station's place is stored once. `is_port` is `Water`; new `is_cable_station` is `Air`.
-3. **A cable route** has only `K_PORT` points (its stations) and `K_WAYPOINT` points (angle stations): straight between them.
-   `ferry::check` refuses a `K_ROUTE` point in an air route, and a stop of the other kind of station, as it refuses a rail station on a
-   ferry line today (`StopNotStation`).
-4. **A tower or an angle station.** A waypoint where the cable turns by 7 degrees or less is a tower: cabins pass at full speed. Where it turns more it is an
-   angle station (12-26: real towers bend the cable 2 to 7 degrees, notes/T-4334.md 3.1; Anita calls every click a tower). An angle station is a slow stretch laid by `ferry::limits`: 15 m either side at 2 m/s, about 13 s, clipped at the
-   route's ends; two that overlap make one stretch. Nobody boards, so `profile` doesn't stop there.
-5. **`ferry::profile`, `segment`, `accel` and `brake`** take the acceleration. `build_ferry` and `ferry_quote` pass the craft's.
-6. **Waiting room**: `LineSvc::waiting_cap` gives `BRT_STATION_WAITING` at a cable line's stops, not a port's 5,000.
-7. **A station taken out of a cable line** (`without_ports`) leaves its point a `K_WAYPOINT`: the rope stays where it is, and a point on a straight stretch then costs no time (4). On a ferry it
-   stays plain route, as now.
+| Row | Values |
+|---|---|
+| Track | family 4, join group 3, +1 and up, 21.6 km/h, platform 20 m only, ramp aim 27 and shortest 20 m, quote rows 11 and 14, not on sight, ring, water 1,000 m. US$7M a km on any ground (0.0933 at every level, terrain and water 0). Smallest curve 12 m, the busway's: the design gives none; stage 2 settles it with the slow turns |
+| Cabin | 21.6 km/h, acceleration 1.0, 10 riders (scale 10/240), 1 car, 40 s stops, 60 s turning, US$0.30 a train-km and 0 a car-km, fleet 9 at US$0.1M, gap 12 s, holds no track. Same in both rule sets |
 
-## Refusals
-
-- **Water**: more than 1 km of unbroken water along the rope, waypoints in the water included, is refused in `check_drawn`, sampled every
-  25 m against the network's mask as `bridged_water` does. `check_drawn` runs when a player draws, not on loads or on later checks of the line, so a newer
-  water mask never stops a built line. T-4334 3.2 said edits and loads alike; this is the change from it.
-- **A station on water** is refused by `add_cable_station` alone, for the same reason: coarse masks call some shores water (`check_station`'s own note).
-- Both answer with issues that exist (`LinePath`, `PortBerth`). Stage C3, where a player can first meet them, gives them their own words.
-
-They bound a new thing and take nothing away that works today. Track goals 4 and 9 are about track.
+## 7,200 departures a day each way
+- **Bounded, by the 12 s floor.** Work and memory go with trips times stops: at most 7,200 a run in each account, 14,400 worked through (a warm day first), 600 an hour in the drawn hour. At 10 stops the loads are about 0.3 MB a run and kind of day. A bus line may already be denser: its only floor is the 1,000 vehicles.
+- **Loops over departures**: `simulate_with` (boarding.rs), boarding/hour.rs and day.rs, `run_deps` and `hand_over` (service.rs, sorted, no pair loop), `station_departures`, the app's drawn hour. **Skipped by the shared test**: spacing, gap pass, moved trains. The timing pass has no group to put it in.
+- The trial prints cabins, trips and `Boarding::mem_bytes` beside a bus line of the same stops every 12 s in the same run. Reported, no pass mark.
 
 ## Saves
+- Kind 6 in the bits that are there (encode.rs:306, decode.rs:461, blocks/mid.rs:741, pipeline/readsave.py:152): no reader changes. `save-levels/T-7883.level` with no block, so an older build refuses the save, as for monorail.
+- A cable's line, type and cabins save as a train line's **(after T-7928)**. Old saves load as they were.
+- If number 8 is wanted all the same: bit 11 was half of single track's joins in body levels under 4 (decode.rs:551) and must be 0 since (decode.rs:558), so it takes a new body level, that check and readsave.py.
 
-`LFR4` takes the place of `LFR3` and `LFB1`:
-- stations: a kind (0 port, then its berth's offset; 1 cable station, nothing more), then as now;
-- routes: line, built, craft code, then the points as now.
+## The other plan-check questions
+- **A player sees** nothing: no button makes a cable, and `set_route_kind` is not called with 6. No strings, no changelog.
+- **Exceptions to "as on train track"**, all from the design, all keep: +1 and up, no flat crossing, 1 km of water, one line on a cable, no branches, no Terminal. The last three follow from the ring. **Derived state**: none added; the turns stay in the compiled node table.
+- **Edit time**: no new pass. The checks are a fixed amount per touched piece or node; the one-line check reads the lines on each piece of the edited line's path; the crossover search does less.
+- **Penalties, limits and refusals removed**: none.
+- **Goals**: none further away now, since nobody can draw one. **Before stage 4 Anita must word two**, quoted: "A track you draw is refused only in these cases" (Track 4) has no line for crossing a cable on its level, for a branch off one, or for 1 km of water ("more than 30 km of open water"). Track 8 wants fewer rules; this adds two.
 
-It is written where `LFR3` was, since later blocks (the days block `LBD1` first) count built lines and need the routes by then. `LFR1` to `LFR3` and `LFB1`
-are only read from now on. Every save with a ferry is written in the new form and reads back the same. One level file, `T-7883.level`, with `blocks: LFR4`.
-`fleetCable` joins `FLEET_FIELDS` in the header, absent for none.
+## Track rule rows (Anita's OK, `--rules-ok`; the next free numbers)
+- "A cable is always two tracks, one each way, and a cabin goes round onto the other track at the station ending its line." (24 words) Test 1.
+- "No other track crosses a cable on its own level, and none branches off one." (15 words) Test 2.
+- R109 already says any other kind joins only its own; its three params.rs tests gain the cable and lose nothing.
 
-## Exports (their users are the tests here and stage C3)
+## Tests and what to run
+1. `t7883_cabins_go_round_at_both_ends` (wasm/tests/fleet_tests.rs). One cable, two stations, a cabin every 12 s. Three shapes in one table: stations inside the piece with cable running past, stations at the piece's ends, and an end station where two pieces meet.
+   Each: no issue, no crossover before or after a Terminal is asked for, run 2 is run 1's partner tracks backward, round trip is both runs plus 120 s, cabins are round trip / 12 rounded up, a headway of 5 s runs as 12, no capacity row names the line, and it saves and loads the same.
+2. `t7883_what_a_cable_refuses` (wasm/edit_table_tests.rs, as a table): a third track, one track, a way set, a branch at a point and a planned branch mid-piece, a second line, ground level, 1.2 km of water, and train track across it on its level. Allowed: the same crossing a level up, both ways round.
+3. Extended: `t4483_monorail_starts_at_ground` (each kind's lowest level), `t4484_on_sight_and_ramps_are_row_values`, the type row table at fleet_tests.rs:421 **(after T-7928)**.
 
-`add_cable_station(x, y, name)`, whose node `last_port` then gives, as after `add_port`; `is_cable_station`, `set_cable_line` (as `set_ferry_line`, sharing its body), `is_cable`. `set_ferry_route`
-redraws either kind and keeps the craft. `set_ferry_boat` refuses a cabin on a ferry and a boat on a cable line. `ports()` lists ports only.
-`ferry_quote` prices every station of the route not yet constructed by `station_build_price`, in place of `PORT_COST` for
-ports alone; for a ferry that is the same figure.
-
-## Readers of what changes
-
-| What | Readers | After |
-|---|---|---|
-| `Boat` | save/blocks/mid.rs (LFB1), service.rs, service/build.rs, wasm/ferry.rs, wasm/money.rs `fleet_kind`, tests, wiki/ferries.md's code line | renamed |
-| `berth` as a point | net/stations.rs `check_station` (skips the reach test for `Air`), save/frame.rs (moves only `Water`), save/blocks/early.rs, wasm/ferry.rs, wasm/bus.rs `road_station`, wasm/tests/util.rs | the enum |
-| `station_berth(n)` as a point | ferry.rs `check`, wasm/ferry.rs `port_berth` | same call |
-| station price and upkeep | net/store.rs `station_base_price`; `upkept_port` | US$10M for a cable station too, by a constant of its own; upkeep a port's, as hers (12-24) has them at one rate |
-| `FLEET_ROWS` (9 rows) | `FLEETS` sizes everything in the sim; app: `FLEET_FIELDS` (workers/clockPanic.ts compares the lengths) | 10 rows |
-| `ferry_boat`'s code in the app | clockDemand.ts, game/boats.ts, boarding.ts, fleets.ts, map/networkLines.ts know 0 to 2 | not changed: a line with code 3 needs the tool of C3, so C3 or C4 adds the row before one can exist |
-| `LineSvc.ferry` | 40 places meaning "no track, own route" | true for a cable line |
-
-`line_mode` still says ferry for a cable line, since the app's lists hold five modes. Stage C6 gives it its own number with the lists.
-
-## Not in this stage
-
-Stage C2 (next, its own plan): the rope's price a km and the angle stations', what a redraw of a built line charges, the rope's upkeep,
-and the Construct quote's rows for cabins, stations and rope. Until then a built cable line pays for stations and cabins only. No
-player can build one, and no save players have can hold one.
-
-## Edit time and derived state
-
-An ordinary edit does nothing new: `check` compares one kind per point. The water samples run once per drawn cable route (400 for 10 km), never
-for ferries. Derived state: none; the slow stretches are laid when a line is built, as its limits are.
-No scan over stops, pairs or lines is added.
-
-## Stops and waypoints
-
-A cable station is a stop and an angle station a waypoint of the line's own route. They differ because nobody can board at an angle
-station and the cabins only slow. A rail line's waypoints aren't touched.
-
-## What the player will see
-
-Nothing. No strings, no changelog item.
-
-## Not asked for
-
-Nothing beyond her design.
-
-## Deletes
-
-symbols: write_lfr3, write_lfb1
+Both new tests are named by the new rows, so the count of unnamed ones doesn't rise. Run `agent_cargo.py test write_track_specs --ignored`, then `test --full` once plain and once with `--next`; typecheck; `node trainworld/checks/held-saves.mjs --new <the tree's WASM>` (put master's result here at launch); `edit-work.mjs <tree> --saves typical` once, since the router's guard and the edge checks run on every edit. No game run: nothing to see.
 
 ## Production files
-- `trainworld/sim/src/track/ferry.rs#*`
-- `trainworld/sim/src/track/net.rs#StationData#Station`
-- `trainworld/sim/src/track/net/store.rs#is_port#is_cable_station#station_base_price` (new: is_cable_station)
-- `trainworld/sim/src/track/net/stations.rs#station_berth#check_station`
-- `trainworld/sim/src/track/service.rs#LineSvc#crush#waiting_cap`
-- `trainworld/sim/src/track/service/build.rs#build_ferry`
-- `trainworld/sim/src/track/save.rs#BLOCKS`
-- `trainworld/sim/src/track/save/blocks/early.rs#write_lfr3#write_lfr4#read_lfr` (new: write_lfr4)
-- `trainworld/sim/src/track/save/blocks/mid.rs#write_lfb1#read_lfb1`
-- `trainworld/sim/src/track/save/frame.rs#convert_frame`
-- `trainworld/sim/save-levels/T-7883.level` (new)
-- `trainworld/sim/src/track/wasm/ferry.rs#*`
-- `trainworld/sim/src/track/wasm/bus.rs#road_station`
-- `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS#fleet_kind`
-- `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
-- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7299_owned_fleets_replace_all_counts`
-- `trainworld/docs/track-and-service.md`
-- `trainworld/docs/demand-kernel.md`
-- `trainworld/docs/architecture.md`
-- `trainworld/wiki/ferries.md`
+- `trainworld/sim/src/track/params.rs#TrackKind#TrackSpec#TRACK_SPECS#NEXT_TRACK_SPECS#TrainType#TrainSpec#WATER_SPAN_MAX`
+- `trainworld/sim/src/app_tables.rs#render_ts`, `trainworld/app/src/game/trackSpecs.ts` (generated)
+- `trainworld/sim/src/track/compile.rs#build_node_tracks#cut_from#turns_into#turn_track`
+- `trainworld/sim/src/track/perdir.rs#one_way_kept`, `trainworld/sim/src/track/net/propose.rs#build_cands`
+- `trainworld/sim/src/track/net/turn_end.rs#turn_need`, `trainworld/sim/src/track/net/derive.rs#find_crossings`
+- `trainworld/sim/src/track/net/validate.rs#validate#check_edge#check_node_with#crossing_issue#bridged_water_through`
+- `trainworld/sim/src/track/service.rs#LineSvc#holds_track`, `trainworld/sim/src/track/service/build.rs#rail_line#same_build`
+- `trainworld/sim/src/track/service/lattice.rs`, `trainworld/sim/src/track/world/settle.rs#fleet_for#auto_trains#count_caps#auto_counts`
+- `trainworld/sim/src/track/capacity.rs#running#line_active_rail#stretches`, `trainworld/sim/src/track/capacity/sections.rs#live_ports`
+- `trainworld/sim/src/track/spacing.rs`, `trainworld/sim/src/track/nudge.rs#nudgeable`, `trainworld/sim/src/track/move_train.rs#move_range`
+- `trainworld/sim/src/track/gap_pass.rs`, `trainworld/sim/src/track/gap_pass/auto.rs`, `trainworld/sim/src/track/span/gaps.rs#line_pats#shared_hops#groups`
+- `trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/edit_table_tests.rs`
+- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
+- `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md` ("Track settings", "Trains and lines")
 
-`same_build` in service/build.rs names `boat:` in a pattern; the rename touches that one word, in a function T-7692 and T-7738 also change.
+## Size, and one landing or two
+About 380 lines, 130 of them tests; about 90 minutes (a guess, set beside maglev's 60). **One landing, with step 1 as a hard stop inside it.** Splitting off steps 6 to 10 would leave a kind on master whose rules aren't enforced, for no smaller risk: the risk is all in step 1.
 
-**Order** (12-26): T-7546 is in; only T-7777 landing 2 still holds a file of this (net.rs), so it starts once that is in, and waits for neither T-7692 nor T-7694. T-7692 and T-7694 share files with it but no function besides
-that one word. T-7520's plan names workers/saveFile.ts whole; this adds one name to one list there. It raises the save level, and 0.5.2 is out,
-so nothing holds its landing.
-
-## Tests
-
-All in wasm/ferry_tests.rs and ferry/tests.rs, their comments citing docs/track-and-service.md "6.10 Cable car lines" (new):
-
-- **`a_cable_line_runs_its_cabins`**: three stations, one waypoint with a bend of 30 degrees and one on a straight stretch, which adds no time. The run time against the time worked out by hand (two hops at 6 m/s and
-  1.0 m/s², the 30 m at 2 m/s, 40 s at the middle station), crush 10, 60 s at the ends, the cabins needed for a 12 s headway, out of fleet 9 alone.
-- **`a_cable_line_is_refused_over_wide_water_and_on_ferry_ports`**: 1.2 km of water refused, 0.8 km taken, 1.2 km with a waypoint in it refused; a port as
-  a stop refused; a cable station as a ferry's stop refused; a station on water refused. The water comes from `water` in the wasm tests, as rebuild_tests.rs `wet_run` lays it.
-- **`cable_lines_save`**: one planned and one built cable line beside a Large ferry and a bus line, saved and loaded: both routes, crafts, the days, the
-  one-way setting and the blocks after them the same. A middle station removed leaves a waypoint.
-- Changed expected result: `t7299_owned_fleets_replace_all_counts` (wasm/tests/fleet_tests.rs) spells out 9 fleets and drops a tenth
-  number; it spells out 10 and drops an eleventh.
-- Changed expected results: tests that look for `LFR3` or `LFB1` in saved bytes look for `LFR4` (ferry_tests.rs near 312-343 and 435-458, buildings.rs near 513). Their old-save halves make
-  the `LFR1` and `LFR2` bytes by editing a saved block, so they need an `LFR3` block written in the test. No ferry figure changes: every other ferry test passes as it is.
-
-Run: `agent_cargo.py test --full` and `node trainworld/checks/held-saves.mjs --new <the tree's WASM>`, once each before the report. Master's
-held-saves result goes at the top of this plan when the task is launched (the last full run is 12-25's, in the 0.5.2 plan). No benchmark.
-
-**Done when** a cable line drawn through the exports runs at the times above, survives a save, and every ferry test gives today's figures.
-
-## Docs
-
-docs/track-and-service.md: a new 6.10 "Cable car lines" (the rule, the row, the two refusals, no way to build one yet), and in 6.9 `Craft` for `Boat`, as in docs/demand-kernel.md where it cites `Boat::cars`.
-docs/architecture.md: `LFR4` and `fleetCable` where the blocks and header fields are listed. No wiki page until C8.
-
-## Size
-
-About 280 lines and 100 minutes. Opus or Astra: save blocks.
+**Done when** test 1 shows cabins every 12 s going round at both ends in all three shapes with no crossover, test 2 shows each refusal, the full suite passes under both rule sets, and held saves load as on master.

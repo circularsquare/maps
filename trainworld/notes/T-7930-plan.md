@@ -1,6 +1,6 @@
 # T-7930: boats in the train type table, plan
 
-Written 12-27 from reading master b289283db; nothing was run. Design: notes/T-7581-simplify.md "T-7930, boats in the type table". Built after landing 4 (notes/T-7581-landing4-plan.md). Claims marked (after T-7928) rest on that plan's text and need a recheck against its code.
+Written 12-27 from reading master b289283db; nothing was run; checked 12-27 (notes/T-7930-check.md, pass with fixes), folded in. Design: notes/T-7581-simplify.md "T-7930, boats in the type table". Built after landing 4 (notes/T-7581-landing4-plan.md). Claims marked (after T-7928) rest on that plan's text and need a recheck against its code.
 
 **The design holds.** A separate boat table was considered and dropped: it saves about three easy exceptions and leaves two answers to "what runs on this line". Six things the design doesn't say:
 1. `BOAT_TOP` (45 km/h) is also the scale routes are searched and saved at. That use stays a constant of its own.
@@ -28,20 +28,20 @@ Written 12-27 from reading master b289283db; nothing was run. Design: notes/T-75
 
 Compared line by line, `profile::run` against `ferry::profile`, with the row's `Motion {accel: 0.15, brake: 0.15}`:
 - To 60 km/h both do the same sums, so medium and large boats keep their times. A hop too short to reach its limit finds its crossing point by another formula, and moves about 1e-12 s.
-- Above 60 a train's acceleration halves (`BANDS`, profile.rs:49, read only by `Motion::rate` and `band`). A boat's row says it holds, so small boats do the same sums above 60 too. Where a band ends without a change of rate, `push` joins the two phases into one, as today's single phase.
+- Above 60 a train's acceleration halves (`BANDS`, profile.rs:49; its rates are read only by `Motion::rate`, its speeds by `band`, `acc_dist`, `acc_v2`, `accel` and `cross`). A boat's row says it holds, so small boats do the same sums above 60 too. Where a band ends without a change of rate, `push` joins the two phases into one, as today's single phase.
 - A route has only (from, to, speed) limits, the form `Run.limits` already has. It has no holds, line speed limit or platform, and must not be widened by the boat's length as a train's limits are.
 - The trains' run has no last phase standing at the final port. `state_at` and the app's `phaseArriveS` already read trains that way; phase counts aren't saved.
 - So no published boat line needs a different number of boats: times move by rounding only (about 1e-12 s), and the fleet rule has half a percent of slack (`AUTO_SLACK`).
 
 ## Steps
 
-1. **How acceleration falls off.** `TrainSpec` and `Motion` gain `pull: [f64; 3]`, the share of `accel` left in each speed band: 1, 0.5, 0.3 for every train type (today's `ACCEL_LOW`, `ACCEL_HIGH`, `ACCEL_TOP`, which become one const array), 1, 1, 1 for boats. `rate(k)` is `accel * pull[k]`; `BANDS` keeps only the speeds where a band ends. A value in the row, no branch in the calculator. The trains' sums must stay bit for bit: `accel` is 1.0 times the share today and after.
+1. **How acceleration falls off.** `TrainSpec` and `Motion` gain `pull: [f64; 3]`, the share of `accel` left in each speed band: 1, 0.5, 0.3 for every train type (today's `ACCEL_LOW`, `ACCEL_HIGH`, `ACCEL_TOP`, which become one const array), 1, 1, 1 for boats. `rate(k)` is `accel * pull[k]`; `BANDS` becomes `[f64; 3]`, only the speeds where a band ends. The test at profile.rs:1022 and wiki/train-speed.md:24 name the three old constants and change with them. A value in the row, no branch in the calculator. The trains' sums must stay bit for bit: `accel` is 1.0 times the share today and after.
    **params.rs.** `TrainType` gains `SmallBoat`, `MediumBoat`, `LargeBoat`, last in the enum, `ALL` and both tables (6 to 9 rows, after T-7929). Consts `SMALL_BOAT`, `MEDIUM_BOAT`, `LARGE_BOAT`, every field written, one a line (wiki_build.py reads them): top 65/45/45; accel and brake 0.15; dwell 60/60/300; turn 300/300/1200; riders_scale 1/2/8; max_cars 1; run_train_km 30/30/75; run_car_km 0; fleet 5/3/6. `NEXT_TRAIN_TYPES`: `TrainSpec { accel: 0.25, brake: 0.25, ..SMALL_BOAT }`, medium 0.2, large as today. `BOAT_CRUSH` and the `*RUN_COST_BOAT_KM` go; prices stay.
    Braking follows acceleration, as one number does both today. Hers names acceleration only: say so in the report.
 2. **ferry.rs.** `Boat::kind() -> TrainType` is the one link to the row. `Boat::v` rescales from `BOAT_TOP` to the row's top, and returns `v` untouched when they are equal, so medium and large stay exact. `BOAT_TOP`'s comment says it is the routes' scale. Gone: `BOAT_A`, `SMALL_TOP`, `cars`, `fleet`, `price`, `run_km`, `dwell_turn`, and :306-412.
 3. **net/edit.rs.** `line_type` gives a ferry line its boat's row; a bus still has none. `line_stands` then needs no boat case (after T-7928). wasm `line_type` keeps answering 255 for a ferry, since the app has `ferry.boat`. `set_line_type` refuses by its list of four picks, so a boat's code is refused (after T-7929).
 4. **service/build.rs, wasm/ferry.rs.** Both call `profile::run` with the route's limits, no holds, dwell 0 at the first and last port, and the row's `Motion`. `build_ferry` also sets `Run.motion` and `car_crush = CRUSH_PER_CAR * riders_scale`.
-5. **service.rs, wasm/money.rs.** The ferry branches of `crush` and `fleet_kind` go, and `LineSvc.boat` with them (`same_build` already compares `car_crush`). `run_km` is `None` for fleets 3, 5 and 6, so `run_costs` reads the type's row. `money_params` keeps its places and reads the rows too.
+5. **service.rs, wasm/money.rs.** The ferry branches of `crush` and `fleet_kind` go, and `LineSvc.boat` with them (`same_build`, service/build.rs:752, already compares `car_crush`; its `boat: _` goes). `run_km` is `None` for fleets 3, 5 and 6, so `run_costs` reads the type's row. `money_params` keeps its places and reads the rows too.
 6. **App.** Regenerate trackSpecs.ts. `BOATS` becomes the three row objects themselves, never values copied from them: `setChannel` changes the rows later. Its readers use `topKmh` and `ridersScale`. `BOAT_CARS` goes. The type key now includes boats: `LineStats.type` stays none for a boat, and a map over every type must leave boats out (after T-7927).
 7. **ferry/route.ts.** `ACCEL` and `runSeconds` serve only checks/t2192-ferry-routes.mjs:115. Move both into that check.
 8. **Docs and wiki**, as listed under Production files. wiki/ferries.md reads `SMALL_BOAT.top_kmh`, `SMALL_BOAT.run_train_km` and so on.
@@ -63,7 +63,8 @@ Compared line by line, `profile::run` against `ferry::profile`, with the row's `
 All in place; no new `#[test]`, so the track test count doesn't grow. No track-rules.md row is about a ferry's run.
 - fleet_tests.rs `t7691_type_rows_hold_todays_values` ("Trains and lines"): three boat rows, with accel and brake as columns and the track kind an `Option`. After `next_rules_for_test`: 0.25, 0.2, 0.15.
 - wasm/ferry_tests.rs `a_ferry_line_runs_its_boats_...` and `boat_sizes_carry_buy_run_and_undo` ("6.9 Ferry lines"): times from the row. The small boat's expected time stays as it is, and its 0.5 s tolerance goes to 1e-6: that is the check that it keeps today's times. "Large runs at Medium's speed" holds only today, so that part runs under `live_rules_for_test`. Quote equals run stays: it guards the first-port dwell.
-- ferry/tests.rs (4 tests): call `profile::run` with the row's motion. `ferries_save_and_load_...` and `boat_sizes_save_...` must pass unedited.
+- wasm/ferry_tests.rs:211 `removing_ports_shortens_or_drops_the_line` reads the medium boat's row in place of `BOAT_A`.
+- ferry/tests.rs (4 tests): call `profile::run` with the row's motion; the one that says 46 s and 160 m to reach 25 km/h (:39) runs under `live_rules_for_test()`, since the next rules give 35 s. `ferries_save_and_load_...` and `boat_sizes_save_...` must pass unedited.
 - buses.test.ts already expects 8 for a large boat on both channels.
 
 ## Run
@@ -79,8 +80,8 @@ Budget row "Trip figures, sim". No benchmarks, no figure diff, no held-saves run
 - `trainworld/sim/src/track/profile.rs#Motion#BANDS#band#rate`
 - `trainworld/sim/src/track/ferry.rs#Boat#profile`
 - `trainworld/sim/src/track/net/edit.rs#line_type#line_stands`
-- `trainworld/sim/src/track/service/build.rs#build_ferry`
-- `trainworld/sim/src/track/service.rs#LineSvc#crush#same_build`
+- `trainworld/sim/src/track/service/build.rs#build_ferry#same_build`
+- `trainworld/sim/src/track/service.rs#LineSvc#crush`
 - `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS#money_params#fleet_kind#run_costs#line_type#set_line_type`
 - `trainworld/sim/src/track/wasm/ferry.rs#ferry_quote`
 - `trainworld/app/src/game/trackSpecs.ts` (generated)
@@ -90,7 +91,7 @@ Budget row "Trip figures, sim". No benchmarks, no figure diff, no held-saves run
 - `trainworld/app/src/ui/inspector/BusInspector.tsx` (the boat picker)
 - `trainworld/app/src/ferry/route.ts#ACCEL#runSeconds`, `trainworld/checks/t2192-ferry-routes.mjs`
 - `trainworld/app/src/workers/protocolDemand.ts`, `trainworld/sim/src/demand/api/tests.rs` (a comment each names what goes)
-- `trainworld/docs/track-and-service.md` ("Trains and lines", 6.8, 6.9), `trainworld/docs/demand-kernel.md`, `trainworld/docs/demand-worldwide.md`, `trainworld/docs/code-map.md`, `trainworld/wiki/ferries.md`
+- `trainworld/docs/track-and-service.md` ("Trains and lines", 6.8, 6.9), `trainworld/docs/demand-kernel.md`, `trainworld/docs/demand-worldwide.md`, `trainworld/docs/code-map.md`, `trainworld/wiki/ferries.md`, `trainworld/wiki/train-speed.md`
 
 About 200 lines changed, about 60 fewer in all; 50 minutes. Sonnet can build it: the choices are made above.
 
