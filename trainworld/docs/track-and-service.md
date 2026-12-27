@@ -3342,8 +3342,9 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
   down). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own
   lane; 30 until T-3907). A **BRT** line's (T-3907, `BusRoute::brt`, the bus panel's BRT upgrade, once its lanes are built) is never under 35 km/h,
-  the plain floor plus 10 (`BRT_LANE_BONUS_KMH`), along its whole route. The car's is demand's: over the hop, the first and last 2 km of road (at most half each) on local
-  streets, the next 8 km each end (at most half the rest) on main roads, any middle on open highway at 110;
+  the plain floor plus 10 (`BRT_LANE_BONUS_KMH`), along its whole route. The car's speeds are demand's: road within 2 km of the line's first or last stop, or 500 m
+  (`BUS_STOP_LOCAL_M`) of a stop between, is on local streets; road over 10 km from both of a hop's stops is on open
+  highway at 110; the rest is on main roads (a hop with no road left between its local stretches is all local);
   local streets 44 km/h in open country falling to 16.5 where homes and jobs are dense, main roads 88
   falling the same way (half way at 5,000 a km² in the 2 km zone, demand-mode.md). Each 100 m of road takes
   the density where it is; a stretch on a trunk road (`K_TRUNK`, below) counts the car at 88 at the least

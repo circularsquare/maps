@@ -17,6 +17,8 @@ pub use crate::shared::{CAR_CITY_KMH, CAR_DENS50, CAR_FAR_KMH, CAR_OPEN_KMH, CAR
 pub const CAR_LOCAL_M: f64 = 2000.0;
 /// Road metres of main roads after them at each end, at most half the rest (`Params::road_end_km`).
 pub const CAR_END_M: f64 = 8000.0;
+/// Road metres of local streets a bus takes before and after a stop between its line's ends, which keep `CAR_LOCAL_M`.
+pub const BUS_STOP_LOCAL_M: f64 = 500.0;
 /// Mean area of a resolution 9 H3 cell, km² (`demand::kernel::CELL_KM2`).
 pub const CELL_KM2: f64 = 0.1053;
 

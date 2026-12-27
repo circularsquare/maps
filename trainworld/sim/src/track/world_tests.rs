@@ -264,6 +264,17 @@ mod circle_tests {
         let back = reload(&w);
         back.assert_weekend_fleet(l, back.svc.ref_day_row(l, WEEKEND), 12);
         assert!(reload(&back).svc_rest.is_none(), "a repaired save settles only once");
+        // a headway line whose weekends run a count set by hand, off full track, its saved rate worked out on a
+        // longer round trip: checked by its trains
+        let (mut w, _, express) = weekend_express();
+        w.apply(Op::AutoTrains { id: express, auto: Some([900; 3]), trains: Some([12; 3]) }).unwrap();
+        w.apply(Op::Weekend { id: express, weekend: Weekend { counts: Some([3; 3]), ..Weekend::default() } }).unwrap();
+        assert!(w.stale_weekend_lines().is_empty());
+        for rate in &mut w.net.line_tph_rest[l] { *rate *= 0.6; }
+        assert_eq!(w.stale_weekend_lines(), [express]);
+        let back = reload(&w);
+        back.assert_weekend_fleet(l, back.svc.ref_day_row(l, WEEKEND), 3);
+        assert!(reload(&back).svc_rest.is_none(), "a repaired save settles only once");
     }
 
     #[test]

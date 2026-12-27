@@ -4,7 +4,7 @@ The walk to the station is what loses most trips in the suburbs ([walking to sta
 
 **Who can use it.** Anyone within 500 m of the route. They walk to the route and about 100 m along it to a stop.
 
-**How fast.** A bus moves at 85% of a car's speed on the same road, and never under 25 km/h while moving. Each stop costs it 28 seconds. In a dense centre, with a stop every 400 m, that comes to about 17 km/h. [BRT](brt.md) is faster.
+**How fast.** A bus moves at 85% of a car's speed on the same road, and never under 25 km/h while moving. Each stop costs it 28 seconds. It also takes local streets for the 500 m before and after a stop, and for 2 km at each end of the line. In a dense centre, with a stop every 400 m, that comes to about 17 km/h. [BRT](brt.md) is faster.
 
 **How it feels.** A minute aboard counts 1.1, and the wait counts at least 2 minutes however often the bus comes. There is no extra cost to board.
 

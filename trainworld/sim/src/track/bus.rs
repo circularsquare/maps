@@ -20,7 +20,7 @@ pub mod lanes;
 use super::net::Network;
 use super::params::BUSWAY_STOP_EXTRA_S;
 use super::profile::{Phase, Profile};
-use super::streets::{brt_in_town, bus_kmh_at, bus_trunk_kmh, busway_kmh, car_main_kmh, lane_kmh, BUS_LANE_KMH, BUS_STOP_S, CAR_END_M, CAR_LOCAL_M, CAR_OPEN_KMH, CAR_TOWN_KMH};
+use super::streets::{brt_in_town, bus_kmh_at, bus_trunk_kmh, busway_kmh, car_main_kmh, lane_kmh, BUS_LANE_KMH, BUS_STOP_LOCAL_M, BUS_STOP_S, CAR_END_M,CAR_LOCAL_M, CAR_OPEN_KMH, CAR_TOWN_KMH};
 
 /// Road metres of a route that share one speed (`Pace`).
 const PACE_STEP_M: f64 = 100.0;
@@ -1375,15 +1375,23 @@ impl Pace {
     pub fn auto_time(&self, a: f64, b: f64) -> f64 {
         self.seconds(a, b, street_bus_kmh_at) + (BUS_STOP_S * (b - a).max(0.0) + BUSWAY_STOP_EXTRA_S * self.busway_m(a, b)) / STREET_STOP_M
     }
-    /// Seconds for a hop between two stops `a` and `b` road metres along: the car's model over the
-    /// hop, local streets at each end, then main roads, then open highway, plus one stop (`BUSWAY_STOP_EXTRA_S` more
+    /// Seconds for a hop between two stops `a` and `b` road metres along a line whose ends are at `first` and `last`:
+    /// local streets within `CAR_LOCAL_M` of the line's ends and `BUS_STOP_LOCAL_M` of each stop, open highway over
+    /// `CAR_LOCAL_M + CAR_END_M` from both stops, main roads elsewhere, plus one stop (`BUSWAY_STOP_EXTRA_S` more
     /// where the stop at `b` is on a busway, T-3378).
-    pub fn hop_time(&self, a: f64, b: f64) -> f64 {
-        let d = (b - a).max(0.0);
-        let local = (0.5 * d).min(CAR_LOCAL_M);
-        let main = (0.5 * (d - 2.0 * local)).min(CAR_END_M);
-        let (a1, a2, b2, b1) = (a + local, a + local + main, b - local - main, b - local);
-        self.seconds(a, a1, street_bus_kmh_at) + self.seconds(a1, a2, main_bus_kmh_at) + self.seconds(a2, b2, |_, _, lane| bus_kmh_at(CAR_OPEN_KMH, lane)) + self.seconds(b2, b1, main_bus_kmh_at) + self.seconds(b1, b, street_bus_kmh_at) + BUS_STOP_S + if self.busway_at(b - 1e-6) { BUSWAY_STOP_EXTRA_S } else { 0.0 }
+    pub fn hop_time(&self, a: f64, b: f64, first: f64, last: f64) -> f64 {
+        // measured from the line's end, across any stop near it: per hop, a stop near an end would speed the trip up
+        let a1 = a + BUS_STOP_LOCAL_M.max(first + CAR_LOCAL_M - a);
+        let b1 = b - BUS_STOP_LOCAL_M.max(b - (last - CAR_LOCAL_M));
+        let run = if a1 >= b1 {
+            self.seconds(a, b, street_bus_kmh_at)
+        } else {
+            let far = CAR_LOCAL_M + CAR_END_M;
+            let h1 = (a + far).min(b1);
+            let h2 = (b - far).max(h1);
+            self.seconds(a, a1, street_bus_kmh_at) + self.seconds(a1, h1, main_bus_kmh_at) + self.seconds(h1, h2, |_, _, lane| bus_kmh_at(CAR_OPEN_KMH, lane)) + self.seconds(h2, b1, main_bus_kmh_at) + self.seconds(b1, b, street_bus_kmh_at)
+        };
+        run + BUS_STOP_S + if self.busway_at(b - 1e-6) { BUSWAY_STOP_EXTRA_S } else { 0.0 }
     }
 }
 
@@ -1463,7 +1471,7 @@ fn run_profile(stop_s: &[f64], dwell: &[f64], cut: &[f64], street: &[f64], pace:
     p.arr.push(0.0);
     p.dep.push(0.0);
     for i in 0..n - 1 {
-        let mut run = if spaced { pace.hop_time(stop_s[i], stop_s[i + 1]) } else { pace.auto_time(stop_s[i], stop_s[i + 1]) };
+        let mut run = if spaced { pace.hop_time(stop_s[i], stop_s[i + 1], stop_s[0], stop_s[n - 1]) } else { pace.auto_time(stop_s[i], stop_s[i + 1]) };
         let c = cut.get(i + 1).copied().unwrap_or(0.0).clamp(0.0, BUS_STOP_S);
         // half the hop at least stays moving, however short
         run = (run - c).max(0.5 * run);

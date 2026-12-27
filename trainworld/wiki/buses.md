@@ -4,7 +4,7 @@ The walk to the station is what loses most trips in the suburbs ([[walking-to-st
 
 **Who can use it.** Anyone within {{sim/src/demand/kernel/access.rs:BUS_REACH_M|0}} m of the route. They walk to the route and about {{sim/src/demand/kernel/access.rs:BUS_WALK_EXTRA_M|0}} m along it to a stop.
 
-**How fast.** A bus moves at {{sim/src/track/streets.rs:BUS_SHARE*100|0}}% of a car's speed on the same road, and never under {{sim/src/track/streets.rs:BUS_LANE_KMH|0}} km/h while moving. Each stop costs it {{sim/src/track/streets.rs:BUS_STOP_S|0}} seconds. In a dense centre, with a stop every {{sim/src/track/bus.rs:STREET_STOP_M|0}} m, that comes to about {{sim/src/track/streets.rs:3.6*STREET_STOP_M/(3.6*STREET_STOP_M/BUS_LANE_KMH+BUS_STOP_S)|0}} km/h. [[brt|BRT]] is faster.
+**How fast.** A bus moves at {{sim/src/track/streets.rs:BUS_SHARE*100|0}}% of a car's speed on the same road, and never under {{sim/src/track/streets.rs:BUS_LANE_KMH|0}} km/h while moving. Each stop costs it {{sim/src/track/streets.rs:BUS_STOP_S|0}} seconds. It also takes local streets for the {{sim/src/track/streets.rs:BUS_STOP_LOCAL_M|0}} m before and after a stop, and for {{sim/src/track/streets.rs:CAR_LOCAL_M/1000|0}} km at each end of the line. In a dense centre, with a stop every {{sim/src/track/bus.rs:STREET_STOP_M|0}} m, that comes to about {{sim/src/track/streets.rs:3.6*STREET_STOP_M/(3.6*STREET_STOP_M/BUS_LANE_KMH+BUS_STOP_S)|0}} km/h. [[brt|BRT]] is faster.
 
 **How it feels.** A minute aboard counts {{sim/src/demand/network.rs:BUS_RIDE_WEIGHT}}, and the wait counts at least {{sim/src/demand/network.rs:BUS_MIN_WAIT_MIN|0}} minutes however often the bus comes. There is no extra cost to board.
 

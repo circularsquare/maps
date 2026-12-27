@@ -748,19 +748,20 @@ impl TrackWorld {
             if self.net.slots().any(|lev| Self::over_full(self.net.line_tph_on(l, WEEKEND, lev) as f64 / most[l][lev].0)) { return Some(l as u32); }
             let on_full = |lev: usize| self.net.line_tph_on(l, WEEKEND, lev) as f64 >= most[l][lev].0 * FULL_RHO;
             let run_s = |lev: usize| Self::limit_s(self.net.line_tph_on(l, WEEKEND, lev) as f64);
-            if let Some(auto) = self.net.auto_of(l).filter(|_| self.net.daily_of(l).is_none()) {
-                let auto = self.weekend_auto(l).unwrap_or(auto);
-                // (a slot several rows share has one rate for all of them, so none to hold each headway to)
-                return self.net.slots().filter(|&lev| self.net.mixed(l, lev).is_none()).any(|lev| {
-                    let h = auto[self.net.place(l, lev)];
-                    h > 0 && on_full(lev) && run_s(lev) > h as f64 * AUTO_SLACK
-                }).then_some(l as u32);
-            }
-            let counts = self.net.count_fleet(l, WEEKEND)?;
+            // each slot is checked by what it runs: a weekend headway, else its trains
+            let auto = self.weekend_auto(l);
+            let counts = self.weekend_places(l).or_else(|| self.net.trains_of(l))?;
             let trip = self.drawn_trip(l);
             let paired = self.svc.lines[l].paired();
-            self.net.slots().any(|lev| {
-                let count = if paired { paired_count(counts[lev]) } else { counts[lev] } as f64;
+            // (a slot several rows share has one rate for all of them, the mean over its hours, so no one headway or
+            // count of trains to hold it to)
+            self.net.slots().filter(|&lev| self.net.mixed(l, lev).is_none()).any(|lev| {
+                let place = self.net.place(l, lev);
+                let h = auto.map_or(0, |a| a[place]);
+                if h > 0 {
+                    return on_full(lev) && run_s(lev) > h as f64 * AUTO_SLACK;
+                }
+                let count = if paired { paired_count(counts[place]) } else { counts[place] } as f64;
                 let rate = self.net.line_tph_on(l, WEEKEND, lev);
                 let (near, wide) = Swing::bounds(count, false);
                 let (fit, near) = (rate as f64 * trip[lev] / 3600.0, near.max(wide));

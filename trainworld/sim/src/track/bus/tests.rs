@@ -98,13 +98,13 @@ fn spaced_stops_prefer_stations_near_their_place_and_pass_the_rest() {
 #[test]
 fn a_spaced_trip_takes_each_hops_time_and_stands_inside_it() {
     let pace = Pace::default();
-    let hop = pace.hop_time(0.0, 2000.0);
+    let hop = pace.hop_time(0.0, 2000.0, 0.0, 4000.0);
     let p = spaced_profile(&[0.0, 2000.0, 4000.0], &[0.0, 0.0, 0.0], &pace);
     assert!((p.arr[1] - (hop - 20.0)).abs() < 1e-9 && (p.dep[1] - hop).abs() < 1e-9 && (p.duration - 2.0 * hop).abs() < 1e-9, "{p:?}");
     // a station keeps its own dwell and no extra stand
     let p = spaced_profile(&[0.0, 2000.0, 4000.0], &[0.0, 30.0, 0.0], &pace);
     assert!((p.arr[1] - hop).abs() < 1e-9 && (p.dep[1] - (hop + 30.0)).abs() < 1e-9, "{p:?}");
-    assert!((spaced_profile(&[0.0, 400.0], &[0.0, 0.0], &pace).duration - pace.hop_time(0.0, 400.0)).abs() < 1e-9);
+    assert!((spaced_profile(&[0.0, 400.0], &[0.0, 0.0], &pace).duration - pace.hop_time(0.0, 400.0, 0.0, 400.0)).abs() < 1e-9);
 }
 
 /// A route with the car's local streets at `car` km/h all the way, of `km` km.
@@ -113,7 +113,7 @@ fn flat(car: f64, km: f64) -> Pace {
 }
 
 fn hop_kmh(p: &Pace, m: f64) -> f64 {
-    m / p.hop_time(0.0, m) * 3.6
+    m / p.hop_time(0.0, m, 0.0, m) * 3.6
 }
 
 #[test]
@@ -140,6 +140,12 @@ fn a_hop_is_the_cars_time_at_its_share_plus_the_stop() {
     // 40 km: 20 km of it open highway
     let want = 40_000.0 / (4000.0 / local + 16_000.0 / main + 20_000.0 / open_hw + 28.0) * 3.6;
     assert!((hop_kmh(&open, 40_000.0) - want).abs() < 1e-6);
+    // one stop added on a 20 km line: mid-way, the stop and 1 km at local instead of main speed; in a dense centre,
+    // and 500 m from the line's start, the stop alone
+    let added = |p: &Pace, at: f64| p.hop_time(0.0, at, 0.0, 20_000.0) + p.hop_time(at, 20_000.0, 0.0, 20_000.0) - p.hop_time(0.0, 20_000.0, 0.0, 20_000.0);
+    assert!((added(&open, 10_000.0) - (28.0 + 1000.0 / local - 1000.0 / main)).abs() < 1e-6, "{}", added(&open, 10_000.0));
+    assert!((added(&dense, 10_000.0) - 28.0).abs() < 1e-6, "{}", added(&dense, 10_000.0));
+    assert!((added(&open, 500.0) - 28.0).abs() < 1e-6, "{}", added(&open, 500.0));
 }
 
 #[test]
@@ -151,13 +157,19 @@ fn spacing_rises_smoothly_and_400_m_matches_automatic_stops() {
             assert!(v > last, "{m}: {v} after {last}");
             last = v;
         }
-        // five 400 m hops, as a line spaced at 400 m and an automatic line run them, each standing at its stops
-        let stops: Vec<f64> = (0..6).map(|i| i as f64 * 400.0).collect();
-        let spaced = spaced_profile(&stops, &[0.0; 6], &pace);
-        let auto = profile(&stops, &[0.0; 6], &[], &pace);
+        // twenty 400 m hops, well past the line's ends' local streets, as a line spaced at 400 m and an automatic line
+        // run them, each standing at its stops
+        let stops: Vec<f64> = (0..21).map(|i| i as f64 * 400.0).collect();
+        let spaced = spaced_profile(&stops, &[0.0; 21], &pace);
+        let auto = profile(&stops, &[0.0; 21], &[], &pace);
         assert!((spaced.duration - auto.duration).abs() < 1e-6, "{} {}", spaced.duration, auto.duration);
         assert!((spaced.dwell - auto.dwell).abs() < 1e-6 && auto.dwell > 0.0, "{} {}", spaced.dwell, auto.dwell);
-        assert!((pace.auto_time(0.0, 400.0) - pace.hop_time(0.0, 400.0)).abs() < 1e-9);
+        assert!((pace.auto_time(0.0, 400.0) - pace.hop_time(0.0, 400.0, 0.0, 400.0)).abs() < 1e-9);
+        // no jump as a hop between two middle stops passes 1, 2 and 4 km
+        for m in [1000.0, 2000.0, 4000.0] {
+            let t = |m: f64| pace.hop_time(3000.0, 3000.0 + m, 0.0, 20_000.0);
+            assert!((t(m + 0.01) - t(m - 0.01)).abs() < 0.01, "{m}: {} {}", t(m - 0.01), t(m + 0.01));
+        }
     }
 }
 
@@ -170,7 +182,7 @@ fn a_trunk_road_runs_at_highway_speed_even_on_a_short_hop() {
     assert!((hop_kmh(&p, 400.0) - want).abs() < 1e-6, "{}", hop_kmh(&p, 400.0));
     assert!(hop_kmh(&p, 400.0) > hop_kmh(&flat(16.5, 2.0), 400.0) + 3.0);
     // automatic stops too
-    assert!((p.auto_time(0.0, 400.0) - p.hop_time(0.0, 400.0)).abs() < 1e-9);
+    assert!((p.auto_time(0.0, 400.0) - p.hop_time(0.0, 400.0, 0.0, 400.0)).abs() < 1e-9);
     // a route's kinds mark the stretches: the first 1 km local, the second on a trunk road
     let net = Network::new(-73.985, 40.758, true);
     let (pts, kinds) = ([[0.0, 0.0], [1000.0, 0.0], [2000.0, 0.0]], [K_CORNER, K_ROAD, K_ROAD | K_TRUNK]);
@@ -334,7 +346,7 @@ fn a_trunk_road_is_capped_at_its_share_over_the_street_speed_and_brt_keeps_its_f
     let between = top * (38.0 - 16.5) / (44.0 - 16.5);
     assert!((moving(&trunk(38.0)) - between).abs() < 1e-9 && between > BUS_TRUNK_MAX_X * bus_kmh(38.0), "{}", moving(&trunk(38.0)));
     // a long hop on a dense trunk road: its main roads are capped too, so the whole 20 km runs at the cap
-    assert!((20_000.0 / (dense.hop_time(0.0, 20_000.0) - 28.0) * 3.6 - BUS_TRUNK_MAX_X * BUS_LANE_KMH).abs() < 1e-9);
+    assert!((20_000.0 / (dense.hop_time(0.0, 20_000.0, 0.0, 20_000.0) - 28.0) * 3.6 - BUS_TRUNK_MAX_X * BUS_LANE_KMH).abs() < 1e-9);
     // in open country a 20 km hop's streets and main roads on the trunk all run the top
     let want = 20_000.0 / (20_000.0 / (top / 3.6) + 28.0) * 3.6;
     assert!((hop_kmh(&open, 20_000.0) - want).abs() < 1e-9 && hop_kmh(&open, 20_000.0) > hop_kmh(&flat(44.0, 30.0), 20_000.0), "{want}");

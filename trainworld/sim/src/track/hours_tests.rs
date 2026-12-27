@@ -235,6 +235,9 @@ fn t4227_a_shared_period_runs_each_rows_weekend_trains() {
     let (a, ca) = world([2, 3, 2, 1, 1], [2, 3, 2, 1, 1]);
     let want = even(&gaps_in(&a, ca, 3.0, 11.25, 14.75), "Wednesday's midday, three weekday trains");
     let (w, c) = world([2, 0, 2, 1, 1], [2, 3, 2, 1, 1]);
+    // a shared period's saved rate is its rows' mean, under its largest count: no load settles it again
+    let back = TrackWorld::new(super::save::decode(&super::save::encode(&w.net)).unwrap());
+    assert!(back.net.rest_solved && back.stale_weekend_lines().is_empty(), "{:?}", back.stale_weekend_lines());
     assert!(deps_between(&w, c, 3.0, 11.25, 14.75).is_empty(), "no weekday midday trains");
     let got = even(&gaps_in(&w, c, 6.0, 11.25, 14.75), "Saturday's midday");
     // weekday-0 vs weekday-3 shifts turnback-stub congestion on the shared interior terminus by ~7% (2 vs 3 trains differs by ~50%)
