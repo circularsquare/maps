@@ -1,12 +1,12 @@
 # T-7999: maglev, under the next rules (landing 12)
 
-Written 12-27 by reading master dd9c3bbe2; nothing was run. Not checked yet. Folds in T-2201. **After T-7998 and T-7997**, whose rows and columns it copies.
+Written 12-27 by reading master dd9c3bbe2; nothing was run. Checked 12-27 (notes/T-7999-check.md): the simplest model; its fixes are folded in. Folds in T-2201. **After T-7998 and T-7997**, whose rows and columns it copies.
 
 **The rule:** maglev is one more row in each table rubber-tyred metro is in, and a kind's top speed is read from its row. Every place that stops at 320 km/h today gets the kind's own speed. No code asks "is it maglev" but the map's look and the fare's name.
 
 No new track rule: R109 (any other kind of track joins only its own kind). Published play has neither the buttons nor the rows' effects.
 
-Hers (12-24): 600 km/h ("highly visible number"); 90 s stops; "i think the curvature being super restrictive / require super straight is probably fine?"; "start it really bad / really expensive and buff it later maybe"; running cost at world prices in every country ("special casing maglev is a bit awkward but sure"); a slightly dark periwinkle. Every number not marked hers below is my guess, and one comment in params.rs says so.
+Hers (12-24): 600 km/h ("highly visible number"); 90 s stops; "i think the curvature being super restrictive / require super straight is probably fine?"; "start it really bad / really expensive and buff it later maybe"; running cost at world prices in every country ("special casing maglev is a bit awkward but sure"); a slightly dark periwinkle. Every number not marked hers below is my guess, and the comments beside them say so: the params.rs rows, `MAGLEV_CAR_PRICE` and `MAGLEV_FARE`.
 
 ## What a player gets
 
@@ -14,7 +14,7 @@ A Maglev track type and station kind after Rubber-tired metro. Trains reach 600 
 
 ## Rows
 
-1. **Track**, `TrackKind::Maglev`, the next free number. The save has 3 bits for it: 6 and 7 are free, rubber-tyred takes 6. If the cable car (T-7883) has landed too, both are gone and this task adds the fourth bit, as written in notes/T-7883-track-design.md, "The kind's number". Same row in both tables:
+1. **Track**, `TrackKind::Maglev`, the next free number. The save has 3 bits for it: 6 and 7 are free, rubber-tyred takes 6. If the cable car (T-7883) has landed too, both are gone and this task adds the fourth bit, as written in notes/T-7883-track-design.md, "The kind's number": encode.rs:326 writes `(kind & 7) << 5 | (kind >> 3 & 1) << 11` (unmasked, 8 would overwrite bit 8, `joined`), `BODY_LEVEL` in save.rs goes up by one so an older build refuses the save as newer, and decode.rs:610 allows bit 11 from that level. Same row in both tables:
 
    | Field | Value | |
    |---|---|---|
@@ -37,11 +37,11 @@ Icon (the sheet's): `<path d="M1.5 9.3h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.
 
 ## Running cost at world prices
 
-A column on the train row, `run_world_prices` (true for maglev alone), generated into trackSpecs.ts. Three places work out a line's running cost factor today: `regionLines` (clockMoney.ts), `lineRunFactor` (regionMoney.ts), `coverLine` (pointsRules.ts). They get one function in income.ts, `lineRunFactorOf(type, shares, countryOf)`: 1 where the column is set, else `runFactorOf`. Upkeep, wear included, still follows the country. The "running costs here" line in the line panel goes by itself, since it shows only when the factor isn't 1.
+A column on the train row, `run_world_prices` (true for maglev alone), generated into trackSpecs.ts. Three places work out a line's running cost factor today: `regionLines` (clockMoney.ts), `lineRunFactor` (regionMoney.ts), `coverLine` (pointsRules.ts). They get one function in income.ts, `lineRunFactorOf(type, shares, countryOf)`: 1 where the column is set, else `runFactorOf`. `lineRunFactor(num)` finds the line's type in `world.value`, so its callers don't change. Upkeep, wear included, still follows the country. The "running costs here" line in the line panel (LineInspector.tsx:427) goes by itself, since it shows only when the factor isn't 1.
 
 ## Fare
 
-1.5 times the distance fare. `KIND_FARE_KEYS` gets `maglev`, with `MAGLEV_FARE = 1.5`, and `lineFareMul` a branch. High speed's flag `fast` goes to the trip workers on each line (clockDemand.ts, demandPack.ts, protocolDemand.ts, demandCache.ts): a second flag beside it would have to stay in step, so the flag becomes the fare key itself (`railFare?: "hsr" | "maglev"`). The key of saved trip figures (demandCache.ts:158) writes `fast: true` today and keeps writing exactly that for high speed, with `railFare` added for maglev alone; `DEMAND_KEY` stays too. No published game may recalculate for this. The Fares row is `HsrFareRow` with the key as a prop, shown only when a maglev line exists.
+1.5 times the distance fare. `KIND_FARE_KEYS` gets `maglev`, with `MAGLEV_FARE = 1.5`, and `lineFareMul` a branch. High speed's flag `fast` goes to the trip workers on each line (clockDemand.ts, demandPack.ts, protocolDemand.ts, demandCache.ts): a second flag beside it would have to stay in step, so the flag becomes the fare key itself (`railFare?: "hsr" | "maglev"`). The key of saved trip figures (demandCache.ts:158) writes `fast: true` today and keeps writing exactly that for high speed, with `railFare` added for maglev alone, so a published game's saved figures still stand in while the trips are worked out. `DEMAND_KEY` changes with this code as with any release that touches it. The Fares row is `HsrFareRow` with the key as a prop, shown only when a maglev line exists.
 
 ## Everything that stops at 320 km/h
 
@@ -50,17 +50,19 @@ Must change:
 | Place | Today | Becomes |
 |---|---|---|
 | params.rs `DESIGN_SPEEDS`, read by `design_kmh` (wasm/stroke.rs) and `set_flyover_speed` (wasm/draw.rs) | last value 320 is the most either takes | 600 at the end. The page still offers 320 off maglev |
-| ui.ts `DESIGN_SPEEDS`, `DESIGN_MAX`, `clampDesign` | steps to 320 | steps 400, 500 and 600 at the end; the most is the larger of 320 and the picked kind's top speed. Published play still ends at 320. The saved speed is clamped after the saved track type is known. The flyover speed stays at 320 at most |
+| net/aims.rs `HopBounds::new`, `v_top` | the fastest track laid anywhere sets how soon every line's route search may stop | the fastest in the search's own `join_group`, since tracks of two groups never meet (R109). **Without this one piece of maglev makes every other line's search up to 3.75 times weaker** |
+| ui.ts `DESIGN_SPEEDS`, `DESIGN_MAX`, `clampDesign` | steps to 320 | steps 400, 500 and 600 at the end; the most is the larger of 320 and the picked kind's top speed. Published play still ends at 320. The saved speed is clamped after the saved track type is known |
+| ToolBar.tsx `stepSpeed`, `SpeedStepper` | shared by the target speed and the flyover speed | both take the most as an argument: 320 for the flyover speed always |
 | wasm/bridges.rs `stored_ramp` | a 200 m ramp off high-speed track is saved as 0, "no speed limit", harmless while the track itself stops at 160 | saved as 0 only where the kind's top speed is 160 or less. **Without this a maglev train takes a 200 m ramp at 600** |
-| wasm/stroke.rs `edit_cap` | a moved corner is laid for the tool's speed unless exactly one of the two is high speed | the tool's speed when the tool lays this kind, else the kind's own top speed. **Without this, moving a maglev corner with the train tool out lays it for 160** |
+| wasm/stroke.rs `edit_cap` | a moved corner is laid for the tool's speed unless exactly one of the two is high speed | the tool's speed when the tool lays this kind (the two tram kinds count as one), else the kind's own top speed. **Without this, moving a maglev corner with the train tool out lays it for 160**. The tool's kind isn't sent with a reshape today, so the simulation's `route_kind` is whatever was drawn last: `reshapeFor` gets it (`track`, set by `set_route_kind`), from edgeEdit.ts, nodeDrag.ts and tools.ts through protocolEdits.ts, clockClient.ts and clock.worker.ts, for the preview and the edit alike |
 | params.rs `trace_radii` | other kinds stop at the 160 km/h radius | not used for maglev until real lines are (landing 16): leave, one line in the report |
-| trackTagRows.ts `curveLabelled` | a wide curve is labelled between 160 and 320 km/h | up to the kind's top speed |
+| trackTagRows.ts `curveLabelled` | a wide curve is labelled between 160 and 320 km/h | up to the top speed of the track in hand (the fastest kind among dragged pieces), 320 at least. It is passed to `curveLabels` and `legCurveLabels` by blueprintBox.ts:152, edgeEdit.ts:224, nodeDrag.ts:249 and toolMarks.ts:196 |
 | palette.ts `SPEED_STOPS` | colours end at 320, purple | one more stop, 600, `#d6409a` (pink). Colours up to 320 don't move |
-| Speedometer.tsx `TOP` | the dial ends at the last colour's speed | the dial ends at 320, and at 600 for a train whose own top speed is over 320. **Otherwise every published dial changes** |
+| Speedometer.tsx `TOP` | the dial ends at the last colour's speed | the dial ends at 320, and at 600 for a train whose own top speed (`topKmh`, passed by TrainInspector.tsx) is over 320; the rim's colours and the round end cap (line 96) stop at the same speed. **Otherwise every published dial changes** |
 
-`edit_cap` changes one published case: a regular corner moved with the tram tool out is laid for 160 where it was laid for the tram tool's speed. That is the fault T-4701 fixed for high speed. If the check would rather keep published play exact, keep today's answer for kinds of 160 km/h or less.
+`edit_cap`'s general rule goes into published play too (the orchestrator, 12-27): it is the fault T-4701 fixed for high speed. A corner added to regular track with the tram tool out is laid for 75 km/h today, and will be laid for 160. The other way round, one added to tram track or a busway with a train tool out is laid for the train tool's speed today, and will be laid for its own. Moved corners already keep the radius they had. It gets a changelog item (below).
 
-Looked at, fine as it is: `v_top` in net/aims.rs (reads the kinds laid), `trace_kind`, train spacing (70 s + speed / 0.6), braking, the pull bands (one band over 200 km/h), stored ramps (750 fits), piece and line speed limits (they read the kind's top), curve radii (no upper limit), `curve_speed` and `V_TOP` in geom.rs (used for crossovers, which have a lower speed limit of their own), the street snap's turn cost (already limited), the 300 km/h achievement, and the trip model, which takes minutes and fares. `V_HSR` is used by tests alone.
+Looked at, fine as it is: `trace_kind`, train spacing (70 s + speed / 0.6), braking, the pull bands (one band over 200 km/h), stored ramps (750 fits), piece and line speed limits (they read the kind's top), curve radii (no upper limit), `curve_speed` and `V_TOP` in geom.rs (used for crossovers, which have a lower speed limit of their own), the street snap's turn cost (already limited), the 300 km/h achievement, and the trip model, which takes minutes and fares. `V_HSR` is used by tests alone.
 
 Places that ask "is it high speed" and give maglev the right answer by not matching: `node_price_kind`, `node_hsr`, `set_edges_kind`, `line_mode` (train, until landing 14), passing.rs, crossings.rs.
 
@@ -69,7 +71,7 @@ Places that ask "is it high speed" and give maglev the right answer by not match
 Hers, 12-24: "ok looks fine to me" (artifacts/trainworld/scratch/t7581/map-looks.png), and never wider than regular track.
 
 - Regular width in the track's own colour, with a middle of 0.7 of the stroke in the colour high speed's middle has. It is drawn on the path T-7998 made for its dark middle (one down the stroke while the pair is closed, one down each track once they part), with another width and colour. High speed's middle is far narrower, so the two are told apart; compare them side by side.
-- `F_MAGLEV = F_HSR | F_TRAM`. Both free combinations hold the tram bit, so the two places that read that bit alone must read the whole look: lineAhead.ts:150 (a line over maglev would be drawn as a tram until the clock answers) and pick.ts:216 (a click would find it at a tram's width; busways keep today's). The shader and visibility.ts already compare the whole look.
+- `F_MAGLEV = F_HSR | F_TRAM`. Both free combinations hold the tram bit, so the three places that read that bit alone must read the whole look (`F_TRAM` or `BUSWAY_LOOK`): lineAhead.ts:150 (a line over maglev would be drawn as a tram until the clock answers), pick.ts:216 (a click would find it at a tram's width) and drawnJoins.ts:84 (its joins would be a tram's width). One helper for the three; busways keep today's. The shader and visibility.ts already compare the whole look.
 - strokeWidth.test.ts: its list of names needs the new flag.
 
 ## Traps
@@ -91,30 +93,31 @@ All new:
 - Under a line's name: `maglev`; a track view's title and line: `Maglev track`, `maglev track`
 - Fares row: `Maglev`; its hover: `Multiplies only the distance fare above the base for rides on maglev lines.`; its label for screen readers: `maglev fare`
 
-Changelog: none now; the new modes get their items with 0.6.
+Changelog: none now for maglev; the new modes get their items with 0.6. One fix, in the area track: `corners added to train track with the tram tool selected are no longer laid for tram speeds`
 
 ## Files
 
-- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`, `trainworld/sim/src/track/wasm/edits.rs` (`edit_cap`'s two callers), `trainworld/sim/src/track/wasm/draw.rs#set_flyover_speed`, `trainworld/sim/src/track/wasm/bridges.rs#stored_ramp`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs#*`, `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
-- Only if 6 and 7 are both taken: `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
+- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/net/aims.rs#new#table`, `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`, `trainworld/sim/src/track/wasm/edits.rs` (`edit_cap`'s two callers), `trainworld/sim/src/track/wasm/draw.rs#set_flyover_speed`, `trainworld/sim/src/track/wasm/bridges.rs#stored_ramp`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs#*`, `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`, `trainworld/sim/src/track/wasm/ramp_speed_tests.rs`
+- Only if 6 and 7 are both taken: `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
 - `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts`, `ui.ts`, `modes.ts`, `palette.ts`, `fleets.ts`, `issues.ts`, `trainTypes.ts`, `income.ts`, `regionMoney.ts#lineRunFactor`, `pointsRules.ts#coverLine`, `fareCurve.ts`, `moneyRules.ts`, and trackKinds, stationKinds and fleets tests
-- `trainworld/app/src/workers/`: `clockMoney.ts#regionLines`, `clockDemand.ts`, `demandPack.ts`, `demandCache.ts`, `demandClientCores.ts`, `protocolDemand.ts`, `demandProtocol.ts`, `saveFile.ts#FLEET_FIELDS`
-- `trainworld/app/src/map/`: `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `lineAhead.ts`, `pick.ts`, `trackTagRows.ts#curveLabelled`, `icons.tsx`, `strokeWidth.test.ts`
-- `trainworld/app/src/ui/`: `ToolBar.tsx`, `Blueprint.tsx#LENGTH_ROW`, `MoneyTab.tsx`, `AdvancedFares.tsx`, `inspector/LineMoney.tsx`, `inspector/Speedometer.tsx`
+- `trainworld/app/src/workers/`: `clockMoney.ts#regionLines`, `clockDemand.ts`, `demandPack.ts`, `demandCache.ts`, `demandClientCores.ts`, `protocolDemand.ts`, `demandProtocol.ts`, `saveFile.ts#FLEET_FIELDS`, `clockEdits.ts#reshapeFor`, `clock.worker.ts`, `clockClient.ts`, `protocolEdits.ts`
+- `trainworld/app/src/map/`: `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `lineAhead.ts`, `pick.ts`, `drawnJoins.ts`, `trackTagRows.ts#curveLabelled#curveLabels#legCurveLabels`, `blueprintBox.ts`, `edgeEdit.ts`, `nodeDrag.ts`, `tools.ts`, `toolMarks.ts`, `icons.tsx`, `strokeWidth.test.ts`
+- `trainworld/app/src/ui/`: `ToolBar.tsx`, `Blueprint.tsx#LENGTH_ROW`, `MoneyTab.tsx`, `AdvancedFares.tsx`, `inspector/LineMoney.tsx`, `inspector/Speedometer.tsx`, `inspector/TrainInspector.tsx`
 - `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`; `trainworld/checks/lib/actions.mjs`
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/ui-building.md` "The track and station bars", `trainworld/docs/ui-map.md` (track looks, the Speed display)
 
-About 260 lines plus translations, 100 min. Opus: the 320 list crosses the simulation, the page and the trip workers.
+About 320 lines plus translations, 120 min. Opus: the 320 list crosses the simulation, the page and the trip workers.
 
 ## Test and run
 
 - Rust tests in both rule sets, and typecheck. One row more in the fleet table test. Extend T-7998's two tests (joins its own kind only; a line's type follows its stops).
-- `stored_ramp` keeps 200 for maglev and 0 for regular; `edit_cap` for maglev with the train tool out.
-- `lineRunFactorOf`: 1 for a maglev line in a poorer country, `runFactorOf`'s figure for a train there.
+- `stored_ramp` keeps 200 for maglev and 0 for regular: extend `high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed` (ramp_speed_tests.rs:29). `edit_cap`: extend an existing reshape test with maglev edited by the train tool, regular by the tram tool, and street tram by the tram tool.
+- **A condition for the landing** (Performance 2): one piece of maglev costs other lines nothing. `edit-work.mjs` takes only the two player saves, so use a scratch copy of its steps on the big save under the next rules, once as it is and once with one maglev piece laid far off before the counted edits: the same counts, but for the piece itself. Then the ordinary `edit-work.mjs <tree> --saves typical` and `--saves big` against master.
+- `lineRunFactorOf` (its comment cites docs/track-and-service.md "Blueprint, trains and running costs"): 1 for a maglev line in a poorer country, `runFactorOf`'s figure for a train there.
 - One game run with `?channel=next`: draw two stations 150 km apart with a wide bend and a 200 m ramp, a line, construct. Read its top speed (600 on the straight, under it on the bend and the ramp), the price and cars paid, and the fare. Move the bend with the train tool picked and read its speed again. Save, reload, read them again.
 - Screenshots: maglev beside high speed, zoomed out and with the tracks parted, light and dark; the Speed display and the dial on a maglev train and on an ordinary one.
 - A page without `?channel=next`: the same speed steps, dial, colours, fares and prices as master.
-- Budget row: App logic, plus Rust tests. No benchmark.
+- Budget row: Edit speed, for the condition above, plus Rust tests. No timed run.
 
 **Done when** a maglev line can be drawn, constructed, run at 600 km/h, saved and loaded under the next rules, is told from high speed at a glance, and published play is as it was (`edit_cap`'s case aside).
 
