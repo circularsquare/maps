@@ -120,3 +120,23 @@ Docs, `track-and-service.md`: the paragraph on saved marks ("From body level 16"
 1. Section 6 item 3 can't be set up as written: a new planned station over a built crossover is refused, and stays refused. Only lengthening a planned station may move a built crossover (E32). Place a shorter planned station clear of the built crossover, then lengthen it over the crossover's end. Section 4's table row says "lengthening a platform".
 2. Four readers of `crossover(e)` only ask whether it is there and don't need the track beside it: one in world/impact.rs, one in net/propose.rs, two in net/xo_room.rs. They stay as they are; don't count them among those that need it.
 3. A save from before level 16 with a crossover across singles in `auto_turnbacks` would keep it unmarked. None of the 43 saves has one. When the load found the marks missing, mark the pieces in `auto_turnbacks` too if that is one line; if it takes more, leave it and say so in the report.
+
+## The track lead's answer on links drawn by hand (t6571, 12-27; it wins over the text above)
+
+**The rule:** a single drawn with the route tool gets the mark when it is laid, if it then has a crossover's shape (`crossover(e).is_some()`). It is asked in that edit and never again.
+
+1. **Yes, a crossover in every respect.** One drawn with the route tool from rail to rail already is: `crossover_ops` lays it through `crossover_single_data`, mark and all. The one in t6571 only misses that path, because its first end is a loose track at a branch and the walk along the line can't start there. So platform lengthening may take it (Anita, 12-13: "lets just try to move all crossovers, including ones players laid"), One way goes past it, and it is in the lists. One thing changes from today: a track can't be added to it any more (`can_add_track` reads the mark), as with any other crossover. The clean-up still never takes it, since that asks for automatic ones.
+2. **A piece that gets the shape later stays an ordinary single.** So the same drawing in another order can give another answer, and that is fine: what is laid stays what it was laid as. A player could see One way stop there, a point go in, or a station's passing tracks count one more. Lines still turn over it (`stub_crossover` keeps asking the shape). None of the 43 saves has one, and drawing the link again puts it right.
+3. **Where: `end_ops` in `world/reroute.rs`, beside the branch marks**, not `drawn_op`. That is where a drawn track's lasting marks are decided already, after its joins are stored, which the shape needs. For each piece of `laid.runs` with one track and no mark yet: if `net.crossover(e).is_some()`, `mark_crossover()` on its entry in `by_edge`. About six lines.
+   - **Only `laid.runs`** (new strokes), not `laid.ends`: those also hold reshaped pieces, and a load passes every piece of an old save.
+   - **The other edits need nothing.** Add a track lays no new single between two tracks; a paste copies the mark; Construct and joining two pieces keep the piece's own.
+   - **Merges stay unmarked here.** Marking them would stop players adding a track to one, which works today.
+   - **Cost while pointing:** no trial of its own. One shape test per single drawn, and the mark goes into the `Op::Edge` that the branch mark writes. If it needs a trial or a second apply on a drawing that isn't a crossover, stop and report.
+
+Section 2's "never to be marked" is about the 28 drawn links without the shape; it holds. Section 1: the mark is also written when a drawn single is laid with the shape.
+
+**Tests:** `t6571_passing_tracks_with_branch_keep_spacing_along_platform` passes with its expected results as they are, and `assert_rail_to_rail_crossover` also asserts `a.edge_crossover(xo)`. In `t7631_a_single_between_two_lines_is_no_crossover`, the single between two lines has no mark (one assertion). No new `#[test]`.
+
+**Production files, also:** `trainworld/sim/src/track/world/reroute.rs#end_ops`, `trainworld/sim/src/track/wasm/offset_tests.rs`. Docs: the paragraph on saved marks says when a drawn single gets it.
+
+**The four tests with new setups are fine as changed.** They do show one click that changes: at a terminal with a scissors, a direction set on the line's track now goes on into the platform track, and the other way round, so the two can't be set apart by a click. That is how it is behind a single crossover today, and it is what section 4 promises. Trains still turn there: a train may run a short way against a one-way track to its crossover (`stubturn.rs`), and `set_tracks_way` still reroutes the lines or shows them broken. Read from the code, not run. Say it in the report; no question for Anita.
