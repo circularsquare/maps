@@ -155,30 +155,7 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 
 ## Production files
 
-(Run 1. Before run 2 the two lists swap places, so that the launcher holds the right files.)
-
-- `trainworld/sim/src/demand/intercity.rs#Rule#LonghaulDefaults#longhaul_defaults#pair_floor#border_factor#ZoneRaw#ZoneIn#Row#WorldIn#Place#PairRates#PairRule#pair_trip_rule#Zone#domestic_factors`
-- `trainworld/sim/src/demand/intercity/borders.rs#*`
-- `trainworld/sim/src/demand/intercity/build.rs#compose#build_for#closed_borders#world_json#world_rows_for`
-- `trainworld/sim/src/demand/intercity/corridor_file.rs#TripPrep`
-- `trainworld/sim/src/demand/intercity/market.rs#directed#directed_by#directed_with#place_share#closed_places`
-- `trainworld/sim/src/demand/intercity/selection.rs#*`
-- `trainworld/sim/src/demand/intercity/api.rs#place_trip_bands`
-- `trainworld/sim/src/demand/intercity/mem.rs#mem_report`
-- `trainworld/sim/src/demand/intercity/tests.rs#*`
-- `trainworld/sim/src/demand/intercity/t4632.rs#*`
-- `trainworld/sim/src/demand/intercity/t7789.rs#*`
-- `trainworld/sim/src/demand/border_slice.rs#*`
-- `trainworld/app/src/game/marketRule.ts#*`
-- `trainworld/app/src/game/borderMults.ts#*`
-- `trainworld/app/src/game/borderTable.ts#*`
-- `trainworld/app/src/game/cities.ts#CLOSED_BORDERS#marketWorld`
-- `trainworld/app/src/workers/saveFile.ts#savedBorders`
-- `trainworld/app/src/workers/clock.worker.ts#*`
-- `trainworld/app/src/ui/inspector/CountryView.tsx#*`
-- `trainworld/changelog/next.json`
-
-## Run 2's files
+(Run 2. Run 1 is written and reviewed, 12-26; its list is below.)
 
 - `trainworld/pipeline/longhaul.json`
 - `trainworld/pipeline/market_zones.py#Field#registry_rule#near_open#far_rate#domestic_rates#build#_main`
@@ -206,6 +183,29 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 - `trainworld/docs/adding-a-country.md`
 - `trainworld/wiki/between-cities.md`
 - `trainworld/wiki/read/between-cities.md`
+- `trainworld/changelog/next.json`
+
+## Run 1's files (done)
+
+- `trainworld/sim/src/demand/intercity.rs#Rule#LonghaulDefaults#longhaul_defaults#pair_floor#border_factor#ZoneRaw#ZoneIn#Row#WorldIn#Place#PairRates#PairRule#pair_trip_rule#Zone#domestic_factors`
+- `trainworld/sim/src/demand/intercity/borders.rs#*`
+- `trainworld/sim/src/demand/intercity/build.rs#compose#build_for#closed_borders#world_json#world_rows_for`
+- `trainworld/sim/src/demand/intercity/corridor_file.rs#TripPrep`
+- `trainworld/sim/src/demand/intercity/market.rs#directed#directed_by#directed_with#place_share#closed_places`
+- `trainworld/sim/src/demand/intercity/selection.rs#*`
+- `trainworld/sim/src/demand/intercity/api.rs#place_trip_bands`
+- `trainworld/sim/src/demand/intercity/mem.rs#mem_report`
+- `trainworld/sim/src/demand/intercity/tests.rs#*`
+- `trainworld/sim/src/demand/intercity/t4632.rs#*`
+- `trainworld/sim/src/demand/intercity/t7789.rs#*`
+- `trainworld/sim/src/demand/border_slice.rs#*`
+- `trainworld/app/src/game/marketRule.ts#*`
+- `trainworld/app/src/game/borderMults.ts#*`
+- `trainworld/app/src/game/borderTable.ts#*`
+- `trainworld/app/src/game/cities.ts#CLOSED_BORDERS#marketWorld`
+- `trainworld/app/src/workers/saveFile.ts#savedBorders`
+- `trainworld/app/src/workers/clock.worker.ts#*`
+- `trainworld/app/src/ui/inspector/CountryView.tsx#*`
 - `trainworld/changelog/next.json`
 
 ## Fixes from the check (T-7796-check.md, 12-26; they win over the text above)
