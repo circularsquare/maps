@@ -9,7 +9,7 @@ Opus. Line numbers in the plan are from 12-26: T-7959, T-7983 and the part befor
 
 ## Master's held saves
 
-(filled in at the launch)
+Master at 362a8556b (T-7929 in), 12-27 03:02: "11 saves, 407 running lines, 0 failures". polska-day-15922 line 24 (41 stops to 22) is pinned and accepted, so it doesn't count as a failure. T-7927 changes no figure, so your tree must read the same.
 
 ## Production files
 
