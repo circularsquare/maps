@@ -1,4 +1,5 @@
-// The types of train a rail line runs, by the names of their rows in `TRAIN_TYPES` (sim params.rs `TrainType`).
+// The types of train a rail line runs, by the names of their rows in `TRAIN_TYPES` (sim params.rs `TrainType`). Boats have
+// rows too (boats.ts `BOATS`), but a ferry line's type is none: it has its boat.
 
 import { TRAIN_TYPES } from "./trackSpecs";
 

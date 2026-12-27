@@ -1251,7 +1251,7 @@ notes/T-420.md has the tables.
   city's bus ridership per route-km against the model's on a similar drawn network.
 - **Ferries as lines** (T-2195, design notes/T-2177.md 3.6; docs/demand-kernel.md step 4). A ferry
   line is a line like any other: its ports are stations walked to as any station, the minutes aboard
-  are the boats' run (45 km/h in open water, a Small boat 65, 10 in narrow channels, 0.15 m/s² at each
+  are the boats' run (45 km/h in open water, a Small boat 65, 10 in narrow channels, speeding up and braking at each
   port), the wait half the headway, a change to or from it a change like any other, and no boarding cost, as
   for any line. A boat holds its size's train cars (T-3892: Small 1,
   Medium 2, Large 8; 240, 480 and 1,920 at crush). Its kilometres pay the one fare curve, the part above the

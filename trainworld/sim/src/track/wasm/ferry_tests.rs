@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::boarding::{PERIODS, QUEUE_STRIDE};
-use crate::track::ferry::{BOAT_A, K_PORT, K_ROUTE, K_WAYPOINT};
+use crate::track::ferry::{K_PORT, K_ROUTE, K_WAYPOINT};
 use crate::track::upgrades;
 use crate::track::wasm::test_util::run_hour;
 
@@ -47,9 +47,10 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     assert!(!a.w.svc.lines[l as usize].running && a.cash() == cash);
     assert_eq!(row(&mut a, 12.0), Some((2.0, 2.0 * PORT_COST)));
     assert_eq!(row(&mut a, 14.0), Some((8000.0, 0.0)));
-    // the run: 8 km at 25 km/h, one acceleration and one braking at 0.15 m/s²
+    // the run: 8 km at 25 km/h, one acceleration and one braking at the Medium boat's rate
+    let medium = TrainType::MediumBoat.spec();
     let v = crate::track::ferry::quant_v(25.0 / 3.6) as f64;
-    let run = 8000.0 / v + v / BOAT_A;
+    let run = 8000.0 / v + v / medium.accel;
     let t = a.stop_times(l, 0, 0);
     assert!((t[1] - run).abs() < 1e-6, "{t:?} {run}");
     assert!((a.stop_times(l, 1, 0)[1] - run).abs() < 1e-6);
@@ -64,11 +65,11 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     // construct: the ports at $10M and the boats at $8M, out of the boat fleet only
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
-    assert!(ls.running && ls.ferry && ls.crush() == BOAT_CRUSH);
+    assert!(ls.running && ls.ferry && ls.crush() == 480.0);
     assert!((cash - a.cash() - (2.0 * PORT_COST + boats as f64 * BOAT_PRICE)).abs() < 1e-6, "{}", cash - a.cash());
     assert_eq!((a.fleets()[3], cars_needed(&a.w)[3], a.fleet(), a.fleets()[2]), (boats, boats, 0, 0));
     // running: a Medium boat's rate a boat-km at the economy scale
-    let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 8.0 * RUN_COST_BOAT_KM * ECONOMY / 1e6;
+    let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 8.0 * medium.run_train_km * ECONOMY / 1e6;
     // boats run all day, so no period has any finishing after it
     let rates = a.line_run_rates(l);
     assert!((rates[0] / 1e6 - hour).abs() < 1e-12, "{rates:?} {hour}");
@@ -208,7 +209,7 @@ fn t7699_removing_a_port_takes_it_off_its_lines() {
     assert!(runs(&a, l) && a.line_stops(l) == vec![p[0], p[2], p[3]] && a.ferry_m(l) == m);
     assert_eq!(way(&a, l), vec![(0.0, 0.0, K_PORT), (4000.0, 0.0, r), (6000.0, 50.0, w), (8000.0, 0.0, K_PORT), (9000.0, 0.0, r), (12000.0, 0.0, K_PORT)]);
     // the stand, and one braking and one acceleration
-    let stop = 60.0 + crate::track::ferry::quant_v(25.0 / 3.6) as f64 / BOAT_A;
+    let stop = 60.0 + crate::track::ferry::quant_v(25.0 / 3.6) as f64 / TrainType::MediumBoat.spec().accel;
     assert!((t - a.stop_times(l, 0, 0)[2] - stop).abs() < 1e-6, "{t} {stop}");
     let (was, cash) = (a.ferry_route(l), a.cash());
     remove(&mut a, &[p[3]]);
@@ -387,6 +388,8 @@ fn riders_wait_at_ports() {
 #[test]
 fn boat_sizes_carry_buy_run_and_undo() {
     use crate::track::ferry::Boat;
+    // the next rules give Medium a faster start than Large
+    let live = crate::track::params::live_rules_for_test();
     let mut a = api();
     let (p, q) = (port(&mut a, 0.0, "A"), port(&mut a, 20000.0, "B"));
     let l = ferry_line(&mut a, &[p, q], &straight(&[0.0, 20000.0], &[0, 1], 45.0));
@@ -405,21 +408,22 @@ fn boat_sizes_carry_buy_run_and_undo() {
     let large = cars_needed(&a.w)[6];
     assert!(large > 0 && cars_needed(&a.w)[3] == 0 && a.fleets()[3] == medium && a.fleets()[6] == large);
     assert!((cash - a.cash() - large as f64 * LARGE_BOAT_PRICE).abs() < 1e-6, "{}", cash - a.cash());
-    let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 20.0 * LARGE_RUN_COST_BOAT_KM * ECONOMY / 1e6;
+    let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 20.0 * TrainType::LargeBoat.spec().run_train_km * ECONOMY / 1e6;
     assert!((run_hour(&a, 0) - hour).abs() < 1e-12, "{} {hour}", run_hour(&a, 0));
     assert_eq!(a.stop_times(l, 0, 0)[1], run_m, "Large runs at Medium's speed");
     // undone: Medium again with its old dwell, the Large boats kept as spares
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!((a.ferry_boat(l), a.w.net.line_stand_s(l)), (Boat::Medium.code(), (60.0, 300.0)));
     assert_eq!(cars_needed(&a.w)[6], 0);
+    drop(live);
     // Small: 160 riders, 65 km/h in open water, so the run is shorter, at US$15M a boat
     let cash = a.cash();
     assert_eq!(a.set_ferry_boat(l, Boat::Small.code()), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
     assert_eq!((ls.crush(), ls.rated()), (240.0, 160.0));
     let run_s = a.stop_times(l, 0, 0)[1];
-    let v = crate::track::ferry::SMALL_TOP;
-    assert!((run_s - (20000.0 / v + v / BOAT_A)).abs() < 0.5, "{run_s} against {run_m}");
+    let (v, accel) = (65.0 / 3.6, TrainType::SmallBoat.spec().accel);
+    assert!((run_s - (20000.0 / v + v / accel)).abs() < 1e-6, "{run_s} against {run_m}");
     let small = cars_needed(&a.w)[5];
     assert!(small > 0 && (cash - a.cash() - small as f64 * SMALL_BOAT_PRICE).abs() < 1e-6);
     // the drawing tool quotes the line's own boat

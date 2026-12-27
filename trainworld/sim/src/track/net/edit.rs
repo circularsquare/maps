@@ -162,9 +162,12 @@ impl Network {
     pub fn line_tram(&self, l: u32) -> bool {
         self.stops_tram(self.line_stops(l))
     }
-    /// The type of train line `l` runs. A bus or ferry line has none; ask only for a rail line.
+    /// The type of train or boat line `l` runs. A bus line has none; don't ask for one.
     pub fn line_type(&self, l: u32) -> TrainType {
-        self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize])
+        match &self.line_ferry[l as usize] {
+            Some(r) => r.boat.kind(),
+            None => self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize]),
+        }
     }
 
     /// Use the listed stops where available. A platform serving one can be on a different kind of track.
@@ -197,11 +200,10 @@ impl Network {
         }
         #[cfg(not(test))]
         let _ = id;
-        match boat {
-            _ if bus => (BUS_DWELL_S, BUS_TURN_S),
-            Some(boat) => boat.dwell_turn(),
-            None => self.train_stands(runs, pick),
+        if bus {
+            return (BUS_DWELL_S, BUS_TURN_S);
         }
+        boat.map_or_else(|| self.run_type(runs, pick), |b| b.kind()).stands()
     }
 
     /// The times a line's setter is handed count in tests alone, where they aren't those line `id` has with `d`.
@@ -231,8 +233,7 @@ impl Network {
 
     /// `stands` of a train on stops `runs`, for no line yet.
     pub(super) fn train_stands(&self, runs: [&[u32]; 2], pick: TrainType) -> (f32, f32) {
-        let spec = self.run_type(runs, pick).spec();
-        (spec.dwell_s, spec.turnaround_s)
+        self.run_type(runs, pick).stands()
     }
 
     /// Whether line `id` runs the same service with `a` as with `b`: also in the time its type takes, which its stops decide.

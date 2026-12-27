@@ -1604,7 +1604,7 @@ fn empty_network_is_all_road_and_walk() {
 }
 
 /// T-2195: a ferry line comes as a line of two cars (`BOAT_DEMAND_CARS` in the app): two cars'
-/// seats, rated load and crush, the track sim's `BOAT_CRUSH`, and no bus line (a bus's crowding).
+/// seats, rated load and crush, the track sim's `MEDIUM_BOAT` row, and no bus line (a bus's crowding).
 #[test]
 fn a_boat_is_two_cars_and_no_bus() {
     let (mut api, xy, n, stops, times, tph, mut cars) = small();

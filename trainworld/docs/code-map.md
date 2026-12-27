@@ -36,7 +36,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `cross.rs`: track-on-track crossings on a 1 km grid
 - `derived.rs`: derived run edges cut at station anchors
 - `drawn.rs`: `Rail`, where each track is drawn, and single-lead links
-- `ferry.rs`: ferry ports, routes, boat speed profiles
+- `ferry.rs`: ferry ports, routes and their speed limits
 - `gap_pass.rs`, `gap_pass/auto.rs`: 90 s shared-stop gaps and auto-space
 - `geom.rs`: alignment geometry, arcs, straights, a drawing's ramps
 - `heights.rs`: a laid piece's stored ramps: placed, cut, joined, kept on the ground
@@ -68,7 +68,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/validate.rs`: geometry validation and turn checks
 - `nudge.rs`: departure phase nudges (weekday/weekend)
 - `overtake.rs`: passing-track overtakes and following losses
-- `params.rs`: track model tuning constants, the kinds of track (`TRACK_SPECS`) and the types of train (`TRAIN_TYPES`)
+- `params.rs`: track model tuning constants, the kinds of track (`TRACK_SPECS`) and the types of train and boat (`TRAIN_TYPES`)
 - `passing.rs`: passing tracks as real track (sides, cuts, platforms, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
 - `places/mod.rs`, `places/near.rs`, `places/bundle.rs`: `place_lines` (from packed rows to the place table); redraw 1a line tracks, segment-level grid search, `wander`, and each zoom's bundles (`find_bundles`)

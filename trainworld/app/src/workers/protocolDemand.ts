@@ -97,7 +97,7 @@ export interface SnapshotLine {
   runsOn?: [number, number];
   onS?: number;
   /** cars per train (20 m each); a bus line's by its size (game/buses.ts `BUSES`); a ferry line's its boat's (1, 2 or 8,
-   * sim `ferry::Boat::cars`) */
+   * game/boats.ts `BOATS`) */
   cars: number;
   /** T-1464, a bus line: per stop, the stretch of route whose homes walk to the route and ride
    * from that stop, x, y flat in world metres (empty at a station) */

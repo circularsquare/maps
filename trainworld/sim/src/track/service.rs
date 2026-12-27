@@ -230,6 +230,7 @@ pub struct LineSvc {
     /// What its trains stand at a stop and where they turn back, as of this build (`Network::stands`).
     pub stand: super::net::TurnCosts,
     pub cars: u32,
+    /// Riders one of its cars, its bus or its boat takes at crush.
     pub car_crush: f64,
     pub train_len: f64,
     /// Per slot: both runs with dwell, holds and their closing stands (`LineSvc::lap`);
@@ -250,10 +251,6 @@ pub struct LineSvc {
     pub bus: Option<super::bus::Plan>,
     /// A ferry line (T-2193): run like a bus line (`bus` holds its ports as stops), every stop a port.
     pub ferry: bool,
-    /// T-3892: a ferry line's boat (Medium for any other line).
-    pub boat: super::ferry::Boat,
-    /// T-5565: a bus line's bus size (Standard for any other line).
-    pub bus_size: super::bus::BusSize,
     pub brt: bool,
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
@@ -271,8 +268,8 @@ impl Default for LineSvc {
             carries_on: [false; 2], ends: Default::default(), dwell_stops: 0, one_way: false,
             asymmetric: false, runs: Default::default(), stand: Default::default(), cars: 0, car_crush: super::boarding::CRUSH_PER_CAR,
             train_len: 0.0, round_trip: [0.0; SLOTS], loop_meet: None, trains: [0; SLOTS],
-            delay: [0.0; SLOTS], shift: 0.0, bus: None, ferry: false, boat: Default::default(),
-            bus_size: Default::default(), brt: false, timed: None, only: Default::default(),
+            delay: [0.0; SLOTS], shift: 0.0, bus: None, ferry: false,
+            brt: false, timed: None, only: Default::default(),
         }
     }
 }
@@ -465,7 +462,7 @@ impl LineSvc {
     }
     /// Riders a train, bus or boat takes at crush.
     pub fn crush(&self) -> f64 {
-        if self.ferry { super::boarding::CRUSH_PER_CAR * self.boat.cars() as f64 } else if self.is_bus() { self.bus_size.crush() } else { self.car_crush * self.cars.max(1) as f64 }
+        self.car_crush * self.cars.max(1) as f64
     }
     /// Riders a train, bus or boat takes at its rated load (100%, T-2186): two thirds of its crush
     /// for all three (T-2919).

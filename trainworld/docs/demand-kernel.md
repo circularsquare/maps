@@ -223,7 +223,7 @@ levels:
    snapshot (`SnapshotLine.ferry`), its stops its ports, which are stations: walked to as any station
    (a landing the pack's walk grid calls water starts its walks from the nearest land pixels, as any
    station does, step 2), joined to stations near them in complexes, its hop times the boats' run
-   with their acceleration. A boat is 1, 2 or 8 cars by size (`Boat::cars`; Medium 320 rated, 480 at crush), so it is no bus line and is crowded as a train. Its route nodes
+   with their acceleration. A boat is 1, 2 or 8 cars by size (its row's `riders_scale`; Medium 320 rated, 480 at crush), so it is no bus line and is crowded as a train. Its route nodes
    charge the Ferry multiplier (`Fares.ferry`) as a high-speed line's charge theirs. The ferry fans
    (T-2196, [demand-mode.md](demand-mode.md) "Ferry fans") compose their costs from these tables
    through the ports, with no search of their own; the everyday layer and the commute are told

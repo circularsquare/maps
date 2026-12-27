@@ -135,8 +135,11 @@ impl TrackApi {
         let len = cum.last().copied().unwrap_or(0.0);
         let run = if ok {
             let stops: Vec<f64> = r.port_points().iter().map(|&i| cum[i]).collect();
-            let dw = vec![dwell_s.max(0.0); stops.len()];
-            ferry::profile(&ferry::limits(&r, &cum), &stops, &dw).duration
+            // the run starts as the boat leaves the first port
+            let mut dw = vec![dwell_s.max(0.0); stops.len()];
+            dw[0] = 0.0;
+            let limits: Vec<[f64; 2]> = ferry::limits(&r, &cum).iter().map(|x| [x.0, x.2]).collect();
+            profile::run(&limits, &stops, &[], &dw, &[], r.boat.kind().spec().motion()).duration
         } else {
             0.0
         };

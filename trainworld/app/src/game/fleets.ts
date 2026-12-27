@@ -2,7 +2,7 @@
 // a pool's stock from the money state. Rail vehicles are counted in cars, buses and boats whole.
 
 import type { MoneyState } from "../workers/protocol";
-import { boatOf, type Boat } from "./boats";
+import { BOATS, boatOf, type Boat } from "./boats";
 import { busSizeOf, type BusSize } from "./buses";
 import { TRAIN_TYPES } from "./trackSpecs";
 import type { TransitMode } from "./transitModes";
@@ -12,12 +12,13 @@ import type { LineStats } from "./types";
 /** In the order the Money tab lists them. */
 export const FLEETS = ["cars", "fastCars", "tramCars", "monorailCars", "buses", "artBuses", "smallBoats", "mediumBoats", "largeBoats"] as const;
 export type Fleet = (typeof FLEETS)[number];
-const BOAT_FLEETS: Record<Boat, Fleet> = { 0: "smallBoats", 1: "mediumBoats", 2: "largeBoats" };
-export const boatFleet = (boat: Boat): Fleet => BOAT_FLEETS[boat];
 export const busFleet = (size: BusSize): Fleet => (size === 1 ? "artBuses" : "buses");
-/** The pools of rail cars by the sim's fleet number. */
-const RAIL_FLEETS: Record<(typeof TRAIN_TYPES)[TrainType]["fleet"], Fleet> = { 0: "cars", 1: "fastCars", 4: "tramCars", 8: "monorailCars" };
-export const trainFleet = (type: TrainType): Fleet => RAIL_FLEETS[TRAIN_TYPES[type].fleet];
+/** The pools of rail cars and boats by the sim's fleet number. */
+const TYPE_FLEETS: Record<(typeof TRAIN_TYPES)[TrainType]["fleet"], Fleet> = {
+  0: "cars", 1: "fastCars", 3: "mediumBoats", 4: "tramCars", 5: "smallBoats", 6: "largeBoats", 8: "monorailCars",
+};
+export const trainFleet = (type: TrainType): Fleet => TYPE_FLEETS[TRAIN_TYPES[type].fleet];
+export const boatFleet = (boat: Boat): Fleet => TYPE_FLEETS[BOATS[boat].fleet];
 
 /** The pool a line's vehicles come from. */
 export function fleetKind(st: LineStats): Fleet {

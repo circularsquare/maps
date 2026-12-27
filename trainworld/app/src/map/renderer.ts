@@ -877,7 +877,7 @@ export class NetworkRenderer {
         else {
           const bi = (BOAT_CAR as readonly number[]).indexOf(raw);
           const ui = bi < 0 ? (BUS_CAR as readonly number[]).indexOf(raw) : -1;
-          held = bi >= 0 ? BOATS[bi].cars : ui >= 0 ? BUSES[ui].cars : Math.max(1, carsOf(raw));
+          held = bi >= 0 ? BOATS[bi].ridersScale : ui >= 0 ? BUSES[ui].cars : Math.max(1, carsOf(raw));
         }
         packed[i * 2 + 1] = held;
       }

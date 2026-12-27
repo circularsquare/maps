@@ -158,9 +158,7 @@ pub const BUS_TURN_S: f32 = 120.0;
 /// trains reach (T-817). A constant-power EMU falls off with speed; bands keep every phase at
 /// constant acceleration, so keyframes stay exact. Braking 0.9 m/s² (normal service braking;
 /// 1.1-1.3 is the usual maximum service rate). notes/T-040.md.
-pub const ACCEL_LOW: f64 = 1.0;
-pub const ACCEL_HIGH: f64 = 0.5;
-pub const ACCEL_TOP: f64 = 0.3;
+pub const TRAIN_PULL: [f64; 3] = [1.0, 0.5, 0.3];
 pub const ACCEL_SWITCH_V: f64 = 60.0 / 3.6;
 pub const ACCEL_TOP_V: f64 = 200.0 / 3.6;
 pub const BRAKE: f64 = 0.9;
@@ -313,13 +311,6 @@ pub const BOAT_PRICE: f64 = 8.0;
 /// A Small boat, US$M (a new 250-seat fast ferry is about US$17.5M) and a Large one (T-3892).
 pub const SMALL_BOAT_PRICE: f64 = 15.0;
 pub const LARGE_BOAT_PRICE: f64 = 50.0;
-/// Running cost per boat-km, real US$: Medium's, Small's and Large's (notes/T-3892.md 2: 40, 40 and
-/// 100, each cut by a quarter, Anita 2026-11-20, "for fun over realism").
-pub const RUN_COST_BOAT_KM: f64 = 30.0;
-pub const SMALL_RUN_COST_BOAT_KM: f64 = 30.0;
-pub const LARGE_RUN_COST_BOAT_KM: f64 = 75.0;
-/// A Medium boat's riders at crush: two train cars (T-2195), 320 at the rated load; `ferry::Boat::cars`.
-pub const BOAT_CRUSH: f64 = 2.0 * crate::shared::CRUSH_PER_CAR;
 
 pub fn level_mult(level: i8) -> f64 {
     at_level(&LEVEL_MULT, level)
@@ -677,7 +668,7 @@ impl TrackKind {
 
 // ---- train types (T-7691, docs/track-and-service.md "Trains and lines") ----
 
-/// What a line runs. The number is an index into `TRAIN_TYPES` and is never saved.
+/// What a line runs, but for a bus line. The number is an index into `TRAIN_TYPES` and is never saved.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum TrainType {
     #[default]
@@ -687,12 +678,16 @@ pub enum TrainType {
     Monorail,
     Metro,
     Intercity,
+    SmallBoat,
+    MediumBoat,
+    LargeBoat,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Motion {
     pub accel: f64,
     pub brake: f64,
+    pub pull: [f64; 3],
 }
 
 impl Default for Motion {
@@ -703,18 +698,21 @@ impl Default for Motion {
 
 impl TrainSpec {
     pub fn motion(&self) -> Motion {
-        Motion { accel: self.accel, brake: self.brake }
+        Motion { accel: self.accel, brake: self.brake, pull: self.pull }
     }
 }
 
-/// How a type of train runs.
+/// How a type of train or boat runs.
 pub struct TrainSpec {
-    /// Its own top speed; slower track holds it to the track's cap (`TrackSpec::v_cap_kmh`).
+    /// Its own top speed; slower track holds it to the track's cap (`TrackSpec::v_cap_kmh`), a boat's route to its
+    /// own speeds (`ferry::Boat::v`).
     pub top_kmh: f64,
-    /// Multiplier on all three acceleration bands.
+    /// Acceleration from a stand, m/s².
     pub accel: f64,
     /// Service braking, m/s².
     pub brake: f64,
+    /// The share of `accel` left in each speed band: to `ACCEL_SWITCH_V`, to `ACCEL_TOP_V`, above.
+    pub pull: [f64; 3],
     /// What it stands at a stop, and where it turns back (`Network::stands`), s.
     pub dwell_s: f32,
     pub turnaround_s: f32,
@@ -738,6 +736,7 @@ const TRAIN: TrainSpec = TrainSpec {
     top_kmh: 160.0,
     accel: 1.0,
     brake: BRAKE,
+    pull: TRAIN_PULL,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,
@@ -751,6 +750,7 @@ const HIGH_SPEED: TrainSpec = TrainSpec {
     top_kmh: 320.0,
     accel: 1.0,
     brake: BRAKE,
+    pull: TRAIN_PULL,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,
@@ -764,6 +764,7 @@ const TRAM: TrainSpec = TrainSpec {
     top_kmh: 75.0,
     accel: 1.0,
     brake: BRAKE,
+    pull: TRAIN_PULL,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: 120.0,
     riders_scale: 1.0,
@@ -777,6 +778,7 @@ const MONORAIL: TrainSpec = TrainSpec {
     top_kmh: 80.0,
     accel: 1.0,
     brake: BRAKE,
+    pull: TRAIN_PULL,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,
@@ -790,6 +792,7 @@ const METRO: TrainSpec = TrainSpec {
     top_kmh: 100.0,
     accel: 1.2,
     brake: BRAKE,
+    pull: TRAIN_PULL,
     dwell_s: 25.0,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,
@@ -803,6 +806,7 @@ const INTERCITY: TrainSpec = TrainSpec {
     top_kmh: 160.0,
     accel: 0.9,
     brake: BRAKE,
+    pull: TRAIN_PULL,
     dwell_s: 60.0,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 0.875,
@@ -812,17 +816,74 @@ const INTERCITY: TrainSpec = TrainSpec {
     run_car_km: 2.0,
     fleet: 0,
 };
+// Boats (T-3892), each one car. Running costs are notes/T-3892.md 2's 40, 40 and 100 cut by a quarter (Anita 2026-11-20,
+// "for fun over realism").
+const SMALL_BOAT: TrainSpec = TrainSpec {
+    top_kmh: 65.0,
+    accel: 0.15,
+    brake: 0.15,
+    pull: [1.0, 1.0, 1.0],
+    dwell_s: 60.0,
+    turnaround_s: 300.0,
+    riders_scale: 1.0,
+    max_cars: 1,
+    new_cars: None,
+    run_train_km: 30.0,
+    run_car_km: 0.0,
+    fleet: 5,
+};
+const MEDIUM_BOAT: TrainSpec = TrainSpec {
+    top_kmh: 45.0,
+    accel: 0.15,
+    brake: 0.15,
+    pull: [1.0, 1.0, 1.0],
+    dwell_s: 60.0,
+    turnaround_s: 300.0,
+    riders_scale: 2.0,
+    max_cars: 1,
+    new_cars: None,
+    run_train_km: 30.0,
+    run_car_km: 0.0,
+    fleet: 3,
+};
+const LARGE_BOAT: TrainSpec = TrainSpec {
+    top_kmh: 45.0,
+    accel: 0.15,
+    brake: 0.15,
+    pull: [1.0, 1.0, 1.0],
+    dwell_s: 300.0,
+    turnaround_s: 1200.0,
+    riders_scale: 8.0,
+    max_cars: 1,
+    new_cars: None,
+    run_train_km: 75.0,
+    run_car_km: 0.0,
+    fleet: 6,
+};
 
-/// Every type of train, in `TrainType`'s order.
-pub static TRAIN_TYPES: [TrainSpec; 6] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY];
-pub static NEXT_TRAIN_TYPES: [TrainSpec; 6] = [TRAIN, HIGH_SPEED, TrainSpec { riders_scale: 0.75, ..TRAM }, MONORAIL, METRO, INTERCITY];
+/// Every type of train and boat, in `TrainType`'s order.
+pub static TRAIN_TYPES: [TrainSpec; 9] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT];
+pub static NEXT_TRAIN_TYPES: [TrainSpec; 9] = [
+    TRAIN,
+    HIGH_SPEED,
+    TrainSpec { riders_scale: 0.75, ..TRAM },
+    MONORAIL,
+    METRO,
+    INTERCITY,
+    TrainSpec { accel: 0.25, brake: 0.25, ..SMALL_BOAT },
+    TrainSpec { accel: 0.2, brake: 0.2, ..MEDIUM_BOAT },
+    LARGE_BOAT,
+];
 
 impl TrainType {
-    pub const ALL: [TrainType; 6] = [TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail, TrainType::Metro, TrainType::Intercity];
+    pub const ALL: [TrainType; 9] = [
+        TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail, TrainType::Metro, TrainType::Intercity,
+        TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat,
+    ];
     /// The types a player may pick for a line of train stations (`LineData::pick`).
     pub const PICKS: [TrainType; 4] = [TrainType::Train, TrainType::Metro, TrainType::Intercity, TrainType::HighSpeed];
 
-    /// The type a line runs, from its stops' family (`TrackSpec::family`): the player's pick counts at train stations alone.
+    /// The type a rail line runs, from its stops' family (`TrackSpec::family`): the player's pick counts at train stations alone.
     /// No train line stops on a busway (family 2).
     pub fn of_line(family: u8, pick: TrainType) -> TrainType {
         match family {
@@ -835,6 +896,11 @@ impl TrainType {
     pub fn spec(self) -> &'static TrainSpec {
         let rows = if NEXT.get() { &NEXT_TRAIN_TYPES } else { &TRAIN_TYPES };
         &rows[self as usize]
+    }
+
+    /// What it stands at a stop, and where it turns back, s.
+    pub fn stands(self) -> (f32, f32) {
+        (self.spec().dwell_s, self.spec().turnaround_s)
     }
 
     /// `raw_cars` within the longest train of this type.

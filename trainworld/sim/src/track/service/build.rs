@@ -684,7 +684,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     ls.runs = [make(fwd_s, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
     ls.cars = 1;
     ls.train_len = r.size.len_m();
-    ls.bus_size = r.size;
+    ls.car_crush = r.size.crush();
     ls.brt = r.brt;
     ls.ok = true;
     ls.built = net.line_constructed_with(l, || ways);
@@ -693,9 +693,8 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     ls
 }
 
-/// A ferry line's service (T-2193): its ports in order, the boat accelerating and braking at
-/// `ferry::BOAT_A` under the route's speeds, standing the line's dwell at the ports between its ends,
-/// with no capacity holds.
+/// A ferry line's service (T-2193): its ports in order, the boat run as a train under the route's speeds, standing
+/// the line's dwell at the ports between its ends, with no capacity holds.
 fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> LineSvc {
     use crate::track::ferry;
     let mut ls = LineSvc::default();
@@ -712,13 +711,17 @@ fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> Li
     let dw: Vec<f64> = (0..n).map(|i| if i == 0 || i + 1 == n { 0.0 } else { dwell }).collect();
     let fwd = ferry::limits(r, &plan.cum);
     let rev = ferry::reversed(&fwd, len);
+    let spec = net.line_type(l).spec();
+    let motion = spec.motion();
     let make = |s: Vec<f64>, iv: &[(f64, f64, f64)]| {
-        let p = ferry::profile(iv, &s, &dw);
+        let limits: Vec<[f64; 2]> = iv.iter().map(|x| [x.0, x.2]).collect();
+        let p = profile::run(&limits, &s, &[], &dw, &[], motion);
         Run {
             len,
             turn: vec![false; n],
             jump: vec![0.0; n],
-            limits: iv.iter().map(|x| [x.0, x.2]).collect(),
+            limits,
+            motion,
             free: p.clone(),
             holds: Default::default(),
             stop_holds: std::array::from_fn(|_| vec![0.0; n]),
@@ -735,13 +738,13 @@ fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> Li
     }
     ls.runs = [make(fwd_s, &fwd), make(rev_s, &rev)];
     ls.cars = 1;
+    ls.car_crush = crate::track::boarding::CRUSH_PER_CAR * spec.riders_scale;
     ls.train_len = r.boat.len_m();
     ls.ok = true;
     ls.built = net.line_constructed(l);
     ls.shift = net.line_shift(l);
     ls.bus = Some(plan);
     ls.ferry = true;
-    ls.boat = r.boat;
     ls
 }
 
@@ -756,7 +759,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
         stand: _, cars: _, car_crush: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
-        boat: _, bus_size: _, brt: _, timed: _, only: _,
+        brt: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
         let Run {

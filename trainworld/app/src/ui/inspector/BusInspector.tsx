@@ -358,7 +358,7 @@ function ChangingToTrains({ l, bus }: { l: LineInput; bus: ClockBus }) {
 function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }) {
   const m = moneyState.value, now = shown("line:" + l.num, "boat", boatOf(bus));
   const tip = (b: Boat) => {
-    let s = t("busInspector.boatTip", { riders: exact(Math.round(capacity(BOATS[b].cars).crush)), speed: speed(BOATS[b].kmh) });
+    let s = t("busInspector.boatTip", { riders: exact(Math.round(capacity(BOATS[b].ridersScale).crush)), speed: speed(BOATS[b].topKmh) });
     const need = fleetOf(st);
     if (m && b !== now && ownsVehicles(st) && need > 0) {
       const k = fleetStock(m, boatFleet(b));

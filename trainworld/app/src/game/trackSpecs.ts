@@ -34,6 +34,12 @@ export const TRAIN_TYPES = {
     runTrainKm: 4, runCarKm: 2.5, carPrice: 2.5, fleet: 0, pick: true },
   intercity: { topKmh: 160, dwellS: 60, turnaroundS: 180, ridersScale: 0.875, maxCars: 20, newCars: null,
     runTrainKm: 4, runCarKm: 2, carPrice: 2.5, fleet: 0, pick: true },
+  smallBoat: { topKmh: 65, dwellS: 60, turnaroundS: 300, ridersScale: 1, maxCars: 1, newCars: null,
+    runTrainKm: 30, runCarKm: 0, carPrice: 15, fleet: 5, pick: false },
+  mediumBoat: { topKmh: 45, dwellS: 60, turnaroundS: 300, ridersScale: 2, maxCars: 1, newCars: null,
+    runTrainKm: 30, runCarKm: 0, carPrice: 8, fleet: 3, pick: false },
+  largeBoat: { topKmh: 45, dwellS: 300, turnaroundS: 1200, ridersScale: 8, maxCars: 1, newCars: null,
+    runTrainKm: 75, runCarKm: 0, carPrice: 50, fleet: 6, pick: false },
 } as const;
 
 export const NEXT_CHANGES = [

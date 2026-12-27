@@ -44,19 +44,19 @@ pub struct Hold {
     pub span: f64,
 }
 
-/// Traction bands: (speed where the band ends, acceleration). The last band is open; only
+/// The speeds where the traction bands end (`Motion::pull` has each one's share). The last band is open; only
 /// high-speed trains go past 200 km/h, so ordinary trains never reach it (T-817).
-const BANDS: [(f64, f64); 3] = [(ACCEL_SWITCH_V, ACCEL_LOW), (ACCEL_TOP_V, ACCEL_HIGH), (f64::INFINITY, ACCEL_TOP)];
+const BANDS: [f64; 3] = [ACCEL_SWITCH_V, ACCEL_TOP_V, f64::INFINITY];
 
 /// The band a train at speed² u2 accelerates in, and the speed² where that band ends.
 fn band(u2: f64) -> (usize, f64) {
-    let k = BANDS.iter().position(|b| u2 < b.0 * b.0).unwrap_or(BANDS.len() - 1);
-    (k, BANDS[k].0 * BANDS[k].0)
+    let k = BANDS.iter().position(|b| u2 < b * b).unwrap_or(BANDS.len() - 1);
+    (k, BANDS[k] * BANDS[k])
 }
 
 impl Motion {
     fn rate(self, k: usize) -> f64 {
-        BANDS[k].1 * self.accel
+        self.accel * self.pull[k]
     }
 }
 
@@ -75,7 +75,7 @@ fn acc_dist(u2: f64, v2: f64, motion: Motion) -> f64 {
         d += (end - from) / (2.0 * motion.rate(k));
         from = end;
         k += 1;
-        end = BANDS[k].0 * BANDS[k].0;
+        end = BANDS[k] * BANDS[k];
     }
 }
 
@@ -91,7 +91,7 @@ fn acc_v2(u2: f64, d: f64, motion: Motion) -> f64 {
         at += dk;
         from = end;
         k += 1;
-        end = BANDS[k].0 * BANDS[k].0;
+        end = BANDS[k] * BANDS[k];
     }
 }
 
@@ -153,10 +153,10 @@ fn accel(out: &mut Sink, mut t: f64, x0: f64, x1: f64, u2: f64, motion: Motion) 
             return t;
         }
         s = x0 + reach;
-        v0 = BANDS[k].0;
+        v0 = BANDS[k];
         from = end;
         k += 1;
-        end = BANDS[k].0 * BANDS[k].0;
+        end = BANDS[k] * BANDS[k];
     }
 }
 
@@ -237,7 +237,7 @@ fn cross(out: &mut Sink, mut t: f64, (xa, xb, vl): (f64, f64, f64), u2: f64, w2:
                 at += dk;
                 from = end;
                 k += 1;
-                end = BANDS[k].0 * BANDS[k].0;
+                end = BANDS[k] * BANDS[k];
             };
             xa + d.clamp(0.0, len)
         };
@@ -1019,7 +1019,7 @@ mod tests {
         assert!((p.duration - want).abs() < 1e-6, "{} {want}", p.duration);
         // an ordinary train never leaves the second band: 0-160 unchanged
         let q = run(&[[0.0, V_TOP]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], TrainType::Train.spec().motion());
-        assert!(q.phases.iter().all(|ph| ph.a != ACCEL_TOP));
+        assert!(q.phases.iter().all(|ph| ph.a != TRAIN_PULL[2]));
 
         let motion = Motion { accel: 0.8, ..TrainType::HighSpeed.spec().motion() };
         let p = run(&[[0.0, V_HSR]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], motion);

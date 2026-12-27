@@ -7,12 +7,12 @@
 //! routes start and end. A ferry line's stops are its ports, in order; each is a `K_PORT` point of the
 //! route at that port's berth.
 //!
-//! Between two points the boat runs at most the lower of their speeds; it accelerates and brakes at
-//! `BOAT_A`, stops at each port and stands the line's dwell at those between its ends (`profile`).
+//! Between two points the boat runs at most the lower of their speeds (`limits`). The rest of its run is a train's
+//! (`profile::run`), from its row of the type table (`Boat::kind`).
 
 use super::bus::{BusStop, Plan, KIND_STATION};
 use super::net::{Issue, Network};
-use super::profile::{Phase, Profile};
+use super::params::TrainType;
 
 /// A point of the searched route.
 pub const K_ROUTE: u8 = 0;
@@ -21,12 +21,11 @@ pub const K_PORT: u8 = 1;
 /// A waypoint: the route passes through it at its speed and does not stop.
 pub const K_WAYPOINT: u8 = 2;
 
-/// A boat's top speed, m/s: 45 km/h, 200 m or more from land (notes/T-2177.md 3.4, T-2450, T-3435).
+/// The top of the scale routes are searched and saved at, m/s: 45 km/h, 200 m or more from land (notes/T-2177.md 3.4,
+/// T-2450, T-3435). A boat's own top speed is its row's (`Boat::v`).
 pub const BOAT_TOP: f64 = 45.0 / 3.6;
 /// The slowest speed a route point may ask for, m/s.
 pub const BOAT_MIN: f64 = 0.25;
-/// A boat's acceleration and braking, m/s²: 83 s and 521 m to reach 45 km/h.
-pub const BOAT_A: f64 = 0.15;
 /// The app's speed in narrow water (10 km/h, at 20 m from land or less) and the open-water speed an
 /// `LFR1` save's routes were searched at (25 km/h), m/s.
 const V_CHANNEL: f64 = 10.0 / 3.6;
@@ -50,12 +49,8 @@ fn rescale(v: f64, old_top: f64) -> f64 {
 fn rescale_to(v: f64, old_top: f64, top: f64) -> f64 {
     if v <= V_CHANNEL { v } else { V_CHANNEL + (v - V_CHANNEL) * (top - V_CHANNEL) / (old_top - V_CHANNEL) }
 }
-/// A Small boat's top speed, m/s (T-3892): its route's speeds over `V_CHANNEL` are raised the same
-/// share of the way to it (`Boat::v`).
-pub const SMALL_TOP: f64 = 65.0 / 3.6;
 
-/// A ferry line's boat (T-3892, notes/T-3892.md 2): its riders, speed, price, running cost and time
-/// in port. A save writes `code` (`LFB1`); a line without one is Medium.
+/// A ferry line's boat (T-3892, notes/T-3892.md 2). A save writes `code` (`LFB1`); a line without one is Medium.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Boat {
     Small,
@@ -72,35 +67,20 @@ impl Boat {
     pub fn from_code(c: u64) -> Option<Boat> {
         Boat::ALL.get(c as usize).copied()
     }
-    /// Its riders as train cars' (`boarding::CRUSH_PER_CAR`): 160, 320 and 1,280 at the rated load.
-    pub fn cars(self) -> u32 {
-        match self { Boat::Small => 1, Boat::Medium => 2, Boat::Large => 8 }
-    }
-    /// The fleet its boats come from (`wasm::FLEETS`): Medium's is the one older saves' boats are in.
-    pub fn fleet(self) -> usize {
-        match self { Boat::Small => 5, Boat::Medium => 3, Boat::Large => 6 }
-    }
-    /// Price of one, US$M.
-    pub fn price(self) -> f64 {
-        use super::params::*;
-        match self { Boat::Small => SMALL_BOAT_PRICE, Boat::Medium => BOAT_PRICE, Boat::Large => LARGE_BOAT_PRICE }
-    }
-    /// Running cost per boat-km, real US$.
-    pub fn run_km(self) -> f64 {
-        use super::params::*;
-        match self { Boat::Small => SMALL_RUN_COST_BOAT_KM, Boat::Medium => RUN_COST_BOAT_KM, Boat::Large => LARGE_RUN_COST_BOAT_KM }
-    }
-    /// What it stands at the ports between a line's ends, and at the ends, s.
-    pub fn dwell_turn(self) -> (f32, f32) {
-        match self { Boat::Large => (300.0, 1200.0), _ => (60.0, 300.0) }
+    /// Its row of the type table, which has all its numbers but the drawn length.
+    pub fn kind(self) -> TrainType {
+        match self { Boat::Small => TrainType::SmallBoat, Boat::Medium => TrainType::MediumBoat, Boat::Large => TrainType::LargeBoat }
     }
     /// Length, m (drawn only).
     pub fn len_m(self) -> f64 {
         match self { Boat::Small => 25.0, Boat::Medium => BOAT_LEN_M, Boat::Large => 90.0 }
     }
-    /// The most this boat does where its route allows `v` (m/s, searched for a 45 km/h boat).
+    /// The most this boat does where its route allows `v` (m/s, on the `BOAT_TOP` scale): speeds over `V_CHANNEL` are
+    /// raised the same share of the way to its own top.
     pub fn v(self, v: f64) -> f64 {
-        if self == Boat::Small { rescale_to(v, BOAT_TOP, SMALL_TOP) } else { v }
+        let top = self.kind().spec().top_kmh / 3.6;
+        // the same scale: the speed to the bit
+        if top == BOAT_TOP { v } else { rescale_to(v, BOAT_TOP, top) }
     }
 }
 
@@ -301,114 +281,6 @@ pub fn limits(r: &FerryRoute, cum: &[f64]) -> Vec<(f64, f64, f64)> {
 /// The same limits for the run from the other end.
 pub fn reversed(iv: &[(f64, f64, f64)], len: f64) -> Vec<(f64, f64, f64)> {
     iv.iter().rev().map(|&(a, b, v)| (len - b, len - a, v)).collect()
-}
-
-fn push(out: &mut Vec<Phase>, t: f64, s: f64, v: f64, a: f64) {
-    if let Some(l) = out.last() {
-        if l.a == a && (l.v + l.a * (t - l.t) - v).abs() < 1e-6 {
-            return;
-        }
-    }
-    out.push(Phase { t, s, v, a });
-}
-
-fn accel(out: &mut Vec<Phase>, t: f64, x0: f64, x1: f64, u2: f64) -> f64 {
-    if x1 <= x0 + 1e-12 {
-        return t;
-    }
-    let (v0, v1) = (u2.max(0.0).sqrt(), (u2 + 2.0 * BOAT_A * (x1 - x0)).sqrt());
-    push(out, t, x0, v0, BOAT_A);
-    t + (v1 - v0) / BOAT_A
-}
-
-fn brake(out: &mut Vec<Phase>, t: f64, x0: f64, x1: f64, w2: f64) -> f64 {
-    if x1 <= x0 + 1e-12 {
-        return t;
-    }
-    let (v0, v1) = ((w2 + 2.0 * BOAT_A * (x1 - x0)).sqrt(), w2.max(0.0).sqrt());
-    push(out, t, x0, v0, -BOAT_A);
-    t + (v0 - v1) / BOAT_A
-}
-
-/// From standstill to standstill through intervals `(x0, x1, v)`, accelerating and braking at
-/// `BOAT_A`: `profile::segment` with one rate. Returns the end time.
-fn segment(iv: &[(f64, f64, f64)], mut t: f64, out: &mut Vec<Phase>) -> f64 {
-    let (m, a2) = (iv.len(), 2.0 * BOAT_A);
-    if m == 0 {
-        return t;
-    }
-    let mut fw = vec![0.0; m];
-    let mut f = 0.0f64;
-    for k in 0..m {
-        let v2 = iv[k].2 * iv[k].2;
-        fw[k] = f.min(v2);
-        f = (fw[k] + a2 * (iv[k].1 - iv[k].0)).min(v2);
-    }
-    let mut bend = vec![0.0; m];
-    let mut b = 0.0f64;
-    for k in (0..m).rev() {
-        let v2 = iv[k].2 * iv[k].2;
-        bend[k] = b.min(v2);
-        b = (bend[k] + a2 * (iv[k].1 - iv[k].0)).min(v2);
-    }
-    for k in 0..m {
-        let (xa, xb, vl) = iv[k];
-        let (v2, u2, w2, len) = (vl * vl, fw[k], bend[k], xb - xa);
-        let s_fv = xa + (v2 - u2).max(0.0) / a2;
-        let s_bv = xb - (v2 - w2).max(0.0) / a2;
-        if s_fv <= s_bv {
-            t = accel(out, t, xa, s_fv, u2);
-            if s_bv > s_fv {
-                push(out, t, s_fv, vl, 0.0);
-                t += (s_bv - s_fv) / vl;
-            }
-            t = brake(out, t, s_bv, xb, w2);
-        } else {
-            let sx = if u2 >= w2 + a2 * len {
-                xa
-            } else if u2 + a2 * len <= w2 {
-                xb
-            } else {
-                xa + ((w2 - u2 + a2 * len) / (2.0 * a2)).clamp(0.0, len)
-            };
-            t = accel(out, t, xa, sx, u2);
-            t = brake(out, t, sx, xb, w2);
-        }
-    }
-    t
-}
-
-/// The intervals of `iv` inside `[a, b]`.
-fn clip(iv: &[(f64, f64, f64)], a: f64, b: f64) -> Vec<(f64, f64, f64)> {
-    let lo = iv.partition_point(|x| x.1 <= a);
-    iv[lo..].iter().take_while(|x| x.0 < b).map(|&(x0, x1, v)| (x0.max(a), x1.min(b), v)).filter(|x| x.1 > x.0).collect()
-}
-
-/// A boat's trip over stops at ground offsets `stop_s` (ascending) under limits `iv`, standing
-/// `dwell[i]` at each stop between the ends.
-pub fn profile(iv: &[(f64, f64, f64)], stop_s: &[f64], dwell: &[f64]) -> Profile {
-    let n = stop_s.len();
-    let mut p = Profile::default();
-    if n < 2 {
-        return p;
-    }
-    let mut t = 0.0;
-    p.arr.push(0.0);
-    p.dep.push(0.0);
-    for i in 0..n - 1 {
-        t = segment(&clip(iv, stop_s[i], stop_s[i + 1]), t, &mut p.phases);
-        p.arr.push(t);
-        let stand = if i + 1 < n - 1 { dwell.get(i + 1).copied().unwrap_or(0.0).max(0.0) } else { 0.0 };
-        if stand > 0.0 {
-            p.phases.push(Phase { t, s: stop_s[i + 1], v: 0.0, a: 0.0 });
-            p.dwell += stand;
-            t += stand;
-        }
-        p.dep.push(t);
-    }
-    p.phases.push(Phase { t, s: stop_s[n - 1], v: 0.0, a: 0.0 });
-    p.duration = t;
-    p
 }
 
 /// A ferry line's stops as the service keeps them (`Plan`, as a bus line's): each port at its landing,

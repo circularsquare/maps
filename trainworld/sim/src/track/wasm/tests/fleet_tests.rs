@@ -415,18 +415,21 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
 fn t7691_type_rows_hold_todays_values() {
     let _live = crate::track::params::live_rules_for_test();
     let rows = [
-        (TrainType::Train, 160.0, 1.0, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
-        (TrainType::HighSpeed, 320.0, 1.0, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
-        (TrainType::Tram, 75.0, 1.0, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
-        (TrainType::Monorail, 80.0, 1.0, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, Some(TrackKind::Monorail)),
+        (TrainType::Train, 160.0, 1.0, 0.9, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
+        (TrainType::HighSpeed, 320.0, 1.0, 0.9, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
+        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
+        (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, Some(TrackKind::Monorail)),
         // they run on train track with a top speed and longest train of their own
-        (TrainType::Metro, 100.0, 1.2, 25.0, 180.0, 1.0, 12, None, 4.0, 2.5, 0, 2.5, None),
-        (TrainType::Intercity, 160.0, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.0, 0, 2.5, None),
+        (TrainType::Metro, 100.0, 1.2, 0.9, 25.0, 180.0, 1.0, 12, None, 4.0, 2.5, 0, 2.5, None),
+        (TrainType::Intercity, 160.0, 0.9, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.0, 0, 2.5, None),
+        (TrainType::SmallBoat, 65.0, 0.15, 0.15, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
+        (TrainType::MediumBoat, 45.0, 0.15, 0.15, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
+        (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
     ];
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
-    for (t, top_kmh, accel, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
+    for (t, top_kmh, accel, brake, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
         let s = t.spec();
-        assert_eq!((s.accel, s.brake), (accel, 0.9), "{t:?}");
+        assert_eq!((s.accel, s.brake), (accel, brake), "{t:?}");
         assert_eq!((s.top_kmh, s.dwell_s, s.turnaround_s, s.riders_scale), (top_kmh, dwell_s, turnaround_s, riders_scale), "{t:?}");
         assert_eq!((s.max_cars, s.new_cars), (max_cars, new_cars), "{t:?}");
         assert_eq!((s.run_train_km, s.run_car_km), (run_train_km, run_car_km), "{t:?}");
@@ -437,6 +440,8 @@ fn t7691_type_rows_hold_todays_values() {
         }
     }
     let _next = crate::track::params::next_rules_for_test();
+    let boats = [TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat];
+    assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }

@@ -1740,13 +1740,13 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Two train kinds, chosen per line** (T-817; Anita 2026-10-21): **normal** (top speed 160
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram, monorail, metro and intercity (`Network::line_type` gives a line's, which the app reads as `LineStats.type`); a kind of track's row says only what the track
-  does. A line stores no dwell or turnaround: they are its type's row, a bus's (`BUS_DWELL_S`, `BUS_TURN_S`) or its boat's
+  these two, tram, monorail, metro, intercity and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
+  does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
   (`Network::fit_kind`); at tram stops and monorail stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
-  Each type's row sets its braking rate and a factor on all three acceleration bands:
-  1.2 for metro, 0.9 for intercity, 1.0 for the rest. At 1.0 trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
+  Each type's row sets its braking rate, its acceleration and the share of it left in each of three speed bands (`pull`:
+  1, 0.5 and 0.3 for trains; a boat's holds): 1.2 for metro, 0.9 for intercity, 1.0 for other trains. At 1.0 trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
   (a power-limited EMU, kept as constant rates so motion stays exact; only high-speed trains reach
   the third band: 0 to 320 in 206 s and 11 km) and brake at 0.9 m/s²: a 1 km stop-to-stop run
   takes 67.5 s. The whole train must be under a limit before it may speed up again, so where
@@ -3609,11 +3609,12 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   that port's berth; the first and last points are ports. At most 8,000 points; a route the player draws
   has two ports or more and is at least 100 m (`ferry::check_drawn`).
 - **Run**: between two points the boat runs at most the lower of their two speeds; it accelerates and
-  brakes at 0.15 m/s² (`ferry::BOAT_A`, 83 s and 521 m to reach 45 km/h), stops at every port, stands
-  the line's dwell at the ports between its ends and the turnaround at the ends. Out and back like a
+  brakes at its row's rate (0.15 m/s², 83 s and 521 m to reach 45 km/h; under the next rules Small 0.25 and Medium 0.2), stops at every port, stands
+  the line's dwell at the ports between its ends and the turnaround at the ends. The trains' `profile::run` works it out. Out and back like a
   bus line. No capacity holds.
 - **Boats** (T-3892, `ferry::Boat`): each ferry line has one boat size, chosen on its panel (the Boat row, where a
-  train line has its train type); a new line starts Medium.
+  train line has its train type); a new line starts Medium. Its numbers are its row of `TRAIN_TYPES` (`Boat::kind`, "Trains and
+  lines"), but for its price (`FLEET_ROWS`) and drawn length.
 
   | | Small | Medium | Large |
   |---|---|---|---|
@@ -3626,7 +3627,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
 
   The route keeps its speeds as searched for a 45 km/h boat; a Small boat does each point over 10 km/h at the same
   share of the way from 10 to 65 km/h (`Boat::v`, as an old save's speeds are raised), its bends' limits rising
-  with it. Choosing a size is one undoable edit, and the dwell and turnaround are the size's (`Boat::dwell_turn`); the boats it needs
+  with it. Choosing a size is one undoable edit, and the dwell and turnaround are the size's; the boats it needs
   beyond that size's spares are bought, and the old ones stay as spares. Demand takes a boat as its train cars
   (the app's `BOATS`). Running costs are the design's (US$40, 40, 100) cut by a quarter (Anita, 2026-11-20, "for
   fun over realism").
@@ -3638,7 +3639,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   boats of every size as kind 13 and the route's metres (free) as kind 14. A new ferry line starts at a boat every
   20, 30 and 60 minutes at high, medium and low demand (T-2273, T-3400), or, over 40 km of route, a boat an hour at
   high and medium demand and none at night (T-3892, `NEW_LINE.ferryLong`); the ferry default for new lines instead
-  once set (T-3703). A new line's Medium boat has 60 s dwell and 300 s turnaround (`Boat::dwell_turn`).
+  once set (T-3703). A new line's Medium boat has 60 s dwell and 300 s turnaround.
 - **Loops** (T-2899; `ferry::is_closed`): a line of four stops or more whose last port is its first is a loop,
   as for a bus line (6.7): a circle in the service, one way unless set both ways (T-2981). The route runs from the first
   port's berth round to it again, so its first and last `K_PORT` points are that berth. The port is named
