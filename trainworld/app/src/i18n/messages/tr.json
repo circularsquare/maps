@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "Bu {cities, select, true {şehirler} other {yerler}} arasındaki tüm toplu taşıma yolcuları bu güzergâhı kullanır.",
   "marketTrip.everyday": "Günlük yolculuklar",
   "marketTrip.everydayOf": "{day} iki uç arasındaki {amount} alışveriş ve ufak işler, ziyaretler, okul ve sağlık yolculuğu",
-  "marketTrip.everydayTip": "{day} {amount} yolculuk, öbür uca gidiş ve dönüş: bir bölge sınırının iki yanındaki komşu alanlar arasında alışveriş ve ufak işler, ziyaretler, okul ve sağlık yolculukları. Uzun yolculuklar yukarıda.",
+  "marketTrip.everydayTip": "{day} {amount} yolculuk, öbür uca gidiş ve dönüş: bir bölge sınırının iki yanındaki komşu alanlar arasında alışveriş ve ufak işler, ziyaretler, okul ve sağlık yolculukları",
   "marketTrip.flight": "Uçuş",
   "marketTrip.flightTip": "{speed} hızla {distance}, kalkış ve iniş için {fixed} dakika{direct, select, true {} other {. İki yer arasında direkt uçuş yok, bu yüzden aktarma {oneHour, select, true {bir saat} other {{minutes} dakika}} ekler.}}",
   "marketTrip.from": "Çıkış: {station}",

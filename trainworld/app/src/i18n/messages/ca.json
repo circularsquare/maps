@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "Tota la gent que fa servir el transport públic entre {cities, select, true {aquestes ciutats} other {aquests llocs}} fa aquesta ruta.",
   "marketTrip.everyday": "Desplaçaments quotidians",
   "marketTrip.everydayOf": "dels {amount} desplaçaments {day} per encàrrecs, visites, escola i metge entre els dos extrems",
-  "marketTrip.everydayTip": "{amount} desplaçaments {day}, anada a l’altre extrem i tornada: encàrrecs, visites, escola i metge entre àrees veïnes a banda i banda d’un límit de zona. Els desplaçaments llargs són més amunt.",
+  "marketTrip.everydayTip": "{amount} desplaçaments {day}, anada a l’altre extrem i tornada: encàrrecs, visites, escola i metge entre àrees veïnes a banda i banda d’un límit de zona",
   "marketTrip.flight": "Vol",
   "marketTrip.flightTip": "{distance} a {speed}, i {fixed} minuts per enlairar-se i aterrar{direct, select, true {} other {. No hi ha cap vol directe entre els dos llocs, així que l’escala hi afegeix {oneHour, select, true {una hora} other {{minutes} minuts}}.}}",
   "marketTrip.from": "Des de l’estació {station}",

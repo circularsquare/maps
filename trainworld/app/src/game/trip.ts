@@ -372,6 +372,7 @@ export function marketKinds(periods: readonly (MarketPeriod | null)[]) {
   const long = LONG_LEGS * sum((p) => p.trips), everyday = sum((p) => p.everyday.legs), commute = sum((p) => p.commute.legs);
   return {
     long, commute, everyday, total: long + commute + everyday,
+    holidays: LONG_LEGS * sum((p) => p.holidays),
     rail: LONG_LEGS * sum((p) => p.rail) + sum((p) => p.everyday.rail) + sum((p) => p.commute.rail),
     walk: sum((p) => p.everyday.walk),
     none: LONG_LEGS * sum(longerNone) + sum((p) => p.everyday.none) + sum((p) => p.commute.none),

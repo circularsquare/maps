@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "이 {cities, select, true {도시들} other {지역들}} 사이 대중교통 이용자는 모두 이 경로를 타요.",
   "marketTrip.everyday": "일상 이동",
   "marketTrip.everydayOf": "{day} 양 끝 사이 볼일, 방문, 학교, 병원 이동 {amount}회",
-  "marketTrip.everydayTip": "{day} 반대편까지 오가는 일상 이동 {amount}회: 구역 경계 양쪽의 이웃 지역 사이를 오가는 볼일, 방문, 학교, 병원 이동이에요. 장거리 이동은 위에 있어요.",
+  "marketTrip.everydayTip": "{day} 반대편까지 오가는 일상 이동 {amount}회: 구역 경계 양쪽의 이웃 지역 사이를 오가는 볼일, 방문, 학교, 병원 이동이에요",
   "marketTrip.flight": "비행",
   "marketTrip.flightTip": "{distance}, 속도 {speed}, 이착륙에 {fixed}분{direct, select, true {} other {. 두 지역을 잇는 직항편이 없어서 환승에 {oneHour, select, true {1시간} other {{minutes}분}} 더 걸려요.}}",
   "marketTrip.from": "{station}에서",

@@ -1701,7 +1701,7 @@
   "marketTrip.everyUser": "Tutti gli utenti del trasporto pubblico tra queste {cities, select, true {città} other {località}} usano questo percorso.",
   "marketTrip.everyday": "Spostamenti quotidiani",
   "marketTrip.everydayOf": "i {amount} spostamenti {day} per commissioni, visite, scuola e cure mediche tra le due estremità",
-  "marketTrip.everydayTip": "{amount} spostamenti {day}, andata e ritorno: commissioni, visite, scuola e cure mediche tra aree vicine ai due lati di un confine di zona. Gli spostamenti lunghi sono sopra.",
+  "marketTrip.everydayTip": "{amount} spostamenti {day}, andata e ritorno: commissioni, visite, scuola e cure mediche tra aree vicine ai due lati di un confine di zona",
   "marketTrip.flight": "Volo",
   "marketTrip.flightTip": "{distance} a {speed}, più {fixed} minuti per decollo e atterraggio{direct, select, true {} other {. Nessun volo diretto collega i due luoghi, quindi uno scalo aggiunge {oneHour, select, true {un'ora} other {{minutes} minuti}}.}}",
   "marketTrip.from": "Da {station}",

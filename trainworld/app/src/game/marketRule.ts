@@ -622,7 +622,7 @@ export function stationNear(place: number, stations: readonly { lng: number; lat
  * them, the car's minutes to `to` and the distance. No rail, since no ride is worked out. Null where either place has
  * no row.
  */
-export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number, kinds?: ReturnType<typeof marketKinds> | null): (MarketPeriod | null)[] | null {
+export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number, kinds?: Omit<ReturnType<typeof marketKinds>, "holidays"> | null): (MarketPeriod | null)[] | null {
   const c = corridorOf(from.place, to.place);
   if (!c) return null;
   const trips = placeTrips(from.place, to.place) * (1 + leanSign(day) * placeLean(from.place, to.place));

@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "Todos los usuarios del transporte público entre {cities, select, true {estas ciudades} other {estos lugares}} usan esta ruta.",
   "marketTrip.everyday": "Desplazamientos cotidianos",
   "marketTrip.everydayOf": "los {amount} desplazamientos {day} por trámites, visitas, escuela y salud entre los dos extremos",
-  "marketTrip.everydayTip": "{amount} desplazamientos {day}, al otro extremo y de vuelta: trámites, visitas, escuela y salud entre áreas vecinas a ambos lados de un límite de zona. Los desplazamientos largos están arriba.",
+  "marketTrip.everydayTip": "{amount} desplazamientos {day}, al otro extremo y de vuelta: trámites, visitas, escuela y salud entre áreas vecinas a ambos lados de un límite de zona",
   "marketTrip.flight": "Vuelo",
   "marketTrip.flightTip": "{distance} a {speed}, y {fixed} minutos de despegue y aterrizaje{direct, select, true {} other {. Ningún vuelo directo une los dos lugares, así que la escala suma {oneHour, select, true {una hora} other {{minutes} minutos}}.}}",
   "marketTrip.from": "Desde {station}",

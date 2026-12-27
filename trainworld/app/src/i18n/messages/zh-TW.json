@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "這兩{cities, select, true {座城市} other {個地方}}之間所有搭大眾運輸的人都走這條路徑。",
   "marketTrip.everyday": "日常旅次",
   "marketTrip.everydayOf": "兩端之間{day}辦事、拜訪、上學和就醫的{amount}旅次",
-  "marketTrip.everydayTip": "{day}共{amount}旅次，到另一端再回來：區域界線兩側相鄰地區之間的辦事、拜訪、上學和就醫旅次。長途旅次在上方。",
+  "marketTrip.everydayTip": "{day}共{amount}旅次，到另一端再回來：區域界線兩側相鄰地區之間的辦事、拜訪、上學和就醫旅次",
   "marketTrip.flight": "飛行",
   "marketTrip.flightTip": "{distance}，時速{speed}，起降另加{fixed}分鐘{direct, select, true {} other {。兩地之間沒有直飛航班，轉機要多{oneHour, select, true {1小時} other {{minutes}分鐘}}。}}",
   "marketTrip.from": "從{station}出站",

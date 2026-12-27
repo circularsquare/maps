@@ -1772,7 +1772,7 @@
   "marketTrip.everyUser": "Every transit user between these {cities, select, true {cities} other {places}} takes this route.",
   "marketTrip.everyday": "Everyday trips",
   "marketTrip.everydayOf": "the {amount} errand, visit, school and medical trips {day} between the two ends",
-  "marketTrip.everydayTip": "{amount} trips {day}, to the other end and back: errands, visits, school and medical trips between neighbouring areas on either side of a zone line. Long trips are above.",
+  "marketTrip.everydayTip": "{amount} trips {day}, to the other end and back: errands, visits, school and medical trips between neighbouring areas on either side of a zone line",
   "marketTrip.flight": "Flight",
   "marketTrip.flightTip": "{distance} at {speed}, and {fixed} minutes for taking off and landing{direct, select, true {} other {. No direct flight joins the two places, so a change adds {oneHour, select, true {an hour} other {{minutes} minutes}}.}}",
   "marketTrip.from": "From {station}",

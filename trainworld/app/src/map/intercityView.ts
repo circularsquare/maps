@@ -40,7 +40,9 @@ import { BUBBLE_ALPHA, bubbleColour, purposeColour3, purposeSchemeOn, rgb, setBu
 import { inactiveCities, isInactive } from "../game/inactiveCities";
 import { openedZones } from "../game/openedZones";
 import { lineSetUp, startTier, type StartTier } from "../game/startDifficulty";
-import { PURPOSE_CLASS, purposeWords, type PurposeKey } from "../game/purposes";
+import { longKind, PURPOSE_CLASS, purposeWords, type PurposeKey } from "../game/purposes";
+import { tripsAmount } from "../game/tripText";
+import { holidayShare, loadMarketRows } from "../game/marketRule";
 import { display, purposeFilter, selection, mapShade, shownDayPhrase } from "../game/ui";
 import type { CommutersOneWay, Selection } from "../game/types";
 import { DISC, RES_AREA_M2 } from "../workers/commutersProtocol";
@@ -332,8 +334,10 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     if (had !== undefined) return had;
     const mine = pairKinds;
     mine.got.set(key, "asking");
-    void askMarketTrip("home", new Uint32Array(0), b, -1, { place: a, gid: -1 }).then((ps) => {
+    void askMarketTrip("home", new Uint32Array(0), b, -1, { place: a, gid: -1 }).then(async (ps) => {
       const done = workedOut(ps);
+      // the hover then reads the bubble's row, whose holidays come from the places' own rows
+      if (!done) await loadMarketRows();
       mine.got.set(key, done ? marketKinds(done) : null);
       if (pairKinds === mine) refreshHover();
     });
@@ -410,7 +414,12 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         if (asked === "asking") return [tr("cityInspector.calculating"), tr("intercityView.explore")];
         const k = asked ?? rowKinds(row!, zoneOf(b.place));
         const kinds = ([["inter", k.long], ["commute", k.commute], ["everyday", k.everyday]] as [string, number][]).filter(([, n]) => n >= 0.5)
-          .map(([kind, amount]) => tr("intercityView.kind", { kind, amount: count(amount) }));
+          .map(([kind, amount]) => {
+            const long = kind === "inter" ? longKind(amount, asked ? asked.holidays : amount * holidayShare(a.place, b.place)) : "long";
+            return long === "holidays" ? tripsAmount(count(amount), amount, "holidays")
+              : long === "mixed" ? tr("common.holidaysAndLong", { amount: count(amount) })
+                : tr("intercityView.kind", { kind, amount: count(amount) });
+          });
         const between = tr("intercityView.between", { count: count(k.total), when: day, a: tPlace(a.id, a.name), b: tPlace(b.id, b.name) });
         return [between, modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk - k.none), k.none, 1, null), tSeries(kinds), tr("intercityView.explore")];
       };

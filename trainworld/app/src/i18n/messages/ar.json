@@ -1772,7 +1772,7 @@
   "marketTrip.everyUser": "يستخدم كل راكب نقل عام بين هاتين {cities, select, true {المدينتين} other {المكانين}} هذا المسار.",
   "marketTrip.everyday": "تنقلات يومية",
   "marketTrip.everydayOf": "التنقلات الـ {amount} {day} للمشاوير والزيارات والمدرسة والمواعيد الطبية بين الطرفين",
-  "marketTrip.everydayTip": "{amount} تنقل {day}، إلى الطرف الآخر والعودة: مشاوير وزيارات ومدرسة ومواعيد طبية بين مناطق متجاورة على جانبي حد المنطقة. التنقلات الطويلة أعلاه.",
+  "marketTrip.everydayTip": "{amount} تنقل {day}، إلى الطرف الآخر والعودة: مشاوير وزيارات ومدرسة ومواعيد طبية بين مناطق متجاورة على جانبي حد المنطقة",
   "marketTrip.flight": "رحلة جوية",
   "marketTrip.flightTip": "{distance} بسرعة {speed}، و{fixed} دقيقة للإقلاع والهبوط{direct, select, true {} other {. لا توجد رحلة جوية مباشرة بين المكانين، لذا يضيف التبديل {oneHour, select, true {ساعة واحدة} other {{minutes} دقيقة}}.}}",
   "marketTrip.from": "من {station}",

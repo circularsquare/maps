@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "Alle, die zwischen diesen {cities, select, true {Städten} other {Orten}} den ÖPNV nutzen, nehmen diese Strecke.",
   "marketTrip.everyday": "Alltagsreisen",
   "marketTrip.everydayOf": "den {amount} Reisen {day} für Besorgungen, Besuche, Schule und Arztbesuche zwischen den beiden Enden",
-  "marketTrip.everydayTip": "{amount} Reisen {day}, zum anderen Ende und zurück: Besorgungen, Besuche, Schule und Arztbesuche zwischen benachbarten Gebieten beiderseits einer Zonengrenze. Fernreisen stehen oben.",
+  "marketTrip.everydayTip": "{amount} Reisen {day}, zum anderen Ende und zurück: Besorgungen, Besuche, Schule und Arztbesuche zwischen benachbarten Gebieten beiderseits einer Zonengrenze",
   "marketTrip.flight": "Flug",
   "marketTrip.flightTip": "{distance} bei {speed}, plus {fixed} Minuten für Start und Landung{direct, select, true {} other {. Kein Direktflug verbindet die beiden Orte, ein Umstieg verlängert die Reise um {oneHour, select, true {eine Stunde} other {{minutes} Minuten}}.}}",
   "marketTrip.from": "Von {station}",

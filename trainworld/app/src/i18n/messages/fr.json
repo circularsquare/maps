@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "Tous les usagers des transports en commun entre ces {cities, select, true {villes} other {lieux}} prennent cet itinéraire.",
   "marketTrip.everyday": "Déplacements du quotidien",
   "marketTrip.everydayOf": "les {amount} déplacements {day} pour courses, visites, école et soins entre les deux bouts",
-  "marketTrip.everydayTip": "{amount} déplacements {day}, aller et retour : courses, visites, école et soins entre secteurs voisins de part et d’autre d’une limite de zone. Les longs déplacements sont plus haut.",
+  "marketTrip.everydayTip": "{amount} déplacements {day}, aller et retour : courses, visites, école et soins entre secteurs voisins de part et d’autre d’une limite de zone",
   "marketTrip.flight": "Vol",
   "marketTrip.flightTip": "{distance} à {speed}, et {fixed} minutes pour décoller et atterrir{direct, select, true {} other {. Aucun vol direct ne relie les deux lieux, donc une correspondance ajoute {oneHour, select, true {une heure} other {{minutes} minutes}}.}}",
   "marketTrip.from": "Depuis {station}",

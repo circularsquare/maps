@@ -1300,7 +1300,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   the trips of the residents of the end they start at [T-5624]; with commutes or
   everyday outings the count is all three added up, the hover giving each, and the inter-city trips get
   their own **Other long trips** head with their legs, "Other" since commutes are long trips too
-  [T-5569]), a Train / Plane / Car / Not traveling bar and rows (no Train when no period
+  [T-5569]; here, in the head, the hovers and a regional bubble's hover, those trips are named by what they hold:
+  "holidays and long trips" for both, "holiday trips" for holidays alone (`longKind`) [T-7990]), a Train / Plane / Car / Not traveling bar and rows (no Train when no period
   offers rail; Not traveling only where there are any, in all three sections, T-5906); then, where the two ends have commutes between zones [T-880], **Commutes** with
   its legs a day and a Train / Car bar and rows (`CPair`'s choice in the solve; from a selection
   the commuters living there, or working there, between two places both ways); then,

@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "これらの{cities, select, true {都市} other {地域}}の間の公共交通利用者は全員この経路を使います。",
   "marketTrip.everyday": "日常の移動",
   "marketTrip.everydayOf": "両端の間の日常の移動（用事・訪問・通学・通院、{day}{amount}回）",
-  "marketTrip.everydayTip": "日常の移動は、相手側への行きと帰りで{day}{amount}回です。ゾーン境界の両側にある隣り合う地区どうしの、用事・訪問・通学・通院の移動です。長距離移動は上にあります。",
+  "marketTrip.everydayTip": "日常の移動は、相手側への行きと帰りで{day}{amount}回です。ゾーン境界の両側にある隣り合う地区どうしの、用事・訪問・通学・通院の移動です",
   "marketTrip.flight": "飛行",
   "marketTrip.flightTip": "{direct, select, true {{distance}を{speed}で、離着陸に{fixed}分} other {{distance}を{speed}で、離着陸に{fixed}分かかります。両地域を結ぶ直行便がないため、乗り継ぎで{oneHour, select, true {1時間} other {{minutes}分}}加わります。}}",
   "marketTrip.from": "{station}から",

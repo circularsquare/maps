@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "{cities, select, true {这两座城市之间的公共交通乘客都走这条路线。} other {这两地之间的公共交通乘客都走这条路线。}}",
   "marketTrip.everyday": "日常出行",
   "marketTrip.everydayOf": "{day}两端之间办事、探访、上学和就医的{amount}人次出行",
-  "marketTrip.everydayTip": "{day}日常出行{amount}人次，包括去另一端和回来：区域分界线两侧相邻片区之间的办事、探访、上学和就医出行。长途出行见上方。",
+  "marketTrip.everydayTip": "{day}日常出行{amount}人次，包括去另一端和回来：区域分界线两侧相邻片区之间的办事、探访、上学和就医出行",
   "marketTrip.flight": "飞行",
   "marketTrip.flightTip": "{distance}，按{speed}飞行，起降另加{fixed}分钟{direct, select, true {} other {。两地之间没有直飞航班，转机要多{oneHour, select, true {1小时} other {{minutes}分钟}}。}}",
   "marketTrip.from": "从{station}出站",

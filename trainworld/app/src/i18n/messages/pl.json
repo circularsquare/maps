@@ -1703,7 +1703,7 @@
   "marketTrip.everyUser": "Każdy pasażer transportu publicznego między tymi {cities, select, true {miastami} other {miejscami}} wybiera tę trasę.",
   "marketTrip.everyday": "Codzienne podróże",
   "marketTrip.everydayOf": "{amount} podróży {day} w sprawach codziennych, wizytach, szkole i opiece zdrowotnej między tymi końcami",
-  "marketTrip.everydayTip": "{amount} podróży {day} tam i z powrotem: zakupy, wizyty, szkoła i lekarz między sąsiednimi obszarami po obu stronach granicy strefy. Długie podróże są wyżej.",
+  "marketTrip.everydayTip": "{amount} podróży {day} tam i z powrotem: zakupy, wizyty, szkoła i lekarz między sąsiednimi obszarami po obu stronach granicy strefy",
   "marketTrip.flight": "Lot",
   "marketTrip.flightTip": "{distance} z prędkością {speed} plus {fixed} min na start i lądowanie{direct, select, true {} other {. Brak bezpośredniego lotu, więc przesiadka dodaje {oneHour, select, true {godzinę} other {{minutes} min}}.}}",
   "marketTrip.from": "Z {station}",

@@ -1613,7 +1613,7 @@
   "marketTrip.everyUser": "Semua pengguna angkutan umum antara {cities, select, true {kota} other {tempat}} ini memakai rute ini.",
   "marketTrip.everyday": "Perjalanan harian",
   "marketTrip.everydayOf": "{amount} perjalanan {day} untuk urusan, kunjungan, sekolah, dan berobat antara kedua ujung",
-  "marketTrip.everydayTip": "{amount} perjalanan {day}, ke ujung lain dan kembali: urusan, kunjungan, sekolah, dan berobat antara area bertetangga di kedua sisi batas zona. Perjalanan jauh ada di atas.",
+  "marketTrip.everydayTip": "{amount} perjalanan {day}, ke ujung lain dan kembali: urusan, kunjungan, sekolah, dan berobat antara area bertetangga di kedua sisi batas zona",
   "marketTrip.flight": "Penerbangan",
   "marketTrip.flightTip": "{distance} dengan {speed}, plus {fixed} menit untuk lepas landas dan mendarat{direct, select, true {} other {. Tidak ada penerbangan langsung antara kedua tempat, jadi transit menambah {oneHour, select, true {satu jam} other {{minutes} menit}}.}}",
   "marketTrip.from": "Dari {station}",

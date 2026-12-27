@@ -19,6 +19,14 @@ export const isLong = (key: PurposeFilter): key is LongKey => key === "longer" |
  * (a network over the sim's station limit), so under Holidays they are all Long trips. */
 export const splitFilter = <F extends PurposeFilter>(filter: F, holidays: number, longer: number): F | "longer" =>
   filter === "holidays" && holidays === 0 && longer > 0 ? "longer" : filter;
+/** What a count of `long` longer trips, `holidays` of them holidays, is called (T-7990): by what it holds, so that
+ * "long trips" alone means what it does under the Long trips filter. The Holidays filter names them holidays even
+ * when the count is under one trip. */
+export function longKind(long: number, holidays: number, filter?: LongKey): "holidays" | "mixed" | "long" {
+  if (filter === "holidays") return "holidays";
+  if (holidays < 0.5) return "long";
+  return long - holidays < 0.5 ? "holidays" : "mixed";
+}
 /** The map's filter: one purpose, or every purpose together. */
 export type PurposeFilter = PurposeKey | "all";
 /** The purposes a bubble is coloured by under the Purpose scheme (T-2886): work and school, errands and leisure, and the rest. */
