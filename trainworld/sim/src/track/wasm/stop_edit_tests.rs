@@ -217,7 +217,7 @@ fn t7618_a_bound_drops_no_winner() {
             for (i, floor) in places.floors().unwrap().into_iter().enumerate().filter(|&(i, _)| !is_end(i)) {
                 let without = net.order_floor(s.line, &places.orders[i], |_| true, &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
                 assert!(if tag.starts_with("four") { floor == without } else { floor > without + 1.0 }, "{tag}: place {i}, {floor} over {without}");
-                if let Some((_, cost, ..)) = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i)), true, None) {
+                if let Some((_, cost, ..)) = super::slot_price::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i).unwrap()), true, None) {
                     assert!(floor <= cost.cost.secs + 0.001, "{tag}: place {i}, {floor} over its price {cost:?}");
                 }
             }
@@ -331,8 +331,8 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(places.floors(), None, "{tag}: floors come from the runs");
         let from = net.edit_from(s.line);
         for i in 0..places.orders.len() {
-            let floor = super::platforms::Placed::new(net, s.line, places.line(i), &from).unwrap().floor(net, s.line, &from);
-            let price = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i)), true, None).map(|c| c.1.cost.secs);
+            let floor = super::slot_price::Placed::new(net, s.line, places.line(i).unwrap(), &from).unwrap().floor(net, s.line, &from);
+            let price = super::slot_price::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i).unwrap()), true, None).map(|c| c.1.cost.secs);
             assert!(floor > 0.0 && price.is_none_or(|p| floor <= p + 0.001), "{tag}: place {i}, floor {floor}, price {price:?}");
         }
         same_pick(&mut s, tag);
@@ -877,7 +877,7 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
         s.a.w.stop_memo = Default::default();
         let d = s.a.w.net.line_data(l).unwrap();
         Network::take_search_counts();
-        let own = with_bound(Bound::On, || s.a.stop_pick(l, &d, st, &crate::track::complexes::ComplexesOnce::new(), &[], false));
+        let own = with_bound(Bound::On, || s.a.stop_pick(l, &d, st, &crate::track::complexes::ComplexesOnce::new(), &[], false)).unwrap();
         let station = Network::take_search_counts().0;
         assert_eq!((own.is_err(), station > 0), (tag == "no place", true), "{tag}");
 
@@ -910,6 +910,65 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
         s.a.w.stop_memo = Default::default();
         assert_eq!(after_hovers, click(&mut s.a), "{tag}: the click with nothing kept");
     }
+
+    // T-7977: a hover that pauses goes on from there to the same answer; an edit makes it begin again, and a click there
+    // takes over what it has done.
+    use crate::track::hover::{with_pauses, Pauses};
+    let scene = || {
+        let mut s = scenes::y_junction();
+        s.a.settle_owed();
+        s
+    };
+    let s = scene();
+    let (l, st, other) = (s.main_line, s.branch, s.branch_line);
+    let buttons: Vec<(u8, u32)> = s.a.line_platforms(l).chunks_exact(7).filter(|r| r[0] == st as f64).map(|r| (r[1] as u8, r[4] as u32)).collect();
+    let [p, q] = [buttons[0], buttons[1]];
+    type Ask<'a> = (&'a str, &'a dyn Fn(&mut TrackApi) -> Vec<f64>);
+    let asks: [Ask; 5] = [
+        ("station", &|a| a.click_path(l, st)),
+        ("a platform", &|a| a.platform_reach_at(l, st, p.0, p.1, true)),
+        ("the other platform", &|a| a.platform_reach_at(l, st, q.0, q.1, true)),
+        ("waypoint", &|a| a.via_path(l, s.trunk_piece, 0, 0.5)),
+        ("waypoint no train reaches", &|a| a.via_path(l, s.branch_piece, 0, 0.5)),
+    ];
+    for (tag, ask) in asks {
+        let whole = ask(&mut scene().a);
+        assert_eq!(whole.len() > 6, tag != "waypoint no train reaches", "{tag}: {whole:?}");
+        let mut s = scene();
+        with_pauses(Pauses::Left, || ask(&mut s.a));
+        assert!(s.a.pointer_paused(), "{tag}");
+        assert_eq!(with_pauses(Pauses::Often, || ask(&mut s.a)), whole, "{tag}");
+        assert_eq!((s.a.pointer_paused(), s.a.w.net.hover.steps()), (false, 0), "{tag}: a finished answer keeps no steps");
+    }
+    with_bound(Bound::On, || {
+        let paused = || {
+            let mut s = scene();
+            for steps in 1..=6 {
+                with_pauses(Pauses::Left, || s.a.click_path(l, st));
+                assert_eq!((s.a.pointer_paused(), s.a.w.net.hover.steps()), (true, steps));
+            }
+            s.a
+        };
+        let (mut a, mut twin) = (paused(), scene().a);
+        for a in [&mut a, &mut twin] {
+            assert_eq!(a.take_stop(other, st), 0, "{}", a.issues());
+        }
+        assert_eq!(a.w.net.hover.steps(), 0, "an edit drops them");
+        assert_eq!(a.click_path(l, st), twin.click_path(l, st), "asked again after an edit");
+
+        let line = |a: &TrackApi| (a.w.net.line_data(l).unwrap(), a.cash());
+        let (mut a, mut twin) = (paused(), scene().a);
+        let before = line(&a);
+        let states = [&mut a, &mut twin].map(|a| {
+            Network::take_search_counts();
+            assert_eq!(a.toggle_stop(l, st), 0, "{}", a.issues());
+            Network::take_search_counts().0
+        });
+        assert!(states[0] < states[1], "the click takes over the hover's places: {states:?}");
+        assert_eq!(line(&a), line(&twin), "the click after a paused hover");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(line(&a), before);
+    });
 }
 
 /// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its edges and tier agree with the real click

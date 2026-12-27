@@ -1,6 +1,7 @@
 //! Estimates for ranking stop orders only. R21 still prices the complete runs on the router.
 
-use super::platforms::{Price, RouteMemo};
+use super::platforms::RouteMemo;
+use super::slot_price::Price;
 use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
 use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, PathHint, Runs};
 use crate::track::net::{path_edge, with_part, LineView, RouteCost, TurnCosts, View};
@@ -497,7 +498,7 @@ pub(super) fn quickest_runs(
     let price = |net: &Network, runs: &Runs, initial| {
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
-        super::platforms::choose_runs_in(net, id, &base, &[LineData { runs: runs.clone(), ..base.clone() }], auto, initial)
+        super::slot_price::choose_runs_in(net, id, &base, &[LineData { runs: runs.clone(), ..base.clone() }], auto, initial)
             .map(|v| (v.1, v.3)).filter(|v| v.0.cost.is_finite())
     };
     let mut clicked_route: Option<RouteMemo> = None;
@@ -506,7 +507,7 @@ pub(super) fn quickest_runs(
             if let Some(p) = pick_price {
                 #[cfg(test)]
                 if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-                    let fresh = super::platforms::choose_runs_in(net, id, &base, &[LineData { runs: d.runs.clone(), ..base.clone() }], auto, None)
+                    let fresh = super::slot_price::choose_runs_in(net, id, &base, &[LineData { runs: d.runs.clone(), ..base.clone() }], auto, None)
                         .map(|v| v.1).filter(|p| p.cost.is_finite());
                     let key = |p: Price| (p.cost.key(), p.on_track);
                     assert_eq!(fresh.map(key), Some(key(p)), "stale pick price for line {id}");
@@ -638,30 +639,36 @@ pub(super) enum OneWayPlace {
 }
 
 impl OneWayPlace {
-    pub(super) fn runs(self, net: &Network, id: u32, d: &LineData, station: u32, cx: &crate::track::complexes::ComplexesOnce) -> Runs {
+    /// None where the hover pauses.
+    pub(super) fn runs(self, net: &Network, id: u32, d: &LineData, station: u32, cx: &crate::track::complexes::ComplexesOnce) -> Option<Runs> {
         match self {
-            OneWayPlace::Mid(runs) => runs,
+            OneWayPlace::Mid(runs) => Some(runs),
             OneWayPlace::End(front) => {
                 let mut order = d.stops.clone();
                 order.insert(if front { 0 } else { order.len() }, station);
-                super::lines::slot_cand(net, id, d, &order, cx)
+                super::stop_places::filled_in(net, id, d, &order, cx)
             }
         }
     }
+}
+
+#[derive(PartialEq)]
+struct OneWayAsk {
+    runs: Runs,
+    station: u32,
+    auto_xo: bool,
 }
 
 /// Ranked candidate places for an unpassed one-way station on an open simple two-way line,
 /// using two `HopTable::search` calls (forward and backward) bounded by the line's present round trip.
 /// Best first: no unbuilt track, then least extra time, the price of new crossovers included. Empty where hop times
 /// give no place (another kind of station or line, no stored round trip, or none within the limit): the caller
-/// then prices every place.
-pub(super) fn unpassed_one_way_places(
-    net: &Network,
-    id: u32,
-    d: &LineData,
-    station: u32,
-    auto_xo: bool,
-) -> Vec<OneWayPlace> {
+/// then prices every place. None where the hover pauses.
+pub(super) fn unpassed_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_xo: bool) -> Option<Vec<OneWayPlace>> {
+    net.hover.step(|| OneWayAsk { runs: d.runs.clone(), station, auto_xo }, || find_one_way_places(net, id, d, station, auto_xo))
+}
+
+fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_xo: bool) -> Vec<OneWayPlace> {
     if d.exact
         || crate::track::runs::stops_closed(&d.stops)
         || d.stops.len() < 2

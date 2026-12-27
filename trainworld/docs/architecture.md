@@ -573,7 +573,10 @@ Web first, so it can be shared as a link.
   most a third of the worker. A panel's first ask since it opened or changed target (`fresh`, `useFirstAsk`, T-5631)
   goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. Reads asked as the
   pointer moves (`clickPath`, `viaPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
-  the worker, the newest waiting on the page, so an edit waits behind at most one of them, and their answers carry the
+  the worker, the newest waiting on the page. One works for half a second at a time and stops between two places
+  (sim `track/hover.rs`); if any message waits in the queue then, it is answered `skipped`, and the page asks it again
+  behind that message if the pointer is still there. It goes on from the places done, which an edit drops. A pointer
+  that has left posts `pointerMoved`, an empty message, to end it. Their answers carry the
   dry run's `line_polylines` rows for the hover ghost (`platformReach` when `path` is set). Each `platformReach`
   read checks one button. The page asks about the hovered button first (with `path`), then the others one at a time
   without rows while the pointer stays over that station's buttons. The target for

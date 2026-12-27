@@ -1,9 +1,11 @@
 //! T-4749 / T-5416: the line tool's platform buttons and single `commit_runs` / `plan_click` pipeline.
 //! Every stop edit builds `Runs` and commits through `commit_runs` (or `plan_removal_ops` for atomic delete batches).
 
-use super::crossovers::{detour::DETOUR_TIME_S, CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
+use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
+use super::slot_price::{choose_runs, choose_runs_where, Price};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
+use crate::track::hover::Pointed;
 use crate::track::net::{EditFrom, LineView, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
 use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, departing, end_pin, end_twin, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
 
@@ -364,14 +366,16 @@ impl TrackApi {
     /// One button per pointer read so an edit waits for at most one dry click. Empty if the button is gone.
     /// With `path`, appends the dry click's `[n, edges(n), rows...]` tail when the click succeeds.
     pub fn platform_reach_at(&mut self, line: u32, station: u32, side: u8, place: u32, path: bool) -> Vec<f64> {
-        let Some((d, rows)) = self.reach_buttons(line, station) else { return vec![] };
-        let Some(row) = rows.chunks_exact(7).find(|r| r[1] == side as f64 && r[4] == place as f64) else { return vec![] };
-        self.reach_row(line, station, &d, row, path)
+        self.pointed(Pointed::Platform { line, station, side: side as u32, place }, |a| {
+            let Some((d, rows)) = a.reach_buttons(line, station) else { return vec![] };
+            let Some(row) = rows.chunks_exact(7).find(|r| r[1] == side as f64 && r[4] == place as f64) else { return vec![] };
+            a.reach_row(line, station, &d, row, path)
+        })
     }
 
     /// `platform_reach_at` with `path`, on a circle whose click takes off exact stop `(run, idx)` (`remove_exact_stop`).
     pub fn exact_drop_at(&mut self, line: u32, side: u8, place: u32, run: u32, idx: u32) -> Vec<f64> {
-        let click = self.dry_click(line, true, |a| a.remove_exact_stop(line, run, idx), |_| (-1.0, -1.0));
+        let click = self.pointed(Pointed::Stop { line, run, idx }, |a| a.dry_click(line, true, |a| a.remove_exact_stop(line, run, idx), |_| (-1.0, -1.0)));
         let [why, from, to] = PlatReach::Ok.row();
         let mut out = vec![side as f64, place as f64, why, from, to, 0.0];
         super::lines::put_tail(&mut out, &click);
@@ -451,7 +455,7 @@ impl TrackApi {
     /// T-4749 / T-5416 §2.1: click on platform `(station, side, place)` for line `id`.
     /// Edits only one run on Add, removes from whichever run(s) have it on Off, moves place on Move.
     pub fn platform_stop(&mut self, id: u32, station: u32, side: u32, place: u32) -> u32 {
-        self.exact_edit(id, None, |a| a.platform_stop_in(id, station, side, place))
+        self.clicked(Pointed::Platform { line: id, station, side, place }, |a| a.exact_edit(id, None, |a| a.platform_stop_in(id, station, side, place)))
     }
 
     /// T-5263 / T-5416 §2.3: remove a single stop at `(run, idx)` from line `id`. Always succeeds;
@@ -656,7 +660,7 @@ fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool 
 
 /// A clone of `d` with no stored route, stops synced, return stops kept, and waypoints placed among them:
 /// what `lay_line` and not-running commits take.
-fn unrouted(net: &Network, d: &LineData) -> LineData {
+pub(super) fn unrouted(net: &Network, d: &LineData) -> LineData {
     let mut ld = d.clone();
     ld.path = vec![];
     ld.back = None;
@@ -709,20 +713,20 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData, view: LineView)
 }
 
 #[derive(Clone)]
-struct SlotPrice {
-    past: bool,
+pub(super) struct SlotPrice {
+    pub(super) past: bool,
     #[cfg(test)]
-    seconds: f64,
+    pub(super) seconds: f64,
     #[cfg(test)]
-    entries: [Vec<u32>; 2],
+    pub(super) entries: [Vec<u32>; 2],
 }
 
 #[derive(Clone)]
 pub(in crate::track) struct RouteMemo {
-    id: u32,
-    data: LineData,
-    result: Result<(LineData, SlotPrice), LineData>,
-    seed: Option<super::crossovers::CycleSeed>,
+    pub(super) id: u32,
+    pub(super) data: LineData,
+    pub(super) result: Result<(LineData, SlotPrice), LineData>,
+    pub(super) seed: Option<super::crossovers::CycleSeed>,
 }
 
 #[derive(Clone)]
@@ -788,7 +792,7 @@ fn route_on_track(
     route_on_track_fresh(net, id, d, view, limit)
 }
 
-fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData, view: LineView) -> std::borrow::Cow<'a, LineData> {
+pub(super) fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData, view: LineView) -> std::borrow::Cow<'a, LineData> {
     let old = net.line_data(id);
     if routes_simply(d)
         && crate::track::runs::exact_closed(&d.runs[0])
@@ -815,7 +819,7 @@ fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: LineView, li
 }
 
 /// `route_on_track_fresh` with the line's `routing_base` found.
-fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData>, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData>, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
     let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, view, limit);
     let result = match cycle {
         Some(cy) => {
@@ -863,305 +867,6 @@ pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: b
     ok
 }
 
-/// Whether candidate `(c_new, r_new, ld_new)` beats `(c_old, r_old, ld_old)` under `choose_runs`'s single ranking:
-/// lower cycle cost wins, ties within `0.001` s broken by click order (appended after `d0`'s last stop), then smaller
-/// `stop_spread` (cached in `old_spread`, when both have routed lines), then earlier candidate.
-fn beats_choice(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    old: (usize, crate::track::net::RouteCost, &Runs, Option<&LineData>),
-    old_spread: &mut Option<f64>,
-    new: (usize, crate::track::net::RouteCost, &Runs, Option<&LineData>),
-) -> bool {
-    let (i_old, c_old, r_old, ld_old) = old;
-    let (i_new, c_new, r_new, ld_new) = new;
-    if c_new.better_than(c_old, 0.001) {
-        return true;
-    }
-    if c_old.better_than(c_new, 0.001) {
-        return false;
-    }
-    let appended = |r: &Runs| {
-        !d0.runs[0].is_empty()
-            && r[0].first().map(|s| s.serves) == d0.runs[0].first().map(|s| s.serves)
-            && r[0].last().map(|s| s.serves) != d0.runs[0].last().map(|s| s.serves)
-    };
-    let (a_old, a_new) = (appended(r_old), appended(r_new));
-    if a_new != a_old {
-        return a_new;
-    }
-    let (Some(a), Some(b)) = (ld_old, ld_new) else { return i_new < i_old };
-    let spread = |ld: &LineData| {
-        let rr = ld.run_rules(net);
-        super::route_search::stop_spread(net, ld, ld.rules(&rr, id))
-    };
-    let held = *old_spread.get_or_insert_with(|| spread(a));
-    let next = spread(b);
-    next < held - 0.001 || (next <= held + 0.001 && i_new < i_old)
-}
-
-/// What a line's trip costs, and whether it runs on existing track and is no last choice (`RouteCost::past`).
-#[derive(Clone, Copy, Debug)]
-pub(in crate::track) struct Price {
-    pub cost: crate::track::net::RouteCost,
-    pub on_track: bool,
-}
-
-impl Price {
-    /// Whether this trip is taken over `held`: the quicker one, but where a crossover that only saves time may not be laid
-    /// (`auto_xo` off), one on existing track first.
-    pub(super) fn ahead(self, held: Price, auto_xo: bool, eps: f64) -> bool {
-        if !auto_xo && self.on_track != held.on_track { self.on_track } else { self.cost.better_than(held.cost, eps) }
-    }
-}
-
-/// What `choose_slots` picked: the slot, its price, its line where it runs on existing track, and its route for the commit.
-pub(super) type Choice = (usize, Price, Option<LineData>, RouteMemo);
-
-/// The places a stop can go.
-pub(super) struct Slots<'a> {
-    pub n: usize,
-    /// The line with the stop in place `i`, asked for only while that place can still win.
-    pub line: &'a dyn Fn(usize) -> &'a LineData,
-    /// Seconds no trip with the stop in each place can beat, where known without its runs; else `Placed::floor`.
-    pub floors: Option<Vec<f64>>,
-    /// Places picked before that couldn't be built. Where there are any, a place whose route on existing track isn't
-    /// allowed goes too, since the crossovers it was priced with often can't be laid.
-    pub left_out: &'a [Runs],
-    /// Whether the stop may be a second one at its platform ("Add a stop after").
-    pub allow_dup: bool,
-}
-
-/// Line `id` with a stop in one place: as filled in, and as it is routed where that differs (`routing_base`).
-#[derive(Clone)]
-pub(super) struct Placed {
-    ld: LineData,
-    split: Option<LineData>,
-}
-
-impl Placed {
-    pub(super) fn new(net: &Network, id: u32, line: &LineData, from: &EditFrom) -> Option<Placed> {
-        let mut ld = line.clone();
-        if !settle_edit(net, id, &mut ld, false) {
-            return None;
-        }
-        let split = match routing_base(net, id, &ld, from.see(net, &ld)) {
-            std::borrow::Cow::Owned(split) => Some(split),
-            std::borrow::Cow::Borrowed(_) => None,
-        };
-        Some(Placed { ld, split })
-    }
-
-    fn routed(&self) -> &LineData {
-        self.split.as_ref().unwrap_or(&self.ld)
-    }
-
-    /// Seconds no trip here can beat, 0 where unknown. A loop routed as an open line can still be priced as the loop,
-    /// over new crossovers.
-    pub(super) fn floor(&self, net: &Network, id: u32, from: &EditFrom) -> f64 {
-        let view = from.see(net, &self.ld);
-        std::iter::once(&self.ld).chain(&self.split)
-            .filter_map(|d| net.cycle_floor(&CycleInput::of(net, id, d, view)?.runs()))
-            .min_by(f64::total_cmp)
-            .unwrap_or(0.0)
-    }
-}
-
-/// Shared scoring loop for `choose_runs` and `one_way_slot`: prices each candidate as the cycle its commit builds
-/// (existing track, plus `propose_cycle` at D1's price per laid crossover whenever `auto_xo` is on or no candidate so far
-/// runs on existing track).
-pub(super) fn choose_runs_in(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    cands: &[LineData],
-    auto_xo: bool,
-    initial: Option<Price>,
-) -> Option<Choice> {
-    choose_runs_where(net, id, d0, cands, auto_xo, initial, None)
-}
-
-/// `choose_runs_in` over the candidates whose cycle runs straight through station `through`, where given.
-fn choose_runs_where(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    cands: &[LineData],
-    auto_xo: bool,
-    initial: Option<Price>,
-    through: Option<u32>,
-) -> Option<Choice> {
-    choose_slots(net, id, d0, &Slots { n: cands.len(), line: &|i| &cands[i], floors: None, left_out: &[], allow_dup: false }, auto_xo, initial, through)
-}
-
-pub(super) fn choose_slots(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    slots: &Slots,
-    auto_xo: bool,
-    initial: Option<Price>,
-    through: Option<u32>,
-) -> Option<Choice> {
-    #[cfg(test)]
-    {
-        use crate::track::net::{bound_mode, with_bound, Bound};
-        if bound_mode() == Bound::Check {
-            let [on, off] = [Bound::On, Bound::Off].map(|mode| with_bound(mode, || price_slots(net, id, d0, slots, auto_xo, initial, through, true)));
-            assert_eq!(on.as_ref().map(|p| p.0), off.as_ref().map(|p| p.0), "bounded slot on line {id}, bounded cost {:?}, unbounded cost {:?}",
-                on.as_ref().map(|p| p.1), off.as_ref().map(|p| p.1));
-            return on;
-        }
-    }
-    price_slots(net, id, d0, slots, auto_xo, initial, through, #[cfg(test)] false)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn price_slots(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    slots: &Slots,
-    auto_xo: bool,
-    initial: Option<Price>,
-    through: Option<u32>,
-    #[cfg(test)] check_price: bool,
-) -> Option<Choice> {
-    use crate::track::net::RouteCost;
-    #[cfg(test)]
-    let bounded = crate::track::net::bound_mode() != crate::track::net::Bound::Off;
-    #[cfg(not(test))]
-    let bounded = true;
-    let from = net.edit_from(id);
-    let passes = |r0: &[PathEntry], r1: &[PathEntry]| {
-        through.is_none_or(|s| [r0, r1].iter().all(|r| super::route_search::runs_through(net, r, s)))
-    };
-    // A shift-click says trains pass `through` one way. A detour over new crossovers at partway track ends would go
-    // through any stop, and later clicks can't undo it (R49), so its route is picked without them. The commit may still
-    // lay one where it saves more than 20 s (D1).
-    let off = || crate::track::net::Candidates { not_partway: through.is_some(), ..Default::default() };
-    // (kept: splitting a loop searches a lap)
-    let placed: Vec<std::cell::OnceCell<Option<Placed>>> = vec![Default::default(); slots.n];
-    let placed = |i: usize| placed[i].get_or_init(|| Placed::new(net, id, (slots.line)(i), &from)).as_ref();
-    // What the commit of `ld` builds costs, given its route on existing track, and that route where nothing is laid. None
-    // too where it can't come to `limit` over new crossovers, or needs them and `limit` is None.
-    let price = |ld: &LineData, result: &Result<(LineData, SlotPrice), LineData>, limit: Option<f64>| -> Option<(RouteCost, Option<LineData>)> {
-        let view = from.see(net, ld);
-        let target = match result {
-            Ok((routed, router)) if on_track_ok(net, id, routed, slots.allow_dup) => {
-                let cost_s = super::route_search::line_cycle_cost(net, id, routed)?;
-                let cost = RouteCost::new(router.past, cost_s);
-                #[cfg(test)]
-                if check_price {
-                    let input = CycleInput::filled(net, id, routed, view).unwrap();
-                    let back = super::route_search::line_back(net, routed);
-                    input.runs().assert_visits(net, [&routed.path, &back], &router.entries, None);
-                    input.runs().assert_price(router.seconds, cost_s, None);
-                }
-                let laid = limit.filter(|_| auto_xo).and_then(|limit| {
-                    let under = if bounded { limit.min(cost.search_limit()) } else { f64::INFINITY };
-                    CycleInput::of(net, id, &unrouted(net, routed), view)
-                        .and_then(|inp| net.propose_cycle_under(&inp.runs(), &mut off(), under))
-                        .filter(|p| !p.laid.is_empty() && p.cycle.rank().lt(cost))
-                });
-                return match laid {
-                    Some(p) => passes(&p.cycle.runs[0], &p.cycle.runs[1]).then(|| (p.cycle.rank(), None)),
-                    None => (through.is_none() || passes(&routed.path, &super::route_search::line_back(net, routed)))
-                        .then(|| (cost, Some(routed.clone()))),
-                };
-            }
-            Ok(_) if !slots.left_out.is_empty() => return None,
-            Ok(_) => ld,
-            Err(unrouted) => unrouted,
-        };
-        let limit = limit?;
-        if net.new_dup_refused(id, target, slots.allow_dup) {
-            return None;
-        }
-        let p = net.propose_cycle_under(&CycleInput::of(net, id, target, view)?.runs(), &mut off(), limit)?;
-        (!p.laid.is_empty() && passes(&p.cycle.runs[0], &p.cycle.runs[1])).then(|| (p.cycle.rank(), None))
-    };
-    // The pick, the lowest cost seen that counts against the next place, and the pick's `stop_spread` once asked for.
-    let mut best: Option<(Choice, RouteCost, Option<f64>)> = None;
-    crate::track::net::HopBounds::scoped(net, || {
-        let floors = slots.floors.clone().unwrap_or_else(|| {
-            if slots.n < 2 && initial.is_none() {
-                return vec![0.0; slots.n];
-            }
-            (0..slots.n).map(|i| placed(i).map_or(0.0, |p| p.floor(net, id, &from))).collect()
-        });
-        let mut order: Vec<_> = (0..slots.n).collect();
-        // (with `auto_xo` off the pick depends on the order the places are tried in)
-        if bounded || !auto_xo {
-            order.sort_by(|&a, &b| floors[a].total_cmp(&floors[b]));
-        }
-        for i in order {
-            let to_beat = best.as_ref().map(|b| b.1).or(initial.map(|p| p.cost)).unwrap_or(RouteCost::INF);
-            let held = best.as_ref().map(|(b, ..)| b.1).or(initial);
-            let on_track_only = !auto_xo && held.is_some_and(|p| p.on_track);
-            // A slower trip on existing track beats one over new crossovers, by up to what the crossover offer asks for.
-            let slack = if auto_xo || on_track_only { 0.0 } else { DETOUR_TIME_S };
-            let cost_limit = if bounded { to_beat.search_limit() } else { f64::INFINITY };
-            let limit = if slack > 0.0 { to_beat.search_limit() + slack } else { cost_limit };
-            if bounded && floors[i] > limit + 0.001 {
-                break;
-            }
-            let xo_limit = (!on_track_only && floors[i] <= cost_limit + 0.001).then_some(cost_limit);
-            let cand = &(slots.line)(i).runs;
-            if slots.left_out.contains(cand) {
-                continue;
-            }
-            let Some(place) = placed(i) else { continue };
-            let ld = &place.ld;
-            let view = from.see(net, ld);
-            let route = |limit| route_base(net, id, std::borrow::Cow::Borrowed(place.routed()), view, limit);
-            let (mut result, cut, mut seed) = route(limit);
-            let mut priced = price(ld, &result, xo_limit);
-            if cut && result.is_err() && priced.as_ref().is_some_and(|(cost, _)| !to_beat.better_than(*cost, 0.001)) {
-                // It could win over new crossovers with its platforms free. The commit lays them from the platforms the
-                // line stops at on existing track, so that route is needed after all, however slow.
-                (result, _, seed) = route(f64::INFINITY);
-                priced = price(ld, &result, xo_limit);
-            }
-            let Some((cost, routed)) = priced else { continue };
-            let own = Price { cost, on_track: routed.is_some() && !cost.past };
-            #[cfg(test)]
-            assert!(!check_price || floors[i] <= cost.secs + 0.001, "floor {} over price {cost:?} on line {id}", floors[i]);
-            if initial.is_some_and(|held| held.ahead(own, auto_xo, 0.001)) {
-                continue;
-            }
-            let other_kind = |b: &Choice| !auto_xo && b.1.on_track != own.on_track;
-            let wins = match &mut best {
-                None => true,
-                Some((b, ..)) if other_kind(b) => own.on_track,
-                Some((b, least, spread)) => beats_choice(net, id, d0, (b.0, *least, &(slots.line)(b.0).runs, b.2.as_ref()), spread, (i, cost, cand, routed.as_ref())),
-            };
-            if wins {
-                let least = best.as_ref().filter(|(b, ..)| !other_kind(b)).map_or(cost, |b| b.1.min(cost));
-                best = Some(((i, own, routed, RouteMemo { id, data: ld.clone(), result, seed }), least, None));
-            }
-        }
-    });
-    best.map(|b| b.0)
-}
-
-/// Score candidates in one ranking, priced as the cycle its commit builds: existing-track cycles
-/// (`route_on_track` + `on_track_ok` + `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, each new
-/// crossover's price included) where `auto_xo` is on or no candidate so far runs on existing track, keeping only
-/// proposals that lay at least one crossover.
-pub(super) fn choose_runs(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    cands: &[LineData],
-    auto_xo: bool,
-    left_out: &[Runs],
-    allow_dup: bool,
-) -> Option<usize> {
-    choose_slots(net, id, d0, &Slots { n: cands.len(), line: &|i| &cands[i], floors: None, left_out, allow_dup }, auto_xo, None, None).map(|c| c.0)
-}
-
 /// `cand` with `station` served by one run only: as its track splits it, or each way in turn where the player may pick
 /// (`can_one_stop`). None where it is an end or on a loop.
 pub(super) fn one_way_variants(net: &Network, cand: &Runs, station: u32) -> Vec<Runs> {
@@ -1198,7 +903,7 @@ impl TrackApi {
                 if is_end { ends.push(line) } else { cands.push(line) }
             }
         } else {
-            for cand in super::lines::slot_cands(net, id, rest, station, &ComplexesOnce::new()) {
+            for cand in super::stop_places::slot_cands(net, id, rest, station, &ComplexesOnce::new()) {
                 let ones = one_way_variants(net, &cand, station);
                 if ones.is_empty() { ends.push(with_runs(d, cand)) } else { cands.extend(ones.into_iter().map(|runs| with_runs(d, runs))) }
             }
@@ -1261,7 +966,9 @@ impl TrackApi {
     #[cfg(test)]
     pub(crate) fn platform_reach(&mut self, line: u32, station: u32) -> Vec<f64> {
         let Some((d, rows)) = self.reach_buttons(line, station) else { return vec![] };
-        rows.chunks_exact(7).flat_map(|row| self.reach_row(line, station, &d, row, false)).collect()
+        rows.chunks_exact(7).flat_map(|row| {
+            self.pointed(Pointed::Platform { line, station, side: row[1] as u32, place: row[4] as u32 }, |a| a.reach_row(line, station, &d, row, false))
+        }).collect()
     }
 
     pub(super) fn refuse_reach(&mut self, id: u32, why: PlatReach) -> u32 {
@@ -1630,11 +1337,11 @@ impl TrackApi {
     /// T-5416 §2.2 / T-5475: a dry run of `platform_stop`.
     #[cfg(test)]
     pub(crate) fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32) -> PlatReach {
-        self.dry_platform_stop(id, station, side, place, false).0
+        self.pointed(Pointed::Platform { line: id, station, side: side as u32, place }, |a| a.dry_platform_stop(id, station, side, place, false).0)
     }
 
     /// T-5416 §2.1: plan a click on `(station, side, place)` for line `id`: the line, the kind of edit, and whether the stop
-    /// may have other places, which `left_out` then asks for (`put_stop`).
+    /// may have other places, which `left_out` then asks for (`put_stop`). Any answer is none where the hover pauses.
     pub(super) fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32, left_out: &[Runs]) -> Result<(LineData, EditKind, bool), PlatReach> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(PlatReach::NoRoute) };
         d.end_at_turns(&self.w.net);
@@ -1748,7 +1455,7 @@ impl TrackApi {
 
         let new_stop = RunStop::pinned(station, side, place_opt);
         // (places are left out only after one had a route)
-        let cut_off = left_out.is_empty() && self.w.net.cut_off(&d, &new_stop, Some(&Default::default()));
+        let Some(cut_off) = (if left_out.is_empty() { self.w.net.cut_off_step(&d, &new_stop) } else { Some(false) }) else { return Err(PlatReach::NoRoute) };
         let quickest = |a: &Self, cands: &[LineData]| {
             let pick = if cut_off { a.nearest_cut_off(id, &d, cands) } else { a.best_or_nearest(id, &d, cands, false, left_out) };
             pick.map(|(line, more)| (line, EditKind::Add, more)).ok_or(PlatReach::NoRoute)
@@ -1786,28 +1493,39 @@ impl TrackApi {
                     })
                     .collect()
             };
-            let everywhere = |a: &Self| -> Vec<LineData> {
-                super::stop_places::StopPlaces::new(&a.w.net, id, &d, station, &cx).all().flat_map(pinned).collect()
+            let everywhere = |a: &Self| -> Result<Vec<LineData>, PlatReach> {
+                let places = super::stop_places::StopPlaces::new(&a.w.net, id, &d, station, &cx);
+                Ok(places.all().ok_or(PlatReach::NoRoute)?.iter().flat_map(|line| pinned(&line.runs)).collect())
             };
             if cut_off {
-                return quickest(self, &everywhere(self));
+                return quickest(self, &everywhere(self)?);
             }
             let net = &self.w.net;
-            for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).into_iter().take(2) {
-                if let Some(best) = self.pick_best_runs(id, &d, pinned(&p.runs(net, id, &d, station, &cx)), left_out) {
+            for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
+                let runs = p.runs(net, id, &d, station, &cx).ok_or(PlatReach::NoRoute)?;
+                if let Some(best) = self.pick_best_runs(id, &d, pinned(&runs), left_out) {
                     return Ok((best, EditKind::Add, true));
+                }
+                if net.hover.paused() {
+                    return Err(PlatReach::NoRoute);
                 }
             }
             // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned in the priced stop
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
-            let cands = match self.stop_pick(id, &d, station, &cx, &[], true) {
+            let cands = match self.stop_pick(id, &d, station, &cx, &[], true).ok_or(PlatReach::NoRoute)? {
                 Ok(pick) => {
-                    let at = pick.routed.map_or(pick.line.runs, |routed| super::lines::slot_cand(&self.w.net, id, &d, &routed.stops, &cx));
+                    let at = match pick.routed {
+                        Some(routed) => super::stop_places::filled_in(&self.w.net, id, &d, &routed.stops, &cx).ok_or(PlatReach::NoRoute)?,
+                        None => pick.line.runs,
+                    };
                     if let Some(best) = self.pick_best_runs(id, &d, pinned(&at), left_out) {
                         return Ok((best, EditKind::Add, true));
                     }
-                    everywhere(self)
+                    if self.w.net.hover.paused() {
+                        return Err(PlatReach::NoRoute);
+                    }
+                    everywhere(self)?
                 }
                 Err(all) => all.iter().flat_map(|line| pinned(&line.runs)).collect(),
             };
@@ -1867,7 +1585,7 @@ impl TrackApi {
         quickest(self, &all)
     }
 
-    /// Score candidates on the one router (`choose_runs` + `beats_choice`).
+    /// Score candidates on the one router (`choose_runs` + `beats_choice`). None too where the hover pauses.
     pub(super) fn pick_best_runs(&self, id: u32, d0: &LineData, mut cands: Vec<LineData>, left_out: &[Runs]) -> Option<LineData> {
         choose_runs(&self.w.net, id, d0, &cands, self.turnbacks_enabled(), left_out, false).map(|i| cands.swap_remove(i))
     }

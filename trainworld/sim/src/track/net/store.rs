@@ -244,6 +244,7 @@ impl Network {
             busways: Default::default(),
             busways_planned: Default::default(),
             spread_index: Default::default(),
+            hover: Default::default(),
             spreads_known: true,
             ends_state: EndsState::PushFree,
             axes_old: false,

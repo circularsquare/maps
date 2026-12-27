@@ -561,6 +561,7 @@ pub use snapshot::{EDGE_INFO_STRIDE, LINE_INFO_STRIDE};
 mod runrows;
 mod demand;
 mod stopchip;
+mod slot_price;
 mod stop_places;
 mod platpic;
 mod joins;

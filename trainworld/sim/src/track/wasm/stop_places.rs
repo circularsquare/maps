@@ -1,7 +1,8 @@
 //! Where a clicked stop goes on a rail line: its quickest place, then the next ones where that can't be built.
 
-use super::lines::{slot_cand, tapped_stop};
-use super::platforms::{choose_runs, choose_slots, with_runs, Choice, PlatReach, Slots, StopPick};
+use super::lines::tapped_stop;
+use super::platforms::{with_runs, PlatReach, StopPick};
+use super::slot_price::{choose_runs, choose_slots, Choice, Slots};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{HopBounds, NewStop};
@@ -13,6 +14,9 @@ thread_local! {
     /// How many of the next places a stop click tries can't be built.
     pub(super) static REFUSE_PLACES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
+
+/// What an edit gives where the hover trying it pauses: not 0, so nothing is read from the map after it.
+pub(super) const HOVER_PAUSED: u32 = 1;
 
 /// The places `station` can take on rail line `id`, `d`. Filling a place's runs in searches too, so each is filled in
 /// only when asked for, and ruled out by its order alone where it can be.
@@ -70,20 +74,21 @@ impl<'a> StopPlaces<'a> {
         StopPlaces { net, id, d, cx, new, run_of, orders, filled, past_ends: vec![] }
     }
 
-    /// The line with the stop in place `i`.
-    pub(super) fn line(&self, i: usize) -> &LineData {
-        self.filled[i].get_or_init(|| with_runs(self.d, match self.run_of[i] {
+    /// The line with the stop in place `i`; None where the hover pauses.
+    pub(super) fn line(&self, i: usize) -> Option<&LineData> {
+        if let Some(line) = self.filled[i].get() {
+            return Some(line);
+        }
+        let runs = match self.run_of[i] {
             Some(r) => insert_one_way(self.d, &self.orders[i], self.new.station, r),
-            None => slot_cand(self.net, self.id, self.d, &self.orders[i], self.cx),
-        }))
+            None => filled_in(self.net, self.id, self.d, &self.orders[i], self.cx)?,
+        };
+        Some(self.filled[i].get_or_init(|| with_runs(self.d, runs)))
     }
 
-    pub(super) fn runs(&self, i: usize) -> &Runs {
-        &self.line(i).runs
-    }
-
-    pub(super) fn all(&self) -> impl Iterator<Item = &Runs> + '_ {
-        (0..self.filled.len()).map(|i| self.runs(i))
+    /// `line` for every place.
+    pub(super) fn all(&self) -> Option<Vec<&LineData>> {
+        (0..self.filled.len()).map(|i| self.line(i)).collect()
     }
 
     /// Seconds no trip with the stop in each place can beat, 0 where unknown. None for a loop, whose stops alone don't
@@ -111,12 +116,12 @@ impl<'a> StopPlaces<'a> {
     }
 
     /// The quickest place whose runs are not in `left_out`; none is priced where trains can't get between the station and
-    /// the line's stops (`Network::cut_off`).
+    /// the line's stops (`Network::cut_off`). None too where the hover pauses (`Hover::paused`).
     pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
-        if self.net.cut_off(self.d, &RunStop::auto(self.new.station), Some(&crate::track::net::Candidates::default())) {
+        if self.net.cut_off_step(self.d, &RunStop::auto(self.new.station))? {
             #[cfg(test)]
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-                assert!(self.quickest(left_out, auto_xo).is_none(), "station {} of line {} is no cut off", self.new.station, self.id);
+                self.net.hover.afresh(|| assert!(self.quickest(left_out, auto_xo).is_none(), "station {} of line {} is no cut off", self.new.station, self.id));
             }
             return None;
         }
@@ -126,27 +131,66 @@ impl<'a> StopPlaces<'a> {
     /// `choose` where `Network::cut_off` has said already that there may be a way.
     pub(super) fn quickest(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
         let choose = |lines: &[&LineData]| {
-            choose_slots(self.net, self.id, self.d, &Slots { n: lines.len(), line: &|i| lines[i], floors: None, left_out, allow_dup: false }, auto_xo, None, None)
+            choose_slots(self.net, self.id, self.d, &Slots { n: lines.len(), line: &|i| Some(lines[i]), floors: None, left_out, allow_dup: false }, auto_xo, None, None)
         };
         HopBounds::scoped(self.net, || {
             if self.past_ends.is_empty() {
-                let slots = Slots { n: self.filled.len(), line: &|i| self.line(i), floors: self.floors(), left_out, allow_dup: false };
+                let floors = self.net.hover.step(|| FloorsAsk { runs: self.d.runs.clone(), station: self.new.station }, || self.floors())?;
+                let slots = Slots { n: self.filled.len(), line: &|i| self.line(i), floors, left_out, allow_dup: false };
                 return choose_slots(self.net, self.id, self.d, &slots, auto_xo, None, None);
             }
-            let mut ends: Vec<_> = self.past_ends.iter().filter(|(_, at)| at.iter().any(|&i| !left_out.contains(self.runs(i)))).collect();
+            let mut ends: Vec<_> = self.past_ends.iter().filter(|(_, at)| at.iter().any(|&i| self.line(i).is_some_and(|l| !left_out.contains(&l.runs)))).collect();
             let between: Vec<usize> = (0..self.filled.len()).filter(|i| !self.past_ends.iter().any(|(_, at)| at.contains(i))).collect();
             loop {
-                let lines: Vec<&LineData> = ends.iter().map(|e| &e.0).chain(between.iter().map(|&i| self.line(i))).collect();
+                let lines = ends.iter().map(|e| Some(&e.0)).chain(between.iter().map(|&i| self.line(i))).collect::<Option<Vec<_>>>()?;
                 let won = choose(&lines)?;
                 let Some((_, at)) = ends.get(won.0) else { return Some((between[won.0 - ends.len()], won.1, won.2, won.3)) };
-                if let Some(one) = choose(&at.iter().map(|&i| self.line(i)).collect::<Vec<_>>()) {
+                if let Some(one) = choose(&at.iter().map(|&i| self.line(i)).collect::<Option<Vec<_>>>()?) {
                     return Some((at[one.0], one.1, one.2, one.3));
+                }
+                if self.net.hover.paused() {
+                    return None;
                 }
                 // As that end the line stops at the old one both ways, so it can have a price where no single stop there has.
                 ends.remove(won.0);
             }
         })
     }
+}
+
+#[derive(PartialEq)]
+struct FloorsAsk {
+    runs: Runs,
+    station: u32,
+}
+
+#[derive(PartialEq)]
+struct FillAsk {
+    runs: Runs,
+    order: Vec<u32>,
+}
+
+/// Candidate runs for placing `station` into every slot of line `id` as `d` (`slot_orders`).
+pub(super) fn slot_cands(net: &Network, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce) -> Vec<Runs> {
+    super::route_search::slot_orders(&d.stops, station, d.balloon()).iter().map(|o| slot_cand(net, id, d, o, cx)).collect()
+}
+
+/// The runs of line `id` as `d` with its stops in `order`, carrying forward its pinned and one-way stops.
+fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
+    let from = net.edit_from(id);
+    let view = from.see_stops(net, &Runs::default(), order, &d.vias);
+    let mut runs = crate::track::runs::autofill_in(net, &d.runs, order, d.one_way, PathHint::Search(view), cx);
+    if d.exact {
+        for (run, old) in runs.iter_mut().zip(&d.runs) {
+            run.retain(|s| s.serves == s.node || old.contains(s));
+        }
+    }
+    runs
+}
+
+/// `slot_cand` as a step of the hover that asks; None where the hover pauses.
+pub(super) fn filled_in(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Option<Runs> {
+    net.hover.step(|| FillAsk { runs: d.runs.clone(), order: order.to_vec() }, || slot_cand(net, id, d, order, cx))
 }
 
 /// Insert `station` as an Auto stop into `d.runs[r]` at the position `order` puts it in.
@@ -233,7 +277,7 @@ fn new_ways(net: &Network, station: u32) -> Vec<[Option<RunStop>; 2]> {
 
 impl TrackApi {
     /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out` (`stop_pick`), and
-    /// `StopPick::retried`; where no place has a route, the nearest one.
+    /// `StopPick::retried`; where no place has a route, the nearest one. Err(None) too where the hover pauses.
     pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(LineData, bool), Option<LineData>> {
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.trackless(station)
@@ -253,15 +297,15 @@ impl TrackApi {
             let runs = crate::track::runs::autofill_in(net, &d.runs, &[station], d.one_way, PathHint::Search(from.see(net, d)), cx);
             return Ok((with_runs(d, runs), false));
         }
-        self.stop_pick(id, d, station, cx, left_out, false).map(|p| (p.line, p.retried)).map_err(|all| self.nearest_runs(id, &all, false))
+        self.stop_pick(id, d, station, cx, left_out, false).ok_or(None)?.map(|p| (p.line, p.retried)).map_err(|all| self.nearest_runs(id, &all, false))
     }
 
     /// The quickest place not in `left_out` for `station` on rail line `id`, `d`, priced by `choose_slots` on the one
     /// router; where none has a route, the line with the stop in each (filling them in can be a search too). Worked out once
     /// for the station and all its platforms, by whichever hover or click asks first, and kept until something changes.
     /// `platform`: asked for one of its platforms, which trains can get to (so `Network::cut_off` isn't asked again), and
-    /// a kept place that a click took because a better one couldn't be built is no answer.
-    pub(super) fn stop_pick(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs], platform: bool) -> Result<StopPick, Vec<LineData>> {
+    /// a kept place that a click took because a better one couldn't be built is no answer. None where the hover pauses.
+    pub(super) fn stop_pick(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs], platform: bool) -> Option<Result<StopPick, Vec<LineData>>> {
         let net = &self.w.net;
         let turnbacks = self.turnbacks_enabled();
         let as_stored = &d.runs == net.line_runs(id);
@@ -272,10 +316,14 @@ impl TrackApi {
         let d = cut.as_ref();
         let price = || {
             let places = StopPlaces::new(net, id, d, station, cx);
-            match if platform { places.quickest(left_out, turnbacks) } else { places.choose(left_out, turnbacks) } {
-                Some((i, price, routed, route)) => Ok(StopPick { line: places.line(i).clone(), price, routed, route, retried: !left_out.is_empty() }),
-                None => Err((0..places.filled.len()).map(|i| places.line(i).clone()).collect()),
+            let won = if platform { places.quickest(left_out, turnbacks) } else { places.choose(left_out, turnbacks) };
+            if net.hover.paused() {
+                return None;
             }
+            Some(match won {
+                Some((i, price, routed, route)) => Ok(StopPick { line: places.line(i)?.clone(), price, routed, route, retried: !left_out.is_empty() }),
+                None => Err(places.all()?.into_iter().cloned().collect()),
+            })
         };
         // (a retry follows the first place's trial, already taken back)
         if left_out.is_empty() && (!self.untried() || !as_stored) {
@@ -289,18 +337,20 @@ impl TrackApi {
             }
             #[cfg(test)]
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check && !retried {
-                let fresh = price();
+                let fresh = net.hover.afresh(price).unwrap();
                 assert_eq!(
                     pick.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track, &p.routed)),
                     fresh.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track, &p.routed)),
                     "stale stop pick {key:?}"
                 );
             }
-            return pick.clone();
+            return Some(pick.clone());
         }
-        let pick = price();
+        let mark = net.hover.mark();
+        let pick = price()?;
+        net.hover.drop_from(mark);
         self.w.stop_memo.pick = Some((key, pick.clone()));
-        pick
+        Some(pick)
     }
 
     /// Fallback when `best_runs` found no routing slot for `station`: refuse tram track, delegate `Some(line)` to
@@ -319,11 +369,11 @@ impl TrackApi {
     }
 
     /// The quickest of `cands` not in `left_out`, and true; where none has a route the nearest, and false: only the first
-    /// pick may be that one.
+    /// pick may be that one. None too where the hover pauses.
     pub(super) fn best_or_nearest(&self, id: u32, d0: &LineData, cands: &[LineData], allow_dup: bool, left_out: &[Runs]) -> Option<(LineData, bool)> {
         match choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), left_out, allow_dup) {
             Some(i) => Some((cands[i].clone(), true)),
-            None if left_out.is_empty() => self.nearest_runs(id, cands, allow_dup).map(|line| (line, false)),
+            None if left_out.is_empty() && !self.w.net.hover.paused() => self.nearest_runs(id, cands, allow_dup).map(|line| (line, false)),
             None => None,
         }
     }
@@ -332,7 +382,7 @@ impl TrackApi {
     pub(super) fn nearest_cut_off(&self, id: u32, d0: &LineData, cands: &[LineData]) -> Option<(LineData, bool)> {
         #[cfg(test)]
         if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-            assert!(choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), &[], false).is_none(), "the new stop of line {id} is no cut off");
+            self.w.net.hover.afresh(|| assert!(choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), &[], false).is_none(), "the new stop of line {id} is no cut off"));
         }
         self.nearest_runs(id, cands, false).map(|line| (line, false))
     }
@@ -391,6 +441,9 @@ impl TrackApi {
     }
 
     pub(super) fn put_stop(&mut self, id: u32, first: LineData, after: bool, more: bool, next: impl Fn(&mut Self, &[Runs]) -> Option<LineData>) -> u32 {
+        if self.w.net.hover.waits_before_trial() {
+            return HOVER_PAUSED;
+        }
         let more = more && !self.w.net.line_path(id).is_empty();
         let (line, res) = self.try_places(first, more, |d| d.runs.clone(), |a, d| a.try_place(id, d, after), next);
         if more && !self.place_stands(&res) {
@@ -414,7 +467,8 @@ impl TrackApi {
             && tapped_stop(&self.w.net, before.runs.iter().flatten(), station).is_none()
             && crate::track::runs::stand_in_to_stop(&before.runs, station).is_none()
         {
-            for p in super::order_table::unpassed_one_way_places(&self.w.net, id, &before, station, self.turnbacks_enabled()).into_iter().take(2) {
+            let Some(places) = super::order_table::unpassed_one_way_places(&self.w.net, id, &before, station, self.turnbacks_enabled()) else { return HOVER_PAUSED };
+            for p in places.into_iter().take(2) {
                 // Between two stops the click tells where the line goes, not the hover (E25), also after an end was tried
                 // and refused.
                 if let (OneWayPlace::Mid(_), Some(dry)) = (&p, self.dry.as_mut()) {
@@ -424,7 +478,11 @@ impl TrackApi {
                     return 0;
                 }
                 self.issues.clear();
-                let line = with_runs(&before, p.runs(&self.w.net, id, &before, station, cx));
+                let Some(runs) = p.runs(&self.w.net, id, &before, station, cx) else { return HOVER_PAUSED };
+                let line = with_runs(&before, runs);
+                if self.w.net.hover.waits_before_trial() {
+                    return HOVER_PAUSED;
+                }
                 let res = self.try_place(id, &line, false);
                 if self.place_stands(&res) {
                     return self.finish_line_edit(id, line, false, false, crossovers::EditKind::Add, res);
@@ -433,6 +491,7 @@ impl TrackApi {
         }
         let (line, retried) = match self.best_runs(id, &before, station, cx, &[]) {
             Ok(pick) => pick,
+            Err(_) if self.w.net.hover.paused() => return HOVER_PAUSED,
             Err(fallback) => return self.refuse_no_insert(id, &before, station, fallback),
         };
         self.issues.clear();

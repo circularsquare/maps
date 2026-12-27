@@ -5,6 +5,7 @@ use super::*;
 /// Numbers per PI in `edge_pis`.
 pub const EDGE_PI_N: usize = 10;
 
+use super::super::hover::Pointed;
 use super::super::net::StraightJoint;
 use super::super::world::{HistoryMode, LineClick};
 
@@ -1331,6 +1332,39 @@ impl TrackApi {
         (self.issues, self.impact, self.money_short, self.crossover_offer, self.removal_done, self.placed_turnbacks, self.last_click_tier) =
             (saved.0, saved.1, saved.2, saved.3, saved.4, saved.5, saved.7);
         DryOut { value, issues: out_issues, rows, offer }
+    }
+
+    /// `ask`, a read of what a click on `at` would do, in stretches (`Hover`): where it pauses (`pointer_paused`) the answer
+    /// is none, and the same question asked again goes on from there.
+    pub(super) fn pointed<T>(&mut self, at: Pointed, ask: impl Fn(&mut Self) -> T) -> T {
+        let question = (at, self.turnbacks_enabled());
+        let stretch = |a: &mut Self| {
+            a.w.net.hover.point(question);
+            let out = ask(a);
+            (out, a.w.net.hover.leave())
+        };
+        let out = stretch(self);
+        #[cfg(test)]
+        let out = {
+            use crate::track::hover::{pauses, Pauses};
+            let mut out = out;
+            while out.1 && pauses() == Pauses::Often {
+                out = stretch(self);
+            }
+            out
+        };
+        out.0
+    }
+
+    /// The click on `at` itself, which takes over what a hover there has worked out.
+    pub(super) fn clicked(&mut self, at: Pointed, edit: impl FnOnce(&mut Self) -> u32) -> u32 {
+        if self.dry.is_some() {
+            return edit(self);
+        }
+        self.w.net.hover.click((at, self.turnbacks_enabled()));
+        let r = edit(self);
+        self.w.net.hover.close();
+        r
     }
 
     #[cfg(test)]

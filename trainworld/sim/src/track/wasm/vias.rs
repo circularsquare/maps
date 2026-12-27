@@ -2,6 +2,8 @@
 //! on one that takes it out, and where the map draws them.
 
 use super::*;
+use super::stop_places::HOVER_PAUSED;
+use crate::track::hover::Pointed;
 use crate::track::net::{Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
 use crate::track::vias::{Via, MAX_HOP_VIAS};
 
@@ -12,13 +14,14 @@ impl TrackApi {
     /// cycle costs least in seconds (`route_cycle` / `propose_cycle`); its stops stay as they are. One undoable edit.
     /// An unreachable waypoint stays on the line, which then has no route.
     pub fn add_line_via(&mut self, id: u32, edge: u32, slot: u32, at: f64) -> u32 {
-        self.put_line_via(id, None, None, None, edge, slot, at)
+        self.clicked(Pointed::Track { line: id, edge, slot, at }, |a| a.put_line_via(id, None, None, None, edge, slot, at))
     }
 
     pub fn via_path(&mut self, line: u32, edge: u32, slot: u32, at: f64) -> Vec<f64> {
-        let Some(_) = self.preview_rail_line(line) else { return vec![] };
-        let click = self.dry_click(line, true, |a| a.add_line_via(line, edge, slot, at), |_| (-1.0, -1.0));
-        super::lines::pack_path(&click)
+        self.pointed(Pointed::Track { line, edge, slot, at }, |a| {
+            let Some(_) = a.preview_rail_line(line) else { return vec![] };
+            super::lines::pack_path(&a.dry_click(line, true, |a| a.add_line_via(line, edge, slot, at), |_| (-1.0, -1.0)))
+        })
     }
 
     /// T-5175: `add_line_via` pinned to one hop of run `run` (0 forward, 1 return), as the stop lists' waypoint buttons
@@ -70,11 +73,17 @@ impl TrackApi {
         let kept = self.w.stop_memo.via.take().filter(|(k, _)| untried && *k == ask);
         #[cfg(test)]
         if let Some((_, slot)) = kept.as_ref().filter(|_| crate::track::net::bound_mode() == crate::track::net::Bound::Check) {
-            assert_eq!(*slot, via_slot(net, &d, &ask, prefer, &from, &[]), "stale waypoint pick {ask:?}");
+            assert_eq!(*slot, net.hover.afresh(|| via_slot(net, &d, &ask, prefer, &from, &[])), "stale waypoint pick {ask:?}");
         }
         let slot = kept.map_or_else(|| via_slot(net, &d, &ask, prefer, &from, &[]), |(_, slot)| slot);
+        if net.hover.paused() {
+            return HOVER_PAUSED;
+        }
         if untried {
             self.w.stop_memo.via = Some((ask.clone(), slot.clone()));
+        }
+        if self.w.net.hover.waits_before_trial() {
+            return HOVER_PAUSED;
         }
         use crossovers::EditKind::Add;
         let first = match slot {
@@ -246,6 +255,7 @@ pub(in crate::track) struct ViaPick {
     runs: Option<[Vec<PathEntry>; 2]>,
 }
 
+/// None where the ask names no place, `left_out` leaves none, or the hover pauses.
 fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(u8, u32)>, from: &EditFrom, left_out: &[(usize, Via)]) -> Option<ViaSlot> {
     let &ViaAsk { id, after, insert, via: v, .. } = ask;
     let own = crate::track::net::run_stop_nodes(d);
@@ -271,7 +281,7 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(u8, u32)>
     if let Some(pick) = price_vias(net, id, d, from, &places) {
         return Some(ViaSlot::Trip(pick));
     }
-    if !left_out.is_empty() {
+    if !left_out.is_empty() || net.hover.paused() {
         return None;
     }
     // A disconnected one-way piece is unreachable in both directions. Only refuse a row if the other run can take it.
@@ -280,6 +290,9 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(u8, u32)>
         let (opposite, _) = via_places(d, v, hops, None, &[]);
         if price_vias(net, id, d, from, &opposite).is_some() {
             return Some(ViaSlot::WrongWay);
+        }
+        if net.hover.paused() {
+            return None;
         }
     }
     let xy = net.via_xy(&v);
@@ -318,11 +331,25 @@ fn with_via(d: &LineData, (pos, placed): (usize, Via)) -> LineData {
     cand
 }
 
-/// Earlier places win ties. Only consider proposed crossovers if no trip on existing track works.
+#[derive(PartialEq)]
+struct ViaFloorAsk((usize, Via));
+
+#[derive(PartialEq)]
+struct ViaTripAsk {
+    place: (usize, Via),
+    under: f64,
+}
+
+#[derive(PartialEq)]
+struct ViaCrossoverAsk((usize, Via));
+
+/// Earlier places win ties. Only consider proposed crossovers if no trip on existing track works. None too where the hover
+/// pauses.
 fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[(usize, Via)]) -> Option<ViaPick> {
     let is_loop = closed(&d.stops);
     let one_way_loop = crate::track::net::line_runs_once(d);
     let had_back = !one_way_loop && (!is_loop || !net.runs_once(id, &d.stops, &d.path));
+    #[derive(Clone)]
     struct OnTrackTrip {
         i: usize,
         keeps_back: bool,
@@ -334,13 +361,13 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[(
     // or only a long one, would be searched to its end first. Not `bounded`, every place in order.
     let run_pass1 = |bounded: bool| HopBounds::scoped(net, || {
         let floors: Vec<f64> = if bounded && places.len() > 1 {
-            places.iter().map(|p| {
+            places.iter().map(|p| net.hover.step(|| ViaFloorAsk(*p), || {
                 let cand = with_via(d, *p);
                 // (none where `no_partway`, whose first try takes no limit)
                 CycleInput::filled(net, id, &cand, from.see(net, &cand))
                     .and_then(|inp| Some(inp.runs()).filter(|c| !c.no_partway).and_then(|c| net.cycle_floor(&c)))
                     .unwrap_or(0.0)
-            }).collect()
+            })).collect::<Option<_>>()?
         } else {
             vec![0.0; places.len()]
         };
@@ -348,7 +375,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[(
         order.sort_by(|&a, &b| floors[a].total_cmp(&floors[b]));
         let least = floors.iter().copied().fold(f64::INFINITY, f64::min);
         let limits: &[f64] = if least > 0.0 { &[60.0, 600.0, f64::INFINITY] } else { &[f64::INFINITY] };
-        limits.iter().map(|over| least + over).find_map(|reach| {
+        for reach in limits.iter().map(|over| least + over) {
             let mut found: Vec<OnTrackTrip> = vec![];
             // The quickest trip so far that keeps the return run (one that does beats one that doesn't at any cost).
             let mut quickest = RouteCost::INF;
@@ -359,33 +386,40 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[(
                 }
                 // (up to the tie, and a hair over, since the search returns only trips under its bound)
                 let ub = reach.min(limit + 2.0 * TIE_S);
-                let cand = with_via(d, places[i]);
-                let Some(cy) = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand)) else { continue };
-                #[cfg(test)]
-                assert!(floors[i] <= cy.cost_s + TIE_S, "floor {} over trip {} on line {id}", floors[i], cy.cost_s);
-                if cy.runs[0].is_empty()
-                    || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_some()))
-                    || ((places[i].1.run == 1 || (is_loop && had_back)) && cy.runs[1].is_empty())
-                {
-                    continue;
+                let trip = net.hover.step(|| ViaTripAsk { place: places[i], under: ub }, || {
+                    let cand = with_via(d, places[i]);
+                    let cy = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand))?;
+                    #[cfg(test)]
+                    assert!(floors[i] <= cy.cost_s + TIE_S, "floor {} over trip {} on line {id}", floors[i], cy.cost_s);
+                    if cy.runs[0].is_empty()
+                        || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_some()))
+                        || ((places[i].1.run == 1 || (is_loop && had_back)) && cy.runs[1].is_empty())
+                    {
+                        return None;
+                    }
+                    let keeps_back = one_way_loop || !is_loop || !cy.runs[1].is_empty();
+                    Some(OnTrackTrip { i, keeps_back, cost: cy.rank(), runs: cy.runs })
+                })?;
+                let Some(trip) = trip else { continue };
+                if trip.keeps_back {
+                    quickest = quickest.min(trip.cost);
                 }
-                let keeps_back = one_way_loop || !is_loop || !cy.runs[1].is_empty();
-                let cost = cy.rank();
-                if keeps_back {
-                    quickest = quickest.min(cost);
-                }
-                found.push(OnTrackTrip { i, keeps_back, cost, runs: cy.runs });
+                found.push(trip);
             }
             // (a trip this near the limit could tie with one over it)
             if reach.is_finite() && quickest.search_limit() + 2.0 * TIE_S >= reach {
-                return None;
+                continue;
             }
             let keeps_back = found.iter().any(|f| f.keeps_back);
             found.retain(|f| f.keeps_back == keeps_back);
             // Picked at the end, against the quickest of all: picked on the way, a row of ties would depend on the order.
             let least = found.iter().map(|f| f.cost).fold(RouteCost::INF, RouteCost::min);
-            found.into_iter().filter(|f| !least.better_than(f.cost, TIE_S)).min_by_key(|f| f.i)
-        })
+            let best = found.into_iter().filter(|f| !least.better_than(f.cost, TIE_S)).min_by_key(|f| f.i);
+            if best.is_some() {
+                return best;
+            }
+        }
+        None
     });
 
     #[cfg(test)]
@@ -394,6 +428,9 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[(
         if bound_mode() == Bound::Check {
             let on = with_bound(Bound::On, || run_pass1(true));
             let off = with_bound(Bound::Off, || run_pass1(false));
+            if net.hover.paused() {
+                return None;
+            }
             assert_eq!(
                 on.as_ref().map(|b| (b.i, &b.runs)),
                 off.as_ref().map(|b| (b.i, &b.runs)),
@@ -409,23 +446,27 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[(
     if let Some(b) = best {
         return Some(ViaPick { place: places[b.i], runs: Some(b.runs) });
     }
+    if net.hover.paused() {
+        return None;
+    }
 
     let mut best3: Option<(bool, RouteCost, (usize, Via))> = None;
     for place in places {
-        let cand = with_via(d, *place);
-        let Some(inp) = CycleInput::of(net, id, &cand, from.see(net, &cand)) else { continue };
-        let inp = inp.without_plats();
-        let Some(prop) = net.propose_cycle(&inp.runs(), &mut Candidates::default()) else { continue };
-        // `runs_gap` checks compiled moves only and rejects proposed crossovers; `propose_cycle` only returns a
-        // closed cycle over existing + proposed moves.
-        if prop.cycle.runs[0].is_empty()
-            || (!is_loop && prop.cycle.runs[1].is_empty())
-            || ((place.1.run == 1 || (is_loop && had_back)) && prop.cycle.runs[1].is_empty())
-        {
-            continue;
-        }
-        let keeps_back = one_way_loop || !is_loop || !prop.cycle.runs[1].is_empty();
-        let c = prop.cycle.rank();
+        let priced = net.hover.step(|| ViaCrossoverAsk(*place), || {
+            let cand = with_via(d, *place);
+            let inp = CycleInput::of(net, id, &cand, from.see(net, &cand))?.without_plats();
+            let prop = net.propose_cycle(&inp.runs(), &mut Candidates::default())?;
+            // `runs_gap` checks compiled moves only and rejects proposed crossovers; `propose_cycle` only returns a
+            // closed cycle over existing + proposed moves.
+            if prop.cycle.runs[0].is_empty()
+                || (!is_loop && prop.cycle.runs[1].is_empty())
+                || ((place.1.run == 1 || (is_loop && had_back)) && prop.cycle.runs[1].is_empty())
+            {
+                return None;
+            }
+            Some((one_way_loop || !is_loop || !prop.cycle.runs[1].is_empty(), prop.cycle.rank()))
+        })?;
+        let Some((keeps_back, c)) = priced else { continue };
         if best3.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c.better_than(b.1, TIE_S))) {
             best3 = Some((keeps_back, c, *place));
         }

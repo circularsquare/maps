@@ -214,7 +214,18 @@ impl<'a> Pass<'a> {
     }
 }
 
+#[derive(PartialEq)]
+struct CutOffAsk {
+    runs: crate::track::runs::Runs,
+    stop: RunStop,
+}
+
 impl Network {
+    /// `cut_off` over existing track and any crossovers, as a step of the hover that asks; None where the hover pauses.
+    pub(in crate::track) fn cut_off_step(&self, d: &LineData, stop: &RunStop) -> Option<bool> {
+        self.hover.step(|| CutOffAsk { runs: d.runs.clone(), stop: *stop }, || self.cut_off(d, stop, Some(&Candidates::default())))
+    }
+
     /// Proof that line `d` has no round trip with the new stop `stop`, wherever in its order it goes: no train that stops
     /// there can get to another stop and back to where it stood, the way it stood, over existing track and the crossovers
     /// of `with`. A pinned stop is made only at its platform, any other wherever its station has one.

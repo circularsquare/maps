@@ -67,6 +67,7 @@ pub use crate::shared::frame;
 pub mod gap_pass;
 pub mod geom;
 pub mod heights;
+mod hover;
 pub mod inactive;
 pub mod invariants;
 #[cfg(test)]

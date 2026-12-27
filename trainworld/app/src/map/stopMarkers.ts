@@ -41,7 +41,7 @@ import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { trackBuilt } from "../game/remove";
 import { stopClick } from "../game/routeFaults";
-import { currentVia, hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, leavesNoRoute, type PathTarget } from "./lineToolAhead";
+import { currentVia, hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, leavesNoRoute, type PathTarget, pointerAt } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
@@ -615,7 +615,7 @@ export class StopMarkers {
         if (d !== SKIPPED_QUERY) this.recordPlatReach(id, side, place, key, curLine, curStamp, d);
         return d;
       });
-    }, "map");
+    }, "map", pointerAt(target));
   }
 
   /** T-5140: small gray line symbols + direction arrow on an occupied platform bubble in exact mode */

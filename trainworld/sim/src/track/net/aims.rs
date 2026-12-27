@@ -147,20 +147,24 @@ impl HopBounds {
     }
 
     /// Share one `HopBounds` cache across every cycle search and floor check on `net` during `f`. A scope inside another
-    /// on the same network keeps the outer one's.
+    /// on the same network keeps the outer one's, and a hover that goes on after a pause keeps its own.
     pub fn scoped<R>(net: &Network, f: impl FnOnce() -> R) -> R {
         let key = net as *const Network as usize;
         if SCOPED_BOUNDS.with(|cell| cell.borrow().as_ref().is_some_and(|(k, _)| *k == key)) {
             return f();
         }
-        let prev = SCOPED_BOUNDS.with(|cell| cell.borrow_mut().replace((key, HopBounds::new(net))));
-        struct Guard(Option<(usize, HopBounds)>);
-        impl Drop for Guard {
+        let own = net.hover.bounds_left().unwrap_or_else(|| HopBounds::new(net));
+        let prev = SCOPED_BOUNDS.with(|cell| cell.borrow_mut().replace((key, own)));
+        struct Guard<'a>(&'a Network, Option<(usize, HopBounds)>);
+        impl Drop for Guard<'_> {
             fn drop(&mut self) {
-                SCOPED_BOUNDS.with(|cell| *cell.borrow_mut() = self.0.take());
+                let own = SCOPED_BOUNDS.with(|cell| std::mem::replace(&mut *cell.borrow_mut(), self.1.take()));
+                if let Some((_, bounds)) = own {
+                    self.0.hover.leave_bounds(bounds);
+                }
             }
         }
-        let _g = Guard(prev);
+        let _g = Guard(net, prev);
         f()
     }
 

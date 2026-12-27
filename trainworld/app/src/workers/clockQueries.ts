@@ -7,7 +7,7 @@ import { busQuoteLL } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, pastFares, today } from "./clockMoney";
-import { cs, editWaitsBehind, packLngLat, send, worldXY } from "./clockState";
+import { cs, editWaitsBehind, messageWaitsBehind, packLngLat, send, worldXY } from "./clockState";
 import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
@@ -131,10 +131,9 @@ const QUERY_HANDLERS: QueryHandlers = {
 
 export async function handleQuery(msg: QueryMsg) {
   const q = msg.q;
-  const pointer = q.what === "loopTiers" || q.what === "clickPath" || q.what === "viaPath" || q.what === "platformReach";
-  if (pointer && await editWaitsBehind()) {
-    return send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
-  }
+  const hover = q.what === "clickPath" || q.what === "viaPath" || q.what === "platformReach";
+  const skip = () => send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
+  if ((hover || q.what === "loopTiers") && await editWaitsBehind()) return skip();
   const a = cs.api!;
   if (q.what === "lineProfile") {
     // T-2734: worked between the other messages, and answered when done
@@ -147,8 +146,15 @@ export async function handleQuery(msg: QueryMsg) {
       .then((data) => send({ kind: "answer", seq, data }, [data.buffer]));
     return;
   }
-  const t0 = performance.now();
   const fn = QUERY_HANDLERS[q.what] as (api: TrackApi, q: SyncQuery) => Float64Array;
-  const data = fn(a, q);
-  send({ kind: "answer", seq: msg.seq, data, ms: performance.now() - t0 }, [data.buffer]);
+  let ms = 0;
+  for (;;) {
+    const t0 = performance.now(), api = cs.api!;
+    const data = fn(api, q);
+    ms += performance.now() - t0;
+    if (!hover || !api.pointer_paused()) return send({ kind: "answer", seq: msg.seq, data, ms }, [data.buffer]);
+    // The track model keeps what a paused hover worked out, so the next call goes on from there.
+    // (no model: a timer's panic took it, and its repair waits in the queue)
+    if (await messageWaitsBehind() || !cs.api) return skip();
+  }
 }

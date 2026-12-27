@@ -155,7 +155,8 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
     edit(`${name}-undo`, a => a.undo());
   };
   const trial = (name, hover, op) => {
-    if (hover) measure(`${name}-hover`, () => hover(api));
+    // (a tree from before hovers paused has no `pointer_paused`)
+    if (hover) measure(`${name}-hover`, () => { do hover(api); while (api.pointer_paused?.()); });
     editAndUndo(name, op);
     edit(`${name}-redo`, a => a.redo());
     if (api.undo() !== 0) throw new Error(`${name} restore undo: ${api.issue_kinds()}`);

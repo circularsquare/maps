@@ -136,6 +136,7 @@ impl TrackWorld {
         {
             self.order_table = None;
             self.stop_memo = Default::default();
+            self.net.hover.forget();
         }
         self.net.touch_all();
         let t = self.net.take_touch();

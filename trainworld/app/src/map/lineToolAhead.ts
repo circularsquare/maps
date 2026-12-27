@@ -37,6 +37,10 @@ function readFor(target: PathTarget) {
   return same ? read : null;
 }
 
+/** What the pointer is over for `pointerRead`, one name for all reads of a platform button. */
+export const pointerAt = (t: PathTarget) =>
+  t.what === "clickPath" ? `stop/${t.line}/${t.station}` : t.what === "viaPath" ? `track/${t.line}/${t.edge}/${t.slot}` : `platform/${t.line}/${t.station}/${t.side}/${t.place}`;
+
 function askPath(target: PathTarget, landed?: (data: Float64Array | null) => void) {
   pointerRead.ask(() => {
     if (readFor(target)) return;
@@ -53,7 +57,7 @@ function askPath(target: PathTarget, landed?: (data: Float64Array | null) => voi
       landed?.(data);
       return data;
     });
-  }, "map");
+  }, "map", pointerAt(target));
   return target;
 }
 

@@ -255,6 +255,10 @@ export function postModded(why: string[]) {
   moddedWhy = why;
   current?.post({ kind: "modded", why });
 }
+/** The pointer has left what the running hover question is about. */
+export function postPointerMoved() {
+  current?.post({ kind: "pointerMoved" });
+}
 /** T-1822: keep the Getting started card's progress in the save. */
 export function saveGuide(guide: GuideSave) {
   current?.post({ kind: "guide", guide });
@@ -731,8 +735,8 @@ export class ClockClient {
   private readsOut = new Map<string, { posts: number; at: number; p: Promise<Float64Array> }>();
   post(msg: ToClock, transfer: Transferable[] = []) {
     if (tracing() && msg.kind === "edit") trace("clock-post", { seq: msg.seq, edit: editTrace(msg.op) });
-    // (a clock report, several a second, changes nothing a question in flight reads)
-    if (msg.kind !== "clock") this.posts++;
+    // (a clock report, several a second, changes nothing a question in flight reads, nor does the pointer)
+    if (msg.kind !== "clock" && msg.kind !== "pointerMoved") this.posts++;
     if (this.worker && this.booted) this.worker.postMessage(msg, transfer);
     else this.waiting.push([msg, transfer]);
   }

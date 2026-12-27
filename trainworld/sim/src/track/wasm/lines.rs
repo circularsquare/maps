@@ -4,6 +4,7 @@ use crate::track::net::{LineView, PathEntry};
 use crate::track::service::LineSvc;
 use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
+use crate::track::hover::Pointed;
 use crate::track::runs::{PathHint, RunStop, Runs, Stand};
 use crate::track::vias::Via;
 use crate::track::world::LineClick;
@@ -352,7 +353,7 @@ impl TrackApi {
             self.last_click_tier = (-1.0, -1.0);
             self.take_stop(id, stop)
         } else {
-            self.add_stop(id, station)
+            self.clicked(Pointed::Station { line: id, station }, |a| a.add_stop(id, station))
         }
     }
     /// A single click keeps its ordinary result. For a group, MAX asks the worker to replay
@@ -417,9 +418,15 @@ impl TrackApi {
     /// 11 `OneWayReach`/`NoWayBack`), else `-1` so the bulk tier stands. `edges` are the existing edges the click leaves
     /// drawn; `rows` are `line_polylines` of the line in the dry state.
     pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
-        if self.preview_rail_line(line).is_none() { return vec![]; }
-        let click = self.dry_click(line, true, |a| a.toggle_stop(line, station), |a| a.last_click_tier);
-        pack_path(&click)
+        self.pointed(Pointed::Station { line, station }, |a| {
+            if a.preview_rail_line(line).is_none() { return vec![]; }
+            pack_path(&a.dry_click(line, true, |a| a.toggle_stop(line, station), |a| a.last_click_tier))
+        })
+    }
+    /// Whether the last `click_path`, `via_path`, `platform_reach_at` or `exact_drop_at` stopped on the way (`Hover`): what
+    /// it gave is no answer, and asked again it goes on.
+    pub fn pointer_paused(&self) -> bool {
+        self.w.net.hover.left_off()
     }
     /// T-4097 / T-5416 §2.3: the line tool's plain click on a stop: every visit of `station` out, never refusing.
     pub fn take_stop(&mut self, id: u32, station: u32) -> u32 {
@@ -1190,7 +1197,7 @@ impl TrackApi {
                 let auto_xo = self.turnbacks_enabled();
                 let [like, other] = [way, 1 - way].map(|r| {
                     let line = keep_in(r);
-                    let cost = super::platforms::choose_runs_in(net, id, &d, std::slice::from_ref(&line), auto_xo, None).map(|c| c.1);
+                    let cost = super::slot_price::choose_runs_in(net, id, &d, std::slice::from_ref(&line), auto_xo, None).map(|c| c.1);
                     (line, cost)
                 });
                 let quicker = other.1.is_some_and(|b| like.1.is_none_or(|a| b.ahead(a, auto_xo, 0.001)));
@@ -1552,24 +1559,6 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, settled: Opt
     let at = super::super::net::match_stops(&sn.nodes, &stops, &net.stop_turns(&sn, &lap))?;
     let kept: Vec<u32> = stops.iter().zip(&at).filter(|x| sn.path_from(*x.1) <= n / 2).map(|x| *x.0).collect();
     Some(distinct_stops(&kept))
-}
-
-/// Candidate runs for placing `station` into every slot of line `id` as `d` (`slot_orders`).
-pub(super) fn slot_cands(net: &Network, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce) -> Vec<Runs> {
-    super::route_search::slot_orders(&d.stops, station, d.balloon()).iter().map(|o| slot_cand(net, id, d, o, cx)).collect()
-}
-
-/// The runs of line `id` as `d` with its stops in `order`, carrying forward its pinned and one-way stops.
-pub(super) fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
-    let from = net.edit_from(id);
-    let view = from.see_stops(net, &Runs::default(), order, &d.vias);
-    let mut runs = crate::track::runs::autofill_in(net, &d.runs, order, d.one_way, PathHint::Search(view), cx);
-    if d.exact {
-        for (run, old) in runs.iter_mut().zip(&d.runs) {
-            run.retain(|s| s.serves == s.node || old.contains(s));
-        }
-    }
-    runs
 }
 
 /// The stop a shift-click puts back into the run passing one-way stop `station`: `station` itself (or another node of

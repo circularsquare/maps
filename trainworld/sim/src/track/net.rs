@@ -1499,6 +1499,8 @@ pub struct Network {
     busways_planned: std::cell::Cell<bool>,
     /// T-5170: flat index over stored `Station::spread` pushes (`spread_all`), rebuilt lazily in O(pushes).
     spread_index: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,
+    /// What a hover on this network has worked out so far. Dropped wherever `StopMemo` is.
+    pub(in crate::track) hover: super::hover::Hover,
     /// T-5170: whether stored station spreads are populated (true for new networks and saves with `LSS1`; false for
     /// older saves until `init_legacy_spreads` computes them once on load).
     pub spreads_known: bool,

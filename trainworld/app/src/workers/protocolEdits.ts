@@ -478,6 +478,9 @@ export type ToClock =
    * started, or waiting for water masks, is answered `stale` at once (T-1039); handled outside
    * the queue */
   | { kind: "previewStale"; seq: number }
+  /** the pointer has left what the running hover question is about: nothing to do, but a hover stops for any message
+   * waiting in the queue */
+  | { kind: "pointerMoved" }
   /** T-4214: the name for the stations sent with `ticket` (workers/clockNames.ts), made in game `game` (`gameStamp`) */
   | { kind: "stationName"; ticket: number; name: string; game: number }
   /** whether `addStation` with these arguments would succeed, nothing changed (T-311, the
