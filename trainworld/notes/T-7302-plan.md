@@ -141,12 +141,9 @@ Code:
 - trainworld/app/src/map/rendererParts.ts#viewStrokeSetup#bandFold
 - trainworld/app/src/map/rendererDraw.ts#hasTrafficBands
 - trainworld/app/src/map/rendererTrains.ts#trafficBands
-- trainworld/app/src/workers/clockClient.ts#placesOn
-- trainworld/app/src/workers/clock.worker.ts#setPlaces#setBandCheck
 - trainworld/app/src/workers/clockMain.ts#bandLaps#bandWork
 - trainworld/app/src/workers/clockPost.ts#sameSlotTable
 - trainworld/app/src/workers/linePlaces.ts#placesFinal#askPlaces
-- trainworld/app/src/workers/protocolEdits.ts#ToClock
 - trainworld/app/src/diagram/graph.ts#lineBands
 - trainworld/app/src/diagram/layout.ts#lineBands
 - trainworld/checks/t4153-net.mjs
@@ -168,6 +165,14 @@ Docs (every `placesOn` or old-layout mention):
 - trainworld/docs/memory-breakdown.md
 - trainworld/docs/ui-diagram.md
 - trainworld/docs/track-rules.md (R39's files)
+
+## A few lines beside T-8006, made last
+
+The places message in these three files; T-8006 has other lines of them, and whoever lands second rebases.
+
+- trainworld/app/src/workers/clockClient.ts#placesOn
+- trainworld/app/src/workers/clock.worker.ts#setPlaces#setBandCheck
+- trainworld/app/src/workers/protocolEdits.ts#ToClock
 
 ## Files, landing 2 (not for landing 1)
 In trainworld/app/src/map/: bandConstants, rendererShaders, oneWayMarks, pick, drawnJoins, networkEval, strokeWidth, strokeLod, strokeGather, strokePost, renderer, rendererParts, rendererStrokes, rendererTrains, rendererDraw, lineAhead, trackStrokes, networkLines and networkTypes, with their tests. trainworld/checks/incremental-strokes.mjs and t4153-net.mjs. trainworld/docs/ui-map.md.
