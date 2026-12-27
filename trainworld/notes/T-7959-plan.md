@@ -55,7 +55,7 @@ A new body level: corners without a level, then the ramps. For a save from befor
 
 ## 5. This task and the next
 
-**This task is one landing (Opus, about 5 h).** The type, the store, every writer and the save format can't be parted without two models side by side. It takes away `bridge.rs` `hold_ramps` whole, with what T-7950 added to it (`join_arcs`, `end_in_legs`, the second search; its Edinburgh scene stays as a test), the ramp steps in `cut_vertices` and `ramp_spans`, `heights_kept` with `RAMP_KEPT_M`, and joint corners kept for their level.
+**This task is one landing (Opus, about 5 h).** The type, the store, every writer and the save format can't be parted without two models side by side. It takes away `bridge.rs` `hold_ramps` whole, with what T-7950 added to it (`place_ramps`, `join_arcs`, `end_in_legs`, the second search; its Edinburgh scene stays as a test), the ramp steps in `cut_vertices` and `ramp_spans`, `heights_kept` with `RAMP_KEPT_M`, and joint corners kept for their level.
 
 **T-7958, the placed-track check watching height, is its last step.** If the context is getting long, leave it: T-7958 stays open and follows on its own.
 
@@ -77,7 +77,7 @@ A new body level: corners without a level, then the ramps. For a save from befor
 
 ## 8. Tests and done
 
-1. **T-7950's scan, 0 moved** over 1 cm on both saves, every cut (in `notes/T-7950/`, with how to run it), run once, not kept. Its named test, `t6145_a_point_on_a_ramped_curve_moves_no_rail`, is kept with every cut in it, 600 m included.
+1. **T-7950's scan, 0 moved** over 1 cm on both saves, every cut (the test `t7950_scan` in `notes/T-7950-t4112_tests-with-scan.rs`; `notes/T-7950.md`, "To count again", says how. Only its "after" count is needed: drop `T7950_OFF` and `T7950_WHY` from the test, and leave `notes/T-7950-bridge-with-scan.rs` alone, whose code this task deletes), run once, not kept. Its named test, `t6145_a_point_on_a_ramped_curve_moves_no_rail`, is kept with every cut in it, 600 m included.
 2. **Her save**: `scratch/t7950/line8.mjs` says PASS 3 of 3.
 3. **Loading changes nothing**: on every held save each piece's `edge_vert` is within 1 mm of master's, and its price and time differ by no more than that rounding (0.1 mm). `held-saves.mjs --landing`, plus a one-off comparison in scratch.
 4. Cut and join are inverses, both ways round and flipped: into `lateral.rs`' `t5418_split_flip_concat_keep_the_profile`. `keep_on_ground`: one new test on R114's row (R7 already has five): a drag that leaves room, one that shortens the ramp, one refused.
@@ -94,7 +94,7 @@ Tests that count corners after a cut will change. List each with old and new; an
 
 - `trainworld/sim/src/track/heights.rs` (new)
 - `trainworld/sim/src/track/geom.rs#vertical#fit_capped#Pi`
-- `trainworld/sim/src/track/bridge.rs#hold_ramps#join_arcs#end_in_legs`
+- `trainworld/sim/src/track/bridge.rs#hold_ramps#place_ramps#join_arcs#end_in_legs`
 - `trainworld/sim/src/track/lateral.rs#t5418_split_flip_concat_keep_the_profile`
 - `trainworld/sim/src/track/net.rs#EdgeData`
 - `trainworld/sim/src/track/net/store.rs#edge_vertices#fit_edge`
