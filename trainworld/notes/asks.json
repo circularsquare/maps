@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-26-30",
+    "title": "Delete the old 15 GB of build files",
+    "text": "Delete the old shared copy of compiled build files, .tw-trees/_seed (15 GB), once the new build folders (T-7947) are in? It only holds compiled files and test logs that builds make again, but agents in older trees would crash with it still there. Deleting it cannot be undone; nothing in it is needed.",
+    "since": "2026-12-26",
+    "by": "orch15",
+    "role": "main"
+  }
+]
