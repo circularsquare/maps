@@ -1,6 +1,6 @@
-# Old games short of cars: the rule (draft)
+# T-8005: old games short of cars, the rule
 
-For landing 7 (Train 140 km/h, High speed 60 s stops and slower starts). Drafted 12-27 on the orchestrator's ask, whose rule it is to settle (Anita, 12-24: "thats otuof scope just let main orchknow"). No code before Anita's yes; it goes to her with landing 7's figures, in one message. Not plan-checked.
+For landing 7 (Train 140 km/h, High speed 60 s stops and slower starts). Drafted 12-27 on the orchestrator's ask, whose rule it is to settle (Anita, 12-24: "thats otuof scope just let main orchknow"). No code before Anita's yes; it goes to her with landing 7's figures, in one message. The orchestrator took the rule as written and filed it as T-8005 (12-27); in its plan check.
 
 ## The rule
 

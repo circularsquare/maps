@@ -77,7 +77,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | 5 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
 | 6 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
 | her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
-| her yes | landing 7, the new numbers | T-7995's figures; goes to her with the rule for old games short of cars (notes/T-7581-short-of-cars.md, draft, not checked) | |
+| her yes | landing 7, the new numbers | T-7995's figures; goes to her with the rule for old games short of cars (T-8005, notes/T-7581-short-of-cars.md, in its check) | |
 | after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27 | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | T-8001 (text files); checked, fixes in; seen only with 0.6 | T-7995, T-7996 |
