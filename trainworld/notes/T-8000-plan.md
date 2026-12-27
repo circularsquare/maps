@@ -123,3 +123,13 @@ Rule rows: none added, none removed. R78's code cell gains `wasm/edits.rs` `buil
 Landing 1: about 70 lines plus the test, 60 to 75 min, Gemini Neon (track work). T-7885, 15 lines at one place, took an hour from launch to landing; this has six entries and one new helper, and reuses the planned-move code. Landing 2: 30 min, Sonnet.
 
 VERDICT: simplest that keeps the goals. Fewer lines exist (every drag of such a piece becomes a planned move), at the cost described under "Why not simpler".
+
+## Settled after the code review (12-27, orchestrator)
+
+- **Every station on a piece with a built station keeps its place on the ground**, blueprint stations too: one rule per piece, as
+  `merge_op_into_plan` has it for planned moves. A piece with blueprint stations only stays as it is (test 5).
+- **A platform is measured against all the pieces the edit relays, the nearest one**, so moving a joint along straight track under a built
+  platform is no move and costs nothing. The stored distance on the home piece changes while the middle is still on it.
+- New cases in the same test: both kinds of station on one piece (drag by 500 m and by 800 m), and the joint moved both ways under the
+  platform.
+- Say from the code whether a built station stored at a piece's end node on blueprint track can exist, and what a far-end drag does to it.
