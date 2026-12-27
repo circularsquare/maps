@@ -368,18 +368,51 @@ impl TrackApi {
         self.turnbacks_unwanted(&mine, Some(line))
     }
 
-    /// Unsketch and release everything `laid` gained since `mark`.
-    pub(in crate::track::wasm) fn unlay_to(&mut self, laid: &mut Laid, mark: [usize; 8]) {
+    /// Unsketch and release everything `laid` gained since `mark`, and hand it back.
+    pub(in crate::track::wasm) fn unlay_to(&mut self, laid: &mut Laid, mark: [usize; 8]) -> Laid {
         for inv in laid.sketched.drain(mark[1]..).rev().collect::<Vec<_>>() {
             self.w.unsketch(inv);
         }
         let (nodes, edges) = (laid.nodes.split_off(mark[2]), laid.edges.split_off(mark[3]));
         self.release(&nodes, &edges);
-        laid.ops.truncate(mark[0]);
-        laid.placed.truncate(mark[4]);
-        laid.singles.truncate(mark[5]);
-        laid.previews.truncate(mark[6]);
-        laid.specs.truncate(mark[7]);
+        Laid {
+            ops: laid.ops.split_off(mark[0]),
+            nodes,
+            edges,
+            placed: laid.placed.split_off(mark[4]),
+            singles: laid.singles.split_off(mark[5]),
+            previews: laid.previews.split_off(mark[6]),
+            specs: laid.specs.split_off(mark[7]),
+            ..Laid::default()
+        }
+    }
+
+    /// Put back what `unlay_to` took off, without searching for it again. Its ops claim their ids again, and `line`,
+    /// the data line `l` had on it, goes back too where none of them writes it. False, with nothing put back, where
+    /// either is refused.
+    fn lay_back(&mut self, laid: &mut Laid, gone: Laid, l: u32, line: LineData) -> bool {
+        let writes_line = gone.ops.iter().any(|op| matches!(op, Op::Line { id, .. } if *id == l));
+        let Ok(ops) = self.w.sketch(Op::Batch(gone.ops.clone()), false) else {
+            debug_assert!(false, "ops sketched before");
+            return false;
+        };
+        if writes_line {
+            laid.sketched.push(ops);
+        } else if let Ok(inv) = self.w.sketch(Op::Line { id: l, data: Some(line) }, false) {
+            laid.sketched.extend([ops, inv]);
+        } else {
+            self.w.unsketch(ops);
+            debug_assert!(false, "line sketched before");
+            return false;
+        }
+        laid.ops.extend(gone.ops);
+        laid.nodes.extend(gone.nodes);
+        laid.edges.extend(gone.edges);
+        laid.placed.extend(gone.placed);
+        laid.singles.extend(gone.singles);
+        laid.previews.extend(gone.previews);
+        laid.specs.extend(gone.specs);
+        true
     }
 
     /// Unsketch all of `laid`, keeping its ops and allocations for the commit.
@@ -940,8 +973,9 @@ impl TrackApi {
 
     /// Lays crossovers for line `l` with `lay`, which sketches the line over them and says whether it could. A crossover
     /// found late can leave an earlier one unused: then only the used ones are laid, on the map as it was, and `lay` runs
-    /// `again` on them. The spare stays where the line can't run without it, or only more than `XO_TIE_S` slower.
-    pub(super) fn lay_used(&mut self, l: u32, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
+    /// `again` on them. The spare stays where the line can't run without it, or only more than `XO_TIE_S` slower: the
+    /// first laying then goes back as it was.
+    pub(in crate::track::wasm) fn lay_used(&mut self, l: u32, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
         let mark = laid.mark();
         if !lay(self, laid, false) {
             return false;
@@ -951,9 +985,9 @@ impl TrackApi {
         if spare.is_empty() || specs.len() != singles.len() {
             return true;
         }
-        let Some(first_s) = self.round_trip_s(l, laid) else { return true };
+        let (Some(first_s), Some(line)) = (self.round_trip_s(l, laid), self.w.net.line_data(l)) else { return true };
         let used: Vec<CrossoverSpec> = singles.iter().zip(specs).filter(|(x, _)| !spare.contains(x)).map(|(_, s)| s.clone()).collect();
-        self.unlay_to(laid, mark);
+        let first = self.unlay_to(laid, mark);
         if self.lay_specs(&used, laid)
             && lay(self, laid, true)
             && self.spares(l, &laid.singles[mark[5]..]).is_empty()
@@ -962,7 +996,7 @@ impl TrackApi {
             return true;
         }
         self.unlay_to(laid, mark);
-        lay(self, laid, false)
+        self.lay_back(laid, first, l, line)
     }
 
     /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
@@ -973,7 +1007,10 @@ impl TrackApi {
         let (mut seed, mut res) = (seed, Ok(()));
         self.lay_used(l, laid, |api, laid, again| {
             // (forced again: with its crossovers there already, a running line would keep its old way)
-            res = api.lay_line(l, false, MidRun::Lay, refuse, again, view, laid, seed.take());
+            let answer = api.lay_line(l, false, MidRun::Lay, refuse, again, view, laid, seed.take());
+            if !again {
+                res = answer;
+            }
             true
         });
         if view.built_only && self.rests_on_unbuilt(l) && !self.planned_cycle_ok(l) {

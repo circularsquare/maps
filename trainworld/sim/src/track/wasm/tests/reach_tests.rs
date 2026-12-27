@@ -179,6 +179,53 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
     let used = a.line_crossovers(l);
     assert!(!used.is_empty() && used.iter().all(|&xo| a.crossover_spot(xo)[0] > 304.0));
     assert!(live_edges(&a).into_iter().all(|e| !a.is_blueprint_turnback(e) || used.contains(&e)));
+
+    // A second try that loses leaves the first laying as it was, and nothing is asked for again. The try is made to
+    // lose here: the first laying adds a crossover nothing runs over and changes the line, and the second lays
+    // another crossover and says the line can't run.
+    for writes_line in [false, true] {
+        let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (1800.0, "B")]);
+        draw_xo(&mut s.a, 360.0, -2.0, 440.0, 2.0);
+        draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
+        let mut a = s.a;
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", a.issues());
+        let e = edge_under(&a, 1000.0, 0.0);
+        let keys = [0, 1].map(|x| a.w.net.edge_recs[e as usize].recs()[x].key);
+        let spec = |x: f64| crossovers::CrossoverSpec { ends: [[x, -1.9], [x + 100.0, 1.9]], keys, way: 3, turn: false, node: None };
+        let before = crate::track::save::encode(&a.w.net);
+        let (mut laid, mut asked, mut first) = (crossovers::Laid::default(), 0, None);
+        let kept = a.lay_used(l, &mut laid, |a, laid, again| {
+            asked += 1;
+            if again {
+                assert!(a.lay_specs(&[spec(1200.0)], laid));
+                return false;
+            }
+            assert!(a.lay_specs(&[spec(1000.0)], laid));
+            // As an op of the laying, or sketched only, as an offer's line is.
+            let mut d = a.w.net.line_data(l).unwrap();
+            d.colour = 0x00ff00;
+            let op = crate::track::world::Op::Line { id: l, data: Some(d) };
+            laid.sketched.push(a.w.sketch(op.clone(), false).unwrap());
+            if writes_line {
+                laid.ops.push(op);
+            }
+            first = Some((laid.ops.clone(), laid.placed.clone(), laid.mark(), a.w.net.line_data(l)));
+            true
+        });
+        assert!(kept);
+        assert_eq!(asked, 2);
+        let (ops, placed, mut mark, line) = first.unwrap();
+        // (the sketches come back as one batch, so only their count may differ)
+        mark[1] = laid.mark()[1];
+        assert_eq!((&laid.ops, &laid.placed, laid.mark(), a.w.net.line_data(l)), (&ops, &placed, mark, line), "writes_line={writes_line}");
+        a.unsketch_laid(&mut laid);
+        assert_eq!(crate::track::save::encode(&a.w.net), before);
+        assert_eq!(a.run(crate::track::world::Op::Batch(laid.ops)), 0, "{}", a.issues());
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(crate::track::save::encode(&a.w.net), before);
+    }
 }
 
 #[test]
