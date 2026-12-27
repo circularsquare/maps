@@ -67,7 +67,7 @@ T-7958 (the edit check also watches heights) folds into landing 1.
 ## 7. Rules (Anita 12-26: "yes rules good")
 
 - **R7**, old: "Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset profiles, while joins put profiles end to end." New: "Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset and height profiles, while joins put profiles end to end."
-- **New row**: "A ramp stays where it is on the ground until its track's level, kind or target speed is changed, unless reshaped track leaves it no room."
+- **New row, R114**: "A ramp stays where it is on the ground until its track's level, kind or target speed is changed, unless reshaped track leaves it no room."
 
 `docs/track-and-service.md`: "a ramp is centred between two vertices of different levels" becomes true only of drawing (two places). `docs/architecture.md`: the body level. Wiki `levels-and-tunnels.md`: one sentence.
 
