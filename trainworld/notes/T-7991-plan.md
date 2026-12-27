@@ -50,4 +50,5 @@ About 90 lines, 35 minutes, Sonnet. Beside T-7928 and T-7930; T-7984 shares only
 1. The fleet numbers stand once, in `FLEET_ROWS` (game/fleets.ts). boats.ts and buses.ts keep no numbers of their own: `boatStock` and `busStock` go through `fleetStock`, or fleets.ts exports one function for each. Don't leave a second map in either file.
 2. `game/fleets.test.ts` cites the heading "Trains and lines" in docs/track-and-service.md at its top (or the section on car pools there, if it has one of its own by then).
 3. Dropping `tramPrice` also drops the `TRAIN_TYPES` import it needed in clockMoney.ts.
-4. Order: after the long trips switch (tree t7790 holds en.json and context.json) and after T-7927.
+4. Order: doesn't wait for the long trips switch after all. Tree t7790 changes other lines of en.json and context.json (marketTrip.*, purposes.*); leave those lines and their neighbours alone. It lands before T-7930, which adds the boats' keys to fleets.ts after it.
+5. A string with one option per kind (`moneyTab.fleetName` and the like) needs the new option in all 15 other languages too, or checks/i18n.mjs refuses them: run it.
