@@ -47,23 +47,45 @@ fn ramped_curve(origin: (f64, f64)) -> TrackApi {
     a
 }
 
+/// Part of Edinburgh's Shore branch: a ramp from 619 to 819 m on one curve stored as four corners.
+fn split_curve() -> TrackApi {
+    let mut a = api((-3.165, 55.98));
+    let e = [0.0, 0.0, -352350.572, 7543627.525, 0.0, 0.0, 0.0, -352895.808, 7545352.530, 1.0];
+    let pis = [
+        -352274.342, 7544003.642, 1044.224, 0.0,
+        -352424.752, 7544724.461, 1044.128, 0.0,
+        -352622.635, 7545027.008, 1044.085, 1.0,
+        -352743.859, 7545208.530, 1044.061, 1.0,
+    ];
+    assert_eq!(a.add_route(&e, &pis, 2, false), 0, "{}", a.issues());
+    a
+}
+
 #[test]
 fn t6145_a_point_on_a_ramped_curve_moves_no_rail() {
-    for origin in [NYC, (24.75, 59.42)] {
-        let mut a = ramped_curve(origin);
+    let far: Vec<Vec<f64>> = CUTS.iter().map(|&s| vec![s]).collect();
+    let mut near: Vec<Vec<f64>> = [554.0, 570.0, 600.0, 612.0, 826.0, 840.0, 880.0].iter().map(|&s| vec![s]).collect();
+    near.extend([vec![563.0, 612.0], vec![612.0, 563.0]]);
+    let scenes = [("New York", ramped_curve(NYC), far.clone()), ("Tallinn", ramped_curve((24.75, 59.42)), far), ("Edinburgh", split_curve(), near)];
+    for (name, mut a, cuts) in scenes {
         let p = alive(&a)[0];
         let pieces = a.w.net.edge_pieces(p).to_vec();
         let vert = a.w.net.edge_vert(p).to_vec();
         let len = a.w.net.edge_len[p as usize];
         assert_eq!(crate::track::geom::profile_ramps(&vert).len(), 1);
-        for s in CUTS {
-            let (x, y, _) = crate::track::geom::pos_at(&pieces, s);
-            assert_eq!(a.add_point(p, x, y), 0, "{origin:?} at {s}: {}", a.issues());
+        for at in cuts {
+            for &s in &at {
+                let (x, y, _) = crate::track::geom::pos_at(&pieces, s);
+                let q = alive(&a).into_iter().min_by(|&q, &r| a.w.net.project(q, x, y).1.total_cmp(&a.w.net.project(r, x, y).1)).unwrap();
+                assert_eq!(a.add_point(q, x, y), 0, "{name} at {at:?}: {}", a.issues());
+            }
             let (dh, gap) = moved(&a, &pieces, &vert, len);
-            eprintln!("lat={} s={s} worst lateral={gap:.7} m", origin.1);
-            assert!(dh < 0.05, "{origin:?} at {s}: the ramp moved ({dh} m of height)");
-            assert!(gap < crate::track::invariants::RAIL_KEPT_M, "{origin:?} at {s}: rail moved {gap} m");
-            assert_eq!(a.undo(), 0);
+            eprintln!("{name} at {at:?}: worst height={dh:.4} m, lateral={gap:.7} m");
+            assert!(dh < 0.05, "{name} at {at:?}: the ramp moved ({dh} m of height)");
+            assert!(gap < crate::track::invariants::RAIL_KEPT_M, "{name} at {at:?}: rail moved {gap} m");
+            for _ in &at {
+                assert_eq!(a.undo(), 0);
+            }
         }
     }
 }

@@ -9,6 +9,7 @@
 //! arc. The preview and the edit both go through `bridge`, so they cannot disagree.
 
 use super::cost::{water_spans, WaterMask};
+use super::frame::merc_k;
 use super::geom::{self, Fit, Lv, Piece, Pi};
 use super::params::*;
 
@@ -262,14 +263,96 @@ fn one_ramp(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], up: bool, c: f6
 /// ramp (an arc cut in two gives each part a PI at the middle of its own part of the arc). A ramp still where
 /// it was keeps its vertices; one that moved is held by a vertex either side of it, as a bridge's are. None
 /// where they cannot all be held where they were.
+///
+/// A bridge leaves its curve as several arcs of one circle, and a cut can leave too little of one of them for a
+/// ramp's vertex. Where the arcs as they are hold no ramp they are joined, so the curve is cut afresh around it.
 pub fn hold_ramps(verts: &[Pi], scaled: bool, want: &[[f64; 2]]) -> Option<Vec<Pi>> {
-    let n = verts.len();
+    use super::invariants::RAIL_KEPT_M;
     // the shape alone: the levels the cut left may be ones no ramp fits between
-    let flat: Vec<Pi> = verts.iter().map(|p| Pi { level: Lv::GROUND, ..*p }).collect();
-    let f = fit_here(&flat, scaled);
-    if n < 2 || !f.issues.is_empty() || f.pieces.is_empty() {
-        return None;
+    let shape = |verts: &[Pi]| {
+        let flat: Vec<Pi> = verts.iter().map(|p| Pi { level: Lv::GROUND, ..*p }).collect();
+        let f = fit_here(&flat, scaled);
+        (f.issues.is_empty() && !f.pieces.is_empty()).then_some(f)
+    };
+    let f = shape(verts)?;
+    if let Some(nv) = place_ramps(verts, &f, scaled, want) {
+        return Some(nv);
     }
+    let joined = join_arcs(verts, &f, scaled)?;
+    let mut nv = place_ramps(&joined, &shape(&joined)?, scaled, want)?;
+    end_in_legs(&mut nv, scaled);
+    let g = fit_here(&nv, scaled);
+    (g.issues.is_empty() && geom::same_profile(&g.vert, want, 1.0) && (g.len - f.len).abs() <= RAIL_KEPT_M && on_rails(&f, &g, |y| RAIL_KEPT_M * if scaled { merc_k(y) } else { 1.0 })).then_some(nv)
+}
+
+/// Narrows each curve of `nv` that overruns a leg until it ends inside it. The fit lets a curve run over by up to
+/// `FIT_TOL`, and next to an end node that much track would lie past the node.
+fn end_in_legs(nv: &mut [Pi], scaled: bool) {
+    let g = fit_here(nv, scaled);
+    for i in 0..nv.len() - 1 {
+        let (t0, t1) = (g.tangent[i], g.tangent[i + 1]);
+        let leg = (nv[i + 1].x - nv[i].x).hypot(nv[i + 1].y - nv[i].y);
+        if t0 + t1 <= leg {
+            continue;
+        }
+        for j in [i, i + 1] {
+            if g.tangent[j] > 0.0 {
+                nv[j].radius = floor_mm(nv[j].radius.min(g.radius[j] * leg / (t0 + t1)));
+            }
+        }
+    }
+}
+
+/// `verts` (fitted as `f`) with each run of neighbouring arcs of one circle as one corner, every other corner at the
+/// radius it has. None where there is no such run.
+fn join_arcs(verts: &[Pi], f: &Fit, scaled: bool) -> Option<Vec<Pi>> {
+    let n = verts.len();
+    let mut arcs: Vec<Option<&Piece>> = vec![None; n];
+    for (p, &i) in f.pieces.iter().zip(&f.piece_at_vertex).filter(|(p, _)| p.k != 0.0) {
+        arcs[i as usize] = Some(p);
+    }
+    // The millimetre grid turns the legs of a short arc a little, which shifts its radius by far more than its rails:
+    // so the shorter arc's far end is tried on the longer one's circle, not the two radii on each other.
+    let one_circle = |p: &Piece, q: &Piece| {
+        let (long, end) = if p.plen >= q.plen { (p, q.end()) } else { (q, p.at_plane(0.0)) };
+        let c = long.center();
+        p.k * q.k > 0.0 && q.s0 - (p.s0 + p.len) <= FIT_TOL && ((end.0 - c.0).hypot(end.1 - c.1) - long.radius()).abs() <= FIT_TOL
+    };
+    let mut out = vec![verts[0]];
+    let mut i = 1;
+    while i < n - 1 {
+        let mut j = i;
+        let mut turn = arcs[i].map_or(0.0, Piece::turn);
+        while let (Some(p), Some(Some(q))) = (arcs[j], arcs.get(j + 1)) {
+            if !one_circle(p, q) || turn + q.turn() >= std::f64::consts::FRAC_PI_2 {
+                break;
+            }
+            turn += q.turn();
+            j += 1;
+        }
+        out.push(match (arcs[i], arcs[j]) {
+            (Some(p), Some(q)) if j > i => {
+                let ((x0, y0, th0), (x1, y1, th1)) = (p.at_plane(0.0), q.end());
+                let turn = geom::wrap(th1 - th0);
+                let t0 = ((x1 - x0) * th1.sin() - (y1 - y0) * th1.cos()) / turn.sin();
+                let (x, y) = (x0 + t0 * th0.cos(), y0 + t0 * th0.sin());
+                let r = t0.min((x1 - x).hypot(y1 - y)) / (turn.abs() / 2.0).tan();
+                let plen = r * turn.abs();
+                let whole = Piece { len: plen, k: turn.signum() / r, plen, g: 1.0, ..*p };
+                Pi::new(quant(x), quant(y), floor_mm(r / whole.scale_mid(0.0, plen, scaled)), verts[i].level)
+            }
+            // a corner that takes its radius from its legs would widen into the longer ones beside it
+            _ => Pi { radius: if f.radius[i] > 0.0 { floor_mm(f.radius[i]) } else { 0.0 }, ..verts[i] },
+        });
+        i = j + 1;
+    }
+    out.push(verts[n - 1]);
+    (out.len() < n).then_some(out)
+}
+
+/// `hold_ramps` with the corners as they are; `f`: the shape of `verts`, fitted flat.
+fn place_ramps(verts: &[Pi], f: &Fit, scaled: bool, want: &[[f64; 2]]) -> Option<Vec<Pi>> {
+    let n = verts.len();
     let level = super::cost::level_of;
     let spans = geom::profile_ramps(want);
     let mut levels = vec![level(want.first()?[1])];
@@ -304,11 +387,11 @@ pub fn hold_ramps(verts: &[Pi], scaled: bool, want: &[[f64; 2]]) -> Option<Vec<P
         let d = ds.into_iter().find(|&d| {
             let mut with = ramps.clone();
             with.push(Ramp { c, d });
-            build(&f, verts, scaled, &with, &after, false).is_some_and(|(_, g)| geom::same_profile(&g.vert[..g.vert.len().min(2 * k + 3)], &want[..(2 * k + 3).min(want.len())], 1.0))
+            build(f, verts, scaled, &with, &after, false).is_some_and(|(_, g)| geom::same_profile(&g.vert[..g.vert.len().min(2 * k + 3)], &want[..(2 * k + 3).min(want.len())], 1.0))
         })?;
         ramps.push(Ramp { c, d });
     }
-    let (nv, g) = build(&f, verts, scaled, &ramps, &after, false)?;
+    let (nv, g) = build(f, verts, scaled, &ramps, &after, false)?;
     geom::same_profile(&g.vert, want, 1.0).then_some(nv)
 }
 
@@ -607,24 +690,31 @@ fn settle(f: &Fit, nv: &[Pi], scaled: bool, along: bool) -> Option<Fit> {
     if !g.issues.is_empty() || g.pieces.is_empty() || (g.len - f.len).abs() > 0.05 {
         return None;
     }
-    let mut s = 0.0;
-    while s < f.len {
-        let b = geom::pos_at(&g.pieces, s);
-        // T-4112: in the world frame an arc's chainage runs at one scale over the whole arc, so an arc cut into
-        // several puts the same chainage up to about half a metre further along on a long one; `along` false
-        // asks only that the new alignment lie on the old
-        let off = if along {
-            let a = geom::pos_at(&f.pieces, s);
-            (a.0 - b.0).hypot(a.1 - b.1)
-        } else {
-            geom::project(&f.pieces, b.0, b.1).1
-        };
-        if off > 0.25 {
-            return None;
-        }
-        s += 25.0;
-    }
-    Some(g)
+    // T-4112: in the world frame an arc's chainage runs at one scale over the whole arc, so an arc cut into
+    // several puts the same chainage up to about half a metre further along on a long one; `along` false
+    // asks only that the new alignment lie on the old
+    let same = if along {
+        stations(f.len).all(|s| {
+            let (a, b) = (geom::pos_at(&f.pieces, s), geom::pos_at(&g.pieces, s));
+            (a.0 - b.0).hypot(a.1 - b.1) <= 0.25
+        })
+    } else {
+        on_rails(f, &g, |_| 0.25)
+    };
+    same.then_some(g)
+}
+
+/// Where along an alignment `len` long its new shape is compared with the old.
+fn stations(len: f64) -> impl Iterator<Item = f64> {
+    (0..).map(|i| i as f64 * 25.0).take_while(move |&s| s < len)
+}
+
+/// `g` lies on `f`, within `tol(y)` plane metres sideways.
+fn on_rails(f: &Fit, g: &Fit, tol: impl Fn(f64) -> f64) -> bool {
+    stations(f.len).all(|s| {
+        let (x, y, _) = geom::pos_at(&g.pieces, s);
+        geom::project(&f.pieces, x, y).1 <= tol(y)
+    })
 }
 
 /// The track is high over all the water.
