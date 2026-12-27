@@ -838,6 +838,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8007 [P2] {L:checks} A test run that loops ends by itself (taking, 2026-12-27, agent t8007)
   - Context: 12-27: a draft of modes.test.ts looped; the command timed out, but on Windows its node child ran on, three times, 7 hours on 3 cores. Nobody could stop them once the tree was gone. Anita: 'should we make a tool to stop then?'
   - Goal: A looping app test ends within 3 minutes with a clear message, and removing a tree leaves none of its processes running
+- T-8008 [P2] {L:checks} Builders can measure trips on their own tree's rows (taking, 2026-12-27, agent t8008)
+  - Context: agent_cargo.py figures always reads master's game rows, so a builder with new rows had to start demand_mem.exe by hand, which its permissions refuse (T-7600, 12-27; the long trips waited a night). Anita: 'yes they can run it'.
+  - Goal: A builder measures its own tree's trip figures with one allowed command
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
