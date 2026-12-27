@@ -660,7 +660,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
+- T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too (taking, 2026-12-26, agent t7900)
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect

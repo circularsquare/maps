@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7972 [P3] {L:small-fixes} Track panel says what the track is, with shorter upkeep (2026-12-26): The track panel names its kind of track and what limits its speed (curve, ramp or top speed), and the upkeep hover lists only the parts that apply to that track. Close check (Neon): done.
 - T-7947 [P2] {L:landings} Trees share six fixed Rust build folders (2026-12-26): A tree's Rust builds take a free folder in .tw-trees/_build and build in it alone; its path never changes, so a new tree reuses rustc's saved work, and no tree can test another's program. Close check (Neon): done.
 - T-7971 [P2] {L:small-fixes} Picking one track highlights only that track (2026-12-26): Picking one track of a double highlights only that track on the map. Close check (Neon): done.
 - T-7595 [P2] {L:other-modes} Trams hold the same number of riders everywhere (2026-12-26): One number of riders per tram section everywhere, used with the next rules. Close check (Neon): done.
