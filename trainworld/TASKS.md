@@ -375,7 +375,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7595 [P2] {L:other-modes} Trams hold the same number of riders everywhere
+- T-7595 [P2] {L:other-modes} Trams hold the same number of riders everywhere (taking, 2026-12-26, agent t7595)
   - Context: Found reading for T-7581: when riders choose a route a tram section holds 120 (180 at crush), but the full-train count and the load bars use 160 (240). So a tram can look less full than riders treat it.
   - Goal: One number of riders per tram section for route choice, full trains and load bars
   - Other: notes/T-7581.md; artifacts/trainworld/scratch/t7581/survey/findings.md, fault 1. Moves tram trip figures: decide the number with her answers in T-7581
@@ -813,7 +813,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds (taking, 2026-12-26, agent t7775)
   - Context: Landings refused by a world job, the build setting (codegen-units 4096, half the processor time after an edit) and the check before filtered runs (T-7804) are done. Left: judge on a normal evening how long a one-line edit takes from asking to the first test (it was 5.4 minutes on a full machine). notes/build-waits-2026-12-24.md, notes/T-7775.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening
   - Other: notes/build-waits-2026-12-24.md (being written)
