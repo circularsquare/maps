@@ -59,7 +59,7 @@ A to B and back on one cable: out on track 1, round at B, back on track 2, round
    `flat_spans` reads levels, never kinds, so track drawn over a cable ramps over it and a cable over track, as they are.
 9. **Levels**: `lowest_level: Lv::of(1)`; `check_edge` 271 already takes any value. bridges.rs needs nothing: `raise_end` and `bridged` act on ground level only, and `shaped` goes up first from +1. Its second try goes down to 0, which `check_edge` refuses.
 10. **Water**: `WATER_SPAN_MAX` becomes the column `water_span_m`, 30,000 and 1,000. The constant stays, as the value of the rail rows: wiki/water.md reads it. Readers in the code: validate.rs 290, 367, 368, no others. Joined pieces share a kind, so the first piece's value serves the walk.
-11. **Tables**: `trackSpecs.ts` regenerated (`write_track_specs`), `FLEET_ROWS` row 9 (`vehicle: 1`, so the blueprint's cost list counts cabins as train cars, as for monorail), `fleetCable` in saveFile.ts `FLEET_FIELDS` (clockPanic.ts:210 compares the two lengths), readers of a line's type in the app **(after T-7928)**.
+11. **Tables**: `trackSpecs.ts` regenerated (`write_track_specs`), `FLEET_ROWS` row 9 (`vehicle: 1`, so the blueprint's cost list counts cabins as train cars, as for monorail), `fleetCable` in saveFile.ts `FLEET_FIELDS` (clockPanic.ts:210 compares the two lengths), a pool row for number 9 in game/fleets.ts if T-7991 is in (its test asks for one), readers of a line's type in the app **(after T-7928)**.
 
 | Row | Values |
 |---|---|
@@ -114,7 +114,7 @@ Both new tests are named by the new rows, so the count of unnamed ones doesn't r
 - `trainworld/sim/src/track/gap_pass.rs`, `trainworld/sim/src/track/gap_pass/auto.rs`, `trainworld/sim/src/track/span/gaps.rs#line_pats#shared_hops#groups`
 - `trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/edit_table_tests.rs`
-- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
+- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`, `trainworld/app/src/game/fleets.ts`
 - `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md` ("Track settings", "Trains and lines")
 
 ## Size, and one landing or two
