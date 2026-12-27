@@ -55,7 +55,7 @@ Tested on 1,622 pairs (`s3/ten/lift.py`, `lift2.py`): every place keeps its numb
 
 - **A helps China and little else.** The US and Japan counts neither ask for it nor speak against it, so it would rest on one sourced Chinese pair and two estimates.
 - **What A takes away**: Fortaleza, Recife and Salvador draw about 30% fewer faraway trips (poorer cities that people really go to on holiday, none of them on the holiday list), Seville 16%, Saratov 24%.
-  In Brazil 30% of people live in places that draw under 0.8 of today's plan, in Vietnam 28%.
+  Half of China's people live in places that would draw under 0.8 of what the plan gives them, 30% in Brazil, 28% in Vietnam.
 - **B gets nearest on the short pairs** and overshoots New York - Los Angeles by half, San Francisco - Los Angeles by 43%.
 - Also tried: a flatter fall with distance (1.0, 0.7) moves China by 0.02 to 0.04 and puts New York - Los Angeles at 1.6 to 2.0; bigger places drawing more than their size, about the same as density alone.
   Nothing general lifts Madrid - Barcelona or Hanoi - Ho Chi Minh City past 0.85 without putting the US far over.
