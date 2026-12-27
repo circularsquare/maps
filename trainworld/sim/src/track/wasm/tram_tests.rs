@@ -125,6 +125,8 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     }
 
     // four train lines, one of each pick
+    // the save's hash holds today's High speed figures, and these lines' rates are settled under them
+    let live = crate::track::params::live_rules_for_test();
     let (mut a, st) = tram_between_rail();
     assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
     let ends = [station_at(&a, 1500.0, 0.0), st[2]];
@@ -146,6 +148,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert!(b.load(&bytes));
     assert_eq!(lines.map(|l| b.line_type(l)), picks.map(|t| t as u8));
     assert_eq!(b.save(), bytes);
+    drop(live);
 
     let metro = lines[2];
     assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
@@ -165,13 +168,11 @@ fn a_tram_line_from_an_old_save_turns_in_two_minutes() {
     assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
     let ends = [station_at(&a, 1500.0, 0.0), st[2]];
     let mut want = vec![(tram, (30.0, 120.0))];
-    for (pick, times) in [
-        (TrainType::Train, (30.0, 180.0)), (TrainType::HighSpeed, (30.0, 180.0)), (TrainType::Metro, (25.0, 180.0)), (TrainType::Intercity, (60.0, 180.0)),
-    ] {
+    for pick in [TrainType::Train, TrainType::HighSpeed, TrainType::Metro, TrainType::Intercity] {
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &ends, 1, 1, 1, 30.0, 180.0, 4, 0, format!("{pick:?}")), 0, "{}", a.issues());
         assert_eq!(a.set_line_type(l, pick as u8), 0, "{pick:?}: {}", a.issues());
-        want.push((l, times));
+        want.push((l, pick.stands()));
     }
     a.set_route_kind(5);
     assert_eq!(route(&mut a, (0.0, -10_000.0), (5000.0, -10_000.0), 2), 0, "{}", a.issues());

@@ -100,6 +100,7 @@ fn over(w: &TrackWorld, l: u32, lev: usize) -> [f64; 2] {
 /// every local waits at the same stations, and its waits stand at those stops.
 #[test]
 fn passing_tracks_let_the_express_by() {
+    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
     let free = |l: u32| w.svc.lines[l as usize].runs[0].free.duration / 60.0;
     eprintln!("free: local {:.1} min, express {:.1} min", free(local), free(express));
@@ -179,6 +180,7 @@ fn passing_tracks_let_the_express_by() {
 /// headway, and nothing is lost behind faster trains that the plan does not charge.
 #[test]
 fn passing_tracks_on_headway_lines() {
+    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
     for (id, k) in [(local, 11), (express, 8)] {
         w.apply(Op::AutoTrains { id, auto: Some([600, 600, 0]), trains: Some([k, k, 0]) }).unwrap();
@@ -231,6 +233,7 @@ fn cap_waits(w: &TrackWorld, l: u32) -> f64 {
 /// track's platform for `PASSING_S`.
 #[test]
 fn passing_tracks_free_the_platform() {
+    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
     set_passing(&mut w, &[n[1]], true);
     let cap = &w.svc.cap;

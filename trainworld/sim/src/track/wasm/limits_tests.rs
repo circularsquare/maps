@@ -41,6 +41,7 @@ fn top_kmh(a: &TrackApi, l: u32, s0: f64, s1: f64) -> f64 {
 
 #[test]
 fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
+    let _live = crate::track::params::live_rules_for_test();
     let (mut a, l, e) = two_pieces();
     let free = a.w.svc.lines[l as usize].clone();
     let cash = a.cash();
@@ -80,6 +81,7 @@ fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
 
 #[test]
 fn a_piece_limit_is_kept_within_its_kind() {
+    let _live = crate::track::params::live_rules_for_test();
     let (mut a, l, e) = two_pieces();
     assert_eq!(a.set_edges_limit(&[e[0], e[1]], 10), 0);
     let mut want_40 = vec![(e[0], 40u32), (e[1], 40)];

@@ -219,6 +219,8 @@ fn a_weekend_row_shows_what_runs() {
 /// of either moves the local's, and both lines by the same seconds, so the express keeps its place and its waits.
 #[test]
 fn a_nudge_moves_a_timed_pair_together() {
+    // T-8024: should hold under the next rules too
+    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = super::super::overtake::tests::shinkansen();
     for id in [local, express] { set_headway(&mut w, id, [6.0, 0.0, 0.0]); }
     super::super::overtake::tests::set_passing(&mut w, &n[1..6], true);

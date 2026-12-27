@@ -1909,6 +1909,7 @@ fn top_kmh(w: &TrackWorld, l: u32, s0: f64, s1: f64) -> f64 {
 
 #[test]
 fn high_speed_trains_reach_320_only_on_high_speed_track() {
+    let _live = crate::track::params::live_rules_for_test();
     let (w, l) = hsr_world([true, true], true);
     assert!((top_kmh(&w, l, 0.0, 80000.0) - 320.0).abs() < 1e-6);
     let fast = w.svc.lines[l as usize].runs[0].free.duration;

@@ -1732,6 +1732,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
   (`Network::fit_kind`); at tram stops and monorail stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  Under the next rules (T-8014) a normal train tops out at 140 km/h and carries 150 riders a car (225 packed), and a
+  high-speed train accelerates at 0.8 m/s² (the bands below scale with it), stands 60 s at a stop and carries 140 a car
+  (210 packed).
   Each type's row sets its braking rate, its acceleration and the share of it left in each of three speed bands (`pull`:
   1, 0.5 and 0.3 for trains; a boat's holds): 1.2 for metro, 0.9 for intercity, 1.0 for other trains. At 1.0 trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
   (a power-limited EMU, kept as constant rates so motion stays exact; only high-speed trains reach

@@ -289,6 +289,7 @@ fn headway_lines_follow_their_round_trip() {
 /// T-817: high-speed trains per line, their own fleet, prices, running costs and saves.
 #[test]
 fn high_speed_trains_are_a_fleet_of_their_own() {
+    let _live = crate::track::params::live_rules_for_test();
     let mut a = api();
     a.set_cash(1e6);
     a.set_route_hsr(true);
@@ -442,6 +443,8 @@ fn t7691_type_rows_hold_todays_values() {
     let _next = crate::track::params::next_rules_for_test();
     let boats = [TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat];
     assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
+    let trains = [TrainType::Train, TrainType::HighSpeed].map(TrainType::spec);
+    assert_eq!(trains.map(|s| (s.top_kmh, s.accel, s.dwell_s, s.riders_scale)), [(140.0, 1.0, 30.0, 0.9375), (320.0, 0.8, 60.0, 0.875)]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }

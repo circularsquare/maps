@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import { edit } from "../../game/world";
 import { withShown } from "../../game/pieceAhead";
 import { specOf, TRACK_SPECS } from "../../game/trackKinds";
+import { TRAIN_TYPES } from "../../game/trackSpecs";
 import type { TrackEdge } from "../../game/types";
 import { Row } from "../widgets";
 import { buswaySpeeds } from "../../map/busSpeeds";
@@ -70,7 +71,9 @@ export function PieceLimit({ e: edge }: { e: TrackEdge }) {
   const [busway, setBusway] = useState<[number, number] | null>(null);
   useEffect(() => { if (e.kind === 4) void buswaySpeeds().then(setBusway); }, [e.kind]);
   // the hover says what the kind of track allows; with a limit on, the row below says otherwise
-  const tip = e.kind || e.limit ? undefined : t(e.hsr ? "trackInspector.speedHsr" : "trackInspector.speedNormal");
+  const tip = e.kind || e.limit ? undefined : e.hsr
+    ? t("trackInspector.speedHsr", { fast: speed(TRAIN_TYPES.highSpeed.topKmh), speed: speed(TRAIN_TYPES.train.topKmh) })
+    : t("trackInspector.speedNormal");
   return (
     <>
       <li data-tip={tip}>

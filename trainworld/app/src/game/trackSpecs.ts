@@ -45,6 +45,8 @@ export const TRAIN_TYPES = {
 export const NEXT_CHANGES = [
   [TRACK_SPECS.streetTram, { minRadius: 15 }],
   [TRACK_SPECS.tram, { minRadius: 15 }],
+  [TRAIN_TYPES.train, { topKmh: 140, ridersScale: 0.9375 }],
+  [TRAIN_TYPES.highSpeed, { dwellS: 60, ridersScale: 0.875 }],
   [TRAIN_TYPES.tram, { ridersScale: 0.75 }],
 ] as const;
 

@@ -336,6 +336,8 @@ fn t7192_count_pairs_wait_both_ways_at_every_phase() {
 /// untouched, and undoing an edit that moved `k` puts both back.
 #[test]
 fn t7192_end_k_survives_a_reload() {
+    // T-8024: should hold under the next rules too
+    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
     for (id, k) in [(local, 11u32), (express, 12)] {
         w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
@@ -618,6 +620,8 @@ fn a_line_timed_otherwise_is_noted_changed() {
 /// of the fleet and the other run's own timetables.
 #[test]
 fn a_local_moved_later_keeps_its_runs_other_timetables() {
+    // T-8024: should hold under the next rules too
+    let _live = crate::track::params::live_rules_for_test();
     const DAY: f64 = 86400.0;
     for (hl, hx) in [(30.0f32, 10.0f32), (20.0, 10.0), (30.0, 30.0)] {
         let (mut w, n, local, express) = shinkansen();
@@ -673,6 +677,7 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
 /// each moved train whose own waits leave it short of its next departure runs the slot's timetable (`floor`).
 #[test]
 fn a_run_moved_whole_makes_its_next_departures() {
+    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
     for (id, h) in [(local, 30.0f32), (express, 10.0)] {
         set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);

@@ -1004,7 +1004,8 @@ mod tests {
 
     #[test]
     fn high_speed_acceleration_takes_the_third_band() {
-        let p = run(&[[0.0, V_HSR]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], TrainType::HighSpeed.spec().motion());
+        let motion = Motion { accel: 1.0, ..TrainType::HighSpeed.spec().motion() };
+        let p = run(&[[0.0, V_HSR]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], motion);
         // 0-60 at 1.0, 60-200 at 0.5, 200-320 at 0.3 (notes/T-817.md): 206 s and 10.97 km
         let (v1, v2, v3) = (ACCEL_SWITCH_V, ACCEL_TOP_V, V_HSR);
         let d = v1 * v1 / 2.0 + (v2 * v2 - v1 * v1) / 1.0 + (v3 * v3 - v2 * v2) / 0.6;

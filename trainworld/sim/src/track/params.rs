@@ -904,8 +904,8 @@ const LARGE_BOAT: TrainSpec = TrainSpec {
 /// Every type of train and boat, in `TrainType`'s order.
 pub static TRAIN_TYPES: [TrainSpec; 9] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT];
 pub static NEXT_TRAIN_TYPES: [TrainSpec; 9] = [
-    TRAIN,
-    HIGH_SPEED,
+    TrainSpec { top_kmh: 140.0, riders_scale: 0.9375, ..TRAIN },
+    TrainSpec { accel: 0.8, dwell_s: 60.0, riders_scale: 0.875, ..HIGH_SPEED },
     TrainSpec { riders_scale: 0.75, ..TRAM },
     MONORAIL,
     METRO,
