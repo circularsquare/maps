@@ -10,30 +10,37 @@ Today `world/impact.rs` `affected_lines` asks a running line only when track it 
 
 Opening an old save already does this (`wasm/mend.rs` `relay_detours`, T-7847), with the same test for a detour. This gives edits the same test and the same care.
 
-## 2. The change (Opus, about 90 min)
+## 2. The change (Opus, about 2 h)
 
-Paths under `sim/src/track/`.
+Paths under `sim/src/track/`. Rewritten 12-26 after the first check (`T-7960-check.md`).
 
-1. **One measure of a detour.** `each_detour`, `has_detour`, `line_hops`, `Hop`, `HOP_RATIO` and `HOP_EXTRA_M` move from `wasm/detour.rs` to `net/detour.rs` (new), on `Network`. They use nothing of `TrackApi` but its network. The panel's row, loading and edits then share them. The offers' own code stays where it is.
-2. **`affected_lines`**: a running or planned line no other reason has picked is added as `Why::Bridged` when `each_detour` finds a hop whose shorter way (it returns the pieces) uses a piece this edit changed. "Changed" is the `edges` list the function already makes: set, cut, joined up or given another way. Nothing else in it changes. The tests for lines on grown track and for drawn crossovers stay: they catch savings far smaller than a detour.
-3. **`rederive_ops` needs nothing.** `Bridged` already routes on existing track with the line's own stops, platforms, waypoints and exact stops, takes the answer only if the whole round trip is at least 1 s quicker, and goes into the edit's undo.
-4. **A cheap test first**, since previews run this too. For each stop-to-stop hop, the shorter way through a changed piece is at least the straight line from stop to piece to stop (piece as its bounding box). Ask `each_detour` only where that is under the detour limit for the hop's real length. No straight line passes: no search.
+1. **One measure of a detour.** `each_detour`, `has_detour`, `line_hops`, `visit_s`, `active_hops`, `Hop`, `HOP_RATIO` and `HOP_EXTRA_M` move from `wasm/detour.rs` to `net/detour.rs` (new), on `Network`. `each_detour` takes the view and the run paths from its caller: the panel and `wasm/mend.rs` pass what they use today, an edit passes `View::of_built(was_built)`, the same view `rederive_ops` routes on, so Construct asks and routes on one view. `wasm/mend.rs` calls the moved function; no wrapper stays. The offers' own code stays where it is.
+2. **`affected_lines`** gets one more reason, `Why::Shorter`. In this order, each test cheaper than the next:
+   - only where `allow_mend` is set: real edits and the dry runs behind a question to the player (removal, direction). Hover and drawing previews run with it off and already leave out mending broken lines the same way, so they do nothing new;
+   - only pieces of `edges` that are live, and for a running line only built ones. Drawing planned track asks no running line;
+   - lines not already in `affected`, not broken, not in `no_route`, rail parents, not one-way circles;
+   - for each hop without a waypoint (`line_hops`): the straight line from stop to the piece's bounding box to the next stop is under the detour limit for the hop;
+   - `each_detour`'s search: its shorter way uses such a piece.
+   The line is added with the hops that matched (from, to, metres run). The tests for grown track and drawn crossovers (`Bridged`) stay as they are: they catch savings far smaller than a detour.
+3. **`rederive_ops`**: `Shorter` routes and is accepted as `Bridged` is (existing track, the line's own stops, platforms, waypoints and exact stops, the round trip at least 1 s quicker), and gives the `Bridged` row, with **one more condition: in the new route a hop that matched, between the same two stops, is shorter than it was.** Without it a shorter way that still lacks its crossover would let the search move some other hop. Checked in `route_once` beside the 1 s test, so a re-split order is held to it too; a matched hop that no longer exists doesn't count as shorter. "Uses a changed piece" would be weaker: the line may already run on a piece the edit cut.
+
+**Cost, measured on master's WASM 12-26:** asking every line of the save, hop search included and with none of the tests above, takes 5 ms on the typical save (50 lines) and 32 ms on the big one (331 lines). That is the ceiling, and only an edit that changes built track can reach it. **Step 1 of the build** is point 2 alone and one `edit-work.mjs` run on both saves: hovers same work as master, no other step over 5% more. If one is over, ask only on edits that lay, construct or turn track or draw a crossover (`info.laid`, `built_up`, `der.ways`, `drawn_xos`), which leaves out cuts and stations; still over: stop and report the step.
 
 **What stays put:** lines without a detour, lines with one the edit can't shorten, broken lines (they have their own path), one-way circles, hops with a waypoint, lines in `no_route`. A running line doesn't take planned track until Construct (R33): `least_hop_m` already looks only at track the line may use.
 
 **A platform or exact stops the player picked** stay as picked; only the way between them changes. Loading leaves those lines alone altogether, because there nobody has just built anything.
 
-**Where the shorter way lacks a crossover**, the search finds nothing quicker and the line stays. The offer after a track edit is T-7751's.
+**Where the shorter way lacks a crossover**, no matched hop gets shorter and the line stays, all of it. The offer after a track edit is T-7751's.
 
 **Stops and waypoints:** nothing differs; a waypoint's hop is no detour by her definition.
 
 ## 3. What the player sees
 
-Build a shortcut, or put back track you deleted: a line going the long way round takes it as soon as it is constructed. Undo puts it back. Other lines don't move. Turning a one-way track back asks "{line} takes another way" first, as it does for other lines (R34). No new text.
+Build a shortcut, or put back track you deleted: a line going the long way round takes it as soon as it is constructed. Hovering shows nothing new; the line moves when the edit is made. Undo puts it back. Other lines don't move. Turning a one-way track back asks "{line} takes another way" first, as it does for other lines (R34). No new text.
 
 ## 4. Rules and docs
 
-R32 changes, **her yes needed before landing**:
+R32 changes (Anita 12-26: "new rule: ok"):
 
 - Old: "An edit applies first, and lines it did not touch keep their stored cycle unchanged."
 - New: "An edit applies first, and lines it did not touch or give a shorter way keep their stored cycle unchanged."
@@ -45,7 +52,7 @@ R32 changes, **her yes needed before landing**:
 No new `#[test]`. Both go into `t5417_unrelated_frozen`, which R32 already names, with its own small map:
 
 1. A line round a long way, no waypoint. A separate shortcut is drawn: nothing moves. Constructed: the line runs on it, one `Bridged` row, undo gives the old route back exactly. **On the code as it was this must fail; if not, stop.** Then the same shortcut deleted and drawn again; one track turned one way against the line and back; and a crossover drawn on the shorter way where the line used neither track.
-2. The same line with an edit elsewhere, a shortcut only 1.2 times shorter, and a waypoint on the long hop: no route changes. The edit elsewhere runs no route search (`scans` counts).
+2. The same line with an edit elsewhere, a shortcut only 1.2 times shorter, and a waypoint on the long hop: no route changes. And a shortcut drawn and constructed that lacks its crossover, on a line with a second, slower-than-needed hop elsewhere: neither hop moves.
 
 On a real save, once: `player-typical.save`, a line whose way between two stops has a longer alternative. Delete a piece between them, construct, see it go round, draw the piece again, construct: it comes back to the route it had.
 
@@ -57,7 +64,7 @@ node trainworld/checks/edit-work.mjs <tree> --saves big
 node trainworld/checks/gates.mjs
 ```
 
-**Cost:** no step over 5% above master on either save, hovers included. Over that: report the step and stop before landing.
+**Cost:** as in section 2, run again before the report.
 
 Any other changed result: stop and report it, with old and new. Changelog, `--area track`, one raw item: "a line on a long detour takes a shorter way when you build one".
 
@@ -65,11 +72,11 @@ Any other changed result: stop and report it, with old and new. Changelog, `--ar
 
 - `trainworld/sim/src/track/net/detour.rs` (new), `trainworld/sim/src/track/net.rs` (its `mod` line)
 - `trainworld/sim/src/track/wasm/detour.rs#each_detour#has_detour#line_hops#line_detours`
-- `trainworld/sim/src/track/world/impact.rs#affected_lines`
+- `trainworld/sim/src/track/wasm/mend.rs#relay_detours`
+- `trainworld/sim/src/track/world/impact.rs#affected_lines#rederive_ops#Why`
 - `trainworld/sim/src/track/world/impact_tests.rs#t5417_unrelated_frozen`, `trainworld/sim/src/track/wasm/detour_tests.rs` (its `line_hops` import)
-- `trainworld/docs/track-rules.md` (R32), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md`
+- `trainworld/docs/track-rules.md` (R32), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md` (then `wiki_build.py`, which rewrites `trainworld/wiki/read/tracks.md`)
 - `trainworld/changelog/next.json`
 
 Shares `wasm/detour.rs` with T-7951: one after the other, either first. Shares nothing listed with T-7782 or T-7778.
 
-VERDICT: simplest
