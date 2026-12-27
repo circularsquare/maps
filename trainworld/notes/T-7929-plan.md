@@ -34,4 +34,4 @@ Opus, about 50 minutes. T-7959 (ramps stored on the track) landed just before: n
 - `trainworld/app/src/game/trackSpecs.ts#*` (generated)
 - `trainworld/docs/track-and-service.md`
 
-Beyond these: the tests that set `d.fast` (capacity, overtake, track, tram, cycle, save, balloon, built_day, fleet), a rename only.
+Beyond these: the tests that set the old fast flag (capacity, overtake, track, tram, cycle, save, balloon, built_day, fleet), a rename only.
