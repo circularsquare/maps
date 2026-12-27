@@ -18,9 +18,9 @@ Games from v0.4 are asked at load whether to redraw their stations (T-6239): a m
    - A new game has it from the start, so a player who chose Train for close stops is never asked. New games start in two places: `setNewGame`, and `openSave` with `fresh` set, which is how a real-network start comes in (clockSaveOpen.ts:347 and :409). Both set it.
    - A copy of a shared game keeps it (`copyFromShare` drops `legacyAsked`).
    - `header()` writes it only under the next rules: an older build refuses a save with a field it doesn't know.
-2. **Which lines** (game/metroOffer.ts, a small function of the world): the line runs Train, its trains have 12 cars or fewer (`TRAIN_TYPES.metro.maxCars`), and its stops are under 2.55 km apart on average. The spacing is read from `st.stopS[0]`, where the first direction's stops lie along its run: last minus first, over one less than how many there are; a line with fewer than two stops there, or no length, isn't listed. The line's km over its stops is wrong for loops, exact and broken lines. 2.55 km is where a Metro gets ahead of a Train with the numbers agreed 12-24. It is written once with that reason, and if landing 7 changes the Train's numbers it is worked out again.
+2. **Which lines** (game/metroOffer.ts, a small function of the world): the line runs Train, its trains have 12 cars or fewer (`TRAIN_TYPES.metro.maxCars`), and its stops are under 2.55 km apart on average. The spacing is read from `st.stopS[0]`, where the first direction's stops lie along its run: last minus first, over one less than how many there are; a line with fewer than two stops there, or no length, isn't listed. The line's km over its stops is wrong for loops, exact and broken lines. 2.55 km is where a Metro gets ahead of a Train with the numbers agreed 12-24. It is written once with that reason, and the Train's numbers of that day are the ones T-8014 puts in, so it stands.
 3. **The edit**: one op, `lineTypes` with the lines and the type. In the simulation `set_line_types` makes the same line change as `set_line_type` for each and runs them as one `Op::Batch`, so it is one undo step and one new solve of the trips. `set_line_type` becomes the case of one line. editTraits.ts gets `lineTypes`, with `buys: "trains"`, so a refusal for money talks about trains.
-4. **The cars it would buy**, asked of the simulation before the question opens: `line_types_cars`, which hands the same batch to `batch_quote` (wasm/money.rs). That tries an edit, puts everything back and answers the cars missing by kind; line and blueprint quotes use it already. What is over the cars the game owns is what the click buys. The line panel's own sum (`carsAs`) is not enough here: it counts a change in cars per train, and a Metro of a listed line has the same cars. What can change is how many trains a line set by a headway needs, when one long stretch makes the round trip longer at 100 km/h. One trial, once, and only in a game with lines to list. The question comes after the load, when a game short of cars has been given them (notes/T-7581-short-of-cars.md), so its number is only what the switch adds.
+4. **The cars it would buy**, asked of the simulation before the question opens: `line_types_cars`, which hands the same batch to `batch_quote` (wasm/money.rs). That tries an edit, puts everything back and answers the cars missing by kind; line and blueprint quotes use it already. What is over the cars the game owns is what the click buys. The line panel's own sum (`carsAs`) is not enough here: it counts a change in cars per train, and a Metro of a listed line has the same cars. What can change is how many trains a line set by a headway needs, when one long stretch makes the round trip longer at 100 km/h. One trial, once, and only in a game with lines to list. An old game may be short of cars already (T-8005's free cars were dropped 12-27): the yes buys those too, so the number is all the cars the click pays for.
 5. **The question** (ToolNotes.tsx): the confirmation dialog, with the lines and their chips, the first five and then how many more, as other questions do. No on Escape, on a click outside and on its button; each marks the game asked, and so does a yes that went through. It opens when all of these hold:
    - the game is ready, the Saves panel is closed and no other question is open, as for the redraw question;
    - `loadingCardShown()` is false: `startup` stays "ready" when a second game is opened from the Saves panel or a file, so it can't be the only test;
@@ -37,7 +37,7 @@ Nothing changes without the player's click, and nothing of this runs in publishe
 
 Metro and Train cars are one pool. A Metro's stops take less time where stops are close, so most lines set by a headway need the same trains or fewer. A line with one long stretch can need more, and then the question says how many cars and what they cost, before the click. Running cost goes up: $4 a km and $2.50 a car against $4 and $2, so 17% for 4 cars and 21% for 12. The question says so.
 
-If cash is short the edit is refused and says why, as any refused edit does. The game is then not marked, so it asks again next time.
+If the cars the switch itself adds cost more than the cash, the edit is refused and says why, as any refused edit does (T-8014: cars missing from before never refuse it). The game is then not marked, so it asks again next time.
 
 ## Strings for Anita's review
 
@@ -51,7 +51,7 @@ Changelog: none now; it belongs to 0.6's item about train types.
 ## Production files
 
 - `trainworld/app/src/workers/saveFile.ts#*`
-- `trainworld/app/src/workers/clockState.ts#*`
+- `trainworld/app/src/workers/clockState.ts#cs`
 - `trainworld/app/src/workers/clockSaveOpen.ts#*`
 - `trainworld/app/src/workers/clockMain.ts#*`
 - `trainworld/app/src/workers/clockClient.ts#*`
@@ -59,8 +59,8 @@ Changelog: none now; it belongs to 0.6's item about train types.
 - `trainworld/app/src/workers/clockEdits.ts#*`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts#*`
 - `trainworld/app/src/workers/protocolEdits.ts#*`
-- `trainworld/app/src/workers/protocolState.ts#*`
-- `trainworld/app/src/workers/clockQueries.ts#*`
+- `trainworld/app/src/workers/protocolState.ts#ClockState#FromClock`
+- `trainworld/app/src/workers/clockQueries.ts#QUERY_HANDLERS`
 - `trainworld/app/src/workers/editTraits.ts#*`
 - `trainworld/app/src/main.ts#*`
 - `trainworld/checks/lib.mjs#dismissLoadDialogs`
@@ -108,7 +108,7 @@ Changelog: none now; it belongs to 0.6's item about train types.
 
 ## Size and order
 
-About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text files. Beside T-7995 and T-7996 (clockMain.ts, protocolState.ts and money.rs at other places).
+About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text files. Beside T-7996, T-8014 and T-7998: other parts of the same files, and only new keys in the text files.
 
 ## Test and run
 

@@ -36,4 +36,10 @@ VERDICT: simplest
 - Task head tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L398) names no goal id.
 - goal Track 8 further away: Adding two new rows to [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md) in this landing increases the rule count by 2 right now (not only at stage 4), whereas Track 8 ([GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L23)) wants 30% fewer rules. Anita must be asked at planning for the two new rows / Track 8 (and Track 4 + Track 9 will also need her wording before stage 4 exposes cables to players).
 
-CHECK: FAIL
+First check's result: fail, because Anita had not been asked about the two new track rules.
+
+## Since then (added 12-27)
+
+Anita said yes to both rules on 12-27 ("cable cars: ok", a-2026-12-27-13). The second check passed (notes/T-7883-check2.md). The third, of the section "Read again, 12-27", passed with two fixes (notes/T-7883-check3.md), and both are in the plan (8555f38b2). The line below is the third check's.
+
+CHECK: PASS WITH FIXES

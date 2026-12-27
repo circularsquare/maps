@@ -1,6 +1,7 @@
 # T-7998: rubber-tyred metro, under the next rules (landing 11)
 
-Written 12-27 by reading master b4584634f and T-7930's tree (275b2b1b0); nothing was run. Not checked yet.
+Written 12-27 by reading master b4584634f and T-7930's tree (275b2b1b0); nothing was run. Checked 12-27 (notes/T-7998-check.md): the simplest model; its fixes are at the end.
+**Order, changed 12-27:** after T-8014 (both change `NEXT_TRAIN_TYPES`). It may run beside T-7996: the Production files now name parts, and none is shared but the text files, where both only add keys.
 
 **The rule:** rubber-tyred metro is one more row in each table monorail is in: a kind of track, a type of train, a pool of cars, a track type, a station kind. No code asks "is it rubber-tyred" but the map's look. Hers (12-23): "yeah rubber tired metro is basically monorail with its own thing / own tracks."
 
@@ -65,12 +66,11 @@ Changelog: none now; the new modes get their items with 0.6.
 
 ## Production files
 
-- `trainworld/sim/src/track/params.rs#*`
+- `trainworld/sim/src/track/params.rs#TRACK_KINDS#TrackKind#TRACK_SPECS#NEXT_TRACK_SPECS#TrainType#TRAIN_TYPES#NEXT_TRAIN_TYPES#kind_tests`
 - `trainworld/sim/src/track/upgrades.rs#price`
 - `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
-- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
-- `trainworld/sim/src/app_tables.rs#*`
-- `trainworld/app/src/game/trackSpecs.ts#*`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7691_a_lines_type_follows_its_stops_and_pick`
+- `trainworld/app/src/game/trackSpecs.ts#TRACK_SPECS#TRAIN_TYPES#NEXT_CHANGES`
 - `trainworld/app/src/game/trackKinds.ts#TRACK_TYPES`
 - `trainworld/app/src/game/ui.ts#STATION_KIND_IDS#STATION_TRACKS`
 - `trainworld/app/src/game/modes.ts#*`
@@ -130,7 +130,7 @@ Changelog: none now; the new modes get their items with 0.6.
 
 ## Size and order
 
-About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-7930 and T-8001. It shares params.rs with T-7996 and T-7997, so not beside them.
+About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-8014. Beside T-7996 and T-7985, not beside T-7997. The row takes its station's upkeep rate from `..REGULAR`, so it doesn't matter which of this and T-7996 lands first; the second to land writes trackSpecs.ts again with the ignored test.
 
 ## Test and run
 
@@ -147,4 +147,4 @@ Whether it is ever worth building beside a metro is landing 18's measurement. Re
 3. fleets.ts uses `TYPE_FLEETS`; the return type of `load()` in ui.ts needs `rubberPlatform`.
 4. The shader's cap rule may cut the middle out of a loose track end: one picture of a loose end close up, and one of a planned piece zoomed out, where the dark middle may be hidden.
 5. The guessed numbers are marked as guesses in one comment in params.rs. Budget: app logic plus Rust tests.
-6. It starts after T-8001 and T-7996 have landed (params.rs, app_tables.rs, money.rs, fleet_tests.rs, trackSpecs.ts, the text files) and before T-7997.
+6. It starts after T-8001 and T-8014 have landed and before T-7997 (order changed 12-27, see the top).

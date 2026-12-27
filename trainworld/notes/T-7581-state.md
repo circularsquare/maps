@@ -66,18 +66,19 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
 | on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel, T-7930 boats in the type table | | |
-| measured 12-27 | T-7995 the new train numbers on two player saves (landing 6, notes/T-7995.md): against the next rules, typical save riders -2.2%, profit -2.7%; big save riders -3.9%, profit -9.0%, 9.6% over today. The orchestrator asks Anita for landing 7 and T-8005 on it | | |
-| 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
-| 2 | T-8001 monorail as a mode of its own, with its box (landing 15 part 2, first half; notes/T-8001-plan.md) | nothing: built and reviewed 12-27; the gray plus on the Modes button is being added | T-7995, T-7996 |
-| 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-7996, T-8001; checked, fixes in | T-7995; not T-7996 or T-7997 (params.rs) |
+| measured 12-27 | T-7995 the new train numbers on two player saves (landing 6, notes/T-7995.md): against the next rules, typical save riders -2.2%, profit -2.7%; big save riders -3.9%, profit -9.0%, 9.6% over today. Anita, 12-27: "yeah just put them in", no yes needed for each balance number until all of it is in | | |
+| 1 | T-8014 landing 7, the new Train and High speed numbers, and no edit refused for cars missing from before (notes/T-8014-plan.md) | its plan check | T-7996, T-7985; not T-7998, T-7883 or T-7999 (`NEXT_TRAIN_TYPES`) |
+| 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | builds since 12-27 09:45 | T-8014, T-7998, T-7985 |
+| on master 12-27 | T-8001 monorail as a mode of its own, with its box and the gray plus (landing 15 part 2, first half; notes/T-8001-plan.md) | | |
+| 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-8014; checked, fixes in | T-7996, T-7985; not T-7997 (params.rs) |
 | 4 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md): her yes to both rules 12-27; read again on master and looked at a second time 12-27, ready | T-7998 | T-7985; not T-7996, T-7997, T-7998 or T-7999 (params.rs) |
-| 5 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, T-7998 and T-7883, same files; goes ahead if T-7883's trial stops | T-7995 |
+| 5 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | T-7996, T-7998 and T-7883, same files; goes ahead if T-7883's trial stops | T-7995 |
 | 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
 | 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
-| her yes | landing 7, the new numbers | T-7995's figures; goes to her with the rule for old games short of cars (T-8005, notes/T-7581-short-of-cars.md, checked, fixes in; no code before her yes) | |
-| after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27; the long trips (tree t7790) probably land 12-27, after those runs | |
+| dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The cash rule is in T-8014 | | |
+| after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | T-8014, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27; the long trips (tree t7790) probably land 12-27, after those runs | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
-| 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | T-8001 (text files); checked, fixes in; seen only with 0.6 | T-7995, T-7996 |
+| 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | nothing (T-8001 is in); checked, fixes in; seen only with 0.6 | T-7996, T-8014, T-7998 |
 
 One builder at a time fits on the upkeep pair; the measurement runs beside it.
 Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
@@ -87,7 +88,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Nothing is left to plan now. The rest waits for her two cable rules, or for T-7995's figures and her yes on them. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Nothing is left to plan now and no yes of hers is waited for (question 3 comes before cable stage 4). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.

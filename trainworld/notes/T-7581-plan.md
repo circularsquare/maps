@@ -330,7 +330,7 @@ If step 4 is still too hard, the proposal says so and shows her the closest sett
   count keep their trains and run less often. Lines set by a headway are recounted at load and need more cars than
   the game owns; today nothing buys them at load, and the player's next edit of any sort is charged for the whole
   network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 needs a rule:
-  **notes/T-7581-short-of-cars.md** (12-27, draft on the orchestrator's ask): a game that opens has the cars its lines need, free.
+  **Settled 12-27 (hers: "it can just charge them money to be consistent", "they can go negative?"):** the next edit buys the missing cars and is never refused for them, notes/T-8014-plan.md. Free cars (notes/T-7581-short-of-cars.md) are dropped.
 - The first-load offer lists lines with stops under 2.55 km apart on average and 12 cars or fewer.
 
 ## What the player will see

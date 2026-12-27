@@ -4,6 +4,8 @@ New modes, landing 14 (notes/T-7581-plan.md, "Upkeep by use"), last of three, ri
 
 Hers, 12-24: figures and rule in the plan's "Upkeep by use"; the train part follows a country's prices and is shown as upkeep. Under the next rules only.
 
+**Added 12-27: the tram stop's price** (below, "Tram stops cost more to construct"). It is here because this landing adds a column to the same table of track kinds. The check hasn't seen that part.
+
 ## The rule
 
 **Track costs less a day than it did, and each train pays a little for every km it runs.** In game money: $20k off a km of double track at every level ($10k off for tram track and tram on streets, nothing off busways), and $50 a train-km ($25 a tram). Buses, boats: nothing. So a stretch under 400 trains a day, both ways together, gets cheaper to keep and a busier one dearer.
@@ -35,6 +37,13 @@ The cut comes after a kind's own factor and before the share for single track.
    - The level buttons' "0.7x upkeep" (`upkeepMult`) reads `edgeUpkeep` and follows by itself.
    - The track panel's Upkeep is the flat part. Its hover says that lines pay for their trains on top (strings below).
 
+## Tram stops cost more to construct (next rules only)
+
+Hers, 12-24: "i do feel like tram station construction costs are bit too cheap. i think we could maybe double them. idk." And later that day: "should we juts raise elevated and underground tram station construction cost to be like 20% of train station elevated and underground cost? they still feel a bit too low to me." So $4M at ground ($2M now), $18M on a viaduct one level up ($2.4M now), $25M one level down ($3.3M now).
+
+`TrackSpec::station_flat` holds two numbers in place of one: the price at ground, and the share of a train station's price (50 plus `STATION_LEVEL_200`) at every other level, blended between levels as today. Today's rows and the busway's in both: 2 and 2/75, which is today's price at every level. Both tram kinds in the next rules: 4 and 0.2. `station_cost_k` (cost.rs) is its one reader. A test holds the price at levels -2 to 2 for a tram stop under both rules and for a BRT station, which doesn't change.
+A running game pays nothing for the stops it has. docs/track-and-service.md "A stop is a station with a 20 to 80 m platform" gets the next rules' prices. No new text.
+
 Derived state: none. Nothing saved. Edit time: none; a train-count edit marks no track as changed, since the train part is never in the kept sums of a piece (wasm/kept.rs).
 
 ## What it does to an old game
@@ -62,7 +71,7 @@ As in T-7996: nothing at the load, the new rates from the next hour. Double trac
 
 ## Production files
 
-- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/cost.rs#share_factor#track_factor`, `trainworld/sim/src/track/wasm/money.rs#edge_upkeep#money_params`, `trainworld/sim/src/app_tables.rs#*`
+- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/cost.rs#share_factor#track_factor#station_cost_k`, `trainworld/sim/src/track/wasm/money.rs#edge_upkeep#money_params`, `trainworld/sim/src/app_tables.rs#*`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`, `trainworld/sim/src/track/wasm/tests/ground_tests.rs#*`
 - `trainworld/app/src/game/trackSpecs.ts`
 - `trainworld/app/src/workers/clockMoney.ts#regionLines#settle`
@@ -70,6 +79,6 @@ As in T-7996: nothing at the load, the new rates from the next hour. Double trac
 - `trainworld/app/src/game/format.ts#*`, `trainworld/app/src/ui/trackPrice.ts#*`, `trainworld/app/src/ui/inspector/TrackInspector.tsx` (the hover)
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
 
-About 200 lines, 70 minutes, Opus. A landing of its own, after T-7996's: together they would be about 480 lines in one review.
+About 225 lines, 80 minutes, Opus. A landing of its own, after T-7996's: together they would be about 480 lines in one review.
 
 **Done when** the track panel, the line panel, the profit view and the day's ledger agree under the next rules, and published play charges to the cent what it does on master.
