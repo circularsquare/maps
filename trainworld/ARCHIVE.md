@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7946 [P1] {L:small-fixes} A small update before 0.6 (2026-12-27): closed without code: done. 0.5.2.1 live since 12-27 17:36, checked on the real page; open-source copy pushed (a374c53); its texts are on master (b74d59ea6)..
 - T-7519 [P2] {L:loading} {goal:P2} Time what a middle player save really waits for (2026-12-27): closed without code: done. notes/T-7519.md: a middle save (50 lines) loads 40 MB; calculating trips is about 60% of the wait, reading and track 20-25%, download 10-14%..
 - T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load (2026-12-27): closed without code: done. Her North America save opened and a stop dropped with no check errors (notes/T-6838.md); T-6673 only partly exercised..
 - T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds (2026-12-27): Lines built together at one headway got slightly different ones on full track (480 and 485 s); they get the same now. The four timing tests hold under the next rules too, and their guards are gone. Close check (Neon): done.
