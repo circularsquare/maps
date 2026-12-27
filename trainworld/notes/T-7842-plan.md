@@ -147,3 +147,22 @@ Plan-check: derived state, the pair's share beside each pair (made with the pair
 - New word before "trips": **holiday**, giving "Holiday trips only" and "12,400 holiday trips per day at homes here". The game also says "on a holiday day" for public holidays; they rarely meet.
 - Changelog, Demand: "added Holidays to the purpose dropdown and charts in yellow, split off from Long trips, so you can see where resort towns are".
 - Hers to look at: yellow beside Airports' olive. Color distance 16, where the closest pair is 22 today (figures from `T-7842.md`). Moving Airports is her call.
+
+## Landing 2: from its second check (T-7842-L2-check.md, 12-27; it wins over the steps above)
+
+- **Run the edited TS test**: the plan edits [marketWindow.test.ts], but line 133 only runs `npm run check --prefix trainworld/app` (typecheck only). Add `npm run test:ts --prefix trainworld/app src/workers/marketWindow.test.ts` (allowed by [worker_allowlist.py]). All other builder commands in line 133 are allowed by [worker_allowlist.py].
+   - **Before-launch results**: the Result column for `t1148-market-rule.mjs` and `t1177-cross-everyday.mjs` ([T-7842-plan.md]) is still blank; record them on the switch before launching Landing 2.
+   - **Docs heading & two small sim details**: name the `docs/` heading the new Rust tests will cite (e.g. `docs/demand-market.md` "Distances and the regional API" / `docs/demand-timing.md`). In [market_trip.rs], accumulate `hol_w` per zone pair (including each lumped pair before lumping into one `tally` call) so lumped pairs don't all take `lump_at`'s share; in [build.rs], clamp `r.hh` and `r.hx` to `[0., 1.]` (0 if non-finite).
+
+### Main questions
+
+- **Do holidays and the rest always add up to today's long trips (place, pair, line, station, across a border)?**
+  Yes. In [build.rs] and [build.rs], `0 <= hol_a <= draw_a` and `0 <= hol_ta <= draw_ta` for every zone and place, and `sum(z.hol_a) == p.hol_a`, `sum(z.hol_ta) == p.hh * p.draw_ta`, `sum(p.hx * z.draw_ta) == p.hx * p.draw_ta` (open or closed, domestic or abroad). Near pairs have `bt == 0` ([intercity.rs]), so `b + (1 - b) * x_near` is exact. In [selection.rs], 16 sums (8 existing + 4 out-holiday + 4 back-abroad, each with its `q.tour` partner) split domestic and cross-border arrivals cleanly without double-counting, and `zone_legs` bit 9 + bit 10 = bit 0 for all modes and rail. For lines and stations, `Pair::hol` is symmetric across both directions (matching `pair.trips = (ab + ba) / 2` in [pass.rs]) and walks the same strategy as `all`, getting identical MSA averaging and capacity scaling in [exports.rs].
+- **Is every reader of `lean_loads`, selection's numbers, and `market_trip`'s head named?**
+  Yes. Checked across the repo:
+  - `lean_loads` / `parts.lean`: [exports.rs], [demandWorkerMarket.ts], [marketWindow.ts], [marketWindow.test.ts], [demandSums.ts] (`6 * nr` trap), `intercity/tests.rs` lines 407 and 480, `demandProtocol.ts` comments. [busmerge.rs] `out_loads3` chunks by `3 * nd`, so 9 blocks work unchanged; `addParts`, `demandWorkerSolve.ts`, and `demandWorkerTools.ts` pass it whole.
+  - Selection layout: [selection.rs] (`SEL_Z`, `head_len`, `dense` line 174 slice fix), [demandSums.ts], [t1177-cross-everyday.mjs]. `t4720.rs:56` and `demandWorkerQuery.test.ts:76` use the constants.
+  - `market_trip` head: [market_trip.rs], [demandProtocol.ts], [demandWorkerQuery.ts]. `game/trip.ts:337`, `t2216.rs:185`, and `tests.rs:1216` use the constant.
+  - `zone_row_each` / `ClosedPlace::eachway`: [api.rs], [t7789.rs], `market.rs`, `selection.rs` — all named.
+- **Can the pair's share be kept in `Pair`'s spare bytes without moving what is saved or sent?**
+  Yes. `Pair` ([intercity.rs]) has 29 field bytes (`trips: f64` align 8, `a/b/corridor: u32`, `car: Cost` 8 bytes, `band: u8`) -> `size_of::<Pair>() == 32` (3 padding bytes). Adding `hol: u16` uses 31 bytes and keeps `size_of::<Pair>() == 32`. `Pair` is internal Rust memory only (`#[derive(Clone)]`, never serialized, saved, or sent across WASM).
