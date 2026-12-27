@@ -50,28 +50,28 @@ Changelog: none now; it belongs to 0.6's item about train types.
 
 ## Production files
 
-- `trainworld/app/src/workers/saveFile.ts#*`
+- `trainworld/app/src/workers/saveFile.ts#SaveHeader#HEADER_FIELDS`
 - `trainworld/app/src/workers/clockState.ts#cs`
-- `trainworld/app/src/workers/clockSaveOpen.ts#*`
-- `trainworld/app/src/workers/clockMain.ts#*`
-- `trainworld/app/src/workers/clockClient.ts#*`
-- `trainworld/app/src/workers/clock.worker.ts#*`
-- `trainworld/app/src/workers/clockEdits.ts#*`
-- `trainworld/app/src/workers/clockFollowUpOrder.ts#*`
-- `trainworld/app/src/workers/protocolEdits.ts#*`
-- `trainworld/app/src/workers/protocolState.ts#ClockState#FromClock`
+- `trainworld/app/src/workers/clockSaveOpen.ts#header#openSave#setNewGame`
+- `trainworld/app/src/workers/clockMain.ts#restart`
+- `trainworld/app/src/workers/clockClient.ts#use#markLegacyAsked#ClockClient`
+- `trainworld/app/src/workers/clock.worker.ts#MESSAGE_HANDLERS`
+- `trainworld/app/src/workers/clockEdits.ts#applyInner`
+- `trainworld/app/src/workers/clockFollowUpOrder.ts#CLOCK_MSG_CLASS`
+- `trainworld/app/src/workers/protocolEdits.ts#EditOp#ToClock`
+- `trainworld/app/src/workers/protocolState.ts#FromClock`
 - `trainworld/app/src/workers/clockQueries.ts#QUERY_HANDLERS`
-- `trainworld/app/src/workers/editTraits.ts#*`
-- `trainworld/app/src/main.ts#*`
+- `trainworld/app/src/workers/editTraits.ts#TRAITS`
+- `trainworld/app/src/main.ts#use#lastSpeedStep`
 - `trainworld/checks/lib.mjs#dismissLoadDialogs`
-- `trainworld/app/src/game/sharedSave.ts#*`
-- `trainworld/app/src/game/ui.ts#*`
+- `trainworld/app/src/game/sharedSave.ts#FIELDS#copyFromShare`
+- `trainworld/app/src/game/ui.ts#AskBase#legacyPromptPending`
 - `trainworld/app/src/game/metroOffer.ts#*`
 - `trainworld/app/src/game/metroOffer.test.ts#*`
-- `trainworld/app/src/ui/ToolNotes.tsx#*`
-- `trainworld/app/src/map/lineToolAhead.ts#*`
-- `trainworld/app/src/map/buildSound.ts#*`
-- `trainworld/sim/src/track/wasm/money.rs#set_line_type`
+- `trainworld/app/src/ui/ToolNotes.tsx#use#ConfirmationLines#Ask#redrawLegacyStations#ToolNotes`
+- `trainworld/app/src/map/lineToolAhead.ts#lineGuess`
+- `trainworld/app/src/map/buildSound.ts#soundOf`
+- `trainworld/sim/src/track/wasm/money.rs#set_line_type#batch_quote`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/messages/ar.json`
 - `trainworld/app/src/i18n/messages/ca.json`
@@ -108,7 +108,7 @@ Changelog: none now; it belongs to 0.6's item about train types.
 
 ## Size and order
 
-About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text files. Beside T-7996, T-8014 and T-7998: other parts of the same files, and only new keys in the text files.
+About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text files. Beside T-8014, T-7998 and T-8009. With T-7964 it shares `applyInner`, `EditOp`, `ToClock` and `ClockClient`, and with T-7996 `cs`, at other lines (read in their trees 12-27): no real clash, but the overlap tool counts by item and refuses the start until those have landed.
 
 ## Test and run
 

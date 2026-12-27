@@ -104,7 +104,7 @@ Changelog: none now for maglev; the new modes get their items with 0.6. One fix,
 - `trainworld/sim/src/track/wasm/edits.rs#*`
 - `trainworld/sim/src/track/wasm/draw.rs#set_flyover_speed`
 - `trainworld/sim/src/track/wasm/bridges.rs#stored_ramp`
-- `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
+- `trainworld/sim/src/track/wasm/money.rs#FleetRow`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
 - `trainworld/sim/src/track/wasm/ramp_speed_tests.rs#*`
 - `trainworld/sim/src/app_tables.rs#*`

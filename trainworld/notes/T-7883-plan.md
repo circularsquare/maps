@@ -111,7 +111,7 @@ One sentence for both would still count as two by the goal's own words, so they 
 Both new tests are named by the new rows, so the count of unnamed ones doesn't rise. Run `agent_cargo.py test write_track_specs --ignored`, then `test --full` once plain and once with `--next`; typecheck; `node trainworld/checks/held-saves.mjs --new <the tree's WASM>` (put master's result here at launch); `edit-work.mjs <tree> --saves typical` once, since the router's guard and the edge checks run on every edit. No game run: nothing to see.
 
 ## Production files
-- `trainworld/sim/src/track/params.rs#TrackKind#TrackSpec#TRACK_SPECS#NEXT_TRACK_SPECS#TrainType#TrainSpec#WATER_SPAN_MAX`
+- `trainworld/sim/src/track/params.rs#ramp_for#TrackKind#TrackSpec#scaled#rules_for_test#TrainType#TrainSpec#of_line`
 - `trainworld/sim/src/app_tables.rs#render_ts`, `trainworld/app/src/game/trackSpecs.ts` (generated)
 - `trainworld/sim/src/track/compile.rs#build_node_tracks#cut_from#turns_into#turn_track`
 - `trainworld/sim/src/track/perdir.rs#one_way_kept`, `trainworld/sim/src/track/net/propose.rs#build_cands`
@@ -122,7 +122,7 @@ Both new tests are named by the new rows, so the count of unnamed ones doesn't r
 - `trainworld/sim/src/track/capacity.rs#running#line_active_rail#stretches`, `trainworld/sim/src/track/capacity/sections.rs#live_ports`
 - `trainworld/sim/src/track/spacing.rs`, `trainworld/sim/src/track/nudge.rs#nudgeable`, `trainworld/sim/src/track/move_train.rs#move_range`
 - `trainworld/sim/src/track/gap_pass.rs`, `trainworld/sim/src/track/gap_pass/auto.rs`, `trainworld/sim/src/track/span/gaps.rs#line_pats#shared_hops#groups`
-- `trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
+- `trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade`, `trainworld/sim/src/track/wasm/money.rs#FleetRow`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/edit_table_tests.rs`
 - `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`, `trainworld/app/src/game/fleets.ts`, `trainworld/app/src/game/fleets.test.ts`, `trainworld/app/src/game/trainPicks.test.ts`
 - `trainworld/app/src/game/trainTypes.ts#MODE_OF_TYPE`, `trainworld/app/src/map/trackStrokes.ts#strokeLooks`, `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`, `trainworld/app/src/ui/MoneyTab.tsx#fleetCostTip`

@@ -47,7 +47,7 @@ Changelog: one item, `--area scheduling --fix`, for the cash rule, which today's
 
 ## Production files
 
-- `trainworld/sim/src/track/params.rs#NEXT_TRAIN_TYPES`
+- `trainworld/sim/src/track/params.rs#TrainSpec` (its table for the next rules: the overlap tool counts a table under the item above it)
 - `trainworld/sim/src/track/world/history.rs#commit_edit#step_paid`
 - `trainworld/sim/src/track/wasm/kept_tests.rs`
 - `trainworld/app/src/game/trackSpecs.ts#NEXT_CHANGES`

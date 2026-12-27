@@ -1,7 +1,7 @@
 # T-7998: rubber-tyred metro, under the next rules (landing 11)
 
 Written 12-27 by reading master b4584634f and T-7930's tree (275b2b1b0); nothing was run. Checked 12-27 (notes/T-7998-check.md): the simplest model; its fixes are at the end.
-**Order, changed 12-27:** after T-8014 (both change `NEXT_TRAIN_TYPES`). It may run beside T-7996: the Production files now name parts, and none is shared but the text files, where both only add keys.
+**Order, changed 12-27:** after T-8014 (both change `NEXT_TRAIN_TYPES`). It shares no line with T-7996, but see "Size and order".
 
 **The rule:** rubber-tyred metro is one more row in each table monorail is in: a kind of track, a type of train, a pool of cars, a track type, a station kind. No code asks "is it rubber-tyred" but the map's look. Hers (12-23): "yeah rubber tired metro is basically monorail with its own thing / own tracks."
 
@@ -66,9 +66,9 @@ Changelog: none now; the new modes get their items with 0.6.
 
 ## Production files
 
-- `trainworld/sim/src/track/params.rs#TRACK_KINDS#TrackKind#TRACK_SPECS#NEXT_TRACK_SPECS#TrainType#TRAIN_TYPES#NEXT_TRAIN_TYPES#kind_tests`
+- `trainworld/sim/src/track/params.rs#ramp_for#TrackKind#scaled#rules_for_test#TrainType#TrainSpec#of_line#t4484_on_sight_and_ramps_are_row_values#t4483_only_train_tram_and_high_speed_track_join_other_kinds` (the tables and constants, named as the overlap tool counts them)
 - `trainworld/sim/src/track/upgrades.rs#price`
-- `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
+- `trainworld/sim/src/track/wasm/money.rs#FleetRow`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7691_a_lines_type_follows_its_stops_and_pick`
 - `trainworld/app/src/game/trackSpecs.ts#TRACK_SPECS#TRAIN_TYPES#NEXT_CHANGES`
 - `trainworld/app/src/game/trackKinds.ts#TRACK_TYPES`
@@ -130,7 +130,7 @@ Changelog: none now; the new modes get their items with 0.6.
 
 ## Size and order
 
-About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-8014. Beside T-7996 and T-7985, not beside T-7997. The row takes its station's upkeep rate from `..REGULAR`, so it doesn't matter which of this and T-7996 lands first; the second to land writes trackSpecs.ts again with the ignored test.
+About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-8014. Beside T-7985, not beside T-7997. T-7996 changes other lines of the same tables (read in its tree 12-27), but the overlap tool counts all kinds' rows as one part and refuses the start until it has landed. The row takes its station's upkeep rate from `..REGULAR`, so it doesn't matter which of this and T-7996 lands first; the second to land writes trackSpecs.ts again with the ignored test.
 
 ## Test and run
 
