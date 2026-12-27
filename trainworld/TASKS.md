@@ -432,6 +432,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
+- T-8014 [P2] {L:other-modes} New Train numbers, and old missing cars never stop edits
+  - Context: Anita 12-27 on T-7995's figures: 'yeah just put them in'. On old games short of cars: 'it can just charge them money to be consistent', 'they can go negative?' Today an edit is refused when the cars missing from before cost more than the cash.
+  - Goal: Under the next rules trains run on the agreed numbers, and an old game short of cars can be edited on low cash
+  - Other: Plan: notes/T-8014-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -540,10 +544,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
-- T-7855 [P3] {L:track-drawing} A line swells where its two tracks close in
-  - Context: 8800 tester, 12-25: Boston save, Blue Line (219), Washington, -77.0199, 38.9015, zoom 16.3: just east of the station the line is a thick lump, 3.4 to 4.0 px over, in 3 places. Not traced. Picture: artifacts/trainworld/review/8800-cb51ccb9e/boston-blue-z16.3.png
-  - Goal: The line keeps one width there at every zoom
-  - Other: After 0.5.2, the track lead first
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.

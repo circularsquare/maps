@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7855 [P3] {L:track-drawing} A line swells where its two tracks close in (2026-12-27): closed without code: dropped. One place in one save, about 7 px too thick for 130 px, gone by zoom 16.7; a fix would change how bundles are found and could move lines elsewhere (notes/T-7855-plan.md, with the cheapest proof if reopened)..
 - T-8005 [P2] {L:other-modes} A game that opens short of cars gets them free (2026-12-27): closed without code: dropped. Anita 12-27: 'it can just charge them money to be consistent ... they can go negative'. The next edit already charges the missing cars; landing 7 makes sure it is never refused for cash..
 - T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast (2026-12-27): closed without code: dropped. Read on master (notes/T-7917-plan.md): the extra trial costs about 3-15 ms a hover and runs in the worker; the suggested skip would hide a real clash (R36). Reopen if a branch hover onto a moved busy piece counts over 1,000 M..
 - T-8001 [P2] {L:other-modes} Monorail is its own mode, with a box in Modes (2026-12-27): Under the next rules monorail has its own box in the Modes window and is counted apart from trains in the line filters, station timetables and trip shares. Published play has no monorail button. The Modes button is a gray plus, a call made mid-build and written at the top of the plan. Close check (Neon): done.
