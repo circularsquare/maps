@@ -781,9 +781,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs
   - Context: Found planning T-8034 (notes/T-8034-plan.md): demand_mem passes the solver only bus stretches and gaps, so the landing's figure diff misses changes to tram stops, stairs, passages, spans, islands and carry-on runs. Its --next run also uses today's riders a car for Train and High speed (notes/T-8014.md, end).
   - Goal: demand_mem gives the solver every network input the game does, under today's and the next rules
-- T-8045 [P3] {L:checks} The code health review counts only real fixes
-  - Context: Found planning T-8029: FIX_WORDS in tools/code_health.py matches words such as 'broken' and 'no longer' in commit subjects, so feature work counts as fixes and files rank too high. T-8033 and T-8037 were ranked by those counts.
-  - Goal: A file's fix count holds only commits that mend a fault, shown on the 12-27 numbers
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
@@ -794,9 +791,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
   - Context: notes/code-health-2026-12-27-ui.md finding 8 and notes/code-health-2026-12-27-demand.md finding 7: bays, focus, and keepSlack in app/src/perfFlags.ts (used in map/rendererParts.ts, workers/demandAside.ts, workers/demandClientMemory.ts, docs/demand-runtime.md) have no live check or tool. LegacyPack, single_pack, Built.closed, and Built.legacy_commutes in sim/src/demand/intercity.rs and intercity/build.rs serve only sites fixtures in intercity/tests.rs. Keep fareHold and carryWasm.
   - Goal: The bays, focus and keepSlack switches and `legacy_commutes` are gone, and the old single pack is compiled only for tests.
-- T-8033 [P3] {L:code-health} Break DemandClient shared state bag and test scheduling rules
-  - Context: notes/code-health-2026-12-27-demand.md finding 1: split DemandClient modules in app/src/workers/ (demandClientSolve.ts, demandClientPublish.ts, demandClientMemory.ts, demandClientPacks.ts, demandQueries.ts, demandAside.ts, demandClientCache.ts, demandProgress.ts, demandLodState.ts) share 750 this.h. reaches, driving 18 fixes in Publish and Solve alone. Extract pure scheduling rules with Node tests, split 309-line receive(), and narrow sibling interfaces. Counted from the landing log (T-8045): demandClientPublish.ts 24 fixes in 14 days, demandClientSolve.ts 12.
-  - Goal: Direct cross-module writes to sibling DemandClient fields, the monolithic receive() handler, and bag-mocked scheduling tests in demandKept.test.ts are gone.
+- T-8033 [P3] {L:code-health} {after:T-7916} Tests hold when the city in view is calculated
+  - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
+  - Goal: Putting each of the three old conditions back makes a test fail
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
   - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
