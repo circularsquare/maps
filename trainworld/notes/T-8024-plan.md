@@ -2,6 +2,8 @@
 
 **Agreed (orchestrator, 12-27), with the check's fixes (T-8024-check.md, simplest, PASS WITH FIXES); these win over the text below:** the new asserts of tests 1 and 2 are approved. Test 1 also asserts that its list of locals leaving 08:00 to 18:00 isn't empty and has waits. The proof builds the WASM first (`agent_cargo.py wasm`), then `node trainworld/checks/edit-work.mjs <tree> --saves typical`, which counts work, bytes and the lines a first edit changes. On loading a settled save nothing may change. If an assert further down in tests 2 or 3 fails at the new speeds, stop and report. Starts after T-8014, T-7653 and T-7266.
 
+**Two more calls while it was built (orchestrator, 12-27), on rule 3's test.** An old save works its end waits out once on load and keeps them; it needn't find the ones an edit found. The weekend part gets a new setup (a fresh world, the express's own weekend first, then the passing tracks), its three asserts unchanged.
+
 
 Read 12-27 in tree t8014 (f2203ccdd) and its last `--full --next` test log. Nothing was run. Paths without a folder are in `trainworld/sim/src/track/`.
 **One of the four is a real, small fault (4). Two are tests that lean on speed (1, 2). One (3) is a known weakness that no save has met.**
