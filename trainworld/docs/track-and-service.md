@@ -780,32 +780,18 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   ground, so the low end of a ramp counts too: bridge and tunnel approaches start on land. Flat track at a fraction
   is too low over water under a whole level (so 0.4 and 0.6, and -0.4 and -0.6, are refused; a ramp's upper half
   passes as before), `geom::low_over_water` (T-4754).
-- **A bridge by itself** (T-656, `track/bridge.rs`): a segment drawn through points at level 0
-  (every vertex level 0, no clicked corners) that crosses water is raised to level 1 over each
+- **A bridge by itself** (T-656, `track/bridge.rs`): a route drawn at level 0 (clicked corners and a snapped
+  real route's included, T-667, T-727) that crosses water is raised to level 1 over each
   crossing. The ramp up (the route's length, "Levels": 200 m at 160) ends 14.5 m before the water and the ramp down starts 14.5 m after
-  it, so both lie on land; everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
-  one bridge, since the ramp down and the ramp up would not fit between them. The shape is
-  unchanged: a drawn ramp is centred between two vertices of different levels, so each ramp gets a
-  vertex either side of it (at least 100 m from its centre, nearer an existing vertex where that
-  is one); on a straight that is a PI with no turn, on an arc the arc is cut into arcs of its own
-  radius, one PI each, and every PI of the segment gets its radius set. The ramps are laid one after
-  another along the segment, each as close to its water as fits: one that a curve or a vertex keeps
-  off its place moves back in steps of 25 m, up to 400 m, on its own. Where the ramp down after one
-  crossing and the ramp up before the next have no room between them, the bridge stays up over the
-  land between, priced as any viaduct [T-2414]. Quad
+  it, so both lie on land, on straights and curves alike; everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
+  one bridge, since the ramp down and the ramp up would not fit between them: it stays up over the land
+  between, priced as any viaduct [T-2414]. The shape is unchanged and gets no corners: the ramps are stored
+  beside it (`heights::Line`), and the route is cut into pieces as any other, with no joint on a ramp. Quad
   track bridges each pair on its own. One edit and one undo step; the preview (`preview_route`)
   and `add_route` share the code, so the ghost shows the bridge, its price and the elevation
-  reached (`0 +1` in the tag). Another level is left as drawn. A route through clicked corners (the
-  edit API's `pis`, as the real-network snap sends them, T-727) is bridged the same way when every
-  corner is at ground level, the bridge's vertices cut into pieces with the corners [T-667].
-  Through more than 16 vertices (a snapped real route) each stretch of water is bridged on its
-  own, between the corners 4 km of chainage either side, those corners keeping the radii the
-  whole route gives them (water read every 3.1 m, a quarter of the usual step, since each piece
-  is checked with its own samples); where that finds no room the stretch is raised whole from a
-  corner before the water to one after it, the ramps starting as late and ending as soon as they
-  can while the water and 14.5 m either side stay up, spread over as many short legs as they need
-  (T-1895, above); with no room even so (water just past an end) the route is refused as below
-  [T-727d, T-1187; `bridge::bridge_long`].
+  reached (`0 +1` in the tag). Another level is left as drawn.
+  Through more than 16 vertices (a snapped real route) the water is read every 3.1 m, a quarter of the usual
+  step, since each piece is checked with its own samples [T-1187].
   A new end (a free click, not track already there) over water, or on land with no room for its
   ramp before the water, stays up at level 1, with no ramp on its side, so a segment may end or
   start mid-river or on an island with one ramp, or none; quad track's express pair, sharing that
@@ -816,18 +802,17 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   end a level up in the same edit: the end's piece of track ramps up to it as close to it as fits,
   what that piece has up already staying up, so a bridge just before the end carries on to it
   (`raise_end`) [T-2414]. With no room otherwise (water within 215 m of a station, a junction,
-  track the segment branches off or built track at its start or end, or a curve that leaves no
-  vertex room) the edit is refused, naming the end short of room where there is one:
+  track the segment branches off or built track at its start or end) the edit is refused, naming the end short of room where there is one:
   `BridgeNoRoomStation` "Not enough space for a bridge ramp between the station and the water",
   `BridgeNoRoomJunction` "... between the junction and the water", `BridgeNoRoomBuilt` "...
   between the built track and the water", else `BridgeNoRoom` "Not enough space for bridge ramps"
   (T-1852, T-2414)
-- **Ramping over track** (T-1615, `draw.rs` `shaped`, `bridge::ramp_over`): with the Build tab's
+- **Ramping over track** (T-1615, `wasm/bridges.rs` `shaped`, `bridge::over`): with the Build tab's
   ramp switch on (the default; `set_route_ramp`), a route that would cross other track flat (both
   at the route's level, the other not on a ramp, more than `SHARED_NODE_CLEAR` 25 m from the
   route's ends) goes a level over it, or under it from -1 down. It is the bridge above with the
   crossings as the stretches to clear (each a point, 14.5 m clear on either side), seen with the
-  route's level as 0 and the way taken as up: the same ramps, vertex placement, 25 m shifts
+  route's level as 0 and the way taken as up: the same ramps
   and sharing of one rise between crossings closer than two ramps and their shores. A crossing with a station
   within 400 m of it (any track's) is a stretch half that station's platform plus 10 m each way
   instead, so the bridge keeps a level stretch for a station of the new track there; where its

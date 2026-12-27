@@ -1,4 +1,4 @@
-//! Bridge and ramp shaping for drawn routes (`bridged`, `shaped`, `raise_end`, `flat_spans`).
+//! Where a drawn route's levels become ramps (`shaped`), and what that needs (`bridged`, `raise_end`, `flat_spans`).
 
 use super::*;
 
@@ -7,22 +7,17 @@ impl TrackApi {
     /// none. With no room on land for the ramps it is left as drawn and `bridge_refused` set, so the
     /// edit fails and says why (`bridge_refusal`). `lift`: which ends are new nodes, free to stay
     /// up on the bridge where they are over water (T-1269).
-    pub(super) fn bridged(&mut self, shape: &[Pi], lift: [bool; 2]) -> Option<Vec<Pi>> {
+    fn bridged(&mut self, shape: &[Pi], lift: [bool; 2]) -> Option<Line> {
+        let mask = self.w.net.water_mask.as_ref();
         // T-3106: street tram track follows a street, which crosses water on a bridge of its own
-        if self.route_kind == TrackKind::StreetTram {
+        if self.route_kind == TrackKind::StreetTram || mask.is_empty() || shape.iter().all(|p| !p.level.is_ground()) {
             return None;
         }
-        let scaled = self.w.net.frame().scaled();
-        let mask = self.w.net.water_mask.as_ref();
-        // a snapped real route (T-727d) bridges each river on its own
-        let b = bridge::with_min_radius(self.route_kind.spec().min_radius, || if shape.len() > LONG_ROUTE_VERTS { bridge::bridge_long(shape, scaled, mask, lift) } else { bridge::bridge(shape, scaled, mask, lift) });
-        match b {
-            Ok(b) => b,
-            Err(bridge::NoRoom) => {
-                self.bridge_refused = true;
-                None
-            }
-        }
+        let f = geom::fit_min(shape, self.w.net.frame().scaled(), R_CAP, self.route_kind.spec().min_radius);
+        let wet = bridge::water(mask, &f, shape.len() > LONG_ROUTE_VERTS);
+        let b = bridge::over(&f, shape, &wet, [Lv::GROUND, Lv::of(1)], lift);
+        self.bridge_refused |= b.is_err();
+        b.ok().flatten()
     }
 
     /// T-2414: what a bridge refusal names: the end of `shape` (start first) with water within a
@@ -31,7 +26,7 @@ impl TrackApi {
     pub(super) fn short_end(&self, shape: &[Pi], ends: [&Resolved; 2], free: [bool; 2], station: [bool; 2]) -> Issue {
         let net = &self.w.net;
         let f = geom::fit_in(shape, net.frame().scaled());
-        let wet = bridge::water(net.water_mask.as_ref())(&f, false);
+        let wet = bridge::water(net.water_mask.as_ref(), &f, false);
         let (Some(first), Some(last)) = (wet.first(), wet.last()) else { return Issue::BridgeNoRoom };
         let reach = geom::ramps().per_level + 2.0 * WATER_STEP;
         for k in 0..2 {
@@ -77,7 +72,6 @@ impl TrackApi {
         if !at_b {
             line = line.flipped(net.edge_len[e as usize]);
         }
-        let scaled = net.frame().scaled();
         // the stretches up now, along the piece from its far end
         let g = net.fit_line(&line);
         let now = line.drawn(&g);
@@ -94,26 +88,15 @@ impl TrackApi {
         }
         let last = now.len() - 1;
         let shape: Vec<Pi> = now.iter().enumerate().map(|(i, p)| if i == 0 || i == last { *p } else { Pi { level: Lv::GROUND, ..*p } }).collect();
-        let water = bridge::water(net.water_mask.as_ref());
-        let street = d.kind == TrackKind::StreetTram;
-        let near_end = |f: &geom::Fit, fine: bool| {
-            let mut s = if street { vec![] } else { water(f, fine) };
-            s.extend(held.iter().copied());
-            s.push([f.len - 1e-3, f.len]);
-            s.sort_by(|a, b| a[0].total_cmp(&b[0]));
-            s
-        };
+        let mut wet = if d.kind == TrackKind::StreetTram { vec![] } else { bridge::water(net.water_mask.as_ref(), &g, shape.len() > LONG_ROUTE_VERTS) };
+        wet.extend(held);
+        wet.push([g.len - 1e-3, g.len]);
+        wet.sort_by(|a, b| a[0].total_cmp(&b[0]));
         let up_node = |m: u32| net.node_data(m).map(|p| Op::Node { id: m, data: Some(NodeData { level: Lv::of(1), ..p }) });
         let far = if at_b { d.a } else { d.b };
         let mut ops = vec![up_node(n)?];
-        match bridge::ramp_over(&shape, scaled, &near_end, Lv::GROUND, true, [false, true], shape.len() > LONG_ROUTE_VERTS, MAX_LEVEL) {
-            Ok(Some(mut up)) => {
-                if !at_b {
-                    up.reverse();
-                }
-                d.pis = geom::corners(&up[1..up.len() - 1]);
-                d.ramps = net.decide(&up, net.edge_ramps(e));
-            }
+        match bridge::over(&g, &shape, &wet, [Lv::GROUND, Lv::of(1)], [false, true]) {
+            Ok(Some(up)) => d.ramps = if at_b { up.ramps } else { up.flipped(g.len).ramps },
             // a piece too short for the ramp from another dead end goes up whole, as a new end
             // with no room would have
             _ if self.dead_end_on_ground(far) && now[0].level.is_ground() => {
@@ -142,80 +125,61 @@ impl TrackApi {
         if net.node_ok(n) { net.ports_at(n).ends().iter().map(|&c| c >> 1).collect() } else { vec![] }
     }
 
+    /// The drawing `shape` as the line it is laid as: its corners, and its levels as ramps. It is bridged over water, or
+    /// ramped over or under track it crosses (`ramped`), else as drawn, a ramp in the middle of each leg that changes level.
+    pub(super) fn shaped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2]) -> Line {
+        self.ramped(shape, lift, on)
+            .unwrap_or_else(|| Line { v: geom::corners(shape), from: shape[0].level, ramps: self.w.net.decide(shape, geom::ramps()) })
+    }
+
     /// `shape` as `bridged` makes it; with a ramp to try (T-1615) and track crossed at the shape's
     /// own level, ramped over or under that track instead: up first from level 0 or above, down
     /// first from -1 or below. Going up from level 0 clears the water in the same pass. Sets
     /// `ramp_found` where there is such track, and `ramp_failed` where the ramps have no room. `on`: the pieces the
     /// shape meets at each end (`pieces_met`).
-    pub(super) fn shaped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2]) -> Option<Vec<Pi>> {
+    pub(super) fn ramped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2]) -> Option<Line> {
         let n = shape.len();
         if self.ramp_try == Ramp::Flat || n < 2 {
             return self.bridged(shape, lift);
         }
         let net = &self.w.net;
-        let scaled = net.frame().scaled();
-        let f = geom::fit_in(shape, scaled);
-        if !f.issues.is_empty() {
+        let mut f = net.fit(shape);
+        let mut levels = if n > 2 { vec![shape[n / 2].level] } else { vec![shape[0].level, shape[1].level] };
+        levels.dedup();
+        if !f.issues.is_empty() || levels.len() == 2 && (levels[0] - levels[1]).fifths().abs() != Lv::STEP {
             return self.bridged(shape, lift);
         }
-        let base = if n > 2 {
-            shape[n / 2].level
-        } else if shape[0].level == shape[1].level {
-            shape[0].level
-        } else if (shape[0].level - shape[1].level).fifths().abs() == Lv::STEP {
-            if !flat_spans(net, &f, shape[0].level, shape[0].level.m(), on).is_empty() {
-                shape[0].level
-            } else if !flat_spans(net, &f, shape[1].level, shape[1].level.m(), on).is_empty() {
-                shape[1].level
-            } else {
-                return self.bridged(shape, lift);
-            }
-        } else {
-            return self.bridged(shape, lift);
-        };
-        if (n > 2 || shape[0].level == shape[1].level) && flat_spans(net, &f, base, base.m(), on).is_empty() {
-            return self.bridged(shape, lift);
-        }
-        self.ramp_found = true;
+        let crossed = levels.into_iter().map(|l| (l, flat_spans(net, &f, l, l.m(), on))).find(|c| !c.1.is_empty());
+        let Some((base, crossed)) = crossed else { return self.bridged(shape, lift) };
         let up = (base >= Lv::GROUND) == (self.ramp_try == Ramp::First);
+        let to = base.up(if up { 1 } else { -1 });
         // street tram track stays on its street: neither raised over water nor left off the ground at an end
         let street = self.route_kind == TrackKind::StreetTram;
-        let wet = up && base.is_ground() && !street;
+        let wet = if up && base.is_ground() && !street { bridge::water(net.water_mask.as_ref(), &f, n > LONG_ROUTE_VERTS) } else { vec![] };
         let lift = if street { [false; 2] } else { lift };
-        let water = bridge::water(net.water_mask.as_ref());
-        // seen from `ramp_over`, the route runs at level 0. T-1708: first with room for a station
-        // beside each crossed track's station, then without.
-        let mut r = Err(bridge::NoRoom);
-        for room in [true, false] {
-            let spans = |f: &geom::Fit, fine: bool| {
-                let mut s = flat_spans(net, f, base, 0.0, on);
-                if room {
-                    for w in &mut s {
-                        let (x, y, _) = geom::pos_at(&f.pieces, w[0]);
-                        let h = station_room(net, x, y);
-                        (w[0], w[1]) = ((w[0] - h).max(0.0), (w[1] + h).min(f.len));
-                    }
+        let try_ramps = |room: bool| {
+            let mut s = crossed.clone();
+            if room {
+                for w in &mut s {
+                    let (x, y, _) = geom::pos_at(&f.pieces, w[0]);
+                    let h = station_room(net, x, y);
+                    (w[0], w[1]) = ((w[0] - h).max(0.0), (w[1] + h).min(f.len));
                 }
-                if wet {
-                    s.extend(water(f, fine));
-                    s.sort_by(|a, b| a[0].total_cmp(&b[0]));
-                }
-                s
-            };
-            r = bridge::ramp_over(shape, scaled, &spans, base, up, lift, n > LONG_ROUTE_VERTS, self.level_reach);
-            if r.is_ok() {
-                break;
             }
-        }
+            s.extend(&wet);
+            s.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            bridge::over(&f, shape, &s, [base, to], lift)
+        };
+        // T-1708: first with room for a station beside each crossed track's station, then without
+        let line = if to.out_of_reach(base, self.level_reach) { None } else { try_ramps(true).or_else(|_| try_ramps(false)).ok().flatten() };
         // a ramp onto a flat crossing at the next level does not fit either
-        let to = base.up(if up { 1 } else { -1 });
-        match r {
-            Ok(Some(v)) if flat_spans(net, &geom::fit_in(&v, scaled), to, to.m(), on).is_empty() => Some(v),
-            _ => {
-                self.ramp_failed = true;
-                None
-            }
-        }
+        let line = line.filter(|l| {
+            f.vert = heights::vert(l.from, &l.ramps, f.len);
+            flat_spans(net, &f, to, to.m(), on).is_empty()
+        });
+        self.ramp_found = true;
+        self.ramp_failed |= line.is_none();
+        line
     }
 }
 

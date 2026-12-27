@@ -13,7 +13,7 @@ import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidy
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { hexInt } from "../game/palette";
 import { type Clip, type SaveHeader } from "./saveFile";
-import { MAX_TRACKS, type CrossoverFinalize, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type RouteTrackPick, type StationAt } from "./protocol";
+import { MAX_TRACKS, type CornerInput, type CrossoverFinalize, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type RouteTrackPick, type StationAt } from "./protocol";
 
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
@@ -67,6 +67,9 @@ export function freeEnds(a: TrackApi, at: FreeStation): Float64Array {
 }
 export function pisArr(p: PiInput[]): Float64Array {
   return new Float64Array(p.flatMap((v) => [v.x, v.y, v.radius ?? 0, v.level]));
+}
+export function cornersArr(p: CornerInput[]): Float64Array {
+  return new Float64Array(p.flatMap((v) => [v.x, v.y, v.radius ?? 0]));
 }
 
 /** T-1899: the share of a line's route km on high-speed track, 0 with no route. */
@@ -247,7 +250,7 @@ function applyInner(op: EditOp): Applied {
     }
     case "edgePis": {
       reshapeFor(a, op);
-      const r = a.set_edge_pis(op.edge, pisArr(op.pis));
+      const r = a.set_edge_pis(op.edge, cornersArr(op.pis));
       return { r, noop: r === 0 && a.last_noop() };
     }
     case "moveNode": {

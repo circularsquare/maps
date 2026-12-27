@@ -15,8 +15,8 @@ import { edit, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import { queryClock } from "../workers/clockClient";
-import type { PiInput } from "../workers/protocol";
-import type { Level, TrackEdge } from "../game/types";
+import type { CornerInput } from "../workers/protocol";
+import type { TrackEdge } from "../game/types";
 import { toLocal } from "./geo";
 import { live } from "./live";
 import { strokeLook, strokesFromPreview } from "./trackStrokes";
@@ -33,7 +33,6 @@ export interface EdgePi {
   y: number;
   /** set radius m, 0 = auto (SPEC 6.1) */
   radius: number;
-  level: number;
   /** the radius the curve has (0 = no curve) and its speed limit */
   used: number;
   kmh: number;
@@ -48,12 +47,12 @@ export interface EdgePi {
 /** `TrackApi.edge_pis` in objects. */
 export function parseEdgePis(d: Float64Array): EdgePi[] {
   const pis: EdgePi[] = [];
-  for (let i = 0; i + 10 <= d.length; i += 10)
-    pis.push({ x: d[i], y: d[i + 1], radius: d[i + 2], level: d[i + 3], used: d[i + 4], kmh: d[i + 5], mx: d[i + 6], my: d[i + 7], sx: d[i + 8], sy: d[i + 9] });
+  for (let i = 0; i + 9 <= d.length; i += 9)
+    pis.push({ x: d[i], y: d[i + 1], radius: d[i + 2], used: d[i + 3], kmh: d[i + 4], mx: d[i + 5], my: d[i + 6], sx: d[i + 7], sy: d[i + 8] });
   return pis;
 }
 
-const toInput = (p: EdgePi): PiInput => ({ x: p.x, y: p.y, level: p.level as Level, radius: p.radius });
+const toInput = (p: EdgePi): CornerInput => ({ x: p.x, y: p.y, radius: p.radius });
 
 function edgePreviewStrokes(a: PreviewAnswer, bad: boolean, d: TrackEdge | undefined) {
   return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), strokeLook(kindOf(d ?? {})), !!a.member);

@@ -284,7 +284,7 @@ impl TrackApi {
         let (t, drawn) = self.trial_drawn(Op::Batch(trial_ops), |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.line));
         let (drawn, corners) = drawn.unzip();
         self.preview_corners = corners.unwrap_or_default();
-        let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), None, r.tracks, r.kind);
+        let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), r.tracks, r.kind);
         self.put_drawn(&mut out, 5 + 4 * r.line.v.len(), drawn);
         out
     }
@@ -382,11 +382,7 @@ impl TrackApi {
                 .find(|&k| s >= f.vert_s[k] && s <= f.vert_s[k + 1])
                 .unwrap_or(d.pis.len());
             d.pis.insert(idx.min(d.pis.len()), Corner::new(quant(px), quant(py), 0.0));
-            let mut out = Vec::with_capacity(d.pis.len() * 4);
-            for p in &d.pis {
-                out.extend([p.x, p.y, p.radius, 0.0]);
-            }
-            Ok(out)
+            Ok(d.pis.iter().flat_map(|p| [p.x, p.y, p.radius]).collect::<Vec<_>>())
         });
         match flat {
             Ok(pis) => self.set_edge_pis_plan(id, &pis),

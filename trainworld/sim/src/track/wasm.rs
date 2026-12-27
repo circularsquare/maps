@@ -77,8 +77,8 @@ pub struct TrackApi {
     removal_done: Vec<f64>,
     /// The last route the drawing tool asked about: (cost, length, issues), and its vertices.
     route_vertices: Vec<Pi>,
-    /// The express pair of the last quad route asked about (T-255), else empty.
-    route_express: Vec<Pi>,
+    /// The express pair of the last quad route asked about (T-255), else None.
+    route_express: Option<Line>,
     /// T-4776: how many tracks each piece of the last route asked about has (`route_tracks`).
     route_tracks: u8,
     /// T-4865: centre-to-centre spacing between parallel tracks of routes laid by the drawing tool, m (`set_track_spacing`).
@@ -102,8 +102,8 @@ pub struct TrackApi {
     crossover_offer: Option<crossovers::OfferState>,
     /// T-5475: active during a dry run (`edits::dry`), holding the rollback stack for trial commits.
     dry: Option<edits::DryRun>,
-    /// T-3092: the crossing legs of the flyovers the last route asked about lays, each with its ramps.
-    route_legs: Vec<(Vec<Pi>, geom::Ramps)>,
+    /// T-3092: the crossing legs of the flyovers the last route asked about lays.
+    route_legs: Vec<Line>,
     /// T-5770: per-track platform polylines of the last station preview (`preview_platform_way`).
     preview_way: Vec<f64>,
     /// `rail_polylines` of the last open-ground station preview's piece (`preview_rails`).
@@ -122,9 +122,9 @@ pub struct TrackApi {
     rebuild_looks: Vec<f64>,
     /// T-3092: how many junctions of the last route asked about fell back to flat for want of room.
     flyover_fell_back: u32,
-    /// T-656: the last route's alignment once bridged over water (what is built and drawn), else
-    /// empty; `route_vertices` stays the shape the player drew.
-    route_bridged: Vec<Pi>,
+    /// The last route as it is laid (`shaped`); None where it is laid beside track there already. `route_vertices` keeps
+    /// the levels the player drew.
+    route_line: Option<Line>,
     /// T-656: the last route crossed water and had no room for a bridge's ramps.
     bridge_refused: bool,
     /// T-2414: what the refusal names, `BridgeNoRoom` or the end short of room.
@@ -315,6 +315,11 @@ fn pis_from(flat: &[f64]) -> Vec<Pi> {
     flat.chunks_exact(4).map(|c| Pi::new(c[0], c[1], c[2], Lv::of_levels(c[3])).quantised()).collect()
 }
 
+/// The corners of a reshape: x, y, radius (0 = auto) each.
+fn corners_from(flat: &[f64]) -> Vec<Corner> {
+    flat.chunks_exact(3).map(|c| Pi::new(c[0], c[1], c[2], Lv::GROUND).quantised().corner()).collect()
+}
+
 /// Where a drawn route starts or ends.
 #[derive(Clone, Copy, Debug)]
 enum End {
@@ -400,7 +405,7 @@ impl TrackApi {
             last_trains: 0.0,
             removal_done: vec![],
             route_vertices: vec![],
-            route_express: vec![],
+            route_express: None,
             route_tracks: 2,
             route_pitch: TRACK_PITCH_M,
             route_laid_ways: vec![],
@@ -423,7 +428,7 @@ impl TrackApi {
             preview_corners: vec![],
             rebuild_looks: vec![],
             flyover_fell_back: 0,
-            route_bridged: vec![],
+            route_line: None,
             bridge_refused: false,
             bridge_short: Issue::BridgeNoRoom,
             route_tangent: false,

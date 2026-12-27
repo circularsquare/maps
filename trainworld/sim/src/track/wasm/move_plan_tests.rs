@@ -33,12 +33,12 @@ fn t4864_reshape_built_curve_overlay_undo_discard_and_construct() {
     let cash0 = a.cash();
 
     // Preview reshaping the built edge with a curve PI at (2000, 400)
-    let pv = a.preview_edge(e, &[2000.0, 400.0, 0.0, 0.0]);
+    let pv = a.preview_edge(e, &[2000.0, 400.0, 0.0]);
     assert_eq!(pv[0], 1.0, "preview should succeed: {}", a.issues());
     assert!(!a.has_move_plan(), "preview must not mutate MovePlan");
 
     // Apply reshape -> enters MovePlan; laid edge and running line stay untouched
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
     assert!(a.has_move_plan());
     assert_eq!(a.w.net.edge_len[e as usize], laid_len, "laid edge must stay live and unchanged");
     assert!(a.w.svc.lines[l as usize].running, "running line must stay running");
@@ -142,7 +142,7 @@ fn t4864_off_group_and_off_blueprint_station_not_constructed() {
     assert!(b.w.net.station_off(st_bp));
 
     // Reshape built edge eb -> active MovePlan (projects st_bp into move_plan.anchors).
-    assert_eq!(b.set_edge_pis(eb, &[1500.0, 300.0, 0.0, 0.0]), 0, "{}", b.issues());
+    assert_eq!(b.set_edge_pis(eb, &[1500.0, 300.0, 0.0]), 0, "{}", b.issues());
     let quote = b.move_plan_cost();
     let cash_b = b.cash();
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
@@ -173,7 +173,7 @@ fn planned_joint(a: &mut TrackApi, j: u32, branch: u32) -> (f64, f64, [f64; 2]) 
 fn t7546_a_branch_follows_its_moved_track() {
     use crate::track::{frame::FrameKind, geom, save};
     let (mut a, e, _, _, l) = built_straight_line();
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (bx, by, _) = geom::pos_at(a.w.net.edge_pieces(e), 1300.0);
     let ends: Vec<f64> = [2.0, e as f64, bx, by, 0.0].iter().chain(free(2400.0, 1500.0).iter()).copied().collect();
@@ -185,10 +185,10 @@ fn t7546_a_branch_follows_its_moved_track() {
     let laid = (a.w.net.edge_data(e), a.w.net.edge_data(branch), a.w.net.node_data(j), a.w.net.line_path(l).to_vec());
     let start = a.save();
 
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 700.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 700.0, 0.0]), 0, "{}", a.issues());
     let once = a.save();
     // Moved again, the piece is still whole and its branch still on it.
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0]), 0, "{}", a.issues());
     let (off, turned, at) = planned_joint(&mut a, j, branch);
     assert!(off < 0.01 && turned < 1e-3, "on the planned rail, leaving along it: {off} m, {turned}");
     assert!((at[0] - bx).hypot(at[1] - by) > 100.0, "the joint moved with the curve");
@@ -277,7 +277,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     let between = a.w.net.node_ports[j as usize].ends()[0] >> 1;
     assert!([a.w.net.edge_a[between as usize], a.w.net.edge_b[between as usize]].contains(&k), "one piece between the joints");
     for (h, y) in [(e, -300.0), (far, 1800.0)] {
-        assert_eq!(a.set_edge_pis(h, &[2000.0, y, 0.0, 0.0]), 0, "{}", a.issues());
+        assert_eq!(a.set_edge_pis(h, &[2000.0, y, 0.0]), 0, "{}", a.issues());
         for n in [j, k] {
             let (off, turned, _) = planned_joint(&mut a, n, between);
             assert!(off < 0.01 && turned < 1e-3, "{off} m, {turned}");
@@ -290,7 +290,7 @@ fn t7546_a_branch_follows_its_moved_track() {
 
     // A straight branch, with no corner to hold its heading, turns with its track.
     let (mut a, e, _, _, _) = built_straight_line();
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (x, y, way) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
     let ends: Vec<f64> = [2.0, e as f64, x, y, 0.0].into_iter().chain(free(x + 900.0 * way.cos(), y + 900.0 * way.sin())).collect();
@@ -299,7 +299,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     let branch = a.w.net.node_ports[j as usize].ends()[0] >> 1;
     assert_eq!(a.set_edge_pis(branch, &[]), 0, "{}", a.issues());
     assert!(a.w.net.edge_data(branch).unwrap().pis.is_empty(), "no corner holds its heading");
-    assert_eq!(a.set_edge_pis(e, &[1500.0, 700.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[1500.0, 700.0, 0.0]), 0, "{}", a.issues());
     let (off, turned, _) = planned_joint(&mut a, j, branch);
     assert!(off < 0.01 && turned < 1e-3, "{off} m, {turned}");
 
@@ -309,7 +309,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let j = a.w.net.joints_on(e).next().unwrap();
     let branch = a.w.net.node_ports[j as usize].ends()[0] >> 1;
-    assert_eq!(a.set_edge_pis(e, &[2200.0, 0.0, 0.0, 0.0, 3000.0, -300.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2200.0, 0.0, 0.0, 3000.0, -300.0, 0.0]), 0, "{}", a.issues());
     assert!(!a.w.net.move_plan.edges.contains_key(&branch));
     assert_eq!(a.construct(&[branch], &[]), 0, "{}", a.issues());
     assert!(!a.has_move_plan());
@@ -333,9 +333,9 @@ fn t7546_a_branch_follows_its_moved_track() {
 /// `built_straight_line`'s track built as a curve, then with a wider curve planned on it. Its line is running.
 fn moved_curve() -> (TrackApi, u32, u32) {
     let (mut a, e, _, _, l) = built_straight_line();
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0]), 0, "{}", a.issues());
     (a, e, l)
 }
 
@@ -435,7 +435,7 @@ fn t7546_track_drawn_on_from_an_end_station_of_a_move() {
     let n = a.w.net.edge_b[e as usize];
     crate::track::wasm::test_util::old_node_station(&mut a, n, 200, "End");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0]), 0, "{}", a.issues());
     let start = a.save();
     let shape = |a: &TrackApi| (geom::pos_at(a.w.net.edge_pieces(e), 0.0), a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
     let laid = shape(&a);
@@ -569,7 +569,7 @@ fn t7546_drawn_track_cut_keeps_its_planned_shape() {
         let (e, s) = this.w.net.anchor_of(m).unwrap();
         Ok((geom::pos_at(this.w.net.edge_pieces(e), s), this.w.net.edge_len[e as usize] - s))
     }).unwrap();
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0]), 0, "{}", a.issues());
     let start = planned_spot(&mut a, drawn, 100.0, 0.0);
     let mid = place(&mut a).0;
     assert_eq!(a.delete_parts(&[drawn], &[1], &[]), 0, "{}", a.issues());
@@ -593,7 +593,7 @@ fn t7546_a_crossover_lies_along_its_track_in_both_places() {
     let (mut a, e, _) = moved_curve();
     assert_eq!(a.discard_move_plan(), 0);
     let x = cross(&mut a, e);
-    let refused = a.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]);
+    let refused = a.set_edge_pis(e, &[2000.0, 900.0, 0.0]);
     let why = a.issues();
     let first = (refused, lies(&mut a, x));
     // Drawn onto the move.
@@ -674,14 +674,14 @@ fn drawn_on_a_move() -> (TrackApi, u32, u32, impl Fn(f64, f64) -> [f64; 2]) {
 fn station_across_the_old_place(at: f64) -> (TrackApi, u32, u32, impl Fn(f64, f64) -> [f64; 2]) {
     let (.., spot) = drawn_on_a_move();
     let (mut a, e, ..) = built_straight_line();
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
     let across = lay(&mut a, spot(0.0, -150.0), spot(0.0, 800.0));
     let beside = lay(&mut a, spot(-1000.0, 930.0), spot(1000.0, 930.0));
     let [x, y] = spot(0.0, at);
     assert_eq!(a.add_station(2, across, x, y, 120, "S".into()), 0, "{}", a.issues());
     let s = a.w.net.stops_cut_on(across).next().unwrap();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 900.0, 0.0]), 0, "{}", a.issues());
     let drawn = drawn_onto(&mut a, e);
     assert!(a.w.net.crossings.iter().any(|c| [c.e1, c.e2].contains(&drawn) && [c.e1, c.e2].contains(&across)), "at its old place the drawn track crosses S's");
     (a, s, beside, spot)
@@ -703,7 +703,7 @@ fn t7546_no_built_track_through_a_platform_after_a_move() {
     let [x, y] = spot(0.0, 640.0);
     assert_eq!(a.move_node(s, x, y), 0, "{}", a.issues());
     let [x, y] = spot(0.0, 0.0);
-    assert_eq!(a.set_edge_pis(beside, &[x, y, 100.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(beside, &[x, y, 100.0]), 0, "{}", a.issues());
     let groups = a.w.net.move_plan.groups(&a.w.net);
     let root = |f: &dyn Fn(&crate::track::net::MoveGroup) -> bool| groups.iter().find(|g| f(g)).unwrap().root;
     let (slide, reshape) = (root(&|g| g.anchors == [s]), root(&|g| g.edges == [beside]));
@@ -777,7 +777,7 @@ fn t7546_a_track_added_to_a_moved_piece_keeps_its_ramps() {
         if moved {
             let corner = |t: f64, up: f64| {
                 let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(p), t * a.w.net.edge_len[p as usize]);
-                [x, y + up, 0.0, 0.0]
+                [x, y + up, 0.0]
             };
             let bump = [corner(0.3, 0.0), corner(0.5, 1.5), corner(0.7, 0.0)].concat();
             assert_eq!(a.set_edge_pis(p, &bump), 0, "{}", a.issues());

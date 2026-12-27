@@ -82,7 +82,7 @@ fn y_at_x(part: &[[f64; 3]], x: f64) -> f64 {
 /// alike, built or blueprint; on a centred piece it sits on its PI.
 #[test]
 fn t6028_corner_squares_sit_on_the_drawn_middle() {
-    let rows = |raw: &[f64]| -> Vec<[f64; 4]> { raw.chunks_exact(EDGE_PI_N).map(|c| [c[0], c[1], c[8], c[9]]).collect() };
+    let rows = |raw: &[f64]| -> Vec<[f64; 4]> { raw.chunks_exact(EDGE_PI_N).map(|c| [c[0], c[1], c[7], c[8]]).collect() };
     let same = |r: &[[f64; 4]], pc: &[f64], tol: f64| {
         assert_eq!(pc.len(), 2 * r.len(), "{pc:?}");
         for (k, (r, q)) in r.iter().zip(pc.chunks_exact(2)).enumerate() {
@@ -124,7 +124,7 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
     }
 
     // 2. the reshape preview sends the squares the edit then has
-    let pis = [2000.0, 800.0, 0.0, 0.0];
+    let pis = [2000.0, 800.0, 0.0];
     assert_eq!(a.preview_edge(e, &pis)[0], 1.0, "{}", a.issues());
     let pc = a.preview_corners();
     assert_eq!(a.set_edge_pis(e, &pis), 0, "{}", a.issues());
@@ -132,7 +132,7 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
 
     // 4. built, reshaped into the move plan: the planned preview's squares are the ones edge_pis then sends
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let pis = [2000.0, 500.0, 0.0, 0.0];
+    let pis = [2000.0, 500.0, 0.0];
     assert_eq!(a.preview_edge(e, &pis)[0], 1.0, "{}", a.issues());
     let pc = a.preview_corners();
     assert_eq!(a.set_edge_pis(e, &pis), 0, "{}", a.issues());
@@ -144,7 +144,7 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
 
     // 3. a centred piece: each square on its PI, a station's spread at the corner included
     let (mut a, main) = blueprint_four_track();
-    assert_eq!(a.set_edge_pis(main, &[2000.0, 150.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(main, &[2000.0, 150.0, 0.0]), 0, "{}", a.issues());
     let raw = a.edge_pis(main);
     assert_eq!(raw.len(), EDGE_PI_N, "one corner");
     for r in rows(&raw) {
@@ -156,13 +156,13 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
 fn t5858_previews_draw_the_trial_rails() {
     // 1. Reshape preview vs committed set_edge_pis
     let (mut a, main) = blueprint_four_track();
-    let pv = a.preview_edge(main, &[2000.0, 150.0, 0.0, 0.0]);
+    let pv = a.preview_edge(main, &[2000.0, 150.0, 0.0]);
     assert_eq!(pv[0], 1.0, "reshape preview: {}", a.issues());
     assert!(a.preview_member(), "reshape preview sets member");
     let vn = pv[3] as usize;
     let parts = split_parts(&pv[5 + 4 * vn..], &a.preview_render_speeds());
     assert_eq!(parts.len(), 4, "reshape preview has 4 tracks");
-    assert_eq!(a.set_edge_pis(main, &[2000.0, 150.0, 0.0, 0.0]), 0, "reshape commit: {}", a.issues());
+    assert_eq!(a.set_edge_pis(main, &[2000.0, 150.0, 0.0]), 0, "reshape commit: {}", a.issues());
     let rails = decode_rails(&a.rail_polylines_of(&[main]));
     assert_eq!(rails.len(), 4);
     for (ti, part) in parts.iter().enumerate() {

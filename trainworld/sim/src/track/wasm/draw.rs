@@ -345,7 +345,7 @@ impl TrackApi {
         let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
         // The express pair is drawn separately and has no slots in the first piece's ramps.
-        let express = !self.route_express.is_empty();
+        let express = self.route_express.is_some();
         let ex_first = self.route_express_first;
         let added_slot = self.route_added_slot;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
@@ -399,10 +399,8 @@ impl TrackApi {
             _ => self.release(&nn, &ne),
         }
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
-        let shape = std::mem::take(&mut self.route_bridged);
-        let drawn = self.w.net.fit(&verts);
-        let (fit, drawn) = if shape.is_empty() { (drawn, None) } else { (self.w.net.fit(&shape), Some(drawn)) };
-        let mut out = self.preview_out(r, &verts, fit, drawn, tracks.min(2), kind);
+        let fit = self.route_line.take().map_or_else(|| self.w.net.fit(&verts), |l| self.w.net.fit_line(&l));
+        let mut out = self.preview_out(r, &verts, fit.clone(), tracks.min(2), kind);
         if let Some((drawn, off_line, rows)) = route_drawn {
             self.preview_off_line = off_line;
             self.preview_start_rows = rows;
@@ -413,20 +411,19 @@ impl TrackApi {
         for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
             self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
         }
-        if express && out.len() > 5 {
+        if let Some(ex) = self.route_express.as_ref().filter(|_| out.len() > 5) {
             // T-711: the multiplier over both pairs' track, as the price is
             let kind = self.route_kind_of(tracks);
-            let (fl, tl, _) = self.w.preview(if shape.is_empty() { &verts } else { &shape }, 2, kind);
-            let (fe, te, _) = self.w.preview(&self.route_express, 2, kind);
+            let (fl, tl, _) = self.w.preview_fit(fit, 2, kind);
+            let (fe, te, _) = self.w.preview_fit(self.w.net.fit_line(ex), 2, kind);
             let base = BASE_COST_PER_KM * (fl.len + fe.len) / 1000.0 * crate::track::cost::price_scale(2, kind);
             out[4] = if base > 0.0 { (tl + te) / base } else { 0.0 };
             // a quad route's express pair, drawn on from the end back to the start (T-255)
-            let mut back = self.route_express.clone();
-            back.reverse();
-            let f = self.w.net.fit(&back);
+            let back = ex.clone().flipped(fe.len);
+            let f = self.w.net.fit_line(&back);
             let end = verts[verts.len() - 1];
             // -1: no track between the pairs' own ends (T-423), so the ghost draws no step there
-            let joint = if (back[0].x - end.x).hypot(back[0].y - end.y) > 0.5 { -1.0 } else { self.preview_speeds.last().copied().unwrap_or((V_TOP * 3.6) as f32) };
+            let joint = if (back.v[0].x - end.x).hypot(back.v[0].y - end.y) > 0.5 { -1.0 } else { self.preview_speeds.last().copied().unwrap_or((V_TOP * 3.6) as f32) };
             self.preview_speeds.push(joint);
             self.preview_lanes.push(255);
             render_samples(&f.pieces, &f.vert, &mut out);
@@ -438,10 +435,10 @@ impl TrackApi {
         self.preview_leg_rows.clear();
         if out.len() > 5 {
             let cap = self.route_kind_of(tracks).v_cap();
-            for (leg, ramps) in &self.route_legs {
-                let f = geom::with_ramps(*ramps, || self.w.net.fit(leg));
+            for leg in &self.route_legs {
+                let f = self.w.net.fit_line(leg);
                 let mut rows = vec![];
-                vertex_rows(&f, leg, &mut rows, cap, false);
+                vertex_rows(&f, &leg.v, &mut rows, cap, false);
                 if let Some(slow) = rows.chunks_exact(4).filter(|r| r[2] > 0.0).min_by(|a, b| a[3].total_cmp(&b[3])) {
                     self.preview_leg_rows.extend_from_slice(slow);
                 }
@@ -696,7 +693,7 @@ impl TrackApi {
     /// Edges for the pieces of a stroke (`stroke_pieces`) from node `a` to node `b`, with new
     /// joints between them; the stroke's line ends `shift` beside `a` and `b`. `quad_half`: `Some((ex_left, is_express))` for a two-pair quad's half.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], [a, b]: [u32; 2], shift: [EndShift; 2], tracks: u8, quad_half: Option<(bool, bool)>, use_ways: bool, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
+    pub(super) fn push_pieces(&mut self, pieces: &[(Line, TrackKind)], [a, b]: [u32; 2], shift: [EndShift; 2], tracks: u8, quad_half: Option<(bool, bool)>, use_ways: bool, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
         let mut from = a;
         let ways: &[u8] = if !use_ways {
             &[]
@@ -716,18 +713,17 @@ impl TrackApi {
             let to = if k + 1 == pieces.len() {
                 b
             } else {
-                let joint = *p.last().unwrap();
+                let joint = *p.v.last().unwrap();
                 let n = self.w.net.alloc_node();
                 nodes.push(n);
-                ops.push(Op::Node { id: n, data: Some(NodeData { x: joint.x, y: joint.y, level: joint.level, flying: false }) });
+                ops.push(Op::Node { id: n, data: Some(NodeData { x: joint.x, y: joint.y, level: p.to(), flying: false }) });
                 n
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
             let shift = [if k == 0 { shift[0] } else { EndShift::NONE }, if k + 1 == pieces.len() { shift[1] } else { EndShift::NONE }];
             let ramp = stored_ramp(self.route_ramp_m, kind);
-            let ramps = self.w.net.decide(p, Ramps::of(ramp, kind));
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: geom::corners(&p[1..p.len() - 1]), ramps, built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp, bundle: Default::default(), shift }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p.corners(), ramps: p.ramps.clone(), built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp, bundle: Default::default(), shift }) });
             from = to;
         }
         if let Some((ex_left, true)) = quad_half {

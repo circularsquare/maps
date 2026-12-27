@@ -37,7 +37,7 @@ import { checkPatches, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
-import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock, VehiclePurchase } from "./protocol";
+import type { ClockLine, ClockState, CornerInput, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, RoadStationAt, RouteAsk, StationAt, ToClock, VehiclePurchase } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { applyLedgerChanges, withLedgers } from "./ledgerStore";
 import { ChargeShareTracker } from "./clockShares";
@@ -1598,7 +1598,7 @@ export class ClockClient {
   }
 
   /** What giving blueprint track new PIs would do (T-064); shares the one-in-flight queue. */
-  previewEdge(edge: number, pis: PiInput[], cb: (a: PreviewAnswer) => void) {
+  previewEdge(edge: number, pis: CornerInput[], cb: (a: PreviewAnswer) => void) {
     this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
   }
 

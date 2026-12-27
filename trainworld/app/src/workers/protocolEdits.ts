@@ -13,12 +13,16 @@ import type { DemandFeed } from "./protocolWorked";
 
 /** A point of intersection (PI), pack metres: a point the player clicked, where the track turns
  * with a circular curve that cuts the corner (SPEC 6.1, T-092). */
-export interface PiInput {
+export interface CornerInput {
   x: number;
   y: number;
-  level: Level;
   /** player-set radius in m; auto when absent (SPEC 6.1) */
   radius?: number;
+}
+
+/** A drawn route's corner: the level it was clicked at too. */
+export interface PiInput extends CornerInput {
+  level: Level;
 }
 
 /** Where a drawn route starts or ends: a new node, an existing node, splitting an edge, or (T-4214 stage D) the node route
@@ -96,7 +100,7 @@ export type EditOp =
   | { op: "removeEdge"; edge: EdgeId }
   /** reshape blueprint track (T-064): its PIs replaced (moved, or a radius set), same ends;
    * `design` (T-1898): as a route's, for the corners it moves or adds */
-  | { op: "edgePis"; edge: EdgeId; pis: PiInput[]; design?: number; hsr?: boolean }
+  | { op: "edgePis"; edge: EdgeId; pis: CornerInput[]; design?: number; hsr?: boolean }
   /** move a blueprint node (T-093) to pack metres x, y; the blueprint track there follows */
   | { op: "moveNode"; node: NodeId; x: number; y: number; design?: number; hsr?: boolean }
   /** The spot in pack metres projects onto the planned alignment when a move is pending. */
@@ -469,7 +473,7 @@ export type ToClock =
   /** what a route would cost and whether it can be built; answered with "preview" */
   | ({ kind: "preview"; seq: number } & RouteAsk)
   /** what giving blueprint track new PIs would do (T-064); answered with "preview" */
-  | { kind: "previewEdge"; seq: number; edge: EdgeId; pis: PiInput[]; design?: number; hsr?: boolean }
+  | { kind: "previewEdge"; seq: number; edge: EdgeId; pis: CornerInput[]; design?: number; hsr?: boolean }
   /** what moving a blueprint node would do (T-093); answered with "preview", one part per edge */
   | { kind: "previewNode"; seq: number; node: NodeId; x: number; y: number; design?: number; hsr?: boolean }
   /** the same for several nodes moved together (T-475) */

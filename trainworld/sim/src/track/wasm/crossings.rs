@@ -718,8 +718,7 @@ impl TrackApi {
         self.route_end = n1;
         self.route_tracks = 1;
         self.route_arc.clear();
-        self.route_bridged.clear();
-        self.route_express.clear();
+        (self.route_line, self.route_express) = (None, None);
         self.bridge_refused = false;
         self.route_levels = false;
         self.route_express_first = None;

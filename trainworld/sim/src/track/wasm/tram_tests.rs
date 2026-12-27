@@ -1541,7 +1541,7 @@ fn t7546_construct_all_leaves_a_crossover_on_a_switched_off_move() {
         let from = if alone { 40.0 } else { 380.0 };
         let e = edge_at(&a, from, 0.0);
         assert!(!alone || a.w.net.anchor_of(mid).unwrap().0 != e);
-        assert_eq!(a.set_edge_pis(e, &[from, 0.0, 0.0, 0.0, from + 15.0, 0.4, 0.0, 0.0, from + 30.0, 0.0, 0.0, 0.0]), 0, "{}", a.issues());
+        assert_eq!(a.set_edge_pis(e, &[from, 0.0, 0.0, from + 15.0, 0.4, 0.0, from + 30.0, 0.0, 0.0]), 0, "{}", a.issues());
         let root = a.w.net.move_plan.groups(&a.w.net)[0].root;
         assert_eq!(a.set_move_plan_off(root, true), 0, "{}", a.issues());
         let plan = a.w.net.move_plan.clone();

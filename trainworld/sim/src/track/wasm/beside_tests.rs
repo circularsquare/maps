@@ -53,6 +53,19 @@ fn beside_start_stays_put() {
     assert!((first(&pv).1 - 4.0).abs() < 0.01, "single beside single at {:?}", first(&pv));
 }
 
+/// The one piece there is, a curve that ramps up and down on it, split by the player's split edit 50 m before the ramp up
+/// and at the top, so it is stored as three arcs.
+fn split_beside_ramp(a: &mut TrackApi) {
+    let [e] = live(a)[..] else { panic!("one piece: {:?}", live(a)) };
+    let ramps: Vec<_> = geom::ramp_spans(a.w.net.edge_vert(e)).collect();
+    let [(foot, top, _), (down, ..), ..] = ramps[..] else { panic!("up and down: {ramps:?}") };
+    // the far one first: `e` stays the near part
+    for s in [(top + down) / 2.0, foot - 50.0] {
+        let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), s);
+        assert_eq!(a.add_point(e, x, y), 0, "{}", a.issues());
+    }
+}
+
 /// T-1895: the pointer level with the middle of a curve: the route ends there on the line, concentric
 /// all the way (cut from the polyline of corners, the line used to stop where the curve's corner leg
 /// did, and its last curve's set radius had no room).
@@ -178,6 +191,7 @@ fn beside_ends_inside_a_curve() {
         c.issues()
     );
     c.delete_pieces(&[obs], &[obs_a, obs_b]);
+    split_beside_ramp(&mut c);
     let mut pcs = live(&c);
     pcs.sort_by(|&u, &v| c.w.net.node_x[c.w.net.edge_a[u as usize] as usize].total_cmp(&c.w.net.node_x[c.w.net.edge_a[v as usize] as usize]));
     let (e_first, e_last) = (pcs[0], *pcs.last().unwrap());
@@ -232,6 +246,7 @@ fn beside_ends_inside_a_curve() {
         );
         if let Some((o, na, nb)) = obs {
             d.delete_pieces(&[o], &[na, nb]);
+            split_beside_ramp(&mut d);
         }
         let mut pcs = live(&d);
         pcs.sort_by(|&u, &v| d.w.net.node_y[d.w.net.edge_a[u as usize] as usize].total_cmp(&d.w.net.node_y[d.w.net.edge_a[v as usize] as usize]));

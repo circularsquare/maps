@@ -3,7 +3,7 @@
 use super::*;
 
 /// Numbers per PI in `edge_pis`.
-pub const EDGE_PI_N: usize = 10;
+pub const EDGE_PI_N: usize = 9;
 
 use super::super::hover::Pointed;
 use super::super::net::StraightJoint;
@@ -440,7 +440,7 @@ impl TrackApi {
     }
 
     /// Reshape a blueprint edge (T-064) or stage a built edge's reshape into `MovePlan` (T-4864):
-    /// new PIs (x, y, radius 0 = auto, level each), same ends and tracks. The levels are not read: its ramps stay where
+    /// new PIs (x, y, radius 0 = auto each), same ends and tracks. Its ramps stay where
     /// they are (`heights::keep_on_ground`). One undoable edit.
     pub fn set_edge_pis(&mut self, id: u32, pis: &[f64]) -> u32 {
         if self.edge_uses_move_plan(id) {
@@ -509,7 +509,7 @@ impl TrackApi {
         let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.line));
         let (drawn, corners) = drawn.unzip();
         self.preview_corners = corners.unwrap_or_default();
-        let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), None, r.tracks, r.kind);
+        let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), r.tracks, r.kind);
         self.put_drawn(&mut out, 5 + 4 * r.line.v.len(), drawn);
         out
     }
@@ -532,7 +532,7 @@ impl TrackApi {
         if !built_ok && d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
-        let next_pis = geom::corners(&pis_from(pis));
+        let next_pis = corners_from(pis);
         let net = &self.w.net;
         if d.pis.iter().map(|p| p.at(Lv::GROUND).quantised().corner()).eq(next_pis.iter().copied()) {
             return Ok(Reshape { op: Op::Batch(vec![]), line: line_of(net, &d, &[]), tracks: d.tracks.n(), kind: d.kind, before: None, after: None });
@@ -632,7 +632,7 @@ impl TrackApi {
     }
 
     /// An edge's PIs for editing (T-064): per PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto),
-    /// level, the radius the fit uses (0 = no curve), the curve's speed limit km/h (`vertex_kmh`),
+    /// the radius the fit uses (0 = no curve), the curve's speed limit km/h (`vertex_kmh`),
     /// x, y of the middle of its curve, x, y of its reshape square (`corner_spots`).
     pub fn edge_pis(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -651,7 +651,7 @@ impl TrackApi {
         for (i, p) in pis.iter().enumerate() {
             let rad = f.radius.get(i + 1).copied().unwrap_or(0.0);
             let (mx, my) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i + 1]); (x, y) } else { (p.x, p.y) };
-            out.extend([p.x, p.y, p.radius, heights::level_at(line.from, &line.ramps, f.vert_s[i + 1]).levels(), rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my, spots[2 * i], spots[2 * i + 1]]);
+            out.extend([p.x, p.y, p.radius, rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my, spots[2 * i], spots[2 * i + 1]]);
         }
         out
     }
@@ -1147,9 +1147,8 @@ impl TrackApi {
     /// the base price: level and water averaged, T-085), per vertex x, y (the middle of its
     /// curve, or the vertex where it has none), radius used, km/h, then the polyline].
     ///
-    /// `fit` is the alignment built: it gives the polyline, length and price. `drawn` (T-656) is the one the player drew
-    /// where that is another (a bridge over water): it gives the rows of `verts`.
-    pub(super) fn preview_out<V: Vertex>(&mut self, r: Result<EditResult, Vec<Issue>>, verts: &[V], fit: geom::Fit, drawn: Option<geom::Fit>, tracks: u8, kind: TrackKind) -> Vec<f64> {
+    /// `fit` is the alignment built.
+    pub(super) fn preview_out<V: Vertex>(&mut self, r: Result<EditResult, Vec<Issue>>, verts: &[V], fit: geom::Fit, tracks: u8, kind: TrackKind) -> Vec<f64> {
         let (f, track, _) = self.w.preview_fit(fit, tracks, kind);
         self.preview_marks = trial_crossings(&r);
         let (roads, road_cost) = self.w.road_charge_of(&f, kind);
@@ -1168,10 +1167,9 @@ impl TrackApi {
         self.last = None;
         let mut out = vec![ok, cost, f.len, verts.len() as f64, mult];
         let old = geom::ramps().old;
-        let g = drawn.as_ref().unwrap_or(&f);
-        vertex_rows(g, verts, &mut out, kind.v_cap_on(&g.vert), old);
-        render_samples(&f.pieces, &f.vert, &mut out);
         let cap = kind.v_cap_on(&f.vert);
+        vertex_rows(&f, verts, &mut out, cap, old);
+        render_samples(&f.pieces, &f.vert, &mut out);
         self.preview_speeds = render_speeds(&f.pieces, &f.vert, cap, old);
         self.preview_lanes = vec![lane_of(tracks); self.preview_speeds.len()];
         self.preview_ramps.clear();

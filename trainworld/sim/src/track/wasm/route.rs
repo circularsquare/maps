@@ -143,7 +143,7 @@ impl TrackApi {
                 self.route_op_plain(ends, pis, tracks)
             }
         }?;
-        let laid = if self.route_express.is_empty() { self.route_tracks } else { tracks };
+        let laid = if self.route_express.is_none() { self.route_tracks } else { tracks };
         Ok(if flying { self.with_flyovers(r, laid) } else { r })
     }
 
@@ -639,8 +639,7 @@ impl TrackApi {
         self.route_junctions = plan.ends.to_vec();
         self.route_end = plan.ends[1].0;
         self.route_arc.clear();
-        self.route_bridged.clear();
-        self.route_express.clear();
+        (self.route_line, self.route_express) = (None, None);
         self.bridge_refused = false; self.route_is_crossover = true;
         Ok((Op::Batch(plan.ops), plan.verts, plan.nodes, plan.edges))
     }
@@ -1013,8 +1012,7 @@ impl TrackApi {
         self.route_end = n_b;
         self.route_tracks = 1;
         self.route_arc.clear();
-        self.route_bridged.clear();
-        self.route_express.clear();
+        (self.route_line, self.route_express) = (None, None);
         self.bridge_refused = false;
         self.preview_dots.clear();
         Some(Ok((Op::Batch(ops), verts, nodes, edges)))
@@ -1100,7 +1098,7 @@ impl TrackApi {
             return Err(Issue::EdgeLoop { edge: u32::MAX });
         }
         self.route_arc.clear();
-        self.route_bridged.clear();
+        self.route_line = None;
         self.bridge_refused = false;
         self.bridge_short = Issue::BridgeNoRoom;
         let drawn = tracks;
@@ -1192,67 +1190,60 @@ impl TrackApi {
         let tracks = if quad { 2 } else { tracks };
         self.route_tracks = tracks;
         // One piece of track per corner clicked (T-244), joined at plain nodes, the shape unchanged.
-        // T-656: ground level over water is a bridge, raised over the water with ramps on land.
-        // Clicked corners at ground level too (T-667, the real-network snap's routes, T-727): the
-        // corners the bridge adds are cut into pieces like the clicked ones.
+        // T-656: ground level over water is a bridge, raised over the water with ramps on land, clicked corners
+        // (T-667, the real-network snap's routes, T-727) too.
         let on = [Self::pieces_met(&self.w.net, &ra, &rb), Self::pieces_met(&self.w.net, &rb, &ra)];
         let on = [&on[0][..], &on[1][..]];
-        let mut bridged = self.shaped(&verts, lift, on);
+        let mut line = self.shaped(&verts, lift, on);
         // T-2414: no room for a ramp between a dead end of blueprint track and the water: that end
         // goes a level up, its track ramping up to it, and the bridge starts there. One end, then
         // the other, then both.
         if self.bridge_refused && !quad {
             let raise = [existing[0].then(|| self.raise_end(ra.node)).flatten(), existing[1].then(|| self.raise_end(rb.node)).flatten()];
+            let before = (self.ramp_found, self.ramp_failed);
             for which in [[true, false], [false, true], [true, true]] {
                 if (0..2).any(|k| which[k] && raise[k].is_none()) { continue; }
                 let mut up = verts.clone();
                 let last = up.len() - 1;
                 for (k, i) in [(0, 0), (1, last)] { if which[k] { up[i].level = up[i].level.up(1); } }
-                self.bridge_refused = false;
-                let b = self.shaped(&up, lift, on);
-                if !self.bridge_refused && b.is_some() {
+                (self.bridge_refused, self.ramp_found, self.ramp_failed) = (false, false, false);
+                if let Some(b) = self.ramped(&up, lift, on) {
                     for (k, r) in [(0, &mut ra), (1, &mut rb)] {
                         if let (true, Some(o)) = (which[k], &raise[k]) {
                             ops.extend(o.iter().cloned());
                             r.level = r.level.up(1);
                         }
                     }
-                    (verts, bridged) = (up, b);
+                    (verts, line) = (up, b);
                     break;
                 }
                 self.bridge_refused = true;
+                (self.ramp_found, self.ramp_failed) = before;
             }
         }
         if self.bridge_refused {
             self.bridge_short = self.short_end(&verts, [&ra, &rb], lift, at_station);
         }
-        if let Some(b) = &bridged {
-            lift_end(&mut ops, &mut ra, b[0].level);
-            lift_end(&mut ops, &mut rb, b[b.len() - 1].level);
-        }
-        let cut = |b: &Option<Vec<Pi>>, n: usize, c: usize| b.as_ref().filter(|_| c > 0).map_or(c, |b| (c + b.len()).saturating_sub(n));
-        let (shape, clicks) = (bridged.as_deref().unwrap_or(&verts), cut(&bridged, verts.len(), kept));
+        lift_end(&mut ops, &mut ra, line.from);
+        lift_end(&mut ops, &mut rb, line.to());
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
-        self.route_levels |= self.bridge_refused || shape.iter().any(|p| p.level != shape[0].level);
+        self.route_levels |= self.bridge_refused || !line.ramps.is_empty();
         // T-2927: street tram track's curves that leave the street are tram track
         let pieces = if kind == TrackKind::StreetTram {
-            street_over_water(&self.w.net, street_pieces(shape, first_click, clicks, scaled, &self.route_street))
+            street_over_water(&self.w.net, street_pieces(&line, first_click, kept, scaled, &self.route_street))
         } else {
-            stroke_pieces(shape, first_click, clicks, scaled, r_min).into_iter().map(|p| (p, kind)).collect()
+            stroke_pieces(&line, first_click, kept, scaled, r_min).into_iter().map(|p| (p, kind)).collect()
         };
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, [ra.node, rb.node], shift, tracks, quad.then_some((side > 0.0, false)), tracks == drawn, &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
         let back: Vec<Pi> = verts.iter().rev().copied().collect();
-        let end_lens = [
-            geom::fit_in(&pieces[0].0, scaled).len,
-            geom::fit_in(&pieces[pieces.len() - 1].0, scaled).len,
-        ];
+        let end_lens = [&pieces[0], &pieces[pieces.len() - 1]].map(|p| self.w.net.fit_shape(&p.0.v).len);
         if tracks > drawn {
             narrow_open_ends(&self.w.net, &mut ops, &self.route_pieces, end_lens, [(&ra, &verts), (&rb, &back)], lift, drawn, self.route_pitch);
         }
-        self.route_bridged = bridged.unwrap_or_default();
-        let mut express = vec![];
+        self.route_line = Some(line);
+        let mut express = None;
         if quad {
             let offset = beside::pair_gap(self.route_pitch, outer_m, outer_m);
             // T-423: the express pair's own ends, at a loose quad end or (through points) open ground
@@ -1276,12 +1267,11 @@ impl TrackApi {
                 self.release(&new_nodes, &new_edges);
                 return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::ZeroLeg(0) });
             };
-            // the express pair crosses the water on its own bridge, in one piece; an end it shares
+            // the express pair crosses the water on its own bridge; an end it shares
             // with the drawn pair stays up only where that one does
             let ex_lift = [lift[0] && beside_a.is_none(), lift[1] && beside_b.is_none()];
-            let ex_bridged = self.shaped(&ex, ex_lift, on);
-            let got = ex_bridged.as_deref().unwrap_or(&ex);
-            let ex_ends = [got[0].level, got[got.len() - 1].level];
+            let ex = self.shaped(&ex, ex_lift, on);
+            let ex_ends = [ex.from, ex.to()];
             for (k, own, r) in [(0, own_a, &ra), (1, own_b, &rb)] {
                 match own {
                     Some((m, _, _)) if ex_lift[k] => set_node_level(&mut ops, m, ex_ends[k]),
@@ -1292,20 +1282,15 @@ impl TrackApi {
                     _ => {}
                 }
             }
-            let pieces = match &ex_bridged {
-                Some(b) if kept == 0 => stroke_pieces(b, first, 0, scaled, r_min),
-                Some(b) => stroke_pieces(b, first, cut(&ex_bridged, ex.len(), clicks), scaled, r_min),
-                None => stroke_pieces(&ex, first, clicks, scaled, r_min),
-            };
             let pair = if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind };
-            let pieces: Vec<_> = pieces.into_iter().map(|p| (p, pair)).collect();
+            let pieces: Vec<_> = stroke_pieces(&ex, first, clicks, scaled, r_min).into_iter().map(|p| (p, pair)).collect();
             let first_express = new_edges.len();
             self.push_pieces(&pieces, [own_a.map_or(ra.node, |o| o.0), own_b.map_or(rb.node, |o| o.0)], Default::default(), tracks, Some((side > 0.0, true)), true, &mut ops, &mut new_nodes, &mut new_edges);
             if let Some([drawn, beside]) = slots {
                 put_in_bundle(&mut ops, &new_edges[first_piece..first_express], drawn);
                 put_in_bundle(&mut ops, &new_edges[first_express..], beside);
             }
-            express = ex_bridged.unwrap_or(ex);
+            express = Some(ex);
         }
         let ends = [&ra, &rb];
         if !quad {

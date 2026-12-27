@@ -282,10 +282,12 @@ fn a_long_route_bridges_slivers_beside_a_river() {
         let ends: Vec<Pi> = vec![Pi::new(e[2], e[3], 0.0, Lv::of(0)), Pi::new(e[7], e[8], 0.0, Lv::of(0))];
         let verts: Vec<Pi> = std::iter::once(ends[0]).chain(pis.chunks(4).map(|p| Pi::new(p[0], p[1], 0.0, Lv::of(0)))).chain(std::iter::once(ends[1])).collect();
         let scaled = a.w.net.frame().scaled();
-        let b = bridge::bridge_long(&verts, scaled, a.w.net.water_mask.as_ref(), [true, true]).unwrap().unwrap();
-        // bridged with ramps beside the water, not the window raised whole between its corners
-        assert!(b.len() > verts.len(), "phase {k}: {} vertices, {} before", b.len(), verts.len());
-        let g = geom::fit_in(&b, scaled);
+        let f = geom::fit_in(&verts, scaled);
+        let wet = bridge::water(a.w.net.water_mask.as_ref(), &f, true);
+        let b = bridge::over(&f, &verts, &wet, [Lv::GROUND, Lv::of(1)], [true, true]).unwrap().unwrap();
+        // one bridge over both, its ramps right beside the water, its corners the ones drawn
+        assert_eq!((b.v.len(), b.ramps.len()), (verts.len(), 2), "phase {k}");
+        let g = a.w.net.fit_line(&b);
         let mut s = 0.0;
         while s <= g.len {
             let (x, y, _) = pos_at(&g.pieces, s);
@@ -464,6 +466,17 @@ fn an_end_on_track_over_water() {
         assert_eq!(level_at_x(&a, 1000.0), 0);
         assert_eq!(alive(&a).len(), 1);
     }
+    // an 80 m gap to built track: with the blueprint end up, the leg is too short for the one ramp down it needs
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(&a, (1080.0, 0.0), (2080.0, 0.0)), &[], 2, false), 0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1000.0, 0.0)), &[], 2, false), 0);
+    water(&mut a, &[(1030.0, 1050.0)]);
+    let at = |x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - base(&a).0 - x).abs() < 1.0).unwrap() as f64;
+    let e = [1.0, at(1000.0), 0.0, 0.0, 0.0, 1.0, at(1080.0), 0.0, 0.0, 0.0];
+    assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
+    assert!(a.issue_kinds().starts_with("BridgeNoRoom"), "{}", a.issue_kinds());
+    assert_eq!(level_at_x(&a, 1000.0), 0);
 }
 
 #[test]
@@ -532,8 +545,10 @@ fn a_curve_keeps_its_shape_with_a_bridge_on_it() {
             assert!((p.0 - q.0).hypot(p.1 - q.1) < 0.3, "world {world}: shape differs at {s}");
             s += 20.0;
         }
-        // the ghost showed the same thing: the same length, and a price above the dry one
+        // the ghost showed the same thing: the same length, the ramps laid (R36), and a price above the dry one
         assert!((pv[2] - len_w).abs() < 0.05);
+        let highs = |p: &[f64]| p.chunks_exact(3).map(|p| (p[2] * 100.0).round() as i64).collect::<Vec<_>>();
+        assert_eq!(highs(&pv[5 + 4 * pv[3] as usize..]), highs(&wet.edge_render(w)), "world {world}: the preview's ramps are the laid ones");
         assert!(pv[1] > first_edge_cost(&dry) * 0.99);
         assert!(problems(&wet).is_empty());
     }
@@ -730,7 +745,7 @@ fn street_tram_crosses_water_at_ground_level_and_others_are_raised() {
     }
     assert!(problems(&a).is_empty(), "{:?}", problems(&a));
     // shaped by hand it is tram track and may not stay on the ground
-    assert_ne!(a.set_edge_pis(s, &[bx_of(&a) + 1250.0, base(&a).1 + 30.0, 0.0, 0.0]), 0);
+    assert_ne!(a.set_edge_pis(s, &[bx_of(&a) + 1250.0, base(&a).1 + 30.0, 0.0]), 0);
     // rebuilt as tram track it would have the same problem, as itself it has none
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     let q = a.rebuild_quote(&edges, &[], 99.0, 3);

@@ -75,42 +75,58 @@ pub(super) fn vertex_kmh(f: &geom::Fit, i: usize, cap: f64, ramps: &[(f64, f64, 
 }
 
 /// A drawn stroke cut into pieces, one per corner clicked (T-244), so removing one removes only
-/// that stretch. `verts` is the whole stroke (end, lead-in, the `clicks` corners from index
-/// `first`, lead-in, end); each piece is a vertex list from end or joint to joint or end.
+/// that stretch. `line` is the whole stroke (end, lead-in, the `clicks` corners from index
+/// `first`, lead-in, end); each piece runs from end or joint to joint or end, with the ramps that lie on it.
 ///
 /// The cut is at the middle of the leg between two consecutive corners. That point is on the
 /// straight (an auto curve takes at most half of a leg between corners), so each corner stays a
 /// PI of its own piece with its auto radius, and the radius is the same as in the whole stroke: a
-/// corner next to an end may use the whole leg, which is now the half leg it had anyway. A leg
-/// that changes level is not cut, since a ramp is centred between its corners and the joint, a
-/// node, must be at a whole level. Any radius that would still come out different (rounding to the
-/// millimetre grid) is set to the whole stroke's, so the track is where it was drawn. A leg a ramp
-/// spreads into from the next (T-1895) is not cut either.
+/// corner next to an end may use the whole leg, which is now the half leg it had anyway. No joint goes on a
+/// ramp, since a node must be at a whole level. Any radius that would still come out different (rounding to the
+/// millimetre grid) is set to the whole stroke's, so the track is where it was drawn.
 /// `r_min` is the smallest radius of the track kind (`geom::fit_min`).
-pub(super) fn stroke_pieces(verts: &[Pi], first: usize, clicks: usize, scaled: bool, r_min: f64) -> Vec<Vec<Pi>> {
-    let f = geom::fit_min(verts, scaled, R_CAP, r_min);
-    let cuts = if f.issues.is_empty() { mid_cuts(verts, &f, first, clicks, scaled, &|_| true) } else { vec![] };
-    cut_at(verts, &f, &cuts, scaled)
+pub(super) fn stroke_pieces(line: &Line, first: usize, clicks: usize, scaled: bool, r_min: f64) -> Vec<Line> {
+    let f = fit_stroke_line(line, scaled, r_min);
+    let cuts = if f.issues.is_empty() { mid_cuts(line, &f, first, clicks, scaled, &|_| true) } else { vec![] };
+    cut_at(line, &f, &cuts, scaled)
 }
 
-/// Whether leg `i` of a fitted stroke changes level or carries a ramp, where no joint may go.
-fn ramped_leg(verts: &[Pi], f: &geom::Fit, i: usize) -> bool {
-    verts[i].level != verts[i + 1].level || geom::on_ramp(&f.vert, f.vert_s[i], f.vert_s[i + 1])
+/// The whole stroke's shape, judged by the smallest radius `r_min` (`geom::fit_min`), and its heights.
+fn fit_stroke_line(line: &Line, scaled: bool, r_min: f64) -> geom::Fit {
+    let mut f = geom::at_least(geom::fit_shape(&line.v, scaled, R_CAP), r_min);
+    f.vert = heights::vert(line.from, &line.ramps, f.len);
+    f
+}
+
+/// Where a stroke is cut: on leg `leg`, at `at`, chainage `s`.
+struct Joint {
+    leg: usize,
+    at: Corner,
+    s: f64,
+}
+
+impl Joint {
+    /// A share `t` of the way along the straight of leg `leg`; None on a ramp.
+    fn on_leg(v: &[Corner], f: &geom::Fit, leg: usize, t: f64) -> Option<Joint> {
+        let (p, q) = (v[leg], v[leg + 1]);
+        let at = Corner::new(quant(p.x + t * (q.x - p.x)), quant(p.y + t * (q.y - p.y)), 0.0);
+        let on = geom::piece_at(&f.pieces, f.vert_s[leg])..=geom::piece_at(&f.pieces, f.vert_s[leg + 1]);
+        let s = geom::project(&f.pieces[on], at.x, at.y).0;
+        (!geom::on_ramp(&f.vert, s, s)).then_some(Joint { leg, at, s })
+    }
 }
 
 /// `stroke_pieces`' cuts: the middle of each leg between consecutive clicked corners where it is on
 /// the straight, and of the legs `ok` allows.
-fn mid_cuts(verts: &[Pi], f: &geom::Fit, first: usize, clicks: usize, scaled: bool, ok: &dyn Fn(usize) -> bool) -> Vec<(usize, Pi)> {
-    let mut cuts = vec![];
-    for i in first..(first + clicks).saturating_sub(1) {
-        let (p, q) = (verts[i], verts[i + 1]);
-        let leg = (q.x - p.x).hypot(q.y - p.y);
-        if !ok(i) || ramped_leg(verts, f, i) || leg < 2.0 * MIN_JOINT_LEG * kk(scaled, p.y) || f.tangent[i] > leg / 2.0 + 1e-6 || f.tangent[i + 1] > leg / 2.0 + 1e-6 {
-            continue;
-        }
-        cuts.push((i, Pi::new(quant((p.x + q.x) / 2.0), quant((p.y + q.y) / 2.0), 0.0, p.level)));
-    }
-    cuts
+fn mid_cuts(line: &Line, f: &geom::Fit, first: usize, clicks: usize, scaled: bool, ok: &dyn Fn(usize) -> bool) -> Vec<Joint> {
+    (first..(first + clicks).saturating_sub(1))
+        .filter(|&i| {
+            let (p, q) = (line.v[i], line.v[i + 1]);
+            let leg = (q.x - p.x).hypot(q.y - p.y);
+            ok(i) && leg >= 2.0 * MIN_JOINT_LEG * kk(scaled, p.y) && f.tangent[i].max(f.tangent[i + 1]) <= leg / 2.0 + 1e-6
+        })
+        .filter_map(|i| Joint::on_leg(&line.v, f, i, 0.5))
+        .collect()
 }
 
 /// T-2927: a curve of street tram track whose middle lies more than this from its two legs (the
@@ -144,12 +160,13 @@ fn line_dist(line: &[(f64, f64)], p: (f64, f64), scaled: bool) -> f64 {
 /// the street too, a straight from corner to corner. Where there is no room for a joint between
 /// such a curve and the next (a street corner's arc, a ramp, under `MIN_JOINT_LEG` of straight to
 /// an end or to the next such curve), the off-street piece takes it in too.
-pub(super) fn street_pieces(verts: &[Pi], first: usize, clicks: usize, scaled: bool, street: &[(f64, f64)]) -> Vec<(Vec<Pi>, TrackKind)> {
+pub(super) fn street_pieces(line: &Line, first: usize, clicks: usize, scaled: bool, street: &[(f64, f64)]) -> Vec<(Line, TrackKind)> {
     let (on, own) = (TrackKind::StreetTram, TrackKind::Tram);
-    let f = geom::fit_min(verts, scaled, R_CAP, on.spec().min_radius);
+    let verts = &line.v[..];
+    let f = fit_stroke_line(line, scaled, on.spec().min_radius);
     let n = verts.len();
     if !f.issues.is_empty() || n < 2 {
-        return cut_at(verts, &f, &[], scaled).into_iter().map(|p| (p, on)).collect();
+        return vec![(line.clone(), on)];
     }
     let leg = |i: usize| (verts[i + 1].x - verts[i].x).hypot(verts[i + 1].y - verts[i].y);
     let heading = |i: usize| (verts[i + 1].y - verts[i].y).atan2(verts[i + 1].x - verts[i].x);
@@ -167,7 +184,7 @@ pub(super) fn street_pieces(verts: &[Pi], first: usize, clicks: usize, scaled: b
         })
         .collect();
     if n == 2 {
-        return cut_at(verts, &f, &[], scaled).into_iter().map(|p| (p, if leg_off[0] { own } else { on })).collect();
+        return vec![(line.clone(), if leg_off[0] { own } else { on })];
     }
     let mut off = vec![false; n];
     for i in 1..n - 1 {
@@ -184,11 +201,12 @@ pub(super) fn street_pieces(verts: &[Pi], first: usize, clicks: usize, scaled: b
             (off[i], off[i + 1]) = (true, true);
         }
     }
-    // the joints either side of each off-street run: (leg, plane distance from its first vertex);
+    // the joints either side of each off-street run;
     // `off` at an end means a run reaches it, with no joint there
-    let mut bounds: Vec<(usize, f64)>;
+    let joint = |i: usize, d: f64| Joint::on_leg(verts, &f, i, d / leg(i));
+    let mut cuts: Vec<Joint>;
     loop {
-        bounds = vec![];
+        cuts = vec![];
         let mut grew = false;
         for i in 0..n - 1 {
             let (a, b) = (off[i], off[i + 1]);
@@ -196,9 +214,10 @@ pub(super) fn street_pieces(verts: &[Pi], first: usize, clicks: usize, scaled: b
                 // two off-street curves: a street stretch between them only where it is worth a piece
                 let k = kk(scaled, verts[i].y);
                 let (pad, l) = (OFF_STREET_PAD * k, leg(i));
-                if a && !leg_off[i] && i > 0 && i + 1 < n - 1 && !ramped_leg(verts, &f, i) && l - f.tangent[i] - f.tangent[i + 1] - 2.0 * pad >= MIN_JOINT_LEG * k {
-                    bounds.push((i, f.tangent[i] + pad));
-                    bounds.push((i, l - f.tangent[i + 1] - pad));
+                if a && !leg_off[i] && i > 0 && i + 1 < n - 1 && l - f.tangent[i] - f.tangent[i + 1] - 2.0 * pad >= MIN_JOINT_LEG * k {
+                    if let (Some(p), Some(q)) = (joint(i, f.tangent[i] + pad), joint(i, l - f.tangent[i + 1] - pad)) {
+                        cuts.extend([p, q]);
+                    }
                 }
                 continue;
             }
@@ -208,69 +227,53 @@ pub(super) fn street_pieces(verts: &[Pi], first: usize, clicks: usize, scaled: b
             // room beyond the joint for the far corner's curve, or for a piece to the end
             let room = if a { l - at } else { at };
             let need = if far == 0 || far == n - 1 { MIN_JOINT_LEG * k } else { f.tangent[far] };
-            if ramped_leg(verts, &f, i) || room < need - 1e-6 {
-                off[far] = true;
-                grew = true;
-                continue;
+            match joint(i, at).filter(|_| room >= need - 1e-6) {
+                Some(j) => cuts.push(j),
+                None => (off[far], grew) = (true, true),
             }
-            bounds.push((i, at));
         }
         if !grew {
             break;
         }
     }
     let in_run = |i: usize| off[i] && i > 0 && i < n - 1;
-    let mut cuts: Vec<(usize, f64, Pi)> = bounds
-        .iter()
-        .map(|&(i, s)| {
-            let (p, q) = (verts[i], verts[i + 1]);
-            let t = s / leg(i);
-            (i, s, Pi::new(quant(p.x + t * (q.x - p.x)), quant(p.y + t * (q.y - p.y)), 0.0, p.level))
-        })
-        .collect();
-    for (i, j) in mid_cuts(verts, &f, first, clicks, scaled, &|i| !off[i] && !off[i + 1]) {
-        cuts.push((i, leg(i) / 2.0, j));
-    }
-    cuts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    let flat: Vec<(usize, Pi)> = cuts.iter().map(|c| (c.0, c.2)).collect();
+    cuts.extend(mid_cuts(line, &f, first, clicks, scaled, &|i| !off[i] && !off[i + 1]));
+    cuts.sort_by(|a, b| a.s.total_cmp(&b.s));
     // each piece's kind: tram track if it holds an off-street curve
     let mut kinds = vec![];
     let mut start = 0;
-    for &(i, _) in flat.iter().chain(std::iter::once(&(n - 1, verts[n - 1]))) {
+    for i in cuts.iter().map(|c| c.leg).chain([n - 1]) {
         kinds.push(if (start + 1..=i.min(n - 2)).any(in_run) { own } else { on });
         start = i;
     }
-    cut_at(verts, &f, &flat, scaled).into_iter().zip(kinds).collect()
+    cut_at(line, &f, &cuts, scaled).into_iter().zip(kinds).collect()
 }
 
 /// T-3130: a street route's ground-level piece of tram track over water is street track: it rounds a
 /// corner of a street that crosses there on a bridge of its own (T-3106), and as tram track it would be
 /// refused at ground level, while the rest of the route may not leave the ground.
-pub(super) fn street_over_water(net: &Network, pieces: Vec<(Vec<Pi>, TrackKind)>) -> Vec<(Vec<Pi>, TrackKind)> {
-    let water = bridge::water(net.water_mask.as_ref());
-    let scaled = net.frame().scaled();
+pub(super) fn street_over_water(net: &Network, pieces: Vec<(Line, TrackKind)>) -> Vec<(Line, TrackKind)> {
     pieces
         .into_iter()
         .map(|(p, k)| {
-            let wet = k == TrackKind::Tram && p.iter().all(|v| v.level.is_ground()) && !water(&geom::fit_in(&p, scaled), false).is_empty();
+            let wet = k == TrackKind::Tram && p.from.is_ground() && p.ramps.is_empty() && !bridge::water(net.water_mask.as_ref(), &net.fit_shape(&p.v), false).is_empty();
             (p, if wet { TrackKind::StreetTram } else { k })
         })
         .collect()
 }
 
-/// A stroke cut at `cuts` (leg index, joint; in order along it), each piece's corners keeping the
+/// A stroke cut at `cuts` (in order along it), each piece's corners keeping the
 /// whole stroke's radii (`stroke_pieces`).
-fn cut_at(verts: &[Pi], f: &geom::Fit, cuts: &[(usize, Pi)], scaled: bool) -> Vec<Vec<Pi>> {
+fn cut_at(line: &Line, f: &geom::Fit, cuts: &[Joint], scaled: bool) -> Vec<Line> {
+    let last = line.v.len() - 1;
     let mut out = vec![];
-    let mut start = 0;
-    let mut head = verts[0];
-    let end = (verts.len() - 1, verts[verts.len() - 1]);
-    for &(i, joint) in cuts.iter().chain(std::iter::once(&end)) {
+    let (mut start, mut head, mut from) = (0, line.v[0], 0.0);
+    for (i, joint, to) in cuts.iter().map(|c| (c.leg, c.at, c.s)).chain([(last, line.v[last], f.len)]) {
         let mut p = vec![head];
-        p.extend_from_slice(&verts[start + 1..=i.min(verts.len() - 2)]);
+        p.extend_from_slice(&line.v[start + 1..=i.min(last - 1)]);
         p.push(joint);
         // what the whole stroke uses at each corner of the piece
-        let pf = geom::fit_in(&p, scaled);
+        let pf = geom::fit_shape(&p, scaled, R_CAP);
         for j in 1..p.len() - 1 {
             let g = start + j;
             if f.radius[g] > 0.0 && (pf.radius[j] - f.radius[g]).abs() > 0.01 {
@@ -281,7 +284,7 @@ fn cut_at(verts: &[Pi], f: &geom::Fit, cuts: &[(usize, Pi)], scaled: bool) -> Ve
         // centimetre once its radius is set (the scale is taken at the arc's middle), so it is
         // eased by a hundredth of a percent at a time until it fits
         for _ in 0..4 {
-            let over = geom::fit_in(&p, scaled).clamped;
+            let over = geom::fit_shape(&p, scaled, R_CAP).clamped;
             if over.is_empty() {
                 break;
             }
@@ -291,9 +294,9 @@ fn cut_at(verts: &[Pi], f: &geom::Fit, cuts: &[(usize, Pi)], scaled: bool) -> Ve
                 }
             }
         }
-        out.push(p);
-        start = i;
-        head = joint;
+        let (level, ramps) = heights::slice(line.from, &line.ramps, from, to);
+        out.push(Line { v: p, from: level, ramps });
+        (start, head, from) = (i, joint, to);
     }
     out
 }
@@ -306,7 +309,7 @@ pub(super) const LEVEL_WITH_M: f64 = 15.0;
 const QUAD_EASE_TOL: f64 = 0.5;
 /// How long the express pair takes to swing out to its place beside the drawn pair, m.
 pub(super) const QUAD_TAPER: f64 = 150.0;
-/// A route through more vertices than this is bridged river by river (`bridge::bridge_long`).
+/// A route through more vertices than this is cut into many pieces, so the water along it is read finely (`bridge::water`).
 pub(super) const LONG_ROUTE_VERTS: usize = 16;
 
 /// The express pair of a quad route (T-255): from the drawn route's `verts` (end, lead-in, the

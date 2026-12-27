@@ -309,7 +309,7 @@ fn t7310_reshape_and_building() {
     assert_eq!(a.kept.groups[&q], [q; 2]);
     assert_eq!(a.remove_building(b), 0);
     same(&mut a, "removed hall");
-    assert_eq!(a.set_edge_pis(e, &[2000.0, 90.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 90.0, 0.0]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     same(&mut a, "reshaped track");
     assert_eq!(a.kept.groups[&q], [p; 2]);
