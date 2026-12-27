@@ -827,6 +827,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8012 [P1] {L:checks} Up next counts only tasks that can start now (taking, 2026-12-27, agent t8012)
   - Context: Anita 12-27: tasks in Up next should start without thinking, so there is no down time. Today it calls a task startable though another tree holds its files: all 4 waited so. And the message files let one text task run at a time. Count by overlap.mjs; text files clash by key.
   - Goal: Every task Up next calls startable starts with one command, and two tasks that add different text run together
+- T-8015 [P3] {L:checks} One read for a line or station, framed pictures
+  - Context: Landing 4 of T-7903. state.line(which), state.station(which) and shot(name, {at, zoom}) in the play tool: 119 of 709 scripts since 12-25 move the camera by hand for a picture, 95 look up one line by hand. Helium, 45 min, checks only.
+  - Goal: A week later fewer scripts write these by hand
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
