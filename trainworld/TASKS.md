@@ -407,7 +407,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7996 [P2] {L:other-modes} Station upkeep follows riders under the next rules
+- T-7996 [P2] {L:other-modes} Station upkeep follows riders under the next rules (taking, 2026-12-27, agent t7996)
   - Context: Anita agreed the figures 12-24: a small flat amount a day and a little each time a rider gets on or off, at the country's prices. Second of three parts, after T-7983. Published play doesn't change.
   - Goal: A quiet station is cheap to keep, a busy one pays more, and every panel shows what is charged
   - Other: Plan: notes/T-7996-plan.md
@@ -415,19 +415,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
-- T-7998 [P2] {L:other-modes} {after:T-8001} Rubber-tyred metro track, stations and trains under the next rules
+- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules
   - Context: Anita added it 12-23 as a mode on its own track, like monorail, and settled its ramps, running cost and look 12-24. Its other figures are guesses. Published play doesn't change.
   - Goal: A rubber-tyred metro line can be drawn, constructed, run and saved, and its track is told from regular track at a glance
   - Other: Plan: notes/T-7998-plan.md
-- T-7999 [P2] {L:other-modes} {after:T-8001,T-7998,T-7997} Maglev track, stations and trains under the next rules
+- T-7999 [P2] {L:other-modes} {after:T-7998 and T-7997} Maglev track, stations and trains under the next rules
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
-- T-8001 [P2] {L:other-modes} Monorail is its own mode, with a box in Modes (taking, 2026-12-27, agent t8001)
-  - Context: Anita, 12-26: a new game starts with today's modes on, the new ones off, each with its own box. Under the next rules monorail still counts as a train. T-7998 and T-7999 come after it and add their mode as a row.
-  - Goal: Monorail is off until ticked, and is its own kind in filters, timetables and trip shares
-  - Other: Plan: notes/T-8001-plan.md
-- T-8002 [P2] {L:other-modes} {after:T-8001,T-7997} The Modes window shows every mode's figures
+- T-8002 [P2] {L:other-modes} {after:T-7997} The Modes window shows every mode's figures
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
@@ -436,9 +432,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
-- T-8005 [P2] {L:other-modes} A game that opens short of cars gets them free
-  - Context: An update that changes train numbers leaves some old games short of cars, and the player's next edit is charged for them. 10 of 31 normal Community games open short today, 11 with landing 7's numbers. One new line of player text, so Anita sees it with landing 7's figures. Before landing 7. Plan: notes/T-7581-short-of-cars.md.
-  - Goal: A game that opens has the cars its lines need, and no player is charged for cars an update made missing
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -661,9 +654,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
-- T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind (taking, 2026-12-27, agent t7839)
-  - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
-  - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves (taking, 2026-12-27, agent t7869)
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
@@ -672,9 +662,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
-- T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
-  - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
-  - Goal: Hovering track with a move open costs about what it does without one
 - T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
@@ -691,7 +678,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8009 [P2] {L:track-rework} The target max speed has no upper limit
+- T-8009 [P2] {L:track-rework} The target max speed has no upper limit (taking, 2026-12-27, agent t8009)
   - Context: Anita 12-27: 'random reauest, someone wants curve radius target to be settable no upper limit. we should do this'. Curves are drawn for the target max speed, which stops at 320 km/h. Plan: notes/T-8009-plan.md.
   - Goal: A player can type any target speed above 320 and gets curves as wide as the room allows
 - T-8011 [P1] {L:track-rework} {after:T-7993} A line is one circle of stops and waypoints
@@ -834,6 +821,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
+- T-8012 [P1] {L:checks} Up next counts only tasks that can start now (taking, 2026-12-27, agent t8012)
+  - Context: Anita 12-27: tasks in Up next should start without thinking, so there is no down time. Today it calls a task startable though another tree holds its files: all 4 waited so. And the message files let one text task run at a time. Count by overlap.mjs; text files clash by key.
+  - Goal: Every task Up next calls startable starts with one command, and two tasks that add different text run together
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working

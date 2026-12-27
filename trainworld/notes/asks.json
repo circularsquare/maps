@@ -5,37 +5,5 @@
     "text": "Test: on 8800, open the North America save, Line 8, Edit stops. Take Broomhill off and add it back: the line should run. Then with only The Shore, add Lorne: about 1.6 km, no detour (with Auto-build off it offers 2 crossovers, and Build crossovers should build them).",
     "since": "2026-12-27",
     "by": "track-lead"
-  },
-  {
-    "id": "a-2026-12-27-15",
-    "title": "New train and high speed numbers for 0.6?",
-    "text": "Put these numbers in for 0.6? Train: top speed 160 to 140 km/h, riders per car 160 (240 packed) to 150 (225). High speed: 30 to 60 s at each stop, speeds up at 0.8 instead of 1.0, riders per car 160 (240) to 140 (210). Measured on two players' games, against 0.6 without them: typical save riders -2.2%, profit $2,005M to $1,950M a day (-2.7%); big save riders -3.9%, profit $3,543M to $3,226M (-9.0%, still 9.6% over today's game). Most of the loss is on high speed lines. No line stops and neither game is short of cars. My pick: yes. Running costs stay as they are until the long trips are in.",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-27-16",
-    "title": "Give old games their missing cars free when they open?",
-    "text": "When an update changes train numbers, some old games own fewer cars than their lines need, and the player's next edit is charged for them. 10 of 31 normal players' games we hold already open short today, by up to $545M. New rule: when a game opens, the cars, buses and boats its lines are missing are given free, and one line says so: 'Your lines needed 919 more cars, so you got them for free'. No way was found to get free cars by reloading. It would also help today's players at the next update. My pick: yes, before the new train numbers.",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-27-17",
-    "title": "is #5fd3bd right for monorail? It is a",
-    "text": "Ask Anita: is #5fd3bd right for monorail? It is a guess, 10 from the tram blue where we'd want 15. (from r-fc174adb T-8001, report)",
-    "since": "2026-12-27",
-    "by": "t8001",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-27-18",
-    "title": "does the gray plus look big enough in",
-    "text": "Ask Anita: does the gray plus look big enough in the track bar? (from r-fc174adb T-8001, report)",
-    "since": "2026-12-27",
-    "by": "t8001",
-    "role": "main"
   }
 ]
