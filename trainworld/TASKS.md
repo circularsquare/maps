@@ -174,14 +174,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
-- T-7977 [P2] {L:edit-speed} A hover the player has left stops working
+- T-7977 [P2] {L:edit-speed} A hover the player has left stops working (taking, 2026-12-27, agent t7977)
   - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it (line 28 at 573, 57 s; T-7805's waypoints too). Planned in notes/T-7977-plan.md: a hover stops between two places every half second, lets what waits go first, and goes on from there. After T-7973 part A.
   - Goal: No click waits more than about 2 seconds for a hover, and hovers left behind stop
 - T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
 - T-7993 [P1] {L:edit-speed} Two stop clicks in Boston take minutes
-  - Context: Found 12-27 by T-7951's builder on Boston, master, Auto-build off, other jobs running: toggle_stop(94, 5069) took 89 s, then toggle_stop(94, 7651) 292 s. A player waits minutes. Cause not looked at; T-7970 landing 2 may or may not cover it.
-  - Goal: Either click answers in a few seconds, or it is known which task brings that.
+  - Context: Taking the end stop off keeps a waypoint of the way back and moves it to another hop, where no route passes it: 142 G a search, and the line stops running though a route exists (Boston, line 94). Whether the waypoint goes with the stop is Anita's call, through the track lead.
+  - Goal: Taking an end stop off answers in about a second and leaves the line running.
+  - Other: notes/T-7993-diagnosis.md. Plan by the track lead
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -399,19 +400,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays. Also send a tram's cars times its ridersScale and delete TRAM_CARS' multiply (demand/api/service.rs).
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
-- T-7883 [P2] {L:other-modes} {after:T-7928} Cable cars run as a kind of track
+- T-7883 [P2] {L:other-modes} Cable cars run as a kind of track
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
-- T-7928 [P1] {L:other-modes} Stop and turning times come from the train type (taking, 2026-12-27, agent t7928)
-  - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
-  - Goal: One function answers stop and turning times for every line, and no line stores them
-  - Other: Plan: notes/T-7928-plan.md (part C of notes/T-7581-landing4-plan.md)
-- T-7930 [P2] {L:other-modes} {after:T-7928} Boats take their numbers from the train type table
+- T-7930 [P2] {L:other-modes} Boats take their numbers from the train type table (taking, 2026-12-27, agent t7930)
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: Plan: notes/T-7930-plan.md (checked 12-27, a second check once T-7928 is in). notes/T-7581-simplify.md, 2 and 4
-- T-7984 [P2] {L:other-modes} {after:T-7928} Pick Metro, Intercity and other trains in the line panel
+- T-7984 [P2] {L:other-modes} Pick Metro, Intercity and other trains in the line panel (taking, 2026-12-27, agent t7984)
   - Context: Landing 5 of the new modes plan. Anita 12-24: the kind of train is picked on the line, as icon buttons in the line panel. Only under the next rules.
   - Goal: Under the next rules a line at train stations can be made Metro, Train, Intercity or High speed with one click; published play is unchanged.
   - Other: Plan: notes/T-7984-plan.md, to be read again against landing 4's code
