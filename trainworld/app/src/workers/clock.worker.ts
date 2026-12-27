@@ -25,7 +25,7 @@ import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
-import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { EditOp, PreviewBox, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
@@ -40,7 +40,7 @@ import { apply, copyLineShape, cornersArr, designOf, FOLD_SPLIT, holdClip, freeE
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
-import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
+import { STATION_BOX_HEADER, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
@@ -1153,14 +1153,13 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       const res = a.preview_station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y);
       const ok = res.length > 0 && res[0] === 1;
       const pick = res.length > 1 ? stationPickLocal(res.subarray(1)) : undefined;
-      const wl = platformWayLocal(a.preview_platform_way());
-      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}), ...(wl ? { way: wl.way, wayAt: wl.wayAt } : {}) });
+      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}), ...previewShape(a) });
       return;
     }
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))
       : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
       : a.preview_free_station(freeEnds(a, at), at.tracks, msg.platform);
-    const wl = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
+    const shape = at.kind === "edge" ? previewShape(a) : {};
     let drawn: { rails: Float32Array[]; offs: Float64Array } | undefined;
     if (at.kind === "free" && r === 0) {
       const rails: Float32Array[] = [];
@@ -1170,7 +1169,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       }
       if (rails.length) drawn = { rails, offs: a.preview_slot_offs() };
     }
-    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(wl ? { way: wl.way, wayAt: wl.wayAt } : {}), ...(drawn ? { drawn, anchor: anchor().version } : {}) });
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...shape, ...(drawn ? { drawn, anchor: anchor().version } : {}) });
   },
   previewNode: handlePreviewMove,
   previewNodes: handlePreviewMove,
@@ -1254,7 +1253,24 @@ function stationPickLocal(v: Float64Array): number[] | undefined {
   return out;
 }
 
-/** T-5770: convert `TrackApi::preview_platform_way` (world frame) to `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station's middle, plus that middle `[mx, my]` in local units. */
+/** `TrackApi::preview_boxes` and `preview_island` of the preview just tried, in local units; no boxes where any of
+ * their lines is missing, as their rows are counted box by box. */
+function previewShape(a: NonNullable<typeof cs.api>): { boxes?: PreviewBox[]; island?: number[] } {
+  const v = a.preview_boxes(), boxes: PreviewBox[] = [];
+  let first = 0;
+  for (let i = 0; i + STATION_BOX_HEADER <= v.length; ) {
+    const [edge, plat, rows, left, right, len] = v.subarray(i, i + STATION_BOX_HEADER);
+    const wl = platformWayLocal(v.subarray(i + STATION_BOX_HEADER, i + STATION_BOX_HEADER + len));
+    if (!wl) return {};
+    boxes.push({ edge, plat, first, rows, left, right, at: wl.wayAt, way: wl.way });
+    first += rows;
+    i += STATION_BOX_HEADER + len;
+  }
+  const island = a.preview_island();
+  return { ...(boxes.length ? { boxes } : {}), ...(island.length ? { island: Array.from(island) } : {}) };
+}
+
+/** T-5770: convert `TrackApi::platform_way` (world frame) to `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station's middle, plus that middle `[mx, my]` in local units. */
 function platformWayLocal(raw: Float64Array): { way: Float32Array; wayAt: [number, number] } | undefined {
   const ptBase = 1 + Math.round(raw[0] ?? 0) * PLATFORM_WAY_STRIDE;
   if (raw.length <= ptBase + 1) return undefined;

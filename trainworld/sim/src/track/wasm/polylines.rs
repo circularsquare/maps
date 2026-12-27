@@ -1494,10 +1494,6 @@ impl TrackApi {
         let keys = net.anchor_keys(node, e);
         platform_way_in(net, e, mid, net.platform_len(node), &keys, net.over_crossovers(node))
     }
-    /// T-5770: `platform_way` of the last `preview_station_pick` / `preview_station` call; empty for non-edge previews.
-    pub fn preview_platform_way(&self) -> Vec<f64> {
-        self.preview_way.clone()
-    }
     /// `rail_polylines` of the last open-ground station preview's piece.
     pub fn preview_rails(&self) -> Vec<f64> {
         self.preview_rails.clone()

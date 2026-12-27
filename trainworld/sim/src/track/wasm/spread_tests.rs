@@ -509,7 +509,7 @@ fn t4940_short_of_room_the_s_is_shorter_and_slower() {
         let mid = 100.0 + gap_m;
         let pv = c.preview_station_pick(e, mid, 0.0, 200, TEMPLATE_ISLAND, 2, mid, 0.0);
         assert_eq!(pv[0], 1.0, "gap={gap_m}: {}", c.issues());
-        let pv_offs: Vec<f64> = pv[6..].chunks_exact(8).map(|r| r[6]).collect();
+        let pv_offs: Vec<f64> = pv[4..].chunks_exact(8).map(|r| r[6]).collect();
         assert_eq!(place(&mut c, e, mid, TEMPLATE_ISLAND, 2, 0.0), 0, "gap={gap_m}: {}", c.issues());
         let st = station_on(&c, e);
         let pushes = c.w.net.station_spread(st).unwrap();
@@ -2676,10 +2676,11 @@ fn t6769_station_edits_keep_or_take_the_room() {
             let k = a.w.net.k_at(0.0);
             let e = double(&mut a, 0.0);
             let next = double(&mut a, 13.0);
-            let hover = a.preview_station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 0.0);
+            a.preview_station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 0.0);
+            let hover = crate::track::wasm::test_util::preview_boxes_of(&a)[0].1;
             assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
             let st = station_on(&a, e);
-            left_11([hover[4], hover[5]], "hover");
+            left_11(hover, "hover");
             if second_node {
                 let far = double(&mut a, -40.0);
                 assert_eq!(a.add_station_as(3, far, 2000.0, -40.0 * k, 200, "T".into(), TEMPLATE_SIDE, 2, 2000.0, -40.0 * k), 0, "{}", a.issues());
@@ -2688,7 +2689,7 @@ fn t6769_station_edits_keep_or_take_the_room() {
                 assert_eq!(a.w.net.spread_node(st), t.min(st));
             }
             left_11(beside(&mut a, st, "placed"), "placed");
-            assert!(a.station_besides().chunks_exact(3).any(|r| r[0] == f64::from(st) && r[1] == hover[4] && r[2].is_nan()));
+            assert!(a.station_besides().chunks_exact(3).any(|r| r[0] == f64::from(st) && r[1] == hover[0] && r[2].is_nan()));
             a.take_flag_changes();
             assert_eq!(a.delete_edge(next), 0, "{}", a.issues());
             assert!(a.peek_flag_nodes().contains(&st));

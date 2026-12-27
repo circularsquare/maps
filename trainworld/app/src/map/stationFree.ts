@@ -132,7 +132,7 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
   const ver = world.peek()?.version;
   if (asked !== p.key) {
     asked = p.key;
-    tk.client.checkStation(p.stationAt, p.plat, (ok, issues, cost, _pick, _way, drawn) => {
+    tk.client.checkStation(p.stationAt, p.plat, (ok, issues, cost, _pick, _boxes, drawn) => {
       ans = { key: p.key, plat: p.plat, ver, tracks: p.stationAt.tracks, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace"), cost, drawn };
       if (first) tk.place();
     });

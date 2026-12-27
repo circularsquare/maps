@@ -104,8 +104,9 @@ pub struct TrackApi {
     dry: Option<edits::DryRun>,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays.
     route_legs: Vec<Line>,
-    /// T-5770: per-track platform polylines of the last station preview (`preview_platform_way`).
-    preview_way: Vec<f64>,
+    /// The last station preview's boxes (`preview_boxes`) and island (`preview_island`).
+    preview_boxes: Vec<f64>,
+    preview_island: Vec<f64>,
     /// `rail_polylines` of the last open-ground station preview's piece (`preview_rails`).
     preview_rails: Vec<f64>,
     /// `station_slot_offs` of the last open-ground station preview's station (`preview_slot_offs`).
@@ -419,7 +420,8 @@ impl TrackApi {
             crossover_offer: None,
             dry: None,
             route_legs: vec![],
-            preview_way: vec![],
+            preview_boxes: vec![],
+            preview_island: vec![],
             preview_rails: vec![],
             preview_slot_offs: vec![],
             route_flyover_edges: vec![],
@@ -526,6 +528,7 @@ mod end_join;
 mod route;
 mod bridges;
 mod stations;
+mod station_hover;
 mod across;
 mod layout;
 mod flyover;

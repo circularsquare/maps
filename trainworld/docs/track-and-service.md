@@ -912,9 +912,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   undoable and free to place, drawn as blueprint boxes beside the built station (`station_planned_slots`), quoted and
   charged at Construct for the added tracks and any spread; trains on them wait for Construct too. The ghost previews the
   tracks along the platform, each with a chevron its way (`preview_station_pick`), snapped to the existing station's
-  position while within the 12% merge window (`preview_platform_way`): newly added platforms in blue and already-placed platforms
+  position while within the 12% merge window (`preview_boxes`): newly added platforms in blue and already-placed platforms
   joining the merged station in a lighter blue (T-5069), drawing one separate box per contiguous run of covered tracks on
-  both the ghost and the placed station so uncovered middle tracks remain visible (T-5063).
+  both the ghost and the placed station so uncovered middle tracks remain visible (T-5063). Tracks that part (a Y) get a
+  box each, along the line the built station will use, with the island between two by the built stations' rule
+  (`preview_island`, `island_between`) where the click puts both in one station (`leg_station`); a side platform joining a station across a gap as an island draws no island yet.
   **Across pieces** (T-4827, T-5062, T-6318, `wasm/across.rs`): the tracks side by side (`lanes_around`) include every
   live piece parallel there (within 0.1 in sine, level, rail or tram, busways aside, long enough for the platform; spreads
   also require the queried piece's own corridor to cover the span), chained outward across gaps up to 8.5 m between unrelated pieces. Parallel pieces in one bundle stay

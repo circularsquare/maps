@@ -827,6 +827,19 @@ pub(crate) fn pick_rows(a: &mut TrackApi, edge: u32, x: f64, y: f64, platform: u
     if v.len() > 1 { v[1..].to_vec() } else { vec![] }
 }
 
+/// The hover's boxes (`preview_boxes`), each `(piece, [left, right], platform line)`.
+pub(crate) fn preview_boxes_of(a: &TrackApi) -> Vec<(u32, [f64; 2], Vec<f64>)> {
+    let v = a.preview_boxes();
+    let h = super::station_hover::STATION_BOX_HEADER;
+    let (mut out, mut i) = (vec![], 0);
+    while i + h <= v.len() {
+        let len = v[i + 5] as usize;
+        out.push((v[i] as u32, [v[i + 3], v[i + 4]], v[i + h..i + h + len].to_vec()));
+        i += h + len;
+    }
+    out
+}
+
 /// Hover (`preview_station_pick`) then click (`add_station_as`) the same spot, assert the click succeeds and matches
 /// the hover's new platforms (same tracks and middles) and joined station, and return the hover's rows past `ok`.
 #[track_caller]
@@ -845,7 +858,7 @@ pub(crate) fn hover_is_click(
 ) -> Vec<f64> {
     let preview = a.preview_station_pick(edge, x, y, platform, template, count, px, py);
     assert_eq!(preview.first().copied(), Some(1.0), "hover refused: {}", a.issue_kinds());
-    let way = a.preview_platform_way();
+    let boxes = preview_boxes_of(a);
     let rows = preview[1..].to_vec();
     let h = super::stations::STATION_PICK_HEADER;
     let st = super::stations::STATION_PICK_STRIDE;
@@ -895,11 +908,14 @@ pub(crate) fn hover_is_click(
     let placed = a.last_stations();
     assert!(!placed.is_empty(), "click placed no stations");
 
-    // `preview_platform_way` middle (half arc length of the first track's polyline) must match the placed anchor on the
-    // hovered piece (or `placed[0]` after a hop).
-    let n_rows = way.first().copied().unwrap_or(0.0) as usize;
-    let pt_base = 1 + n_rows * 4;
-    if n_rows >= 1 && way.len() >= pt_base + 3 {
+    // Each box's line middle (half arc length of the first track's polyline) must match the placed anchor on the box's
+    // piece (or `placed[0]` where the click made none there).
+    for (piece, _, way) in &boxes {
+        let n_rows = way.first().copied().unwrap_or(0.0) as usize;
+        let pt_base = 1 + n_rows * 4;
+        if n_rows < 1 || way.len() < pt_base + 3 {
+            continue;
+        }
         let first_pt = way[3] as usize;
         let pt_count = way[4] as usize;
         if pt_count >= 2 && way.len() >= pt_base + (first_pt + pt_count) * 3 {
@@ -931,11 +947,11 @@ pub(crate) fn hover_is_click(
             let primary = placed
                 .iter()
                 .copied()
-                .find(|&m| a.w.net.anchor_of(m).is_some_and(|(pe, _)| pe == edge))
+                .find(|&m| a.w.net.anchor_of(m).is_some_and(|(pe, _)| pe == *piece))
                 .unwrap_or(placed[0]);
             if let Some((home, mid)) = a.w.net.anchor_of(primary) {
                 let (proj_s, _) = a.w.net.project(home, wx, wy);
-                assert!((proj_s - mid).abs() < 0.2, "preview_platform_way mid {proj_s} != placed mid {mid} on piece {home}");
+                assert!((proj_s - mid).abs() < 0.2, "preview box mid {proj_s} != placed mid {mid} on piece {home}");
             }
         }
     }

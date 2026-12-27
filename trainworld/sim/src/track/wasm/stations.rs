@@ -108,10 +108,9 @@ fn trim_terminus(line: &mut LineData, old_line: Option<&LineData>, node: u32, ol
     }
 }
 
-/// Packed row layout for `preview_station_pick` (`app/src/workers/infoRows.ts`): header `[joined, count, island, left, right]`, then 8 per track.
-pub(super) const STATION_PICK_HEADER: usize = 5;
+/// Packed row layout for `preview_station_pick` (`app/src/workers/infoRows.ts`): header `[joined, count, island]`, then 8 per track.
+pub(super) const STATION_PICK_HEADER: usize = 3;
 pub(super) const STATION_PICK_STRIDE: usize = 8;
-
 #[wasm_bindgen]
 impl TrackApi {
     /// Station id, map complex and distance group, in node order.
@@ -170,13 +169,13 @@ impl TrackApi {
     /// T-5163, T-5253: combined hover preview for `add_station_as` on an edge (`STATION_KIND`).
     /// Validates placement without full-network cost scans (`trial_check`) and returns `[ok, joined, count, island, left, right, ...rows]`
     /// (`ok` is `1.0` when accepted, `0.0` when refused with `issue_kinds()` holding the reasons; `joined` is the station
-    /// it would add platforms to or `-1`; `left` and `right` the next track past the rows (`Network::beside_at`, in the rows'
-    /// offsets, NaN for none); then per track from the left looking a to b: its platform's two ends `(x0, y0, x1, y1)`
+    /// it would add platforms to or `-1`; then per track, run by run (`StationPlan::runs`, one box each in
+    /// `preview_boxes`), from the left looking a to b: its platform's two ends `(x0, y0, x1, y1)`
     /// at the track's current pre-spread drawn position, `way` (1 a->b, 2 b->a, 3 both), `state` (0 none, 1 new, 2 existing),
-    /// offset left of the hovered piece's centre line as drawn including spread push, and `face`). Empty when no pick resolves.
+    /// offset left of the run's centre line as drawn including spread push, and `face`). Empty when no pick resolves.
     #[allow(clippy::too_many_arguments)]
     pub fn preview_station_pick(&mut self, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
-        self.preview_way.clear();
+        self.clear_preview_shape();
         if !self.w.net.edge_ok(edge) {
             self.refuse(Issue::NoSuchEdge { edge });
             return vec![];
@@ -187,12 +186,11 @@ impl TrackApi {
         let plan = match self.resolve_edge_pick(edge, s, platform, pick) {
             Ok(p) => p,
             Err(i) => {
-                self.preview_way = polylines::platform_way_in(&self.w.net, edge, s, platform, &[], false);
+                self.preview_bare(edge, s, platform);
                 self.refuse(i);
                 return vec![];
             }
         };
-        self.preview_way = self.preview_way_for(edge, s, platform, &plan.parts);
         let mut trial = None;
         let ok = if self.w.net.move_plan.touches_edge(&self.w.net, edge) {
             self.refuse(Issue::PendingMove);
@@ -200,7 +198,8 @@ impl TrackApi {
         } else {
             self.place_planned(&plan, &st, true, Some(&mut trial), pick) == 0
         };
-        let rows = self.station_pick_with(edge, s, platform, &plan, trial);
+        let (rows, beside) = self.station_pick_with(platform, &plan, trial);
+        self.preview_shape(edge, s, platform, &plan, &beside);
         let mut out = Vec::with_capacity(1 + rows.len());
         out.push(if ok { 1.0 } else { 0.0 });
         out.extend(rows);
@@ -466,7 +465,7 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn station_at(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, dry: bool, pick: Pick) -> u32 {
         if dry {
-            self.preview_way.clear();
+            self.clear_preview_shape();
         }
         let own = if dry { String::new() } else { self.new_own(&name) };
         let mut st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
@@ -532,13 +531,13 @@ impl TrackApi {
             Ok(p) => p,
             Err(i) => {
                 if dry {
-                    self.preview_way = polylines::platform_way_in(&self.w.net, id, s, platform, &[], false);
+                    self.preview_bare(id, s, platform);
                 }
                 return self.refuse(i);
             }
         };
         if dry {
-            self.preview_way = self.preview_way_for(id, s, platform, &plan.parts);
+            self.preview_shape(id, s, platform, &plan, &[]);
         }
         self.place_planned(&plan, &st, dry, None, pick)
     }
@@ -593,24 +592,6 @@ impl TrackApi {
             place: across::Place::Here { mid: sp },
             plats,
         })
-    }
-
-    /// T-5770: `platform_way_in` for the station planned on `edge` (resolved middle, length, and track keys).
-    fn preview_way_for(&self, edge: u32, s: f64, platform: u16, planned: &[across::PlannedPiece]) -> Vec<f64> {
-        let net = &self.w.net;
-        let Some(part) = planned.iter().find(|q| q.piece == edge || q.from == edge).or_else(|| planned.first()) else {
-            return polylines::platform_way_in(net, edge, s, platform, &[], false);
-        };
-        let mut keys = part.place.anchor().map_or_else(Vec::new, |m| net.anchor_keys(m, part.piece));
-        for &at in &part.plats {
-            let PlatformAt::On { piece, key, .. } = at;
-            if piece == part.piece {
-                keys.push(key);
-            }
-        }
-        keys.sort_unstable();
-        keys.dedup();
-        polylines::platform_way_in(net, part.piece, part.place.mid(), part.place.platform(platform), &keys, part.place.anchor().is_some_and(|m| net.over_crossovers(m)))
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
@@ -806,16 +787,15 @@ impl TrackApi {
                     }
                     continue;
                 }
-                across::Place::Beside { node: m, .. } => {
-                    st = self.joining(m, &st);
-                }
-                across::Place::Here { .. } => {}
+                across::Place::Beside { .. } | across::Place::Here { .. } => {}
+            }
+            if let Some(m) = across::leg_join(&part.place, facing) {
+                st = self.joining(m, &st);
             }
             // T-5166: auto-join a facing side-platform station across a qualifying island gap (no mid snap).
             let mut plats_buf: Option<Vec<PlatformAt>> = None;
             if matches!(part.place, across::Place::Here { .. }) {
                 if let Some(fj) = facing {
-                    st = self.joining(fj.partner, &st);
                     if fj.our_piece == e && fj.our_face != 0 {
                         let mut v = part.plats.clone();
                         for p in &mut v {

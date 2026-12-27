@@ -36,14 +36,13 @@ import { loadRealStationsAt } from "./realStations";
 import { clickNet, clickWorld, plannedMap, type ToolMap } from "./clickMap";
 import { afterStopEdits, clearBadNotice, edit, stopsQueued, world } from "../game/world";
 import { hideBusy, showBusy } from "../game/busy";
-import { type RouteEnd, type RouteTrackPick } from "../workers/protocol";
+import { type PreviewBox, type RouteEnd, type RouteTrackPick, type StationBox } from "../workers/protocol";
 import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "../workers/clockClient";
 import { roadTileTemplate } from "./busRoads";
 import { toLngLat, toLocal } from "./geo";
 import type { Level, TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
 import { warmGhostLocal, type Leave } from "./ghostLocal";
-import { type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
 import { type StopMarkers, type StopTier } from "./stopMarkers";
@@ -61,7 +60,7 @@ import { startBuildingFloors } from "./buildingFloors";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
-import { checkGhost, nameAhead, stationClick, placePending, layout } from "./stationTool";
+import { checkGhost, nameAhead, stationClick, layout } from "./stationTool";
 import { onLegsReady } from "./cellLegs";
 import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
@@ -808,13 +807,10 @@ export class Tools {
 
   // ---------------------------------------------------------------- markers
 
-  /** T-2763: the box of the ghost last drawn, kept for a click to stand in for the station it places */
-  lastBox: { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; span: PlatformSpan | null; spans?: readonly PlatformSpan[]; way?: ArrayLike<number> } | null = null;
+  /** T-2763: the boxes of the ghost last drawn, kept for a click to stand in for the station it places */
+  lastBox: StationBox[] = [];
   /** T-4214 stage E: the spot `lastBox` was laid at (a station clicked before its ghost's verdict is drawn from it) */
   lastBoxAt: Snap | null = null;
-  /** T-2763: stations clicked and not yet in the world (the worker takes 0.3 to 3 s on a big network),
-   * drawn where they were clicked; the worker's answer takes them away, and a refusal leaves none */
-  pendingSt: { b: NonNullable<Tools["lastBox"]>; el: SVGSVGElement }[] = [];
   /** The placement ghost: the platform as it will be drawn, at the configured length along the
    * snapped track and curved with it, as built stations are (T-144, T-189). */
   ghost: SVGSVGElement | null = null;
@@ -838,7 +834,7 @@ export class Tools {
   shown: Verdict | null = null;
   /** the worker's last answer for each track or node (null: taken; undefined: refused for what the layout finds at
    * each spot itself) and where it was tried, for this network and platform length (T-695) */
-  tried: { scope: string; at: Map<string, { issues?: string[] | null; lx: number; ly: number; pick?: number[]; way?: Float32Array; wayAt?: [number, number]; pk?: string }> } = { scope: "", at: new Map() };
+  tried: { scope: string; at: Map<string, { issues?: string[] | null; lx: number; ly: number; pick?: number[]; boxes?: PreviewBox[]; island?: number[]; pk?: string }> } = { scope: "", at: new Map() };
   /** the track's layout as `layoutIssues` reads it, for the world it was made from, with the flat
    * crossings on each edge from the map's marks */
   lay: (Layout & { version: number }) | null = null;
@@ -886,7 +882,6 @@ export class Tools {
     }
     placeMarks(this);
     waitSpin(this);
-    if (this.pendingSt.length) placePending(this);
     placeTouch(this);
     drawBand(this);
   }

@@ -428,6 +428,13 @@ export function spanBox(sh: PlatformShape, perM: number, span?: PlatformSpan | n
   return span ? { sh: shiftedPlatform(sh, span.off * perM), half: span.half * perM } : { sh, half: PLATFORM_HALF_M * perM };
 }
 
+/** `spanBox` with the box's line: what a platform box is drawn along, and what an island's sides run on (their
+ * tracks' offsets count from it). */
+export function spanLine(sh: PlatformShape, perM: number, span?: PlatformSpan | null): { sh: PlatformShape; half: number; line: ArrayLike<number> } {
+  const box = spanBox(sh, perM, span);
+  return { ...box, line: platformPoints(box.sh) };
+}
+
 /** Dots are this much wider in radius than T-189's (T-313, T-322). */
 const DOT_GROW = 1.65 * 0.8;
 /** Dot radius in CSS px, ordinary and transfer stations, times the size setting `scale` (T-4850); a dot also covers the lines through it. */
@@ -926,6 +933,38 @@ export function spanningPairs(p: [number, number][], skip?: (a: number, b: numbe
     cur = next;
   }
   return out;
+}
+
+/** One platform of a joined island: its centre line (PLATFORM_POINTS offsets from `(x, y)`), the stretch of it the
+ * island lies along (fractions; `from > to` where the legs run opposite ways) and its track's offset from the box, m. */
+export interface IslandSide { x: number; y: number; line: ArrayLike<number>; from: number; to: number; shiftM: number }
+
+/** The island between two platforms (`station_islands`), local units: its outline, `a`'s line then `b`'s back, and the
+ * grey platform inset from both tracks. */
+export function islandOutline(a: IslandSide, b: IslandSide, perM: number): { outer: Float64Array; inner: Float64Array } {
+  const P = PLATFORM_POINTS;
+  const sample = ({ x, y, line, from, to }: IslandSide): Float64Array => {
+    const out = new Float64Array(2 * P);
+    for (let k = 0; k < P; k++) {
+      const pos = Math.max(0, Math.min(1, from + (to - from) * (k / (P - 1)))) * (P - 1);
+      const j = Math.min(P - 2, Math.floor(pos)), t = pos - j;
+      out[k * 2] = x + line[j * 2] + (line[(j + 1) * 2] - line[j * 2]) * t;
+      out[k * 2 + 1] = y + line[j * 2 + 1] + (line[(j + 1) * 2 + 1] - line[j * 2 + 1]) * t;
+    }
+    return out;
+  };
+  const pa = sample(a), pb = sample(b), outer = new Float64Array(4 * P), inner = new Float64Array(4 * P);
+  const insetA = (Math.abs(a.shiftM) + 2.2) * perM, insetB = (Math.abs(b.shiftM) + 2.2) * perM;
+  for (let i = 0; i < P; i++) {
+    const ax = pa[i * 2], ay = pa[i * 2 + 1], bx = pb[i * 2], by = pb[i * 2 + 1];
+    outer[i * 2] = ax; outer[i * 2 + 1] = ay;
+    outer[(2 * P - 1 - i) * 2] = bx; outer[(2 * P - 1 - i) * 2 + 1] = by;
+    const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
+    const tA = Math.min(0.4, insetA / d), tB = Math.min(0.4, insetB / d);
+    inner[i * 2] = ax + dx * tA; inner[i * 2 + 1] = ay + dy * tA;
+    inner[(2 * P - 1 - i) * 2] = bx - dx * tB; inner[(2 * P - 1 - i) * 2 + 1] = by - dy * tB;
+  }
+  return { outer, inner };
 }
 
 /** A bridge on screen as a straight box (CSS px), or null when its ends meet: the CPU twin of

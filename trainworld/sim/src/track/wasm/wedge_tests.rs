@@ -45,6 +45,45 @@ fn anchor_faces(a: &TrackApi, m: u32) -> Vec<(u32, u16)> {
         .collect()
 }
 
+/// The boxes and island of the last hover, still held after the click, are what the click built.
+#[track_caller]
+fn hover_matches_built(a: &TrackApi) {
+    let placed = a.last_stations();
+    let built: Vec<u32> = crate::track::wasm::test_util::preview_boxes_of(a)
+        .iter()
+        .map(|(piece, _, way)| {
+            let m = *placed.iter().find(|&&m| a.w.net.anchor_of(m).is_some_and(|(e, _)| e == *piece)).expect("a box with no station");
+            // `[rows, [key, off, first point, points] per row, then x, y, z]`
+            let built = a.station_platform_way(m);
+            let rows = built.first().map_or(0, |&r| r as usize);
+            let tol = |i: usize| if i == 0 || (i <= 4 * rows && (i - 1) % 4 != 1) { 0.0 } else { MM };
+            assert_near(way, &built, tol, &format!("box line of station {m}"));
+            m
+        })
+        .collect();
+    let islands: Vec<Vec<f64>> = a.station_islands().chunks_exact(9).filter(|r| built.contains(&(r[0] as u32))).map(<[f64]>::to_vec).collect();
+    let mut hover = a.preview_island();
+    if !hover.is_empty() {
+        hover[0] = built[hover[0] as usize] as f64;
+        hover[1] = built[hover[1] as usize] as f64;
+    }
+    // ids, turned and slots, then each side's stretch as fractions of its platform
+    let built_rows = islands.concat();
+    let tol = |i: usize| {
+        let (row, k) = (i - i % 9, i % 9);
+        if k < 5 { 0.0 } else { MM / a.w.net.platform_len(built_rows[row + usize::from(k >= 7)] as u32) as f64 }
+    };
+    assert_near(&hover, &built_rows, tol, "island");
+}
+
+/// Positions agree within 1 mm: a built station holds its middle to the mm, as the save does (`Network::set_station`).
+const MM: f64 = 1e-3;
+
+/// `got` is `want`, number `i` within `tol(i)` (0: the same).
+fn assert_near(got: &[f64], want: &[f64], tol: impl Fn(usize) -> f64, what: &str) {
+    assert!(got.len() == want.len() && got.iter().zip(want).enumerate().all(|(i, (x, y))| (x - y).abs() <= tol(i)), "{what}: {got:?} != {want:?}");
+}
+
 #[test]
 fn island_auto_wedge_in_y_and_undo() {
     use crate::track::wasm::stations::{STATION_PICK_HEADER, STATION_PICK_STRIDE};
@@ -56,6 +95,9 @@ fn island_auto_wedge_in_y_and_undo() {
     let pick = hover_is_click(&mut a, ea, x, 0.0, 100, TEMPLATE_ISLAND, 2, x, 5.0 * k, "Wedge");
     assert_eq!(pick.len(), STATION_PICK_HEADER + 2 * STATION_PICK_STRIDE, "pick should cover both wedge legs: {pick:?}");
     assert_eq!(pick[1], 2.0);
+    hover_matches_built(&a);
+    // built island rows name the lower node first, so their match above also checks the hover's `plan.parts` order
+    assert!(!a.preview_island().is_empty(), "no island in the hover");
     let ms = anchors(&a);
     assert_eq!(ms.len(), 2, "one anchor per leg");
     assert_eq!(a.w.net.station_of(ms[0]), a.w.net.station_of(ms[1]), "one StationId");
@@ -84,13 +126,15 @@ fn island_auto_wedge_in_y_and_undo() {
     let x2 = 150.0 * k2;
     let pick2 = hover_is_click(&mut a2, ea2, x2, 0.0, 100, TEMPLATE_ISLAND, 2, x2, 10.0 * k2, "Wedge2");
     assert_eq!(pick2[1], 4.0);
+    hover_matches_built(&a2);
     let states2: Vec<f64> = pick2[STATION_PICK_HEADER..].chunks_exact(STATION_PICK_STRIDE).map(|r| r[5]).collect();
     let offs2: Vec<f64> = pick2[STATION_PICK_HEADER..].chunks_exact(STATION_PICK_STRIDE).map(|r| r[6]).collect();
     assert_eq!(states2, vec![0.0, 1.0, 1.0, 0.0], "left-to-right order keeps picked tracks contiguous: {states2:?}");
-    assert!(offs2.windows(2).all(|w| w[0] > w[1]), "offsets strictly descending left to right: {offs2:?}");
+    // each leg's offsets are in its own piece's frame
+    assert!(offs2.iter().zip([2.0, -2.0, 2.0, -2.0]).all(|(o, w)| (o - w).abs() < 0.2), "leg offsets: {offs2:?}");
 
     // Y wedge with a station level beside one leg (parallel track outside leg B): hover and click both snap leg B to it,
-    // `preview_platform_way` stays on leg A's middle (checked by `hover_is_click`), and leg B's offset row is measured at its snapped middle.
+    // each box stays on its own leg's middle (checked by `hover_is_click`), and leg B's offset row is from leg B.
     let (mut a3, ea3, eb3, k3) = y_legs(1, 1, angle, 0.0, false);
     let len3 = 2000.0 * k3;
     let nx = -angle.sin();
@@ -108,11 +152,12 @@ fn island_auto_wedge_in_y_and_undo() {
     assert_eq!(pick3[0], beside_m as f64, "hover joins station beside leg B: {pick3:?}");
     let on_b = a3.last_stations().into_iter().find(|&m| a3.w.net.anchor_of(m).is_some_and(|(e, _)| e == eb3)).expect("anchor on leg B");
     assert_eq!(a3.w.net.station_of(on_b), a3.w.net.station_of(beside_m));
-    let (_, mid_b) = a3.w.net.anchor_of(on_b).unwrap();
-    let (_, by, _) = crate::track::geom::pos_at(a3.w.net.edge_pieces(eb3), mid_b);
-    let expect_b_off = by / k3;
+    hover_matches_built(&a3);
+    // leg A takes a station of its own here, so neither the hover nor the map has an island
+    assert_eq!(crate::track::wasm::test_util::preview_boxes_of(&a3).len(), 2);
+    assert!(a3.preview_island().is_empty() && a3.station_islands().is_empty(), "{:?} {:?}", a3.preview_island(), a3.station_islands());
     let got_b_off = pick3[STATION_PICK_HEADER + 6];
-    assert!((got_b_off - expect_b_off).abs() < 0.2, "snapped leg B offset {got_b_off} != {expect_b_off}");
+    assert!(got_b_off.abs() < 0.2, "snapped leg B offset from its own middle: {got_b_off}");
 
     // Y wedge where the hovered leg is an 80 m end piece joined to a longer piece (200 m platform slides across the joint):
     // both legs stay highlighted on hover and match the click.
@@ -132,6 +177,7 @@ fn island_auto_wedge_in_y_and_undo() {
     assert_eq!(a4.add_route(&[0.0, 0.0, 0.0, y0_4, 0.0, 0.0, 0.0, total * ang4.cos(), y0_4 + total * ang4.sin(), 0.0], &[], 1, false), 0, "{}", a4.issues());
     let pick4 = hover_is_click(&mut a4, ea4_stub, 65.0 * k4, 0.0, 200, TEMPLATE_ISLAND, 2, 65.0 * k4, 5.0 * k4, "WedgeHop");
     assert_eq!(pick4[1], 2.0, "both legs present after hop: {pick4:?}");
+    hover_matches_built(&a4);
     let states4: Vec<f64> = pick4[STATION_PICK_HEADER..].chunks_exact(STATION_PICK_STRIDE).map(|r| r[5]).collect();
     assert_eq!(states4, vec![1.0, 1.0], "both legs highlighted after hop: {states4:?}");
     assert!(a4.last_stations().iter().any(|&m| a4.w.net.anchor_of(m).is_some_and(|(e, _)| e == ea4_main)), "hovered leg slid onto main piece");
@@ -144,6 +190,7 @@ fn island_auto_wedge_in_y_and_undo() {
         let (mut a, ea, _eb, k) = y_legs(1, 1, angle, 5.0, false);
         let x = at(17.0) * k;
         hover_is_click(&mut a, ea, x, 0.0, 60, TEMPLATE_ISLAND, 2, x, py * k, "Angle");
+        hover_matches_built(&a);
         assert_eq!(a.station_islands().len(), 9, "pointer at {py}");
     }
     for (gap, kind) in [(45.0, "IslandTooFar"), (80.0, "IslandHere")] {

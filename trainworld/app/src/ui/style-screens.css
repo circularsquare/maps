@@ -470,6 +470,9 @@ html.ui-hidden .ui-hint.on { display: block; }
 /* T-3963, T-5069, T-5253: the station ghost's preview of the tracks and faint platforms it covers (stationTool.ts) */
 .station-ghost.ok .box-have { fill: #7aa8f059; stroke: #6490d8; }
 .station-ghost.bad .box-have { fill: #e03c3c40; stroke: #b91f1f88; }
+/* the island between two boxes: one colour with them, its rim across its two ends only */
+.station-ghost path.island-fill { stroke: none; }
+.station-ghost path.island-rim { fill: none; }
 .station-ghost .ghost-platforms { opacity: .55; }
 .station-ghost.bad .ghost-platforms { opacity: .45; }
 .station-ghost .ghost-platforms path { fill: #d8dde6; stroke: none; }

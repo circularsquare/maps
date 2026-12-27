@@ -142,6 +142,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `service.rs`: service status and timetable exports
 - `snapshot.rs`: packed edge/node/station/line exports
 - `stations.rs`: station placement, templates, naming, removal
+- `station_hover.rs`: the station hover's boxes and island
 - `slot_price.rs`: what a stop costs in each place it can go, and which wins
 - `stop_places.rs`: where a clicked stop goes on a rail line, and the next places when that can't be built
 - `stopchip.rs`: stop-list track chip data

@@ -702,6 +702,11 @@ export interface ClockState {
  * (a stop click's new trains: the line; an upgrade on a built station: the station; a rebuilt piece: the edge) */
 export type PaidFor = { line?: number; nodes?: number[]; edges?: number[] };
 
+/** One box of the station tool's hover (`TrackApi::preview_boxes`): the piece it stands on, its platform (m), its rows
+ * of the pick (`rows` of them from row `first`), the next track past them (`left`, `right`, in their offsets, NaN for
+ * none), and its platform's middle `at` (local units) with the centre line as `2 * PLATFORM_POINTS` offsets from it */
+export interface PreviewBox { edge: number; plat: number; first: number; rows: number; left: number; right: number; at: [number, number]; way: Float32Array }
+
 /** T-4145: a station's box drawn ahead of the network: the station tool's ghost (`tk.lastBox`): its node in local units,
  * the track leaving it each way (local polylines from the node), local units a metre, platform metres, which side of
  * a one-platform station the bulge sits on (0 none), tram; built: drawn as built, else as blueprint; span: over which
@@ -997,7 +1002,7 @@ export type FromClock =
   | { kind: "room" }
   /** a station placement's check (T-311): `issues` as an edit's; `cost` what it adds to the
    * blueprint, US$M */
-  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::preview_station_pick` rows, ends in local units */ pick?: number[]; /** T-5770: platform centre line from `TrackApi::preview_platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station middle */ way?: Float32Array; /** local `[lx, ly]` middle of `way`, where the hover box is drawn */ wayAt?: [number, number]; /** T-5858: open-ground station's sim rails (in slot order, local units) and its station's `station_slot_offs` */ drawn?: { rails: Float32Array[]; offs: Float64Array }; /** the draw anchor version `drawn.rails` are relative to */ anchor?: number }
+  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::preview_station_pick` rows, ends in local units */ pick?: number[]; /** the hover's boxes */ boxes?: PreviewBox[]; /** `TrackApi::preview_island`: the island between two of them */ island?: number[];/** T-5858: open-ground station's sim rails (in slot order, local units) and its station's `station_slot_offs` */ drawn?: { rails: Float32Array[]; offs: Float64Array }; /** the draw anchor version `drawn.rails` are relative to */ anchor?: number }
   /** a query's answer, in the track model's flat layout (pack metres); `ms`, the worker's own time for it (T-3801) */
   | { kind: "answer"; seq: number; data: Float64Array; ms?: number; skipped?: true }
   /** an autosave was written (Date.now()), its size, and worker ms to encode and to write */

@@ -8,7 +8,7 @@ use super::super::*;
 use super::{Place, PlannedPiece};
 use crate::track::building;
 use crate::track::frame::wrap_dx;
-use crate::track::net::{face_blueprint, face_planned, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_planned, Lane, Network, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
 
 /// Minimum clear platform width between facing tracks of a joined island or Y wedge, ground m (>= 4 m).
@@ -61,6 +61,35 @@ pub(in super::super) struct IslandStretch {
     /// Minimum and maximum centre-to-centre gap over the qualifying stretch, ground m.
     pub min_gap: f64,
     pub max_gap: f64,
+}
+
+/// One station platform as the island rule reads it: its piece, middle and length (m) on it, and the slots it serves with
+/// their sides, ascending (`island_slots`).
+pub(in super::super) struct IslandLeg {
+    pub piece: u32,
+    pub mid: f64,
+    pub plat: f64,
+    pub slots: Vec<(usize, u16)>,
+}
+
+/// The slots of `piece` that `plats` serve, ascending, with the sides laid or planned at each; platforms still in the
+/// blueprint beside a built station are not counted.
+pub(in super::super) fn island_slots(net: &Network, piece: u32, plats: impl IntoIterator<Item = PlatformAt>) -> Vec<(usize, u16)> {
+    let recs = &net.edge_recs[piece as usize];
+    let mut out: Vec<(usize, u16)> = vec![];
+    for PlatformAt::On { piece: p, key, face, .. } in plats {
+        if p != piece || face_blueprint(face) {
+            continue;
+        }
+        let Some(slot) = recs.slot_of(key) else { continue };
+        let f = face_planned(face) & FACE_SIDES;
+        match out.iter_mut().find(|x| x.0 == slot as usize) {
+            Some(x) => x.1 |= f,
+            None => out.push((slot as usize, f)),
+        }
+    }
+    out.sort_unstable_by_key(|x| x.0);
+    out
 }
 
 /// A facing station partner found when placing a Side/Single station across a qualifying gap.
@@ -740,6 +769,27 @@ impl TrackApi {
         out
     }
 
+    /// The joined island between platforms `a` and `b`, with the track of each it lies between: the narrowest
+    /// qualifying pair of their outer tracks. None where `b` runs side by side with `a` (`lanes_a`, the row round `a`).
+    pub(in super::super) fn island_between(&self, a: &IslandLeg, lanes_a: &[Lane], b: &IslandLeg) -> Option<(IslandStretch, usize, usize)> {
+        if a.piece == b.piece || lanes_a.iter().any(|l| l.piece == b.piece) {
+            return None;
+        }
+        let outer = |leg: &IslandLeg| leg.slots.first().copied().into_iter().chain(leg.slots.last().copied()).collect::<Vec<_>>();
+        let mut best: Option<(f64, IslandStretch, usize, usize)> = None;
+        for (sa, fa) in outer(a) {
+            for (sb, fb) in outer(b) {
+                if let Some(st) = self.island_stretch(a.piece, a.mid, sa, fa, a.plat, b.piece, b.mid, sb, fb, b.plat, false) {
+                    let score = (st.min_gap + st.max_gap) * 0.5;
+                    if best.as_ref().is_none_or(|x| score < x.0) {
+                        best = Some((score, st, sa, sb));
+                    }
+                }
+            }
+        }
+        best.map(|(_, st, sa, sb)| (st, sa, sb))
+    }
+
     /// T-5166: derived joined-island and Y-wedge pairs across all stations.
     pub(in super::super) fn station_islands_list(&self) -> Vec<IslandRow> {
         let net = &self.w.net;
@@ -753,54 +803,23 @@ impl TrackApi {
             if nodes.len() < 2 {
                 continue;
             }
-            let mut anchors: Vec<(u32, u32, f64, f64, Vec<(usize, u16)>)> = vec![];
+            let mut anchors: Vec<(u32, IslandLeg)> = vec![];
             for &m in nodes {
                 let Some((e, mid)) = net.anchor_of(m) else { continue };
                 if !net.edge_ok(e) {
                     continue;
                 }
-                let recs = &net.edge_recs[e as usize];
-                let mut sf: Vec<(usize, u16)> = vec![];
-                for (_, p) in net.node_platforms(m) {
-                    let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
-                    if piece != e || face_blueprint(face) {
-                        continue;
-                    }
-                    let Some(slot) = recs.slot_of(key) else { continue };
-                    let f = face_planned(face) & FACE_SIDES;
-                    if let Some(x) = sf.iter_mut().find(|x| x.0 == slot as usize) {
-                        x.1 |= f;
-                    } else {
-                        sf.push((slot as usize, f));
-                    }
+                let slots = island_slots(net, e, net.node_platforms(m).filter_map(|(_, p)| p.at()));
+                if !slots.is_empty() {
+                    anchors.push((m, IslandLeg { piece: e, mid, plat: net.platform_len(m) as f64, slots }));
                 }
-                if sf.is_empty() {
-                    continue;
-                }
-                sf.sort_unstable_by_key(|x| x.0);
-                anchors.push((m, e, mid, net.platform_len(m) as f64, sf));
             }
             for i in 0..anchors.len() {
-                let (na, ea, ma, pa, ref sfa) = anchors[i];
-                let lanes_a = net.lanes_around(ea, ma, pa).0;
-                for j in i + 1..anchors.len() {
-                    let (nb, eb, mb, pb, ref sfb) = anchors[j];
-                    if ea == eb || lanes_a.iter().any(|l| l.piece == eb) {
-                        continue;
-                    }
-                    let mut best: Option<(f64, IslandStretch, usize, usize)> = None;
-                    for &(sa, fa) in &[sfa[0], *sfa.last().unwrap()] {
-                        for &(sb, fb) in &[sfb[0], *sfb.last().unwrap()] {
-                            if let Some(st) = self.island_stretch(ea, ma, sa, fa, pa, eb, mb, sb, fb, pb, false) {
-                                let score = (st.min_gap + st.max_gap) * 0.5;
-                                if best.as_ref().is_none_or(|b| score < b.0) {
-                                    best = Some((score, st, sa, sb));
-                                }
-                            }
-                        }
-                    }
-                    if let Some((_, st, sa, sb)) = best {
-                        out.push((na, nb, st.turned as u32, sa as u32, sb as u32, st.a0, st.a1, st.b0, st.b1, st.face_a, st.face_b));
+                let (na, ref a) = anchors[i];
+                let lanes_a = net.lanes_around(a.piece, a.mid, a.plat).0;
+                for (nb, b) in &anchors[i + 1..] {
+                    if let Some((st, sa, sb)) = self.island_between(a, &lanes_a, b) {
+                        out.push((na, *nb, st.turned as u32, sa as u32, sb as u32, st.a0, st.a1, st.b0, st.b1, st.face_a, st.face_b));
                     }
                 }
             }

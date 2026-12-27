@@ -41,11 +41,13 @@ import {
   ST_TERMINAL,
   ST_TRAM,
   bridgeEnds,
+  islandOutline,
   platformPoints,
   platformShape,
   reversed,
   shapeFromPoints,
   spanBox,
+  spanLine,
   worldLineToLocal,
   type PlatformShape,
   type PlatformSpan,
@@ -485,12 +487,12 @@ export function buildStations(
         ? platformShape(ids.map((id) => way(n.id, id)), first, halfM)
         // T-3378: a BRT station along its road (`heading` counter-clockwise from east; local y runs south)
         : { mx: 0, my: 0, ax: Math.cos(n.brtStation ? n.heading : 0) * halfM, ay: -Math.sin(n.brtStation ? n.heading : 0) * halfM, phi: 0 };
-      const { sh, half } = spanBox(sh0, perM, spans[0] ?? null);
+      const { sh, half, line } = spanLine(sh0, perM, spans[0] ?? null);
       const extra = spans.length > 1 ? spans.slice(1).map((sp) => {
-        const { sh: esh, half: eh } = spanBox(sh0, perM, sp);
-        return { ax: esh.ax, ay: esh.ay, shape: [esh.mx, esh.my, esh.phi, eh] as [number, number, number, number], line: platformPoints(esh) };
+        const { sh: esh, half: eh, line } = spanLine(sh0, perM, sp);
+        return { ax: esh.ax, ay: esh.ay, shape: [esh.mx, esh.my, esh.phi, eh] as [number, number, number, number], line };
       }) : undefined;
-      c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number], ...(n.line ? { srcLine: n.line } : {}) } : {}), ...(spans.length ? { spans } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh), ...(extra ? { extra } : {}) };
+      c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number], ...(n.line ? { srcLine: n.line } : {}) } : {}), ...(spans.length ? { spans } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line, ...(extra ? { extra } : {}) };
     }
     const pe = edgeEnds.get(piece ?? platformEdge.get(n.id) ?? -1);
     let outsideRead = false;
@@ -525,8 +527,8 @@ export function buildStations(
       const was = c.one;
       if (!was || was.side !== one.side || was.use !== one.use || was.trackOff !== one.trackOff || !sameSpans([was.span], [one.span])) {
         const base: PlatformShape = { mx: c.shape[0], my: c.shape[1], ax: c.ax, ay: c.ay, phi: c.shape[2], pts: c.line };
-        const { sh, half } = spanBox(base, 1 / Math.cos(n.lat * Math.PI / 180), one.span);
-        c = { ...c, one: { ...one, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh) } };
+        const { sh, half, line } = spanLine(base, 1 / Math.cos(n.lat * Math.PI / 180), one.span);
+        c = { ...c, one: { ...one, shape: [sh.mx, sh.my, sh.phi, half], line } };
       }
     } else if (c.one) c = { ...c, one: undefined };
     const box = c.one ?? c;
@@ -675,21 +677,7 @@ export function buildStations(
   // T-3979 / T-5166: derived island/wedge stretch polygons between facing anchors of one station (`station_islands` 9-tuples)
   const stationWedges: WedgeDraw<Float64Array>[] = [];
   if (s.wedges?.length) {
-    const PP = PLATFORM_POINTS;
-    const sampleLeg = (idx: number, f0: number, f1: number): Float64Array => {
-      const ox = stations[idx * 3], oy = stations[idx * 3 + 1], base = idx * 2 * PP;
-      const out = new Float64Array(2 * PP);
-      for (let k = 0; k < PP; k++) {
-        const f = Math.max(0, Math.min(1, f0 + (f1 - f0) * (k / (PP - 1))));
-        const pos = f * (PP - 1);
-        const j0 = Math.min(PP - 2, Math.floor(pos)), t = pos - j0;
-        const x0 = stationLine[base + j0 * 2], y0 = stationLine[base + j0 * 2 + 1];
-        const x1 = stationLine[base + (j0 + 1) * 2], y1 = stationLine[base + (j0 + 1) * 2 + 1];
-        out[k * 2] = ox + x0 + (x1 - x0) * t;
-        out[k * 2 + 1] = oy + y0 + (y1 - y0) * t;
-      }
-      return out;
-    };
+    const P2 = 2 * PLATFORM_POINTS;
     const trackShiftM = (idx: number, slot: number): number => {
       const n = st[idx];
       const offs = n.slotOffs;
@@ -702,20 +690,10 @@ export function buildStations(
       if (ia === undefined || ib === undefined) continue;
       const slotA = s.wedges[k + 3], slotB = s.wedges[k + 4];
       const a0 = s.wedges[k + 5], a1 = s.wedges[k + 6], b0 = s.wedges[k + 7], b1 = s.wedges[k + 8];
-      const pa = sampleLeg(ia, a0, a1), pb = sampleLeg(ib, b0, b1);
-      const outer = new Float64Array(4 * PP), inner = new Float64Array(4 * PP);
-      const perM = 1 / Math.cos(st[ia].lat * Math.PI / 180);
-      const insetA = (Math.abs(trackShiftM(ia, slotA)) + 2.2) * perM;
-      const insetB = (Math.abs(trackShiftM(ib, slotB)) + 2.2) * perM;
-      for (let i = 0; i < PP; i++) {
-        const ax = pa[i * 2], ay = pa[i * 2 + 1], bx = pb[i * 2], by = pb[i * 2 + 1];
-        outer[i * 2] = ax; outer[i * 2 + 1] = ay;
-        outer[(2 * PP - 1 - i) * 2] = bx; outer[(2 * PP - 1 - i) * 2 + 1] = by;
-        const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
-        const tA = Math.min(0.4, insetA / d), tB = Math.min(0.4, insetB / d);
-        inner[i * 2] = ax + dx * tA; inner[i * 2 + 1] = ay + dy * tA;
-        inner[(2 * PP - 1 - i) * 2] = bx - dx * tB; inner[(2 * PP - 1 - i) * 2 + 1] = by - dy * tB;
-      }
+      const side = (idx: number, slot: number, from: number, to: number) => ({
+        x: stations[idx * 3], y: stations[idx * 3 + 1], line: stationLine.subarray(idx * P2, (idx + 1) * P2), from, to, shiftM: trackShiftM(idx, slot),
+      });
+      const { outer, inner } = islandOutline(side(ia, slotA, a0, a1), side(ib, slotB, b0, b1), 1 / Math.cos(st[ia].lat * Math.PI / 180));
       stationWedges.push({ a: ia, b: ib, outer, inner, flags: Math.round(stations[ia * 3 + 2]) });
     }
   }

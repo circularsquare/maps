@@ -3,7 +3,7 @@
 import { t as tr } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { distance } from "../game/format";
-import { type RouteEnd, type RouteTrackPick } from "../workers/protocol";
+import { type PreviewBox, type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { toLngLat } from "./geo";
 
 /** the touch control bar's gap from the point it serves, so the finger does not cover it (px) */
@@ -42,7 +42,7 @@ export type Spot = Exclude<Snap, { kind: "free" }>;
 
 /** where a station would go for the candidates `key` (null: no ghost), and whether a click there
  * is taken; `held`: the ghost as it was, until the worker answers */
-export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::preview_station_pick` rows, local units) */ pick?: number[]; /** local (lx, ly) where the box is drawn (the sim's resolved `way` middle, else where asked: T-5163, T-5827) */ pickAt?: [number, number]; /** T-5770: platform centre line from `TrackApi::preview_platform_way`, local `(dx, dy)` offsets from `pickAt` */ way?: Float32Array; /** T-6067: local (lx, ly) of what a refusal for room runs into (`roomMarks`), marked with a red dot */ mark?: [number, number] }
+export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::preview_station_pick` rows, local units) */ pick?: number[]; /** the boxes drawn, one per run of tracks (T-5163, T-5827), and the island between two (`TrackApi::preview_island`) */ boxes?: PreviewBox[]; island?: number[];/** T-6067: local (lx, ly) of what a refusal for room runs into (`roomMarks`), marked with a red dot */ mark?: [number, number] }
 
 /** this many candidates under the pointer, not yet tried, and the ghost waits for the worker (T-695) */
 export const HOLD_AT = 7;
