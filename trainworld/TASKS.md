@@ -678,7 +678,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
   - Other: notes/T-7950-plan.md
-- T-7956 [P2] {L:track-rework} {goal:T6} One-way loops drop waypoints that only work backwards
+- T-7956 [P2] {L:track-rework} {goal:T6} One-way loops drop waypoints that only work backwards (taking, 2026-12-26, agent t7956)
   - Context: Setting a loop to one way is refused when a waypoint only works the other way round. Anita 12-24: 'yes ok to take off waypoints that work in other direction'. Split off from T-7782.
   - Goal: The switch goes in, waypoints that still work stay, the others come off, and one undo brings both back
   - Other: notes/T-7956-plan.md; not at the same time as T-7782 (same test files)
@@ -836,6 +836,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
+- T-7974 [P3] {L:checks} Held saves accept a line's approved stop count change
+  - Context: Polska line 24 fails the held saves check on every landing: it opens with the player's own 22 stops, where older builds added 19. Anita said 22 is right (a-2026-12-26-3). The pin command refuses any line whose stop count changed, except by replacing the whole reference.
+  - Goal: One named line's stop count is accepted with a reason, and polska line 24 is
+  - Other: notes/heldsave-polska-24-cause.md; a flag of its own on held-saves.mjs pin and on finish, the old and new count printed; nothing else accepted by it
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
