@@ -216,7 +216,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading. Part b must not land without part d: replacing every_pass alone loses a one-sided stop on the stem. A loop drawn stop by stop gets its second lap from autofill_in, not return_lap (T-7661).
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs
+- T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs (taking, 2026-12-27, agent t7674)
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
@@ -302,32 +302,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7790 [P3] {L:demand-ideas} {after:T-6846} Domestic long trips switch to the two new rules
-  - Context: The code is in. Left: the new rows reach master with the freeze and sync right after this landing, then the checks of notes/switch-landing.md section 6; the orchestrator closes it on those figures.
-  - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
-  - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
-  - Context: The code is in. Left: the checks on master after the sync (notes/switch-landing.md section 6). The newest builder report still says left, for the solve runs the orchestrator has since made, so the orchestrator closes it.
-  - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
-- T-7933 [P3] {L:demand-ideas} {after:T-7790} Domestic faraway trips follow each region's income
-  - Context: The code is in. Left: the checks on the new rows on master after the sync (notes/switch-landing.md section 6). The newest builder report still says left, so the orchestrator closes it.
-  - Goal: People in a country's richer regions make more of its faraway trips and people in poorer ones fewer, and the country's total stays
-  - Other: Plan: notes/T-7600-income.md; notes/T-7600-joint.md section 4
-- T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places
-  - Context: The code is in. Left: the new rows reach master with the freeze and sync right after this landing, then the checks of notes/switch-landing.md section 6; the orchestrator closes it on those figures.
-  - Goal: The sim's tests pass with extra visitors in the zone files, and no old resort rule is left in the sim or the app
-  - Other: Plan: notes/T-7600-h3a.md
-- T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places
-  - Context: The code is in. Left: the checks on the new rows on master after the sync (notes/switch-landing.md section 6). The newest builder report still says left, so the orchestrator closes it.
-  - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
-  - Other: Plan: notes/T-7600-h3b.md
-- T-7955 [P3] {L:demand-ideas} {after:T-7940} In China, richer places get more long trips
-  - Context: The code is in. Left: the new rows reach master with the freeze and sync right after this landing, then the checks of notes/switch-landing.md section 6; the orchestrator closes it on those figures.
-  - Goal: Beijing - Shanghai gets about 24 thousand trips on the average day in place of 16, and no place makes more or fewer trips
-  - Other: Plan: notes/T-7600-draws.md
 - T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
@@ -919,21 +896,17 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6730 [P2] {L:world-rebuild} {after:T-7790} Too many far trips abroad from some countries
+- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7797 and T-7798 come first; T-7796 lands with F. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
-- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
-  - Context: Hold lifted by Anita 12-25. Holiday places, 0.6. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad. H1 landed 12-25, H2's code 12-26. Left: hotel_rooms.py and the --holidays pass on the live files, rows, a freeze; then H3a and H3b with the switch (T-7790).
-  - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
-  - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (415 files, data/work/osm_hotels). After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.
-- T-7075 [P4] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
+- T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Tourists' half would start at T-6846's hotel points, locals' half with a shorter decay, by each place's tourist share. Not urgent, her 12-25: 'the park being in the game as an attraction rpobably works well enough for the local trips'. Sim change plus one data column.
   - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.
-- T-7077 [P3] {L:world-rebuild} {after:T-6846} Far visitors reach remote attractions
+- T-7077 [P3] {L:world-rebuild} Far visitors reach remote attractions
   - Context: Her 12-18: attraction trips are all local (drawn from people near each place). T-7070's 10% area limit cut 1.1B visits a year, mostly at remote places whose visitors travel far (Mount Rushmore 2.4M to 0.3M, Jiuzhaigou, Chichen Itza). Those visits could arrive as long trips to the place's zone, beside T-6846's hotel visitors, counted once.
   - Goal: Remote attractions like Mount Rushmore and Jiuzhaigou draw long trips from far away, near their real visitor numbers.
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
