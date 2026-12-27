@@ -3,6 +3,7 @@
 
 import { t } from "../i18n";
 import { accountCars } from "./boarding";
+import { MODE_OF_TYPE } from "./trainTypes";
 import type { LineStats, StationInput } from "./types";
 import type { TransitMode } from "./transitModes";
 
@@ -17,8 +18,8 @@ export const stationVehicle = (s: Pick<StationInput, "port" | "brt" | "tram"> | 
 /** Whether the line's vehicles are bought and reserved: every built line's, one that runs through an inactive city too (T-7505). */
 export const ownsVehicles = (st: LineStats): boolean => st.status === "running" || st.status === "inactive";
 
-/** The kind of line it is (T-3695, T-4400): high speed is its trains' kind (T-817), whatever track it runs on. */
-export const modeOf = (st: LineStats): TransitMode => (st.bus ? (st.bus.ferry ? "ferry" : "bus") : st.tram ? "tram" : st.type === "highSpeed" ? "hsr" : "train");
+/** The kind of line it is (T-3695, T-4400): a rail line's is its trains' (T-817), whatever track it runs on. */
+export const modeOf = (st: LineStats): TransitMode => (st.bus ? (st.bus.ferry ? "ferry" : "bus") : MODE_OF_TYPE[st.type!]);
 
 /** A tram runs on rails and is sized in cars like a train, so the two share every rule except their noun. */
 export const onRails = (v: Vehicle): boolean => v === "train" || v === "tram";

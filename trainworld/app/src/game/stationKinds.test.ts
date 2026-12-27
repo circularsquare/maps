@@ -8,7 +8,7 @@ const saved = { v: 16, build: { platform: 1000, tramPlatform: 60, monorailPlatfo
 (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => (k === "trainworld-ui" ? JSON.stringify(saved) : null), setItem() {}, removeItem() {} };
 await import("./bubbleTestEnv");
 await import("./clock"); // before world: the game modules import each other in a loop
-const { STATION_KINDS, stationKindShown } = await import("./modes");
+const { STATION_KINDS, stationKindShown, setModeChecked } = await import("./modes");
 const { setChannel } = await import("./trackBuild");
 const { stepPlatform } = await import("./boarding");
 const { buildPlatforms, STATION_KIND_IDS, TRACK_STATION_KINDS } = await import("./ui");
@@ -28,6 +28,8 @@ same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "bus", "port"],
 same(ranges(), [[60, 400], [20, 80], [40, 120]], "ranges in published play");
 
 setChannel("next");
-same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "bus", "port"], "kinds under the next rules");
+same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "bus", "port"], "kinds under the next rules");
+setModeChecked("monorail", true);
+same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "bus", "port"], "kinds with Monorail ticked");
 same(ranges(), [[60, 400], [20, 80], [40, 120]], "ranges under the next rules");
 console.log("stationKinds: ok");

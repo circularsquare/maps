@@ -23,25 +23,26 @@ export const isTram = (e: Piece) => specOf(e).family === TRACK_SPECS.tram.family
 
 // A busway shares tram strokes and design settings, but has its own joins and no street snap.
 // `icon` and `colour` are keys, not values: workers read this file and must not pull in the icons or the palette.
-// The rows' order is the bar's (the string keys keep it; `2` sorts first). `next`: offered only under the next rules.
+// The rows' order is the bar's (the string keys keep it; `2` sorts first).
 export const TRACK_TYPES = {
-  2: { type: 2, mode: "train", name: "toolBar.regular", priceTip: "toolBar.priceTip", icon: "train", colour: "rail", kind: TRACK_SPECS.regular, look: "rail", snaps: "rail", real: "rail", plain: false, next: false },
-  hsr: { type: "hsr", mode: "hsr", name: "toolBar.highSpeed", priceTip: "toolBar.priceTip", icon: "highSpeed", colour: "hsr", kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false, next: false },
-  tram: { type: "tram", mode: "tram", name: "toolBar.tram", priceTip: "toolBar.priceTipTram", icon: "tram", colour: "tram", kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false, next: false },
-  // a mode of its own later; until then its track goes with trains
-  monorail: { type: "monorail", mode: "train", name: "toolBar.monorail", priceTip: "toolBar.priceTipMonorail", icon: "monorail", colour: "monorail", kind: TRACK_SPECS.monorail, look: "monorail", snaps: "rail", real: null, plain: false, next: true },
-  busway: { type: "busway", mode: "bus", name: "toolBar.busway", priceTip: "toolBar.priceTipBusway", icon: "brt", colour: "brt", kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true, next: false },
+  2: { type: 2, mode: "train", name: "toolBar.regular", priceTip: "toolBar.priceTip", icon: "train", colour: "rail", kind: TRACK_SPECS.regular, look: "rail", snaps: "rail", real: "rail", plain: false },
+  hsr: { type: "hsr", mode: "hsr", name: "toolBar.highSpeed", priceTip: "toolBar.priceTip", icon: "highSpeed", colour: "hsr", kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false },
+  tram: { type: "tram", mode: "tram", name: "toolBar.tram", priceTip: "toolBar.priceTipTram", icon: "tram", colour: "tram", kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false },
+  monorail: { type: "monorail", mode: "monorail", name: "toolBar.monorail", priceTip: "toolBar.priceTipMonorail", icon: "monorail", colour: "monorail", kind: TRACK_SPECS.monorail, look: "monorail", snaps: "rail", real: null, plain: false },
+  busway: { type: "busway", mode: "bus", name: "toolBar.busway", priceTip: "toolBar.priceTipBusway", icon: "brt", colour: "brt", kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true },
 } as const satisfies Record<PropertyKey, {
   type: PropertyKey; mode: TransitMode; name: MessageKey; priceTip: MessageKey; icon: keyof typeof Icon; colour: keyof typeof MODE_ICON_COLOURS;
-  kind: TrackSpec; look: string; snaps: string | null; real: string | null; plain: boolean; next: boolean;
+  kind: TrackSpec; look: string; snaps: string | null; real: string | null; plain: boolean;
 }>;
 export type TrackType = keyof typeof TRACK_TYPES;
 export const drawingSpec = (type: TrackType, street = false) =>
   street && TRACK_TYPES[type].snaps === "tram" ? TRACK_SPECS.streetTram : TRACK_TYPES[type].kind;
 
-const looks = byId.map(spec => Object.values(TRACK_TYPES).find(row => row.kind === spec)?.look
-  ?? (spec.family === TRACK_SPECS.tram.family ? TRACK_TYPES.tram.look : TRACK_TYPES[2].look));
-export const trackLook = (e: Piece) => looks[specOf(e).id];
+// each kind of track's row in the bar; one with no row of its own goes with its family's
+const rows = byId.map(spec => Object.values(TRACK_TYPES).find(row => row.kind === spec)
+  ?? (spec.family === TRACK_SPECS.tram.family ? TRACK_TYPES.tram : TRACK_TYPES[2]));
+export const trackLook = (e: Piece) => rows[specOf(e).id].look;
+export const trackMode = (e: Piece): TransitMode => rows[specOf(e).id].mode;
 
 /** T-4711: a table by level's value (-5 to +5, index level + 5) at any level: past its ends its outermost step again for
  * each level further (sim `at_level`). */

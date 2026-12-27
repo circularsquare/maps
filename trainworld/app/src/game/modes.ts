@@ -1,4 +1,4 @@
-// T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, bus, ferry).
+// T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, monorail, bus, ferry).
 // Plain mode lists across the UI (Show modes, Lines tab Type column and gear, Diagram mode buttons, Settings' Line
 // shapes, route-mode shortcut keys) derive from here. Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
 // Modes window (ui/ModesSheet.tsx).
@@ -15,10 +15,10 @@ import { autoKind, buildModes, setTrackType, STATION_TRACKS, stationChoice, trac
 import type { Vehicle } from "./vehicle";
 
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
-export type ModeIconKey = "train" | "highSpeed" | "tram" | "bus" | "ferry";
+export type ModeIconKey = "train" | "highSpeed" | "tram" | "monorail" | "bus" | "ferry";
 
 /** Modes with a box in the Modes window (train is always offered). */
-export type GearMode = "hsr" | "tram" | "bus" | "ferry";
+export type GearMode = "hsr" | "tram" | "monorail" | "bus" | "ferry";
 
 /** The Modes window's groups, in its order. `oneBox`: one box on the group's line instead of one per mode. */
 export const MODE_GROUPS = [
@@ -37,13 +37,15 @@ export interface ModeSpec {
   colour: string;
   /** Default checkbox state in the Modes window; omitted for always-offered modes. */
   gear?: boolean;
+  /** Offered only under the next rules. */
+  next?: boolean;
   /** Route-mode shortcut key (lowercase), e.g. "u" for bus, "o" for ferry. */
   key?: string;
   /** Help panel Keys row label for `key`, e.g. "help.newBusLine". */
   keyHelp?: MessageKey;
-  /** Diagram mode toggle entry; omitted for modes folded into another diagram mode (hsr into train). */
+  /** Diagram mode toggle entry; omitted for modes folded into another diagram mode (hsr and monorail into train). */
   diagram?: { mode: DiagramMode; tip: MessageKey };
-  /** Vehicle key for Settings' Line shapes row; omitted for modes sharing another mode's shape (hsr). */
+  /** Vehicle key for Settings' Line shapes row; omitted for modes sharing another mode's shape (hsr, monorail). */
   vehicle?: Vehicle;
 }
 
@@ -51,6 +53,7 @@ export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } =
   train: { id: "train", name: "transitModes.train", icon: "train", group: "trains", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
   hsr: { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", group: "trains", colour: MODE_ICON_COLOURS.hsr, gear: true },
   tram: { id: "tram", name: "transitModes.tram", icon: "tram", group: "ownTrack", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
+  monorail: { id: "monorail", name: "transitModes.monorail", icon: "monorail", group: "ownTrack", colour: MODE_ICON_COLOURS.monorail, gear: false, next: true },
   bus: { id: "bus", name: "transitModes.bus", icon: "bus", group: "streets", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
   ferry: { id: "ferry", name: "transitModes.ferry", icon: "ferry", group: "water", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
 };
@@ -92,30 +95,28 @@ export function setModeChecked(m: GearMode, on: boolean): void {
 export const modesHeld = signal<ReadonlySet<TransitMode>>(new Set());
 
 /** Whether mode `m`'s build and setup controls are offered: while its box is ticked or the game already has some of it;
- * always for a mode with no box, and under the published rules. A control describing what is active or picked now stays
+ * always for a mode with no box, and under the published rules, which have no mode of the next ones. A control describing what is active or picked now stays
  * with it (the open bus or ferry tool, a pick holding tram or high-speed track). */
 export function modeShown(m: TransitMode): boolean {
+  if (MODE_BY_ID[m].next && !nextRules()) return false;
   return !nextRules() || MODE_BY_ID[m].gear === undefined || modeChecked(m as GearMode) || modesHeld.value.has(m);
 }
 
 /** What the station tool places, in the bar's order (track types are `TRACK_TYPES`, game/trackKinds.ts). */
-export const STATION_KINDS: Readonly<Record<StationKind, (typeof STATION_TRACKS)[StationKind] & { mode: TransitMode; name: MessageKey; icon: keyof typeof Icon; colour: string; next?: boolean }>> = {
+export const STATION_KINDS: Readonly<Record<StationKind, (typeof STATION_TRACKS)[StationKind] & { mode: TransitMode; name: MessageKey; icon: keyof typeof Icon; colour: string }>> = {
   rail: { ...STATION_TRACKS.rail, mode: "train", name: "toolBar.kindRail", icon: "train", colour: MODE_ICON_COLOURS.rail },
   tram: { ...STATION_TRACKS.tram, mode: "tram", name: "toolBar.kindTram", icon: "tram", colour: MODE_ICON_COLOURS.tram },
-  // a mode of its own later; until then its stations go with trains, as its track does
-  monorail: { ...STATION_TRACKS.monorail, mode: "train", name: "toolBar.monorailStation", icon: "monorail", colour: MODE_ICON_COLOURS.monorail, next: TRACK_TYPES.monorail.next },
+  monorail: { ...STATION_TRACKS.monorail, mode: "monorail", name: "toolBar.monorailStation", icon: "monorail", colour: MODE_ICON_COLOURS.monorail },
   bus: { ...STATION_TRACKS.bus, mode: "bus", name: "stationInspector.brtStation", icon: "brt", colour: MODE_ICON_COLOURS.brt },
   port: { ...STATION_TRACKS.port, mode: "ferry", name: "stationInspector.port", icon: "anchor", colour: MODE_ICON_COLOURS.ferry },
 };
 
-const offered = (row: { mode: TransitMode; next?: boolean }) => (!row.next || nextRules()) && modeShown(row.mode);
-
 export function trackTypeShown(t: TrackType): boolean {
-  return offered(TRACK_TYPES[t]);
+  return modeShown(TRACK_TYPES[t].mode);
 }
 
 export function stationKindShown(k: StationKind): boolean {
-  return offered(STATION_KINDS[k]);
+  return modeShown(STATION_KINDS[k].mode);
 }
 
 // When a mode is unticked (or a browser remembers a type these rules don't offer), a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto

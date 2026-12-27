@@ -1,4 +1,4 @@
-// T-7981: the Modes window, opened by the gear after the track bar's mode icons: the modes by group, each with its box.
+// T-7981: the Modes window, opened by the plus after the track bar's mode icons: the modes by group, each with its box.
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { MODE_GROUPS, modeShown, modesHeld, MODES, setModeChecked, type GearMode, type ModeSpec } from "../game/modes";

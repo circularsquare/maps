@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
 import { inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
-import { MODES } from "../game/modes";
+import { MODES, modeShown } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { Icon } from "../map/icons";
 import { BULLET_WRAP_W, bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw, type BulletSize } from "../game/bullet";
@@ -413,12 +413,12 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
 export const SHOW_MODES: [TransitMode, () => JSX.Element, string][] =
   MODES.map((m) => [m.id, Icon[m.icon], m.colour]);
 
-/** T-4400, T-4406, T-4423, T-6091: a button per kind of line, whether or not the game has any, lit in the mode's colour
+/** T-4400, T-4406, T-4423, T-6091: a button per kind of line offered or hidden now (T-4334), lit in the mode's colour
  * like the level buttons while drawn, pale while hidden; a click hides or shows it. */
 export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitMode>; onToggle: (m: TransitMode) => void }) {
   return (
     <div class="group mode-toggles">
-      {SHOW_MODES.map(([m, I, c]) => {
+      {SHOW_MODES.filter(([m]) => modeShown(m) || hidden.has(m)).map(([m, I, c]) => {
         const shown = !hidden.has(m);
         return (
           <button key={m} class={"btn icon" + (shown ? " on" : "")}

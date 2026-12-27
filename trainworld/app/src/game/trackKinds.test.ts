@@ -2,7 +2,7 @@
 // Run with: npx vite-node src/game/trackKinds.test.ts
 import "./bubbleTestEnv";
 import "./clock"; // before world: the game modules import each other in a loop
-import { trackTypeShown } from "./modes";
+import { setModeChecked, trackTypeShown } from "./modes";
 import { setChannel } from "./trackBuild";
 import { TRACK_SPECS, TRACK_TYPES } from "./trackKinds";
 import { buildLevel, setTrackType } from "./ui";
@@ -17,7 +17,9 @@ same(rows.filter((r) => !Object.values(TRACK_SPECS).includes(r.kind)).map((r) =>
 same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types in published play");
 
 setChannel("next");
-same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "busway"], "types under the next rules");
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types under the next rules");
+setModeChecked("monorail", true);
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "busway"], "types with Monorail ticked");
 
 // the level a type moves is put back by the next type
 buildLevel.value = -2;

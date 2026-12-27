@@ -217,7 +217,7 @@ purpose filter the purpose drawn is ringed in the bar.
   listed when any line in it passes, and open shows only those, but its figures, bullet, Type and hover stay
   every line's. While the filters keep any line in the game off the list, the gear has a dot and its hover says
   how many ("3 lines not listed"). A sort on a column turned off goes to Name. Kept per browser (localStorage
-  `trainworld-lines-view`, what is turned off), never in the save.
+  `trainworld-lines-view`, what is turned off, a type by its name), never in the save.
 - **Name filter** [`ListFind`, `ui/listParts.tsx`]: a box with a magnifying glass under the row with New line,
   the eye, the scope toggle and the gear keeps the lines whose name holds what is typed, read as the search box
   reads names (`normalise`: case, accents and punctuation aside, spaces optional, so "alcala" finds Alcalá), and
@@ -424,7 +424,7 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   coloured icon buttons instead, Metro, Train, Intercity and High speed (`picksFor` in game/trainPicks.ts; High speed goes while
   its mode is hidden, unless the line runs it), each hover the name, then from the type's row "Up to 100 km/h, stops for 25 s" and
   "160 riders per car" (High speed's also "160 km/h on normal track"), then what switching buys where the type draws on other cars.
-  The summary under the line's name says its type ("3 stops, 3.3 km, monorail"), while lists and statistics count all four as trains [T-7984]; then
+  The summary under the line's name says its type ("3 stops, 3.3 km, monorail"), while lists and statistics count Metro and Intercity as trains, High speed and monorail being kinds of their own [T-7984, T-8001]; then
   **Average speed**, the sum of the distances actually run over the round trip less the turnaround
   time at ends where the train turns back, so stops and
   waiting at busy track count (no hover, T-1893) [T-549, T-1159]; then a **Train length** stepper in cars [T-733], 1 up to what the line's

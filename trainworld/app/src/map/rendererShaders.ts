@@ -9,7 +9,7 @@ import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
-import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
+import { LEVEL_SHOWN_GLSL, strokeModeGlsl } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { TRAIN_EVAL_GLSL } from "./trainEval";
@@ -426,7 +426,7 @@ void main() {
   bool placement = (flags & 32) != 0;
   // T-4400: track of a kind the player hid (a busway is the buses'); what is being placed shows whatever its kind
   if (u_kind == 0 && u_mode_hide != 0 && !placement
-    && (u_mode_hide & (busway ? ${MODE_BIT.bus} : tram ? ${MODE_BIT.tram} : hsr ? ${MODE_BIT.hsr} : ${MODE_BIT.train})) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    && (u_mode_hide & ${strokeModeGlsl("strokeLook")}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // the ghost is drawn as blueprint track in three layers, outline then rails then middle (T-1054)
   ghost = u_ghost == 1 && placement;
   if (ghost ? u_ghost_layer < 0 : u_ghost_layer >= 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }

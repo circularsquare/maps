@@ -206,7 +206,7 @@ function TrackBar() {
   const pickedType = typeOptions.find((o) => o.value === tt) ?? typeOptions[0];
   const modesGear = nextRules() && (
     <button class="btn icon" aria-label={t("buildTab.modesGear")} data-tip={t("buildTab.modesGear")} aria-haspopup="dialog"
-      onClick={() => { setOpen(null); openModes(); }}><Icon.gear /></button>
+      style={{ color: "var(--muted)" }} onClick={() => { setOpen(null); openModes(); }}><Icon.plus /></button>
   );
   return (
     <>

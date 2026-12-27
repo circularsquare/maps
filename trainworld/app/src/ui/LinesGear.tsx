@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { t } from "../i18n";
 import { LINE_COLS, linesView, setOff, type LineCol } from "../game/linesView";
-import { MODES } from "../game/modes";
+import { MODE_RANK, MODES } from "../game/modes";
+import type { TransitMode } from "../game/transitModes";
 import { Icon } from "./widgets";
 
 /** a line type's icon and name, by the Type column's rank (game/modes.ts order) */
@@ -14,7 +15,7 @@ const colName = (c: LineCol) => ({ city: t("linesTab.colCity"), riders: t("lines
 
 /** `modes` and `cities` are the choices the game has (a section with fewer than two is left out); `leftOut` the
  * lines the filters keep off the list, in the whole game. */
-export function LinesGear({ modes, cities, leftOut }: { modes: number[]; cities: [string, string][]; leftOut: number }) {
+export function LinesGear({ modes, cities, leftOut }: { modes: TransitMode[]; cities: [string, string][]; leftOut: number }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -47,8 +48,8 @@ export function LinesGear({ modes, cities, leftOut }: { modes: number[]; cities:
               <div class="h">{t("linesTab.gearTypes")}</div>
               <div class="group">
                 {modes.map((m) => {
-                  const I = TYPE_ICONS[m], on = !offModes.has(m);
-                  return <button key={m} class={"btn icon" + (on ? " on" : "")} data-tip={typeName(m)} aria-label={typeName(m)} aria-pressed={on} onClick={() => setOff("modes", [m], on)}><I /></button>;
+                  const rank = MODE_RANK[m], I = TYPE_ICONS[rank], on = !offModes.has(m);
+                  return <button key={m} class={"btn icon" + (on ? " on" : "")} data-tip={typeName(rank)} aria-label={typeName(rank)} aria-pressed={on} onClick={() => setOff("modes", [m], on)}><I /></button>;
                 })}
               </div>
             </div>

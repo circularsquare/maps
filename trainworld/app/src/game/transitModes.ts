@@ -1,4 +1,4 @@
-// T-3695: the transit share split by the kind of line ridden (ferry, tram, train, high speed, bus), for the mode
+// T-3695: the transit share split by the kind of line ridden (ferry, monorail, tram, train, high speed, bus), for the mode
 // split bars while the setting is on. The demand bubbles keep their three colours.
 //
 // A zone's split is its stops' boardings by the kind of line boarded, from the shown day's figures: a boarding is
@@ -19,12 +19,14 @@ import { MODE_BY_ID } from "./modes";
 import { t } from "../i18n";
 
 /** In bar order: Anita's teal to blueish purple (T-3695). */
-export const TRANSIT_MODES = ["ferry", "tram", "train", "hsr", "bus"] as const;
+export const TRANSIT_MODES = ["ferry", "monorail", "tram", "train", "hsr", "bus"] as const;
 export type TransitMode = typeof TRANSIT_MODES[number];
 /** The same in both themes and under every bubble scheme; train is the 3-color scheme's transit blue. At least 15
- * apart in OKLab (x100) from each other and 17 from walking's green (notes/T-3695.md). */
+ * apart in OKLab (x100) from each other and 17 from walking's green (notes/T-3695.md). Monorail is the exception: it is
+ * 21 from ferries and 19 from walking but 10 from trams, as teal to purple already holds five (notes/T-8001.md). */
 export const TRANSIT_COLOURS: Record<TransitMode, string> = {
   ferry: "#0e8c96",
+  monorail: "#5fd3bd",
   tram: "#72c2f2",
   train: "#1e3ce6",
   hsr: "#1d2a8c",

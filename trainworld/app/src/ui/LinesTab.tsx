@@ -44,6 +44,8 @@ import { linesCalculating, linesPending, pendingLabel, type PendingKind } from "
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
 import { vehicleOf } from "../game/vehicle";
 import { lineTypeRank, typeOfLines } from "../game/placeLineOrder";
+import { MODES } from "../game/modes";
+import type { TransitMode } from "../game/transitModes";
 import { stationCity } from "../game/money";
 import { linesView, type LineCol } from "../game/linesView";
 import { LinesGear, TYPE_ICONS, typeName } from "./LinesGear";
@@ -261,7 +263,7 @@ function buildFilterMeta(lines: readonly LineInput[], lineStats: WorldView["line
   }
   return {
     cityIds,
-    modeChoices: [...modes].sort((a, b) => a - b),
+    modeChoices: [...modes].sort((a, b) => a - b).map((r) => MODES[r].id),
     cityChoiceIds: [...allCities],
     firstZone,
     firstZoneIds: [...allFirstZones],
@@ -288,7 +290,7 @@ function buildFiltered(
   meta: ReturnType<typeof buildFilterMeta>,
   groupData: ReturnType<typeof buildGroupData>,
   sc: ScopedLists,
-  modes: readonly number[],
+  modes: readonly TransitMode[],
   cities: readonly string[],
   colCity: boolean,
   q: string,
@@ -297,13 +299,13 @@ function buildFiltered(
 ) {
   const { cityIds, modeChoices, cityChoiceIds, firstZone } = meta;
   const { groups, tree, allItems } = groupData;
-  const rankOf = (l: LineInput) => lineTypeRank(lineStats[l.id]);
+  const modeAt = (l: LineInput) => MODES[lineTypeRank(lineStats[l.id])].id;
   const offModes = new Set(modeChoices.length >= 2 ? modes.filter((m) => modeChoices.includes(m)) : []);
   const offCities = new Set(cityChoiceIds.length >= 2 ? cities.filter((c) => cityChoiceIds.includes(c)) : []);
   /** a line the filters let through: one with no stops yet always, and one in no city whatever cities are chosen */
   const passes = (l: LineInput) => {
     if (!l.stops.length) return true;
-    if (offModes.has(rankOf(l))) return false;
+    if (offModes.has(modeAt(l))) return false;
     const cs = cityIds.get(l.id)!;
     return !offCities.size || !cs.size || [...cs].some((c) => !offCities.has(c));
   };

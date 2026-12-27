@@ -23,6 +23,12 @@ setChannel("next");
 same(shown(), ["train", "hsr", "bus"], "an unticked mode hides");
 modesHeld.value = new Set(["tram"]);
 same(shown(), ["train", "hsr", "tram", "bus"], "shown again when the game has some");
+setModeChecked("monorail", true);
+same(modeShown("monorail"), true, "Monorail ticked");
+setModeChecked("monorail", false);
+modesHeld.value = new Set(["tram", "monorail"]);
+same(modeShown("monorail"), true, "Monorail shown while the game has some");
+modesHeld.value = new Set(["tram"]);
 
 setTrackType(2);
 setModeChecked("hsr", false);
@@ -31,7 +37,7 @@ setModeChecked("hsr", true);
 setTrackType("hsr");
 setModeChecked("hsr", false);
 same(trackType.value, 2, "High speed off with High speed picked");
-const game = (trams: number) => ({ edges: [], lineStats: { "1": { tram: true } }, save: { stations: [], lines: trams ? [{ id: "1", stops: [] }] : [] } }) as unknown as WorldView;
+const game = (trams: number) => ({ edges: [], lineStats: { "1": { tram: true, type: "tram" } }, save: { stations: [], lines: trams ? [{ id: "1", stops: [] }] : [] } }) as unknown as WorldView;
 world.value = game(0);
 noteModesHeld(); // the Modes window opening after the last tram is deleted
 setModeChecked("tram", false);

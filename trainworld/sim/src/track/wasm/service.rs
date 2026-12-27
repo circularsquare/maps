@@ -266,11 +266,12 @@ impl TrackApi {
         }
         out
     }
-    /// T-3780: scheduled departure counts by mode `[train, hsr, tram, bus, ferry]` at `nodes` in `[t0, t1)`.
+    /// T-3780: scheduled departure counts at `nodes` in `[t0, t1)`: one place per `TrainType` (boats among them), then
+    /// one for buses.
     pub fn station_departure_counts(&self, nodes: &[u32], t0: f64, t1: f64) -> Vec<f64> {
-        let mut counts = [0.0f64; 5];
-        self.for_station_departures(nodes, t0, t1, false, |_, _, _, _, _, _, _, mode| {
-            counts[mode] += 1.0;
+        let mut counts = [0.0f64; TrainType::ALL.len() + 1];
+        self.for_station_departures(nodes, t0, t1, false, |_, _, _, _, _, _, _, slot| {
+            counts[slot] += 1.0;
         });
         counts.to_vec()
     }
@@ -1089,7 +1090,7 @@ impl TrackApi {
             if stops.is_empty() {
                 continue;
             }
-            let mode = line_mode(net, ls, l);
+            let slot = count_slot(net, ls, l);
             for t in svc.line_trips(net, l as usize, t0, t1) {
                 let p = ls.prof_of(t.run as usize, t.level as usize, t.var);
                 for &(r, k, nd, theta) in &stops {
@@ -1098,7 +1099,7 @@ impl TrackApi {
                     }
                     let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
                     if at >= t0 && at < t1 {
-                        f(at, l, t.run, k, theta, nd, t.draw, mode);
+                        f(at, l, t.run, k, theta, nd, t.draw, slot);
                     }
                 }
             }
@@ -1176,18 +1177,12 @@ fn dir_against(theta: f64, axis: f64) -> u8 {
     }
 }
 
-/// Mode index matching app `modeOf(st)`: 0 train, 1 hsr, 2 tram, 3 bus, 4 ferry.
-fn line_mode(net: &Network, ls: &crate::track::service::LineSvc, parent: u32) -> usize {
-    if ls.ferry {
-        4
-    } else if ls.is_bus() {
-        3
+/// A line's place in `station_departure_counts`.
+fn count_slot(net: &Network, ls: &crate::track::service::LineSvc, parent: u32) -> usize {
+    if ls.is_bus() && !ls.ferry {
+        TrainType::ALL.len()
     } else {
-        match net.line_type(parent) {
-            TrainType::Tram => 2,
-            TrainType::HighSpeed => 1,
-            _ => 0,
-        }
+        net.line_type(parent) as usize
     }
 }
 
@@ -1248,8 +1243,8 @@ mod station_timetable_tests {
         let cnt_mid = a.station_departure_counts(&[ew[1]], t0, t1);
         let n_mid = (tt_mid.len() - 1) / 7;
         assert!(n_mid > 0);
-        assert_eq!(cnt_mid[0] as usize, n_mid);
-        assert_eq!(cnt_mid[1] + cnt_mid[2] + cnt_mid[3] + cnt_mid[4], 0.0);
+        assert_eq!(cnt_mid[TrainType::Train as usize] as usize, n_mid);
+        assert_eq!(cnt_mid.iter().sum::<f64>() as usize, n_mid);
         let dirs: std::collections::HashSet<u8> = (0..n_mid).map(|i| tt_mid[1 + i * 7 + 4] as u8).collect();
         assert_eq!(dirs.len(), 2, "middle station should have both directions");
 
@@ -1264,7 +1259,7 @@ mod station_timetable_tests {
         let tt_cx = a.station_timetable(&[ew[1], ns[1]], t0, t1);
         let cnt_cx = a.station_departure_counts(&[ew[1], ns[1]], t0, t1);
         let n_cx = (tt_cx.len() - 1) / 7;
-        assert_eq!(cnt_cx[0] as usize, n_cx);
+        assert_eq!(cnt_cx[TrainType::Train as usize] as usize, n_cx);
         assert!(tt_cx[0].abs() < 0.1 || (tt_cx[0] - std::f64::consts::TAU).abs() < 0.1, "tie-break uses nodes[0] EW axis, got {}", tt_cx[0]);
         // Perpendicular NS line's opposite runs must still land in opposite columns (0 and 1)
         let ns_dirs: std::collections::HashSet<u8> = (0..n_cx)
@@ -1294,8 +1289,8 @@ mod station_timetable_tests {
         let cnt = a.station_departure_counts(&[s0], t0, t1);
         let n = (tt.len() - 1) / 7;
         assert!(n > 0, "bus line at station A should have departures");
-        assert_eq!(cnt[3] as usize, n, "bus count should match timetable rows");
-        assert_eq!(cnt[0] + cnt[1] + cnt[2] + cnt[4], 0.0);
+        assert_eq!(cnt[TrainType::ALL.len()] as usize, n, "bus count should match timetable rows");
+        assert_eq!(cnt.iter().sum::<f64>() as usize, n);
 
         // T-4245: line's own departures board works for bus station stops and street stops
         let deps_s0 = a.station_departures(bus, s0, t0, t1);

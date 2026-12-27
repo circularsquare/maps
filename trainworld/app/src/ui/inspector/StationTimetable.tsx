@@ -21,6 +21,7 @@ import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../g
 import { display, setDisplay, shade as uiShade } from "../../game/ui";
 import { natural, sortByLine } from "../../game/placeLineOrder";
 import { modeOf } from "../../game/vehicle";
+import { MODE_OF_TYPE, trainTypeOf } from "../../game/trainTypes";
 import { linesAtMap, linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
@@ -78,10 +79,18 @@ export function DeparturesToday({ nodes, stationName, shift }: { nodes: number[]
   const counts = useClockQuery(
     w && nodes.length ? { what: "stationDepCounts", nodes, t0, t1 } : null,
     [key, w?.version, localDay],
-    (d) => Array.from(d.subarray(0, 5)),
+    // by the sim's train type, then buses
+    (d) => {
+      const by = new Map<TransitMode, number>();
+      d.forEach((n, i) => {
+        const type = trainTypeOf(i), m = type ? MODE_OF_TYPE[type] : "bus";
+        by.set(m, (by.get(m) ?? 0) + n);
+      });
+      return by;
+    },
   );
   if (!counts) return null;
-  const present = SHOW_MODES.map((entry, i) => ({ entry, count: Math.round(counts[i] ?? 0) })).filter((x) => x.count > 0);
+  const present = SHOW_MODES.map((entry) => ({ entry, count: Math.round(counts.get(entry[0]) ?? 0) })).filter((x) => x.count > 0);
   if (!present.length) return null;
   return (
     <ul class="rows">
