@@ -17,7 +17,8 @@
 A freeze is `data/frozen/<stamp>/`: `packs/` holds hard links to every file a production build
 copies from data/packs (vite.config.ts: each registered zone's five files,
 outlines.json, realms.geojson, market-drives.bin, market-zones.bin, real/*.save, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the four data
-files the app bundles (registry.json, market-rows.json, zone-aliases.json, zone-names.json), and
+files the app bundles (registry.json, market-rows.json, zone-aliases.json, zone-names.json,
+zone-shown.json), and
 `manifest.json` each file's size and modified time. A hard link keeps a file as it was because every
 pipeline writer replaces a file (a .part renamed over it) and none rewrites one in place; `check`
 would show a writer that did. Links need the volume data/packs is on (NTFS: no space, seconds).
@@ -81,7 +82,7 @@ SITE_DIR = "trainsworld"
 CHANNELS = {"live": SITE_DIR, "beta": f"{SITE_DIR}/beta"}
 KEEP = 3
 MOVED_BAR = 0.2
-CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json")
+CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json", "zone-shown.json")
 # T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
 GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.json",
         "countryIncome.json", "zone-successors.json")

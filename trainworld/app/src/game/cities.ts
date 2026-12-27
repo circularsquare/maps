@@ -8,7 +8,7 @@ import { signal } from "@preact/signals";
 import { registry as registryJson } from "./registryData";
 import { oneNear } from "./oneNear";
 import { M_PER_DEG, makeFrame, type Frame, type FrameSpec } from "./frame";
-import { zoneAliases, zoneName } from "./zoneNames";
+import { wasNamed, zoneAliases, zoneName } from "./zoneNames";
 import { carUsdPerKm, fareWeight, incomeGroups } from "./income";
 import { attractionsLoaded } from "./attractions";
 
@@ -39,6 +39,10 @@ interface Registry {
 export const REGISTRY = registryJson as unknown as Registry;
 const fold = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 export const CITIES: City[] = REGISTRY.cities.map((c) => ({ ...c, name: zoneName(c.id, c.name), aliases: zoneAliases(c.id, c.name, fold) }));
+/** A record keeps a city's name as text (game/achievements.ts): the city that shows it, else the
+ * one that was named it, so a record outlives a rename. */
+export const cityOfRecord = (name: string): City | undefined =>
+  CITIES.find((c) => c.name === name) ?? CITIES.find((c, i) => wasNamed(c.id, REGISTRY.cities[i].name, name));
 /** The identity of the shared world in save headers and slot lists. */
 export const WORLD_ID = REGISTRY.world;
 /** Default zone before a city is selected. */

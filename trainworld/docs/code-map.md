@@ -295,7 +295,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 - `coords.ts`, `frame.ts`, `rings.ts`: metres/lng-lat, frames, ring tests
 - `cities.ts`, `registry.json`, `market-rows.json`: city registry and market rows
-- `zones.ts`, `zoneNames.ts`, `zone-names.json`, `zone-aliases.json`, `zone-successors.json`: zone zoom, names, aliases, redirects
+- `zones.ts`, `zoneNames.ts`, `zone-names.json`, `zone-shown.json`, `zone-aliases.json`, `zone-successors.json`: zone zoom, names (hand-set, everyday), aliases, redirects
 - `boundaries.ts`, `openedZones.ts`, `trackZones.ts`: exact boundaries, opened and crossed zones
 - `realms.ts`, `realms.json`, `continents.ts`, `continents.json`, `countryNear.ts`: realms, continents, nearby countries
 - `startDifficulty.ts`, `start-difficulty.json`: start city difficulty tiers

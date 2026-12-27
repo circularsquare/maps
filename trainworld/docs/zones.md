@@ -340,7 +340,9 @@ global, each hexagon spread over its seven resolution 9 children) or the nationa
 from the GHSL non-residential built-up layer (T-012). A country's non-city zones are built by that
 country's city adapter (Toronto's for Canada, T-277) with `kind: "zone"`.
 
-**Names.** A non-city zone is named after its unit ("Worcester County" in the US, the census
+### Names
+
+A non-city zone is named after its unit ("Worcester County" in the US, the census
 subdivision's name in Canada); a merged zone after its most populous unit, or the biggest urban centre in it (`world_plan.centre_name`). A zone of grouped units
 (Korea) is named after the group holding its densest square km, without "-si" or "-gun"; a group
 that is a gu takes its metropolitan city's name ("Ulsan"). That is the registry's
@@ -359,11 +361,28 @@ name, which every join rewrites; the game shows its own (T-825, `app/src/game/zo
   names in the plan do ("Polk County, FL"); a Chinese one carries its province, the smaller zone only
   ("Taizhou, Jiangsu" beside Taizhou; "Wei County, Hebei"). A county whose name is one syllable is "Wei County";
   a county zone takes its prefecture city's name only where the zone is that city ("Jiuquan", "Zhangye").
-- **Automatically**, a zone with no hand-set name drops a bracketed part ("[The Hague]"), a
-  trailing parenthesis ("Halle (Saale)") and NUTS's " CC" ("Devon CC").
+- **A zone shows** its hand-set name, else the name in `app/src/game/zone-shown.json`, else the
+  registry's. `pipeline/zone_aliases.py` writes that file by this rule; no reader cleans a name itself.
+  - A registry name with no word for a kind of authority only drops a bracketed part ("[The Hague]"), a
+    trailing parenthesis ("Halle (Saale)") and NUTS's " CC" ("Devon CC").
+  - The words are district, rayon (raion, rajon), okrug, municipality, municipal, resort town, "city of",
+    "town of", governorate and oblast. County, parish, borough, Kreis and "X City" stay: somewhere each is
+    the everyday name (Kern County, Batangas City).
+  - A zone with such a word takes the name of its main city: the city or town in its place list with the
+    most people for its distance from the zone's centre (people / (10 km + distance)), by its own name if
+    that is in Latin letters, else its first other name that is. With no such town it keeps its own name
+    without those words (T-8027).
+  - A written name stays while that city or town is still in the list, so new populations alone never
+    rename a zone; delete its line to have it worked out again.
+  - No two zones of a country get the same name: a hand-set name, or a registry name shown as it is, wins
+    over a written one, and between written ones the zone with more local trips. The other shows its
+    registry name, and the script asks for a hand-set one.
 - **Hand-set names** live in `app/src/game/zone-names.json` (zone id to `name` and extra `aliases`),
-  which no pipeline step writes. A newly joined country's zones need a look against this rule (China's checked
-  2026-11-16, T-847: no two Chinese zones show the same name).
+  which no pipeline step writes. They are for what the rule can't know: statistical areas, spellings,
+  English names and clashes. A newly joined country's zones need a look against "One short name" (China's
+  checked 2026-11-16, T-847: no two Chinese zones show the same name).
+- **Achievement records** keep a city's name as text, so one finds its city by the shown name, the
+  registry name or a hand-set alias (a corridor's record holds station names: shown names only).
 - **Aliases** are every other name search finds a zone by: the hand-set ones, the registry's name
   and its parts, and the six biggest cities and towns (20,000 people or more) in the zone's place list with
   their OSM other names (`app/src/game/zone-aliases.json`, written by `pipeline/zone_aliases.py`

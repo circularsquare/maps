@@ -27,7 +27,8 @@ import built_dirs  # noqa: E402
 
 SHARED = ["app/src/game/registry.json", "app/src/game/market-rows.json", "app/src/game/zone-aliases.json",
           "pipeline/world_plan.json", "data/work/market_rows.json",
-          "data/packs/realms.geojson", "data/packs/outlines.json", "app/src/game/zone-names.json"]
+          "data/packs/realms.geojson", "data/packs/outlines.json", "app/src/game/zone-names.json",
+          "app/src/game/zone-shown.json"]
 
 
 def main():

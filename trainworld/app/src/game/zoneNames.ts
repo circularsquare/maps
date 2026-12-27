@@ -1,28 +1,18 @@
 // Zone display names and search aliases (T-825, docs/zones.md "Names"). The registry's names come
-// from the pipeline (GHSL urban centres, NUTS units) and are rewritten by every join, so the names
-// shown are worked out here: zone-names.json (hand-edited) gives a zone's name and extra aliases,
-// zone-aliases.json (pipeline/zone_aliases.py) the biggest cities and towns in its place list, and
-// a zone with no hand-set name loses GHSL's bracketed second city and NUTS's suffixes. The
-// registry's own name and its parts always stay aliases.
+// from the pipeline (GHSL urban centres, NUTS units, official areas) and are rewritten by every
+// join, so the names shown sit beside it: zone-names.json (hand-edited) gives a zone's name and
+// extra aliases, zone-shown.json and zone-aliases.json (both pipeline/zone_aliases.py) the everyday
+// name of a zone whose registry name isn't one, and the biggest cities and towns in its place list.
+// The registry's own name and its parts always stay aliases.
 
 import overrides from "./zone-names.json";
+import shown from "./zone-shown.json";
 import { aliases as generated } from "./registryData";
 
 interface Override { name?: string; aliases?: string[] }
 const HAND = overrides as Record<string, Override>;
+const SHOWN = shown as Record<string, string>;
 const AUTO = generated as Record<string, string[]>;
-
-/** The name a zone shows for its registry name, with no hand-set name: "Rotterdam [The Hague]"
- * Rotterdam, "Devon CC" Devon, "Halle (Saale)" Halle. */
-export function cleanName(raw: string): string {
-  const s = raw
-    .replace(/\s*\[[^\]]*\]/g, "")
-    .replace(/\s*\([^)]*\)\s*$/, "")
-    .replace(/ CC\b/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return s || raw;
-}
 
 /** The pieces of a compound registry name, each an alias: "Grevena, Kozani", "Lancaster and
  * Wyre", "Rotterdam [The Hague]". */
@@ -31,7 +21,13 @@ function parts(raw: string): string[] {
 }
 
 export function zoneName(id: string, raw: string): string {
-  return HAND[id]?.name ?? cleanName(raw);
+  return HAND[id]?.name ?? SHOWN[id] ?? raw;
+}
+
+/** Whether `name` is the zone's registry name or one of its hand-set ones: what it may have been
+ * shown as before. */
+export function wasNamed(id: string, raw: string, name: string): boolean {
+  return raw === name || !!HAND[id]?.aliases?.includes(name);
 }
 
 /** Every other name a zone is found by, display name excluded, duplicates dropped (by `key`). */

@@ -1,6 +1,16 @@
 // T-3450: what makes a Wikidata item the right one for a registry city or zone, shared by tools/place_names.mjs (which
 // matches) and checks/place_names_match.mjs (which fails on a wrong match). docs/localization.md "City names".
 
+import { readFileSync } from "node:fs";
+
+const game = (file) => JSON.parse(readFileSync(new URL(`../app/src/game/${file}`, import.meta.url), "utf8"));
+let zoneNames;
+/** The name the game shows for a zone (app/src/game/zoneNames.ts zoneName), so the name searched is the name shown. */
+export function shownName(id, raw) {
+  zoneNames ??= { hand: game("zone-names.json"), shown: game("zone-shown.json") };
+  return zoneNames.hand[id]?.name ?? zoneNames.shown[id] ?? raw;
+}
+
 /** A Wikidata item matches a registry city when one of its coordinates is this close to the city's centre. */
 export const NEAR_KM = 60;
 /** Only places count: human settlements and administrative units (not a stadium, an air base or a team). */
@@ -88,12 +98,6 @@ export function km([lon1, lat1], [lon2, lat2]) {
  * town or state whose own point lies off the zone's centre: Vermont, Jefferson City). */
 export const near = (p, c) => km(p, c.center) <= NEAR_KM || (c.box && p[0] >= c.box[0] && p[0] <= c.box[2] && p[1] >= c.box[1] && p[1] <= c.box[3]);
 
-/** The same cleaning as app/src/game/zoneNames.ts cleanName, so the name searched is the name shown. */
-export function cleanName(raw) {
-  const s = raw.replace(/\s*\[[^\]]*\]/g, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/ CC\b/g, "").replace(/\s+/g, " ").trim();
-  return s || raw;
-}
-
 /** A name compared without case, accents or punctuation: "Đà Lạt" as "da lat", "Washington, D.C." as "washington dc". */
 export const fold = (s) =>
   s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d").replace(/ł/g, "l").replace(/ø/g, "o")
@@ -113,10 +117,9 @@ function editDistance(a, b) {
  * registry's own name only where it is a spelling of the shown one (Mahrajganj for Maharajganj). A zone renamed for its
  * main town (Sullivan County shown as Kingsport) is matched by the town, so Japanese and Chinese name what English does. */
 export function textsOf(c) {
-  const raw = cleanName(c.raw);
   const tight = (s) => fold(s).replace(/ /g, "");
   const texts = [c.name, c.name.split(/,| and | - /)[0].trim()];
-  if (editDistance(tight(raw), tight(c.name)) <= 2) texts.push(raw);
+  if (editDistance(tight(c.raw), tight(c.name)) <= 2) texts.push(c.raw);
   return [...new Set(texts)].filter(Boolean);
 }
 

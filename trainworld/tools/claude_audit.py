@@ -44,6 +44,7 @@ KNOWN_DIRTY_GAME_JSON = (
     "trainworld/app/src/game/registry.json",
     "trainworld/app/src/game/zone-aliases.json",
     "trainworld/app/src/game/zone-names.json",
+    "trainworld/app/src/game/zone-shown.json",
 )
 
 SYSTEM_PROMPT = (
@@ -53,7 +54,7 @@ SYSTEM_PROMPT = (
     "(ferries, one-way lines, fare zones, non-default settings like intercity off or 1 worker), race conditions, "
     "unhandled error paths, and edge cases. Ignore style nits. "
     "Ignore pre-existing uncommitted world-run copies of trainworld/app/src/game/"
-    "{market-rows,registry,zone-aliases,zone-names}.json (agent-tree.mjs restores unedited copies on land) "
+    "{market-rows,registry,zone-aliases,zone-names,zone-shown}.json (agent-tree.mjs restores unedited copies on land) "
     "unless the diff shows intentional edits to them. "
     "Cite exact file paths and line numbers for every issue. "
     f"{gemini_audit.SIMPLICITY} "

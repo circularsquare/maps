@@ -1080,10 +1080,14 @@ def browser_row(city, header, a, f, reg, out_dir):
     required, unreached = purposes_in_reach(header, a, line)
     # no water run within 30 km (Tamanrasset, Tanta): the page skips the crossing check (T-2897)
     pair = water_pair(header, f, reg) if f.get("mask") is not None else None
-    names = os.path.join(ROOT, "app", "src", "game", "zone-names.json")  # the name the game shows (T-825)
-    # with no hand-set name, zoneNames.ts's cleanName: "Minneapolis [Saint Paul]" shows "Minneapolis" (T-1078)
-    shown = re.sub(r"\s+", " ", re.sub(r" CC\b", "", re.sub(r"\s*\([^)]*\)\s*$", "",
-                                                             re.sub(r"\s*\[[^\]]*\]", "", reg["name"])))).strip() or reg["name"]
+    # the name the game shows, as zoneNames.ts's zoneName (docs/zones.md "Names")
+    game = os.path.join(ROOT, "app", "src", "game")
+    shown = reg["name"]
+    names = os.path.join(game, "zone-shown.json")
+    if os.path.exists(names):
+        with open(names, encoding="utf-8") as fh:
+            shown = json.load(fh).get(city) or shown
+    names = os.path.join(game, "zone-names.json")
     if os.path.exists(names):
         with open(names, encoding="utf-8") as fh:
             shown = (json.load(fh).get(city) or {}).get("name") or shown

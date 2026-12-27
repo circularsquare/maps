@@ -8,7 +8,7 @@
 //   --zones                                                                      the same for the zones, into place-names-zones.json
 //
 // Rerun after a join (registry.json rewritten); ids the registry no longer has are dropped. An entry whose item no longer
-// carries the name the game shows (zone-names.json renamed the zone) is matched again. Every new match is vetted by
+// carries the name the game shows (zone-names.json or zone-shown.json renamed the zone) is matched again. Every new match is vetted by
 // place_names_rules.mjs vet() (T-3450): a town inside the unit named for the place gives way to the unit (Shiga's old
 // town 志賀町 to Shiga Prefecture), and a museum, camp or former country is dropped. checks/place_names_match.mjs runs the
 // same rules over the files. A wrong match the rules miss is fixed by adding the right item to PINNED
@@ -22,11 +22,10 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { NEAR_KM, PLACE_CLASSES, NOT_PLACE_CLASSES, PINNED, HAND_LABELS, sparql, point, km, cleanName, fold, textsOf, labelFits, near, namesOf, factsOf, unitLabels, vet } from "./place_names_rules.mjs";
+import { NEAR_KM, PLACE_CLASSES, NOT_PLACE_CLASSES, PINNED, HAND_LABELS, sparql, point, km, shownName, fold, textsOf, labelFits, near, namesOf, factsOf, unitLabels, vet } from "./place_names_rules.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = join(ROOT, "app/src/game/registry.json");
-const ZONE_NAMES = join(ROOT, "app/src/game/zone-names.json");
 const ZONES = process.argv.includes("--zones");
 // zones are 3,500 rows, so they live in a file of their own that the app loads only for Japanese and Chinese
 const OUT = join(ROOT, ZONES ? "app/src/i18n/place-names-zones.json" : "app/src/i18n/place-names.json");
@@ -116,12 +115,11 @@ function names(L, CC, latin) {
 }
 
 const registry = JSON.parse(readFileSync(REGISTRY, "utf8"));
-const hand = JSON.parse(readFileSync(ZONE_NAMES, "utf8"));
 const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
 const CC = await opencc();
 if (!CC) console.warn("no --opencc: zh-TW is only Wikidata's own, and a bare zh label is kept as written");
 
-const cities = registry.cities.filter((c) => (c.kind === "zone") === ZONES).map((c) => ({ id: c.id, raw: c.name, name: hand[c.id]?.name ?? cleanName(c.name), center: c.center, box: c.box, country: c.country }));
+const cities = registry.cities.filter((c) => (c.kind === "zone") === ZONES).map((c) => ({ id: c.id, raw: c.name, name: shownName(c.id, c.name), center: c.center, box: c.box, country: c.country }));
 let todo = cities.filter((c) => redo.has("all") || redo.has(c.id) || !(c.id in old));
 const log = [];
 // an item that no longer carries the name the game shows (the zone was renamed since it was matched) is matched again

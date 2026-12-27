@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { factsOf, unitLabels, vet, cleanName, PINNED, HAND_LABELS } from "../tools/place_names_rules.mjs";
+import { factsOf, unitLabels, vet, shownName, PINNED, HAND_LABELS } from "../tools/place_names_rules.mjs";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "app", "src");
 const CACHE = join(tmpdir(), "trainworld-place-facts.json");
@@ -18,7 +18,6 @@ const ACCEPT = {};
 
 const read = (p) => JSON.parse(readFileSync(join(SRC, p), "utf8"));
 const registry = read("game/registry.json");
-const hand = read("game/zone-names.json");
 const byId = new Map(registry.cities.map((c) => [c.id, c]));
 const files = { "place-names.json": read("i18n/place-names.json"), "place-names-zones.json": read("i18n/place-names-zones.json") };
 
@@ -27,7 +26,7 @@ for (const [file, data] of Object.entries(files))
   for (const [id, e] of Object.entries(data)) {
     const r = byId.get(id);
     if (!e.q || !r || PINNED[id] || HAND_LABELS[id]) continue;
-    places.push({ file, id, q: e.q, e, c: { id, name: hand[id]?.name ?? cleanName(r.name), raw: r.name, center: r.center, box: r.box, country: r.country } });
+    places.push({ file, id, q: e.q, e, c: { id, name: shownName(id, r.name), raw: r.name, center: r.center, box: r.box, country: r.country } });
   }
 
 const fresh = process.argv.includes("--fresh");

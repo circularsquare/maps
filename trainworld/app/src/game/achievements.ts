@@ -7,7 +7,7 @@
 import { complexTitle } from "./complexLead";
 import { run0Stop, runsOf, stretchIndex } from "./lineRuns";
 import { computed, effect, signal } from "@preact/signals";
-import { CITIES, cityById, type CityId } from "./cities";
+import { CITIES, cityById, cityOfRecord, type City, type CityId } from "./cities";
 import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
 import { CROSSINGS, crossingsOnPath, type CrossingId } from "./crossings";
@@ -147,7 +147,11 @@ const corridorName: Record<CorridorId, () => string> = {
 };
 
 /** A record keeps the city's Latin name; shown in the language now set. */
-const cityShown = (name: string | undefined) => { const c = name ? CITIES.find((x) => x.name === name) : undefined; return c ? tPlace(c.id, c.name) : name; };
+const shownAs = (c: City | undefined, name: string | undefined) => (c ? tPlace(c.id, c.name) : name);
+const cityShown = (name: string | undefined) => shownAs(name ? cityOfRecord(name) : undefined, name);
+/** A corridor's ends are station names, so only a city's shown name counts: an old name or an
+ * alias of one city can be a station's name in another. */
+const stationShown = (name: string | undefined) => shownAs(CITIES.find((x) => x.name === name), name);
 const shareText = (v: number | undefined) => decimals(v ?? 0, 1) + "%";
 const pct = (v: number) => `${Math.floor(v)}%`;
 const decimals = (v: number, dp: number) => tNumber(v, { minimumFractionDigits: dp, maximumFractionDigits: dp });
@@ -175,7 +179,7 @@ export const FIRSTS: First[] = [
   { id: "trainsfan", get name() { return t("achievements.nameTrainsfan"); }, rule: () => t("achievements.ruleTrainsfan", { hours: TRAINSFAN_HOURS }), text: (a) => t("achievements.textTrainsfan", { hours: decimals(a.v ?? 0, 0) }),
     now: () => t("achievements.nowTrainsfan", { n: decimals(Math.min(playedSeconds.value / 3600, TRAINSFAN_HOURS), 1) }) },
   // T-3037: hidden until earned, so no rule to show
-  ...CORRIDORS.map((c): First => ({ id: c.id, hidden: true, get name() { return corridorName[c.id](); }, text: (a) => t("achievements.textCorridor", { from: cityShown(a.of), to: cityShown(a.in?.[0]) }) })),
+  ...CORRIDORS.map((c): First => ({ id: c.id, hidden: true, get name() { return corridorName[c.id](); }, text: (a) => t("achievements.textCorridor", { from: stationShown(a.of), to: stationShown(a.in?.[0]) }) })),
   { id: "europe", hidden: true, get name() { return t("achievements.nameEurope"); }, text: (a) => t("achievements.textShare", { share: shareText(a.v), place: continentLabel("Europe") }) }, // i18n-ignore: code id
   ...NATIONS.map((n): First => ({ id: `nation:${n.cc}`, hidden: true, get name() { return t("achievements.nameNation", { cc: n.cc, country: tCountry(n.cc) }); }, text: (a) => t("achievements.textShare", { share: shareText(a.v), place: tCountry(n.cc) }) })),
   // T-2200: named crossings, hidden until a running rail line crosses one

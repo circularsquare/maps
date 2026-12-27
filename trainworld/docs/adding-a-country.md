@@ -134,7 +134,9 @@ In this order:
 3. **Extracts**: `world_run.py build T-### XX --dry` lists the rows and their OSM extracts. A row given a whole continent
    gets its country's extract by hand.
 4. **Names and realm** (who and how: the table at the top). A zone named after a rural unit takes its town's name, with the
-   unit's name as an alias. Give the country a line in `realms.json`. The browser check waits for the shown name, so
+   unit's name as an alias. A unit named with its kind of authority ("District", "Okrug") gets its town's name by itself
+   after the solve (`zone-shown.json`, zones.md "Names"); set one by hand only where that rule can't know it. Give the
+   country a line in `realms.json`. The browser check waits for the shown name, so
    a rename after the build makes it fail.
 5. **`pipeline/borders.json`.** Each value goes in the task's note with its reason. The rules are in
    `docs/orchestrator-world.md` "Choosing world work" (commute reach; farm and family workers).

@@ -85,6 +85,7 @@ def main():
     dry = "--dry" in args
     reg = {c["id"]: c for c in json.load(open(os.path.join(SRC, "game", "registry.json"), encoding="utf-8"))["cities"]}
     hand = json.load(open(os.path.join(SRC, "game", "zone-names.json"), encoding="utf-8"))
+    shown = json.load(open(os.path.join(SRC, "game", "zone-shown.json"), encoding="utf-8"))
     for f in FILES:
         path = os.path.join(SRC, f)
         data = json.load(open(path, encoding="utf-8"))
@@ -95,7 +96,7 @@ def main():
             if not c or c.get("country") not in CHECKED or not (e.get("zh-Hans") or e.get("zh-TW")):
                 unchecked += 1
                 continue
-            names = [hand[id_]["name"]] if hand.get(id_, {}).get("name") else [c["name"]]  # the name the game shows
+            names = [hand.get(id_, {}).get("name") or shown.get(id_) or c["name"]]  # the name the game shows
             labels = [e[k] for k in ("zh-Hans", "zh-TW") if e.get(k)]
             if id_ in KEEP or any(reads_as(l, names) for l in labels):
                 kept += 1

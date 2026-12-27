@@ -601,7 +601,7 @@ export interface PurposeTrips {
   returning: number[][];
 }
 
-/** T-3242: a place's name is its zone's shown name (zone-names.json, T-825), so the long-trip lists
+/** T-3242: a place's name is its zone's shown name (game/zoneNames.ts, T-825), so the long-trip lists
  * name it as the map does; the market's own name is the pipeline's, kept for a place with no zone. */
 const SHOWN = new Map(CITIES.filter(c => c.place >= 0).map(c => [c.place, c.name]));
 /** Registered places in pipeline/intercity.py order: the indices in the arrays below. */

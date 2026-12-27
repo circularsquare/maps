@@ -372,7 +372,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   about two minutes when a few zones changed). It writes nothing when a clear shape is invalid, and an app build
   stops on an `outlines.json` without them (the game takes such a file as missing: every zone shows, with no realm shade). A new zone without an outline waits for its pack to load.
   For hairline spikes in boundaries run `boundary_spikes.py scan` (T-4722). Then `zone_aliases.py` rewrites
-  `app/src/game/zone-aliases.json`, the search aliases of every zone (T-836, seconds; until it has run, the new zones are found by their own name only), then
+  `app/src/game/zone-aliases.json`, the search aliases of every zone (T-836, seconds; until it has run, the new zones are found by their own name only),
+  and `zone-shown.json`, the everyday names of zones whose registry name isn't one (T-8027; until then they show the registry's), then
   `place_index.py` rewrites `data/packs/place-index/`, the world name index the search box finds far
   towns with (T-4004, about 2 minutes; until it has run, the new zones' towns are found only near them).
   A failure of any of these four (T-7660) is a report problem naming the command that runs it again: the later ones still
@@ -408,7 +409,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 #### Freeze, run commit and clean up
 
 - **Run commit** (T-4760, T-5896, T-5897, T-5898): one writer for master's world game json (`freeze.GAME`:
-  `registry.json`, `market-rows.json`, `zone-aliases.json`, `zone-names.json`, `local-splits.json`, `realms.json`,
+  `registry.json`, `market-rows.json`, `zone-aliases.json`, `zone-names.json`, `zone-shown.json`, `local-splits.json`, `realms.json`,
   `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`). Master's copy of each file changes only from
   a freeze's own copies, via `run_commit.sync` (`python -I pipeline/run_commit.py sync [label] [--freeze STAMP] [--root
   DIR] [--force] [--dry]`): it picks the newest passing freeze (noting any unverified newer ones it skipped; `--freeze`
