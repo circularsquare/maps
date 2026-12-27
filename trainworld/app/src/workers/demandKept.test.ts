@@ -1,6 +1,6 @@
 // docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, that figures with a hole
 // in them never reach the page, that a city left alone solves nothing by itself (T-7621), and when an edit held behind
-// a whole solve has its zone refined aside (T-7656); and when the map shows a game being opened (T-7914).
+// a whole solve, a load's too (T-7944), goes and has its zone refined aside (T-7656); and when the map shows a game being opened (T-7914).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
 
 import type { PopView } from "./demandClusters";
@@ -120,7 +120,7 @@ function page(finalShown: boolean) {
   const h = {
     cur: null as Solve | null, waiting: null as { svc: Service; arrivedAt: number } | null, log: [] as Solve[], version: 0, computeN: 1, status: "ready",
     workers: [{ postMessage: (m: ToDemand) => { if (m.kind === "solve") solves.push(m); else if (m.kind === "go") went.push(m); } }],
-    hold: null, failed: "", holding: null, cacheSolve: null, idle: no, checkHold: none, latest: () => h.waiting?.svc ?? h.cur?.svc,
+    hold: null, versionBeforeGame: 0, gameSolved: finalShown, failed: "", holding: null, cacheSolve: null, idle: no, checkHold: none, latest: () => h.waiting?.svc ?? h.cur?.svc,
     fail(why: string) { h.failed = why; },
     packs: lax({ opened: new Set<string>(), solveNeed: () => new Set(), allOpen: () => true, firstZones: () => [], marketWanted: [], fetching: new Set(), fetchingUndecided: new Set(), fetchingBare: new Set(), bareOpen: new Set(), auxFetching: new Set(), auxOpen: new Set(), bareKept: new Map() }),
     levels: lax({ coarseOf: () => [], levelPosted: new Map(), leaving: () => [] }), bars: lax({ job: null }),
@@ -139,7 +139,7 @@ function page(finalShown: boolean) {
   const { solveDone } = h.pub;
   h.pub.solveDone = (s) => { did.solveDone++; solveDone.call(h.pub, s); };
   const view = { version: 0, day: 0, round: ROUNDS, final: finalShown, lines: new Map(), stations: new Map() };
-  h.pub.days = DEMAND_DAYS.map(() => ({ view, cities: new Map(), intercity: null })) as unknown as typeof h.pub.days;
+  h.pub.days = DEMAND_DAYS.map(() => ({ view: finalShown ? view : null, cities: new Map(), intercity: null })) as unknown as typeof h.pub.days;
   const f0 = new Float32Array(0);
   const result = (period: number, more: object = {}, version = h.version) => h.solver.receive(0, { kind: "result", version, period, summary: [0, 1, 1, 0], citySummary: {}, intercitySummary: [], seg: f0, board: f0, alight: f0, loadOfCrush: f0, ms: 1, setupMs: 0, memBytes: 1, ...more } as unknown as FromDemand);
   const done = () => h.solver.receive(0, { kind: "done", version: h.version, memBytes: 5, localHeld: true } as unknown as FromDemand);
@@ -458,6 +458,12 @@ const clockAt = await import("../game/clock");
   quick.edit(900);
   await after(250);
   assert(quick.h.waiting && quick.h.solver.firm() && !quick.starts.length, "an edit that will go at the solve's local result asks for none");
+  const opening = held(0);
+  Object.assign(opening.h, { hold: {} });
+  Object.assign(opening.h.cur!, { barrier: true });
+  opening.edit(800);
+  await after(300);
+  assert(opening.h.waiting && opening.starts.length === 1, "one made while a load's card is up is asked for the same way");
   const loaded = held(0);
   loaded.edit(800);
   loaded.asides.endFocus(); // (as a new game does)
@@ -467,6 +473,155 @@ const clockAt = await import("../game/clock");
   assert(loaded.starts.length === 1, "a new game's zone in view does not wait for the last game's edit to be quiet");
   await after(300);
   assert(loaded.starts.length === 1, "and that edit asks for nothing any more");
+}
+
+// a load runs to its end: an edit made meanwhile goes on top of it, sent once (T-7944)
+{
+  const { DemandClient } = await import("./demandClient");
+  const { DemandAside } = await import("./demandAside");
+  const { editHeld } = await import("../game/demand");
+  const { activeCity } = await import("../game/cities");
+  const { newGot } = await import("./solveGot");
+  const real = DemandClient.prototype as unknown as { holdDone(): boolean; viewHasFinal: unknown; selectedAhead: unknown };
+  const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const sums = (r: number) => ({ summary: row(r), citySummary: { [zone]: row(r) } });
+  /** a page with a whole solve of `zone` in hand: a load's, its card up, or (`solved`) a zone's just reached */
+  const running = (solved = false) => {
+    const p = page(solved), { h, result, asked } = p;
+    Object.assign(h, { hold: solved ? null : {}, viewHasFinal: real.viewHasFinal, selectedAhead: real.selectedAhead });
+    Object.assign(h.packs, { viewedSet: () => new Set([zone]), isOpen: () => true });
+    h.packs.opened.add(zone);
+    h.solver.dispatch(network(), 0);
+    assert(asked() === 1 && p.solves[0].barrier, "it is solved in step");
+    const passes = (from: number, to = from) => { for (let r = from; r <= to; r++) for (const q of DAY) result(q, sums(r)); };
+    const edit = (svc = network(2)) => { h.waiting = { svc, arrivedAt: performance.now() }; h.solver.flush(); return svc; };
+    /** `share` of the solve in hand has run, by its workers' units */
+    const ran = (share: number) => {
+      const at = performance.now();
+      h.cur!.sentAt = at - 100_000 * share;
+      h.cur!.work = [{ at, busy: false, stage: 1, done: [0, 1], of: [0, 2], left: [0, 100_000 * (1 - share)], blind: [0, 0], cur: null, curSize: 0, sizeMs: [0, 0], ran: [0, 1000], ranExp: [0, 1000], ranN: [0, 1], ranQ: [], expQ: [], leftQ: [] }] as unknown as Solve["work"];
+    };
+    return { ...p, passes, edit, ran, cardGoes: () => real.holdDone.call(h) };
+  };
+  {
+    const { h, solves, asked, passes, edit, cardGoes } = running();
+    passes(0, 1);
+    const later = edit();
+    assert(asked() === 1 && h.waiting && h.solver.firm(), "an edit during a load sends nothing");
+    assert(!editHeld.peek() && !cardGoes(), "the time left stays the load's, and so does the card");
+    passes(2);
+    assert(cardGoes(), "the card goes at the load's own figures, the edit still waiting");
+    passes(3);
+    await settled();
+    assert(asked() === 2 && h.cur!.svc === later && !h.waiting && !solves[1].barrier, "the edit goes once, after the final, not in step");
+  }
+  {
+    const { h, solves, asked, passes, edit } = running();
+    h.pub.unsettled = new Set([zone]);
+    passes(0, 3);
+    edit();
+    assert(h.pub.days[0].view === null && asked() === 2 && !solves[1].barrier, "one made after the last pass, its final not shown yet, does not run the load again");
+    await settled();
+    assert(h.pub.days[0].view!.version === 1 && h.pub.days[0].view!.final && !h.pub.unsettled, "the load's final shows all the same, and its zones wait no more");
+  }
+  {
+    const { h, asked, passes, edit } = running();
+    passes(0, 1);
+    edit(Object.assign(network(), { borders: "new" }));
+    assert(asked() === 2 && !h.waiting, "a new border table goes at once");
+    await settled(); // (the figures on screen are every page's)
+  }
+  {
+    const { h, asked, passes, edit } = running();
+    passes(0, 1);
+    h.versionBeforeGame = h.version; // (another game's network came in)
+    passes(2, 3);
+    assert(!h.gameSolved, "the last pass of the game before says nothing of this one");
+    edit();
+    assert(asked() === 2 && !h.waiting, "and this one's network does not wait for it");
+    await settled();
+  }
+  for (const solved of [false, true]) {
+    const early = running(solved), what = solved ? "a zone just reached" : "a load";
+    early.ran(0.2);
+    early.edit();
+    assert(early.asked() === 2 && early.solves[1].barrier && early.h.cur!.restartFrom !== undefined, `an edit in the first 40% of ${what} starts it again`);
+    early.ran(0.2);
+    early.h.cur!.restartFrom = performance.now() - 110_000;
+    early.edit(network(3));
+    assert(early.asked() === 2 && early.h.waiting, "but not once those starts have taken as long as one solve");
+    const past = running(solved);
+    past.ran(0.5);
+    past.edit();
+    assert(past.asked() === 1 && past.h.waiting, `past 40% of ${what} it waits`);
+  }
+  // a worker of it runs out of memory while the edit's own zone is still opening
+  {
+    const { h, asked, passes, edit, result, cardGoes } = running(), first = h.workers[0], N = 4;
+    const worker = (i: number) => ({ postMessage: i === 0 ? first.postMessage : none, terminate: none });
+    delete (h.memCtrl as { allReady?: unknown }).allReady;
+    Object.assign(h, { computeN: N, workers: Array.from({ length: N + 1 }, (_, i) => worker(i)), start: { workers: [] }, canEstimateZone: no });
+    Object.assign(h.memCtrl, { isReady: new Set([0, 1, 2, 3, 4]), spawn: worker });
+    let open = false;
+    Object.assign(h.packs, { acks: new Map(), ackedBy: [], allOpen: () => open && h.memCtrl.allReady() });
+    passes(0);
+    const later = edit();
+    assert(h.solver.firm() && h.waiting, "the edit waits for the load");
+    h.solver.receive(0, { kind: "failed", error: "RangeError: WebAssembly.Memory.grow(): Maximum memory size exceeded" } as unknown as FromDemand);
+    assert(h.memCtrl.ranOut && h.computeN === N / 2 && h.memCtrl.reopening(), "half the workers go and the one that died is replaced");
+    result(1, HOLE);
+    assert(asked() === 1 && !h.solver.firm(), "nothing is sent while it opens its zones, not for a hole in what the others still send either");
+    h.memCtrl.reopened(0);
+    assert(asked() === 1 && h.waiting, "nor while the edit's zone is opening");
+    open = true;
+    h.solver.flush();
+    assert(asked() === 2 && h.cur!.svc === later && !h.waiting && h.solver.firm(), "then the edit goes, with nothing left to wait for");
+    passes(0, ROUNDS);
+    await settled();
+    assert(h.gameSolved && cardGoes() && h.pub.days[0].view!.final, "and the load ends");
+  }
+  // its zone refined aside before the load has shown anything
+  {
+    const { h, result, edit } = running(), asides = new DemandAside(h as unknown as DemandClient);
+    activeCity.value = zone;
+    (h as { asides: unknown }).asides = asides;
+    const svc = edit(), zeros = new Float32Array(16);
+    const aside = () => {
+      const got = newGot(ROUNDS);
+      got.results = DAY.map((period) => ({ period, seg: zeros, board: zeros, alight: zeros, loadOfCrush: zeros, intercitySummary: [], ...sums(0) })) as unknown as typeof got.results;
+      return { version: ++h.version, svc, layout: [{ id: "new", o: 0, n: 2, stops: ["a", "b"] }], got, published: 0, cities: [zone], markets: [] } as unknown as Solve;
+    };
+    asides.fpool = { alive: true, end: none } as unknown as typeof asides.fpool;
+    asides.frefine = zone;
+    asides.fsolve = aside();
+    const load = h.cur!.version, pass = async (r: number) => { for (const q of DAY) result(q, sums(r), load); await settled(); };
+    const estimate = () => (h.pub.days as { view: { lines: Map<string, object> } | null }[])[0].view!.lines.get("new");
+    asides.refineShown();
+    await settled();
+    assert(!asides.fshown.size && h.pub.days[0].view === null, "its figures wait while nothing is shown");
+    await pass(0);
+    assert((h.pub.days as { view: { version: number } | null }[])[0].view?.version === load && asides.fshown.has(zone), "and go in with the load's first");
+    const first = estimate();
+    asides.fshown.clear(); // (as a newer edit does: its zone is refined aside again)
+    asides.refineShown();
+    await settled();
+    assert(first && estimate() && estimate() !== first, "a later estimate of the new line replaces an earlier one");
+    await pass(1);
+    const kept = estimate();
+    assert(kept, "and stays over the load's next pass, which has no such line");
+    const { daysOf } = h.pub, late = "the figures of a solve a newer one of the same zone replaced never show";
+    let worked = 0;
+    h.pub.daysOf = async (...of) => { worked++; const days = await daysOf.apply(h.pub, of); asides.fsolve = aside(); return days; };
+    asides.fshown.clear();
+    asides.refineShown();
+    asides.fsolve = aside();
+    await settled();
+    assert(!worked && !asides.fshown.size && estimate() === kept, `${late}: replaced before their turn`);
+    asides.refineShown();
+    await settled();
+    assert(worked === 1 && !asides.fshown.size && estimate() === kept, `${late}: and while they were worked out`);
+    asides.endFocus();
+  }
 }
 
 // the first game opened in a tab is on the map from its own state, its figures still to come; for a later one the page still

@@ -79,6 +79,8 @@ export class DemandClientMemory {
   restarted: ({ wasm: number; need: number } | undefined)[] = [];
   /** the pool's size at the start: the demand cache's key (a shrink changes no figure) */
   poolN = 0;
+  /** a worker or a save has run out of memory in this page: no side worker is started any more (`startFocus`) */
+  ranOut = false;
   /** when the newest network arrived or a solve's final was published, performance.now() */
   lastStir = 0;
   private memTimer = 0;
@@ -175,6 +177,12 @@ export class DemandClientMemory {
     return w;
   }
 
+  /** Every worker of the pool ends here, and with a solving one the solve in hand. */
+  private stopWorker(i: number) {
+    this.h.workers[i].terminate();
+    if (i < this.h.computeN && this.h.cur) this.h.cur.dead = true;
+  }
+
   /** a replacement whose solve waits for a game load's network (`held`) is no sign that a fresh worker fails */
   respawnTrusted(r: { held?: boolean }) { return !!r.held && gameLoadArmed(); }
 
@@ -195,6 +203,7 @@ export class DemandClientMemory {
   workerDied(i: number, why: string, planned = false, download = false) {
     if (this.h.failed) return;
     demandNote("worker-restart", { worker: i, planned, download, why }); // T-4206
+    if (!planned && !download && isMemoryFailure(why)) this.ranOut = true;
     if (!planned) this.lastTrouble = `worker ${i}${download ? " download" : ""}: ${why}`; // i18n-ignore
     if (!planned && !download && this.h.computeN > 1 && isMemoryFailure(why)) return this.memoryShort(i, why);
     const panicked = [...this.respawn.values()].some((r) => !r.planned && !this.respawnTrusted(r));
@@ -206,7 +215,7 @@ export class DemandClientMemory {
     this.respawn.set(i, { left: null, solving: false, planned: planned || download });
     this.pendingCloses[i] = undefined;
     if (!this.h.auxShared && i === this.h.computeN) this.h.packs.auxOpen.clear();
-    this.h.workers[i].terminate();
+    this.stopWorker(i);
     this.isReady.delete(i);
     this.h.queries.endQueries();
     this.h.workers[i] = this.spawn(i, false);
@@ -231,7 +240,7 @@ export class DemandClientMemory {
       this.respawn.set(j, { left: null, solving: false, planned: false });
       this.pendingCloses[j] = undefined;
       if (!this.h.auxShared && j === n) this.h.packs.auxOpen.clear();
-      this.h.workers[j].terminate();
+      this.stopWorker(j);
       this.isReady.delete(j);
       this.h.workers[j] = this.spawn(j, false);
     }
@@ -252,7 +261,8 @@ export class DemandClientMemory {
     }
     this.scriptTries[i] = k + 1;
     const dead = this.h.workers[i];
-    setTimeout(() => { if (this.h.workers[i] === dead) this.workerDied(i, "its code did not download", false, true); }, SCRIPT_WAITS_MS[k]); // i18n-ignore
+    // (the aux worker's place moves when the pool is cut meanwhile)
+    setTimeout(() => { const j = this.h.workers.indexOf(dead); if (j >= 0) this.workerDied(j, "its code did not download", false, true); }, SCRIPT_WAITS_MS[k]); // i18n-ignore
   }
 
   /** Run one of a replacement's downloads when one of REOPEN_FETCHES places is free; `stale` (the replacement
@@ -347,7 +357,7 @@ export class DemandClientMemory {
     this.pendingCloses.length = 0;
     for (let i = 0; i < this.h.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
-      this.h.workers[i].terminate();
+      this.stopWorker(i);
       this.isReady.delete(i);
       this.h.solver.heard[i] = undefined;
       this.h.solver.inUnit[i] = null;
@@ -363,6 +373,7 @@ export class DemandClientMemory {
   restartForSave() {
     if (this.h.failed || !this.h.workers.length) return;
     console.warn("demand: a save found no memory; the workers are replaced"); // i18n-ignore
+    this.ranOut = true;
     this.h.asides.endFocus();
     this.h.queries.endQueries();
     if (this.h.computeN > 1 && !this.respawn.size) {
@@ -377,7 +388,7 @@ export class DemandClientMemory {
     this.pendingCloses.length = 0;
     for (let i = 0; i < this.h.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
-      this.h.workers[i].terminate();
+      this.stopWorker(i);
       this.isReady.delete(i);
       this.h.solver.heard[i] = undefined;
       this.h.solver.inUnit[i] = null;
@@ -702,7 +713,7 @@ export class DemandClientMemory {
     console.info(`demand: ${old} solving workers to ${n}: ${why}`);
     this.poolChangedAt = performance.now();
     if (this.grew) this.growGap *= 2; // (T-1366: grown too soon)
-    for (let k = n; k < old; k++) this.h.workers[k].terminate();
+    for (let k = n; k < old; k++) this.stopWorker(k);
     for (const list of [this.h.workers, this.h.packs.ackedBy, this.pendingCloses, this.h.start.workers, this.mem, this.restarted] as unknown[][]) list.splice(n, cut);
     const auxReady = this.isReady.has(old);
     this.isReady = new Set([...this.isReady].filter((i) => i < n));

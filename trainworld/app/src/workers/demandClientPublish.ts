@@ -285,6 +285,7 @@ export class DemandClientPublish {
         this.days = this.h.asides.withFocus(days, s, round, final);
         if (final) this.settle(s, res, days);
       });
+      this.h.asides.refineShown();
       if (final) { finalWorld.value = this.netWorld.get(s.svc) ?? -1; finalFiguresIn(); }
       this.h.levels.lodShown(s.cities, this.h.asides.shownCoarse(s));
       if (final && s === this.h.cur && !this.h.asides.refineKept(s)) this.h.asides.endFocus();
@@ -299,6 +300,8 @@ export class DemandClientPublish {
         this.h.queries.aheadP.clear();
         this.h.memCtrl.flushPendingCloses(s.version);
         this.dropSums(s, ROUNDS);
+        // (also with a newer solve in hand, sent while this one's days were worked out)
+        if (s.version > this.h.versionBeforeGame) this.unsettled = null;
         if (s === this.h.cur) {
           // T-4055: a pack that began opening during the solve (a zone at another level, a market) makes it stale:
           // its figures show, and its network waits to be solved again once the pack is open, that solve the final
@@ -307,10 +310,9 @@ export class DemandClientPublish {
           if (stale) this.h.waiting = { svc: s.svc, arrivedAt: performance.now() };
           else demandUpdating.value = false;
           demandSolving.value = null;
-          this.unsettled = null;
           if (!stale) setTimeout(() => void this.h.cache.writeCache(s), 0); // T-328; a task of its own (T-789)
           // T-1734: what was held back meanwhile
-          if (s.barrier === false || stale) this.h.solver.flush();
+          if (s.barrier === false || this.h.waiting) this.h.solver.flush();
           // T-2560: the levels of detail waited for this solve as for a load's card (`checkHold`)
           this.cacheSolved(s);
         }
@@ -676,7 +678,7 @@ export class DemandClientPublish {
       // (a final's zones are its version's before the figures go out: the bubbles' effect asks at once where they
       // come from, T-2508)
       const settle = () => { if (!final) return; for (const id of c.cities) this.cityVersion.set(id, s.version); if (c.market) this.marketVersion = s.version; };
-      if (alone) { const days = await this.daysOf(s, fresh, round, false, res); settle(); this.days = this.h.asides.refineOver(days, s); }
+      if (alone) { const days = await this.daysOf(s, fresh, round, false, res); settle(); this.days = this.h.asides.refineOver(days, s); this.h.asides.refineShown(); }
       else {
         const ests = await this.daysOf(s, fresh, round, final, res, !c.market);
         if (s !== this.h.cur || (early && (c.local ? s.wholeSent : s.localShownAt !== undefined))) return;

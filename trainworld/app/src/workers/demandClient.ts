@@ -167,6 +167,9 @@ export class DemandClient {
   version = 0;
   /** A previous game's final can stay on screen after the new game's load hold ends. */
   versionBeforeGame = 0;
+  /** A whole calculation of this game has ended (`receive`): its final shows a little later (`daysOf`), so the view on
+   * screen can't tell. False from the moment a game's network comes in. */
+  gameSolved = false;
   private inHand: Solve | null = null;
   /** the newest solve sent, the only one of the main pool's that holds what its workers sent (`replaceSolve`) */
   get cur(): Solve | null { return this.inHand; }
@@ -447,16 +450,16 @@ export class DemandClient {
   }
 
   /**
-   * A held game's figures are final (T-347): its network's solve has published HOLD_ROUND and the
-   * viewed zone is open, so its figures show. A zone the solve covers has them from that round; a
+   * A held game's figures are final (T-347): its network's solve has published HOLD_ROUND (an edit waiting behind it
+   * or not) and the viewed zone is open, so its figures show. A zone the solve covers has them from that round; a
    * zone open bare (T-325) from its opening, since they are final as they come (no station reaches
    * it: what any solve gives it). T-351: a bare start's solve covers no zone, only the market, and
    * lands within a second; its hold ends when the viewed zone's bare figures arrive.
    */
   private holdDone(): boolean {
     const s = this.cur;
-    if (!this.hold || !s || this.hold.version !== s.version || this.waiting) return false;
-    return this.viewHasFinal(s) && [...this.packs.viewedSet()].every((id) => this.packs.isOpen(id));
+    if (!this.hold || !(this.gameSolved || (s && this.hold.version === s.version && this.viewHasFinal(s)))) return false;
+    return [...this.packs.viewedSet()].every((id) => this.packs.isOpen(id));
   }
 
   /** Only an estimate filling a gap in a shown cache can help dismiss the card. */
@@ -510,7 +513,7 @@ export class DemandClient {
         loadProgress.value = null;
         this.bars.zoneProgress();
       } else if (s && s.published < ROUNDS) {
-        if (s.published < HOLD_ROUND) {
+        if (!this.gameSolved && s.published < HOLD_ROUND) {
           const solving = demandSolving.peek();
           const aheadDone = s.ahead && (s.got.clusterRes?.get(s.ahead.key)?.published ?? -1) >= HOLD_ROUND ? new Set(s.ahead.cities) : null;
           const rest = s.cities.filter((id) => (solving?.has(id) ?? true) && !aheadDone?.has(id));
@@ -546,7 +549,7 @@ export class DemandClient {
 
   /** T-2458: a loading game's solve is yet to be sent (its packs and network on the way, no cached result shown) */
   private loadSolveAhead(): boolean {
-    return !this.failed && !this.cacheSolve && (!!this.packs.ahead && !this.packs.ahead.arrived || !!this.hold && !!this.waiting);
+    return !this.failed && !this.cacheSolve && (!!this.packs.ahead && !this.packs.ahead.arrived || !!this.hold && this.hold.version === undefined);
   }
 
   /** Stop the pool; also called for a load that cannot finish for another reason (T-950). */
@@ -668,6 +671,7 @@ export class DemandClient {
     demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
     if (gameLoad) {
       this.versionBeforeGame = this.version;
+      this.gameSolved = false;
       this.pub.pushed.clear();
     } else this.asides.endFocus();
     demandUpdating.value = true;

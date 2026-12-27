@@ -252,6 +252,8 @@ export interface Solve {
   fresh?: boolean;
   refused?: boolean;
   holed?: boolean;
+  /** a solving worker it was sent to has stopped, so it may never end: its network is solved again (`solveAgain`) */
+  dead?: boolean;
   /** T-3373 B: the solving worker whose `plan` names what is solved (a rough solve's holder under `?split=1`), else 0 */
   lead?: number;
   /** T-3373 B: the holding plan it was sent with (`?split=1`), which its questions go by */
@@ -297,7 +299,7 @@ export interface Solve {
    * was sent (its own `sentAt` if none); and whether a check at the end of `LOCAL_CHAIN_MS` is set */
   chainFrom?: number;
   chainTimer?: boolean;
-  /** T-3925: when the first of the edits' solves this one follows on from without a final between was sent (its own
+  /** T-3925: when the first of the solves this one follows on from without a final between was sent (its own
    * `sentAt` if none); and, on a solve a newer network stopped (`restarts`), how long it had run, ms */
   restartFrom?: number;
   cutAfter?: number;

@@ -102,7 +102,8 @@ export class DemandClientSolve {
           return;
         }
         if (s.refresh) this.h.pub.showRefresh(s);
-        else if (editHeld.peek()?.sentAt !== s.sentAt) editHeld.value = { sentAt: s.sentAt };
+        // (an edit waiting behind a load is solved in its own city after it, never as long again)
+        else if (this.h.gameSolved && editHeld.peek()?.sentAt !== s.sentAt) editHeld.value = { sentAt: s.sentAt };
       }
       this.h.asides.refineSoon();
       return;
@@ -154,9 +155,10 @@ export class DemandClientSolve {
   }
 
   /**
-   * T-1734: an edit's solve runs to its end: from when it is sent until its final lands, a newer
+   * T-1734: a solve runs to its end, a load's as an edit's: from when it is sent until its final lands, a newer
    * network (an edit, a zone opened or at another level) waits, and is sent the moment the final
-   * is shown, solved locally on top of it. The one gap is the moment after the local result shows,
+   * is shown, solved locally on top of it. A whole solve gives way early on (`restarts`), and a solve of the game
+   * before, or one that lost a worker (`dead`), holds nothing. After an edit the one gap is the moment after the local result shows,
    * until `whole` goes (`EDIT_SETTLE_MS`), so an edit right after another (a line, then its trains)
    * is solved locally too. A network held back since before that goes in the gap too while the edits since
    * a whole solve last started began at most `LOCAL_CHAIN_MS` before the local result (T-3616), and waits for
@@ -164,16 +166,17 @@ export class DemandClientSolve {
    */
   firm(): boolean {
     const s = this.h.cur;
-    if (!s || s.barrier !== false || s.rough || s.published >= ROUNDS) return false;
+    if (!s || s.rough || s.dead || s.published >= ROUNDS || s.version <= this.h.versionBeforeGame) return false;
     if (this.wholeRuns(s)) return !this.restarts(s);
     if (s.localShownAt === undefined) return true;
     if (s.heldFrom === undefined || s.heldFrom > s.localShownAt) return false;
     return s.localShownAt - (s.chainFrom ?? s.sentAt) > LOCAL_CHAIN_MS;
   }
 
-  /** T-3925: `s`'s whole solve has started: `whole` went, or no worker has a local stage (it starts at once) */
+  /** T-3925: `s`'s whole solve has started: `whole` went, or no worker has a local stage (it starts at once; one in step
+   * never has) */
   private wholeRuns(s: Solve): boolean {
-    return !!s.wholeSent || Array.from({ length: this.h.computeN }, (_, k) => s.localPlans?.[k]).every((v) => v === 0);
+    return s.barrier !== false || !!s.wholeSent || Array.from({ length: this.h.computeN }, (_, k) => s.localPlans?.[k]).every((v) => v === 0);
   }
 
   /** T-3925: a newer network (an edit, not a zone opened or at another level) stops `s`'s whole solve now
@@ -192,7 +195,7 @@ export class DemandClientSolve {
   /** T-3616: a network held now will likely go at `s`'s local result (`firm`): its local stage runs, sent at most
    * `HOLD_QUIET_MS` ago, and within the chain's `LOCAL_CHAIN_MS` */
   quickHold(s: Solve): boolean {
-    if (s.wholeSent || s.localShownAt !== undefined) return false;
+    if (s.barrier !== false || s.wholeSent || s.localShownAt !== undefined) return false;
     // (no worker solves locally: it is solved whole at once; the plans come within a second or so)
     const plans = Array.from({ length: this.h.computeN }, (_, k) => s.localPlans?.[k]);
     if (plans.every((v) => v === 0)) return false;
@@ -239,6 +242,16 @@ export class DemandClientSolve {
     return svc.lines.some((l) => had.get(l.id) !== l.stops.join(","));
   }
 
+  /** This game's newest whole calculation with every pass in, its final shown yet or not. */
+  private lastEnded(): Solve | undefined {
+    const log = this.h.log;
+    for (let i = log.length - 1; i >= 0; i--) {
+      const s = log[i];
+      if (!s.rough && !s.refused && s.published >= ROUNDS && s.version > this.h.versionBeforeGame) return s;
+    }
+    return undefined;
+  }
+
   /** (T-7606 `refused`: the solve of `svc` whose figures had a hole, asked for again with nothing kept) */
   dispatch(svc: Service, arrivedAt: number, refresh = false, refused?: Solve) {
     this.h.memCtrl.capPool();
@@ -258,19 +271,20 @@ export class DemandClientSolve {
     // so the figures never step through the rounds; estimates show only where nothing final is
     // shown yet: before the first final result or after a whole-game load. T-2793: a zone just opened
     // (`newZones`) takes the rounds' figures for itself alone, and every line keeps its final figures.
-    const shown = cityDemandViews.peek();
-    const unshown = cities.some((id) => !shown.has(id));
-    const showEstimates = !demandView.peek()?.final || (!!this.h.hold && !this.h.cache.cacheShown()) || !!refused?.showEstimates;
+    // A final whose days are still being worked out counts as shown, or a solve sent meanwhile would run in step again.
+    const shown = cityDemandViews.peek(), ended = this.lastEnded()?.cities;
+    const unshown = cities.some((id) => !shown.has(id) && !ended?.includes(id));
+    const showEstimates = (!this.h.gameSolved && !this.h.cache.cacheShown()) || !!refused?.showEstimates;
     const newZones = !showEstimates && unshown;
     // (T-2560: a cached result's network solved again after its card went, as under the card)
-    const barrier = showEstimates || newZones || !!this.h.hold || svc === this.h.cacheSolve;
+    const barrier = showEstimates || newZones || (!!this.h.hold && !this.h.gameSolved) || svc === this.h.cacheSolve;
     const markets = [...this.h.packs.opened].filter(isMarket).map(marketZone);
     // T-3616: an edit's solve sent before the one in hand started its whole solve follows on from it
     const prev = this.h.cur;
     // (T-2188: an edit stopping the refresh begins its own)
     const chainFrom = !barrier && prev && prev.barrier === false && !prev.rough && !prev.refresh && !prev.wholeSent && prev.published < ROUNDS ? prev.chainFrom ?? prev.sentAt : undefined;
     // T-3925: and one sent before the one in hand's final, whose whole solve it stops (`restarts`)
-    const unfinished = !barrier && prev && prev.barrier === false && !prev.rough && !prev.refresh && prev.published < ROUNDS;
+    const unfinished = prev && !prev.rough && !prev.refresh && prev.published < ROUNDS && prev.version > this.h.versionBeforeGame;
     const restartFrom = unfinished ? prev.restartFrom ?? prev.chainFrom ?? prev.sentAt : undefined;
     if (unfinished && this.wholeRuns(prev)) {
       prev.cutAfter = Math.round(performance.now() - prev.sentAt);
@@ -322,6 +336,8 @@ export class DemandClientSolve {
    * figures a little short beat a game that does not open. (A rough solve's whole solve follows.)
    */
   private refuse(s: Solve, why: string): boolean {
+    // (asked for again already, once every worker is back: sent now it would reach one that holds no pack yet)
+    if (s.dead) return true;
     const show = !!s.fresh && s.showEstimates;
     if (show && s.holed) return false;
     const then = show ? "shown as they are" : s.rough ? "whole solve follows" : !s.fresh ? "asked again" : "last figures kept"; // i18n-ignore
@@ -695,6 +711,7 @@ export class DemandClientSolve {
       if (this.h.auxShared && s.showEstimates && !s.rough && round < ROUNDS) this.h.packs.closeCovered(s);
       // T-327: every worker has the round, so the next may start
       if (round < ROUNDS) for (const w of this.h.workers.slice(0, this.h.computeN)) w.postMessage({ kind: "go", version: s.version, round: round + 1, group: s.ahead ? 1 : 0 } satisfies ToDemand);
+      if (round === ROUNDS && !s.rough && s.version > this.h.versionBeforeGame) this.h.gameSolved = true;
       this.h.pub.publish(s, round);
       if (round === ROUNDS && !s.rough) { this.h.memCtrl.refreshing = false; memoryResolve.value = false; this.h.memCtrl.lastStir = performance.now(); this.h.memCtrl.memSoon(); void this.h.memCtrl.measurePage(); }
       if (round > 0) got.byRound[round - 1] = []; // release previous typed-array snapshots

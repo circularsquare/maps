@@ -628,21 +628,24 @@ temporarily) while running the T-1735 window on the new composition, translating
 indices between compositions through each 6 km zone's global id (`zone_boxes`) and mapping station
 masks through `stLocal` (`marketSt` for the old part). It never ends at the local stage (`ends` is
 false), so the whole solve on the new composition always follows.
-**An edit's solve runs to its end** (T-1734, notes/T-1734.md): from when the
-page sends a solve without the barrier until its final is shown, a newer network (an edit, a zone
+**A solve runs to its end** (T-1734, notes/T-1734.md), a load's as an edit's: from when the
+page sends it until its final is shown, a newer network (an edit, a zone
 opened or at another level) is held on the page, not sent, and goes the moment that final shows,
-solved locally on top of it. The one gap is those 8 s before `whole`: a network that arrives in them
+solved locally on top of it. An edit made before a load's solve is sent (its packs still opening) joins it. The load's
+card and held clock go at the load's own figures, whether or not an edit waits. A solve of the game before a load holds
+nothing (`versionBeforeGame`), nor does one that lost a solving worker, which may never end (`dead`): the newest network goes once
+the pool is whole again and its packs are open. A changed border table sends it at once. After an edit the
+one gap is those 8 s before `whole`: a network that arrives in them
 goes at once. One held since before them (an edit made during the local solve) goes at the local
 result too while the first edit since a whole solve last started was sent at most 60 s before
 (`LOCAL_CHAIN_MS`, T-3616, notes/T-3616.md), and waits for the final after
 that, so edits coming faster than a slow local solve (all of Japan's, about 2 minutes) never keep a
 whole solve from starting. For the first 10 s of the local solve (`HOLD_QUIET_MS`) a network held
 behind it is taken to go at its local result: no zone is refined aside and the time
-left counts no second solve; after that both as for any hold. A worker replaced meanwhile still re-solves at
-once. **A newer edit stops a whole solve under 40% done** (T-3925, notes/T-3925.md): once an edit's whole solve has started (`whole` sent, or no worker has a local stage), a network that differs
+left counts no second solve; after that both as for any hold. **A newer edit stops a whole solve under 40% done** (T-3925, notes/T-3925.md): once a whole solve has started (`whole` sent, no worker has a local stage, or a solve with the barrier: a load, a zone just reached), a network that differs
 from its own (an edit; not a zone opened or at another level) is sent at once, cutting it short, while under 40% of
 it has run (time since sent against that plus the time left by its units, `unitsLeft`; while that can't be told, it
-waits) and the edits solved one after another without a final (`restartFrom`) began less than that solve's length
+waits) and the solves one after another without a final (`restartFrom`) began less than that solve's length
 ago. So building steadily a final still lands within about two solves of the first edit. Past 40% the held edit's
 local result on top of that final shows its lines sooner than a restarted solve would: the workers stop between
 population passes, as for any newer network, and the cut solve has already put the edited cluster on its network,
@@ -651,8 +654,8 @@ The status tag's bar starts from 0 with each restarted solve (`solveRestarted`).
 solve (a line a minute on 2 workers: all of China every 60-90 s, all of Japan every 19-26 minutes), and an edit made
 during one past that point shows its figures when it has landed and the local solve on top is done. While a whole solve
 holds an edit, only the focus pool works on it, on the zone in view (`refineAside`, "The zone in view aside" below).
-A solve with the barrier (a load, a zone just opened) is still cut short by any newer
-network. Achievements, stars and goals use the current network's whole final before any zone overlays (`settledDemand`).
+Whether the game has had a whole solve is `gameSolved`, true from the last pass of its first one: the shown view gets that final
+a little later, and an edit sent in between is still an edit's solve, not the load's again. Achievements, stars and goals use the current network's whole final before any zone overlays (`settledDemand`).
 With the barrier
 (startup, a zone just opened) the clusters to solve go in two groups when there are two or more and
 the first ranked zone's is one of them (T-402; the zone in view's, else the city view's, "The zone
@@ -723,7 +726,8 @@ one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than
 holding every period, and no aux worker of its own. The
 questions an aux worker answers go to its first solving worker, between its populations. It opens the zone in view's
 pack. Before the network arrives and while the loading card is up, only a zone with cached figures
-can request this pool for questions. Once the card closes, a viewed or selected zone needing figures
+(for questions) or with an edit held behind the load ("The zone in view aside") can request this pool. None is started once a worker or
+a save has run out of memory in the page (`ranOut`). Once the card closes, a viewed or selected zone needing figures
 can get its own solve. It runs like a rough solve (no market, the free-flow round from
 one period in parts and estimates), but through every round and the capacity fit, kept as solved
 (`solve.keep`). The main pool goes on solving and opening meanwhile, so the zone takes about its own
@@ -748,13 +752,14 @@ failure also ends the pool. The figures it shows leave
 out the regional market's longer trips and the riders other zones put on shared lines, so the whole
 solve's final moves them a little (notes/T-2045.md); that solve itself is untouched and its figures
 are the same to the bit.
-**The zone in view aside** (T-2605, `refineAside`). Outside a load, while a whole
-solve without the barrier runs (`firm`), the zone in view gone fine waits for that solve's final, which covers it
-coarse; an edit of the zone in view held behind that solve waits as long. On a big game that is a minute or more. So a
+**The zone in view aside** (T-2605, `refineAside`). While a whole
+solve runs (`firm`), the zone in view gone fine waits for that solve's final, which covers it
+coarse; an edit of the zone in view held behind that solve waits as long. (While a load's card is up only the edit counts:
+levels wait for the card.) On a big game that is a minute or more. So a
 focus pool of one worker is started for that zone alone (for a held edit, 1 s after the last edit, `REFINE_QUIET_MS`, so
 edits arriving together start it once), solving it with
 the newest network (fine), each round shown as the zone's figures and bubbles, and as the figures of lines
-the shown result has none at all for (T-2793: new ones only; a line whose stops changed keeps its shown figures,
+the shown result has none at all for, or only an earlier round's or network's from this pool (T-2793: new ones only; a line whose stops changed keeps its shown figures,
 carried onto the new stops). Every other line and station keeps the shown figures (`withZone`, `aside`):
 from the zone alone their riders read lower than the shown ones (on Anita's day-383 save, Salt Lake City's two
 lines 50,400 a day against 67,800; a 1,068 km Hikari 36,600 a day against 589,000, fares 98% down, T-2793),
@@ -762,6 +767,7 @@ whatever an edit held meanwhile did to them.
 Those figures stay over any solve that covers the zone coarse or is of an older network, its final included,
 and the pool ends when a solve of the main pool of that network shows the zone (its local result or final) or at a
 newer edit. They carry the same lie as during a load; the main pool's solves are untouched.
+With nothing of the game shown yet they wait for the load's first figures (`refineShown`).
 **One period first** (T-1538). A worker may solve several of the five
 periods, and on a big network each period's free flow takes seconds. So
 in a rough solve, and in that free-flow round after an edit, a worker solves its first period
