@@ -115,10 +115,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: By reading (T-7918's planner, 12-26): an edit while the opening save's trips are calculated starts the whole calculation again, so a player who builds during a load puts its end off with each edit; minutes on a big save. Anita 12-26: a save still loading is a game in use.
   - Goal: Edits during a load don't put its final figures off by more than their own part
   - Other: Needs a diagnosis first: how much is redone, on both player saves. After T-7920
-- T-7945 [P2] {L:loading} Tags and city bars tell their news during a load (taking, 2026-12-26, agent t7945)
-  - Context: Landing 2 of T-7918's plan: while a save loads, terrain errors and city bars are hidden, even with the card closed, and a line edited meanwhile says 'calculating trips' for the whole load.
-  - Goal: While a save loads, tags show everything but the card's own progress
-  - Other: notes/T-7945-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -839,7 +835,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-7947 [P2] {L:landings} Trees share six fixed Rust build folders
+- T-7947 [P2] {L:landings} Trees share six fixed Rust build folders (taking, 2026-12-26, agent t7947)
   - Context: Landing B of T-7775's plan: rustc puts its folder in the key of its saved work, so the warm copy each new tree gets never helps, and a tree's first test build takes about 7.8 min against 2.9 later (12-23 to 12-26 logs). About 275 agent minutes a day by estimate.
   - Goal: A tree's first test build takes about as long as a later one, and no tree can test another tree's program
   - Other: notes/T-7947-plan.md, after T-7775 and T-7938
