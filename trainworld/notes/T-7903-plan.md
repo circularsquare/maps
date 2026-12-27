@@ -99,32 +99,9 @@ Files: `app/src/workers/clockState.ts#cs` (`edited`, new), `app/src/workers/cloc
   on master first: it must fail); with `cs.edited` set, before the first sweep or after it, no break is. In `play-invariants.test.mjs`: `newBanners`
   drops only the opening ones.
 
-## Landing 4 (part 1, and framing from part 4): one read for a line, one for a station. About 50 min, Sonnet or codex
-Files: `checks/lib/reads.mjs#STATE.lines#STATE.line#STATE.station#STATE.frame`, `checks/lib/actions.mjs` (the `state` list),
-`checks/play.mjs#runDo` (`shot`), `checks/play-calls.test.mjs`.
-- **Today** `state.lines` gives num, id, name, stop ids, status, trains by level, exact, waypoints. Probes go to the page for stop names, the kind of
-  line, riders, cars, why it is broken, and to filter. `state.stations` leaves out the lines that stop there and riders. `state.selection` gives only
-  the kind and id, so the next step is always a hand-written lookup.
-- **`state.lines({ name, status, mode })`** filters and adds `mode` (rail, hsr, tram, bus, ferry). Every field it has today stays, `stops` as numbers.
-  It must accept null (`newLine` and `openLine` poll it that way), and actions.mjs's `lines: () => state('lines')`, which drops its argument, becomes
-  `(opts) => state('lines', opts ?? {})`.
-- **`state.line(which)`**, `which` a num, id or name, or nothing for the selected line. What `lines` gives, plus:
-  | Field | Source |
-  |---|---|
-  | stops: id, name, lng, lat | `save.stations`; a bus stop that is no station from `world.nodes`, name null |
-  | letter, colour, lengthKm, cars, loop, oneWay, issue; per row: trains, trains an hour, round trip | `save.lines`, `lineStats` (`km`, ..., `rows`) |
-  | riders: past 24 h, trains now, full now, left behind | `tw.today` (`LineToday`) |
-  | riders a day in demand, and whether final | `twDemand.view().lines` |
-- **`state.station(which)`**, `which` a num, id, name or [lng, lat] (the nearest), or nothing for the selected one: the row `state.stations` gives,
-  plus level, kind (tram, port, brt), the lines stopping there (num, name), and boardings, alightings and transfers from `twDemand.view().stations`.
-- "Nothing" is null, undefined or `{}` (`play.mjs sim` sends `{}`). A name held by several throws and lists their nums; an unknown one throws.
-- **Alerts stay a panel read** (`act.openLine(name)` returns `alerts`); `issue` and `status` say why a line doesn't run. The how-to names both.
-- **`shot(name, { line })`, `{ station }` or `{ at: [lng, lat] }`, each with optional `zoom`**: moves the camera, settles, and takes the map area
-  alone (clipped to `map.getContainer()`'s rectangle). A line is fitted to its stops with `map.cameraForBounds`, padding 60 and closest zoom 15; stops
-  all within 1e-4 degrees go by the `at` way at zoom 15. A station or point defaults to zoom 16. The camera stays there.
-- `state.selection()` is unchanged (`openLine` and t3556 read it). All sources are on `window.tw`, so 8800's build works too.
-- Proof: one game on the typical save (`checks/player-saves.json`): `state.line()` after `act.openLine`, compared with `see.panel()` for the title and
-  stop count, and one `shot({ line })` looked at.
+## Landing 4 (part 1, and framing from part 4)
+
+Now T-8015, smaller: notes/T-8015-plan.md. A week after it lands, count again with the script that plan names.
 
 ## Landing 5: settled includes the lines' lanes. About 40 min, codex or Opus
 Files: `app/src/workers/linePlaces.ts#askPlaces`, `app/src/workers/clock.worker.ts#placesCame`, `app/src/workers/clockMain.ts`,
