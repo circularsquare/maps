@@ -450,12 +450,12 @@ button.save-add:hover { color: var(--text); }
 .blueprint-construct { width: 100%; }
 .blueprint-pick { margin-top: 14px; }
 /* T-353: the Select and tool bars inside .map-top-center */
-.blueprint-bar, .tool-bar { position: relative; z-index: 7; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
-  padding: 6px 10px; background: var(--bg); border: 1px solid var(--rule); white-space: nowrap;
+.blueprint-bar, .tool-bar { position: relative; z-index: 7; display: flex; flex-direction: column; align-items: stretch; --bar-gap-y: 6px; gap: var(--bar-gap-y);
+  padding: var(--bar-gap-y) 10px; background: var(--bg); border: 1px solid var(--rule); white-space: nowrap;
   /* T-841: 260 px kept clear each side (the tool panel, the debug panel); capped at 640 px in general */
   width: max-content; max-width: min(100%, 640px, max(300px, 100% - 600px)); }
-.blueprint-bar { align-items: center; }
-.blueprint-bar .bp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; }
+.blueprint-bar { align-items: center; --bar-gap-x: 8px; }
+.blueprint-bar .bp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--bar-gap-y) var(--bar-gap-x); }
 .blueprint-bar .bp-row.bp-actions { flex-wrap: nowrap; }
 .blueprint-bar .bp-type .btn.icon svg { width: 19px; height: 19px; }
 .blueprint-bar .count { min-width: 58px; }
@@ -478,6 +478,15 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .tp-controls { display: flex; justify-content: center; width: 40px; }
 .blueprint-bar .tp-controls .btn.icon { width: 14px; height: 14px; min-width: 0; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }
 .blueprint-bar .tp-controls .btn.icon:hover:not(:disabled) { border-color: var(--rule); }
+@media (pointer: coarse) {
+  /* Anchor to the row so paired targets meet at its centre and a lone plus gets both halves. */
+  .tp-controls { position: relative; }
+  .tp-controls .btn::before { content: ""; position: absolute; inset: 0 50%; }
+  .tp-controls:first-child .btn::before { top: calc(-1 * var(--bar-gap-y)); }
+  .tp-controls:last-child .btn::before { bottom: calc(-1 * var(--bar-gap-y)); }
+  .tp-controls .btn:first-child::before { inset-inline-start: calc(-1 * var(--bar-gap-x)); }
+  .tp-controls .btn:last-child::before { inset-inline-end: calc(-1 * var(--bar-gap-x)); }
+}
 .blueprint-bar .track-picture .tp-controls svg { width: 10px; stroke: currentColor; stroke-width: 1.5; fill: none; }
 .track-picture:has(.tp-controls:first-child .tp-remove:hover) .tp-track:first-child,
 .track-picture:has(.tp-controls:last-child .tp-remove:hover) .tp-track:last-child { opacity: 0.25; }
