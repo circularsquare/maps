@@ -238,6 +238,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip
   - Context: Moving a local or an express can lengthen an unmoved neighbor's trip (602 s in a test). timing.rs floor checks the next departure only for moved trains, so the late neighbor misses its return: a train appears at one end and goes at the other, or, at a set train count, the trip drops silently. notes/T-8024-check.md, end.
   - Goal: After any move every unmoved train makes its next trip, or the move is refused with its reason
+- T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
+  - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
+  - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -881,7 +884,7 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones (taking, 2026-12-27, agent t8027)
+- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones
   - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
   - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
   - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
