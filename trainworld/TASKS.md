@@ -244,9 +244,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (taking, 2026-12-27, agent t8049)
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
-- T-8051 [P2] {L:small-fixes} A line 0.5.2 sent round takes its short way
-  - Context: T-7906 keeps lines on course when a track goes one way, but a save where 0.5.2 already sent a line round (5.1 km for 1.7) opens with the detour, and setting the track both ways doesn't mend it; re-adding the stop does. Saves: artifacts/trainworld/scratch/r0521/oneway-052.save, oneway2-052.save. First: should a load mend it, or an edit there?
-  - Goal: A line on such a detour takes the short way after an edit there, or the decision not to is written down
 - T-8052 [P2] {L:small-fixes} The Build tab's disabled cost fits on a phone
   - Context: On a phone the line with "$179M disabled" is cut off and undo and redo are pushed out of sight, in 0.5.2 too (try of 0.5.2.1, 12-27; picture artifacts/trainworld/scratch/r0521/shots/phone-light.png). Since T-7972 the amount also shows when small.
   - Goal: On a phone the disabled amount, undo and redo all show whole
@@ -397,7 +394,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7997 [P2] {L:other-modes} Track upkeep follows trains under the next rules
+- T-7997 [P2] {L:other-modes} Track upkeep follows trains under the next rules (taking, 2026-12-27, agent t7997)
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
