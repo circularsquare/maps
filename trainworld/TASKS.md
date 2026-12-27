@@ -415,6 +415,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
+- T-7979 [P2] {L:other-modes} Monorail is a track type in the track bar
+  - Context: Landing 10 of the new modes plan (T-7581), second part, first half. The simulation has monorail track and the map draws it on pillars, but no button draws it. Only under the next rules (?channel=next).
+  - Goal: Under the next rules the track bar has a Monorail icon that draws, selects and constructs monorail track from ground level up; published play is unchanged.
+  - Other: Plan: notes/T-7979-plan.md. Touches no file of landing 4 (T-7929, T-7927, T-7928) but other items of game/ui.ts, so it can run beside them
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -836,6 +840,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-7976 [P2] {L:landings} A script starts landings that are ready
+  - Context: Anita 12-27, through the development speedups session: 'yes i think start landings with script seems good.' Ready work waits 17 minutes on average (median 6) for its landing to start. About half of that is another landing running, so at most 9 minutes per landing can be won.
+  - Goal: Reviewed work whose builder says done starts landing by itself; anything unclear still waits for the orchestrator
+  - Other: 239 waits since 12-23, 70 h, 33 h behind another landing; split out reviews and fixes first. Plan to be written: notes/T-7976-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

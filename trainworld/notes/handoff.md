@@ -55,7 +55,7 @@ New modes: landings go to master hidden, on for 8800 at their own address once T
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Server:** leaderboard account uc342fbceb991cf93 hidden 12-19 (lift on her word). Backup sign-in may expire around 12-26 (notes/backup-403-2026-12-20.md).
 **0.4 saves:** notes/old-saves-0.5.md is the one list; update a row whenever its task lands. **Unchecked:** "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds.
-**Task ids:** next free T-7979 (T-7976 unused, look first); the track lead, the planning sessions and world data file from the same range, so grep first.
+**Task ids:** next free T-7979 (the New modes session counts up from it, look first); T-7976 = a script starts ready landings (Anita 12-27: "yes i think start landings with script seems good"), an Opus planner writes its plan; the track lead, the planning sessions and world data file from the same range, so grep first.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
