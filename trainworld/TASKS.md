@@ -94,7 +94,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7916 [P2] {L:loading} The loading card's time left doesn't jump
+- T-7916 [P2] {L:loading} The loading card's time left doesn't jump (taking, 2026-12-27, agent t7916)
   - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her: notes/load-time-left-plan.md, may go ahead whenever (hers, 12-26 evening). Step A first; if the starting number isn't within 2x, back to her before anything is built. The bar still stops at half while the time is an estimate.
   - Goal: The time left on the loading card falls steadily and ends near zero
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
@@ -232,7 +232,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
-- T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds
+- T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds (taking, 2026-12-27, agent t8024)
   - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, two lines built together share alike (480 against 485 s, a real small fault, today too). They should hold at any speed.
   - Goal: Each holds under the next rules, or the fault is fixed, before 0.6 makes those numbers live; the four guards go
 - T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails
@@ -244,8 +244,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8041 [P3] {L:small-fixes} A station placed on a Y beside another joins it
-  - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside).
+- T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
+  - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
   - Goal: Both legs join the station beside, and the hover shows it
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
@@ -516,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds (taking, 2026-12-27, agent t7827)
+- T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
