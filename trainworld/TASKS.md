@@ -171,7 +171,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-26, agent t7973)
-  - Context: Landing 1 is built: a station's place is worked out once for all its platforms (573 from 339 to 52 G). Landing 2, notes/T-7973-plan-L2.md: a station no train can come round through is refused at once (9506), and one search isn't made four times (5515). Line 28 at 573 stays slow the first time; T-7977 is for that.
+  - Context: Landing 1 is built: a station's place is worked out once for all its platforms (573 from 339 to 52 G). Landing 2, notes/T-7973-plan.md: a station no train can come round through is refused at once (9506), and one search isn't made four times (5515). Line 28 at 573 stays slow the first time; T-7977 is for that.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7977 [P2] {L:edit-speed} A hover the player has left stops working

@@ -1,82 +1,109 @@
-# T-7973: pointing at a platform is quick
+# T-7973, landing 2: a no is asked once, a trip is searched once
 
-Calls made mid-build, 2026-12-26 (orchestrator): "goes nowhere" is kept as the line with the stop in each place, since filling the places in was about 30 G of 9506's 104. `stop_pick` takes `platform`, and a platform skips the station's `cut_off`, which its own already answers. `try_places` copies the hover's memory for waypoints too. The changelog line says "another platform of the same station", because the first pointing is as slow as before. Landing 1 leaves the goal open: landing 2 is notes/T-7973-plan-L2.md.
+Track lead, 12-26, from the table in `notes/T-7973.md` and the code in tree t7973. Rewritten the same night after `T-7973-check-L2-first.md`: in part A trains turn at every stop of the line and it is one walk; part B was written a third time after `T-7973-check.md`: the trip found is handed on with the place picked, and no memory sits in the search. Two parts that don't need each other. **Part A** can start when landing 1 is on master (the same builder has the context; Claude Opus, about 90 min). **Part B** starts when T-7970's landing 1 and T-7977 are on master (about 60 min). No rule row changes, no new text, same answers everywhere.
 
-Track lead, 12-26, from the code in tree t7778 (T-7778 in) and counts on its WASM. **Landing 1** below can be built as soon as T-7778 is on master: Claude Opus, about 90 min, half of it the reading in section 4. Landing 2 gets its plan from that reading. Nothing here touches T-7959's files.
+## 1. What the table says
 
-## 1. What the counts say
+- **9506 on line 52** (48 G for the station, 56 for each platform after it): every place fails at 9506 itself. Each is still searched four times, and each search looks at 20,000 states before it asks for a proof (`NO_WAY_AT`).
+- **5515 on line 60, platform 1:0** (253 G): one search of about 25 G is made four times in the hover and five in the click, with equal inputs. Two of them have a limit that cuts nothing.
+- **573 on line 28** (287 G for the station, 52 for each platform): a loop run both ways. Lap 0 is found, the long way round, in 96 of 100 places, and then lap 1 has no way that isn't lap 0's.
 
-Billions of WASM instructions, Auto-build off, one platform at a time (`artifacts/trainworld/scratch/shorelead/t7973/tree.mjs`: prints every search over 0.5 G as a tree).
+**573 isn't solved here.** "Lap 1 before lap 0" doesn't work: lap 1 is refused because of the track lap 0 took (`mirror_of`), so there is nothing to ask before lap 0 is known. A proof that every lap 0 must take the same track would have to deal with stems that both laps may share, and a wrong proof refuses a click that works. What helps there is T-7977 (a hover is priced in pieces and stops when the pointer leaves) and T-7811.
 
-| Pointing at | All | Pick the station's place | Price the platform | Trial build |
-|---|---|---|---|---|
-| big save, line 28 at 573, each of two platforms | 339 | 286 | 50 | 1 |
-| Boston, line 52 at 9506, each of two | 104 | 48 | 53 | 4 |
-| Boston, line 60 at 5515, platform 0:3 | 158 | 47 | 37 | 68 |
-| the same, platform 1:0 | 300 | 47 | 74 | 174 |
+## 2. Part A: can a train come round?
 
-"Every place is priced" is true of the first two only, and they are **two different faults**:
+**The rule: a stop can only go on a line if a train that has stopped there can get to another stop of the line and back to where it stood, the way it stood.**
 
-- **A. No place works, and each one is searched to its end** (573, 9506). Without a place that works there is never a trip to beat, so no search stops early. 573: 100 places, two to four searches each, 0.5 to 4.5 G a search. `cut_off` (T-7778) says "there may be a way", since trains can get in from some stop and out to some stop. Both lines run today and neither is broken.
-  - 9506: a line of only two stops, 9506 and one of line 52's own, has no route for any of the 11 tried.
-  - 573: such a two-stop line has a route for each of the 12 tried, a very long one (about 500 pieces, line 28 has 71). Line 28 is a loop.
-- **B. A place works, over a new crossover, and each search for one is dear** (5515). Only 4 places are priced before the rest are ruled out, but a search with new crossovers is 8 to 25 G. The trial build then searches the same again: 12.85 twice and 12.77 on 0:3, 25 four times on 1:0. That part is T-7969's and T-7970's.
+`cut_off` asks the two halves apart: from any arrival at the station to some stop, and from some stop to any arrival. At 9506 both are yes, but not for the same train. The one question takes the place of the two, in the same function, so both callers (the station's in `StopPlaces::choose`, the platform's in `plan_click`) get it.
 
-**C. And one fault in all of them: the first column is worked out again for every platform.** It asks where the *station* goes, so it is the same for each of its platforms, and the station's own hover has asked it already and kept the answer (`stop_memo.pick`, `best_runs`). `plan_click` doesn't look there.
+**A wrong "no" refuses a stop that works, so wherever this is in doubt it answers "maybe".**
 
-## 2. The rule
+**What counts as a stop**, at the new station ("here") and at the line's other stops ("there"):
+- An arrival on a platform's track, the train then **standing**. A train standing at any stop, here or there, may turn (`at_stop` in `Pass::search`). Today's walk only lets it turn where the walk began; that must not carry over, or a double-track line whose end stations have track going on would be refused everywhere.
+- Crossing in behind a platform, only when new crossovers are asked: `crossing_in` gives the entries the train leaves on. Such a stop is the entry it leaves on, and the walk goes on from there. This takes the place of starting at `out_of_node`, for pinned stops too.
+- A train that reaches a stop may also pass it: both ways on are kept.
 
-**Where a station goes on a line is worked out once, by whichever hover or click asks first, and kept until something changes.** "It goes nowhere" is kept the same way.
+"There" is the whole complex of each stop, at its loosest (`RunStop::auto(s).stand()`). "Here" is the pinned stand, or any of the station's. A place that is both counts as there at once.
 
-## 3. Landing 1
+**The walk** (`gets_to` becomes it), over states of where the train is and whether it has stopped there yet since it left here:
+1. Start from a stop here: every arrival at the station that stands, and for new crossovers every arrival that `crossing_in` takes behind a platform, on the entries it gives. Nearest first: towards the closest stop there, then back towards here. Existing track before new crossovers, by `NEW_XO_AWAY_M` as now.
+2. It ends at the first stop here that it reaches after one there. If that stop is one already on this chain, a train can go round: **"maybe", done.** Otherwise go on from that stop the same way, and add it to the chain.
+3. A stop here from which nothing comes back is dead. Go back to the walk that led to it and let that one look on. **What a dead walk has seen is dead for all later ones**, so in a "no" each state is looked at once, however many tracks the station has.
+4. Every stop here dead: the proof.
 
-1. In `stop_places.rs`, the part of `best_runs` that prices and keeps (`price`, the key, `stop_memo.pick`) becomes one function that gives the kept or fresh `StopPick`. `best_runs` and `plan_click`'s step 3 both call it; `plan_click` no longer builds and prices `StopPlaces` on its own for this.
-   - `plan_click` needs the routed line where the winner runs on existing track (`ld` in its `quickest(..)` call, for the order after a loop is split): read it from the pick's `route` where `price.on_track`. If that isn't the same line, keep it on `StopPick`.
-   - **A pick with `retried` set isn't the station's quickest place** (a click replaced it with one that could be built). `plan_click` takes only one that isn't, and works it out afresh otherwise, without overwriting the kept one.
-   - The guards of `best_runs` stay: only with nothing tried yet and the line as stored. The kept answer is dropped where it is today (`kept.rs`, `load.rs`); add no new place.
-2. `plan_click` asks `cut_off` for the pinned stop before it, as T-7778 left it. The station's own `cut_off` is part of the kept answer.
-3. The check mode (`Bound::Check`) compares the kept pick with a fresh one, as `best_runs` does now; it moves into the shared function.
+Going round by way of a second track of the same station is a round trip too, so a chain that closes on any of its stops is right. In the usual "maybe" this is two short walks, as today.
 
-Same answers everywhere. By the counts, after the station has been pointed at: 573 339 to about 52 G, 9506 104 to 57, 5515 158 to 111 and 300 to 253. The station's own hover isn't quicker yet.
+It stays loose where `cut_off` is loose now: any turn a run's end could lend, no waypoints, shunts past any station, no locks on a lap. The check went through every kind of line: each one's trip closes on its start, so none needs an exception.
 
-## 4. The reading (same builder, after landing 1 is written; prints only, taken out again)
+**Step 0, before the rest is polished:** ask it for 9506 with every stop of line 52, over new crossovers. My runs of two-stop lines with 9506 found no route for 11 of the 22, so I expect "no". **If it says "maybe", stop and send me the way it goes round** (its stops and where it turns).
 
-For 573 on line 28 and 9506 on line 52, for **every** place, pinned ones too, one line each:
+**Then the other way, for the wrong "no":** ask it for every stop of every running rail line on both saves, as if that stop were new to the line without it (a line needs three stops or more). Each of those has a round trip today, so **every answer must be "maybe"; one "no" is a stop.** Do the same with each stop pinned where it stands. Take a tenth of the big save's lines if all of them take over 10 minutes, and say which.
 
-1. The floor `price_slots` sorts by.
-2. For each search (`route_base`, `propose_cycle_under`): open line or loop, which lap, circle or balloon; how it ended (nothing left to try, the label cap `CYCLE_SETTLE_MAX`, or `ub`); labels held; and `reached`, the last stop it got to, against the stop before and after the new one.
-3. Where a search did find a trip that was then refused: by what (`lap_kind`, `lap 1 == lap 0`, `on_track_ok`, `new_dup_refused`, `passes`).
+What it costs where the answer is "maybe" matters more than the no, since every hover pays it: `cut_off` is 5.6 G on 5515 today. **It may not cost over 10% more than now on 5515, on 573, or on the hovers of `scratch/t7777/hover.mjs`.**
 
-And for 5515: for the second and later `propose_cycle_under`, whether its first pass over built track (which has no limit, by its comment) went past the limit it was given, and by how much work.
+Expected: 9506 from 48 and 56 G to about 2 each.
 
-Send that table to the track lead, in `notes/T-7973.md`. **Don't fix anything from it.** What I will decide from it:
+`Bound::Check` already asserts that nothing is found where `cut_off` says no; both callers keep it.
 
-- If all places fail at the new station itself, the question is asked once: from any stop, into the station, **and on from the way the train then stands**, to any stop. `cut_off` asks the two halves apart, so a train may "arrive" on one track and "leave" from another.
-- If they fail at different stops, the ways in and out are found once for the station, and only places between two stops that have them are priced.
-- If they end at the cap, the search is too wide there, and neither question helps.
-- If the unlimited first pass is what costs on 5515, it gets the limit, and the full pass only where one over unbuilt track would win.
+## 3. Part B: the trip that priced a place is the trip that gets laid
 
-No rule that stops after a number of places: it would refuse a click that works today, and nothing on screen would say why.
+**The rule: the trip over new crossovers that won a place its price goes along with that place, and laying starts from it. The game doesn't search for it again.**
 
-## 5. Tests and done
+The version before this kept searches on the network and had to count what is sketched on the map, in every function that sketches or takes back. The second check found four places where that count went wrong. It isn't needed: `RouteMemo` already goes from pricing (`price_slots`) with the pick (`StopPick::route`) to the commit (`known_route`), and its `seed` gives `lay_input` the route on *existing* track, used only where the input is equal (`Known`). The trip over *new* crossovers goes the same way. It is dropped with `StopMemo`, as the rest of the pick is.
 
-- `stop_edit_tests.rs`, beside the tests that read `stop_memo`: point at a station, then each of its platforms, with the searches counted (`SEARCH_COUNTS`): the platforms ask for no place again. Click the second platform: same line as with nothing kept. Once with a station that has no place. Once after a click whose first place couldn't be built.
-- `agent_cargo.py test --full`. No expected result changes; one that does is a stop.
-- `tree.mjs` on the four hovers above after a station hover, tree against master: same answers, the first column gone. `edit-work.mjs` on both saves, no step over 5% more.
-- Typecheck; no app change, so no game run.
-- Changelog: "pointing at a station's platforms is faster on big saves", `--area performance`.
+1. **`RouteMemo` gets `trip`**: what `price` in `price_slots` got from `propose_cycle_under` for this place. The input (`CycleInput`), the candidates it was asked with, the `Proposal`, and the candidates as the search left them (`disabled`). Only where the place's price is that trip's.
+2. **`lay_input` takes it for its first round** in place of the search there, only if:
+   - nothing is laid yet (the mark `seed_known` compares), and the input is equal, both as for `seed`;
+   - the candidates it would ask with are equal to those the trip was asked with, once `cands.mid` is refreshed;
+   - the pricing search didn't stop at its cap (`CYCLE_SETTLE_MAX`), and the trip's own cost, charges in, is under the limit it was asked with. `lay_input` asks without a limit, so then no cheaper trip was cut. The trip from the pass over built track has no limit and passes.
+   Otherwise it searches as today. The candidates go on from what the pricing search left. From there it is T-7970's "trip in hand".
+   **The base edit is on the map by then with Auto-build on.** `seed` is used there today, on the same terms: the edit writes the line, not track. Where `pre_ops` lays or changes track, hand on no trip.
+3. **One search for one question inside `price_slots`.** It keeps its last few answers in a local list for as long as it runs, when nothing on the map can change: the target line and limit in, the answer out. The same target and the same limit: the answer again. That covers the second `price` of a place after `cut`, and two pinned places that are the same line. Nothing cleverer with limits. Don't take one of two equal places out: the pick depends on the order.
+4. **`Bound::Check`** (or `CHECK_REUSE`, whichever `seed` uses): the trip handed on is compared with a fresh search, trip and disabled candidates.
+
+**Step 0:** print every search over new crossovers in the hover and in the click of 5515 1:0, on master as it is then: who asks, the input, the limit, G. My count (four in the hover, five in the click) is from before landing 1 and T-7977. Say which of them points 2 and 3 take away. `quickest_runs` in the click gets the pick's `RouteMemo` too, so its `trip` can serve there where it prices the clicked order again. **If over 25 G of repeats is left after this, send me the list; don't add a memory for it.**
+
+**Waypoints:** `price_vias` tries new crossovers only where no trip on existing track works, and `lay_input` then searches again. Same hand-over if `ViaPick` can carry the trip in a few lines. If not, say what it would take.
+
+Expected: one 25 G search less in each trial build and in each click that lays crossovers, with Auto-build on as well as off, and one less where a place is priced twice. Count 5515 1:0 both ways.
+
+## 4. Tests and done
+
+- A, in the test of `cut_off` that is there: (1) a station trains can get into, and out of, but not both with one train: refused as before, and nothing is priced; (2) a double-track line whose two end stations have track going on: a new stop between them is "maybe"; (3) a pinned platform reached only by crossing in behind it: "maybe".
+- B, in `t6972_...` and `t7618_a_bound_drops_no_winner`: with `SEARCH_COUNTS`, the trial build of a picked place makes one search over new crossovers less than on master (the last one, "nothing better is left", stays), and so does the click. No new test names.
+- `agent_cargo.py test --full`; no expected result changes, one that does is a stop.
+- `agent_cargo.py wasm`, then `tree.mjs` on the hovers of landing 1's table, tree against master: same answers. Then `edit-work.mjs`, typical, then big: no step over 5% more. Scripts from other scratch folders (`tree.mjs`, `hover.mjs`) need a copy in yours, through `worker_copy.py`.
+- B: T-7970's compared clicks (platform cases, the saved track, the money), as in its plan. Any difference is a stop.
+- Then T-7973's goal is met for 9506 only. Give me the new counts; what stays open is 573 (T-7977) and the cost of one 25 G search (T-7970's landing 2 counts it).
+- Changelog: landing 1's item covers it.
 
 ## Production files
 
-- `trainworld/sim/src/track/wasm/stop_places.rs#best_runs#StopPlaces`
-- `trainworld/sim/src/track/wasm/platforms.rs#plan_click#StopPick`
-- `trainworld/sim/src/track/world.rs#StopMemo`
+Part A:
+- `trainworld/sim/src/track/net/cut_off.rs#cut_off#gets_to`
+- `trainworld/sim/src/track/wasm/stop_places.rs#choose`, only if the call changes
 - `trainworld/sim/src/track/wasm/stop_edit_tests.rs`
-- `trainworld/docs/track-and-service.md`, only if it says what a hover keeps
 
-## Fixes from the check (T-7973-check.md, 12-26; they win over the text above)
+## Part B's files (claimed when part B starts, after T-7970 landing 1 and T-7977)
 
-1. **Whether the kept answer has a route is kept on its own**, not read off `price.on_track`: that one is false for a route on existing track whose cost runs past the stop, while the line kept with it is still the routed one. Keep a flag, or the routed line itself, in `StopPick`.
-2. **The new cases extend an existing test of the hover's memory** (`t6972_accepted_click_after_hover_replays_its_op` or `t6972_refused_click_after_hover_skips_search`); no new test name, so the count of unnamed track tests stays.
-3. **Commands:** build the tree's WASM (`venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`) before `tree.mjs` and `edit-work.mjs`. `WHAT=hover,point` before `node` is refused to you: make a small copy of `tree.mjs` in your scratch folder that takes `hover` as an argument. Give master's WASM by its full path.
-4. The prints of section 4 come out before the last WASM build, the full tests and both counts.
+- `trainworld/sim/src/track/wasm/platforms.rs#RouteMemo#price_slots#commit_order_body`
+- `trainworld/sim/src/track/wasm/order_table.rs#quickest_runs`
+- `trainworld/sim/src/track/wasm/turns.rs#lay_input#seed_known#lay_line#lay_edit`
+- `trainworld/sim/src/track/wasm/crossovers.rs#run_line_turnbacks_core#plan_crossovers_for_edit_inner`
+- `trainworld/sim/src/track/net/propose.rs#Proposal`
+- `trainworld/sim/src/track/wasm/vias.rs#ViaPick`, only if the waypoint part goes in
+- `trainworld/sim/src/track/wasm/stop_edit_tests.rs`
+
+## Notes from the second check (T-7973-check.md, 12-26: part A is sound; they win over the text above)
+
+**Part A (checked points 1–5):**
+- **(1) Chain closure & completeness:** Sound. Each stop here is either `Stand(p)` (state `(p, from_shunt=false, stands=true)`) or `CrossIn(q)` (state `(q, from_shunt=false, stands=false)`). Every link starts at the exact entry, track and direction where the prior link ended, so a closed chain is a genuine round trip ("maybe" is right). Because a walk pauses when it reaches a new stop here with `hit_other = true` and resumes if that stop dies — while keeping the passing branch `(p, from_shunt, stands=false, hit_other=true)` (plan line 24) — no real cycle can be missed. *Implementation detail:* `CrossIn(q)` starts must pass through the same arrival check ("there" / "here") as pushed successors (in case `net.path_nodes(q).1` is an adjacent stop "there"), and a stop in both "here" and "there" starts with `hit_other = true`.
+- **(2) `dead` across starts:** Sound, provided a walk's `seen` is added to `dead` **only when that walk finishes with its `open` heap completely empty** (both `over = false` and `over = true` expanded for every `seen` state, and every child stop reached with `hit_other = true` also dead; never while paused). The transition relation from `(p, from_shunt, stands, hit_other)` does not depend on which start or chain is active: `stands`, `from_shunt`, `hit_other` are in the state, and `lends` and `with` are fixed for the call.
+- **(3) Turning & `crossing_in` vs `cycle.rs`, `propose.rs`, `steps.rs`:** Matches. In `Pass::search` ([cycle.rs]), `at_stop` enables turning (`steps.rs:61-68, 84`, `cycle.rs:984-1001`), while `!at_stop` enables `shunt` ([cycle.rs]) and `into_cands` / `crossing_in` ([propose.rs], [cycle.rs]). `crossing_in`'s leaving entries `q` match `cycle_starts` ([cycle.rs]); `RunStop::auto(s).stand()` ([runs.rs]) is the loosest `Stand` for `stand_at` / `stand_on` ([runs.rs], [runs.rs]); `shunt_m` ([shunt.rs]) takes min platform length so expanding complexes is looser or equal.
+- **(4) New crossovers the click could lay:** Covered. Both callers pass `Some(&Candidates::default())` ([stop_places.rs], [platforms.rs]), which has `MidPieces::Anywhere`, `disabled: []`, `not_partway: false` ([propose.rs]). Turnbacks + far turnbacks (`next`), mid-run + join crossovers (`over_cands`), and `crossing_in` cover every crossover `propose_cycle` can lay; `ensure_terminal_scissors` ([turns.rs]) only runs on lines that already have a path.
+- **(5) Step 0 & saves check (minor fixes to tighten):**
+  - Filter rail lines with a route by `d.bus.is_none() && d.ferry.is_none() && !d.path.is_empty()` (lines without a route have `d.path.is_empty()` and are excluded; lines with 0 trains but `!d.path.is_empty()` still have a route).
+  - When testing stop `s` as new to the line without it, remove `s` from **both `d.stops` and `d.runs`** (`cut_off.rs:138` builds `others` from both — leaving `s` in `d.runs` leaves `s` in `others` and weakens the check). Include 2-stop lines too (removing 1 leaves 1 stop in `others`, testing 2-stop termini), and pin at the actual `(node, side, place)` where the train stands on the line's route (handling complex stand-ins). Note that existing running lines already have their crossovers built, so this check validates existing-track walks well (strongest if also run with `with = None`), while `crossing_in` relies on unit test (3) in Section 4.
+- Tests & files: extends the existing `cut_off` test ([stop_edit_tests.rs]), 0 new track test names; `stop_edit_tests.rs` should also be listed under Part A's Production files.
+
+**Part B:** its points were about the memory in the search and the count of sketches. Both are gone (section 3 is newer than that check). What stays from it is in point 2: nothing is handed on from a search that stopped at its cap.
