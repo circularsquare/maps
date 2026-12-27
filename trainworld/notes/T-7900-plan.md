@@ -1,5 +1,7 @@
 # T-7900: an island fits between tracks at an angle with the shortest platforms too
 
+Calls made mid-build, 2026-12-26 (orchestrator): the island counts on the typical and big saves are dropped. The script was refused to the builder, master counts 0 on both, and the review found by reading that saved islands are worked out again from the track and never judged by the changed code. After the review the pointer's side is read at its own place on the track, with a curved case in the test. The too-far message is in, on Anita's yes to the plan and its text.
+
 Written 2026-12-26 by the track lead, rewritten the same day when Anita found that 4 cars works and 3 doesn't. One landing, Claude Sonnet,
 about 45 min. After T-7546 (it holds `issues.ts` `TEXT`, `net.rs` `Issue` and the strings).
 Code read on master. The answers below come from the WASM in `app/src/wasm/track` of 12-26, asked in Node
