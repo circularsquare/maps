@@ -664,7 +664,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind (taking, 2026-12-27, agent t7839)
   - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
   - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
-- T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
+- T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves (taking, 2026-12-27, agent t7869)
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
