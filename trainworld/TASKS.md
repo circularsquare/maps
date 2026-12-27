@@ -790,6 +790,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8045 [P3] {L:checks} The code health review counts only real fixes
   - Context: Found planning T-8029: FIX_WORDS in tools/code_health.py matches words such as 'broken' and 'no longer' in commit subjects, so feature work counts as fixes and files rank too high. T-8033 and T-8037 were ranked by those counts.
   - Goal: A file's fix count holds only commits that mend a fault, shown on the 12-27 numbers
+- T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
+  - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
+  - Goal: The comparison run and the game charge every trip the same fare
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
