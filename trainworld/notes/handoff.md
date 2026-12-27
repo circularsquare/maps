@@ -1,18 +1,19 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
-Updated: 2026-12-27 13:56
+Updated: 2026-12-27 14:17
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2 is live since 12-26 15:35** (commit ef1135a2e, freeze 20261225-120044, kept until the next release's freeze is chosen; a hotfix is built from there). **0.6 = the new modes and the new long trips together**, started in full on Anita's word (12-26 15:28); smaller updates may go out before it, no dates unless she asks. **New modes go first among the sim work** (hers, 12-27 00:06).
 **The long trips are on master and checked** (code b9808a32b, rows 1996bff4d, freeze 20261227-104222; smoke 35 of 35, 12,226,116 trips, typical figures equal to the last digit; notes/switch-landing.md, "Going back" in its section 4). Tasks closed, world data and New modes told. 8800 is on b43fb524e since 12:21, Anita told. Freeze 20261226-170549, riders/20261226-170549-before-switch and scratch/t7995/before-switch stay until T-8004 is done.
 **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-26.md; before 12-26 15:43 her-words-orch22-2026-12-24.md. Short plain messages, no question cards. Text list for her: artifacts/trainworld/new-text-2026-12-27.txt (add "Flyover speed").
 
-**1. Running (12-27 13:56)**
-- **Landing agent** a353f07c973646221 (Opus). On master since the last 8800 build: T-7993, T-7242, T-7996, T-6730 G, T-7840, T-8027, T-8038, T-8031, T-8014, T-7819, T-8013, T-7990 (a555bbad5). It has, all finished and reviewed: t7266, t7653 (New York day-511 count on the two together before it lands), t7987 (early: T-8011 builds on it), t8035 with T-8032 (figure diff equal to the last digit), t7937 (runs loadfail, t2704-worker-retry, t3734-load-gap; T-8042 stays open). Then one smoke for everything and a new 8800 (log snapbuild9.log). Pushed 13:32. Close T-8044 (done by T-7990).
-- **T-8011** Sonnet t8011, id in ListAgents (waypoints landing A, changes no result; rebases once when T-7987 is in; Neon review at "Code written", then T-8017).
-- **T-7827** Sonnet a5e1835d161e3bfa5 (Y station hover): two review fixes, close-up pictures, last runs; no second review if nothing else changes. T-8006, T-8016, T-7916, T-8042 wait for it. T-8041 after it (a click on a Y joins the station beside; Neon, 45 min; plan check running; its two changed expected results in WedgeBeside are approved).
-- **T-7998** Sonnet a4b6554a76a449b26 (rubber-tired metro). **T-8045** Helium t8045 (fix counts from the landing log; Opus review).
+**1. Running (12-27 14:17)**
+- **Landing agent** a353f07c973646221 (Opus). On master since the last 8800 build: T-7993, T-7242, T-7996, T-6730 G, T-7840, T-8027, T-8038, T-8031, T-8014, T-7819, T-8013, T-7990 (a555bbad5), T-8045. It has, all finished and reviewed: t7266, t7653 (New York day-511 count on the two together before it lands), t7987 (early: T-8011 builds on it), t8035 with T-8032 (figure diff equal to the last digit), t7827, t7937 (runs loadfail, t2704-worker-retry, t3734-load-gap; T-8042 stays open). Then one smoke for everything and a new 8800 (log snapbuild9.log). Pushed 13:32. Close T-8044 (done by T-7990).
+- **T-8011** Sonnet a7541cff8b5a4d1dc (waypoints landing A, changes no result; rebases once when T-7987 is in; Neon review at "Code written", then T-8017).
+- **T-8041** (a click on a Y joins the station beside; Neon, 45 min, plan checked) starts when T-7827 is on master.
+- **T-7998** Sonnet a4b6554a76a449b26 (rubber-tired metro): reviewed, one drawing fix, a game look, last runs; its look stays (New modes decided 12-27, all track looks are judged in one picture with T-7999). Then T-7883 (kind 7, family 5, join group 4, fleet 10).
+- **T-8024** Opus a63d5cddb57e3262a (four timing rules; rebases when T-7266 and T-7653 are in), then T-8028. **T-7916** Opus a389fb032475585e0 (loading card; rebases when T-7827, T-8035 and T-7937 are in; I run player-big once before it lands), then T-8034, T-8043, T-8033 (four tests).
 - **T-8036**: plan and check done (Astra, 35 min, one landing); waits for Anita's yes (ask a-2026-12-27-25).
 - World data's builder: t7559 (held). Its 36 names are in; the Japanese and Chinese ones wait for Anita's ok on a download, asked by its session.
 
