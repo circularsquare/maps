@@ -34,3 +34,31 @@ Trips a weekday from the same country, 300 km and up, into the 51 listed places 
 **Eleven go down or stay level against the live game**, because it sends them more ordinary long trips today: Cancun 11.9 to 6.4, Cartagena 10.7 to 6.0, Maceio 6.9 to 4.2, Natal 7.5 to 5.2, Sapporo 21.5 to 15.6,
 Puerto Vallarta 5.6 to 4.4, Los Cabos 5.9 to 4.9, Miami 68.4 to 60.1, Florianopolis 7.5 to 6.7, Honolulu, Antalya (Tampa flat). Cancun, Puerto Vallarta and Los Cabos get most of theirs from abroad, which is the other half of the switch.
 Scripts: `s3/ten/hol2.py`, `hol3.py`.
+
+## Could a general change lift the short pairs? (12-26, for Anita's choice)
+
+Tested on 1,622 pairs (`s3/ten/lift.py`, `lift2.py`): every place keeps its number of faraway trips, only where they go changes, so country totals stay. Holiday extras are left alone. New / real:
+
+| | As planned | A: richer places also draw more (income^0.7, the number that already makes trips) | B: A, and density^1.0 instead of 0.75 |
+|---|---|---|---|
+| Beijing - Shanghai (50) | 0.32 | 0.48 | 0.62 |
+| Shanghai - Guangzhou (27) | 0.46 | 0.68 | 0.90 |
+| Shanghai - Wuhan (21) | 0.55 | 0.71 | 0.89 |
+| Hanoi - Ho Chi Minh City (24.4) | 0.63 | 0.68 | 0.79 |
+| Madrid - Barcelona (38.3) | 0.68 | 0.71 | 0.78 |
+| Tokyo - Osaka (138.5) | 0.88 | 0.90 | 0.95 |
+| New York - Chicago (27.3) | 0.93 | 1.02 | 1.24 |
+| New York - Los Angeles (13.8) | 1.05 | 1.14 | 1.50 |
+| San Francisco - Los Angeles (40.9) | 1.14 | 1.32 | 1.43 |
+| Moscow - St Petersburg (38.2, train and air) | 1.48 | 1.66 | 1.94 |
+| Typical miss, US 985 pairs / Japan 67 / 15 others | 2.50 / 1.49 / 1.56 | 2.50 / 1.49 / 1.56 | 2.55 / 1.50 / 1.58 |
+
+- **A helps China and little else.** The US and Japan counts neither ask for it nor speak against it, so it would rest on one sourced Chinese pair and two estimates.
+- **What A takes away**: Fortaleza, Recife and Salvador draw about 30% fewer faraway trips (poorer cities that people really go to on holiday, none of them on the holiday list), Seville 16%, Saratov 24%.
+  In Brazil 30% of people live in places that draw under 0.8 of today's plan, in Vietnam 28%.
+- **B gets nearest on the short pairs** and overshoots New York - Los Angeles by half, San Francisco - Los Angeles by 43%.
+- Also tried: a flatter fall with distance (1.0, 0.7) moves China by 0.02 to 0.04 and puts New York - Los Angeles at 1.6 to 2.0; bigger places drawing more than their size, about the same as density alone.
+  Nothing general lifts Madrid - Barcelona or Hanoi - Ho Chi Minh City past 0.85 without putting the US far over.
+- **Recommended: as planned for 0.6.** Cost of A or B: about step 2's size for a builder (45 minutes), domestic only through its own factor or shared with trips abroad (`ta`), then the holiday list's sizes. Cheapest decided before
+  step 3's rows run; after that the rows and sizes are done twice.
+- The trial moves whole places at their centres; the real rule would sum over cells. Good enough to choose by, not final figures.
