@@ -2,6 +2,14 @@
 
 **Decided (orchestrator, 12-27).** The Cloudflare cache rule is set: the live site's two WASM files answer `cf-cache-status: HIT` (asked twice each, 12-27). When a tab is too old and its files are gone (HTTP 404), the screen shows the existing "There's a new version of the game." text instead of the connection one: part of this landing. The "No progress for {n} s" wording stays. Landing 2 is its own task.
 
+**The check's fixes (T-7937-check.md, simplest, PASS WITH FIXES); these win over the text below.**
+1. Counting tries: the try that got furthest is the first of three, so two more in a row that get no further end the file. A dead line fails after about 140 s, as today, inside the 180 s watchdog.
+2. "Further" means at least 256 KB more (as read, unpacked) than the best try, so a line that cuts every try a little later can't go round without end. A server that drips bytes keeps a file alive, as it does today: accepted.
+3. `startGameWait()` calls `markAlive()`, and so does a tab that becomes visible again, so a healthy start never opens with "No progress". The line shows only while the card has no time left to show, so it stays out of T-7916's way.
+4. The clock pair failing ends the load at once, without waiting for the trips pair. With "Play without demand" the clock never waits for the trips files. A file given up on the start menu is started again by the pick.
+5. Trips files failing alone report as `trips files did not download:` plus the file and reason. "start files in after another try" is sent only when all four came in.
+6. In the tree: the Node test and the one game run through the slowing server. `loadfail.mjs`, `t2704-worker-retry.mjs` and `t3734-load-gap.mjs` run at the landing, not in the tree.
+
 
 Read 12-27 on master (caf6f485d). Nothing was run. `workers/`, `game/` and `ui/` are in `trainworld/app/src/`. Two landings: the first can go beside T-7827 and T-8035, the second waits for T-7827.
 No goal in GOALS.md is made less true. No track rule rows added or removed.
