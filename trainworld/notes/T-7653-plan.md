@@ -1,5 +1,8 @@
 # T-7653 plan, landing 2: trains wait at a line's end only as long as their own next trip needs
 
+**Agreed after the review (orchestrator, 12-27), part of this task:** the timetables are shared, `Service::timing_memo` and `Variant::prof` holding one `Arc<Profile>`, which takes back part of the memory the 255 timetables cost; and in `cluster_follow` trains with no stand or delay share one timetable (lost step 0, the latest start), with the merge check reading each train's real loss. Train counts, gaps and late trains are the same with and without them.
+
+
 **Agreed while building (orchestrator, 12-27).** The added part of `t7202_headway_end_gaps_are_stored` is dropped: two shapes passed with master's rule too. The proof is New York day 511: lines that change when counted a second time 1 -> 0, the A in the rush 32 -> 27 trains, LIRR Main Line DT 17 -> 15, every other line the same; and a count over the save that no unmoved train misses its next trip. The timetable data grows 24% there (3.09 to 3.84 MB): accepted.
 
 Refreshed 12-27 against master (5b739c4fd) by reading; nothing was run. Checked, fixes folded in (notes/T-7653-check.md). Landing 1 is on
