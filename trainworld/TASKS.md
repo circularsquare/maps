@@ -432,15 +432,14 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
-- T-8014 [P2] {L:other-modes} New Train numbers, and old missing cars never stop edits
-  - Context: Anita 12-27 on T-7995's figures: 'yeah just put them in'. On old games short of cars: 'it can just charge them money to be consistent', 'they can go negative?' Today an edit is refused when the cars missing from before cost more than the cash.
-  - Goal: Under the next rules trains run on the agreed numbers, and an old game short of cars can be edited on low cash
+- T-8014 [P2] {L:other-modes} The new Train and High speed numbers
+  - Context: Landing 7 of the new modes. Anita 12-27 on T-7995's figures: 'yeah just put them in'. Two rows of NEXT_TRAIN_TYPES, under the next rules only. Checked. Sonnet.
+  - Goal: Under the next rules Train and High speed run on the agreed numbers
   - Other: Plan: notes/T-8014-plan.md
-- T-8016 [P3] {L:other-modes} An old game's missing cars never stop an edit
-  - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' Split from T-8014. Its check found three holes: counted per kind of vehicle, or a switch to High speed gets cars on debt; Expand all stops halfway once cash is below zero; joined edits give missing cars free. Plan to come: notes/T-8016-plan.md.
-  - Goal: An edit is refused only for its own price, missing cars are always paid, and nobody gets cars free
-Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
-Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
+- T-8016 [P3] {L:other-modes} A game short of cars buys them when it opens
+  - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' An update that changes trains leaves some old games short, and the next edit is refused or billed for it. They are bought at opening at the usual price, below zero if need be, with the notice the game has.
+  - Goal: A game that opens short of cars buys them then, and no edit is refused for them
+  - Other: Plan: notes/T-8016-plan.md
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
