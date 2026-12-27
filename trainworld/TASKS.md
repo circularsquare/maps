@@ -173,15 +173,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7935 [P2] {L:edit-speed} A stop click that lays a crossover is quick (taking, 2026-12-26, agent t7935)
-  - Context: Connor's Boston, line 50 at station 4991, automatic crossovers on (the default): an ordinary stop click takes 22 s, 0.3 s with them off. Nearly all of it is laying the crossover: half searches, half working the network out again after each. Track lead traces it and writes the plan.
-  - Goal: Such a click answers in under about 2 seconds, with the same answer
-  - Other: to repeat: node artifacts/trainworld/scratch/t7912lead/pclick.mjs connor 50:4991:0:1
 - T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick
   - Context: Counted for T-7778: undoing a stop click takes 41-42 G on the big save and 3.6-5.9 G on Connor's Boston, while the click itself now takes 4 to 12 G. Not looked into yet: what the undo recomputes, and whether other edits' undo costs as much. T-7792 may share a cause.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: notes/T-7778.md (counts, many.mjs); starts with a diagnosis
-- T-7969 [P2] {L:edit-speed} A stop click's first crossover laying isn't searched twice
+- T-7969 [P2] {L:edit-speed} A stop click's first crossover laying isn't searched twice (taking, 2026-12-26, agent t7969)
   - Context: Landing 2 of T-7935: when the second try for a crossover loses, the click searches the first answer again, about 40 G of 139 on Connor's Boston (line 50 at 4991). Keep the first laying instead. Files: wasm/turns.rs, crossovers.rs, detour.rs, tests/reach_tests.rs.
   - Goal: The same click with the same answer, without the repeated search
   - Other: notes/T-7935-plan.md, Landing 2 (needs its own short plan file to launch)
@@ -692,7 +688,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
   - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
   - Goal: Hovering track with a move open costs about what it does without one
-- T-7951 [P2] {L:track-rework} {after:T-7935} An offered crossover can always be built
+- T-7951 [P2] {L:track-rework} An offered crossover can always be built
   - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
   - Other: notes/T-7950-plan.md
@@ -704,7 +700,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
-- T-7959 [P1] {L:track-rework} {after:T-7935} {goal:T1} Track stores where its ramps are
+- T-7959 [P1] {L:track-rework} {goal:T1} Track stores where its ramps are
   - Context: Anita 12-26: 'yeah maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Its two rules are OK'd. Waits for its check, T-7950 and T-7935 landing 1.
   - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
   - Other: notes/T-7959-plan.md (checked before it starts)
