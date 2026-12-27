@@ -319,8 +319,8 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Step 3b of the switch, right after T-7939 in the same tree, by the same kind of builder. Python, docs, wiki and deletions. It needs no turn in the world queue; one rows run by the orchestrator follows it.
   - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
   - Other: Plan: notes/T-7600-h3b.md
-- T-7955 [P3] {L:demand-ideas} {after:T-7940} Richer places get more long trips in their country
-  - Context: Step 3c of the switch, in tree t7790, after T-7940's rows are made and copied. Anita 12-26: 'yeah i think we can just do A.' Big city pairs in China end far below real, because being rich makes trips but doesn't draw them. One new number a row, th, beside fh. Every place makes as many trips as before.
+- T-7955 [P3] {L:demand-ideas} {after:T-7940} In China, richer places get more long trips
+  - Context: Step 3c of the switch, in tree t7790, after T-7940's rows are made and copied. Anita 12-26: 'yeah i think we can just do A.' Big city pairs in China end far below real, because being rich makes trips but doesn't draw them. One new number a row, th, beside fh. Every place makes as many trips as before. Anita, 12-26: China only ("could we just do it for china? i dont really want it to affect other places").
   - Goal: Beijing - Shanghai gets about 24 thousand trips on the average day in place of 16, and no place makes more or fewer trips
   - Other: Plan: notes/T-7600-draws.md
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -556,10 +556,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-7938 [P2] {L:releases} A publish doesn't leave 18 GB on the drive (taking, 2026-12-26, agent t7938)
-  - Context: Each release build copies all packs (6.9 GB) and the upload leaves another 3.3 GB. freeze.py should link the packs (TW_LINK_PACKS=1, about 60 MB a build), deploy.py remove its upload folder after a good upload, and disk.py --prune old publish folders already online. Also: agents' browser profiles and heap snapshots (about 9 GB) stay after their task closes, and undo copies (data/work/pre-T*) never expire. Anita was asked twice in three days.
-  - Goal: The drive keeps its free space through a release
-  - Other: notes/disk-2026-12-26.md; freeze.py build() line 860; tools/ops/disk.py prune_all() and _Prune.scratch()
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
