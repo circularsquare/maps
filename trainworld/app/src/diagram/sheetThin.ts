@@ -419,7 +419,8 @@ const LAND_STEP = 6, REJOIN_PAD = 12;
  * water (a pill's land across a narrow river, the majority, a thin piece's band falling short) is a gap: where the water
  * round a gap, within REJOIN_PAD of it, is in two pieces or more of at least `minCells`, they are joined again by the
  * cheapest way by sides through the gap (land round a pill dearer, never a pill or what a routed river took out), carved
- * `rad` pitches round. A routed river's band counts as water. Returns the ways carved.
+ * `rad` pitches round unless that would part land joined both as carried and now. A routed river's band counts as water.
+ * Returns the ways carved.
  */
 export function rejoinWater(G: MapGrid, wet0: Uint8Array, minCells: number, rad: number): number {
   const { w: W, h: H, D, OUT } = G, N = W * H, R = G.routed;
@@ -466,6 +467,63 @@ export function rejoinWater(G: MapGrid, wet0: Uint8Array, minCells: number, rad:
       (hc[i] = lc), (hk[i] = lk);
     }
     return c;
+  };
+  const cut: number[] = [], edge: number[] = [], land: number[] = [], group: number[] = [];
+  // Protecting the land band alone sends the cut round its end through unmarked land.
+  const splitsLand = (label: Int32Array, inBox: (c: number) => boolean) => {
+    // The path's predecessor buffer is free until the next search. Nonnegative labels identify
+    // surviving pieces by their first index in land, so different cuts need no grid-wide clear.
+    const CUT = -2, QUEUED = -3, EDGE = -4;
+    const dry = (u: number) => u >= 0 && D[u] !== 0 && D[u] !== OUT && inBox(u);
+    for (const c of cut) label[c] = CUT;
+    for (const c of cut) for (let k = 0; k < 4; k++) {
+      const u = side(c, k);
+      if (dry(u) && label[u] === -1) label[u] = EDGE, edge.push(u);
+    }
+    if (edge.length < 2) return false;
+    let left = edge.length;
+    for (const start of cut) {
+      if (label[start] !== CUT) continue;
+      // Disjoint parts of a channel belonged to one land mass if a surviving piece links them.
+      const first = land.length;
+      group.length = 0;
+      group.push(start), label[start] = QUEUED;
+      let pieces = 0;
+      for (let i = 0; i < group.length; i++) for (let k = 0; k < 4; k++) {
+        const c = side(group[i], k);
+        if (label[c] === CUT) { label[c] = QUEUED; group.push(c); continue; }
+        if (label[c] !== EDGE) continue;
+        const id = land.length;
+        pieces++, left--, label[c] = id, land.push(c);
+        for (let q = id; q < land.length; q++) {
+          if (!left && pieces === 1) return false;
+          for (let e = 0; e < 4; e++) {
+            const u = side(land[q], e);
+            if (!dry(u)) continue;
+            if (label[u] === CUT) { label[u] = QUEUED; group.push(u); continue; }
+            if (label[u] === EDGE) left--;
+            else if (label[u] !== -1) continue;
+            label[u] = id, land.push(u);
+          }
+        }
+      }
+      if (pieces < 2) continue;
+      // A bridge made only by cleaning or a station can still give way to a river.
+      const visit = walks++, S = seen!;
+      for (let i = first; i < land.length; i++) {
+        const c = land[i];
+        if (wet0[c] || S[c] === visit) continue;
+        st.length = 0;
+        st.push(c), S[c] = visit;
+        for (let q = 0; q < st.length; q++) for (let e = 0; e < 4; e++) {
+          const u = side(st[q], e);
+          if (u < 0 || wet0[u] || D[u] === OUT || S[u] === visit || !inBox(u)) continue;
+          if (label[u] >= first && label[u] !== label[c]) return true;
+          S[u] = visit, st.push(u);
+        }
+      }
+    }
+    return false;
   };
   let carved = 0, gaps = 1, mark = 0;
   for (let s0 = 0; s0 < N; s0++) {
@@ -516,45 +574,44 @@ export function rejoinWater(G: MapGrid, wet0: Uint8Array, minCells: number, rad:
     }
     if (mark === first) continue;
     // join them: from the first piece's touching cells to the nearest cell of another, then on from both
-    const joinedTo = new Map<number, number>();
+    const base = loc[touch[0]], joined = new Set([base]), skipped = new Set<number>();
     const K: Float64Array = (cost ??= new Float64Array(N).fill(Infinity)), F: Int32Array = (from ??= new Int32Array(N).fill(-1));
-    const rootOf = (m: number): number => { let v = m; while (joinedTo.has(v)) v = joinedTo.get(v)!; return v; };
     for (let guard = 0; guard < mark - first; guard++) {
-      const base = rootOf(loc[touch[0]]);
-      if (touch.every((c) => rootOf(loc[c]) === base)) break;
       (hc.length = 0), (hk.length = 0);
-      for (const c of touch) if (rootOf(loc[c]) === base) { K[c] = 0; touched.push(c); push(c, 0); }
+      for (const c of touch) if (joined.has(loc[c])) { K[c] = 0; touched.push(c); push(c, 0); }
       let hit = -1;
       while (hc.length) {
         const k0 = hk[0], c = pop();
         if (k0 > K[c]) continue;
-        if (loc[c] >= first && rootOf(loc[c]) !== base) { hit = c; break; }
+        if (loc[c] >= first && !joined.has(loc[c])) { hit = c; break; }
         for (let e = 0; e < 4; e++) {
           const u = side(c, e);
-          if (u < 0 || !inBox(u) || G.pill[u] || (R && R[u] === 2)) continue;
-          const own = loc[u] >= first && rootOf(loc[u]) === base;
+          if (u < 0 || !inBox(u) || G.pill[u] || (R && R[u] === 2) || skipped.has(loc[u])) continue;
+          const own = joined.has(loc[u]);
           const k = K[c] + (own ? 0 : gap[u] === g || (loc[u] >= first) ? 1 : LAND_STEP);
           if (k >= K[u]) continue;
           (K[u] = k), (F[u] = c), touched.push(u), push(u, k);
         }
       }
-      if (hit < 0) {
-        for (const c of touched) (K[c] = Infinity), (F[c] = -1);
-        touched.length = 0;
-        break;
-      }
-      for (let v = F[hit]; v >= 0 && !(loc[v] >= first && rootOf(loc[v]) === base); v = F[v]) {
+      for (let v = hit < 0 ? -1 : F[hit]; v >= 0 && !joined.has(loc[v]); v = F[v]) {
         const i = v % W, j = (v - i) / W;
         for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
           const ii = i + a, jj = j + b, u = jj * W + ii;
           if (ii < 0 || jj < 0 || ii >= W || jj >= H || ((a || b) && (a * a + b * b) * G.cell * G.cell > rad * rad + 1e-9)) continue;
           if (G.pill[u] || (R && R[u] === 2) || D[u] === 0 || D[u] === OUT) continue;
-          (D[u] = 0), (kind[u] = 1);
+          cut.push(u);
         }
       }
       for (const c of touched) (K[c] = Infinity), (F[c] = -1);
       touched.length = 0;
-      joinedTo.set(rootOf(loc[hit]), base);
+      if (hit < 0) break;
+      const split = splitsLand(F, inBox);
+      for (const cells of [cut, edge, land]) for (const c of cells) F[c] = -1;
+      st.length = edge.length = land.length = 0;
+      if (!split) for (const u of cut) (D[u] = 0), (kind[u] = 1);
+      cut.length = 0;
+      if (split) { skipped.add(loc[hit]); continue; }
+      joined.add(loc[hit]);
       carved++;
     }
   }

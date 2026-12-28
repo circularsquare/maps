@@ -267,8 +267,9 @@ pub(crate) fn shown_headway(run_s: f64, ran: bool) -> u32 {
 
 impl TrackWorld {
     /// `services_end` up to the timing: the settle and the departures placed. T-4442: it sets rates, so a click owed
-    /// together after it begins the train work again with them put back (`put_back_run`).
-    pub(super) fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) {
+    /// together after it begins the train work again with them put back (`put_back_run`). Whether it came to its end: called
+    /// off, the rates are half settled and nothing is placed.
+    pub(super) fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) -> bool {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
         let Begun { lines, changed, has_settle, restored, svc, scope, was_sharing, .. } = b;
@@ -297,7 +298,7 @@ impl TrackWorld {
                 // switch to headways keeps its counts, T-752, until a settle steps it)
                 Some((_, l)) => {
                     // as a settle leaves them (a rebuilt service starts from the counts set)
-                    self.trains_from_counts(&self.scope().lines);
+                    self.run_counts_all_week(&self.scope().lines);
                     self.sync_daily_rates();
                     self.svc.note_changed(l);
                     l.clone()
@@ -305,6 +306,10 @@ impl TrackWorld {
                 None => self.settle_train_counts(false),
             };
             self.switching = None;
+            if self.net.hover.paused() {
+                self.settle_scope = None;
+                return false;
+            }
             for id in counts {
                 // T-1805: what the settle moved on other lines counts for demand once it shows
                 // there: a train more or less, a rate or a stop-to-stop time past demand's tolerance
@@ -347,6 +352,7 @@ impl TrackWorld {
             crate::track::scans::lap(&mut t_step, "tw.place_weekend");
         }
         self.settle_scope = None;
+        true
     }
 
     fn drawn_trip(&self, l: usize) -> [f64; SLOTS] {
@@ -427,6 +433,27 @@ impl TrackWorld {
         self.svc.note_changed(&moved);
     }
 
+    /// Each line of `lines` in the service at hand runs the counts set, a two-way loop's made even, as a settle leaves them.
+    fn run_counts(&mut self, lines: &[u32]) {
+        self.even_loops(lines);
+        self.trains_from_counts(lines);
+    }
+
+    /// `run_counts` on the weekdays, and on the weekend where it has a service of its own.
+    fn run_counts_all_week(&mut self, lines: &[u32]) {
+        self.run_counts(lines);
+        let Some(mut service) = self.svc_rest.take() else { return };
+        let own = self.weekend_own_of(lines.iter().copied());
+        std::mem::swap(&mut self.svc, &mut service);
+        self.svc_week = Some(service);
+        let week = self.swap_in_weekend(&own);
+        self.run_counts(lines);
+        self.put_back_weekdays(week);
+        let mut service = self.svc_week.take().unwrap();
+        std::mem::swap(&mut self.svc, &mut service);
+        self.svc_rest = Some(service);
+    }
+
     /// The weekdays' settle.
     pub(super) fn settle_weekdays(&mut self, full: bool) -> Vec<u32> {
         let first: Vec<_> = self.scope().lines.iter().map(|&l| (l, self.net.trains_of(l as usize))).collect();
@@ -440,7 +467,7 @@ impl TrackWorld {
                 let settled = self.settle_counts(full);
                 let still = settled.is_empty() && self.net.settle_kept == kept;
                 affected.extend(settled);
-                if !moved && (round > 0 || still) { break; }
+                if !moved && (round > 0 || still) || self.net.hover.paused() { break; }
             }
         } else {
             affected.extend(self.settle_counts(full));
@@ -552,6 +579,7 @@ impl TrackWorld {
     fn snap_to_runs(&mut self, full: bool, affected: &mut Vec<u32>) -> Vec<u32> {
         let mut snapped = vec![];
         for _ in 0..AUTO_ROUNDS {
+            if self.net.hover.paused() { break; }
             let lines = self.snap_once();
             if lines.is_empty() { break; }
             snapped.extend(lines);
@@ -827,6 +855,7 @@ impl TrackWorld {
     /// T-7462: only the lines in scope are read and set. Every line is where the weekend service is made (the first line
     /// with weekends of its own, the first settle after a load) and where the last such line goes.
     pub(super) fn settle_weekend_with(&mut self, full: bool, resolve: &[u32]) -> Vec<u32> {
+        if self.net.hover.paused() { return vec![]; }
         let n = self.net.line_count();
         let every = 0..n as u32;
         let scope = self.scope();
@@ -888,8 +917,7 @@ impl TrackWorld {
             if !moved.is_empty() { self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[]))); }
             if fresh {
                 // it holds the weekdays' trains: every line takes its weekend's now, as the settle steps only its scope
-                self.even_loops(&walk);
-                self.trains_from_counts(&walk);
+                self.run_counts(&walk);
             }
             if let Some(f) = &mut self.first { f.swap_days(); }
             self.cut_to_capacity();
@@ -985,6 +1013,9 @@ impl TrackWorld {
         let mut stop_at: Option<(usize, usize)> = None;
         let mut last_rates: Option<Vec<[f32; SLOTS]>> = None;
         for round in 0..SETTLE_ROUNDS {
+            // (here the rates and the services agree, so `put_back_run` finds every line to rebuild; a weekend settle has
+            // both kinds of day swapped, and runs to its end)
+            if self.svc_week.is_none() && self.net.hover.called_off() { return affected; }
             #[cfg(test)]
             crate::track::scans::count("sc.rounds", 1);
             let trips: Vec<[f64; SLOTS]> = ids.iter().map(|&id| self.drawn_trip(id as usize)).collect();

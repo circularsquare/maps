@@ -287,6 +287,12 @@ fn price_slots(
             if slots.left_out.contains(cand) {
                 continue;
             }
+            if let Some((b, ..)) = &mut best {
+                if (slots.line)(b.0)? == line {
+                    b.0 = b.0.min(i);
+                    continue;
+                }
+            }
             let ask = || SlotAsk {
                 line: line.clone(), to_beat, limit, xo_limit, auto_xo, bounded, allow_dup: slots.allow_dup, retry: !slots.left_out.is_empty(), through,
             };

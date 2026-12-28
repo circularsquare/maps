@@ -38,6 +38,7 @@
     {"id": "ngo", "name": "Nagoya", "ship": true, "left": true, "tracks": true},
     {"id": "fuk", "name": "Fukuoka", "ship": true, "left": true},
     {"id": "spk", "name": "Sapporo", "ship": true, "left": true},
-    {"id": "hij", "name": "Hiroshima", "ship": true, "left": true}
+    {"id": "hij", "name": "Hiroshima", "ship": true, "left": true},
+    {"id": "mel", "name": "Melbourne", "ship": true, "left": true}
   ]
 }

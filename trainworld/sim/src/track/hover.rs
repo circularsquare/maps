@@ -57,7 +57,7 @@ struct Asking {
 /// Whether the page may call off what runs now.
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Sign {
-    /// It may not: a click, a load, or owed train work.
+    /// It may not: a click, a load, or owed train work but for the settle of a click that can be undone.
     #[default]
     None,
     /// It may; the next look at the sign is due then, ms.
@@ -80,7 +80,8 @@ pub struct Hover {
 }
 
 impl Hover {
-    /// A question that changes nothing begins, which the page may call off.
+    /// A question that changes nothing begins, which the page may call off, or the settle of owed train work
+    /// (`TrackWorld::settle_owed_step`).
     pub(super) fn begin_question(&self) {
         self.sign.set(Sign::Up(first_look()));
     }
@@ -147,7 +148,7 @@ impl Hover {
         self.now.get().paused
     }
 
-    /// Whether the running hover has paused or is called off: every step from here on gives None, and nothing worked out
+    /// Whether the running hover has paused or the question is called off, without another look at the sign: every step from here on gives None, and nothing worked out
     /// from that may be kept.
     pub(super) fn paused(&self) -> bool {
         let now = self.now.get();
@@ -283,6 +284,12 @@ pub(super) fn with_looks<T>(looks: usize, f: impl FnOnce() -> T) -> T {
     let out = f();
     LOOKS_LEFT.set(was);
     out
+}
+
+/// The looks left before the question is called off, inside `with_looks`.
+#[cfg(test)]
+pub(super) fn looks_left() -> usize {
+    LOOKS_LEFT.get()
 }
 
 /// Test-only switch for when a hover pauses, which is never by the clock.

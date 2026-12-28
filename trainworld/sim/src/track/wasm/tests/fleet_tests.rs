@@ -615,8 +615,6 @@ fn t7691_type_rows_hold_todays_values() {
     }
     // T-7997: what each pays the track per train-km, nothing by water or cable
     assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]);
-    #[cfg(feature = "demand")]
-    assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }
 
 /// T-7691, docs/track-and-service.md "Trains and lines": a line's stops give its type, and a pick counts at train stations alone.

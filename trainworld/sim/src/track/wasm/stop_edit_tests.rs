@@ -177,13 +177,17 @@ fn t7618_a_bound_drops_no_winner() {
 
     // The quickest place for D needs a crossover. With Auto-build off it goes in where trains get to it on existing track.
     use crate::track::wasm::crossovers::detour::detour_tests::{add_west_feeder_station, trunk_with_detour_loop};
-    let click = |mode, auto: bool| {
+    let detour_scene = || {
         let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 1000.0, 0);
         let w = add_west_feeder_station(&mut a);
         let e = scenes::piece_near(&a, 3000.0, -400.0);
         assert_eq!(a.add_station_as(3, e, 3000.0, -400.0, 120, "D".into(), scenes::TEMPLATE_SINGLE, 1, 3000.0, -400.0), 0, "{}", a.issues());
         let d = scenes::station_named(&a, "D");
         assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        (a, d)
+    };
+    let click = |mode, auto: bool| {
+        let (mut a, d) = detour_scene();
         a.set_auto_crossovers(auto);
         let code = with_bound(mode, || a.toggle_stop(1, d));
         assert!(code == 0 && !a.line_broken(1), "Auto-build {auto}: {}", a.issues());
@@ -191,6 +195,24 @@ fn t7618_a_bound_drops_no_winner() {
     };
     assert_eq!(click(Bound::Check, true), "W D B", "premise: the quickest place");
     assert_eq!([Bound::On, Bound::Off, Bound::Check].map(|mode| click(mode, false)), ["W B D"; 3]);
+    {
+        let (a, d) = detour_scene();
+        let net = &a.w.net;
+        let d0 = net.line_data(1).unwrap();
+        let cx = crate::track::complexes::ComplexesOnce::new();
+        let places = stop_places::StopPlaces::new(net, 1, &d0, d, &cx);
+        let won = places.choose(&[], true).unwrap().0;
+        let line = places.line(won).unwrap().clone();
+        let count = |cands: &[LineData]| {
+            Network::take_search_counts();
+            let picked = with_bound(Bound::On, || super::slot_price::choose_runs(net, 1, &d0, cands, true, &[], false));
+            (picked, Network::take_search_counts().2)
+        };
+        let (p1, n1) = count(std::slice::from_ref(&line));
+        let (p2, n2) = count(&[line.clone(), line]);
+        assert!(n1 > 0, "premise: the place needs a crossover proposal");
+        assert_eq!((p1, p2, n2), (Some(0), Some(0), n1));
+    }
 
     // A stop whose platform serves one direction, with every kind of place it can have.
     let same_pick = |s: &mut OneWayStop, tag: &str| {

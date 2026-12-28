@@ -561,7 +561,9 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   took out where it joined two pieces of water (a pill's land across a narrow river, a thin piece's band falling short)
   is joined again where the water within 12 pitches round the gap is in two pieces of 40 square pitches or more: the
   cheapest way by sides through the gap (land round a pill 6 times dearer, never a pill or the water a routed river took
-  out), carved a pitch round. So a river reads as one water to its mouth (Newark Bay with the Passaic and the
+  out), carved a pitch round. Skip a channel if it would separate land joined in that box both on the carried grid
+  and just before carving. Other pieces of water around the gap can still be joined.
+  So a river reads as one water to its mouth (Newark Bay with the Passaic and the
   Hackensack, the Harlem River into the East River).
 - **Narrow rivers** (with the water button on, on a city map; a map 600 km across or more draws only water wide enough
   to show as area; `riverRoute.ts`, T-3358, notes/T-3358.md): the river finder's arcs (Water above, a 25 m cell) joined

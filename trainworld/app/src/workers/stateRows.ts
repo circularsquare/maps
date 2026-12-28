@@ -328,14 +328,15 @@ export class StateRows {
     const wasLeft = this.left;
     const changed = this.takeLines(a, li, !!focus && touched[0] !== ALL && this.lineKept.size > 0);
     const packed = a.take_stamped_rows();
-    // A focused rows-only read never draws lines. The next read needs its own stamps.
-    if (!focus) {
-      for (let i = 0; i < packed.length; ) {
-        const id = packed[i++], length = packed[i++];
-        const rows = linesById(packed.subarray(i, i + length)).get(id);
-        if (rows) this.stampedRows.set(id, rows);
-        i += length;
-      }
+    // the stamps built these lines' run rows too: `readHeavy` takes them from here
+    const runRows = new Map<number, Float64Array>();
+    for (let i = 0; i < packed.length; ) {
+      const id = packed[i++], part = () => { const length = packed[i++]; return packed.subarray(i, (i += length)); };
+      const drawn = part();
+      runRows.set(id, part());
+      // A focused rows-only read never draws lines. The next read needs its own stamps.
+      const rows = focus ? undefined : linesById(drawn).get(id);
+      if (rows) this.stampedRows.set(id, rows);
     }
     const takeMs = performance.now() - takeAt;
     this.oweFlags(a.take_flag_changes());
@@ -412,7 +413,7 @@ export class StateRows {
       const flags = this.flagsKept(li, i);
       if (kept && flags) continue;
       fresh.add(id);
-      const h = readHeavy(a, id, ok);
+      const h = readHeavy(a, id, ok, runRows.get(id));
       heavies.set(id, h);
       // (a line that stops or starts counting, ok, running, or active tph, moves what its track derives from the lines, such as a
       // junction's crossing moves, with no entry of its path moving: its whole track is read again. T-4291: so does one

@@ -639,12 +639,15 @@ mod run_tests {
     /// T-4442: two clicks on a trunk two lines share (passing tracks taken off at two stations, which moves both lines'
     /// trains), owed together: worked out as the whole path's one edit making both, also when the second came between the
     /// train work's pieces (begun again, after the settle with the rates put back); and undoing both puts back the rates
-    /// before them to the bit.
+    /// and services before them to the bit, the weekend's too. T-7966: a click undone before its train work ends leaves everything as before it, and
+    /// redone as the click does, also where the settle was called off.
     #[test]
     fn a_run_owed_together_ends_as_one_edit_making_all_of_it() {
         let make = || {
             let (mut w, n, local, express) = shinkansen();
             set_passing(&mut w, &n[1..6], true);
+            // (a train count, so its rate follows its round trip and a settle takes more than one round)
+            w.apply(Op::AutoTrains { id: express, auto: None, trains: Some([16; 3]) }).unwrap();
             w.apply(Op::Weekend { id: express, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
             let _ = local;
             (w, n)
@@ -688,11 +691,101 @@ mod run_tests {
             for _ in 0..2 {
                 assert!(c.step_paid(false, f64::INFINITY, &|_| 0.0).is_some_and(|r| r.is_ok()));
             }
-            assert_eq!(settled(&c).0, start.0, "both undone after {k} pieces: the rates before the run");
+            assert_eq!(settled(&c), start, "both undone after {k} pieces: all as before the run");
         }
         for _ in 0..2 {
             assert!(a.step_paid(false, f64::INFINITY, &|_| 0.0).is_some_and(|r| r.is_ok()));
         }
-        assert_eq!(settled(&a).0, start.0, "both undone: the rates before the run");
+        assert_eq!(settled(&a), start, "both undone: all as before the run");
+
+        let click = |w: &mut TrackWorld, k: usize| {
+            let op = passing_off(w, n[k]);
+            assert!(matches!(w.commit_local(op), Ok(Local::Answered(_))));
+        };
+        let (mut one, _) = make();
+        click(&mut one, 2);
+        assert!(one.settle_owed());
+        let (one, both) = (settled(&one), settled(&b));
+        // how often a settle of the clicks owed looks at the sign
+        let looks_of = |clicks: &[usize]| {
+            let (mut c, _) = make();
+            clicks.iter().for_each(|&k| click(&mut c, k));
+            for _ in 0..2 {
+                assert!(c.settle_owed_step(), "more to come");
+            }
+            crate::track::hover::with_looks(1000, || {
+                c.net.hover.begin_question();
+                c.settle_owed_step();
+                assert!(!c.net.hover.end_question(), "a settle of 1000 rounds");
+                1000 - crate::track::hover::looks_left()
+            })
+        };
+        let (looks_one, looks_both) = (looks_of(&[2]), looks_of(&[2, 4]));
+        assert!(looks_one > 1 && looks_both > 1, "a settle called off after a round of its own: {looks_one}, {looks_both} looks");
+        // a click, then `pieces` of its train work, or two and the settle called off after `looks`
+        let begun = |pieces: usize, looks: Option<usize>| {
+            let (mut c, _) = make();
+            click(&mut c, 2);
+            for _ in 0..pieces {
+                assert!(c.settle_owed_step(), "more to come");
+            }
+            if let Some(looks) = looks {
+                call_off(&mut c, looks);
+                assert_eq!(c.line_rates_all(), start.0, "the rates go back in the call that stops");
+            }
+            c
+        };
+        let cases = (0..=3).map(|pieces| (pieces, None)).chain((0..looks_one).map(|looks| (2, Some(looks))));
+        for (pieces, looks) in cases {
+            let tag = format!("{pieces} pieces, called off after {looks:?} looks");
+            let mut c = begun(pieces, looks);
+            // (set by the settle, the headway line's trains are not those the click's undo holds: that one goes the whole way)
+            let taken = c.take_back_local(true).is_some();
+            assert_eq!(taken, pieces < RATES_SET as usize, "{tag}: the click leaves the run");
+            assert!(!taken || c.take_back_local(true).is_none(), "{tag}: the edit before the run stays");
+            c.settle_owed();
+            if !taken {
+                assert!(c.step_paid(false, f64::INFINITY, &|_| 0.0).is_some_and(|r| r.is_ok()));
+            }
+            assert_eq!(settled(&c), start, "{tag}: undone");
+            if taken {
+                assert!(matches!(c.redo_click(), Some(Ok(_))), "{tag}: redone as a click");
+            } else {
+                assert!(c.redo_click().is_none() && c.step_paid(true, f64::INFINITY, &|_| 0.0).is_some_and(|r| r.is_ok()));
+            }
+            c.settle_owed();
+            assert_eq!(settled(&c), one, "{tag}: redone");
+
+            let mut c = begun(pieces, looks);
+            click(&mut c, 4);
+            c.settle_owed();
+            assert_eq!(settled(&c), both, "{tag}: a second click");
+        }
+        for looks in 0..looks_both {
+            let mut c = begun(0, None);
+            click(&mut c, 4);
+            for _ in 0..2 {
+                assert!(c.settle_owed_step(), "more to come");
+            }
+            call_off(&mut c, looks);
+            assert!(c.take_back_local(true).is_some());
+            let mut pieces = 1;
+            while c.settle_owed_step() {
+                pieces += 1;
+            }
+            assert!(pieces <= 4, "{pieces} pieces");
+            assert_eq!(settled(&c), one, "the second of two undone, called off after {looks} looks");
+        }
+    }
+
+    /// The settle piece, called off after `looks` looks at the sign.
+    fn call_off(w: &mut TrackWorld, looks: usize) {
+        assert_eq!(w.owed_piece(), 2);
+        crate::track::hover::with_looks(looks, || {
+            w.net.hover.begin_question();
+            assert!(w.settle_owed_step(), "it begins again");
+            assert!(w.net.hover.end_question(), "called off after {looks} looks");
+        });
+        assert_eq!(w.owed_piece(), 0);
     }
 }

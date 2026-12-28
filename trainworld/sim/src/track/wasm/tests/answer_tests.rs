@@ -281,6 +281,27 @@ fn t6560_a_runs_clicks_undone_answered_put_back_the_run() {
     assert!(!a.owes());
     assert_eq!(b.undo(), 0, "{}", b.issues());
     assert_eq!(a.save(), b.save());
+
+    // T-7966: a stop click undone before its train work ends leaves the cash, the fleet and the save as before it.
+    let e = edge_at(&a, 3000.0);
+    assert_eq!(a.add_station_as(2, e, 3000.0, 0.0, 200, "Mid".into(), TEMPLATE_SIDE, 2, 3000.0, 0.0), 0, "{}", a.issue_text());
+    a.settle_owed();
+    let mid = crate::track::wasm::test_util::node_near(&a, 3000.0, 0.0);
+    let kept = |a: &TrackApi| (a.save(), a.cash(), a.fleet);
+    let before = kept(&a);
+    for pieces in 0..=3 {
+        assert_eq!(a.toggle_stop(0, mid), 0, "{}", a.issues());
+        assert!(a.owes_trains());
+        for _ in 0..pieces {
+            assert!(a.settle_owed_step(), "more to come");
+        }
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        // (after the settle, the third piece, the undo goes the whole way)
+        assert_eq!(a.owes(), (1..3).contains(&pieces), "undone after {pieces} pieces");
+        a.settle_owed();
+        assert!(kept(&a) == before, "undone after {pieces} pieces");
+        assert!(a.can_redo());
+    }
 }
 
 /// Draw a manual crossover on piece `e` between chainages `clicks` and track `slots` via the player's route tool.
@@ -520,6 +541,18 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(d.set_line_with_trains(0, &stops_c, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", d.issues());
     assert_eq!(c.w.net.line_trains[0], Some([6, 4, 2]), "second click changing trains after settle must keep its new count");
     assert_eq!(c.save(), d.save());
+
+    // The worker lays out phases only for lines still in lines_info, even while service is owed.
+    use crate::track::wasm::test_util::meta_phases;
+    assert!(c.w.svc.lines[0].running);
+    assert!(meta_phases(&c.profile_meta()) > 0);
+    assert_eq!(c.remove_line(0), 0, "{}", c.issues());
+    assert!(c.owes_trains());
+    assert!(c.lines_info().is_empty());
+    let counted = meta_phases(&c.profile_meta());
+    assert_eq!(counted, 0);
+    assert_eq!(c.phases().len(), counted * 4);
+    assert!(c.line_phases(0).is_empty());
 }
 
 #[test]
