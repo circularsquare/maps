@@ -18,7 +18,7 @@ use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, Tra
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, Corner, GeomIssue, Lv, Pi, Ramps, Vertex};
 use super::heights::{self, LaidRamp, Line};
-use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
+use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, Issue, Join, Placing, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
@@ -554,6 +554,7 @@ use world_data::pack_mask_in;
 mod beside;
 mod crossings;
 mod crossovers;
+mod delete_stretches;
 mod links;
 mod oneway;
 mod limits;
@@ -622,7 +623,9 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
             GeomIssue::LevelRange(_) => "Geom:LevelRange".into(),
         },
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
-        Issue::Crossing { overlap: false, ramp, .. } => format!("Crossing:{ramp}"),
+        Issue::Crossing { overlap: false, .. } => "Crossing".into(),
+        Issue::SplitPoint { what, .. } => format!("SplitPoint:{what:?}"),
+        Issue::SplitRamp { what, .. } => format!("SplitRamp:{what:?}"),
         Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
         // T-3964: the station panel names the line

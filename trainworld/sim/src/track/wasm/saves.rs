@@ -230,19 +230,9 @@ impl TrackApi {
             self.w.derive_pending();
         }
     }
-}
 
-#[wasm_bindgen]
-impl TrackApi {
-    /// T-3647: the save level (the game header's `level`) of the player's game the next `load` opens, so a game
-    /// saved before 0.4 keeps the way its single track ran then (`Network::pin_station_runs`). Taken by that load.
-    pub fn set_load_level(&mut self, level: u32) {
-        self.load_level = level;
-    }
-
-    /// Replace the network with a saved one. False if the bytes are not a save.
-    pub fn load(&mut self, bytes: &[u8]) -> bool {
-        let _posting = crate::progress::during_load();
+    /// Replace the network with a saved one, without posting loading progress. False if the bytes are not a save.
+    pub(super) fn open_save(&mut self, bytes: &[u8]) -> bool {
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
         let (bytes, eras) = split_eras(bytes);
@@ -432,6 +422,21 @@ impl TrackApi {
             }
             Err(_) => false,
         }
+    }
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// T-3647: the save level (the game header's `level`) of the player's game the next `load` opens, so a game
+    /// saved before 0.4 keeps the way its single track ran then (`Network::pin_station_runs`). Taken by that load.
+    pub fn set_load_level(&mut self, level: u32) {
+        self.load_level = level;
+    }
+
+    /// Replace the network with a saved one. False if the bytes are not a save.
+    pub fn load(&mut self, bytes: &[u8]) -> bool {
+        let _posting = crate::progress::during_load();
+        self.open_save(bytes)
     }
 
     /// [kind, id, 0] triples in display order: 0 stopped, 1 lost over half its trains, 2 a longer route, 3 a loop

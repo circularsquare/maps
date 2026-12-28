@@ -288,8 +288,8 @@ impl TrackApi {
                     let (past, stub) = all.iter().find_map(|o| match o {
                         Op::Edge { id: stub, data: Some(d) } if *stub != e && !fresh.contains(stub) && (d.a == *id || d.b == *id) => Some((if d.a == *id { d.b } else { d.a }, *stub)),
                         _ => None,
-                    }).ok_or(Issue::SplitPoint { edge: e })?;
-                    let (cut, ..) = self.end_station_cut(*id, past, stub).ok_or(Issue::SplitPoint { edge: e })?;
+                    }).ok_or(Issue::SplitPoint { edge: e, what: Placing::Branch })?;
+                    let (cut, ..) = self.end_station_cut(*id, past, stub).ok_or(Issue::SplitPoint { edge: e, what: Placing::Branch })?;
                     for c in &cut {
                         match c {
                             Op::Edge { id, data: Some(d) } => _ = parts.insert(*id, d.clone()),

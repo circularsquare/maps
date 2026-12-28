@@ -326,7 +326,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
   route('busway', straight(5000), 2, false);
   api.set_route_kind(0);
   trial('drag', a => a.preview_move_node(end, x + 5100, y), a => a.move_node(end, x + 5100, y));
-  trial('delete', a => a.removal_spans(Uint32Array.of(main), new Uint32Array(), new Uint32Array(), false), a => a.delete_edge(main));
+  trial('delete', a => a.removal_report(Uint32Array.of(main), new Uint8Array(), new Uint32Array(), new Uint32Array(), 0xffffffff), a => a.delete_edge(main));
 
   const ly = y + 7000;
   const beforeLine = live();

@@ -47,6 +47,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   BridgeNoRoomJunction: () => t("issues.bridgeNoRoomJunction"),
   BridgeNoRoomBuilt: () => t("issues.bridgeNoRoomBuilt"),
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
+  Crossing: () => t("issues.crossing"),
   CrossingOverlap: () => t("issues.crossingOverlap"),
   FlatCrossing: () => t("issues.flatCrossing"), // T-5439: `plan_edges` in sim/src/track/wasm/rebuild.rs
   NodeHeading: () => t("issues.nodeHeading"),
@@ -65,7 +66,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   },
   PlatformOffTrack: (spec) => t("issues.platformOffTrack", { tram: onTram(spec) }),
   PlatformNotLevel: (spec) => t("issues.platformNotLevel", { tram: onTram(spec) }),
-  PlatformCrossing: (spec) => t("issues.platformCrossing", { tram: onTram(spec) }),
+  PlatformCrossing: () => t("issues.platformCrossing"),
   TrackPlatformBlock: () => t("issues.trackPlatformBlock"),
   StationGroundOverWater: () => t("issues.stationInWater"),
   LineStops: () => t("issues.lineStops"),
@@ -80,10 +81,8 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   LineSchedule: () => t("issues.lineSchedule"),
   StationCurveTight: () => t("issues.stationCurveTight"),
   PointOnCrossover: () => t("issues.pointOnCrossover"),
-  SplitPoint: () => t("issues.splitPoint"),
   NoRoomForCrossover: () => t("issues.noRoomForCrossover"),
   CrossoverOnPlatform: () => t("issues.crossoverOnPlatform"),
-  SplitRamp: () => t("issues.splitRamp"),
   BuiltStationLevel: () => t("issues.builtStationLevel"),
   NodeInUse: () => t("issues.nodeInUse"),
   NoSuchEdge: () => t("issues.noSuchEdge"),
@@ -205,7 +204,8 @@ export function describeIssue(kind: string, buys?: Buys, station = false, spec?:
     return noRoomForCrossovers(fromId, toId);
   }
   if (kind.startsWith("Geom:RampTooShort:")) return t("issues.rampTooShort", { ramp: length(Number(kind.split(":")[2])) });
-  if (kind.startsWith("Crossing:")) return t("issues.crossing", { ramp: length(Number(kind.split(":")[1])) });
+  if (kind.startsWith("SplitPoint")) return t("issues.splitPoint", { what: (kind.split(":")[1] ?? "junction").toLowerCase() });
+  if (kind.startsWith("SplitRamp")) return t("issues.splitRamp", { what: (kind.split(":")[1] ?? "junction").toLowerCase() });
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];
@@ -227,7 +227,7 @@ export function roomMarks(kinds: string[]): number[] {
 
 /** `station`: the issues of a station trial, which draws no track: a too-tight curve there is one the split piece keeps from the track (an imported curve) */
 export function describeIssues(kinds: string[], buys?: Buys, station = false, spec?: TrackSpec): string {
-  if (station) kinds = kinds.map((k) => (k === "Geom:RadiusTooSmall" ? "StationCurveTight" : k));
+  if (station) kinds = kinds.map((k) => (k === "Geom:RadiusTooSmall" ? "StationCurveTight" : k === "PlatformNotLevel" ? "SplitRamp:Station" : k));
   const room = roomPick(kinds);
   const parts = [...new Set(kinds.filter((k) => !ROOM.includes(kindName(k)) || k === room).map((k) => describeIssue(k, buys, station, spec).trim()).filter(Boolean))];
   return parts.map((s, i) => (i < parts.length - 1 && !/[.!?。！？؟…]$/.test(s) ? `${s}.` : s)).join(" ");

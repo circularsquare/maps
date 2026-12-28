@@ -120,7 +120,7 @@ impl TrackApi {
             return Ok(Cut::Reuse(b.node));
         }
         if host_tracks.blueprint_nodes().iter().any(|b| (b.chainage() - at).abs() < SPLIT_ROOM) {
-            return Err(Issue::SplitPoint { edge: e });
+            return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
         }
         if net.edge_built[e as usize] && host_tracks.blueprint_nodes().len() < MAX_BLUEPRINT_NODES {
             let host = planned.map_or_else(|| net.edge_data(e).unwrap(), |(_, h)| h.clone());
@@ -179,10 +179,10 @@ impl TrackApi {
                     return Err(Issue::NoSuchEdge { edge: e });
                 }
                 if net.host_run(e).is_some() {
-                    return Err(Issue::SplitPoint { edge: e });
+                    return Err(Issue::PointOnCrossover { edge: e });
                 }
                 let (s, _) = net.project(e, x, y);
-                let (nd, first, second, at) = net.split_plan_at(e, s)?;
+                let (nd, first, second, at) = net.split_plan_at(e, s).map_err(|i| i.placing(Placing::Branch))?;
                 // Rounding the split to millimetres can leave the two halves with different tangents.
                 let neighbor = |pi: Option<&Corner>, w| pi.map_or_else(|| net.line_end(e, w), |p| (p.x, p.y));
                 let (ax, ay) = neighbor(first.pis.last(), 0);
@@ -199,7 +199,7 @@ impl TrackApi {
                     }
                 });
                 let (x, y, level) = (nd.x, nd.y, nd.level);
-                match self.cut_at(e, s, nd, at, prior_cut, ids, nodes, edges)? {
+                match self.cut_at(e, s, nd, at, prior_cut, ids, nodes, edges).map_err(|i| i.placing(Placing::Branch))? {
                     Cut::Reuse(b_node) => {
                         if prior.is_some_and(|r| r.node == b_node) {
                             return Err(Issue::EdgeLoop { edge: u32::MAX });
@@ -1667,7 +1667,7 @@ pub(super) fn on_ramp_end(net: &Network, end: End) -> Result<(), Issue> {
     }
     let (s, _) = net.project(e, x, y);
     if geom::on_ramp(net.edge_vert(e), s - 1.0, s + 1.0) {
-        return Err(Issue::SplitRamp { edge: e });
+        return Err(Issue::SplitRamp { edge: e, what: Placing::Branch });
     }
     Ok(())
 }

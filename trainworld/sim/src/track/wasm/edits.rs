@@ -481,14 +481,14 @@ impl TrackApi {
             return self.refuse(Issue::PointOnCrossover { edge: id });
         }
         if !x.is_finite() || !y.is_finite() {
-            return self.refuse(Issue::SplitPoint { edge: id });
+            return self.refuse(Issue::SplitPoint { edge: id, what: Placing::Point });
         }
         if self.w.net.move_plan.touches_edge(&self.w.net, id) {
             return self.add_point_move_plan(id, x, y);
         }
         let s = self.w.net.project(id, x, y).0;
         if let Err(i) = self.w.net.split_joint(id, s) {
-            return self.refuse(i);
+            return self.refuse(i.placing(Placing::Point));
         }
         let node = self.w.net.alloc_node();
         let new_edge = self.w.net.alloc_edge();

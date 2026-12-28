@@ -929,15 +929,6 @@ impl TrackApi {
                 }
             }
         }
-        // a split refused on a ramp is the platform's ramp, said as such (T-1964)
-        if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::SplitPoint { .. })) {
-            let net = &self.w.net;
-            let ramp = planned.iter().any(|p| net.edge_ok(p.piece) && geom::on_ramp(net.edge_vert(p.piece), p.place.mid() - 3.0, p.place.mid() + 3.0));
-            if ramp {
-                self.issues.retain(|i| !matches!(i, Issue::SplitPoint { .. } | Issue::PlatformNotLevel { .. }));
-                self.issues.push(Issue::PlatformNotLevel { node: u32::MAX });
-            }
-        }
         // a platform on a ramp is the reason; the shape a join under it gives that ramp is not
         // something the player drew (T-1917)
         if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::PlatformNotLevel { .. })) {

@@ -1,7 +1,7 @@
 // T-4013, T-4333: per-direction boarding-only / disembarking-only stops on rail and bus lines:
 // the stop circle splits into two half-size semicircles with a gap (right half one way, left the other,
 // following the driving side); clicking a half cycles both -> arrow in (board) -> arrow out (disembark) -> both.
-import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, withOnlyFor, type LineStats, type StopOnly } from "../../game/types";
+import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, type LineStats, type StopOnly } from "../../game/types";
 import { vehicleOf } from "../../game/vehicle";
 import { rightHand } from "../../game/world";
 import { t, type MessageKey } from "../../i18n";
@@ -75,17 +75,15 @@ export function DotHit({ oneWay, tip, onClick }: { oneWay?: string; tip?: string
 
 /** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
  * Only halves whose run stops at this station (`runs` bitmask) are active. */
-export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, oneWay, onSet }: {
+export function SplitStopDot({ packed, flip, runs, editable, dirLabels, oneWay, onSet }: {
   packed: number;
   flip: boolean;
   runs: number;
   editable: boolean;
   dirLabels: [string, string];
-  /** T-5274: a click sets every line stopping at the station, as the hover says */
-  shared?: boolean;
   /** T-6059: `oneWayTip`, first in each half's hover and alone on a half with no stop */
   oneWay?: string;
-  onSet: (packed: number, run: 0 | 1, kind: 0 | StopOnly) => void;
+  onSet: (run: 0 | 1, kind: 0 | StopOnly) => void;
 }) {
   if (!editable && !packed) return null;
   const leftRun: 0 | 1 = runSide(0, flip) === "left" ? 0 : 1;
@@ -98,7 +96,7 @@ export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, 
     const dir = dirLabels[run];
     const next = ((cur + 1) % 3) as 0 | StopOnly;
     const tip = (oneWay ? oneWay + "\n" : "") + (editable
-      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}` : dir) + (shared ? "\n" + t("lineInspector.onlyAllLines") : "")
+      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}` : dir)
       : (cur ? t(ONLY_TIP[cur]) : dir));
     const tipMuted = editable
       ? t(ONLY_NEXT[cur])
@@ -109,7 +107,7 @@ export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, 
     }
     return (
       <button type="button" class={cls} data-tip={tip} data-tip-muted={tipMuted} aria-label={`${dir}: ${t(ONLY_NEXT[cur])}`}
-        onClick={(e) => { e.stopPropagation(); onSet(withOnlyFor(packed, run, next), run, next); }}>
+        onClick={(e) => { e.stopPropagation(); onSet(run, next); }}>
         <HalfSvg side={side} kind={cur} />
       </button>
     );
