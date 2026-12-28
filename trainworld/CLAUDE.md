@@ -94,6 +94,8 @@ Everything else you decide. Say in your report what you chose and why when someo
 - **Shell**: nothing may open a window on her screen (gates.mjs checks the flags).
 - **One copy per rule**: a list, format or table used in more than one place sits behind one source (a table the typecheck
   checks, a shared helper, `--json` output). Where copies already exist and your task adds to them, name them in your report.
+- **A mode is read, never guessed** (Anita, 12-28): every check for a bus, tram, cable car or any other mode reads the stored mode,
+  never the vehicle's size, capacity, speed or kind of stop.
 - **Stops and waypoints** work the same way. A change to one says in its plan and report whether the other needs it too, and if
   they stay different, why.
 - **A refused command**: don't work around it (another spelling, a helper script). Stop and say which command and why you need it.
