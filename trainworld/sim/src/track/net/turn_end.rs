@@ -128,11 +128,6 @@ impl EndTurn {
     pub fn places(&self) -> u8 {
         if self.alt.is_some() { 2 } else { 1 }
     }
-
-    /// Whether train bays spread across both platforms (`line_run_rows`' `SPREADS` bits).
-    pub fn spreads(&self) -> bool {
-        self.alt.is_some()
-    }
 }
 
 fn alt_steps(net: &Network, steps: &[ThroatStep]) -> ([PathEntry; WALK_LEGS], usize) {
