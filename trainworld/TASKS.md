@@ -241,7 +241,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode (taking, 2026-12-28, agent t8152)
+- T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8137} Cable stage 6: text only, Sonnet, about an hour, no plan check needed. Before 0.6. Not beside T-8181 (params.rs#CABLE_TRACK); T-8181 and T-8182 may land after it, then run wiki_build.py again. Plan: notes/T-7883-wiki-plan.md
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
 - T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
@@ -443,9 +443,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
-- T-8200 [P2] {L:track-rework} A loop run both ways lists each stop once
-  - Context: Anita 12-28: a line with a loop at its end, run both ways, looks like the line run twice: the stop list repeats every stop of the shared part and draws the line crossing itself. The panel already draws such a loop properly when it runs one way.
-  - Goal: The stop list shows each stop once, with the loop drawn as a loop at the end, whichever way it runs.
 - T-8201 [P2] {L:track-rework} {waits:T-8200 on master; then a build on notes/T-8201-plan.md (app only)} A line with an end loop shows its real headway
   - Context: Anita 12-28: 'making the headway halved'. Run both ways, half the trains go around each way and share the rest of the line, evenly spaced; the panel shows the gap between trains going the same way around, twice the wait there. Riders already get the real wait.
   - Goal: The headway shown and typed is the one on the shared part of the line; trains and riders do not change.
