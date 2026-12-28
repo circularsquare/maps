@@ -569,9 +569,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
-- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks (taking, 2026-12-27, agent t8073)
+- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: Anita 12-27: 'yeah lets do both', the process streamlined first. pipeline/realauto.py builds Sydney, Melbourne, Chicago (players asked), then the biggest rail cities not in the game yet. Nothing ships. An agent compares each with the operator's or Wikipedia's list; failures are grouped by cause. How, and what to report: notes.
   - Goal: She sees which cities come out right on their own, and what stops the rest
+- T-8094 [P2] {L:real-networks} One station per place when OSM names each platform
+  - Context: Found by T-8073's trial builds: Sydney gets 119 stations too many at 75 places and Melbourne 286 at 211 (Central is 15 stations), and 11 of 37 and 23 of 171 lines repeat another. With platforms joined, Melbourne's trains are one station off the real count. notes/T-8073.md in tree t8073.
+  - Goal: Sydney and Melbourne build within a few stations of the real count, and no shipped city changes for the worse
 
 ## Held features
 
