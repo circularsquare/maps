@@ -719,7 +719,8 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   once after 10 s; a second failure is final until the page is reloaded (T-492). Only an error outside opening a pack, other than a panic (below), stops the pool ("Demand could not load" at startup, the
   "Demand stopped" alert later, the figures shown kept [T-757]). T-950: a clock worker that fails
   before its first game (its init throws and posts `failed`, or its script errors) stops the pool
-  too, as does an uncaught error in main.ts's setup before `setupDone()`; the loading gate's
+  too, as does an uncaught error from the game's own scripts before `setupDone()` (another script's, an in-app
+  browser's say, is left alone, T-8062); the loading gate's
   watchdog (ui/LoadingScreen.tsx, `markAlive` in game/loading.ts) stops a card quiet for 3 minutes,
   10 with a bar; while a demand worker is inside a period (it says nothing until the period ends), 4 times the
   longest period timed on the page, or 30 minutes before one of this solve's has ended [T-4343]. The track model's

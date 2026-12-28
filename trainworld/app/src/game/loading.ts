@@ -627,6 +627,18 @@ export function loadCannotFinish(why: string, game = false, report?: string) {
   else loadFailed(why, false, false, report);
 }
 
+/** Whether a window `error` event is from the game's own scripts, all under the page's folder: its file is one, or its
+ * stack names one (Safari can leave an event without its file and still write the address in the stack). An in-app
+ * browser's or an extension's script names no file, one elsewhere, or the page itself, where the game has no script. */
+export function ownError(e: { filename?: unknown; error?: unknown }, page = location.href): boolean {
+  const home = new URL("./", page).href, bare = (url: string) => url.split(/[?#]/)[0];
+  const stack = (e.error as { stack?: unknown } | null | undefined)?.stack;
+  // an address followed by :line:column
+  const files: string[] = typeof stack === "string" ? stack.match(/https?:\/\/[^\s()]+(?=:\d+:\d+)/g) ?? [] : [];
+  if (typeof e.filename === "string") files.push(e.filename);
+  return files.some((file) => file.startsWith(home) && bare(file) !== bare(page));
+}
+
 /** T-3307: this browser has no WebGL2, so the map cannot start. The failure screen says what to do and has no
  * button: nothing it could retry or skip would help. */
 export const noWebgl2 = signal(false);

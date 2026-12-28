@@ -28,10 +28,12 @@ export const startFilesRetried = signal(false);
 const MAX_LINE = 120;
 
 /** An error's first line as sent: quoted text (a name a player typed could be in it), URLs and paths, long hex names and
- * numbers replaced, so one error groups. */
+ * numbers replaced, so one error groups. Safari quotes the source it was evaluating: that stays when it is only a chain
+ * of names, which says where the error is. */
 export function failureLine(raw: string): string {
   return (raw.split(/\r?\n/)[0] ?? "")
-    .replace(/"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”/g, "<text>")
+    .replace(/(\(evaluating )?("[^"]*"|'[^']*'|`[^`]*`|“[^”]*”)/g, (all, evaluating: string | undefined, quoted: string) =>
+      evaluating && /^'[\w$.[\]]+'$/.test(quoted) ? all : `${evaluating ?? ""}<text>`)
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "<url>")
     .replace(/(?<![\w<])(?:[A-Za-z]:)?(?:[\\/][^\s:"'()[\]]+)+/g, "<path>")
     .replace(/\b[0-9a-f]{8,}\b/gi, "N")
