@@ -285,12 +285,16 @@ GAME_NONE = "- No game is open for you. A process you start in a tool call ends 
 GAME_FAILED = "- A game could not be opened for you (" + "{err}" + "). Work without one and say so in your report."
 
 
+def play_dir():
+    return Path(tempfile.gettempdir()) / "tw-play"
+
+
 def free_port():
     """A port in 6100-6199 that nothing listens on and no play.mjs game has a state file for."""
     base = random.randrange(100)
     for i in range(100):
         port = 6100 + (base + i) % 100
-        if (Path(tempfile.gettempdir()) / "tw-play" / ("%d.json" % port)).exists():
+        if (play_dir() / ("%d.json" % port)).exists():
             continue
         busy = False
         for host, fam in (("127.0.0.1", socket.AF_INET), ("::1", socket.AF_INET6)):
@@ -383,15 +387,62 @@ def open_game(tree, what, timeout_min, run_dir, say, banner_task=None):
     return game, instructions
 
 
+def _stop_play(tree, port, say):
+    try:
+        code, out = sh(["node", "trainworld/checks/play.mjs", "stop", "--port", str(port)], cwd=tree, timeout=90)
+        say("play.mjs stop :%d: exit %d %s" % (port, code, out.strip()[-200:]))
+        return code == 0
+    except Exception as ex:
+        say("play.mjs stop :%d failed: %s" % (port, ex))
+        return False
+
+
+def tree_game_ports(tree, say=None):
+    """Ports of open play.mjs games belonging to `tree`, via `play.mjs status` (which verifies each PID)."""
+    pdir = play_dir()
+    if not pdir.is_dir() or not any(pdir.glob("*.json")):
+        return []
+    try:
+        code, out = sh(["node", "trainworld/checks/play.mjs", "status"], cwd=tree, timeout=60)
+    except Exception as ex:
+        if say:
+            say("play.mjs status failed: %s" % ex)
+        return []
+    if code != 0:
+        if say:
+            say("play.mjs status: exit %d %s" % (code, out.strip()[-200:]))
+        return []
+    want = os.path.normcase(os.path.normpath(str(Path(tree).resolve())))
+    ports = []
+    for line in out.splitlines():
+        head, sep, gtree = line.rpartition(", tree ")
+        if not sep:
+            continue
+        m = re.match(r"^:(\d+)\s", head)
+        if not m:
+            continue
+        if os.path.normcase(os.path.normpath(str(Path(gtree.strip()).resolve()))) == want:
+            port = int(m.group(1))
+            if port not in ports:
+                ports.append(port)
+    return sorted(ports)
+
+
+def close_other_games(tree, skip_port, say):
+    """Stop open play.mjs games on `tree` other than skip_port; return (port, ok) pairs."""
+    results = []
+    for port in tree_game_ports(tree, say):
+        if port == skip_port:
+            continue
+        results.append((port, _stop_play(tree, port, say)))
+    return results
+
+
 def close_game(tree, game, say):
     """Stop the game (play.mjs stop ends its Chrome) and the Vite, by the pids and port this run recorded, nothing broader."""
     if not game:
         return
-    try:
-        code, out = sh(["node", "trainworld/checks/play.mjs", "stop", "--port", str(game["port"])], cwd=tree, timeout=90)
-        say("play.mjs stop: exit %d %s" % (code, out.strip()[-200:]))
-    except Exception as ex:
-        say("play.mjs stop failed: %s" % ex)
+    _stop_play(tree, game["port"], say)
     vite_pid = game.get("vite_pid")
     if run_history.same_process(vite_pid, game.get("vite_born")):
         try:
