@@ -355,7 +355,8 @@ fn t7546_a_branch_follows_its_moved_track() {
         } else {
             let mut d = a.w.net.edge_data(e).unwrap();
             d.ramps = vec![heights::LaidRamp::new(400.0, 600.0, Lv::of(1))];
-            let next = a.merge_op_into_plan(&Op::Edge { id: e, data: Some(d) }, &[]).unwrap();
+            let op = crate::track::wasm::test_util::lay_piece(&a.w.net, e, d);
+            let next = a.merge_op_into_plan(&op, &[]).unwrap();
             a.w.apply(Op::MovePlan(next)).unwrap();
         }
         let moved = a.save();
