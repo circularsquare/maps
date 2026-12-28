@@ -126,7 +126,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Narrowing or deleting only a middle piece under a crossover over three or more pieces leaves its level crossings as they were until something nearby is edited or the save is reloaded. Found by reading, not seen in a game.
   - Goal: The live game and a reloaded one have the same level crossings after such an edit
   - Other: notes/T-7641.md. Seen 12-24 on Asahikawa before any edit: junctions 2968 and 3978 keep crossings a fresh read has none for (notes/T-7575.md)
-- T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked (taking, 2026-12-28, agent t7647)
+- T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
@@ -393,8 +393,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay
-  - Context: Landings 1 and 2 are in: one function answers whether a turn's crossover fits. Before landing 3, a count on real saves (notes/T-7751-count-l3.md): which lines would still gain a crossover and why they lack it, with T-7962's four lines and Warsaw line 4. Then a plan for that shape, or close this with the table as the reason
+- T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay (taking, 2026-12-28, agent t7751c)
+  - Context: Landings 1 and 2 are in: one function answers whether a turn's crossover fits. Before landing 3, a count on real saves (notes/T-7751-count-l3.md): which lines would still gain a crossover and why they lack it, with T-7962's four lines and Warsaw line 4. Then a plan for that shape, or close this with the table as the reason. Plan: notes/T-7751-count-l3.md
   - Goal: After any edit a line has the crossover a stop click would lay, or a count shows none is missing
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed). Landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28; the 4 saved lines in notes/T-7960.md
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
