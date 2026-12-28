@@ -1,7 +1,10 @@
-"""A stop's name is its place's (docs/architecture.md "Real networks"): the next city's names can break it unseen."""
+"""A stop's name is its place's, a line's colour and side the map's (docs/architecture.md "Real networks"): the next
+city's data can break them unseen."""
 import unittest
+from unittest import mock
 
 import realauto
+import realcolour
 
 
 def named(rows, routes=()):
@@ -29,6 +32,42 @@ class Places(unittest.TestCase):
             return realauto.route_drop([{"route": "subway"}], [[(0, 0), (1, 0)]], [ways], {}, None, None, [])
         self.assertIsNone(reason([]))
         self.assertEqual(reason([42]), "no track in extract")
+
+    def test_colours(self):
+        def route(i, colour, stops):
+            return {"type": "relation", "id": i, "tags": {"type": "route", "route": "subway", "colour": colour},
+                    "members": [{"type": "node", "ref": j, "role": "stop"} for j in range(stops)]}
+        master = {"type": "relation", "id": 9, "tags": {"type": "route_master"},
+                  "members": [{"type": "relation", "ref": i, "role": ""} for i in (1, 2)]}
+
+        def colours(routes, region=None):
+            cfg = {"sources": [{"name": "osm", "adapter": "osm", "file": __file__}], **({"region": region} if region else {})}
+            with mock.patch("realcolour.json.load", return_value={"elements": [*routes, master]}):
+                return realcolour.line_colours(cfg, [{"feed": "osm", "route": "m9", "name": "x", "operator": ""}])
+        self.assertEqual(colours([route(1, "#aa3333", 3), route(2, "#33aa33", 5)], "xx"), ["#33aa33"])
+        blue = [route(1, "#0000ff", 3), route(2, "", 5)]
+        self.assertNotEqual(colours(blue, "xx"), [None])
+        self.assertEqual(colours(blue, "jp"), [None])
+        self.assertEqual(colours(blue), [None])
+
+    def test_side_from_two_directions(self):
+        def shape(lat, lons):
+            return [[lon, lat] for lon in lons]
+
+        def left(north_of_eastbound):
+            east = shape(0.0, (0.0, 0.005, 0.01))
+            # the other direction, its ways listed backwards
+            west = shape(north_of_eastbound, (0.0, 0.005, 0.01))
+            stops = [(1, (0.009, north_of_eastbound)), (2, (0.005, north_of_eastbound)), (3, (0.001, north_of_eastbound))]
+            osm = {"elements": [{"type": "relation", "id": 1, "tags": {"type": "route_master"},
+                                 "members": [{"type": "relation", "ref": 2}]},
+                                {"type": "relation", "id": 2, "tags": {"type": "route", "route": "subway"}, "members": []}],
+                   "shapes": {"m1": [east, realauto.oriented(west, stops, 1.0)]}}
+            return realauto.running_side(osm)[0]
+        self.assertIs(left(0.0001), False)
+        self.assertIs(left(-0.0001), True)
+        # one shared track, one direction ending 11 m sooner: no side
+        self.assertEqual(realauto.line_side([shape(0.0, (0.0, 0.00045)), shape(0.0, (0.00035, 0.0))]), 0)
 
     def test_worded_endings(self):
         for was, now in (("Central, Platform 9", "Central"), ("Epping Station, Platform 1", "Epping"),

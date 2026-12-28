@@ -1,4 +1,6 @@
 """Closed corridors on real networks such as Chengdu Metro Line 7."""
+import contextlib
+import io
 import os
 import sys
 import unittest
@@ -6,7 +8,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from realcorridors import Union, join_stops, line_items, map_chains, station_places  # noqa: E402
+from realcorridors import Union, join_stops, line_items, map_chains, print_moved_ends, station_places  # noqa: E402
 from test_real_tram import _fake_graph  # noqa: E402
 
 
@@ -134,3 +136,18 @@ class OneStopPerTrackTests(unittest.TestCase):
         pieces, nodes = self.pieces([[0, 0], [900, 0]], [[900, 0], [900, 100]], [[900, 100], [900, 900]]), Union()
         join_stops(pieces, [{0: 7, 1: 8}, {2: 8, 3: 9}], nodes)
         self.assertNotEqual(nodes.find(1), nodes.find(2))
+
+
+class MovedEndTests(unittest.TestCase):
+    def test_far_ends_are_named(self):
+        """T-8135: the build's log flags an end over 100 m out."""
+        def node(x, name):
+            return {"xy": [x, 0.0], "level": 0, "station": name and {"platform": 40, "name": name}}
+        model = {"nodes": [node(-120.0, "Far"), node(-24.0, "Near"), node(200.0, None)],
+                 "edges": [{"a": 0, "b": 2}, {"a": 1, "b": 2}],
+                 "moved_ends": [{"nodes": [0], "m": 120.0, "from": [0.0, 0.0]}, {"nodes": [1], "m": 24.0, "from": [0.0, 0.0]}]}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            print_moved_ends(model)
+        far, near = out.getvalue().splitlines()
+        self.assertIn("FAR end moved out: Far 120 m", far)
+        self.assertNotIn("FAR", near)

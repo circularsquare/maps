@@ -1083,6 +1083,11 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   Light rail and monorails entirely within 3.3 km of one scheduled large or medium airport with an
   IATA code are internal shuttles. An airport link with every stop inside and either end that close
   keeps running even above the usual 15 km mean stop spacing [T-8145].
+  A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
+  is dropped as a mapper's default only in Japan, and lines still without a colour share one palette
+  colour a name. An automatic city keeps to the side its metro's two directions are mapped on (without
+  a metro, its trams', then its trains'; `realauto.running_side`); `left` in `realauto.json` wins, and a
+  city whose tracks give no majority does not build until it has one [T-8146].
   A route whose line the track model cannot run (a terminal
   with more tracks than a node takes) is left out. A line of either kind with no room to turn back at its real last stop
   ends at the station `pipeline/realnet_ends.json` names, and a row that no longer fits its network stops the
@@ -1092,8 +1097,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   run when the saves are built, never in the game); lines on the same real track share double-track
   pairs, as many as their trains need [T-1305]; a station has one stop on a track, midway between the places
   its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
-  next node or platform runs on past its stop by what is missing, half a platform at most, so trains have
-  room to turn [T-8102]; a hop with no real track near (trams, monorails, people
+  next node or platform runs on past its stop by what is missing (the two ends of a line of two stops by half each), so trains have
+  room to turn [T-8102, T-8135]; a hop with no real track near (trams, monorails, people
   movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Track lies on its
   real level [T-1773, `pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a
   bridge, clamped to -3..3, with bridges and cuts under 400 m dropped where no other line crosses, and
