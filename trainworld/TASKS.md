@@ -147,6 +147,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8112 [P2] {L:small-fixes} {waits:cloud builder 1} A stop on a loop bus's road serves both ways
   - Context: Player's report 1797939303 (0.5 beta, board request g376): on a looping bus line with manual stops, a click on one road made two stops and on another only one. bus.rs on_route_at puts a single stop anywhere past the first point where out and back differ, also where the bus comes back on the same road.
   - Goal: One click stops every pass of the bus over that place, as on ordinary bus lines.
+- T-8113 [P3] {L:small-fixes} The first trip click can answer for another city
+  - Context: Seen once by T-7647's builder: in a just started Cosenza game, the first ask from Cosenza to Reggio answered for Messina (176.2 km, 'No road joins the two ends'); the next ask gave Reggio. From the code: the far zone is taken first, then the nearest place by mean trip end.
+  - Goal: The first answer is for the city clicked.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
