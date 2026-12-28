@@ -16,9 +16,9 @@ A Cable car button in the track bar and in the Modes window under Own track, unt
 
 What is missing is a tower where the cable goes straight on, since `cable_towers` puts a piece's end halfway between two. New rule, shorter than the old one:
 
-- **One bend, one tower.** Corners of a piece less than 40 m apart along it are one bend, and its tower stands in the middle of it. A click at a right angle needs one: `tangent_arc` turns about 95 degrees to reach it and makes two corners 27 m apart.
+- **One bend, one tower.** Consecutive corners of a piece, each less than 40 m along it from the one before, are one bend (a run of three too), and its tower stands in the middle of it. A click at a right angle needs one: `tangent_arc` turns about 95 degrees to reach it and makes two corners 27 m apart.
 - A tower stands at every bend and at every end of a piece, one per node.
-- A node gives its tower up when a piece at it has its first corner within 40 m of that end: that bend is the same click's.
+- A node gives its tower up when the cable goes on past it (never at a free end) and a piece at it has a corner within 40 m of that end and nearer to it than to the piece's other end: that bend is the same click's. So a piece shorter than 40 m doesn't take the tower from both its ends.
 - Between two of those, as few as leave no gap over `TOWER_GAP_M`, evenly spaced. None within `TOWER_STATION_M` of a stop, as now.
 
 The halfway case for piece ends goes. The tower counts and places in `t7883_cabins_go_round_at_both_ends` change with it: approved, list old and new.
@@ -44,7 +44,7 @@ Row `cable` in `TRACK_TYPES` after rubberTyred: mode `cable`, look `cable`, `sna
 
 `cable` in `TransitMode`, `TRANSIT_TYPES`, `MODES`, `GearMode`, `ModeIconKey`, `MODE_BIT` (128), `LOOK_MODES`, the rail set in lineVisibility.ts (next to monorail and rubberTyred). Stage 1's stand-ins go: `cabin: "train"` in trainTypes.ts, `mode: "train"` in fleets.ts, the `cars` case in MoneyTab.tsx, `blueprint.lengthLevel` in Blueprint.tsx, the `cabin` exception in trainPicks.test.ts. `TRANSIT_TYPES` goes in after monorail.
 
-**Hiding cable cars hides their towers**: towers are marks, and gradeMarks.ts reads the hidden levels and blueprints but not the hidden modes. A tower isn't drawn while `hidden.modes` has the cable's bit.
+**Hiding cable cars hides their towers**: towers are marks, and gradeMarks.ts reads the hidden levels and blueprints but not the hidden modes. While `hidden.modes` has the cable's bit, `GradeMarks.draw` passes `u_tower` as zeros: no new uniform, and gradeMarks.test.ts stays as it is.
 
 Check that nothing keeps the mode bits in 7 bits or a signed byte: 128 is the eighth.
 
@@ -201,4 +201,4 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 
 A player ticks Cable car, draws one by clicking, puts stations on it, runs a line and reads only the words above when something is refused. Prices as in section 4. No stand-in from stage 1 is left. Docs say it.
 
-Checked 12-28 (notes/T-7883-bar-check.md): simplest, five gaps, all folded in above.
+Checked 12-28 (notes/T-7883-bar-check.md): simplest, five gaps, all folded in above. Second check (notes/T-7883-bar-check2.md): passes, its two additions are in. No further check.

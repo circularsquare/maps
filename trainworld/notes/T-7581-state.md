@@ -56,7 +56,7 @@ brings each next landing with its plan, its check and its files.
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
-| T-7883 | cable cars as track, stage 1 of 6 | stage 1 on master 12-27 (a2c502f43). Next: the drawing, notes/T-7883-draw-plan.md (12-28), which takes stage 2 with it: towers are drawn, slow turns are dropped, the price waits for stage 4. Stage 4, the button, stations, prices and words: notes/T-7883-bar-plan.md (12-28, checked, fixes in), waits for the drawing, T-7795 and question 3 |
+| T-7883 | cable cars as track, stage 1 of 6 | stage 1 on master 12-27 (a2c502f43). Next: the drawing, notes/T-7883-draw-plan.md (12-28), which takes stage 2 with it: towers are drawn, slow turns are dropped, the price waits for stage 4. Stage 4, the button, stations, prices and words: notes/T-7883-bar-plan.md (12-28, checked twice, ready), waits for the drawing (done, ce55366dd, lands next round), T-7795 and question 3 |
 | T-7930 | boats in the type table | on master 12-27 |
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
