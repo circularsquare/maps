@@ -1,8 +1,8 @@
-# T-8186 plan: tracks that pass over each other beside a junction don't wait for each other
+# T-8186 plan: track crossing less than a level apart beside a junction is refused again
 
 Track lead, 12-28. [M] = measured on Anita's save by the orchestrator's agent, [R] = read, [I] = inferred. I ran nothing.
 
-**Hers, 12-28**, Tong Mi, Hong Kong: "it also says theres a junction when there isn't." And on the rule: "ideally i would have liked this to not be allowed but now that we allowed it idk what to do considering people have already built stuff like this. if its not on live id liek to disallow it. if it is i guess we can have the new rule." It is live, so the new rule.
+**Hers, 12-28**, Tong Mi, Hong Kong: "it also says theres a junction when there isn't." On letting such track through because it is live: "this is dumb. we should refuse it." And: "we should never be stopping refusing by just like overriding all refusals. thats ridiculous." This replaces the version of 7a93804e0, which let it through.
 
 ## Cause
 - [M] Red (double 25) passes under yellow's single 37, 98 and 111 m north of the mouth (node 35), 5.3 and 6.0 m lower. A level is 8 m.
@@ -13,32 +13,32 @@ Track lead, 12-28. [M] = measured on Anita's save by the orchestrator's agent, [
 - [R] How it came in: until T-7617 (80fbad913, 12-24; live since 0.5.2, 12-26) such a crossing was refused as less than a level apart. T-7617 leaves a branch's crossing beside its own junction to the junction, so that a flat branch isn't refused, and that test never asked for heights. An accident, not a decision.
 
 ## Rule
-R84, her yes 12-28. New: "Two moves through a node cross only where their tracks' drawn order swaps less than half a level apart, so side-by-side tracks carrying on never mark a junction."
-Old: "Two moves through a node cross only where their tracks' drawn order swaps, so side-by-side tracks carrying on never mark a junction."
-Such track is not refused, new or built: a refusal would also stop edits beside track people already have.
+None changes. R11 holds beside a junction too: "Tracks on different levels never meet unless a ramp joins them, and can't cross less than a full level apart." R84 keeps its text. **An exception to a refusal says yes only to the case it was made for:** here, a branch that crosses the track it leaves on the same level.
 
 ## Change
-`compile.rs`: `RailHit` also says whether the two pieces are half a level (4 m, half of `LEVEL_H`, one named constant) or more apart where the rails meet (`geom::height_at` of each piece at the hit; mind that the chords start at the node, so a piece's chainage may run the other way). **`order_ends` leaves such hits out; nothing else does.** The grouping of ends that run together (`together`, which sets `pos`) keeps reading all hits, as today: `pos` also decides how tracks join, and a save's joins must not change on load.
-With the hit left out, two ends that start apart keep the side they start on, which is right: neither changes sides on the other's level.
-Not dropping the swap for all ends that start apart: a level crossing beside a junction would then be counted nowhere, and Tallinn node 561 (all at 8 m) would lose a mark that is right. The comment on `parts_across` ("whose moves count it already") gets the exception.
+1. `net/rail_end.rs`: `parts_across` and its height test become one question, "is this crossing the junction's own": the ends lie apart and only part (as now), and both tracks are level and at the same height there, the test `find_crossings` already has for a flat crossing. Not at the same height: it is an ordinary crossing, and is judged as one (full level apart: fine; less: `CrossKind::Bad`, refused).
+2. Both callers ask it: `find_crossings` (`net/derive.rs`) and `flat_spans` (`wasm/bridges.rs`), which looks for crossings when the drawing tool places its ramps. Today that one skips the junction's own crossing too, so [I] a ramp is laid straight through it. Afterwards the tool sees it and puts the ramp past it where there is room.
+3. The refusal and its text are those of any such crossing. No new string.
 
-## Count first, on the held saves
-Every pair of moves lines use whose order comes from a hit: the height difference there, and the wait. **Stop and report** if more than a handful lie between 2 and 6 m, or if any pair 4 m or more apart is a crossing a player would call one.
+**Track already built** stays, runs as now (its trains go on waiting there) and gets the red mark a too-close crossing has elsewhere. An edit beside it isn't refused for it (`new_faults` in `world/history.rs` lets a fault that was there before pass: prove it with the test below). Blueprints with one can't be constructed until they are redrawn. Nothing is converted.
+
+## Count first, on the held saves (the orchestrator's agent has this)
+Every crossing skipped by `parts_across`, with the height difference, whether a ramp is involved, built or not. **Stop and report** if more than a few are under 1 m apart: those would be ordinary branches whose ramp starts right at the junction, and the tool then has to start such a ramp later before this can land.
 
 ## Check
-- One test beside `t6416`/`t3103` in the node tests, on R84's row: a double that dives under a branch beside its own junction, 5.7 m apart at the crossing: no pair crosses; the same at 3 m and on one level: both cross. Fails on master for the first.
-- `t6416_her_niigata_parallel_tracks_cross_nothing` by name (it is `#[ignore]`), as on master.
-- Held saves after: the pairs that go and the waits that go; none comes; every track joined as before. Anita's save: node 35 crosses nothing, line 2's wait there goes from 304 s to 0.
-- The riders comparison at landing: waits change, so trips do.
-- One picture of Tong Mi's north mouth: no junction mark. Changelog, area track, a fix: "Fixed trains waiting for track that passes over or under theirs beside a junction".
+- A row in `wasm/edit_table_tests.rs`, and one test on R11's row (four tests now): a branch off the far rail of a double, crossing the near rail beside the junction. On one level: accepted, as today. Drawn to go a level down with room past the crossing: accepted, and the two are on one level or 8 m apart where they cross. With no room: refused as less than a level apart. Fails on master for the last two.
+- In the same test: such a crossing laid without checks (as built in 0.5.2), then an edit to a neighboring piece: accepted.
+- **A check that knows no exceptions**, over the held saves and after each row of the edit table: any two pieces whose rails cross more than 25 m from a node they share are on one level, a full level apart, or listed in `net.crossings`. Not at every edit in the game. It is what would have caught this on 12-24. If it finds more on master than this fault, list them and go on (T-8190).
+- Played: her save, the red track at Tong Mi drawn again from the station's north mouth: accepted with the ramp elsewhere, or refused with the text. One picture of each.
+- Changelog, area track, a fix: "fixed track next to a junction being allowed to cross other track less than a level apart".
 
-Edit time: two height reads a hit, only at nodes of three or more pieces. Size: under an hour, Opus. After T-8185.
+Edit time: two height reads for a crossing already found. Size: about an hour, Opus. After T-8185.
 
 ## Production files
-trainworld/sim/src/track/compile.rs#*, trainworld/sim/src/track/net/rail_end.rs#parts_across, trainworld/sim/src/track/params.rs#*, trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md
+trainworld/sim/src/track/net/rail_end.rs#parts_across, trainworld/sim/src/track/net/derive.rs#find_crossings, trainworld/sim/src/track/wasm/bridges.rs#flat_spans, trainworld/sim/src/track/net.rs#*, trainworld/sim/src/track/wasm/edit_table_tests.rs#*, trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md
 
 ## Verdict
-VERDICT: simplest (one test where the order is read; no new data kept)
+VERDICT: simplest (one height test in the one exception; no new rule, no second kind of junction crossing)
 derived state: none
-visible: no waiting and no junction mark where tracks pass 4 m or more apart beside a junction
-goals: none further away
+visible: track that crosses less than a full level apart beside a junction is refused, as everywhere else
+goals: a refusal comes back that goal Track 4 names (a full level from track it crosses without joining), at her word
