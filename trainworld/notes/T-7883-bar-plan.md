@@ -3,7 +3,7 @@
 Planning session (T-7581), 12-28, read against trees t7795 and t7883. Design: notes/T-7883-track-design.md. Drawing: notes/T-7883-draw-plan.md.
 The template is T-7998 (rubber-tired metro, commit 68319932f): the same tables get the same kind of row. Below is only what a cable does differently.
 
-**Order**: after the cable drawing and T-7795 are on master (one set of rules, no `next: true`). Shares params.rs and the map files with T-7999: one after the other.
+**Order**: the cable drawing and T-7795 are on master (12-28, a9364c9d2), so one set of rules and no `next: true`. Shares params.rs and the map files with T-7999: one after the other.
 **Waits for Anita**: goal Track 4's lines (below), before the build starts. The price per km can come later: until she answers, `level_mult` stays at 7.0.
 
 ## What the player gets
@@ -42,11 +42,11 @@ Row `cable` in `TRACK_TYPES` after rubberTyred: mode `cable`, look `cable`, `sna
 
 ## 3. Its own mode everywhere
 
-`cable` in `TransitMode`, `TRANSIT_TYPES`, `MODES`, `GearMode`, `ModeIconKey`, `MODE_BIT` (128), `LOOK_MODES`, the rail set in lineVisibility.ts (next to monorail and rubberTyred). Stage 1's stand-ins go: `cabin: "train"` in trainTypes.ts, `mode: "train"` in fleets.ts, the `cars` case in MoneyTab.tsx, `blueprint.lengthLevel` in Blueprint.tsx, the `cabin` exception in trainPicks.test.ts. `TRANSIT_TYPES` goes in after monorail.
+`cable` in `TransitMode`, `TRANSIT_TYPES`, `MODES`, `GearMode`, `ModeIconKey`, `MODE_BIT` (the next free one: 256 if maglev, T-7999, is in and has 128), `LOOK_MODES`, the rail set in lineVisibility.ts (next to monorail and rubberTyred). Stage 1's stand-ins go: `cabin: "train"` in trainTypes.ts, `mode: "train"` in fleets.ts, the `cars` case in MoneyTab.tsx, `blueprint.lengthLevel` in Blueprint.tsx, the `cabin` exception in trainPicks.test.ts. `TRANSIT_TYPES` goes in after monorail.
 
 **Hiding cable cars hides their towers**: towers are marks, and gradeMarks.ts reads the hidden levels and blueprints but not the hidden modes. While `hidden.modes` has the cable's bit, `GradeMarks.draw` passes `u_tower` as zeros: no new uniform, and gradeMarks.test.ts stays as it is.
 
-Check that nothing keeps the mode bits in 7 bits or a signed byte: 128 is the eighth.
+Check that nothing keeps the mode bits in a byte: 256 is the ninth.
 
 - **Icon**: a cabin hanging from a sloping cable, drawn in icons.tsx in the bar's line style.
 - **Colors**: the builder picks one for the icon and one for the statistics bar, by the rule at `TRANSIT_COLOURS`. Near-equal is fine (Anita, 12-27: people hover for the breakdown).
