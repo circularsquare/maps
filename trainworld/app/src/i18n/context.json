@@ -2729,7 +2729,7 @@
   "toolNotes.lineNext": "Grey hint at the map's bottom left after the first stop of a new line is placed. touch: true on a touch screen.",
   "toolNotes.makeLine": "Button at the map's bottom left that makes the new bus or ferry line from the route drawn. Its hover is the key name Enter.",
   "toolNotes.moreLines": "Last row of the list of lines a removal would break, when there are more than five. count: 7.",
-  "toolNotes.changesLead": "Introduction to the save update card. Turn back means reverse at the end of a line.",
+  "toolNotes.changesLead": "Introduction to the update card for any save, regardless of version. Turn back means reverse at the end of a line.",
   "toolNotes.changesStopped": "Heading above lines that stopped running when the save opened.",
   "toolNotes.changesTrains": "Heading above lines that run less than half as many trains as before the save opened.",
   "toolNotes.changesRoute": "Heading above lines whose trains go a longer way between the same stops since the save opened.",

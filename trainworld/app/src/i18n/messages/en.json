@@ -2752,7 +2752,7 @@
   "toolNotes.lineNext": "{touch, select, true {Now tap the next station.} other {Now click the next station.}}",
   "toolNotes.makeLine": "Make line",
   "toolNotes.moreLines": "and {count, plural, one {# more line} other {# more lines}}",
-  "toolNotes.changesLead": "Your save was updated for v0.5. Trains need real track to turn back now.",
+  "toolNotes.changesLead": "Your save was updated. Trains need real track to turn back.",
   "toolNotes.changesStopped": "{count, plural, one {# line stopped running} other {# lines stopped running}}",
   "toolNotes.changesTrains": "{count, plural, one {# line lost over half its trains} other {# lines lost over half their trains}}",
   "toolNotes.changesRoute": "{count, plural, one {# line takes a longer route} other {# lines take a longer route}}",

@@ -24,7 +24,8 @@ import { openInactive, putInactive } from "./clockInactive";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
 import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
-import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, openFailReason, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
+import { afterRebuild, isPanic, kept, savedLines, MODEL_RESTORED, openFailReason, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
+import { ranInV04 } from "./ranInV04";
 import { copyOf, cs, dayPinned, dayShift, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { runningRelease } from "../game/release";
@@ -34,11 +35,12 @@ import { LEGACY_04_LEVEL } from "./cloud";
 function header(m: typeof kept = null): SaveHeader {
   const a = cs.api!;
   const counts = m?.fleets ?? a.fleets();
+  const { lineIds, running } = m ?? savedLines(a);
   const fleets: Partial<SaveHeader> = {}, inactive = savedInactive();
   FLEET_FIELDS.forEach((key, i) => { if (counts[i]) fleets[key] = counts[i]; });
   return {
     ...(cs.drawings.length ? { drawings: cs.drawings } : {}),
-    game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
+    game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), running, ...savedLineRecords(lineIds, cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
 }
 /** The inactive cities a save made now opens with. */
 const savedInactive = () => saves.nextInactive?.ids ?? inactiveCities();
@@ -424,7 +426,9 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.loan = mode ==="sandbox" ? null : loanFromSave(h);
   cs.opened = h.opened;
   mainState.convertedOnLoad = converted;
-  restart(h.clock, from, !fresh && (decoded.header.level ?? 0) <= LEGACY_04_LEVEL ? "v0.4" : undefined);
+  const legacy = !fresh && (decoded.header.level ?? 0) <= LEGACY_04_LEVEL;
+  const ran = fresh ? undefined : h.running ?? (legacy ? ranInV04(a.lines_info(), lineDays) : []);
+  restart(h.clock, from, legacy ? "v0.4" : undefined, ran);
   return converted;
 }
 

@@ -22,14 +22,13 @@ import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMe
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked, upkeepAtLoad } from "./clockWorked";
-import { bookTrains, lineDays, moneyState } from "./clockMoney";
+import { bookTrains, moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_META, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
 import { anchorSpec, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
 import { EDGE_COL, EDGE_INFO_STRIDE, MARKER_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
-import { ranInV04 } from "./ranInV04";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -852,7 +851,7 @@ export function sendHome() {
 }
 
 /** After a load or a new game: the clock, fresh state, a new snapshot for demand. */
-export function restart(t: number, from: "autosave" | "file" | "new", source?: "rebuilt" | "sideSwitched" | "v0.4") {
+export function restart(t: number, from: "autosave" | "file" | "new", source?: "rebuilt" | "sideSwitched" | "v0.4", ran?: number[]) {
   const sameNumbers = source === "sideSwitched", reason = sameNumbers || source === "rebuilt" ? "rebuilt" : undefined;
   cs.midLoad = false;
   forgetKeeps();
@@ -883,10 +882,9 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   send({ kind: "diagramCities", cities: cs.diagramCities });
   send({ kind: "newHeadway", seconds: cs.newLineHeadway });
   // A Community view lists its changes too: Save writes the copy converted, so a later open has none to list.
-  const conversion = source === "v0.4" ? cs.api : null;
+  const changes = ran ? [...cs.api!.load_changes(Uint32Array.from(ran))] : [];
   // Someone only looking (a view loads into no slot) isn't asked to redraw stations.
-  const skipLegacy = cs.legacyAsked || !conversion || saves.loadingInto === "";
-  const changes = conversion ? [...conversion.load_changes(Uint32Array.from(ranInV04(conversion.lines_info(), lineDays)))] : [];
+  const skipLegacy = cs.legacyAsked || source !== "v0.4" || saves.loadingInto === "";
   // what the open bought (`buy_missing`) is in the ledger before the first state, and said once the player can see it
   const bought = reason ? undefined : bookTrains(cs.api!.take_trains_bought(), true);
   send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(sameNumbers ? { sameNumbers } : {}), ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes, bought });

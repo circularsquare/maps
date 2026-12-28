@@ -884,7 +884,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   parts, and Download puts the parts in the file without joining them [T-3869]: a page short of memory refuses big
   buffers first. A save, copy or download that fails for memory is tried again after 1 s, then just after every demand
   worker is replaced (the memory they held is free until the replacements reopen it; half the solving workers go
-  for the session, as at T-2867); an autosave has them replaced at most once in 10 minutes. The header keeps `city: nyc` and adds optional region and pack metadata. The header's per-line records (`fares.lines`, `lineDays`, `notes`, `shapes`, `madeSymbols`, `hidden`) are written under the line ids a load will give, as the track bytes number lines densely [T-4713]; a panic recovery reopens such a copy too, so it moves the worker's own records to the new ids before it restarts [T-4764]. The
+  for the session, as at T-2867); an autosave has them replaced at most once in 10 minutes. The header keeps `city: nyc` and adds optional region and pack metadata. The header's per-line records (`fares.lines`, `lineDays`, `running`, `notes`, `shapes`, `madeSymbols`, `hidden`) are written under the line ids a load will give, as the track bytes number lines densely [T-4713]; a panic recovery reopens such a copy too, so it moves the worker's own records to the new ids before it restarts [T-4764]. The
   network bytes are TWT7 [T-3953, level 44; notes/T-3444-design/07-saves.md]: the magic and origin as TWT6's, then
   a body level (its layout, counted on its own, every level at `BODY_LEVEL` in `sim/src/track/save.rs`; a higher one is a newer save), the frame (Mercator in the game,
   T-306) and the running side, then nodes, stations naming their node, from body level 3 [T-3959] the
@@ -931,7 +931,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   like any other line's. Every zone's track, service and money is in the one
   network [T-116]. The header's `ledger`, `hours` and `regions` (per zone id, "" for outside every
   zone) hold the history charts' data, loaded back as they were, so a reload keeps the charts; money
-  is saved to the dollar and rides to a tenth. The header's `lineDays` [T-2787] keeps each line's last 31 days
+  is saved to the dollar and rides to a tenth. The header records the ids of lines with built service in `running`, including inactive cities, so loading can report lines that stopped [T-7469]. Its `lineDays` [T-2787] keeps each line's last 31 days
   of fares and running cost, by line id as flat `[day, fares, running]` triples to $100 (a line's panel
   plots the 30 whole days; a deleted line's go with it at the next hour; absent in older saves, which
   start empty; days after the save's clock are dropped on load, as settling pays them again). Ledger entries' `points` are whole points; the

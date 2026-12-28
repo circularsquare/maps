@@ -18,7 +18,7 @@ import { renumberLineRecords } from "./clockEdits";
 import { bindCashSync, cs, gameNow, mode, send, setMode, wasmMB } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
 import type { EditOp } from "./protocol";
-import { LINE_INFO_STRIDE } from "./infoRows";
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- Rust panics (T-1007)
 //
@@ -42,7 +42,7 @@ const MAX_PANICS = 8;
 
 type Counts = { cash: number; fleets: Uint32Array };
 /** the network as of the last whole copy (`journal` holds the edits after it), and cash and fleet as of the last edit */
-type Kept = Counts & { net: Uint8Array; lineIds: Map<string, string> | null };
+type Kept = Counts & { net: Uint8Array } & ReturnType<typeof savedLines>;
 export let kept: Kept | null = null;
 bindCashSync((cash) => { if (kept) kept.cash = cash; });
 function countsNow(a: TrackApi): Counts {
@@ -50,15 +50,19 @@ function countsNow(a: TrackApi): Counts {
 }
 /** T-4713: the id each live line has after a load: a save numbers lines densely (sim save.rs), so a line deleted
  * earlier moves every later line down by one. null when the model cannot answer, so ids stay as they are. */
-export function loadedLineIds(a: TrackApi): Map<string, string> | null {
+export function savedLines(a: TrackApi) {
   try {
-    const info = a.lines_info(), ids = new Map<string, string>();
-    for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) ids.set(String(info[i]), String(ids.size));
-    return ids;
-  } catch { return null; }
+    const info = a.lines_info(), lineIds = new Map<string, string>(), running: number[] = [];
+    for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
+      // Like load_changes, count built service even in an inactive city.
+      if (info[i + LINE_COL.built] === 1) running.push(lineIds.size);
+      lineIds.set(String(info[i + LINE_COL.id]), String(lineIds.size));
+    }
+    return { lineIds, running };
+  } catch { return { lineIds: null, running: undefined }; }
 }
 function modelNow(a: TrackApi): Kept {
-  return { net: a.save(), lineIds: loadedLineIds(a), ...countsNow(a) };
+  return { net: a.save(), ...savedLines(a), ...countsNow(a) };
 }
 
 // ---------------------------------------------------------------- the crash copy (T-4457)

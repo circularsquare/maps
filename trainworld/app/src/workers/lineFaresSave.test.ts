@@ -9,7 +9,7 @@ Object.assign(globalThis, {
   location: { search: "", hash: "", href: "http://localhost/", hostname: "localhost" },
   postMessage: () => {},
 });
-const { loadedLineIds, newModel } = await import("./clockPanic");
+const { savedLines, newModel } = await import("./clockPanic");
 const { apply, savedLineRecords } = await import("./clockEdits");
 const { goneLineFares, loadFares, tidyLineFares } = await import("./clockFares");
 const { loadLineDays, savedLineDays } = await import("./clockMoney");
@@ -75,7 +75,7 @@ same("before the save");
 const old = lineIds();
 const header = {
   game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), city: "nyc", clock: DAY * 86400, cash: a.cash(),
-  ...savedLineRecords(loadedLineIds(a), cs.fares, savedLineDays(), cs.lineNotes, a),
+  ...savedLineRecords(savedLines(a).lineIds, cs.fares, savedLineDays(), cs.lineNotes, a),
 } as SaveHeader;
 const file = await encodeSave(header, a.save());
 

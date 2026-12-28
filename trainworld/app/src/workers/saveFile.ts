@@ -158,6 +158,8 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   /** T-2787: each line's recent days of money, by line id: [day, fares, running cost] flattened, US$M,
    * oldest first (the last month); absent in older saves, which start with no history */
   lineDays?: Record<string, number[]>;
+  /** Dense line ids for load_changes. An empty list means no lines ran. */
+  running?: number[];
   /** T-685: each region's star, the game second it was earned; absent in older saves */
   stars?: Record<string, number>;
   /** T-1437: each region's higher goals by share (%), the game second each was reached; absent in older saves */
@@ -395,7 +397,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   drawings: true,
-  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
