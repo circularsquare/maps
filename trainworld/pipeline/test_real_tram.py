@@ -82,6 +82,20 @@ class RealTramTests(unittest.TestCase):
         self.assertEqual([model["nodes"][0]["level"], model["nodes"][1]["level"]], [0, 0])
         self.assertEqual([model["nodes"][2]["level"], model["nodes"][3]["level"]], [-1, -1])
 
+    def test_a_line_end_has_room_to_turn(self):
+        """docs/architecture.md, "Real networks": the end 73 m from the next stop runs on, the other stays."""
+        xs = [0.0, 73.0, 1000.0]
+        polys = [np.array([[a, 0.0], [(a + b) / 2, 0.0], [b, 0.0]]) for a, b in zip(xs, xs[1:])]
+        doc = {"pieces": [{"id": i, "pairs": 1, "ends": [i, i + 1]} for i in range(2)],
+               "lines": [{"path": [[0, 1, 0], [1, 1, 0]], "stops": [0, 1, 2], "tph": [6, 6, 6]}]}
+        net = {"lines": [{"kind": "tram", "cars": 2, "stops": [0, 1, 2], "feed": "osm", "name": "11"}],
+               "stations": [{"name": n, "key": n} for n in "abc"]}
+        model = realshared.track_model(doc, polys, net)
+        self.assertEqual([n["xy"][0] for n in model["nodes"]], [-17.0, 73.0, 1000.0])
+        self.assertEqual([(m["nodes"], m["m"]) for m in model["moved_ends"]], [([0], 17.0)])
+        for e in model["edges"]:
+            self.assertTrue(np.all(np.diff(reallevels.edge_line(model, e)[:, 0]) > 0))
+
 
 if __name__ == "__main__":
     unittest.main()

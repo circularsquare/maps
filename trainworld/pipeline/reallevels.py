@@ -31,6 +31,7 @@ from scipy.spatial import cKDTree
 
 from geom import overlay
 from realgraph import layer_of
+from realshared import platform_reach
 
 STEP = 10.0
 NEAR = 15.0
@@ -175,12 +176,11 @@ def assign(model, graph, tram_edges=frozenset()):
             break
     level = [0 if v is None else v for v in level]
 
-    # each end's flat stretch: the platform's reach along the edge (the sim's `platform_reach`: half
-    # of it, all at a terminus) and 10 m, or the lead; a platform reaching past the short edge to the
-    # node carries on into that node's other edges
+    # each end's flat stretch: the platform's reach along the edge and 10 m, or the lead; a platform
+    # reaching past the short edge to the node carries on into that node's other edges
     def reach(ni):
         st = nodes[ni].get("station")
-        return (st["platform"] if deg[ni] <= 1 else st["platform"] / 2) + 10 if st else 0.0
+        return platform_reach(st["platform"], deg[ni] <= 1) + 10 if st else 0.0
     at_node = defaultdict(list)
     for ei, e in enumerate(edges):
         at_node[e["a"]].append((ei, e["b"]))
