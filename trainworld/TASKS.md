@@ -547,8 +547,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} 24 big airports get no airport trips
-  - Context: From T-5640's plan (notes/T-5640-plan.md, the list): the pack builder skips an airport with no passenger count, and 24 airports over 0.5 million passengers a year sit in zones without airport trips, Islamabad, Phnom Penh, Vientiane and Yangon the biggest. World data's: counts in airport_passengers.csv, then a pack run. T-3270 (Eurostat) covers part of Europe.
+- T-8110 [P2] {L:airports} Dublin and 24 other airports get airport trips
+  - Context: The pack builder skips an airport with no passenger count. Counts with sources for Dublin (T-5640's plan, with its 0.95) and nine others are in scratch/orchestrator/t8110; four more wait for Anita's download OK, three have a rough figure, eight none. Left: the rows in airport_passengers.csv, then one airports pass, after the border run.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
