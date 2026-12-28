@@ -1,5 +1,7 @@
 # T-8054 plan
 
+**Call made mid-build, 12-28 08:41 (orchestrator, answering stack20's question 1):** A: run agent_cargo.py check once, it changes nothing the landing agent uses (it waits by itself if cargo is busy). Then report. Question: "Report rejected by runner hook because stack20 has uncommitted-vs-master sim/ changes in HEAD (ff6311441) without a tw-sim-checked stamp. Decision says never build there because the landing agent uses stack20. Options: (A) run venv/Scripts/python.exe trainworld/tools/agent_cargo.py check once to stamp tw-sim-checked (no edits, no WASM build), or (B) orchestrator takes the report directly / stamps it after landing agent finishes. I recommend (A) only if the landing agent is not currently holding cargo on stack20, else (B). Which should I do?"
+
 **From the check (12-28, notes/T-8054-check.md; these win over the text below):**
 - **Only landing 1 is built.** Landings 2 and 3 are not: T-8106 and T-7783 can do without them, and they are about 145 minutes for about 50 lines with four waypoint traps and no fault fixed. T-8054 closes with landing 1.
 - **`promoted_stand_in`** (wasm/platforms.rs, about 1351) also calls `pin_with_twin` and `with_runs` on open normal lines; the leaving copy's pin can get lost there. Move it to `move_visit` / `change_stop` like step 2, or say in the report why it stays.
