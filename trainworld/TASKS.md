@@ -458,9 +458,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
-- T-8186 [P2] {L:track-rework} {waits:Anita on R84; then the track lead's plan} Tracks crossing 100 m away show a junction at stations
-  - Context: Second half of T-8185, Anita's Tong Mi. Her red double runs 5 to 6 m under a yellow single about 100 m north of node 35. rail_pairs_hit drops the heights, so order_ends flips their order at the node: a full junction with 5 min 4 s of delay, all false. Measured in notes/T-8185.md. Its landing needs the riders comparison.
-  - Goal: A station shows a junction only where tracks at its mouth join or cross
+- T-8186 [P2] {L:track-rework} {waits:Anita on R84; then the track lead's plan} Track passing under another near a station holds trains there
+  - Context: Second half of T-8185, Anita's Tong Mi. Her red double is 5.7 m under a yellow single where they cross, 105 m north of node 35. The game wants 8 m, so it counts a crossing, at the station's mouth: 5 min 4 s of delay. Clear, refused, or marked elsewhere: track lead, then Anita. Measured in notes/T-8185.md.
+  - Goal: Where tracks near a station pass under each other, the game says what is wrong, or nothing is
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
