@@ -340,7 +340,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-27: 'we should be able to filter in lines view exact mode though, like metro vs intercity'. Metro, Train, Intercity and High speed each get a button in Show. Only the Lines view changes: statistics and the map stay. It comes in place of line tags; players' requests are in the notes.
   - Goal: A player shows or hides metro, train, intercity and high speed lines apart in the Lines tab
 - T-8070 [P2] {L:other-modes} Statistics split metro and intercity from other trains
-  - Context: Anita 12-27: 'would be nice to get these split for statistics too.' The transit share bars and hovers, the trip explorer's shares, station departures and their filter. The map's Show modes and the pool of owned cars stay; a metro line still counts as a train line for achievements. Two more bar colors: draft them, show her.
+  - Context: Anita 12-27: 'would be nice to get these split for statistics too.' The transit share bars and hovers, the trip explorer's shares, station departures and their filter. The map's Show modes and the pool of owned cars stay; a metro line still counts as a train line for achievements. Bars take the icon colors ("nearly identical colors is fine"), with a hover naming each: notes/T-8068.md.
   - Goal: Shares and departures show metro and intercity apart from trains under the 0.6 rules
 - T-8071 [P3] {L:other-modes} {after:T-7795} The wiki tells the 0.6 rules only
   - Context: The second, small landing of notes/T-7795-plan.md: the wiki's pages drop today's train types and prices once the switch between the two sets of rules is gone. Docs only.
