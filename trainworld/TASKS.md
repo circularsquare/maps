@@ -253,7 +253,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
-- T-8203 [P2] {L:other-modes} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} {waits:t8125, t7911b and t8186 on master (same files); then Opus, part 1 of notes/T-8203-plan.md} Each line stores its own mode
   - Context: Anita 12-28: every mode check refers to an actual stored mode. A tram, monorail, maglev or cable car line's mode is worked out from the track under its stops, so with all stops removed it becomes a Train line. Place 1 and copies 5 and 7 in notes/mode-inferred-audit.md. Touches saves; needs a plan.
   - Goal: A line keeps the mode the player gave it whatever happens to its stops, and everything reads that one
 - T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode

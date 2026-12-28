@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-28-61",
+    "title": "Train type picker on lines that lost their tram, monorail, maglev or cable stops?",
+    "text": "Lines will keep their mode when you remove their stops. So a tram line whose last tram stop is gone, with only train stations left, stays a tram line, and today nothing lets a player turn it back into a train line. May the train type picker (Train, Metro, Intercity, High speed) also show on such a line, with nothing selected? The same for a line with no stops left. No new text. I'd say yes.",
+    "since": "2026-12-28",
+    "by": "orch11",
+    "role": "main"
+  }
+]
