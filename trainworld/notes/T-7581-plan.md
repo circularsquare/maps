@@ -332,7 +332,7 @@ If step 4 is still too hard, the proposal says so and shows her the closest sett
 
 **Before trusting it**: the two checks above hold in every run, step 4 comes to C's profit, and riders in B and C differ only on lines the new train, tram and boat numbers touch, or on lines that share riders with one.
 
-**Order**: before 8's level height, 16 and the switch's deletion (T-7795), which takes B away.
+**Order**: before 8's level height, 16 and 0.6 itself. The switch's deletion (T-7795) may land in between: B needs the switch, and T-8004's tree has it. That tree stays until T-8004 is closed, and a game counted again runs there, with T-8086 taken in.
 
 ## Old games
 
