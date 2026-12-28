@@ -232,7 +232,7 @@ Vite 8 + TypeScript 7 + MapLibre GL 6.13 + Preact 11 signals (no Vite TSX plugin
 Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 - `src/main.ts`: wires map, workers, UI, URL switches
-- `page-start.js`: inline in the page; one reload, then a message, when its own files fail or hang
+- `page-start.js`: sets up the loading card inline in the page. One reload, then a message, when its own files fail or hang
 - `src/perfFlags.ts`: `?perfOff=...` A/B switches
 - `src/same.ts`: `sameNumbers` (`Object.is` each) and `sameBytes` (bit for bit), the one copy of each
 - `src/video.tsx`: video recording overlay entry
@@ -473,7 +473,7 @@ Network diagram (docs/ui-diagram.md).
 - `LoadingScreen.tsx`, `DemandStopped.tsx`, `FiguresStopped.tsx`, `ModelStopped.tsx`, `MemoryWarn.tsx`, `BasemapNote.tsx`, `NewVersion.tsx`, `InstallBanner.tsx`: loading, error, memory and install prompts
 - `Debug.tsx`, `Spinner.tsx`, `Modal.tsx`, `ColourPicker.tsx`, `widgets.tsx`, `src/game/bullet.ts`: debug readout, modal, colour picker, controls, SVG bullets
 - `locate.ts`, `src/game/keys.ts`, `hideUi.ts`, `tip.ts`, `src/game/blurHold.ts`, `scroller.ts`: camera locate, keys, F2 hide, `data-tip`, scroll
-- `useClockQuery.ts`, `updates.ts`, `style.css`, `zenmaru.css`: clock query hook, release notes, theme tokens, font slices
+- `useClockQuery.ts`, `updates.ts`, `loading-card.css`, `style.css`, `zenmaru.css`: clock query hook, release notes, inline loading card and theme tokens, UI styles, font slices
 
 #### inspector/
 

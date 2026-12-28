@@ -1,3 +1,5 @@
+import { pageColours, UI_SCALE } from "./src/game/pageAppearance.ts";
+import { bunnyTrain } from "./src/ui/bunnyTrain.ts";
 import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -422,7 +424,7 @@ function asciiWorkerAssets(): Plugin {
   };
 }
 
-/** page-start.js inline at index.html's marker, with its two texts in every language; and the logo's data address. */
+/** page-start.js inline at index.html's marker, with the same train and text as the game. */
 function pageStart(): Plugin {
   const marker = "<!--page-start-->";
   return {
@@ -432,17 +434,21 @@ function pageStart(): Plugin {
       handler(html) {
         const texts = Object.fromEntries(LANGS.map((lang) => {
           const m = JSON.parse(readFileSync(resolve(here, `src/i18n/messages/${lang}.json`), "utf8")) as Record<string, string | undefined>;
-          const said = m["clockClient.startTimeout"], button = m["demandStopped.reload"];
-          if (!said || !button) throw new Error(`page-start.js: ${lang}.json lacks one of its two texts`);
-          return [lang, [said, button, isRtl(lang) ? "rtl" : "ltr"]];
+          const said = m["clockClient.startTimeout"], button = m["demandStopped.reload"], loading = m["loadBar.game"];
+          if (!said || !button || !loading) throw new Error(`page-start.js: ${lang}.json lacks a start text`);
+          return [lang, [said, button, isRtl(lang) ? "rtl" : "ltr", loading]];
         }));
         const script = readFileSync(resolve(here, "page-start.js"), "utf8").replace(/^\s*\/\/.*\r?\n/gm, "")
+          .replace("__PAGE_COLOURS__", () => pageColours.toString())
+          .replace("__UI_SCALE__", JSON.stringify(UI_SCALE))
           .replace("__TEXTS__", () => JSON.stringify(texts).replace(/</g, "\\u003c"));
         if (!html.includes(marker)) throw new Error(`page-start.js: index.html has no ${marker}`);
         // the website's Jekyll reads these as its own
         if (/\{\{|\{%/.test(script)) throw new Error("page-start.js: the inline script holds {{ or {%");
-        const logo = encodeURIComponent(readFileSync(resolve(here, "public/favicon.svg"), "utf8"));
-        return html.replace(marker, () => `<script>\n${script}</script>`).replace("__LOGO__", () => logo);
+        const css = readFileSync(resolve(here, "src/ui/loading-card.css"), "utf8");
+        return html.replace(marker, () => `<script>\n${script}</script>`)
+          .replace("<!--loading-card-css-->", () => `<style>${css}</style>`)
+          .replace("<!--bunny-train-->", () => bunnyTrain);
       },
     },
   };

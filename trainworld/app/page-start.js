@@ -22,6 +22,7 @@
   // the choice i18n/index.ts startLanguage makes
   function language() {
     var picks = [new URLSearchParams(location.search).get("lang")];
+    if (picks[0] === "pseudo") return "en";
     try { picks.push(localStorage.getItem("trainworld-lang")); } catch (e) {}
     for (var i = 0; i < picks.length; i++) if (texts.hasOwnProperty(picks[i])) return picks[i];
     var tags = navigator.languages || [navigator.language];
@@ -35,12 +36,33 @@
     return "en";
   }
 
+  var lang = language(), text = texts[lang], saved;
+  try { saved = JSON.parse(localStorage.getItem("trainworld-ui")); } catch (e) {}
+  var colours = (__PAGE_COLOURS__)(saved || {});
+  document.documentElement.dataset.theme = colours.theme;
+  document.documentElement.dataset.shade = colours.shade;
+  var scale = __UI_SCALE__;
+  var size = saved && saved.v >= scale.since && saved.display ? saved.display.uiScale : undefined;
+  document.documentElement.style.setProperty("--ui", size === undefined ? scale.initial :
+    isFinite(size) ? Math.min(scale.max, Math.max(scale.min, size)) : 1);
+  // Only the card knows its translation is available. The game may fall back to English.
+  var card;
+  // Interactive comes before deferred modules, even while they are still downloading.
+  document.addEventListener("readystatechange", function () {
+    if (document.readyState !== "interactive") return;
+    card = document.getElementById("loading-root");
+    if (!card) return;
+    card.lang = lang;
+    card.dir = text[2];
+    card.hidden = !!box;
+    var label = card.querySelector(".big");
+    if (label) label.textContent = text[3];
+  }, { once: true });
+
   function show() {
     if (box) return;
     if (!document.body) return document.addEventListener("DOMContentLoaded", show);
-    var lang = language(), text = texts[lang], shade;
-    try { shade = JSON.parse(localStorage.getItem("trainworld-ui")).shade; } catch (e) {}
-    var dark = shade ? shade === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    if (card) card.hidden = true;
     box = document.createElement("div");
     box.id = "page-start";
     box.lang = lang;
@@ -48,14 +70,13 @@
     box.setAttribute("role", "alert");
     box.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;display:flex;flex-direction:column;" +
       "align-items:center;justify-content:center;padding:24px;text-align:center;font:18px/1.5 system-ui,sans-serif;" +
-      (dark ? "background:#262120;color:#ebe3de" : "background:#fbf7f0;color:#4b403a");
+      "background:var(--bg);color:var(--text)";
     var p = box.appendChild(document.createElement("p"));
     p.textContent = text[0];
     p.style.cssText = "max-width:28em;margin:0 0 16px";
     var button = box.appendChild(document.createElement("button"));
     button.textContent = text[1];
-    button.style.cssText = "font:inherit;padding:8px 20px;border-radius:8px;background:none;color:inherit;cursor:pointer;border:2px solid " +
-      (dark ? "#e08aa0" : "#d9788e");
+    button.style.cssText = "font:inherit;padding:8px 20px;border-radius:8px;background:none;color:inherit;cursor:pointer;border:2px solid var(--accent)";
     // set here: the content policy refuses an onclick attribute
     button.onclick = function () { location.reload(); };
     document.body.appendChild(box);
@@ -89,5 +110,10 @@
     // a message still waiting for the body goes too
     document.removeEventListener("DOMContentLoaded", show);
     if (box) box.remove();
+    if (card) {
+      card.hidden = false;
+      card.removeAttribute("lang");
+      card.removeAttribute("dir");
+    }
   });
 })(__TEXTS__);

@@ -6,7 +6,7 @@
 // starts. If demand cannot load, a screen says so and offers a way on; it takes every key until then.
 // T-950: so does a load that can never finish (the game itself not starting, or nothing moving).
 
-import { h, render } from "preact";
+import { h, hydrate, render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { countGraphicsFailure } from "../game/account";
@@ -19,8 +19,8 @@ import { loadFailText } from "../game/loadText";
 import { leaveToMenu, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockClient";
 import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
 import { blockKeysOutside } from "../game/keys";
-import { LoadBar } from "../map/LoadBar";
-import { BunnyTrain } from "./Spinner";
+import { LoadBar, loadBarTip } from "../map/LoadBar";
+import { bunnyTrain } from "./bunnyTrain";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
 
@@ -154,7 +154,7 @@ function LoadingCard() {
           onPointerDown={(e) => e.stopPropagation()} onClick={() => dismissLoadingCard()}>
           <Icon.cross />
         </button>}
-        <BunnyTrain />
+        <div class="bunny-train" aria-hidden="true" dangerouslySetInnerHTML={{ __html: bunnyTrain }} />
         <p class="big">{step}</p>
         <LoadBar fraction={fraction} step={step} />
         <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{starting && quiet > 0 ? <span>{quietText(quiet)}</span> : left != null && <span>{leftText(left)}</span>}</p>
@@ -245,11 +245,11 @@ export function startLoadingGate() {
   const root = document.createElement("div");
   document.body.appendChild(root);
   render(h(LoadingScreen, null), root);
-  // the card is centred over the map (in the map column, under the top bar; not in the map's own
-  // container, which MapLibre wants empty when it starts)
-  const card = document.createElement("div");
-  document.getElementById("main")?.appendChild(card);
-  render(h(LoadingCard, null), card);
+  const card = document.getElementById("loading-root")!;
+  // Hydration keeps the running animations, but skips attributes. Only the game has the hover text.
+  const bar = card.querySelector<HTMLElement>(".load-bar");
+  if (bar) bar.dataset.tip = loadBarTip(0, STAGE_TEXT.game);
+  hydrate(h(LoadingCard, null), card);
   // While the failure screen is up, keys go nowhere but its buttons (the map's, the tools', space
   // for the clock)
   // (T-3630: but the feedback form, a dialog of its own, takes its typing)

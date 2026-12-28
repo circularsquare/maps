@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="pink">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,9 +8,7 @@
     <!-- here, not in the stylesheet: the map sizes its canvases from #map, so #map must never take its size from
          them. Without this a page whose stylesheet failed grows the map without end. -->
     <style>#map { contain: size; }</style>
-    <!-- the logo while the scripts load: #map is empty until the map is made in it, so no code takes it away.
-         vite.config.ts pageStart fills in favicon.svg -->
-    <style>#map:empty::before { content: ""; position: fixed; inset: 0; background: url("data:image/svg+xml,__LOGO__") center / 64px no-repeat; }</style>
+    <!--loading-card-css-->
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; worker-src 'self' blob:" />
     <title>trainsworld</title>
     <meta name="description" content="Build trains around the world! A free web train building game." />
@@ -42,6 +40,15 @@
         <div id="map"></div>
         <div id="tools-root"></div>
         <div id="debug-root"></div>
+        <!-- No whitespace nodes before the train or its parents: moving them during hydration restarts the animation. -->
+        <div id="loading-root"><div class="loading-card-wrap"><div class="loading-card-pos"><div
+            class="loading-card" role="status"><div class="bunny-train" aria-hidden="true"><!--bunny-train--></div>
+              <p class="big"></p>
+              <span class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="load-fill" style="width:0%"></i></span>
+              <p class="load-left small muted num"><span>0%</span></p>
+            </div>
+          </div></div>
+        </div>
       </div>
     </div>
     <script nomodule src="legacy-browser.js"></script>

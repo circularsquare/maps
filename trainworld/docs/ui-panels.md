@@ -15,7 +15,7 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   Noto Sans merged in for every other script, Greek and Cyrillic included, so a word never mixes the two; Zen Maru's Latin is extended with the Vietnamese, Latin Extended-A and Romanian letters it lacked by `pipeline/zenmaru_ext.py`); kana and kanji are drawn in the system font for now
   [T-057, notes/T-056.md].
 - **Few colour tokens**: background, text, one accent, plus `--bad`, `--warn` and `--yellow` for warnings, as
-  CSS variables (`ui/style.css`); everything else is mixed from them, so a theme is a token swap.
+  CSS variables (`ui/loading-card.css` and `ui/style.css`); everything else is mixed from them, so a theme is a token swap.
   No paper texture. **Light or dark** [T-039], each with **three colours**: pink (cream, sakura
   accent), blue (cornflower), green (matcha); in dark the background is a near-black tinted towards
   the colour and the accent a little lighter. The map's own colours (`--map-land`, `--map-ink` for
@@ -1212,7 +1212,7 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   trips in N cities…" with the same filling bar) so the player can build while the clock stays held. The map around the card is
   in view and in use the whole time, so what it draws may not wait for the card to go (Anita 12-26). The card goes when the
   clock starts; a failure still shows the failure screen whether the card was closed or not. **Motion while loading** [Anita;
-  `ui/Spinner.tsx`]: on top of the card a drawn bunny rides a toy train in the theme's accent (each moving part a box of its own
+  `ui/bunnyTrain.ts`]: on top of the card a drawn bunny rides a toy train in the theme's accent (each moving part a box of its own
   moved by a CSS transform, so its motion never repaints the page, and the browser keeps it moving while the page is busy; the
   card alone has it; a game the address names paints its card before the rest of the page is set up, `main.ts`); a small grey
   ring turning (`.spin`, `Spinner`) stands for shorter waits (the saves being read, a file or save opening, a bubble's "Trip

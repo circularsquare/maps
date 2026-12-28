@@ -1,0 +1,66 @@
+/* Inlined once by pageStart so the first card and the game use the same sizes, colours and animation. */
+/* --light-bg and --light-accent keep their value in dark, for what stays light there (--handle-hot) */
+:root,
+:root[data-theme="pink"]  { --light-bg: #fbf7f0; --light-accent: #d9788e; --text: #4b403a; }
+:root[data-theme="blue"]  { --light-bg: #f6f9fb; --light-accent: #4f8ac6; --text: #2f4255; }
+:root[data-theme="green"] { --light-bg: #f6f6ec; --light-accent: #7f9f4f; --text: #3d4535; }
+:root { --bg: var(--light-bg); --accent: var(--light-accent); }
+/* T-039: the dark theme, each colour's background a near-black tinted towards it */
+:root[data-shade="dark"],
+:root[data-shade="dark"][data-theme="pink"]  { --bg: #262120; --text: #ebe3de; --accent: #e08aa0; }
+:root[data-shade="dark"][data-theme="blue"]  { --bg: #1d232a; --text: #dfe7ef; --accent: #6fa3da; }
+:root[data-shade="dark"][data-theme="green"] { --bg: #22241d; --text: #e3e6d8; --accent: #9dbb68; }
+:root {
+  --font: "Nunito", "Zen Maru Gothic", system-ui, sans-serif;
+  --muted: color-mix(in srgb, var(--text) 58%, var(--bg));
+  --rule: color-mix(in srgb, var(--text) 22%, var(--bg));
+  --bar-h: 44px; /* T-349: one centre line; the status lies under the bar. T-1853: the sky beside the time */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--font); font-size: 14px; line-height: 1.45;
+  overflow: hidden;
+}
+.muted { color: var(--muted); }
+.big { font-size: 18px; font-weight: 700; }
+.small { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+p { margin: 0; }
+
+/* T-180: while a loaded game's clock waits for demand, a card in the middle of the map. The map
+   under it keeps every pointer event. */
+.loading-card-wrap { position: absolute; left: 0; right: 0; top: calc(var(--bar-h) * var(--ui, 1)); bottom: 0; z-index: 6;
+  display: grid; place-items: center; padding: 16px; pointer-events: none; }
+/* T-4346: the box a drag places, in window px (it is not zoomed). It holds the card's width and the card fills it: a
+   percentage on the card would be of this box's own shrink-to-fit width (T-4440). */
+.loading-card-pos { pointer-events: none; min-width: min(calc(260px * var(--ui, 1)), 100%); max-width: 100%; }
+.loading-card { zoom: var(--ui, 1); position: relative; background: var(--bg); border: 1px solid var(--rule); padding: 14px 20px; text-align: center; }
+/* T-1479: the share done at the bar's left end, the time left at its right */
+.loading-card .load-left { display: flex; justify-content: space-between; gap: 12px; margin-top: 0; }
+/* T-243: the load's progress as a filling bar (its percentage on hover); the fill jumps, no transition */
+.load-bar { display: block; height: 8px; margin: 8px 0 6px; border: 1px solid var(--rule); background: var(--bg); pointer-events: auto; }
+.load-fill { display: block; height: 100%; background: var(--accent); }
+
+/* T-677, T-1057: the bunny's train (ui/bunnyTrain.ts), the loading card's motion: wheels turn, the
+   track runs by, the car chugs, the ear tips bob */
+/* T-3160: layers over one box, each moving part a box of its own (moved without repainting) */
+.bunny-train { display: block; position: relative; width: 104px; aspect-ratio: 100 / 69; margin: 0 auto 4px; }
+.bt-l { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+/* the ties' clip spans x -12 to 112 of the drawing's 100; the ties' own box sits back on the drawing's */
+.bt-clip { left: -12%; width: 124%; overflow: hidden; }
+.bt-ties { left: calc(1200% / 124); width: calc(10000% / 124); }
+.bt-rail { stroke: var(--muted); }
+.bt-body { fill: color-mix(in srgb, var(--accent) 72%, #fff); }
+.bt-roof { fill: color-mix(in srgb, var(--accent) 30%, #f4efec); }
+.bt-curtain { fill: color-mix(in srgb, var(--accent) 52%, #fffdfb); }
+@keyframes bt-turn { to { transform: rotate(360deg); } }
+@keyframes bt-run { to { transform: translateX(-12%); } }
+/* 1.2 of the drawing's 69 high */
+@keyframes bt-chug { to { transform: translateY(-1.7391%); } }
+@keyframes bt-bob { to { transform: rotate(-6deg); } }
+.bt-wheel { animation: bt-turn .7s linear infinite !important; }
+.bt-ties { animation: bt-run .35s linear infinite !important; }
+.bt-train { animation: bt-chug .35s steps(2, jump-none) infinite alternate !important; }
+.bt-ears { animation: bt-bob .7s ease-in-out infinite alternate !important; }

@@ -408,8 +408,7 @@
 /* T-247: the UI scale (Settings, --ui from game/ui.ts). Panels are zoomed whole (every size here is
    px); the map's own DOM tags keep their placement and only their text is sized, since their
    positions come from the map. The WebGL map is never scaled. Dock.tsx divides its drags by it. */
-#dock, #topbar, .save-notice, #tools, .map-top-left, .map-sky, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .loading-card, .loading-box, #debug { zoom: var(--ui, 1); }
-.loading-card-wrap { top: calc(var(--bar-h) * var(--ui, 1)); }
+#dock, #topbar, .save-notice, #tools, .map-top-left, .map-sky, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .loading-box, #debug { zoom: var(--ui, 1); }
 .stn-label, .pi-label, .tool-tag, .intercity-label { font-size: calc(12px * var(--ui, 1)); }
 
 /* T-1491: F2 hides the interface for screenshots (ui/hideUi.ts); the map, network, bubbles, labels and hover tags stay */

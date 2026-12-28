@@ -2,6 +2,7 @@
 // none of it is in the save. Settings and theme are remembered per browser (localStorage), which
 // may be unavailable (private window), so every read and write is guarded.
 
+import { pageColours, UI_SCALE } from "./pageAppearance";
 import type { Icon } from "../map/icons";
 import { t } from "../i18n";
 import { batch, computed, effect, signal, type Signal } from "@preact/signals";
@@ -34,12 +35,9 @@ export type PlaceLineOrder = (typeof PLACE_LINE_ORDERS)[number];
 /** Tabs a remembered choice can name. */
 const TABS: Tab[] = ["build", "lines", "stations", "money", "cities", "settings"];
 export type Theme = "pink" | "blue" | "green";
-export const THEMES: Theme[] = ["pink", "blue", "green"];
 /** The light or dark theme (T-039); the colours above apply to either. Map colours: game/shades.ts. */
 export type Shade = "light" | "dark";
 export const SHADE_NAMES: Shade[] = ["light", "dark"];
-/** names used before 2026-10-09, so a remembered choice survives the rename */
-const OLD_THEME: Record<string, Theme> = { cream: "pink", sky: "blue", matcha: "green" };
 
 export type StationUseMode = "none" | "origins" | "transfers" | "total";
 export type MapRow = "bubbles" | "stations" | "track";
@@ -210,7 +208,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   bubbleColours: "mode",
   rampFrom: DEFAULT_RAMP.from,
   rampTo: DEFAULT_RAMP.to,
-  uiScale: 0.9,
+  uiScale: UI_SCALE.initial,
   dayShown: "average",
   usUnits: false,
   currency: defaultCurrency(),
@@ -287,7 +285,7 @@ const { mobileIntercity: _mobileIntercity, lineLoad: _lineLoad, intercity: _inte
 if (sound === false) migratedDisplay.soundVolume = 0;
 // T-703: the size default changed, and settings stored before had saved the old one with
 // everything else, so it is dropped once
-if ((saved.v ?? 1) < 3) delete migratedDisplay.uiScale;
+if ((saved.v ?? 1) < UI_SCALE.since) delete migratedDisplay.uiScale;
 // T-727: the real network became a default (faint), and the old default (off) was stored
 if ((saved.v ?? 1) < 4) delete migratedDisplay.realNetwork;
 // T-3289: the checkbox became a choice of none, passenger or all; a stored true is passenger
@@ -419,9 +417,10 @@ export const coarseDemand = () => display.peek().coarseDemand;
 // bubbles read the setting and call this again before building, so the order of effects is moot
 effect(() => setBubbleColours(display.value.bubbleColours, display.value.rampFrom, display.value.rampTo));
 export const dockLayout = signal<DockLayout>({ dockW: saved.dock?.dockW ?? null, paneH: saved.dock?.paneH ?? null, paneW: saved.dock?.paneW ?? null, phoneH: saved.dock?.phoneH ?? null, splitW: saved.dock?.splitW ?? null });
-const savedTheme = OLD_THEME[saved.theme as string] ?? saved.theme;
-export const theme = signal<Theme>(THEMES.includes(savedTheme as Theme) ? (savedTheme as Theme) : "pink");
-export const shade = signal<Shade>(saved.shade === "dark" ? "dark" : "light");
+const colours = pageColours(saved);
+export const THEMES = colours.themes;
+export const theme = signal<Theme>(colours.theme);
+export const shade = signal<Shade>(colours.shade);
 /** T-3249, T-3267: the shade the map's own ink is drawn in: the dark theme's over satellite imagery shown at half strength or more, the panels' own below it (a faded image reads as the theme's background) */
 export const SAT_INK_FLIP = 0.5;
 export const mapShade = computed<Shade>(() => (display.value.satellite && (shade.value === "dark" || display.value.basemapContrast >= SAT_INK_FLIP) ? "dark" : shade.value));
@@ -822,7 +821,7 @@ effect(() => {
 /** T-247: the UI scale as a CSS variable; style.css zooms the panels and sizes the map's tags by it */
 export const uiScale = computed(() => {
   const s = Number(display.value.uiScale);
-  return Number.isFinite(s) ? Math.min(1.2, Math.max(0.8, s)) : 1;
+  return Number.isFinite(s) ? Math.min(UI_SCALE.max, Math.max(UI_SCALE.min, s)) : 1;
 });
 effect(() => {
   document.documentElement.style.setProperty("--ui", String(uiScale.value));

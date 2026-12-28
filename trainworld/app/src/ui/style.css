@@ -1,19 +1,8 @@
-/* trainworld UI. Three colour tokens per colour theme and light or dark (--bg, --text, --accent),
+/* trainworld UI. Three colour tokens (loading-card.css) per colour theme and light or dark (--bg, --text, --accent),
    two for warnings (--bad, --warn); everything else in the UI is mixed from them. The map's own
    light and dark colours (--map-land, --map-ink) are set from game/shades.ts. Line, mode and level
    colours never change (game/palette.ts). Nunito, Zen Maru Gothic for kana and kanji; sizes 12, 14, 18 px (16 for the top bar's figures); weights 400, 700 and 500 (the top bar's figures). No transitions. */
 
-/* --light-bg and --light-accent keep their value in dark, for what stays light there (--handle-hot) */
-:root,
-:root[data-theme="pink"]  { --light-bg: #fbf7f0; --light-accent: #d9788e; --text: #4b403a; }
-:root[data-theme="blue"]  { --light-bg: #f6f9fb; --light-accent: #4f8ac6; --text: #2f4255; }
-:root[data-theme="green"] { --light-bg: #f6f6ec; --light-accent: #7f9f4f; --text: #3d4535; }
-:root { --bg: var(--light-bg); --accent: var(--light-accent); }
-/* T-039: the dark theme, each colour's background a near-black tinted towards it */
-:root[data-shade="dark"],
-:root[data-shade="dark"][data-theme="pink"]  { --bg: #262120; --text: #ebe3de; --accent: #e08aa0; }
-:root[data-shade="dark"][data-theme="blue"]  { --bg: #1d232a; --text: #dfe7ef; --accent: #6fa3da; }
-:root[data-shade="dark"][data-theme="green"] { --bg: #22241d; --text: #e3e6d8; --accent: #9dbb68; }
 :root { --bad: #b23a3a; --warn: #c0661c; --yellow: #c9a01c; --good: #3f8a3a; --map-land: #f2f2ef; --map-ink: #2b2b2b; }
 :root[data-shade="dark"] { color-scheme: dark; --dark-ink: 100%; --bad: #ec7b7b; --warn: #eb9a52; --yellow: #e5c34a; --good: #7cc576; }
 /* T-1835, T-1852: every hotkey hint (key letters on buttons, bracketed keys in hovers, the Help panel's keys) is in the theme's accent */
@@ -37,16 +26,12 @@
 :root[data-shade="dark"] { --ferry-ghost: #9cc2ee; }
 
 :root {
-  --font: "Nunito", "Zen Maru Gothic", system-ui, sans-serif;
-  --muted: color-mix(in srgb, var(--text) 58%, var(--bg));
-  --rule: color-mix(in srgb, var(--text) 22%, var(--bg));
   --shade: color-mix(in srgb, var(--text) 6%, var(--bg));
   --tint: color-mix(in srgb, var(--accent) 18%, var(--bg));
   /* a map handle under the pointer: light in dark too, or it is lost on the dark map */
   --handle-hot: color-mix(in srgb, var(--light-accent) 18%, var(--light-bg));
   --net-ink: #2b2b2b; /* station rims, in both themes */
   --dock-w: clamp(304px, 24vw, 352px);
-  --bar-h: 44px; /* T-349: one centre line; the status lies under the bar. T-1853: the sky beside the time */
   /* T-1695: one device pixel inside the zoomed panels (game/ui.ts sets --ui and --dpr): a hairline
      measured in these is the same whole pixels at every UI scale */
   --px: calc(1px / (var(--ui, 1) * var(--dpr, 1)));
@@ -78,13 +63,6 @@
 :root:is(:lang(ja), :lang(zh)) body { text-autospace: normal; }
 :root:lang(ja) body { word-break: auto-phrase; }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
-body {
-  background: var(--bg); color: var(--text);
-  font-family: var(--font); font-size: 14px; line-height: 1.45;
-  overflow: hidden;
-}
 *, *::before, *::after { transition: none !important; animation: none !important; }
 /* T-647, Anita: the one exception to no animation, a small calm spinner for demand still loading */
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -92,38 +70,12 @@ body {
   border: 2px solid color-mix(in srgb, var(--muted) 30%, transparent); border-top-color: var(--muted); vertical-align: 1px; animation: spin 1.2s linear infinite !important; }
 .spin.row-dot { margin-inline-end: 6px; }
 .status-tag .spin { width: 10px; height: 10px; vertical-align: 0; }
-/* T-677, T-1057: the bunny's train (ui/Spinner.tsx), the loading card's motion: wheels turn, the
-   track runs by, the car chugs, the ear tips bob */
-/* T-3160: layers over one box, each moving part a box of its own (moved without repainting) */
-.bunny-train { display: block; position: relative; width: 104px; aspect-ratio: 100 / 69; margin: 0 auto 4px; }
-.bt-l { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
-/* the ties' clip spans x -12 to 112 of the drawing's 100; the ties' own box sits back on the drawing's */
-.bt-clip { left: -12%; width: 124%; overflow: hidden; }
-.bt-ties { left: calc(1200% / 124); width: calc(10000% / 124); }
-.bt-rail { stroke: var(--muted); }
-.bt-body { fill: color-mix(in srgb, var(--accent) 72%, #fff); }
-.bt-roof { fill: color-mix(in srgb, var(--accent) 30%, #f4efec); }
-.bt-curtain { fill: color-mix(in srgb, var(--accent) 52%, #fffdfb); }
-@keyframes bt-turn { to { transform: rotate(360deg); } }
-@keyframes bt-run { to { transform: translateX(-12%); } }
-/* 1.2 of the drawing's 69 high */
-@keyframes bt-chug { to { transform: translateY(-1.7391%); } }
-@keyframes bt-bob { to { transform: rotate(-6deg); } }
-.bt-wheel { animation: bt-turn .7s linear infinite !important; }
-.bt-ties { animation: bt-run .35s linear infinite !important; }
-.bt-train { animation: bt-chug .35s steps(2, jump-none) infinite alternate !important; }
-.bt-ears { animation: bt-bob .7s ease-in-out infinite alternate !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
-.muted { color: var(--muted); }
 /* Keep blueprint marks distinct from the blue arrows on built track. */
 :root { --bp-fill: #7c9fb8; --bp-ink: #2f62b3; }
 :root[data-shade="dark"] { --bp-fill: #adc9df; --bp-ink: #8db6ee; }
 .blueprint-tag { color: var(--bp-ink); font-weight: 600; }
-.big { font-size: 18px; font-weight: 700; }
-.small { font-size: 12px; }
 b, .b { font-weight: 700; }
-.num { font-variant-numeric: tabular-nums; }
-p { margin: 0; }
 
 #game { position: absolute; inset: 0; display: flex; }
 #dock-root, #topbar-root, #tools-root, #debug-root { display: contents; }

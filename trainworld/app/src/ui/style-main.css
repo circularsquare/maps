@@ -202,23 +202,13 @@ body:has(.guide.open) .install-banner { display: none; }
 .loading-box.failed .loading-actions { justify-content: center; flex-wrap: wrap; margin-top: 16px; }
 .loading-box .load-why { margin-top: 6px; overflow-wrap: anywhere; user-select: text; }
 .loading-actions { display: flex; gap: 8px; margin-top: 12px; }
-/* T-180: while a loaded game's clock waits for demand, a card in the middle of the map. The map
-   under it keeps every pointer event. */
-.loading-card-wrap { position: absolute; left: 0; right: 0; top: var(--bar-h); bottom: 0; z-index: 6;
-  display: grid; place-items: center; padding: 16px; pointer-events: none; }
 .loading-card-wrap.dragged { z-index: 40; }
-/* T-4346: the box a drag places, in window px (it is not zoomed). It holds the card's width and the card fills it: a
-   percentage on the card would be of this box's own shrink-to-fit width (T-4440). */
-.loading-card-pos { pointer-events: none; min-width: min(calc(260px * var(--ui, 1)), 100%); max-width: 100%; }
-.loading-card { position: relative; background: var(--bg); border: 1px solid var(--rule); padding: 14px 20px; text-align: center; }
 .loading-card.movable { pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
 .loading-card.dragging { cursor: grabbing; }
 .btn.icon.loading-card-close { position: absolute; top: 6px; right: 6px; width: 22px; min-width: 22px; height: 22px;
   border-color: transparent; background: none; }
 .btn.icon.loading-card-close:hover { background: var(--shade); }
 .loading-card-close svg { width: 12px; height: 12px; }
-/* T-1479: the share done at the bar's left end, the time left at its right */
-.loading-card .load-left { display: flex; justify-content: space-between; gap: 12px; margin-top: 0; }
 /* T-677: the start menu, over the bare map until the player picks a game; the game's own chrome
    waits under it */
 .start-menu { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
@@ -371,9 +361,6 @@ button.save-add:hover { color: var(--text); }
 /* T-927: the dock and top bar take no room either, so the world map fills the page behind the menu */
 .choosing #dock-root, .choosing #topbar-root, .choosing #tools-root { display: none; }
 .choosing .map-top-left, .choosing .map-sky, .choosing .blueprint-bar, .choosing .tool-bar, .choosing .tool-chip, .choosing .mode-aura, .choosing .maplibregl-ctrl-bottom-right { visibility: hidden; }
-/* T-243: the load's progress as a filling bar (its percentage on hover); the fill jumps, no transition */
-.load-bar { display: block; height: 8px; margin: 8px 0 6px; border: 1px solid var(--rule); background: var(--bg); pointer-events: auto; }
-.load-fill { display: block; height: 100%; background: var(--accent); }
 .load-bar.thin { flex: 0 0 64px; height: 6px; margin: 0; }
 /* T-343: a bar over each zone still loading (map/zoneLoading.ts), centred on its point */
 .zone-loads { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
