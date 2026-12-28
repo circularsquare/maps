@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-28 16:58 (orchestrator, to t7985):** Hold: let what is running finish, then start no new Rust build, WASM build or game until I write again, about 17:45. A landing and the start of a world run need the cores. Code, typecheck, reading and docs can go on.
 
+**Call made mid-build, 12-28 17:22 (orchestrator, to t7985):** The hold is over; thanks for stopping cleanly. The dialog looks right. Rebase (T-8144 and T-8171 are in, so changelog/next.json is free: add your item under c104), then the rest of run_t7985.mjs (reload after Escape, Switch to Metro, one step undo, the trains bought named before the click) and held-saves.mjs --landing, typecheck and gates. Then the report with Fate: done and one picture after the switch.
+
 New modes, the last part of landing 5 (notes/T-7581-plan.md). Written 12-27 by reading master 8c586ca1e; nothing was run. Checked 12-27 (notes/T-7985-check.md): the simplest model; its fixes are folded in. Can be built now; a player meets it when 0.6 is out. **After T-7795** (the switch goes, notes/T-7795-plan.md) it runs on 8800's ordinary page too; a save opened there before this lands has no mark, so it is asked at its next opening.
 
 Hers, 12-24: "on first load of old game i think offering to convert lines to metro would be nice yeah. optional." And the same day: "i dont think we neeed to add a way to set type of many lines at once". So this is one question at a load, and no button anywhere else.
