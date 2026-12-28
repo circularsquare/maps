@@ -453,7 +453,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} {waits:the track lead's new plan (T-8179-plan2.md) and its check; keep tree t8179, Opus builds it} Blueprint track pushed by a planned station shows once
   - Context: Anita, 12-28: 'it shows both the blueprinted double track like pre putting the station and post putting the station so it looks like theres 4 blueprinted tracks despite me only ever wanting to put 2'. Constructing gives the right result. In the live version too, since T-7230 (12-20).
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
