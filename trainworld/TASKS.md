@@ -340,7 +340,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-27: 'we should be able to filter in lines view exact mode though, like metro vs intercity'. Metro, Train, Intercity and High speed each get a button in Show. Only the Lines view changes: statistics and the map stay. It comes in place of line tags; players' requests are in the notes.
   - Goal: A player shows or hides metro, train, intercity and high speed lines apart in the Lines tab
 - T-8070 [P2] {L:other-modes} Statistics split metro and intercity from other trains
-  - Context: Anita 12-27: 'would be nice to get these split for statistics too.' The transit share bars and hovers, the trip explorer's shares, station departures and their filter. The map's Show modes and the pool of owned cars stay; a metro line still counts as a train line for achievements. Bars take the icon colors ("nearly identical colors is fine"), with a hover naming each: notes/T-8068.md.
+  - Context: Anita 12-27. The transit share bars and hovers, the trip explorer's shares, station departures and their filter. The map's Show modes and the pool of owned cars stay; a metro line still counts as a train line for achievements. Bars take the icon colors ("nearly identical colors is fine"), with a hover naming each: notes/T-8068.md.
   - Goal: Shares and departures show metro and intercity apart from trains under the 0.6 rules
 - T-8071 [P3] {L:other-modes} {after:T-7795} The wiki tells the 0.6 rules only
   - Context: The second, small landing of notes/T-7795-plan.md: the wiki's pages drop today's train types and prices once the switch between the two sets of rules is gone. Docs only.
@@ -569,6 +569,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
+- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
+  - Context: Anita 12-27: 'yeah lets do both', the process streamlined first. pipeline/realauto.py builds Sydney, Melbourne, Chicago (players asked), then the biggest rail cities not in the game yet. Nothing ships. An agent compares each with the operator's or Wikipedia's list; failures are grouped by cause. How, and what to report: notes.
+  - Goal: She sees which cities come out right on their own, and what stops the rest
 
 ## Held features
 
@@ -585,7 +588,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The reviews of 12-24 think about 30% of the text can go without losing a rule: history, repeats, quoted game texts. The track doc splits into seven files, and the interface principles get a short page of their own.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8063 [P3] {L:cleanup} The inspectors doc is a third shorter (taking, 2026-12-27, agent t8063)
+- T-8063 [P3] {L:cleanup} The inspectors doc is a third shorter
   - Context: Part of T-7697: rows 5 to 7 of the cut plan in notes/docs-review/ui-2.md, the trip explorer to its own file. Rules on what may go: notes/T-7697-plan.md.
   - Goal: An agent finds the inspector rules in one short file, and none is lost
 - T-8064 [P3] {L:cleanup} Saves leave the repo
