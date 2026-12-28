@@ -13,22 +13,30 @@ From two helpers' reading and my own look at `turnedLine.ts`, `schedule.tsx` and
 - [R] On the shared part the sim starts the second set half a headway after the first (`loop_meet_offset`), and riders' waits already use both sets together. Only the panel's figure is double.
 - [R] A full ring run both ways lists each stop once already, and its headway is right: that is the gap in each direction, as on any line.
 
-## T-8200: the loop's list (first, small)
+## T-8200: the loop's list (first, small; app only)
+First check: pass with fixes (`T-8200-check1.md`), worked in.
 1. `turnedLine` no longer asks for one way. No arrow on the bend when trains go around both ways.
-2. A row carries all its calls. Boardings stay summed and removing takes all calls, as today. Waypoints and passed stations of the way back show too (today they are missing on one-way end loops as well: same fix).
-3. Time beside a stop: from the first set's first call. On the loop the other way around differs; its time goes in the row's existing time hover if there is one, else nowhere.
-4. The two directions both read "via" the same stop of the shared part; name the loop's first stop each way instead (panel and station timetable).
-5. `CrowdingPanel`, the group panel and the timetable's chart: use the same rows if they repeat stations for the same reason; if one takes more than swapping the source, report it.
-Done when: a line with 3 shared stops and a 4 stop loop shows 7 rows and one bend, one way and both ways; also closed at a shared stop, with a one-way stop on the loop, with the loop at the top, with a loop at both ends, planned and broken. One unit test on `turnedLine` for both ways; one picture for Anita.
+2. **Rows run in the order of the line, times rising.** Where the loop closes at a stop of the shared part, the single-loop branch puts the last stops before the first today, so a row loses its time (`times[8]` above `times[0]`). Set the walk's start (`turned.start`, `row.lead`) as `loopsBothEnds` does.
+3. **A loop at the line's top end is drawn at the top**, by the same `topFirst` order as an open line. Today a single loop always comes out at the bottom (`flip = false` when `turned` is set).
+4. **A row knows all its calls** (`occ`), and what reads only the first one reads them all: waypoints and passed stations after a stop, its platform chip, junction marks, partway turns; also the hop that closes the loop, after the last row. This mends one-way end loops too. Boardings stay summed and removing takes all calls, as today.
+5. Time beside a stop: the first set's first call, as on one-way loops.
+6. **Direction names:** a departure heading for the loop is named by the loop's first stop that way around, so the two can be told apart. One heading away from the loop keeps its name.
+Not in it: `CrowdingPanel`, `GroupInspector` and `MareyChart` list the shared part twice on one-way loops as well. The chart is right to; the other two are for T-8202, which has the one row source.
+**Test:** new cases in `turnedLine`'s unit test (`docs/ui-inspectors.md` "Branches and loops"): both ways; closed at a shared stop; a one-way stop on the loop; loop at the top; a loop at both ends; a loop without a station. Then one game run on a line with 3 shared stops and a 4 stop loop, drawn the player's way, both ways: 7 rows and one bend; one picture. If it doesn't reproduce in 2 runs, stop and report. Budget row: app logic. Typecheck. Sonnet or Opus, about an hour.
+**Production files:** app/src/game/turnedLine.ts, app/src/ui/inspector/LineInspector.tsx, app/src/ui/inspector/RelatedStops.tsx, app/src/ui/inspector/StationTimetable.tsx, docs/ui-inspectors.md
 
-## T-8201: the headway (after T-8200)
-- **Shown and typed headway = the gap between trains on the shared part**, half the gap within one set. 8 trains and a 60 minute lap read 7.5 min, not 15.
-- Only where the two sets share track in the same direction (the sim's `loop_meet`; send that as one flag on `LineStats`). Not a ring, and not a bus until its two sets are spaced that way (read whether they are; if not, report).
-- One conversion, in one function, at the panel's edge: rows, steppers, hovers, weekends, periods, the least and the most, the track limit's text, copied and pasted schedules. Sim, saves, trains and riders unchanged for every existing line.
-- **Switching a loop between One way and Both ways keeps the shown headway and the number of trains** (even, so one more at most). Today [I] a line set by headway would double its trains.
-- On the loop itself a train comes that often counting both ways around, and half as often each way. The headway's hover says it on lines like this only. Draft: "On the loop, trains alternate direction". Goes on the string list for her.
-- Exact schedules keep a count per set; say in the report what they show, change nothing.
-Done when: the panel's figure equals the gap between departures in the station timetable at a shared stop, on one line set by trains and one by headway; `edit-work` not needed.
+## T-8201: the headway (after T-8200; second version, in the sim)
+**A line's headway is the gap between its trains where they all run.** On a loop whose two sets share track in the same direction (`loop_meet`) that is the shared part, so 8 trains and a 60 minute lap read 7.5 min, not 15.
+The first version converted at the panel's edge. The check found about ten places it would have to be in (defaults, copied lines, prompts, steps, the 4 hour most, weekends, limits). So the meaning changes where a headway becomes trains, and the panel stays as it is:
+1. **One function on `LineSvc`, `headway_trip(slot)`:** the time that, divided by the line's trains, gives its headway: half the round trip where `loop_meet` is set, else the round trip. [R] `round_trip` of a two-way loop is two laps.
+2. The callers of `fleet_for` (`world/settle.rs`, `service/lattice.rs`) pass it in place of the round trip; the count stays even. The limit a track puts on the headway goes through it too (`settle.rs` near 530). `line_tph`, spacing, capacity and demand keep each set's own rate and don't change.
+3. **The app gets it with the round trip** and divides it for every headway it shows (rows, steppers, hovers, weekends, periods, defaults). The round trip shown as a time stays the round trip.
+4. **Switching One way / Both ways** then keeps trains and headway on these lines by itself: a lap / headway both times. On a ring nothing changes: each direction keeps its headway, so the trains double or halve, as today.
+5. **Saves:** a new level. Below it, a line with `loop_meet` that is set by headway has each stored headway (day rows, extra periods, weekend) halved once its services are built, so its trains stay the same. A broken line has no `loop_meet`: there the stored loop kind decides (an end loop run both ways: halve). Held saves: every line's trains the same before and after, in every row; that is the check, and stop if one differs.
+6. Buses and ferries, rings, broken lines: `loop_meet` is not set, nothing changes. Exact schedules keep a count per set.
+7. On the loop itself trains come that often counting both ways around, half as often each way. The headway's hover says so on these lines only. Draft: "On the loop, trains alternate direction". On the string list for her.
+**Test:** in `balloon_tests.rs`, on its existing end loop: set by headway h, the gap at a shared stop is h; switched to one way and back, the same trains; a ring's headway as before. One game run: the panel's figure against the station timetable's departures at a shared stop. Budget row: sim. Opus, about an hour and a half.
+**Production files:** sim/src/track/service.rs, sim/src/track/service/build.rs, sim/src/track/service/lattice.rs, sim/src/track/world/settle.rs, sim/src/track/world/load.rs, sim/src/track/wasm/schedule.rs, sim/src/track/wasm/snapshot.rs, app/src/game/types.ts, app/src/workers/stateRows.ts, app/src/ui/inspector/schedule.tsx, app/src/ui/inspector/SchedulePanel.tsx, app/src/game/world.ts, app/src/i18n/messages/en.json, app/src/i18n/context.json, docs/track-and-service.md, wiki/scheduling.md
 
 ## T-8202: Exact stops in the same list (after both, and after the part of T-7911 that changes this list)
 1. `exactRows` stays the source of the numbers, so the map's bubbles don't change.
@@ -40,9 +48,9 @@ Known gaps, to settle in its check: times exist for the way out only; bullets at
 Done when: a line looks the same with Exact on and off but for the numbers; unit tests on the fold for: same stops both ways, one-way stop, different order, same station twice one way, end loop one way and both ways, 0 and 1 stops. Two pictures for Anita before it lands.
 
 ## Production files
-app/src/game/turnedLine.ts, app/src/ui/inspector/LineInspector.tsx, app/src/ui/inspector/RelatedStops.tsx, app/src/ui/inspector/StationTimetable.tsx, app/src/ui/inspector/schedule.tsx, app/src/ui/inspector/SchedulePanel.tsx, app/src/game/world.ts, app/src/game/exactRows.ts, app/src/ui/inspector/ExactStops.tsx, sim/src/track/wasm/lines.rs, docs/ui-inspectors.md, docs/ui-building.md
+The two lists above. T-8202, when it is planned further: app/src/game/exactRows.ts, app/src/ui/inspector/ExactStops.tsx, app/src/ui/inspector/LineInspector.tsx, docs/ui-building.md, docs/ui-inspectors.md
 
-VERDICT: simplest (one row source instead of three; the headway converts in one place and the sim keeps its model)
+VERDICT: simplest (one row source instead of three; the headway means one thing everywhere, decided by one function in the sim)
 edit time: same
 derived state: none
 visible: as asked; the header of an exact line counts stations; switching a loop's direction keeps its trains and shown headway
