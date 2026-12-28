@@ -174,7 +174,7 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
 - **City column**: with the whole world listed and the lines' first stops in two or more cities, a City column follows
   Name (the first stop's city, named as the Cities list names it, `stationZone`).
 - **The gear** [`ui/LinesGear.tsx`, `game/linesView.ts`]: a popover (closed by a click outside or Esc) with the line types
-  to list (a button per type the game's lines have), the cities to list (a box per city a line stops in, a city being the
+  to list (a button per type the game's lines have, its icon in the mode's colour and faded while off), the cities to list (a box per city a line stops in, a city being the
   zone a stop is in, `stationCity`, as fares by city; the heading's box ticks or unticks them all) and the columns to show
   (City, Riders, Money, Fleet, Type; Name always, Near while sorted on). A section with fewer than two choices is left out,
   and a choice turned off that the game does not offer counts for nothing. The filters apply on top of the scope: a line is

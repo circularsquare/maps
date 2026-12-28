@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { LINE_COLS, linesView, setOff, type LineCol } from "../game/linesView";
 import { MODE_RANK, MODES } from "../game/modes";
 import type { TransitMode } from "../game/transitModes";
-import { Icon } from "./widgets";
+import { Icon, ModeIcons } from "./widgets";
 
 /** a line type's icon and name, by the Type column's rank (game/modes.ts order) */
 export const TYPE_ICONS = MODES.map((m) => Icon[m.icon]);
@@ -46,12 +46,8 @@ export function LinesGear({ modes, cities, leftOut }: { modes: TransitMode[]; ci
           {modes.length >= 2 && (
             <div class="gear-sec">
               <div class="h">{t("linesTab.gearTypes")}</div>
-              <div class="group">
-                {modes.map((m) => {
-                  const rank = MODE_RANK[m], I = TYPE_ICONS[rank], on = !offModes.has(m);
-                  return <button key={m} class={"btn icon" + (on ? " on" : "")} data-tip={typeName(rank)} aria-label={typeName(rank)} aria-pressed={on} onClick={() => setOff("modes", [m], on)}><I /></button>;
-                })}
-              </div>
+              <ModeIcons label={t("linesTab.gearTypes")} isOn={(m) => !offModes.has(m)} onPick={(m) => setOff("modes", [m], !offModes.has(m))}
+                options={modes.map((m) => { const rank = MODE_RANK[m]; return { value: m, label: typeName(rank), icon: TYPE_ICONS[rank], colour: MODES[rank].colour }; })} />
             </div>
           )}
           <div class="gear-sec">
