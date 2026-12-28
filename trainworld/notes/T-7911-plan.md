@@ -1,5 +1,7 @@
 # T-7911 plan: click the platforms a line turns back on
 
+**Call made mid-build, 12-28 14:27 (orchestrator, to t7911):** Review: FIX 1, 2, 3, all small: C:\Users\anita\projects\maps\artifacts\trainworld\review\t7911-T-7911-code-written-20261228142521562663-opus.md. Do all three (delete EndTurn::spreads and its comment; ui-map.md lines 763 to 778 describe the new model; the old fixture in clockPatchLines.test.ts near 390 gets places). Then finish: agent_cargo.py test --full, typecheck, gates, and the one game run with the picture the plan asks for, two lines at a 6 platform Terminal, with trains standing at their platforms. Your hosted game picks up your latest code with play.mjs reload if your tree has T-8178 (it came to master at 14:10); if it doesn't, hand back and I open a fresh one. Report with the picture's full path and Fate: left: landings 2 to 6.
+
 Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28; nothing was run. [R] = read in the code, [I] = inferred, so check it first. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. T-8157 is read as built in `.tw-trees/t8157`. It hasn't landed; landing 2 needs it first (`Run::stands`, `rail_line`, `station_rows`).
 
 ## Calls by the track lead, 12-28
