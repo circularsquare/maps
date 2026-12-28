@@ -834,16 +834,14 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 }
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
-/// (unless `keep_kind` preserves `turn_end`'s explicit kind), and move a one-way loop's waypoints off its second lap. Returns
-/// `false` where trains can't pass a waypoint where the edit leaves it.
-pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) -> bool {
+/// (unless `keep_kind` preserves `turn_end`'s explicit kind), and move a one-way loop's waypoints off its second lap.
+pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) {
     if !keep_kind {
         unset_moved_kind(net, id, d);
     }
     if crate::track::net::line_runs_once(d) && d.circuit.vias(1).next().is_some() {
         d.circuit.update_runs(net, |runs| runs[1].clear());
     }
-    net.vias_fit(d)
 }
 
 /// `cand` with `station` served by one run only: as its track splits it, or each way in turn where the player may pick
@@ -981,10 +979,8 @@ impl TrackApi {
         }
         order.into_iter().find_map(|i| {
             let mut ld = cands[i].clone();
-            if !settle_edit(net, id, &mut ld, false) || net.new_dup_refused(id, &ld, allow_dup) {
-                return None;
-            }
-            Some(cands[i].clone())
+            settle_edit(net, id, &mut ld, false);
+            (!net.new_dup_refused(id, &ld, allow_dup)).then(|| cands[i].clone())
         })
     }
 
@@ -1009,9 +1005,7 @@ impl TrackApi {
             ) || matches!(*i, Issue::Tracks { edge } if self.w.net.edge_kind[edge as usize].spec().ring)) => code,
             Err(why @ (PlatReach::Tram | PlatReach::OneWay)) => self.refuse_reach(id, why),
             Ok(_) | Err(_) => {
-                if !settle_edit(&self.w.net, id, &mut d, keep_kind) {
-                    return self.refuse(Issue::OneWayReach { line: id });
-                }
+                settle_edit(&self.w.net, id, &mut d, keep_kind);
                 if self.w.net.new_dup_refused(id, &d, allow_dup) {
                     return self.refuse(Issue::PlatformTwice { line: id });
                 }
@@ -1080,25 +1074,23 @@ impl TrackApi {
     fn commit_order_with(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool, known: Option<RouteMemo>) -> Result<u32, PlatReach> {
         let fresh = self.untried() && pre_ops.is_empty() && kind != EditKind::Removal;
         let from = self.w.net.edit_from(id);
-        // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
+        // `settle_edit` reads where the waypoints are, and `pre_ops` can rejoin the piece one is on.
         let pre_inv = (!pre_ops.is_empty()).then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()).flatten();
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
-        let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
+        settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
-            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone(), from.see(&self.w.net, &d))) } else { None };
+            let ops = self.plan_removal_ops(id, d.clone(), from.see(&self.w.net, &d));
             if let Some(inv) = pre_inv {
                 self.w.unsketch(inv);
             }
-            if let Some(ops) = ops {
-                let d_routed = ops.iter().rev().find_map(|op| match op {
-                    Op::Line { data: Some(ld), .. } => Some(ld.clone()),
-                    _ => None,
-                });
-                if let Some(ld) = d_routed {
-                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal, None);
-                    if r == 0 {
-                        return Ok(0);
-                    }
+            let d_routed = ops.iter().rev().find_map(|op| match op {
+                Op::Line { data: Some(ld), .. } => Some(ld.clone()),
+                _ => None,
+            });
+            if let Some(ld) = d_routed {
+                let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal, None);
+                if r == 0 {
+                    return Ok(0);
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
@@ -1106,9 +1098,6 @@ impl TrackApi {
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
-        }
-        if !vias_ok {
-            return Err(PlatReach::NoRoute);
         }
 
         // A line at one station (a platform each way there at most) is a valid non-running state: it needs >= 2 stops

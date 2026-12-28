@@ -155,12 +155,6 @@ impl Network {
         circuit.vias_along(self, r, stops).into_iter().filter(|x| self.via_live(&x.1)).map(|(k, v)| (k, v.hop_via())).collect()
     }
 
-    /// Whether an edit left each waypoint of `d` where trains can pass it: none on one-way track between two stops that come
-    /// the other way round (`Circuit::against`), nor on the way back of a line that has none.
-    pub(crate) fn vias_fit(&self, d: &LineData) -> bool {
-        !d.circuit.against() && !(super::net::line_runs_once(d) && d.circuit.vias(1).any(|(_, v)| self.via_live(&v)))
-    }
-
     /// The rows the service has for run `run` of `d`: each row's stop, and which of the run's own stops are in it.
     pub(crate) fn service_table(&self, d: &LineData, run: usize) -> (Vec<u32>, Vec<Range<usize>>) {
         if run == 0 { service_rows(&d.circuit.runs()[0], &d.stops, false) } else { d.return_rows(self) }

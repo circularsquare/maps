@@ -621,7 +621,7 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_pick[i] = d.pick;
                 self.line_exact[i] = is_exact;
-                self.line_circuit[i] = if is_rail { d.circuit.stored() } else { Default::default() };
+                self.line_circuit[i] = if is_rail { d.circuit } else { Default::default() };
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]

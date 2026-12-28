@@ -564,7 +564,7 @@ fn t6932_short_crossover_room_refusal_names_stations() {
     // Step 1 check: normal propose_cycle returns None (room gate drops candidate); any_room closes with a short candidate.
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.circuit.set_runs(&a.w.net, crate::track::runs::autofill(&a.w.net, ld.circuit.runs(), &[st_a, st_b, st_c], false, crate::track::runs::PathHint::Search(crate::track::net::View::Planned.into())));
-    assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
+    crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false);
     let inp = CycleInput::of(&a.w.net, l, &ld, crate::track::net::View::Planned).expect("cycle input");
     assert!(a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(), "room gate drops short crossover");
     let relaxed = a.w.net.propose_cycle(&inp.runs(), &mut Candidates { any_room: true, ..Candidates::default() }).expect("any_room closes");
@@ -647,7 +647,7 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
     // Strict `propose_cycle` offers no proposal (neither through nor reversing crossovers fit).
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.circuit.set_runs(&a.w.net, crate::track::runs::autofill(&a.w.net, ld.circuit.runs(), &[st_a, st_b, st_c], false, crate::track::runs::PathHint::Search(crate::track::net::View::Planned.into())));
-    assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
+    crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false);
     let inp = CycleInput::of(&a.w.net, l, &ld, crate::track::net::View::Planned).expect("cycle input");
     assert!(
         a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(),
