@@ -46,7 +46,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-8000 with T-8057, T-8108** (her yes 12-28: a new station on blueprint track with a waiting move is refused) | built, in the next round | none |
 | **T-8163** (P3): a waypoint clicked on a one-way loop's other rail goes between two other stops | found in T-8148's look, `notes/T-8148.md`; no player report | a plan by me after T-7783, which moves the same code |
 | **T-8133** (after T-7763): the delete tool's list also says station or track | three small extras in section 5 of `notes/T-7763-plan.md` wait for her | bring them to her when T-7763 has landed |
-| **T-7973** (pointing at a platform) | both it waited for are on master, so count it again now | none; the orchestrator decides on a fourth landing. Part B goes without its waypoint item |
+| **T-7973** (pointing at a platform) | counted 12-28 at 1.9 and 2.0 G, but only because `cut_off` now says trains can't get to 5515, where on 12-26 they could. Not closed | with the orchestrator: find the commit, then count again with Auto-build on and off. Part B goes without its waypoint item |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on 8800 (12-28 09:49 build) | new step in `artifacts/trainworld/review/detour-tour/gaps.txt`; ask her to try it once, only if nothing else covers it |
 | Quick looks | T-6187 (building), T-7894, T-7881, T-7900 | look at a picture before asking her to test any of them |
 | Goal Track 6 ("anything you pick stays") | not marked | one read-only look before anyone tells her it is met |
