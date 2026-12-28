@@ -1,5 +1,12 @@
 # T-7748 plan
 
+**From the check (12-28, notes/T-7748-check.md, PASS WITH FIXES). These count over the text below:**
+- The page also asks in two more places: while the route's first stop is taken out, within STATION_REACH_M + HAND_GAP_M (250 m) of the route's start; and for a click that isn't exact, near any station within HAND_STATION_REACH_M + NEAR_PASS_M (145 m). The sim exports these sums; the page holds no metres of its own.
+- `checks/t5495-clock-msg-table.mjs` names the "preview" questions and needs `busStopTry` too.
+- The typecheck is `npx --prefix trainworld/app tsc --noEmit`; the orchestrator runs it for a Gemini builder.
+- The game run uses a scene of docs/test-scenes.md with a divided road. If the case doesn't show in two runs, stop and report the shape you need.
+- Starts after T-7763 is on master (it makes askSim.ts).
+
 **Little is left, but a player can still meet it. Keep it at P3, after T-7763, in the small form below.** If places are short, closing it costs players little: "Too close to another stop" shows up in a few spots where the click would work.
 
 - **T-7866 changed nothing here.** It is about routing cost and local streets (ARCHIVE.md:264, notes/T-7866.md).
@@ -100,6 +107,7 @@ Nothing.
 - `trainworld/app/src/map/busStops.ts#pick#hover#click`
 - `trainworld/app/src/map/busStops.test.ts`
 - `trainworld/app/src/map/askSim.ts` (from T-7763)
+- `trainworld/checks/t5495-clock-msg-table.mjs`
 - `trainworld/docs/ui-building.md`, `trainworld/docs/track-and-service.md` ("Stops by hand")
 
 **Overlaps:** tw/t7999 changes `app_tables.rs`, `trackSpecs.ts` and `protocolEdits.ts`; tw/stack19 changes `clockQueries.ts` and `protocolEdits.ts`. T-7763 already waits for T-7999, so this does too.
