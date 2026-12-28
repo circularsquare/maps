@@ -8,9 +8,7 @@
 - The typecheck is `npm run check --prefix trainworld/app`, and the builder may run it. No timing run on the big save by the builder.
 - If the scene doesn't show it in two runs, stop and report the shape you need.
 
-**Call made before the build (12-28, orchestrator); it counts over the text below:** "Build at ends" stays as it is: its named rows are an extra
-Anita hasn't asked for, and it is offered to her. So `CrowdingUpgrades.tsx` isn't touched, `terminal_whys` takes one station, and only
-`UpgradeButton` asks (station panel, complex's list, one station's cell in the crowding table).
+**Anita's yes, 12-28 ("yeah sure"); it counts over the text below:** "Build at ends" gets its named rows after all, as the text below plans them: one line for each station where no crossover fits, like "Elm St: No room to fit a crossover, so trains turn back on one platform." `CrowdingUpgrades.tsx` is touched, and `terminal_whys` takes a list of stations.
 
 **Worth doing, one landing. It needs neither T-7763 nor T-8132 first.**
 - **Yes, the sim can answer with the build's own function.** `set_station_upgrade` can already run inside `TrackApi::dry`. Inside it, `service::build_line` gives the line ends the settled game will have; the stop hover already uses it that way (`polylines.rs` `rows_after`).
@@ -83,6 +81,7 @@ Nothing is replaced. `stationEndWhy` leaves `StationUpgrades.tsx` when it moves.
 - `trainworld/app/src/workers/protocolEdits.ts`, `trainworld/app/src/workers/clockQueries.ts` (one entry each)
 - `trainworld/app/src/game/endWhy.ts#endWhys#stationEndWhy`
 - `trainworld/app/src/ui/inspector/StationUpgrades.tsx#UpgradeButton#terminalWhy`
+- `trainworld/app/src/ui/inspector/CrowdingUpgrades.tsx#UpgradeMatrixRow`
 - `trainworld/docs/track-and-service.md`, "Why an end uses one platform": the hover says it before the build too
 
 
