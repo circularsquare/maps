@@ -98,7 +98,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `trace.rs`: corner fitting for real-network snapping
 - `tracks.rs`: per-piece track records and joins
 - `upgrades.rs`: station upgrades and passages
-- `vias.rs`: rail line waypoints and routed hops
+- `vias.rs`: rail line waypoints: where each is on the track, whether a route passes it, the list row it shows after
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
 - `world/ops.rs`, `world/history.rs`: applying edit ops, committing them with their charge and undo history
@@ -535,7 +535,7 @@ Network diagram (docs/ui-diagram.md).
 - `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
 - `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`, `fetchLine.ts`: gzip inflate, multi-member Range fetches, retries, the pack downloads' one line
-- `wasmInit.ts`, `workerWarm.ts`, `wholeFiles.ts`: shared WASM loader, worker warm-up and its rule for trying a download again
+- `wasmInit.ts`, `workerWarm.ts`, `startFiles.ts`, `wholeFiles.ts`: shared WASM loader, worker warm-up, what the worker clients ask of it, and the rule for trying a download again
 
 ### URL switches
 

@@ -8,6 +8,7 @@ import { checkPlaceLayout } from "../map/linePlace";
 // Every edit answers with an "edited" message and, if it applied, a new "state".
 
 import init, { set_heap_step, TrackApi, use_next_rules } from "../wasm/track/sim"; // the track model only (T-051)
+import trackWasmUrl from "../wasm/track/sim_bg.wasm?url";
 import { initWasm } from "./wasmInit";
 import { anchor, makeAnchor, setAnchor } from "../map/geo";
 import { isCity, zonesTouching } from "../game/cities";
@@ -282,7 +283,7 @@ async function dispatch(msg: ToClock) {
     cs.initIncoming = !!msg.pending;
     ready = (async () => {
       const t0 = performance.now();
-      cs.freezeMemory = (await initWasm(() => init(), "clock worker")).memory; // i18n-ignore
+      cs.freezeMemory = (await initWasm(trackWasmUrl, () => init(),"clock worker")).memory; // i18n-ignore
       if (nextRules()) use_next_rules();
       if (msg.heapStep) set_heap_step(msg.heapStep);
       // T-4014: a track model built from other sources than this page (a stale WASM build) would write saves the page

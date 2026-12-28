@@ -1,4 +1,4 @@
-use super::super::overtake::tests::{set_passing, shinkansen};
+use super::super::overtake::tests::{set_passing, shinkansen, shinkansen_joined};
 use super::super::overtake::PASS_CLEAR_S;
 use super::super::profile;
 use super::super::service::Trip;
@@ -312,9 +312,10 @@ fn headway_pairs_wait_both_ways_at_every_phase() {
 /// in both directions and stand whole headways more at each end (`Network::line_end_k`), searched
 /// when an edit owes the line: at every express phase both local runs keep variants, every express
 /// passes at passing stations with no bad pass, every steady-service local makes its next
-/// departure, and a second `retime` with nothing owed moves nothing.
+/// departure, and a second `retime` with nothing owed moves nothing. The same pairs at a merge after.
 #[test]
 fn t7192_count_pairs_wait_both_ways_at_every_phase() {
+    a_moved_express_costs_its_local_no_trip();
     for (kl, kx) in [(11u32, 12u32), (10, 10), (12, 9)] {
         let (mut w, n, local, express) = shinkansen();
         for (id, k) in [(local, kl), (express, kx)] {
@@ -739,6 +740,53 @@ fn a_run_moved_whole_makes_its_next_departures() {
     let trips = w.svc.line_trips(&w.net, local as usize, day + 6.0 * 3600.0, day + 14.0 * 3600.0);
     let stands: Vec<(u8, f64)> = trips.iter().filter(|t| t.run == r && t.level == 0).map(|t| (t.var, t.next.map_or(f64::INFINITY, |nx| nx - t.draw - ls.prof_of(r as usize, 0, t.var).duration))).collect();
     assert!(!stands.is_empty() && stands.iter().all(|s| s.1 >= TURN_MIN_S - 1.0 && s.1 <= most), "run {r}'s moved locals (timetable, stand at the end) over {most:.0} s: {stands:.0?}");
+}
+
+/// The weekday departures of `local` that the slot's timetable would run and its own timetables don't.
+fn missed_trips(w: &mut TrackWorld, local: u32) -> std::collections::BTreeSet<(u8, u64)> {
+    let l = local as usize;
+    let day = DAY_REF as f64 * DAY;
+    let run = |w: &TrackWorld| w.svc.line_trips(&w.net, l, day, day + DAY).iter().map(|t| (t.run, t.dep.to_bits())).collect::<std::collections::BTreeSet<_>>();
+    let own = run(w);
+    // (an untimed line runs every train on the slot's timetable)
+    let timed = w.svc.lines.make_mut(l).timed.take();
+    let shared = run(w);
+    w.svc.lines.make_mut(l).timed = timed;
+    shared.difference(&own).copied().collect()
+}
+
+/// T-8028, docs/track-and-service.md "The floor": count lines that share a merge store no end wait, so a moved express
+/// can hold a local it newly meets past its next departure. At phases where one does, moving it costs no more trips
+/// (which departure the fleet misses can change, so they are counted).
+fn a_moved_express_costs_its_local_no_trip() {
+    let (mut w, n, local, express) = shinkansen_joined(true);
+    for id in [local, express] {
+        w.apply(Op::AutoTrains { id, auto: None, trains: Some([10, 10, 0]) }).unwrap();
+    }
+    set_passing(&mut w, &n[1..6], true);
+    assert!(w.svc.cap.shares_merge(&w.net, local));
+    let h = 3600.0 / w.net.line_tph[express as usize][0] as f64;
+    // the departures of unmoved locals that run the slot's average waits
+    let average = |w: &TrackWorld| w.svc.ref_trips(&w.net, local as usize).iter().filter(|t| t.var == 0 && t.moved == 0.0).map(|t| (t.run, t.dep.to_bits())).collect::<std::collections::BTreeSet<_>>();
+    let mut put_back = 0;
+    for k in [2, 16, 21, 22] {
+        w.net.line_phase[express as usize][0] = (h * k as f64 / 24.0) as f32;
+        w.svc.forget_timing();
+        w.end_k_owed = vec![local, express];
+        w.retime();
+        assert!(w.net.end_k_of(local as usize).iter().all(Option::is_none), "the local stores no end wait");
+        let before = missed_trips(&mut w, local).len();
+        let t0 = DAY_REF as f64 * DAY + 8.0 * 3600.0;
+        let x = *w.svc.line_trips(&w.net, express as usize, t0, t0 + 3600.0).iter().find(|t| t.run == 0).unwrap();
+        let was = average(&w);
+        let op = w.move_op(express, x.run, x.dep, -60.0).unwrap().expect("the express moves");
+        w.apply(op).unwrap();
+        let after = missed_trips(&mut w, local).len();
+        assert!(after <= before, "phase {k}/24: {before} trips missed before the move, {after} after");
+        put_back += average(&w).difference(&was).count();
+        w.undo().unwrap().unwrap();
+    }
+    assert!(put_back > 0, "no unmoved local went back to the average waits");
 }
 
 /// T-7200: `line_rows` gives the wait at each end as a part of the round trip in the same row: without them it is the

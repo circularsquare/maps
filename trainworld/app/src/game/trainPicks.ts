@@ -3,8 +3,7 @@
 
 import type { MessageKey } from "../i18n";
 import type { Icon } from "../map/icons";
-import { MODE_BY_ID, modeShown } from "./modes";
-import { MODE_ICON_COLOURS } from "./palette";
+import { LINE_TYPE_BY_ID, modeShown } from "./modes";
 import { nextRules } from "./trackBuild";
 import { TRAIN_TYPES } from "./trackSpecs";
 import type { TrainType } from "./trainTypes";
@@ -15,10 +14,10 @@ export type TrainPick = { [T in TrainType]: (typeof TRAIN_TYPES)[T]["pick"] exte
 
 /** In the buttons' order. */
 export const TRAIN_PICKS: Readonly<Record<TrainPick, { name: MessageKey; icon: keyof typeof Icon; colour: string }>> = {
-  metro: { name: "trainPicks.metro", icon: "metro", colour: MODE_ICON_COLOURS.metro },
-  train: MODE_BY_ID.train,
-  intercity: { name: "trainPicks.intercity", icon: "intercity", colour: MODE_ICON_COLOURS.intercity },
-  highSpeed: MODE_BY_ID.hsr,
+  metro: LINE_TYPE_BY_ID.metro,
+  train: LINE_TYPE_BY_ID.train,
+  intercity: LINE_TYPE_BY_ID.intercity,
+  highSpeed: LINE_TYPE_BY_ID.hsr,
 };
 
 /** The most cars the trains of `type` can have where the shortest platform fits `platformCars` (sim `rail_line`). */

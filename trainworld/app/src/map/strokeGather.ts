@@ -2,7 +2,7 @@
 // a set by ranges (strokeLod.ts) rebinds its ten attribute buffers for every range, in every pass, and
 // zoomed in that is hundreds of ranges a pass. Gathered, a pass is one draw of a few thousand instances.
 
-import { LANE_ONE } from "./networkTypes";
+import { F_BLUEPRINT, LANE_ONE } from "./networkTypes";
 import { BAND_ATTRS, BAND_STRIDE } from "./bandConstants";
 
 export function bindBands(gl: WebGL2RenderingContext, buf: WebGLBuffer, loc: (name: string) => number, start?: number) {
@@ -37,28 +37,30 @@ export interface StrokeCpu {
 
 const MIN_CAP = 4096;
 
-export class StrokeGather {
+export class StrokeGather implements StrokeCpu {
   readonly vao: WebGLVertexArrayObject;
   /** instances in the buffers now */
   count = 0;
+  /** the blueprint strokes among them, in the same order, for the blueprint round; null until one has been in view */
+  planned: StrokeGather | null = null;
   readonly wmulBuf: WebGLBuffer;
   readonly fullBuf: WebGLBuffer;
   private bufs: WebGLBuffer[] = [];
   private cap = 0;
   private held?: { cpu: StrokeCpu; ranges: number[]; uploads: number; perSegV: number };
-  private seg = new Float32Array(0);
-  private colour = new Uint32Array(0);
-  private edge = new Uint32Array(0);
-  private level = new Float32Array(0);
-  private flags = new Float32Array(0);
-  private speed = new Float32Array(0);
-  private lane = new Uint8Array(0);
-  private wmul = new Float32Array(0);
-  private full = new Float32Array(0);
-  private band = new Int16Array(0);
+  seg = new Float32Array(0);
+  colour = new Uint32Array(0);
+  edge = new Uint32Array(0);
+  level = new Float32Array(0);
+  flags = new Float32Array(0);
+  speed = new Float32Array(0);
+  lane = new Uint8Array(0);
+  wmul = new Float32Array(0);
+  full = new Float32Array(0);
+  band = new Int16Array(0);
 
   /** `loc`: the stroke program's attribute location by name (negative: unused) */
-  constructor(private gl: WebGL2RenderingContext, loc: (name: string) => number) {
+  constructor(private gl: WebGL2RenderingContext, private loc: (name: string) => number) {
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
     const attrib = (name: string, size: number, type: number, integer = false, norm = false, stride = 0) => {
@@ -126,7 +128,25 @@ export class StrokeGather {
   }
 
   fill(cpu: StrokeCpu, ranges: number[], total: number, uploads: number, perSegV: number) {
+    this.put(cpu, ranges, total);
+    this.held = { cpu, ranges, uploads, perSegV };
+    const runs: number[] = [];
+    let planned = 0;
+    for (let i = 0; i < total; i++) {
+      if (!(this.flags[i] & F_BLUEPRINT)) continue;
+      if (runs.length && runs[runs.length - 2] + runs[runs.length - 1] === i) runs[runs.length - 1]++;
+      else runs.push(i, 1);
+      planned++;
+    }
+    if (planned) this.planned ??= new StrokeGather(this.gl, this.loc);
+    this.planned?.put(this, runs, planned);
+  }
+
+  private put(cpu: StrokeCpu, ranges: number[], total: number) {
     const gl = this.gl;
+    this.count = total;
+    // (WebGL 2 reads an upload length of 0 as the whole array)
+    if (!total) return;
     if (total > this.cap) this.grow(total);
     const { seg, colour, edge, level, flags, speed, lane, wmul, full, band } = this;
     let at = 0;
@@ -158,12 +178,12 @@ export class StrokeGather {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data[i], 0, total * per[i]);
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    this.count = total;
-    this.held = { cpu, ranges, uploads, perSegV };
   }
 
   dispose() {
     const gl = this.gl;
+    this.planned?.dispose();
+    this.planned = null;
     gl.deleteVertexArray(this.vao);
     for (const b of this.bufs) gl.deleteBuffer(b);
     this.bufs = [];

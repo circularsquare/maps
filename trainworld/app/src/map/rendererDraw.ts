@@ -284,6 +284,10 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all", blueprint = false) => {
     if (!s0 || !s0.count) return;
+    const { vao, ranges } = picked.get(s0) ?? { vao: s0, ranges: null };
+    // (sent whole, every built stroke in view costs its vertices only for the shader to leave it out)
+    const s = blueprint && vao.planned !== undefined ? vao.planned : vao;
+    if (!s?.count) return;
     const placed = setup.placed && !!s0.placeTex;
     gl.uniform1i(u.u_places, placed ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0 + units.places);
@@ -291,7 +295,6 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     gl.activeTexture(gl.TEXTURE0 + units.bends);
     gl.bindTexture(gl.TEXTURE_2D, s0.bendTex?.tex ?? null);
     gl.activeTexture(gl.TEXTURE0);
-    const { vao: s, ranges } = picked.get(s0) ?? { vao: s0, ranges: null };
     gl.uniform1i(u.u_kind, kind);
     // each track's width once apart: a line's share of the gap, bare track as much thinner
     gl.uniform3f(u.u_width, width, wSel, lanes.share * G * width / wLine);

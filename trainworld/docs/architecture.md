@@ -485,7 +485,8 @@ Web first, so it can be shared as a link.
   (`map/strokeGather.ts`, from the arrays the strokes were made from) and each pass is one draw;
   drawing them range by range rebinds ten attribute buffers per range per pass, hundreds of ranges
   at zoom 15, which cost more than the strokes. More are drawn by ranges, gaps under 512 instances
-  drawn through.
+  drawn through. The gathered blueprint strokes are also kept in a set of their own, so the round that draws
+  blueprints over built track sends only those.
   **Track and lines in view are always painted** [T-7650; `map/strokeCheck.ts`]: on some computers the copies and the
   gathered buffer come out empty, with no error. A network of at most 3,000 track and line segments (`WHOLE_MAX`) is
   drawn from its own buffers at every zoom and makes neither. For a bigger one each redraw of the map asks the graphics
@@ -697,9 +698,13 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   counts afresh. So a dead line gives up after about 140 s, inside the loading card's 3 minutes. The clock's pair given up
   fails the load at once with "The game's files did not finish downloading"; the trips' pair alone does too, but the game
   starts behind the screen and "Play without demand" opens it. A file the server no longer has (HTTP 404) says there is
-  a new version instead. Until the game is in, the card says "No progress for 20 s" and on once nothing has moved that long, in the time left's place until something moves again. An error thrown while the
+  a new version instead. A worker that still doesn't start has its file fetched again under the same rule, past the
+  browser's cache, and is started once more; a second failure ends it (`WholeFiles.again`; the clients ask through
+  `workers/startFiles.ts`, a worker for its own WASM file in `workers/wasmInit.ts`, where a refusal for memory is final).
+  The clock worker's script has 60 s to come and its WASM 180 s to start, or twice what the page's own download of that
+  file took if that is longer, since a browser that keeps no files downloads them again for the worker. Until the game is in, the card says "No progress for 20 s" and on once nothing has moved that long, in the time left's place until something moves again. An error thrown while the
   pick starts the game ends the load at once with its message. **Pack downloads stand in one line** (`FetchLine`,
-  workers/fetchLine.ts, T-7989): city packs, market packs, slices of `market-zones.bin` and the market's rows, for the load,
+  workers/fetchLine.ts, T-7989): city packs, market packs, slices of `market-zones.bin`, the market's rows and its corridor file, for the load,
   the focus pool and replacement workers alike, 64 at a time, since Chrome refuses requests once a tab has some 1,700
   open and a save reaching 300 cities asks for as many. The order is read as each place frees: the zone in view, the selected zone (these two never wait), the zones beside
   the view, the other cities, then the markets. A place is held for one try at one file, and the 45 s above start there. Askers
@@ -774,12 +779,12 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   a solve through, or a fifth replacement in the page, stops the pool as before. `?debug=1` on the
   dev server has `twDemand.client.debugPanic(worker, "now" | "solve")`; check `t1174-panic-recover.mjs`.
   A demand worker whose code did not download (an error with no message before the worker said
-  anything) is replaced the same way after 1 s, then 4 s, and counts as no panic; a third failure
-  for that worker stops the pool [T-2704; `scriptFailed`, check `t2704-worker-retry.mjs`]. The clock
+  anything) is replaced the same way once the page has fetched the script again, and counts as no panic; a
+  replacement that fails so too stops the pool [T-2704; `scriptFailed`, check `t2704-worker-retry.mjs`]. The clock
   worker's first message is `booted` (its script and imports have loaded); until then `ClockClient`
-  holds every message, init first, with its transfers unsent, so a script that did not download is
-  started again with all of them after 1 s, then 4 s; a third failure is the failure screen's "The
-  train simulation could not start" [T-2710; `spawnWorker`]. The focus pool's workers are not
+  holds every message, init first, with its transfers unsent, so a worker whose script did not come is
+  started again with all of them; a second failure is the failure screen's "The
+  train simulation could not start" [T-2710; `startAgain`]. The focus pool's workers are not
   retried (a failed focus pool falls back to the main pool).
 
 #### WASM memory

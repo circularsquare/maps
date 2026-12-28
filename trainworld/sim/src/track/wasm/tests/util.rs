@@ -67,7 +67,7 @@ pub(crate) fn store_stand_in(a: &mut TrackApi, l: u32, serves: u32, stand_in: u3
     let pos = d.circuit.runs()[r].iter().position(|s| {
         d.stops.iter().position(|&x| x == s.serves).is_some_and(|i| if r == 0 { i > k } else { i < k })
     }).unwrap_or(d.circuit.runs()[r].len());
-    d.circuit.update_runs(|runs| runs[r].insert(pos, crate::track::runs::RunStop { serves, ..crate::track::runs::RunStop::auto(stand_in) }));
+    d.circuit.update_runs(&a.w.net, |runs| runs[r].insert(pos, crate::track::runs::RunStop { serves, ..crate::track::runs::RunStop::auto(stand_in) }));
     assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned), "route with stored stand-in");
     a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     a.settle_owed();
@@ -688,16 +688,11 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
         for p in &mut d.path {
             *p = with_piece(*p, path_edge(*p) + e_off);
         }
-        d.circuit.update_runs(|runs| for run in runs {
-            for rs in run {
-                rs.node += n_off;
-                rs.serves += n_off;
-            }
+        d.circuit.each_stop(|rs| {
+            rs.node += n_off;
+            rs.serves += n_off;
         });
-        d.circuit.update_vias(|vias| for v in vias {
-            v.piece += e_off;
-            v.hop = (v.hop.0 + n_off, v.hop.1 + n_off);
-        });
+        d.circuit.each_spot(|v| v.piece += e_off);
         for (n, _) in &mut d.only {
             *n += n_off;
         }

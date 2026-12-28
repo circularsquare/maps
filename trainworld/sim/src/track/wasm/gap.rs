@@ -590,7 +590,7 @@ impl TrackApi {
         let orders = slot_orders(net.line_stops(line), station, net.line_balloon(line));
         let first = orders.first()?;
         let from = net.edit_from(line);
-        let view = from.see_stops(net, &Runs::default(), first, net.line_vias(line));
+        let view = from.see_stops(net, &Runs::default(), first, net.circuit(line));
         let runs = autofill_in(net, net.line_runs(line), first, self.line_one_way(line), PathHint::Search(view), cx);
         Some((runs, net.stops_tram(first)))
     }
@@ -600,7 +600,7 @@ impl TrackApi {
     fn opposed_place(&self, line: u32, station: u32, runs: &Runs) -> Option<(u32, u32, [f64; 2])> {
         let net = &self.w.net;
         let from = net.edit_from(line);
-        let view = if station == u32::MAX { View::of_built(net.line_constructed(line)).into() } else { from.see_stops(net, runs, &[], net.line_vias(line)) };
+        let view = if station == u32::MAX { View::of_built(net.line_constructed(line)).into() } else { from.see_stops(net, runs, &[], net.circuit(line)) };
         let joint = CycleInput::opposed_joint(net, line, runs, view)?;
         let (a, b) = (runs[joint.run][joint.stop].serves, runs[joint.run][joint.stop + 1].serves);
         if station != u32::MAX && a != station && b != station {

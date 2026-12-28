@@ -21,6 +21,9 @@ import { t } from "../i18n";
 /** In bar order: Anita's teal to blueish purple (T-3695). */
 export const TRANSIT_MODES = ["ferry", "monorail", "tram", "rubberTyred", "train", "hsr", "bus"] as const;
 export type TransitMode = typeof TRANSIT_MODES[number];
+/** The kind a list of lines tells them by: the mode, with metro and intercity apart from the other trains, whose track
+ * and stations they share. */
+export type LineType = TransitMode | "metro" | "intercity";
 /** The same in both themes and under every bubble scheme; train is the 3-color scheme's transit blue. At least 15
  * apart in OKLab (x100) from each other and 17 from walking's green (notes/T-3695.md). Monorail is the exception: it is
  * 21 from ferries and 19 from walking but 10 from trams, as teal to purple already holds five (notes/T-8001.md). Rubber-tyred's is a guess between tram's and train's. */

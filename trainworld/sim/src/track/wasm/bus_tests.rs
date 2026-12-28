@@ -1894,7 +1894,7 @@ fn a_saved_train_lines_brt_stop_is_dropped_on_load() {
     d.path = vec![];
     d.back = None;
     d.only.push((brt, 1));
-    d.circuit.set_runs([
+    d.circuit.set_runs(&a.w.net, [
         with_brt.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect(),
         with_brt.iter().rev().map(|&s| crate::track::runs::RunStop::auto(s)).collect(),
     ]);
@@ -1902,7 +1902,7 @@ fn a_saved_train_lines_brt_stop_is_dropped_on_load() {
 
     // (b) A rail line whose only stop is the BRT station.
     (d.stops, d.path, d.back, d.only) = (vec![brt], vec![], None, vec![]);
-    d.circuit.set_runs([vec![], vec![]]);
+    d.circuit.set_runs(&a.w.net, [vec![], vec![]]);
     let only_brt = a.w.net.alloc_line();
     a.w.net.set_line(only_brt, Some(d)).unwrap();
 

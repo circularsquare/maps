@@ -27,11 +27,8 @@ impl LineClick<'_> {
         match *self {
             LineClick::Stops { off, on } => same(lacks(&now.stops, &then.stops), off) && same(lacks(&then.stops, &now.stops), on),
             LineClick::ViaOut(k) => {
-                let mut vias = now.circuit.vias().to_vec();
-                k < vias.len() && {
-                    vias.remove(k);
-                    now.stops == then.stops && vias == then.circuit.vias()
-                }
+                let mut without = now.circuit.clone();
+                without.remove_via(k).is_some() && now.stops == then.stops && without.all_vias().eq(then.circuit.all_vias())
             }
         }
     }

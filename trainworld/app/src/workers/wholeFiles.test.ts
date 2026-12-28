@@ -108,5 +108,30 @@ const steady = (to: number): [number, number][] => Array.from({ length: to / 10 
   await run(() => s.out !== undefined);
   check(count("a") === 5, `${count("a")} tries, two more wanted after the one under way`);
 }
+{ // a file a worker could not start from: fetched anew past the browser's cache, once for all who ask together
+  const t = await start({ a: [{ bytes: [[7, 5]] }], b: [{ bytes: [[3, 5]] }] });
+  const s = t.ask();
+  await run(() => s.out !== undefined);
+  check(t.files.tookMs("a") === 7000 && t.files.tookMs("b") === 3000, `took ${t.files.tookMs("a")} and ${t.files.tookMs("b")} ms`);
+  const again = () => { const r: { out?: Failed } = {}; void t.files.again(["a"]).then((o) => { r.out = o; }); return r; };
+  tries.a = [{ bytes: [[2, 5]], end: "cut" }, { bytes: [[4, 5]] }];
+  const one = again(), two = again();
+  await run(() => one.out !== undefined && two.out !== undefined);
+  check(one.out === null && two.out === null && count("a") === 3 && count("b") === 1, `two asks at once: ${count("a") - 1} requests, 2 wanted`);
+  check(asked.filter((x) => x.url === "a").slice(1).every((x) => x.cache === "reload"), "a file fetched again goes past the cache at its first try too");
+  check(t.files.tookMs("a") === 4000, `the try that brought it in took ${t.files.tookMs("a")} ms, not the failed one with it`);
+  tries.a = [{ status: 404 }];
+  const gone = again();
+  await run(() => gone.out !== undefined);
+  check(gone.out?.gone && count("a") === 6, `a file fetched again gets three tries: ${count("a") - 3}`);
+  tries.a = [{}];
+  const last = again();
+  await run(() => last.out !== undefined);
+  check(last.out === null && count("a") === 7, "one given up can be asked for once more");
+  const fresh = await start({ a: [{}], b: [{}] });
+  void fresh.files.again(["a"]);
+  await run(() => fresh.files.tookMs("a") > 0, 60);
+  check(asked[0].cache === "reload", "a file this set never fetched goes past the cache too");
+}
 export {};
 console.log("ok: start files are tried again while they get further");

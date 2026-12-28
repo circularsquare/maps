@@ -68,7 +68,7 @@ impl Frozen {
             built.push(is_built);
             stops.push(if ok { net.line_stops(l).to_vec() } else { vec![] });
             runs.push(None);
-            vias.push(if ok { net.line_vias(l).len() } else { 0 });
+            vias.push(if ok { net.circuit(l).all_vias().count() } else { 0 });
             let back = (ok && !brk).then(|| net.back_path(l).unwrap_or_default());
             past.push(ok && !brk && !is_built && back.as_deref().is_some_and(|bp| {
                 let [r0, r1] = net.line_run_stops(l);
@@ -507,7 +507,7 @@ impl TrackWorld {
             // Both laps are routed for the stops they get, so a missing one gets its stops first.
             if exact_closed(&d.circuit.runs()[0]) && !d.one_way && d.circuit.runs()[1].is_empty() {
                 let path = if net.gone_entry([&d.path, &[]]).is_none() { d.path.clone() } else { vec![] };
-                seed_empty_lap1(net, &mut d, &path);
+                d.circuit.update_runs(net, |runs| seed_empty_lap1(net, runs, &path));
                 if d.circuit.runs()[1].is_empty() { continue; }
             }
             // (the return it ran: kept, else its partner run back)
@@ -538,7 +538,7 @@ impl TrackWorld {
                 let bp = net.back_path(l).unwrap_or_default();
                 if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), view, cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
-                    d.circuit.set_runs(cand);
+                    d.circuit.set_runs(net, cand);
                     d.back = CycleInput::apply_runs(net, l, &mut d, runs);
                     ops.push(Op::Line { id: l, data: Some(d) });
                     if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
@@ -562,7 +562,7 @@ impl TrackWorld {
                 if *why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !off { continue; }
             }
-            d.circuit.update_runs(|runs| crate::track::runs::move_unserved_one_way(net, runs, &d.stops, d.exact, None));
+            d.circuit.update_runs(net, |runs| crate::track::runs::move_unserved_one_way(net, runs, &d.stops, d.exact, None));
             let Some((mut runs, ())) = route_once(&d) else {
                 if *why == Why::Bridged {
                     let old_runs = d.circuit.runs().clone();
@@ -577,9 +577,9 @@ impl TrackWorld {
                 continue;
             };
             if !d.exact && d.circuit.runs()[0].is_empty() {
-                d.circuit.set_runs(autofill_in(net, d.circuit.runs(), &d.stops, d.one_way, PathHint::Run0(&runs[0], (!runs[1].is_empty()).then_some(&runs[1])), cx));
+                d.circuit.set_runs(net, autofill_in(net, d.circuit.runs(), &d.stops, d.one_way, PathHint::Run0(&runs[0], (!runs[1].is_empty()).then_some(&runs[1])), cx));
             } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), view, cx, route_once) {
-                d.circuit.set_runs(cand);
+                d.circuit.set_runs(net, cand);
                 runs = runs2;
             }
             let path_changed = runs[0] != d.path || runs[1] != old_back;
@@ -616,7 +616,8 @@ impl TrackWorld {
                     }
                 }
             }
-            if net.line_vias(l).len() < was.vias[li] { rows.push(LineImpact { line: l, kind: Impact::LostVias, at: (was.vias[li] - net.line_vias(l).len()) as u32 }); }
+            let vias = net.circuit(l).all_vias().count();
+            if vias < was.vias[li] { rows.push(LineImpact { line: l, kind: Impact::LostVias, at: (was.vias[li] - vias) as u32 }); }
         }
     }
 }
