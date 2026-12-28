@@ -222,6 +222,26 @@ struct CutOffAsk {
 }
 
 impl Network {
+    /// `stops` and the other stations of their complexes, as a run may stop at any of them.
+    fn with_mates(&self, stops: &[u32]) -> Vec<u32> {
+        let mut all: Vec<u32> = stops.iter().flat_map(|&s| std::iter::once(s).chain(self.stand_nodes(s))).collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// Every station line `d` may stand at.
+    pub(in crate::track) fn stop_stations(&self, d: &LineData) -> Vec<u32> {
+        let runs = d.circuit.runs().iter().flatten().flat_map(|s| [s.node, s.serves]);
+        self.with_mates(&d.stops.iter().copied().chain(runs).collect::<Vec<_>>())
+    }
+
+    /// Whether a search among `stands` for a line running `path` takes tram track. Any tram stop does it: a
+    /// platform of a higher family among them would outrank it in `stops_tram`.
+    pub(in crate::track) fn stands_tram(&self, stands: &[u32], path: &[PathEntry]) -> bool {
+        stands.iter().any(|&n| self.tram_stop(n)) || self.path_tram(path)
+    }
+
     /// `cut_off` over existing track and any crossovers, as a step of the hover that asks; None where the hover pauses.
     pub(in crate::track) fn cut_off_step(&self, d: &LineData, stop: &RunStop) -> Option<bool> {
         self.hover.step(|| CutOffAsk { runs: d.circuit.runs().clone(), stop: *stop }, || self.cut_off(d, stop, Some(&Candidates::default())))
@@ -232,23 +252,16 @@ impl Network {
     /// of `with`. A pinned stop is made only at its platform, any other wherever its station has one.
     /// The place isn't known, so whatever depends on it is taken at its loosest, and it only errs towards false.
     pub fn cut_off(&self, d: &LineData, stop: &RunStop, with: Option<&Candidates>) -> bool {
-        // (a run may stop at another station of the complex)
-        let complexes = |stops: &[u32]| {
-            let mut all: Vec<u32> = stops.iter().flat_map(|&s| std::iter::once(s).chain(self.stand_nodes(s))).collect();
-            all.sort_unstable();
-            all.dedup();
-            all
-        };
-        let stands = |stops: &[u32]| complexes(stops).into_iter().map(|n| RunStop::auto(n).stand()).collect::<Vec<_>>();
-        let here = if stop.is_pinned() { vec![stop.stand()] } else { stands(&[stop.node]) };
-        let there = stands(&d.stops.iter().copied().chain(d.circuit.runs().iter().flatten().flat_map(|s| [s.node, s.serves])).collect::<Vec<_>>());
+        let stands = |nodes: Vec<u32>| nodes.into_iter().map(|n| RunStop::auto(n).stand()).collect::<Vec<_>>();
+        let here = if stop.is_pinned() { vec![stop.stand()] } else { stands(self.with_mates(&[stop.node])) };
+        let there = stands(self.stop_stations(d));
         let [own, others] = [&here, &there].map(|x| x.iter().map(|s| s.node).collect::<Vec<u32>>());
         let c = CycleRuns {
             // (none named, so a shunt may pass any station)
             runs: [&[], &[]],
             vias: [&[], &[]],
             one_way: false,
-            tram: self.stops_tram(&own) || self.stops_tram(&others) || self.path_tram(&d.path),
+            tram: self.stands_tram(&[own.as_slice(), &others].concat(), &d.path),
             motion: self.run_type([&d.stops, &[]], d.pick).spec().motion(),
             line: None,
             turn_s: TurnCosts { terminus_s: 0.0, dwell_s: 0.0 },
@@ -264,7 +277,7 @@ impl Network {
         // run has its own. `d` is without any stop the same edit takes out, so its ends are the ones that stay.
         let run_ends = d.circuit.runs().iter().flat_map(|r| [r.first(), r.last()]).flatten().flat_map(|s| [s.node, s.serves]);
         let ends: Vec<u32> = run_ends.chain([d.stops.first(), d.stops.last()].into_iter().flatten().copied()).chain([stop.node]).collect();
-        let lends = complexes(&ends).into_iter().any(|n| self.turnless(n));
+        let lends = self.with_mates(&ends).into_iter().any(|n| self.turnless(n));
         !pass.comes_round(&Asked { here: &here, there: &there, lends, with })
     }
 }
