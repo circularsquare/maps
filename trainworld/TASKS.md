@@ -73,7 +73,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7919 [P1] {L:loading} Colored bubbles come early when a save opens (taking, 2026-12-27, agent t7919)
+- T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
   - Context: Step 1 is in (typical save: colors at 43 s where master took 63, the final at 61 s on both). Left: the smoke's color limit on a first opening (measured 41 s on 3 cores), then step 2 of notes/T-7919.md if its numbers call for it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
 - T-7920 [P3] {L:loading} Trip numbers always belong to the network on the map
@@ -308,7 +308,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md; Plan: notes/T-7795-plan.md. Nothing of hers to keep at the next address (her "no", 12-27)
-- T-7883 [P2] {L:other-modes} Cable cars run as a kind of track (taking, 2026-12-27, agent t7883)
+- T-7883 [P2] {L:other-modes} Cable cars run as a kind of track
   - Context: Six stages (notes/T-7883-track-design.md, Stages): 1 sim kind/cabin/rules (now), 2 towers and prices, 3 drawing, 4 bar icon and tools, 5 trip model, 6 docs and wiki. Anita, 12-26: 'i lean towards making it like a train tbh'. Cable is a track kind, its cabin a train type; prices follow the new design, not T-4336's US$10M a km.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. Do not close after stage 1; all six stages must land.
   - Other: Plan: notes/T-7883-plan.md. Design: notes/T-7883-track-design.md
@@ -385,7 +385,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
+- T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language (taking, 2026-12-27, agent t5887)
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
@@ -396,7 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-7719 [P3] {L:map-look} Smooth panning with blueprints on the map
+- T-7719 [P3] {L:map-look} Smooth panning with blueprints on the map (taking, 2026-12-27, agent t7719)
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
@@ -560,6 +560,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8090 [P3] {L:track-rework} {after:T-7751} Drawn crossovers between two kinds curve as the slower kind
   - Context: From T-7751: a crossover a player draws between two kinds of track is checked with the larger radius (manual_crossover.rs xo_room, 50 m for high speed) but laid as the slower kind (25 m for regular), so some that would fit are refused. No player is known to have hit it. Ask TrackKind::slower, as automatic ones do.
   - Goal: A drawn crossover fits wherever its track would really fit
+- T-8098 [P2] {L:track-rework} Junction card counts tracks that never meet
+  - Context: A player on 12-27 (Nagoya, notes/T-8098.md): the card at a station throat says five tracks meet and lists waits between two groups of lines that share no track and no crossing; the up and down track of one group are apart too. Being diagnosed.
+  - Goal: A junction holds only tracks that cross or join, and its waits are only between trains that can meet
+- T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback
+  - Context: Same player, 12-27 (notes/T-8098.md): with three one-way tracks at Nagoya some platforms can be picked and others are refused as wrong way or not connected; one that worked couldn't be picked again after it was removed. Two-way tracks work. Being diagnosed.
+  - Goal: What can be picked depends only on the track as it is now, and a refusal names what is in the way
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -624,7 +630,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7715 [P3] {L:checks} A docs-only builder can start while track code is held
+- T-7715 [P3] {L:checks} A docs-only builder can start while track code is held (taking, 2026-12-27, agent t7715)
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that. Also (from T-6608): gates.mjs --deletes should pass a plan that deletes nothing, both as "none" and as an empty list.
   - Goal: A job that says it touches no code starts at once, and gates.mjs --deletes passes a plan that deletes nothing (both "none" and empty list)
   - Other: checks/overlap.mjs, the hotspots rule
