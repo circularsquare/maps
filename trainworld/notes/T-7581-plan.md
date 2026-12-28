@@ -255,7 +255,7 @@ Landing 19, T-8004. Checked 12-27 (notes/T-8004-check.md): the simplest way, wit
 
 **The question**: how many of the lines that lose riders to the new trips earn as much as before under the new rules, and which lines and players are worse off?
 
-**Four runs a save**, an ordinary weekday, by T-7995's probe and tables:
+**Five runs a save**, an ordinary weekday, by T-7995's probe and tables:
 
 | Run | Trips | Rules | When |
 |---|---|---|---|
@@ -263,8 +263,11 @@ Landing 19, T-8004. Checked 12-27 (notes/T-8004-check.md): the simplest way, wit
 | B | new | today's | with C, from one build |
 | C | new | next | when the switch, landing 7, T-7996 and T-7997 are on master |
 | D | new | next, with the lines switched that the load question offers | in the same page as C, right after it |
+| E | new | next, D and close-stop High speed lines switched too | in the same page as D, right after it |
 
-**D, added 12-27.** Hers: "comparisons not very useful until everything (converting track to metro, new running costs, new demand to some extent) is swapepd out". By T-7985's yes if it is in, otherwise by one `lineType` edit a line under its rule; then wait for the final figures and probe again. It shows riders, share of trips by rail and profit when a player takes the offer (notes/T-7581-transit-share.md). D changes nothing in the comparison of B and C below, and the numbers are still turned on C.
+**D, added 12-27.** Hers: "comparisons not very useful until everything (converting track to metro, new running costs, new demand to some extent) is swapepd out". By one `lineType` edit a line under T-7985's rule (its plan, step 2: Train lines, 12 cars or fewer, stops under 2.55 km apart on average), without waiting for T-7985, which is held for Anita's answer; then wait for the final figures and probe again. It shows riders, share of trips by rail and profit when a player takes the offer (notes/T-7581-transit-share.md). D changes nothing in the comparison of B and C below, and the numbers are still turned on C.
+
+**E, added 12-27**, for the question Anita hasn't answered yet (does the offer take High speed lines too): High speed lines with stops under 2.55 km apart and 12 cars or fewer go to Metro, the rest under 8 km to Train. Same figures as D, High speed lines on their own. A save without such lines skips it. In D and E a line whose edit is refused is left as it is and listed with the reason.
 
 **A can't be made afterwards.** The probe reads the game's own modules, which only a dev server serves, so a kept production build of the old game doesn't answer it, and a dev server on the old commit would read today's shared packs. If a landing between A and the switch moves trips (its figure diff says so), A is run again just before the switch.
 
@@ -317,7 +320,7 @@ If step 4 is still too hard, the proposal says so and shows her the closest sett
 
 **The answer for her**: one short table a save, one setting proposed, and what a player with a quiet line, a busy line and a small game would notice.
 
-**Running it**: as T-7995-plan.md steps 1 and 2 (`dev-nowatch.mjs <port>`, `play.mjs start <save> --port <port> --timeout 170`, `--query channel=next` for C and nothing for B, `do 'wait.final()'` asked again until it answers, the probe, `play.mjs stop`; `--banner-task` if a save opens with a banner). One game at a time on 3 cores. B and C are 12 games, a bit over an hour, half of it the big save. The probe's changes and the tables 60 minutes, Sonnet.
+**Running it**: every run from one commit, in a tree of its own, whatever lands meanwhile. As T-7995-plan.md steps 1 and 2 (`dev-nowatch.mjs <port>`, `play.mjs start <save> --port <port> --timeout 170`, `--query channel=next` for C and nothing for B, `do 'wait.final()'` asked again until it answers, the probe, `play.mjs stop`; `--banner-task` if a save opens with a banner). One game at a time on 3 cores. B and C are 12 games, a bit over an hour, half of it the big save. The probe's changes and the tables 60 minutes, Sonnet.
 
 **Before trusting it**: the two checks above hold in every run, step 4 comes to C's profit, and riders in B and C differ only on lines the new train, tram and boat numbers touch, or on lines that share riders with one.
 
