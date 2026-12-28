@@ -42,13 +42,5 @@
     "since": "2026-12-28",
     "by": "orch15",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-28-27",
-    "title": "Flat crossings: allow them when existing track changes level too?",
-    "text": "Drawing new track may make a flat crossing. Changing the level or type of track that is already there is refused when it would make one. Allow it there too? My pick: yes; then only cable cars are refused, with 'Cable cars can't cross other track on the same level.' For a station: 'Another track crosses the platform here.' End of track and ramp, by what is placed: 'Too close to the end of the track. A station needs 5 m of track on each side.' and 'Can't place a station on a ramp.' (junction, branch and crossover the same way).",
-    "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
   }
 ]
