@@ -228,7 +228,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
 - T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6
-  - Context: Stages 1 to 3 are in: the simulation, towers and the drawing. Left (notes/T-7883.md): 4 button, words and prices; 5 trips; 6 docs and wiki.
+  - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
 - T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
@@ -443,10 +443,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} {waits:the track lead's new plan (T-8179-plan2.md) and its check; keep tree t8179, Opus builds it} Blueprint track pushed by a planned station shows once
-  - Context: Anita, 12-28: 'it shows both the blueprinted double track like pre putting the station and post putting the station so it looks like theres 4 blueprinted tracks despite me only ever wanting to put 2'. Constructing gives the right result. In the live version too, since T-7230 (12-20).
+- T-8179 [P2] {L:track-rework} {waits:T-7911 part 1 on master (networkLines.ts, polylines.rs)} Blueprint track pushed by a planned station shows once
+  - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:T-8179; then the track lead's plan} Planned moves of track draw lines and stations there too
+  - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
+  - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
+  - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -690,4 +694,3 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 
 ### Track and trains
-                                                                                                                                  

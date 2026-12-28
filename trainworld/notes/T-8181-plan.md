@@ -96,7 +96,7 @@ bends within 40 m stays true; "The thicker parts on the cables" gains: they foll
 - trainworld/sim/src/track/wasm/draw.rs#*
 - trainworld/sim/src/track/wasm/beside.rs#*
 - trainworld/sim/src/track/wasm/snapshot.rs#*
-- trainworld/sim/src/track/wasm/fleet_tests.rs#*
+- trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*
 - trainworld/sim/src/app_tables.rs#*
 - trainworld/app/src/game/trackSpecs.ts#*
 - trainworld/app/src/workers/clockMain.ts#*
