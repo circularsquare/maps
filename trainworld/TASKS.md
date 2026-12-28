@@ -242,6 +242,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting
   - Context: 13 phone rows in 0.5.2, none in 0.5.1.1: 'page setup threw: undefined is not an object'. Likely in-app browsers' own scripts: the start's error listener takes any window error, and since 0.5.2 the start waits once. notes/phone-setup-error-2026-12-27.md. LoadingScreen.tsx: after T-8049.
   - Goal: Only the game's own errors stop a start, and a crash row says where its error came from
+- T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
+  - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
+  - Goal: Points and the fare estimate never use a figure from before the edit
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -394,7 +397,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips
+- T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips (taking, 2026-12-27, agent t8004)
   - Context: Hers, 12-25: 0.6 carries the long trips changes too, and she hopes cheaper upkeep for quiet lines makes up for lost demand.
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
@@ -563,7 +566,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} Edits name a stop by its place in the circle
-  - Context: {after:T-8050} Landing C2 of notes/T-8050-plan.md, section 15: Ring, cut and the end twins of open lines go, about 190 lines out, 90 in. Opus, 150 min.
+  - Context: {after:T-8050} Landing C2 of notes/T-8050-plan.md, section 15: Ring, cut and the end twins of open lines go, and an edit that names a place changes the one list, waypoints and all. About 220 lines out, 90 in. Opus, 170 min.
   - Goal: No edit asks how a line's end is stored
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
@@ -771,9 +774,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8056 [P1] {L:checks} The idle nudge lists every task that can start
-  - Context: notes/idle-slots-2026-12-27.md, part A only (Neon's check: idle-slots-check.md): start_now, hold and unhold, stopped agents don't count, no core count. The Stop hook waits until this is tried for two days.
-  - Goal: The nudge names every startable task with its command and none that is held or built
 - T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
   - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
   - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
