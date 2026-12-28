@@ -10,6 +10,11 @@ One landing. **After T-7883** (same tables in params.rs), **before T-7999 and T-
 
 By the overlap tool on 12-27 it also waits for four trees that hold the same files: T-8017 (boarding, overtake, tram and tests.rs), T-8028 (overtake, timing), T-8034 (demand_mem.rs) and T-7751 (declares params.rs; its tree hadn't changed that file yet). T-8006 (clock.worker.ts) shares the file but not the part. T-8000 is free of it.
 
+**Read again 12-28 on master e3a608b04.** It can start now:
+- T-7883, T-8017, T-8028 and T-8034 are in. **T-7751 landing 2 is no reason to wait**: its tree adds one function to params.rs (`TrackKind::slower`), away from the rows. T-8016 (small, nearly done) holds clockMoney.ts, clockSaveOpen.ts, protocolState.ts and fleet_tests.rs: whichever is second rebases. T-8070 holds the message files, so the unused texts still go last, after a rebase. T-7302 shares only docs.
+- **New trap, cable cars**: `CABLE_TRACK` takes what it doesn't name from `REGULAR`, and `REGULAR` gets `upkeep_cut` 200 here. Write `upkeep_cut: 0.0` in `CABLE_TRACK`, as in `BUSWAY_TRACK`: today a cable has no cut under either set. No player's save has a cable, so the figures wouldn't show it; `t7997_track_upkeep_by_kind_and_level` does. `CABIN` has one row in both tables: nothing to move.
+- T-8068's type list doesn't ask which rules are on. No other new place reads the switch, and no new test has a guard.
+
 ## 1. When
 
 Now, once T-7883 is in. Who else reads the old rules:
