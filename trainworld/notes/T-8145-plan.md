@@ -4,13 +4,13 @@
 - 1b, two routes that both have no route_master: make one with an id that can't collide, name, ref and colour tags copied onto it, and put both routes' `shapes` under
   its `m<id>` key. Two masters: the dropped one goes out of `el`. The kept name is the form the three turned keep-list rows expect.
 - `UNOPENED` keeps "out of service|disused|abandoned" beside `u/c`; `line_name` keeps its two-argument form for realtracks.py.
-- **1e waits for Anita's yes** (ask a-2026-12-28-26). Without it by the time of the build, leave 1e out; it goes in later on its own.
+- **1e is in** (Anita, 12-28: "yeah we can keep airport trains"): airport trains stay, in the new cities and in shipped ones when rebuilt.
 - The counting scripts are in artifacts/trainworld/scratch/t8145/ (line1125.sh is the body, line1171.sh the final recount over it).
 
 **Where this differs from what was asked**
 - **Branches, expresses and short runs stay lines of their own**, with one name and one color. The shipped cities do it that way: London has 171 lines under 32 names, New York 111 under 61. Anita put line variants at P4 (T-5456). Only patterns that are the same service become one.
 - **Bengaluru's Pink line stays.** `noritetsu/in_sources.md` says it opened on 2026-11-14.
-- **1e is unasked and players will see it**, so it needs Anita's yes. Today's "stops far apart" filter drops real airport links (KLIA Ekspres, Leonardo Express, Arlanda). It can be left out without touching the rest.
+- **1e goes beyond the task text**; Anita said yes on 12-28. Today's "stops far apart" filter drops real airport links (KLIA Ekspres, Leonardo Express, Arlanda). It can be left out without touching the rest.
 - **Two landings.** One would run over 90 minutes. Landing 2 is T-8146.
 
 **How it was counted.** Read-only scripts ran the real `load_osm` and a patched copy of `build_lines` in memory, on every city. No builds, no game, no web.
@@ -93,7 +93,7 @@ Folds in the ten cities asked for:
 - **Beijing's Qianmen tram** also has no track in the extract. One count hit it and the final one didn't, so the builder looks.
 - **Airport** means large or medium, scheduled service and an IATA code, as in market_zones.py:137. The furthest hit is 3.1 km (Hong Kong's SkyPier). The nearest kept are Stockholm 31 at 3.6 (Bromma), Oakland's connector and Singapore's Sengkang line at 4.2. The margin is thin; the drop list in the report is the guard for new cities.
 
-**1e. Airport links stay** (waits for Anita's yes).
+**1e. Airport links stay** (Anita, 12-28: yes).
 - "Stops far apart" doesn't drop a route whose stops are all in the pack and that has an end within 3.3 km of an airport.
 - **Better:** trial 3 (rom LEX, kua 6, sto 46); shipped 5 (bei Daxing, sha Maglev, ngo μSKY, osa Haruka, mos Aeroexpress).
 - **In-town airports:** Jakarta's Whoosh (2.5 km from Halim) and Fukuoka's Sonic (2.9 km) stay out, as they have stops outside the pack. Boston's trains end 4.0 km or more away.
