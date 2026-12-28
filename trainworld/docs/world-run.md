@@ -93,7 +93,9 @@ Use `rebuild T-123 ES` to build and solve in one batch. See [Named runs](#named-
 selection and retries. To change planned rows' origins, run `checks/zone_new_origins.py <ids> --apply`; for a
 built row, apply its `--out` values (`{id: [lon, lat]}`) to the plan under the plan lock before rebuilding.
 
-`--jobs N` gives the run N slots (default 2, up to 12 on an overnight run Anita approves).
+A run may start at any hour once it is ready: it needn't wait for the night (Anita, 12-28).
+
+`--jobs N` gives the run N slots (default 2, up to 12 on a run Anita approves).
 Each build takes one slot and runs each step on one thread. A gate chunk uses up to two
 slots and an extract read uses one while builds go on. A GDAL read waits under the `osm-open`
 lock until its node index (up to 6 GB) fits under Windows' free commit, up to 4 h (T-1080).
