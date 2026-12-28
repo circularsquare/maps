@@ -43,6 +43,13 @@ The findings, quoted from `t6569-code2.md`, since the cloud can't read `artifact
    - Don't use "some line has a held weekend offset" as the condition in step 4. One line's offset would then change other lines' departures without marking them changed.
 6. **`trainworld/docs/track-and-service.md`, "Moved trains":** seconds are clamped to the room on a day of the move's own kind. Reset takes a partner's move away without asking for room.
 
+### Settled after the check (12-27)
+- **Step 3, weekday moves only:** `train_at` always reads the weekday pattern. So the outer loop takes only the line's moves of kind `Own` with row `WEEKDAYS`, and a
+  partner's move counts only with row `WEEKDAYS` and kind `Own` or `With`. Otherwise a reset on one line deletes a weekend move at the same time of day on the other.
+  Put that case into the reset test: a weekend move on the partner line stays.
+- **Step 5:** the condition in `set_cal` is the lattice's own, `self.moves.get(l as usize).is_some_and(|m| !m.is_empty())` (so `Gap` and `Auto` moves count too), not
+  `stored_moves`.
+
 ### Readers, from a search
 
 | Thing | Readers | Owner |
