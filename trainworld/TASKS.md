@@ -593,10 +593,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Step 1 is in: demand-worldwide.md is a third shorter. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc) and steps 2 to 5 (ui-inspectors is T-8063; then ui-panels, ui-map, demand-runtime and architecture; ui-building and code-map; last track-and-service, which splits into seven files).
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8063 [P3] {L:cleanup} The inspectors doc is a third shorter
-  - Context: Part of T-7697: rows 5 to 7 of the cut plan in notes/docs-review/ui-2.md, the trip explorer to its own file. Rules on what may go: notes/T-7697-plan.md.
-  - Goal: An agent finds the inspector rules in one short file, and none is lost
-- T-8064 [P3] {L:cleanup} Saves leave the repo
+- T-8064 [P3] {L:cleanup} {waits:t8017 and t7883, which hold its test files} Saves leave the repo
   - Context: Anita 12-27: 'would generally rather saves not be in the repo.' 13 .save files are tracked. Five are read by no code (T-125-northeast, on tools/opensource/export.py's list; T-6111-helsinki-day105, in docs/test-scenes.md; three in notes/T-3444-design/saves). Eight are read by checks or sim tests, so agent trees need another place to read them from.
   - Goal: No save is tracked, checks and tests still find theirs, and docs name the new place
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
