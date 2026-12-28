@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7244 [P3] {L:edit-speed} Passing loops and planned track wait for Construct (2026-12-27): closed without code: Merged into T-7229, whose text holds it. Anita 12-27: 'ok yes lets do neat.' (to dropping this and keeping the crossovers, T-7229, for later). The rest of its old text: notes/merged-tasks-2026-12-27.md.
+- T-7311 [P3] {L:edit-speed} Placing a station renumbers line paths in one step (2026-12-27): closed without code: Dropped with T-7231, whose first step it was. Anita 12-27: 'ok yes lets do neat.' (to dropping this and keeping the crossovers, T-7229, for later).
+- T-7231 [P3] {L:edit-speed} An unbuilt station on built track leaves it uncut (2026-12-27): closed without code: Dropped by Anita. Anita 12-27: 'ok yes lets do neat.' (to dropping this and keeping the crossovers, T-7229, for later). What a player sees landed as T-7319; the rest would add a second set of track parts for faster clicks.
 - T-7676 [P3] {L:other-modes} Bus preview links to the station the stop belongs to (2026-12-27): closed without code: Merged into T-7678, whose text now holds what this one asked; the rest of its old text is in notes/merged-tasks-2026-12-27.md. Anita 12-27: 'prob fine to merge all the merges yeah'.
 - T-4336 [P3] {L:other-modes} Cable cars (2026-12-27): closed without code: Merged into T-7883, whose text now holds what this one asked; the rest of its old text is in notes/merged-tasks-2026-12-27.md. Anita 12-27: 'prob fine to merge all the merges yeah'.
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts (2026-12-27): closed without code: Merged into T-7592, whose text now holds what this one asked; the rest of its old text is in notes/merged-tasks-2026-12-27.md. Anita 12-27: 'prob fine to merge all the merges yeah'.

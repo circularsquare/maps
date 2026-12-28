@@ -4,7 +4,7 @@ Ten tasks are folded into others on Anita's word (12-27: "prob fine to merge all
 components"). The table and reasons: artifacts/trainworld/review/fix-study-2026-12-27/decisions.md. Quoted here is the old text that is in neither
 the table nor the target's new text; the whole old texts are in git, TASKS.md before this note's commit.
 
-T-7311 (into T-7231) and T-7244 (into T-7229) wait: Anita is still deciding whether those two stay. Their new texts are drafted in
+T-7244 went into T-7229 too; T-7231 and T-7311 were dropped (Anita 12-27: "ok yes lets do neat"). Drafts:
 artifacts/trainworld/scratch/orchestrator/orch15/merge-texts.md.
 
 ## Parts of merged tasks' old text in neither the table nor the new target text
