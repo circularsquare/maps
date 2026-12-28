@@ -441,6 +441,18 @@ fn t6362_station_over_built_and_planned_track() {
         }
     }
     assert!(notes.is_empty(), "{}", notes.join("\n"));
+
+    // 9. Type picked after a staged blueprint drag survives Construct (PlannedShape holds shape only, not kind).
+    {
+        let (mut a, _, _, _, e1, _, _) = drag_scene(true, 1000.0);
+        let pis = [1000.0, 200.0, 0.0, 1800.0, 0.0, 100.0];
+        assert_eq!(a.set_edge_pis(e1, &pis), 0, "{}", a.issues());
+        assert!(!a.w.net.move_plan.is_empty());
+        assert_eq!(a.set_edges_kind(&[e1], 2), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
+        assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
+    }
 }
 
 #[test]

@@ -647,7 +647,7 @@ impl TrackApi {
             return vec![];
         }
         let line = net.planned_line(&net.move_plan, id);
-        let kind = net.move_plan.edges.get(&id).map_or(net.edge_kind[id as usize], |p| p.kind);
+        let kind = net.edge_kind[id as usize];
         let f = net.fit_line(&line);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
         let pis = line.corners();

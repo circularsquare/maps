@@ -713,7 +713,7 @@ pub(crate) fn write_lmp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         w.i(lv.fifths() as i64);
     });
     w.count(edges, |w, (id, e, to)| {
-        w.all([id, to.kind as u64]);
+        w.all([id, c.net.edge_kind[e] as u64]);
         put_pis(w, c.net, c.net.edge_a[e], &to.pis, None);
         put_ramps(w, &to.ramps);
     });
@@ -739,7 +739,7 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     }
     for _ in 0..r.u()? {
         let id = u32::try_from(r.u()?).ok().filter(|&e| c.net.edge_ok(e));
-        let kind = TrackKind::from_u8(u8::try_from(r.u()?).unwrap_or(0)).unwrap_or_default();
+        let _kind = r.u()?;
         let at = id.map_or([0.0; 2], |e| {
             let a = c.net.edge_a[e as usize] as usize;
             [c.net.node_x[a], c.net.node_y[a]]
@@ -750,7 +750,7 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             if let Some(old) = &mut c.corner_levels {
                 old.planned.insert(e, levels);
             }
-            c.net.move_plan.edges.insert(e, PlannedShape { pis, ramps, kind });
+            c.net.move_plan.edges.insert(e, PlannedShape { pis, ramps });
         } else {
             c.unknown += 1;
         }
