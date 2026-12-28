@@ -19,8 +19,12 @@ T-7595 (tram room), T-4335 M4 to M8, T-4336 and T-6597.
 
 A1. Metro, train and intercity are picked on the line, as icon buttons in the line panel; the track bar holds track
     kinds only. "yeah"
-A2. Metro and intercity count as trains in statistics and in showing and hiding modes. "yeah, though might want to
-    change this in the future": so the type is a field of its own, never folded into "train" in the data.
+A2. **Changed 12-27.** Metro, train and intercity are told apart in the Lines tab's filter (T-8068) and in statistics:
+    share bars, trip explorer, station departures (T-8070). Hers: "we should be able to filter in lines view exact mode
+    though, like metro vs intercity and stuff as well", then "would be nice to get these split for statistics too. how
+    hard would it be?" The map's Show modes still counts all three as trains, as does the pool of cars (A3). Before
+    (12-24) they counted as trains everywhere: "yeah, though might want to change this in the future". The type is a
+    field of its own, never folded into "train" in the data.
 A3. One pool of 20 m cars at $2.5M for metro, train and intercity. "yeah". A switch converts nothing and costs
     nothing itself; a line kept to a headway that switches to a slower type needs more trains and pays for those, as
     switching to high speed does today.
