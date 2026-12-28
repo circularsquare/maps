@@ -113,6 +113,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8121 [P2] {L:edit-speed} {after:T-7549} Trying a crossover's place doesn't cut the track
   - Context: Places for a crossover or branch are tried by cutting the piece and throwing both halves away, up to thousands of times in one edit on a big network. Readers and size: notes/T-7549-L1.md, Review 2.
   - Goal: A place is tried without making the two halves, with the same answers, and edit-work shows less
+- T-8124 [P3] {L:edit-speed} Crossover places read the stored curves
+  - Context: Left after T-8121: spot_on_piece and spot_between (xo_room.rs) still fit the line again only to read where its pieces begin and end, which edge_pieces has stored; stretch_plan (paths.rs) repeats planned_cut's lookup; add_point (wasm/edits.rs) calls split_plan only to ask whether a cut is possible.
+  - Goal: Trying a crossover's place fits no line, with the same places found
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -126,9 +129,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} {waits:Anita's yes to a station refusal on track with a waiting move} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way
-  - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
-  - Goal: In every language the card names each way apart, and its counts and waits are true
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -257,10 +257,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8071 [P3] {L:other-modes} The wiki tells the 0.6 rules only
-  - Context: The second, small landing of notes/T-7795-plan.md: the wiki's pages drop today's train types and prices once the switch between the two sets of rules is gone. Docs only.
-  - Goal: No wiki page states a rule the game no longer has
-- T-8072 [P3] {L:other-modes} A tram's share of a train stands in one place (taking, 2026-12-28, agent t8072)
+- T-8072 [P3] {L:other-modes} A tram's share of a train stands in one place
   - Context: TRAM_CARS in demand/api/service.rs multiplies what ridersScale already says, so the same share stands in two places. Send a tram's cars times its ridersScale and delete the multiply. No figure changes. Found writing notes/T-7795-plan.md.
   - Goal: One place says how much of a train a tram is
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
@@ -532,7 +529,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
+- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault (taking, 2026-12-28, agent t8061)
   - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
   - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
