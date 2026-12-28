@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-28 16:09 (orchestrator, to t8151):** A landing is short of cores. Let the run you are in finish, then start no new Rust build, figures run or game until about 16:25; do the reading, notes and report text meanwhile. Your proof is still wanted after that.
 
+**Call made mid-build, 12-28 16:10 (orchestrator, to t8151):** Good stop, and it is settled: 0.016 boardings a day at most, with the total equal, comes from the older reference (before water masks), not from your change. The landing compares all 50 lines with the same tool on both sides, so you need no new baseline; I ask it to name any line that moves by more than 0.01 a day. Left for you: the approved Central Park comparison (the scene packed as Bus as master did, then as Cable), starting no build or run before 16:25, as a landing needs the cores. Then file the report with both rides a day, what a line that short is now capped by, and Fate: done.
+
 T-8151, stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session. Checked 12-28
 (notes/T-7883-trips-check.md, simplest, PASS WITH FIXES; the fixes are folded in here).
 
