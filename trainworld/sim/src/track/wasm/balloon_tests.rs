@@ -327,7 +327,7 @@ fn stop_after_turning(a: &mut TrackApi, l: u32, r: usize) {
     let arriving = *[&d.path, &d.back.as_ref().expect("a routed way back").path][r].last().unwrap();
     let (last, side) = (d.circuit.runs()[r].len() - 1, a.w.net.arrive_side(arriving).unwrap());
     let node = d.circuit.runs()[r][last].node;
-    d.circuit.restand(|runs| super::platforms::pin_with_twin(runs, r, last, node, 1 - side, None, false));
+    d.circuit.update_runs(&a.w.net, |runs| super::platforms::pin_with_twin(runs, r, last, node, 1 - side, None, false));
     assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "trains reach the other platform: {:?}", d.circuit.runs());
     assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
     a.settle_owed();
@@ -474,13 +474,13 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
 
     // Pin First on the arrival side: I2 holds.
     let mut d = s.a.w.net.line_data(id).unwrap();
-    d.circuit.restand(|runs| runs[0][0] = RunStop { pin: Pin::Pinned, side: arr_side, ..runs[0][0] });
+    d.circuit.change_stop(0, 0, |s| (s.pin, s.side) = (Pin::Pinned, arr_side));
     s.a.w.net.set_line(id, Some(d.clone())).unwrap();
     assert!(!s.a.w.net.stops_off_path(id) && s.a.w.net.line_breaks(id).is_empty(), "I2 holds with First Pinned on arrival side");
 
     // Pin First on the leaving side: I2 catches it.
     s.a.allow_invariant_breaks();
-    d.circuit.restand(|runs| runs[0][0] = RunStop { pin: Pin::Pinned, side: leave_side, ..runs[0][0] });
+    d.circuit.change_stop(0, 0, |s| (s.pin, s.side) = (Pin::Pinned, leave_side));
     s.a.w.net.set_line(id, Some(d)).unwrap();
     assert!(s.a.w.net.stops_off_path(id), "I2 catches First Pinned on leaving side");
     let breaks = s.a.w.net.line_breaks(id);

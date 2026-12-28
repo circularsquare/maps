@@ -187,7 +187,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().position(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(d.circuit.runs(), 0, k) as u8 as f64]);
+            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin as u8 as f64]);
         }
         for (k, rs) in r1.iter().enumerate() {
             let place = if crate::track::runs::exact_closed(r0) && d.stops.first() == Some(&rs.serves) {
@@ -199,7 +199,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(d.circuit.runs(), 1, k) as u8 as f64]);
+            out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin as u8 as f64]);
         }
         out
     }
@@ -1087,7 +1087,7 @@ impl TrackApi {
                     if !d.drop_ring_stop(net, (r, i)) {
                         d.circuit.update_runs(net, |runs| runs[r].remove(i));
                     }
-                    d.circuit.restand(|runs| runs[kr][ki].one = !is_loop && net.can_one_stop(station));
+                    d.circuit.change_stop(kr, ki, |s| s.one = !is_loop && net.can_one_stop(station));
                     return self.commit_line(id, d, vec![], crossovers::EditKind::Removal, true).unwrap_or(0);
                 }
                 let one = net.can_one_stop(station);
@@ -1096,7 +1096,7 @@ impl TrackApi {
                     let mut k = d.clone();
                     let (at, drop) = if keep == 0 { (i0, i1) } else { (i1, i0) };
                     if k.drop_ring_stop(net, (1 - keep, drop)) {
-                        k.circuit.restand(|runs| runs[keep][at].one = one);
+                        k.circuit.change_stop(keep, at, |s| s.one = one);
                         return k;
                     }
                     k.circuit.update_runs(net, |runs| {
@@ -1135,7 +1135,7 @@ impl TrackApi {
                 let Some(added) = served_both_ways(net, &d, station, kept) else {
                     return self.refuse(Issue::OneTrackStop { line: id, node: station });
                 };
-                d.circuit.restand(|runs| runs[kept_r][i].one = false);
+                d.circuit.change_stop(kept_r, i, |s| s.one = false);
                 d.put_in(net, (other_r, pos), added);
                 self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
             }

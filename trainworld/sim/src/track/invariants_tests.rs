@@ -195,8 +195,7 @@ fn i2_catches_a_stop_where_no_train_stands() {
     let (mut t, l, _) = scene_line(2, true);
     t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
-    d.circuit.restand(|runs| {
-        let s = &mut runs[0][1];
+    d.circuit.change_stop(0, 1, |s| {
         assert!(s.side < 2, "{s:?}");
         s.side = 1 - s.side;
         s.pin = super::runs::Pin::Pinned;
@@ -631,7 +630,7 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     let mut d = t.w.net.line_data(l).unwrap();
     d.circuit.update_runs(&t.w.net, |runs| runs[1] = [sb, ss, sa].into_iter().map(super::runs::RunStop::auto).collect());
     assert!(super::net::CycleInput::on_track(&t.w.net, l, &mut d, super::net::View::Planned), "precondition: asymmetric cycle routes");
-    d.circuit.restand(|runs| for rs in &mut runs[1] {
+    d.circuit.update_runs(&t.w.net, |runs| for rs in &mut runs[1] {
         rs.pin = super::runs::Pin::Pinned;
     });
     assert_eq!(t.run(Op::Line { id: l, data: Some(d) }), 0, "{}", t.issue_text());
