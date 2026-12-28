@@ -1537,7 +1537,10 @@ impl TrackWorld {
         let probe = if how != Apply::Restore { crate::track::invariants::EditProbe::before(&self.net, &op, matches!(how, Apply::Trial { .. }), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, how);
         if let Some(mut p) = probe {
-            if let Ok(x) = &r { p.follow_cuts(&x.1.cuts); }
+            if let Ok(x) = &r {
+                p.follow_cuts(&x.1.cuts);
+                crate::track::invariants::note_push_ends(&self.net, &x.2.rails);
+            }
             p.after(&self.net, &r, r.as_ref().map_or(&[][..], |x| &x.2.edges));
         }
         #[cfg(test)]

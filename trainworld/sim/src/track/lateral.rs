@@ -448,11 +448,12 @@ impl Network {
 pub(crate) fn slice_push(p: Push, ids: [u32; 2], len1: f64, orig_len: f64, shift: [f64; 2], out: &mut Vec<Push>) {
     let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
     if lo < len1 - 1e-6 && hi > 1e-6 {
-        let s0 = if p.s[0] <= 1e-6 { p.s[0] } else { p.s[0] + shift[0] };
+        // (a push with an S there can still have its flat run out past the end)
+        let s0 = if p.s[0] <= 1e-6 || p.reaches_end(0, orig_len) { p.s[0] } else { p.s[0] + shift[0] };
         out.push(Push { piece: ids[0], s: [s0, p.s[1] + shift[0]], ..p });
     }
     if hi > len1 + 1e-6 {
-        let s1 = p.s[1] - len1 + if p.s[1] >= orig_len - 1e-6 { shift[1] } else { 0.0 };
+        let s1 = p.s[1] - len1 + if p.s[1] >= orig_len - 1e-6 || p.reaches_end(1, orig_len) { shift[1] } else { 0.0 };
         out.push(Push { piece: ids[1], s: [p.s[0] - len1, s1], ..p });
     }
 }

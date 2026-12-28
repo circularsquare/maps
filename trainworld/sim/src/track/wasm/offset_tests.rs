@@ -320,6 +320,50 @@ fn t6762_a_track_beside_the_connector_is_not_refused() {
     lengthen_onto_connector(&mut a, st, e, &pieces);
 }
 
+/// R4: a stored end that drifted 6 mm short of its piece's end still holds to it, whole or cut. Where two stations'
+/// pushes meet inside a piece, a track is moved once.
+#[test]
+fn r4_a_push_that_stops_millimetres_short_holds_to_the_end() {
+    use crate::track::lateral::slice_push;
+    use crate::track::net::{push_at, Push};
+    let mut a = api();
+    // 10 m past each end of the platforms leave no room to close up, so the tracks stay apart to both ends.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(220.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, e, 110.0, 0.0, 200, "S".into(), super::stations::TEMPLATE_ISLAND, 2, 110.0, 0.0), 0, "{}", a.issues());
+    let st = a.last_stations()[0];
+    let len = a.w.net.edge_len[e as usize];
+    let pushes = a.w.net.stored_spread(st).to_vec();
+    assert!(pushes.len() == 2 && pushes.iter().all(|p| p.piece == e && p.l == [0.0; 2] && p.d.out() > 1.0), "{pushes:?}");
+    let rails = |a: &TrackApi| [0.0, 0.003, 0.1, len / 2.0, len - 0.1, len - 0.003, len].map(|s| a.w.net.slot_offs_m(e, s));
+    let laid = rails(&a);
+    let short = |by: f64| pushes.iter().map(|p| Push { s: [by, len - by], ..*p }).collect::<Vec<_>>();
+    a.w.net.set_station_spread(st, short(0.006));
+    assert_eq!(rails(&a), laid);
+    assert_eq!(a.check_invariants_pushes(), "");
+
+    for p in short(0.006) {
+        // Each half also runs on 10 m past the old end.
+        let cut = 80.0;
+        let mut halves = vec![];
+        slice_push(p, [0, 1], cut, len, [10.0; 2], &mut halves);
+        assert_eq!(halves.len(), 2);
+        for (half, len) in halves.iter().zip([cut + 10.0, len - cut + 10.0]) {
+            for s in [0.0, 0.1, 40.0, len - 0.1, len] {
+                assert_eq!(push_at(half, s, len), p.d, "{half:?} at {s} of {len}");
+            }
+        }
+        let [left, right] = [[p.s[0], cut], [cut, p.s[1]]].map(|s| Push { s, ..p });
+        for s in [0.0, cut - 0.1, cut - 0.003, cut, cut + 0.003, cut + 0.1, len] {
+            assert_eq!(push_at(&left, s, len) + push_at(&right, s, len), p.d, "at {s}");
+        }
+    }
+
+    // Further in, a push stops where it says, and the check sees the rail jump.
+    a.w.net.set_station_spread(st, short(0.06));
+    assert_eq!(a.check_invariants_pushes().matches(r#""inv":"I8""#).count(), 4);
+}
+
 /// T-5401: snapshot dense world rail polylines for every track of every live piece in `net`,
 /// including exact taper/ease/spread corner chainages so sharp linear taper corners aren't chord-cut.
 pub(in crate::track::wasm) fn snapshot_rails(net: &crate::track::net::Network, step_m: f64) -> Vec<(u32, u8, Vec<[f64; 2]>)> {

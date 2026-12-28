@@ -164,10 +164,11 @@ pub(super) fn even_profile(start: f64, stop: Stop, d: f64, vt: f64, full: f64, l
     Some((start, avail, speed))
 }
 
-pub(super) fn is_held(p: &Push, end: usize, s: f64) -> bool {
+pub(super) fn is_held(p: &Push, end: usize, s: f64, len: f64) -> bool {
+    let [a, b] = p.held(len);
     p.d.out() > 1e-6
-        && (p.s[0] - 1e-6..=p.s[1] + 1e-6).contains(&s)
-        && if end == 0 { s > p.s[0] + 1e-6 || p.l[0] <= 0.0 } else { s < p.s[1] - 1e-6 || p.l[1] <= 0.0 }
+        && (a - 1e-6..=b + 1e-6).contains(&s)
+        && if end == 0 { s > a + 1e-6 || p.l[0] <= 0.0 } else { s < b - 1e-6 || p.l[1] <= 0.0 }
 }
 
 impl Network {
