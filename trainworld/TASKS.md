@@ -118,7 +118,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
-- T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
+- T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence (taking, 2026-12-28, agent t8171)
   - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
   - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
