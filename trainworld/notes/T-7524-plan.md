@@ -1,5 +1,23 @@
 # T-7524 plan: the held saves check counts a single track's diagonal onto double track
 
+**How such a join opens in an old save (track lead, 12-28). From reading and the count; nothing run. Not ready to build: step 1 first.**
+
+The rule is R13's, no new one: **a single track joins one track of a piece that carries on; changing between that piece's own tracks takes a crossover, a piece you can select and delete.**
+The 253 pairs of the count, by its own columns: 217 singles meet a rail and have diagonals besides (124 of them used by no line, 93 used); 36 meet no rail, so a diagonal is their only way in, all used. 228 of the 253 are in game day 324.
+
+On load of a save from before the new level, at each such single:
+1. **The join it keeps:** the track whose rail it meets. If it meets none: the track its lines use, the nearest one if they use several. That one stays drawn as a diagonal; it is the switch itself, not a crossover, and the check doesn't count it.
+2. **Every other join of that single to that piece goes.** For the 124 nothing else happens.
+3. **A line that ran over one that went** is routed again as after any edit, and gets the crossovers it needs the way R33 lays them (built, free, on the wider piece, or on the single's own side where that has room). It must run on, with the same stops and platforms.
+4. **If it wouldn't,** that single keeps its joins as they are, and the check lists it. No line breaks and nobody is told to redraw.
+
+**Step 1, before any of this is built, read only (a script on a copy, nothing lands):** do 1 to 3 on the nine saves in memory and count: lines that run on with no crossover; with one or more (how many); lines that would break; platforms or minutes that change. Rows at four track pieces: say which rails run on through the node, since a piece whose outer tracks end there doesn't "carry on" for them, and a single onto such a track is right as it is. Compare with the pinned routes of the held saves (T-6605).
+- If few lines break: this plus the count's check is one landing, Opus, at a new save level.
+- If many do, or crossovers pile up at throats: only 1 and 2 for joins no line uses, and I decide about the rest again.
+
+P3. After the track work of this update.
+
+
 Written 12-28 by reading master (b9da8547c). Nothing was run. Paths are under `trainworld/` unless whole.
 **After the check (12-28, PASS WITH FIXES; this wins over the text below):** run the test as `node trainworld/checks/held-saves.test.mjs`, without `--test`. Its new comment cites docs/track-and-service.md "Where tracks are drawn".
 **This plan is the count only**, a few lines in one check. Whether a save has such a link is not known until step 1 runs.
