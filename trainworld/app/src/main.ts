@@ -95,6 +95,10 @@ import { BlueprintBox } from "./map/blueprintBox";
 import { DragBox } from "./map/dragBox";
 import { startCityPicks } from "./map/cityPicks";
 import { cityBoxMode } from "./game/pickCities";
+import { ownsMapDrag } from "./game/ui";
+import { undoDrawing, redoDrawing } from "./game/drawings";
+import { holdTouchPan } from "./map/dragDraw";
+import { PencilTool } from "./map/pencilTool";
 import { FareZoneTool } from "./map/fareZoneTool";
 import { barPick, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt, trackUnder } from "./map/trackPick";
@@ -506,17 +510,18 @@ render(h(TouchBar, null), tools.touchHost);
 const dragBox = new DragBox(map);
 const cityPicks = startCityPicks(map, dragBox);
 const blueprintBox = new BlueprintBox(tools, dragBox);
-// A finger can pan in the blueprint and fare tools until a hold, but the city box takes a drag immediately.
+// A finger can pan in the blueprint tool until a hold, but the city box takes a drag immediately.
 effect(() => {
   const t = tool.value;
-  if ((t === "cities" && cityBoxMode.value) || ((t === "blueprint" || t === "fares") && !touchInput.value)) map.dragPan.disable();
+  if ((t === "cities" && cityBoxMode.value) || (ownsMapDrag(t) && !touchInput.value)) map.dragPan.disable();
   else map.dragPan.enable();
+  return holdTouchPan(map, t === "fares" || t === "draw");
 });
 effect(() => {
   void tool.value;
   dragBox.cancel();
 });
-// T-3740: the Fare zones tool: a click or a loop gives stations a fare zone; the tint while it is on
+const pencilTool = new PencilTool(map);
 const fareZoneTool = new FareZoneTool(map, overlay);
 live.tools = tools;
 // Stop editing (T-233): a toggle marker on every station; the page class hides the demand views
@@ -709,7 +714,7 @@ map.on("click", (e) => {
   if (tool.peek() === "cities") cityPicks.click(e.originalEvent);
   else if (tool.peek() === "trip") tripTool.click(e); // T-195
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
-  else if (tool.peek() === "blueprint" || tool.peek() === "fares") return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)
+  else if (ownsMapDrag(tool.peek())) return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)
   else if (tool.peek() !== "select") touchInput.peek() ? tools.tap(e) : tools.click(e);
   else selectAt(e.point.x, e.point.y, e.originalEvent);
 });
@@ -813,7 +818,7 @@ map.on("mousemove", (e) => {
       if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
       return;
     }
-    if (tool.peek() === "blueprint" || tool.peek() === "fares") return;
+    if (ownsMapDrag(tool.peek())) return;
     if (tool.peek() === "track") {
       tools.move(e);
       // T-3897: a blueprint point drags with the track tool too
@@ -879,7 +884,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
-  if (e.key === "Escape" && (nodeDrag.cancel() || edgeEditor.cancel() || cancelLink() || dragBox.cancel() || blueprintBox.cancel() || fareZoneTool.cancel())) {
+  if (e.key === "Escape" && (nodeDrag.cancel() || edgeEditor.cancel() || cancelLink() || dragBox.cancel() || blueprintBox.cancel() || pencilTool.cancel() || fareZoneTool.cancel())) {
     e.preventDefault();
     return;
   }
@@ -985,6 +990,13 @@ window.addEventListener("keydown", (e) => {
   // Undo and redo (blueprint edits, and fare changes while they are the last, T-1130; constructing is final, SPEC 6.4).
   if ((e.ctrlKey || e.metaKey) && !e.altKey) {
     const k = e.key.toLowerCase();
+    if (tool.peek() === "draw" && (k === "z" || k === "y")) {
+      e.preventDefault();
+      pencilTool.cancel();
+      if (k === "z" && !e.shiftKey) undoDrawing();
+      else redoDrawing();
+      return;
+    }
     if (k === "z" && !e.shiftKey) {
       e.preventDefault();
       stopRowAdd.value = null;

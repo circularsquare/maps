@@ -141,7 +141,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `links.rs`: station links and passages
 - `money.rs`: construction, upkeep, running costs
 - `move_plan.rs`: pending built-track move exports
-- `move_draw.rs`: track drawn onto a pending move, kept in both its places
+- `move_draw.rs`: blueprint edits beside a pending move (drawing, elevation, type), kept in both the track's places
 - `onetrack.rs`: one-track toggle and turnaround
 - `oneway.rs`: one-way single-track flag
 - `platforms.rs`: per-platform stop toggles
@@ -306,6 +306,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `currency.ts`, `loan.ts`: currency formatting and loans
 - `fareCurve.ts`, `fareDefault.ts`, `fareInEffect.ts`: distance fare curve, defaults, solved fares
 - `fareEstimate.ts`, `fareUndo.ts`: live fare estimate and fare/border undo
+- `drawings.ts`: freehand lines, storage coordinates and session undo
 - `fareZones.ts`, `fareZonePaint.ts`: fare areas, zone pricing, paint tool state
 - `inactiveCities.ts`, `pickCities.ts`: the inactive cities in force, and the pick being made with what it will do
 - `income.ts`, `countryIncome.json`, `fareBits.json`: national income fare scales and car costs
@@ -420,6 +421,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `stationTool.ts`, `stationAuto.ts`, `stationSnap.ts`, `stationFree.ts`, `stationPort.ts`: station tool modes (auto, snap, open ground, port)
 - `edgeEdit.ts`, `nodeDrag.ts`, `dragHandles.ts`, `endMarkers.ts`, `movePlan.ts`: PI/node/platform drags and built-track move plans
 - `blueprintBox.ts`: Select drag box, move, rebuild highlights
+- `pencilTool.ts`, `dragDraw.ts`: map sketches and drag input shared with fare zones
 - `fareZoneTool.ts`, `fareZoneCells.ts`: fare-zone paint tool and cell overlay
 - `cityPicks.ts`: the city bubbles that pick inactive cities
 - `joinButtons.ts`, `stopMarkers.ts`, `routeMarks.ts`, `curveCircle.ts`, `screenPlace.ts`: tool marks, route gaps and screen projection

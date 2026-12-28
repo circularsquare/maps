@@ -115,7 +115,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). Dragging blueprint track that carries a built station leaves the station where it is when the new track still runs through its platform at the same level, or stages a planned move charged at Construct. notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -129,6 +129,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
   track, following each further move and turning with it. Dragged itself, its joint slides along the track.
   Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
+  A blueprint's elevation or type changes at the planned place too, by the rules there, and is kept in both.
   Constructing it brings the move, switched off or not; Construct all leaves it with a move that is off. Until then
   its old place, which the map doesn't show, is in no other edit's way. Discarding the move, or deleting or cutting the moved
   constructed track, bends it back to the old place, and is refused where it doesn't fit there.
@@ -1004,7 +1005,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   and the quote reach it), priced once per side-by-side group (`held_group`, with the first active held station carrying what
   the group adds over its partners' stored prices and never below its own laid price, whose tracks still in
   the blueprint, beside it, Construct no longer spreads), so Construct charges the spread it adds and taking a spread away
-  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change takes effect immediately unless it would move built track. In that case the platform sides wait for Construct. The map shows the planned curve in blueprint blue over the existing rails. A blueprint platform added to a constructed station whose room moves no built track has its sides laid at once and its room taken then, while still being built and charged at Construct.
+  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change takes effect immediately unless it would move built track. In that case the platform sides wait for Construct. Whenever a held change moves track (on a built or unbuilt station), the map draws the planned curve in blueprint blue over the existing rails, and the station picture marks the held edges. A blueprint platform added to a constructed station whose room moves no built track has its sides laid at once and its room taken then, while still being built and charged at Construct.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of an old two-pair quad) the platform is on

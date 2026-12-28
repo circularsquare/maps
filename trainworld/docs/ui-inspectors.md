@@ -897,8 +897,9 @@ instead.
     one rule (`platforms_move`, the picture's kind bit 4), so a block offers only gaps `move_platform` takes, and every gap it may
     go to is drawn, bare between tracks where no block is, and lit while dragging. A gap bordering two tracks takes its own track
     first, then a free one, then the nearer one to trade with.
-  - **Held changes**: on a constructed station such a change waits for Construct (track-and-service.md "Held until Construct"): the
-    edges it adds or takes away are drawn in the blueprint's blue, and Construct station and its price show until it is built.
+  - **Held changes**: any platform change held until Construct (on a built station, or an unbuilt station on built track;
+    track-and-service.md "Held until Construct") draws the edges it adds or takes away in the blueprint's blue in the station
+    picture, and Construct station and its price show until it is built.
   - **Groups and adding track**: a joined station shows one group per stop node, each with an icon button beside its upper platform
     that makes it a separate station; `+` Add a track buttons show only at the outermost top and bottom of the picture, adding a
     track only along the platform box (4 m past each platform end, loose ends; Shift-click runs it to the next junctions).

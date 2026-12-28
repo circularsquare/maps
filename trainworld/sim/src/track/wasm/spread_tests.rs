@@ -57,7 +57,13 @@ fn t6566_island_on_built_double_holds_until_construct() {
     let t = add(&mut twin, TEMPLATE_ISLAND);
     assert!(!twin.w.net.station_planned(t));
     assert_eq!(a.station_faces(m), twin.station_faces(t));
-    assert_eq!(edges_of(&a, m), edges_of(&twin, t));
+    let (a_edges, twin_edges) = (edges_of(&a, m), edges_of(&twin, t));
+    assert_eq!(
+        a_edges.iter().map(|&(k, e)| (k, e & 15)).collect::<Vec<_>>(),
+        twin_edges.iter().map(|&(k, e)| (k, e & 15)).collect::<Vec<_>>(),
+    );
+    assert!(a_edges.iter().all(|&(_, e)| e & 48 != 0), "held unbuilt station edges must carry held bits: {a_edges:?}");
+    assert!(twin_edges.iter().all(|&(_, e)| e & 48 == 0), "unheld unbuilt station edges must not carry held bits: {twin_edges:?}");
     let pick = |a: &mut TrackApi| {
         let rows = crate::track::wasm::test_util::pick_rows(a, e, 1500.0, 0.0, 120, TEMPLATE_ISLAND, 2, 1500.0, 0.0);
         rows[super::stations::STATION_PICK_HEADER..].chunks_exact(super::stations::STATION_PICK_STRIDE)
@@ -82,6 +88,7 @@ fn t6566_island_on_built_double_holds_until_construct() {
     };
     assert_eq!(stopping(&mut a, m), stopping(&mut twin, t));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(edges_of(&a, m).iter().all(|&(_, e)| e & 48 == 0), "constructed station edges must clear held bits");
     assert!((quote - a.last_charge()).abs() < 1e-6);
     assert_eq!(twin.construct_all(), 0, "{}", twin.issues());
     assert_rails_kept("built twin", &a.w.net, &snapshot_rails(&twin.w.net, 2.0), 1.0);

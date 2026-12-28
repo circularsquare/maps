@@ -17,7 +17,9 @@ import { diagramShown } from "../diagram/view";
 import { DiagramTopLeft } from "./DiagramButton";
 import { live, mapBearing } from "../map/live";
 import { reachOn, toggleReach } from "../map/trackReach";
-import { DEMAND_KEY } from "./toolKeys";
+import { showDrawings } from "../map/pencilTool";
+import { tool } from "../game/ui";
+import { pickTool, DEMAND_KEY } from "./toolKeys";
 import { t, tNumber, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
 import { tPlace } from "../i18n/places";
@@ -41,6 +43,9 @@ export function MapTopLeft() {
     {trips && <StationRidership />}
     <div class="map-find">
       <Search />
+      {showDrawings.value && <button class={"btn icon map-pencil" + (tool.value === "draw" ? " on" : "")}
+        aria-pressed={tool.value === "draw"} aria-label={t("draw.title")} data-tip={t("draw.title")}
+        onClick={() => pickTool("draw")}><Icon.pencil /></button>}
       <NorthButton />
       <KeepDot />
     </div>

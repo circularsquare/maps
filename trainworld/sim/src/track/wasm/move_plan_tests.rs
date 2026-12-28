@@ -333,6 +333,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     t7546_a_loaded_joint_is_on_its_planned_track();
     t7546_a_track_added_to_a_moved_piece_keeps_its_ramps();
     t7546_a_bridge_drawn_on_from_a_raised_end_is_over_the_same_water();
+    t8057_a_level_or_type_change_is_kept_in_both_places();
 }
 
 /// `built_straight_line`'s track built as a curve, then with a wider curve planned on it. Its line is running.
@@ -809,7 +810,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     use crate::track::net::{with_face_plan, PlatformAt, FACE_SIDES};
     use crate::track::wasm::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     use crate::track::wasm::polylines::{rail_polylines_in, PT_STRIDE, RAIL_STRIDE, RAIL_TRACK};
-    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_ISLAND}};
+    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_ISLAND, TEMPLATE_SIDE}};
 
     let s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
     let mut a = s.a;
@@ -908,16 +909,16 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     let (after_full, after_all) = parse(&a.held_rails_rows(&[], &[]));
     assert!(after_full && after_all.is_empty());
 
-    // Non-empty `before`: one platform laid (non-empty stored spread), the second held in `face_plan`.
-    let s2 = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    // Non-empty `before`: first island laid (non-empty stored spread), second island held in `face_plan`.
+    let s2 = straight(4, 3000.0, &[(300.0, "W 2nd St")]);
     let mut b = s2.a;
     let e2 = edge_at(&b, 1500.0);
-    assert_eq!(b.add_station_as(3, e2, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, e2, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 4, 1500.0, 0.0), 0, "{}", b.issues());
     let av2 = station_named(&b, "Av E");
     let mut sd2 = b.w.net.station_data(av2).unwrap();
     let mut held_one = false;
     for (i, p) in sd2.at.all_mut().enumerate() {
-        if i == 1 {
+        if i >= 2 {
             let PlatformAt::On { face, .. } = p;
             let sides = *face & FACE_SIDES;
             assert_ne!(sides, 0);
@@ -941,10 +942,392 @@ fn t7230_held_rails_rows_are_constructs_rails() {
             bef.2.iter().map(|bp| (hp[0] - bp[0]).hypot(hp[1] - bp[1])).fold(f64::INFINITY, f64::min) / net_b.k_at(hp[1])
         })
     }).fold(0.0f64, f64::max);
-    assert!(shift2_m > 0.1, "expected held platform with non-empty before to move rails, got {shift2_m:.3} m");
+    assert!(shift2_m > 1.0, "expected held platform with non-empty before to move rails by > 1 m, got {shift2_m:.3} m");
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
     let built_rails2 = rail_polylines_in(&b.w.net, &[e2]);
     let built_tracks2 = extract_tracks(&built_rails2);
     assert_eq!(held_tracks2.len(), built_tracks2.len());
     assert_rails_kept("held_rails_rows with non-empty before must equal Construct's rails (1 mm)", &b.w.net, &held_tracks2, 1.0);
+
+    // Unbuilt held station whose change moves nothing (2-track island with one side laid, other held in `face_plan`): no rows.
+    {
+        let mut b0 = straight(2, 3000.0, &[(300.0, "W 2nd St")]).a;
+        let e0 = edge_at(&b0, 1500.0);
+        assert_eq!(b0.add_station_as(3, e0, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", b0.issues());
+        let av0 = station_named(&b0, "Av E");
+        let mut sd0 = b0.w.net.station_data(av0).unwrap();
+        for (i, p) in sd0.at.all_mut().enumerate() {
+            if i == 1 {
+                let PlatformAt::On { face, .. } = p;
+                let sides = *face & FACE_SIDES;
+                *face = with_face_plan(*face & !FACE_SIDES, sides);
+            }
+        }
+        assert_eq!(b0.run(Op::Station { node: av0, data: Some(sd0) }), 0, "{}", b0.issues());
+        assert!(b0.w.net.station_planned(av0) && !b0.w.net.stored_spread(av0).is_empty());
+        let (_, by_n0) = parse(&b0.held_rails_rows(&[], &[av0]));
+        assert_eq!(by_n0.get(&av0).map(Vec::as_slice), Some(&[][..]), "unbuilt no-move held change must emit no rows");
+        let (f0, all0) = parse(&b0.held_rails_rows(&[], &[]));
+        assert!(f0 && all0.is_empty(), "unbuilt no-move held change must not appear in full pass");
+    }
+
+    // T-7249: built station with held changes (add a side, add a platform, and a change that moves nothing).
+    let pic_rows = |a: &TrackApi, st: u32| -> (f64, Vec<(u8, Option<u32>)>) {
+        let v = a.station_picture(st);
+        let right = v[0];
+        let mut out = vec![];
+        let mut k = 2;
+        for _ in 0..v[1] as usize {
+            let (stop, nrows) = (v[k], v[k + 4] as usize);
+            k += 5;
+            for _ in 0..nrows {
+                if stop == f64::from(st) {
+                    out.push((v[k + 1] as u8, (v[k + 3] >= 0.0).then_some(v[k + 3] as u32)));
+                }
+                k += super::platpic::PICTURE_ROW + v[k + 7] as usize;
+            }
+        }
+        (right, out)
+    };
+    let assert_matches_construct = |label: &str, a: &mut TrackApi, st: u32, piece: u32| {
+        assert!(a.w.net.station_built(st) && a.w.net.station_planned(st), "{label}: expected built held station");
+        let before = snapshot_rails(&a.w.net, 2.0);
+        let (fn_, by_n) = parse(&a.held_rails_rows(&[], &[st]));
+        let (fe_, by_e) = parse(&a.held_rails_rows(&[piece], &[]));
+        let (fa_, by_a) = parse(&a.held_rails_rows(&[], &[]));
+        assert!(!fn_ && !fe_ && fa_, "{label}: full flags");
+        assert_rails_kept(label, &a.w.net, &before, 0.001);
+        let held_buf = by_n.get(&st).expect("built held station present when queried by node").clone();
+        assert!(!held_buf.is_empty(), "{label}: held station must emit rail rows");
+        assert_eq!(by_e.get(&st), Some(&held_buf), "{label}: by_edge matches by_node");
+        assert_eq!(by_a.get(&st), Some(&held_buf), "{label}: full pass matches by_node");
+
+        // Undo drops the row; redo restores it.
+        assert_eq!(a.undo(), 0, "{label}: undo");
+        let (_, after_undo) = parse(&a.held_rails_rows(&[], &[st]));
+        assert_eq!(after_undo.get(&st).map(Vec::as_slice), Some(&[][..]), "{label}: undo drops row");
+        let (uf, uall) = parse(&a.held_rails_rows(&[], &[]));
+        assert!(uf && uall.is_empty(), "{label}: full pass empty after undo");
+        assert_eq!(a.redo(), 0, "{label}: redo");
+
+        // Construct lays the spread; held rows equal Construct's rails (1 mm) and Construct drops the row.
+        assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+        let held_tracks = extract_tracks(&held_buf);
+        let built_tracks = extract_tracks(&rail_polylines_in(&a.w.net, &[piece]));
+        assert_eq!(held_tracks.len(), built_tracks.len(), "{label}: track count");
+        assert!(!held_tracks.is_empty(), "{label}: non-empty tracks");
+        assert_rails_kept(label, &a.w.net, &held_tracks, 1.0);
+        for ((he, hk, hpts), (be, bk, bpts)) in held_tracks.iter().zip(&built_tracks) {
+            assert_eq!((he, hk, hpts.len()), (be, bk, bpts.len()), "{label}: polyline shape");
+            for (hp, bp) in hpts.iter().zip(bpts) {
+                let mm = (hp[0] - bp[0]).hypot(hp[1] - bp[1]) / a.w.net.k_at(bp[1]) * 1000.0;
+                assert!(mm <= 1.0, "{label}: piece {he} key {hk} differs by {mm:.3} mm");
+            }
+        }
+        let (_, after_c) = parse(&a.held_rails_rows(&[], &[st]));
+        assert_eq!(after_c.get(&st).map(Vec::as_slice), Some(&[][..]), "{label}: Construct drops row");
+        let (cf, call) = parse(&a.held_rails_rows(&[], &[]));
+        assert!(cf && call.is_empty(), "{label}: full pass empty after Construct");
+    };
+
+    // 1. Built station: add an inner side (Spanish solution on double track) -> spreads tracks.
+    {
+        let mut c = straight(2, 3000.0, &[(1500.0, "Mid")]).a;
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let st = station_named(&c, "Mid");
+        let ec = edge_at(&c, 1500.0);
+        let (right, rows) = pic_rows(&c, st);
+        assert_eq!(c.set_platform_edges(st, rows[0].1.unwrap(), right, 1, 1), 0, "{}", c.issues());
+        assert_matches_construct("built add side", &mut c, st, ec);
+    }
+
+    // 2. Built station: add a blueprint platform whose inner edge moves built track.
+    {
+        let mut c = straight(3, 3000.0, &[]).a;
+        let ec = edge_at(&c, 1500.0);
+        assert_eq!(c.add_station_as(3, ec, 1500.0, 0.0, 120, "Mid".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", c.issues());
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let st = station_named(&c, "Mid");
+        let (right, rows) = pic_rows(&c, st);
+        assert_eq!(rows.len(), 3);
+        let bare = rows.iter().find(|&&(_, p)| p.is_none()).expect("bare third track").0;
+        // Put the new platform's edge on the side facing the existing built tracks so adding it spreads built track.
+        let side_facing = if bare == rows[0].0 { (0, 1) } else { (1, 0) };
+        assert_eq!(c.add_station_platform(st, bare, right, side_facing.0, side_facing.1), 0, "{}", c.issues());
+        assert_matches_construct("built add platform", &mut c, st, ec);
+    }
+
+    // 3. Built station: a held change that moves nothing (outer edge on an island station) gives no rows.
+    {
+        let mut c = straight(2, 3000.0, &[]).a;
+        let ec = edge_at(&c, 1500.0);
+        assert_eq!(c.add_station_as(3, ec, 1500.0, 0.0, 120, "Mid".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", c.issues());
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let st = station_named(&c, "Mid");
+        let (right, rows) = pic_rows(&c, st);
+        assert_eq!(c.set_platform_edges(st, rows[0].1.unwrap(), right, 1, 1), 0, "{}", c.issues());
+        assert!(c.w.net.station_built(st) && c.w.net.station_planned(st));
+        let (_, by_n) = parse(&c.held_rails_rows(&[], &[st]));
+        assert_eq!(by_n.get(&st).map(Vec::as_slice), Some(&[][..]), "no-move held change must emit no rows");
+        let (fa, by_a) = parse(&c.held_rails_rows(&[], &[]));
+        assert!(fa && by_a.is_empty(), "no-move held change must not appear in full pass");
+    }
+
+    // 4. Built station whose stored spread was carried through a track cut inside its S-curve: a no-move outer edge still gives no rows.
+    {
+        let mut c = straight(2, 3000.0, &[]).a;
+        let ec = edge_at(&c, 1500.0);
+        assert_eq!(c.add_station_as(3, ec, 1500.0, 0.0, 120, "Mid".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", c.issues());
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let cut = Op::Split { edge: ec, s: 1380.0, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+        assert_eq!(c.run(cut), 0, "{}", c.issues());
+        let st = station_named(&c, "Mid");
+        let (right, rows) = pic_rows(&c, st);
+        assert_eq!(c.set_platform_edges(st, rows[0].1.unwrap(), right, 1, 1), 0, "{}", c.issues());
+        assert!(c.w.net.station_built(st) && c.w.net.station_planned(st));
+        let (_, by_n) = parse(&c.held_rails_rows(&[], &[st]));
+        assert_eq!(by_n.get(&st).map(Vec::as_slice), Some(&[][..]), "cut-reordered no-move held change must emit no rows");
+        let (fa, by_a) = parse(&c.held_rails_rows(&[], &[]));
+        assert!(fa && by_a.is_empty(), "cut-reordered no-move held change must not appear in full pass");
+    }
+
+    // 5. Built station beside a switched-off unbuilt held station: held_rails_rows excludes the switched-off neighbour (matches Construct).
+    {
+        let mut c = crate::track::wasm::test_util::api_rich();
+        c.old_quads = true;
+        c.set_route_tangent(true);
+        assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", c.issues());
+        let mut live: Vec<u32> = (0..c.w.net.edge_count() as u32).filter(|&p| c.w.net.edge_ok(p)).collect();
+        live.sort_by(|&p, &q| c.w.net.project(p, 2000.0, 0.0).1.total_cmp(&c.w.net.project(q, 2000.0, 0.0).1));
+        let (p, q) = (live[0], live[1]);
+        let place_on = |a: &mut TrackApi, e: u32, x: f64, name: &str, tpl: u8| {
+            let y0 = a.w.net.node_y[a.w.net.edge_a[e as usize] as usize];
+            let k = a.w.net.k_at(y0);
+            let recs = a.w.net.edge_recs[e as usize].recs();
+            let shift: f64 = recs.iter().map(|r| a.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
+            a.add_station_as(3, e, x, y0, 200, name.into(), tpl, 2, x, y0 + shift * k)
+        };
+        assert_eq!(place_on(&mut c, p, 2000.0, "BuiltA", TEMPLATE_SIDE), 0, "{}", c.issues());
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let station_on = |a: &TrackApi, e: u32| a.w.net.platforms_on(e, 0.0).into_iter().next().unwrap().node;
+        let st_a = station_on(&c, p);
+        let (right, rows) = pic_rows(&c, st_a);
+        assert_eq!(c.set_platform_edges(st_a, rows[0].1.unwrap(), right, 1, 1), 0, "{}", c.issues());
+        assert_eq!(place_on(&mut c, q, 2030.0, "OffB", TEMPLATE_ISLAND), 0, "{}", c.issues());
+        let st_b = station_on(&c, q);
+        assert_eq!(c.set_blueprint_off(&[], &[st_b], true), 0, "{}", c.issues());
+
+        let (_, by_a) = parse(&c.held_rails_rows(&[], &[st_a]));
+        let (_, by_b) = parse(&c.held_rails_rows(&[], &[st_b]));
+        assert_eq!(by_b.get(&st_b).map(Vec::as_slice), Some(&[][..]), "switched-off unbuilt station must emit no rows");
+        let held_a = by_a.get(&st_a).expect("active built held station present").clone();
+        assert!(!held_a.is_empty());
+
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        assert!(!c.w.net.station_built(st_b) && c.w.net.station_off(st_b));
+        let held_tracks = extract_tracks(&held_a);
+        assert_rails_kept("held_rails_rows must exclude switched-off neighbour (1 mm)", &c.w.net, &held_tracks, 1.0);
+    }
+}
+
+/// A blueprint piece drawn on from built track, the joint between them dragged to `to`: the api, the built piece, the
+/// blueprint one, the joint and the blueprint's far end. `first`: the blueprint has the lower id.
+fn extended_and_dragged(first: bool, to: [f64; 2], station: bool) -> (TrackApi, u32, u32, u32, u32) {
+    let mut a = api();
+    let (built, drawn) = if first {
+        let drawn = lay(&mut a, [3000.0, 0.0], [6000.0, 0.0]);
+        let n = a.w.net.edge_a[drawn as usize];
+        let ends: Vec<f64> = free(0.0, 0.0).into_iter().chain([1.0, n as f64, 3000.0, 0.0, 0.0]).collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        (a.route_pieces[0], drawn)
+    } else {
+        let built = lay(&mut a, [0.0, 0.0], [3000.0, 0.0]);
+        let n = a.w.net.edge_b[built as usize];
+        let ends: Vec<f64> = [1.0, n as f64, 3000.0, 0.0, 0.0].into_iter().chain(free(6000.0, 0.0)).collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        (built, a.route_pieces[0])
+    };
+    assert_eq!(a.construct(&[built], &[]), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(net.edge_ok(built) && net.edge_built[built as usize] && !net.edge_built[drawn as usize]);
+    let ends = [net.edge_a[drawn as usize], net.edge_b[drawn as usize]];
+    let joint = ends.into_iter().find(|&n| net.port_count(n) == 2).unwrap();
+    let far = ends.into_iter().find(|&n| n != joint).unwrap();
+    if station {
+        assert_eq!(a.add_station(2, drawn, 4500.0, 0.0, 300, "Mid".into()), 0, "{}", a.issues());
+    }
+    assert_eq!(a.move_node(joint, to[0], to[1]), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    (a, built, drawn, joint, far)
+}
+
+fn t8057_a_level_or_type_change_is_kept_in_both_places() {
+    use crate::track::heights;
+    let up = Lv::of(1);
+    let mut bad: Vec<String> = vec![];
+    macro_rules! want {
+        ($ok:expr, $($what:tt)+) => { if !$ok { bad.push(format!($($what)+)); } };
+    }
+    // Piece `e` at its old place and as planned: its record, its far end's level, what is wrong with its ramps, and how far
+    // along it the first is, as a share of it.
+    let both = |a: &mut TrackApi, e: u32, far: u32| {
+        let read = |net: &Network| {
+            let l = net.edge_line(e);
+            let len = net.edge_len[e as usize];
+            (net.edge_data(e).unwrap(), net.node_level[far as usize], heights::broken(l.from, &l.ramps, net.node_level[net.edge_b[e as usize] as usize], len), l.ramps.first().map_or(0.0, |r| r.mid() / len))
+        };
+        let old = read(&a.w.net);
+        [old, a.try_with_planned_view(false, |this| Ok(read(&this.w.net))).unwrap()]
+    };
+
+    for (first, far_too) in [(false, false), (true, false), (false, true), (true, true)] {
+        for (what, to, level, kind) in [("elevation", [3000.0, 200.0], Some(1.0), None), ("high speed", [3000.0, 15.0], None, Some(2)), ("elevation, along the track", [2700.0, 0.0], Some(1.0), None)] {
+            let case = format!("{what}, blueprint first {first}, far end dragged {far_too}");
+            let (mut a, built, drawn, joint, far) = extended_and_dragged(first, to, false);
+            if far_too {
+                assert_eq!(a.move_node(far, 6200.0, to[1] / 2.0), 0, "{case}: {}", a.issues());
+            }
+            let (start, cash) = (a.save(), a.cash());
+            let (was, rail) = (both(&mut a, drawn, far), both(&mut a, built, joint));
+            let r = match (level, kind) {
+                (Some(l), _) => a.set_edges_level(&[drawn], l),
+                (_, k) => a.set_edges_kind(&[drawn], k.unwrap()),
+            };
+            want!(r == 0, "{case}: refused: {}", a.issues());
+            if r != 0 {
+                continue;
+            }
+            let now = both(&mut a, drawn, far);
+            for (place, was, now) in [("old", &was[0], &now[0]), ("planned", &was[1], &now[1])] {
+                want!(now.0.pis == was.0.pis, "{case}: {place} place: corners {:?} -> {:?}", was.0.pis, now.0.pis);
+                want!(now.2.is_none(), "{case}: {place} place: ramps {:?} {:?}", now.2, now.0.ramps);
+                if level.is_some() {
+                    want!(now.1 == up && now.0.ramps.len() == 1, "{case}: {place} place: far end at {:?}, ramps {:?}", now.1, now.0.ramps);
+                } else {
+                    want!(now.0.kind == TrackKind::HighSpeed && now.0.ramps == was.0.ramps, "{case}: {place} place: {:?}", now.0.kind);
+                }
+            }
+            // (unless there it would start before the piece does)
+            want!((now[0].3 - now[1].3).abs() < 1e-5 || now[0].0.ramps[0].s0 == 0, "{case}: the ramp is at {} and at {} of its piece", now[0].3, now[1].3);
+            want!(both(&mut a, built, joint) == rail, "{case}: the built piece changed");
+            want!(a.cash() == cash, "{case}: it cost {}", cash - a.cash());
+            let changed = a.save();
+            want!(a.undo() == 0 && a.save() == start, "{case}: one undo doesn't restore it");
+            want!(a.redo() == 0 && a.save() == changed, "{case}: a redo doesn't make it again");
+
+            let mut twin = api();
+            assert!(twin.load(&changed), "{case}: {}", twin.issues());
+            want!(twin.save() == changed, "{case}: a save and load changes it");
+            want!(twin.discard_move_plan() == 0, "{case}: discard refused: {}", twin.issues());
+            let e = (0..twin.w.net.edge_count() as u32).find(|&e| twin.w.net.edge_ok(e) && !twin.w.net.edge_built[e as usize]).unwrap();
+            let left = twin.w.net.edge_data(e).unwrap();
+            want!(left.pis == now[0].0.pis && left.ramps == now[0].0.ramps && left.kind == now[0].0.kind, "{case}: discarded: {left:?}");
+
+            let quote = a.construct_cost(&[drawn], &[]).unwrap_or(f64::NAN);
+            want!(a.construct(&[drawn], &[]) == 0, "{case}: construct refused: {}", a.issues());
+            want!((cash - a.cash() - quote).abs() < 1e-3, "{case}: paid {} of a quote of {quote}", cash - a.cash());
+            let [laid, _] = both(&mut a, drawn, far);
+            want!(!a.has_move_plan() && a.w.net.edge_built[drawn as usize], "{case}: not all built");
+            want!(laid.0.pis == now[1].0.pis && laid.0.ramps == now[1].0.ramps && laid.0.kind == now[1].0.kind && laid.1 == now[1].1, "{case}: built {laid:?}");
+        }
+    }
+
+    // The joint dragged near the far end: the planned curve is too tight for high speed, the old place is straight.
+    let (mut a, _, drawn, ..) = extended_and_dragged(false, [5960.0, 40.0], false);
+    let start = a.save();
+    let r = a.set_edges_kind(&[drawn], 2);
+    want!(r != 0 && a.save() == start && a.issue_kinds() == "Geom:RadiusTooSmall", "too tight: {r}, {}, unchanged {}", a.issue_kinds(), a.save() == start);
+    want!(a.last_skipped() == 1, "too tight: {} pieces left out", a.last_skipped());
+
+    // Rail to tram, with a station on it.
+    let (mut a, _, drawn, ..) = extended_and_dragged(false, [3000.0, 200.0], true);
+    let m = a.w.net.stops_cut_on(drawn).next().unwrap();
+    let mids = |a: &mut TrackApi| {
+        let read = |net: &Network| (net.anchor_of(m).unwrap(), net.platform_len(m));
+        let old = read(&a.w.net);
+        [old, a.try_with_planned_view(false, |this| Ok(read(&this.w.net))).unwrap()]
+    };
+    let was = mids(&mut a);
+    assert!((was[0].0 .1 - was[1].0 .1).abs() > 1.0, "its two places differ: {was:?}");
+    let r = a.set_edges_kind(&[drawn], 3);
+    want!(r == 0, "tram: {}", a.issues());
+    let now = mids(&mut a);
+    want!(was.iter().zip(&now).all(|(w, n)| w.0 == n.0 && n.1 as f64 <= TrackKind::Tram.spec().platform.1 as f64), "tram: {was:?} -> {now:?}");
+
+    // Raised, with a station on it.
+    let (mut a, _, drawn, _, far) = extended_and_dragged(false, [3000.0, 200.0], true);
+    let m = a.w.net.stops_cut_on(drawn).next().unwrap();
+    let r = a.set_edges_level(&[drawn], 1.0);
+    let now = both(&mut a, drawn, far);
+    let level = |net: &Network| net.node_level[m as usize];
+    let station = [level(&a.w.net), a.try_with_planned_view(false, |this| Ok(level(&this.w.net))).unwrap()];
+    want!(r == 0 && now.iter().all(|p| p.1 == up && p.2.is_none()) && station == [up; 2], "station raised: {r} {} {station:?} {now:?}", a.issues());
+
+    // Drawn on from an end the move raises: its joint is on another level in each place.
+    let (mut a, e, _) = moved_curve();
+    let n = a.w.net.edge_b[e as usize];
+    let len = a.try_with_planned_view(false, |this| Ok(this.w.net.edge_len[e as usize])).unwrap();
+    let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+    let plan = &mut a.w.net.move_plan;
+    plan.edges.get_mut(&e).unwrap().ramps = vec![heights::LaidRamp::new(len - 300.0, len - 100.0, up)];
+    plan.nodes.insert(n, (x, y, up));
+    a.w.reload();
+    let ends: Vec<f64> = [1.0, n as f64, x, y, 0.0].into_iter().chain(free(8000.0, -1800.0)).collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let drawn = a.route_pieces[0];
+    let far = a.w.net.end_node(drawn, 1);
+    for (level, ramps) in [(2, [1, 1]), (1, [1, 0]), (0, [0, 1])] {
+        let r = a.set_edges_level(&[drawn], level as f64);
+        let now = both(&mut a, drawn, far);
+        let ok = now.iter().zip(ramps).all(|(p, k)| p.1 == Lv::of(level) && p.2.is_none() && p.0.ramps.len() == k);
+        want!(r == 0 && ok, "from a raised end to {level}: {r} {} {now:?}", a.issues());
+    }
+
+    // Street tram track its planned corner took off its street: raised, it is still that, and a type picked then is its type.
+    let mut a = api();
+    a.set_route_kind(TrackKind::StreetTram as u8);
+    let built = lay(&mut a, [0.0, 0.0], [3000.0, 0.0]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let n = a.w.net.edge_b[built as usize];
+    let ends: Vec<f64> = [1.0, n as f64, 3000.0, 0.0, 0.0].into_iter().chain(free(6000.0, 0.0)).collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let drawn = a.route_pieces[0];
+    assert_eq!(a.move_node(n, 3000.0, 100.0), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(drawn, &[3200.0, 100.0, 0.0, 4500.0, 400.0, 0.0]), 0, "{}", a.issues());
+    let far = a.w.net.end_node(drawn, 1);
+    let r = a.set_edges_level(&[drawn], 1.0);
+    let now = both(&mut a, drawn, far);
+    want!(r == 0 && now.iter().all(|p| p.1 == up && p.2.is_none()) && now[0].0.kind == TrackKind::StreetTram && now[1].0.kind == TrackKind::Tram, "street tram raised: {r} {} {now:?}", a.issues());
+    let r = a.set_edges_kind(&[drawn], 1);
+    let now = both(&mut a, drawn, far);
+    want!(r == 0 && now.iter().all(|p| p.0.kind == TrackKind::Regular && p.1 == up && p.2.is_none()), "street tram made regular: {r} {} {now:?}", a.issues());
+
+    // Raised, a piece loses a corner its planned shape doesn't turn at. It still meets the built track in line, in both places.
+    let (mut a, built, drawn, joint, _) = extended_and_dragged(true, [3000.0, 200.0], false);
+    let (x, y, _) = planned_spot(&mut a, drawn, 2000.0, 0.0);
+    assert_eq!(a.add_point(drawn, x, y), 0, "{}", a.issues());
+    let corners = a.w.net.move_plan.edges[&drawn].pis.len();
+    let r = a.set_edges_level(&[drawn], 1.0);
+    want!(r == 0 && a.w.net.move_plan.edges[&drawn].pis.len() < corners, "corner: {r} {} {:?}", a.issues(), a.w.net.move_plan);
+    let kink = |net: &Network| {
+        let [w, v] = [built, drawn].map(|e| geom::pos_at(net.edge_pieces(e), if net.edge_a[e as usize] == joint { 0.0 } else { net.edge_len[e as usize] }).2);
+        (w - v).sin().abs()
+    };
+    let kinks = [kink(&a.w.net), a.try_with_planned_view(false, |this| Ok(kink(&this.w.net))).unwrap()];
+    want!(kinks.iter().all(|&k| k < 1e-3), "corner: off the built track's way by {kinks:?}: {:?}", a.w.net.edge_data(drawn));
+
+    // Picked with other blueprint track that doesn't move, and a station on that.
+    let (mut a, _, drawn, _, far) = extended_and_dragged(false, [3000.0, 200.0], false);
+    let other = lay(&mut a, [0.0, 3000.0], [3000.0, 3000.0]);
+    assert_eq!(a.add_station(2, other, 1500.0, 3000.0, 200, "Off".into()), 0, "{}", a.issues());
+    let m = a.w.net.stops_cut_on(other).next().unwrap();
+    let r = a.set_edges_level(&[drawn, other], 1.0);
+    want!(r == 0, "mixed: {}", a.issues());
+    let now = both(&mut a, drawn, far);
+    want!(now.iter().all(|p| p.1 == up && p.2.is_none()), "mixed: {now:?}");
+    let net = &a.w.net;
+    want!(net.node_level[m as usize] == up && net.node_level[net.edge_a[other as usize] as usize] == up, "mixed: the other piece stayed");
+    want!(!net.move_plan.touches_edge(net, other) && !net.move_plan.touches_node(net, m), "mixed: the other piece moves: {:?}", net.move_plan);
+
+    assert!(bad.is_empty(), "{} wrong:\n{}", bad.len(), bad.join("\n"));
 }

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::lateral::q64;
-use crate::track::net::{face_plan, face_planned, MovePlan, PlannedShape, PlatformAt};
+use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl TrackApi {
@@ -60,7 +60,7 @@ impl TrackApi {
                     }
                 }
                 Op::Edge { id, data: Some(ed) } => {
-                    next.edges.insert(*id, PlannedShape::of(ed));
+                    next.shape(net, *id, &ed.pis, &ed.ramps, ed.kind);
                     if !touched_edges.contains(id) {
                         touched_edges.push(*id);
                     }
@@ -109,18 +109,7 @@ impl TrackApi {
                 }
                 for (m, e, ox, oy, old_mid) in stations {
                     let (s, _) = net.project(e, ox, oy);
-                    let half = net.platform_len(m) as f64 / 2.0;
-                    let reach = |which: u32| {
-                        let o = net.end_node(e, which);
-                        if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
-                    };
-                    let lo = half + reach(0) + 1.002;
-                    let hi = net.edge_len[e as usize] - half - reach(1) - 1.002;
-                    let s = if lo > hi {
-                        s.clamp(0.0, net.edge_len[e as usize])
-                    } else {
-                        s.clamp(lo, hi)
-                    };
+                    let s = super::edits::clamp_anchor_on_piece(net, m, e, s, net.edge_len[e as usize]);
                     let s = (s * 1000.0).round() / 1000.0;
                     if (s - old_mid).abs() > 0.001 || next.anchors.contains_key(&m) {
                         next.anchors.insert(m, s);
@@ -173,7 +162,7 @@ impl TrackApi {
             if let Op::Batch(v) = &op {
                 for o in v {
                     if let Op::Edge { id, data: Some(d) } = o {
-                        next.edges.insert(*id, PlannedShape::of(d));
+                        next.shape(&self.w.net, *id, &d.pis, &d.ramps, d.kind);
                         branches.push(*id);
                     }
                 }
@@ -185,7 +174,7 @@ impl TrackApi {
         // (a crossover's corners change with its track's even where neither of its joints moves)
         for x in ends {
             let Some(d) = self.crossover_on_host(x).filter(|d| next.edges.contains_key(&x) || self.w.net.edge_data(x).is_some_and(|was| was.pis != d.pis || was.ramps != d.ramps)) else { continue };
-            next.edges.insert(x, PlannedShape::of(&d));
+            next.shape(&self.w.net, x, &d.pis, &d.ramps, d.kind);
             branches.push(x);
             if let Ok(inv) = self.w.sketch(Op::Edge { id: x, data: Some(d) }, false) {
                 undo.push(inv);
@@ -732,12 +721,12 @@ impl TrackApi {
         .unwrap_or_default()
     }
 
-    /// Blueprint rail polylines of held unbuilt stations (`!station_built && station_planned`), as Construct lays them.
+    /// Blueprint rail polylines of held stations (`station_planned`), as Construct lays them.
     /// Empty `(edges, nodes)` does a full pass (at load); otherwise checks held stations on or near `edges` and touched `nodes`.
     /// Layout: empty when nothing to update, else `[full (1/0), per station: node_id, rails_len, ...rail_polylines_in]`.
     /// A station with `rails_len == 0` tells the page's per-station cache to drop it.
     pub fn held_rails_rows(&mut self, edges: &[u32], nodes: &[u32]) -> Vec<f64> {
-        let is_held = |net: &Network, sn: u32| net.node_ok(sn) && !net.station_built(sn) && net.station_planned(sn);
+        let is_held = |net: &Network, sn: u32| net.node_ok(sn) && net.station_planned(sn) && !net.station_off(sn);
         let full = edges.is_empty() && nodes.is_empty();
         let mut held: BTreeSet<u32> = BTreeSet::new();
         let mut drop: BTreeSet<u32> = BTreeSet::new();
@@ -745,7 +734,7 @@ impl TrackApi {
             let net = &self.w.net;
             if full {
                 for n in 0..net.node_count() as u32 {
-                    if net.node_ok(n) && !net.station_built(n) && net.station_planned(n) {
+                    if is_held(net, n) {
                         held.insert(net.spread_node(n));
                     }
                 }
@@ -797,13 +786,22 @@ impl TrackApi {
         }
         let mut out = vec![full as u8 as f64];
         for sn in held {
-            let (ops, drawn) = planned_spreads(&self.w.net, std::iter::empty(), std::iter::once(sn), true);
-            if drawn.is_empty() {
+            let (active, off) = self.w.net.held_members(sn, None);
+            let Some(pushes) = self.w.net.active_held_pushes(&active, &off, sn, None) else {
+                if !full {
+                    out.extend([sn as f64, 0.0]);
+                }
+                continue;
+            };
+            let stored: Vec<_> = active.iter().flat_map(|&m| self.w.net.stored_spread(m)).copied().collect();
+            let drawn: Vec<u32> = pushes.iter().chain(stored.iter()).map(|p| p.piece).collect();
+            if !Network::pushes_differ(&stored, &pushes) || drawn.is_empty() {
                 if !full {
                     out.extend([sn as f64, 0.0]);
                 }
                 continue;
             }
+            let ops = crate::track::world::cluster_spread_ops(&self.w.net, sn, &active, pushes);
             let inv = if ops.is_empty() { None } else { self.w.sketch(Op::Batch(ops), false).ok() };
             let rails = super::polylines::rail_polylines_in(&self.w.net, &drawn);
             if let Some(inv) = inv {

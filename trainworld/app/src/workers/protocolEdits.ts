@@ -442,6 +442,7 @@ export type ToClock =
   | { kind: "outlines"; packed: PackedOutlines | null }
   /** T-1822: the Getting started card's progress, to keep in the save */
   | { kind: "guide"; guide: GuideSave }
+  | { kind: "drawings"; lines: number[][] }
   /** T-2395: the game's home, a zone id or `WORLD_HOME`; null for none */
   | { kind: "home"; home: string | null }
   /** T-5258: the legacy station redraw modal has been offered for this save */

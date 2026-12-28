@@ -343,6 +343,7 @@ export const cs = {
   /** `SaveHeader.madeSymbols`; one counts only while its line's symbol still equals it */
   madeSymbols: new Map<string, string>(),
   hiddenLines: new Set<string>(),
+  drawings: [] as number[][],
   diagramCities: [] as string[],
   diagramInside: { stations: new Set<number>(), stops: new Set<number>() },
   newLineCars: NEW_LINE_CARS,

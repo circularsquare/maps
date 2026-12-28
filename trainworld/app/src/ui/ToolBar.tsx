@@ -31,6 +31,9 @@ import { mobileDevice } from "../workers/deviceMemory";
 import { toggleKeepPlacing } from "../game/keys";
 import { watchSelectionHeight } from "./Blueprint";
 import { FareBar } from "./FareZoneParts";
+import { ColourPicker } from "./ColourPicker";
+import { canUndoDrawing, clearAll, drawings, erasing, undoDrawing } from "../game/drawings";
+import { setDisplay } from "../game/ui";
 import { CitiesBar } from "./CitiesBar";
 
 export type ClickMode = keyof typeof CLICK_MODE_COLOURS | "select";
@@ -429,8 +432,27 @@ export function ModeAura() {
   return mode !== "select" ? <div class="mode-aura" style={{ "--mode": clickColour(mode) }} /> : null;
 }
 
+function DrawBar() {
+  const [open, setOpen] = useState(false);
+  const colour = display.value.drawColour;
+  return <div ref={watchSelectionHeight} class="tool-bar draw-bar" role="group" aria-label={t("draw.title")} style={{ "--mode": CLICK_MODE_COLOURS.draw }}>
+    <div class="tb-row">
+      <button class={"btn text" + (open ? " on" : "")} aria-expanded={open} onClick={() => {
+        erasing.value = false;
+        setOpen(!open);
+      }}><span class="draw-swatch" style={{ background: colour }} />{t("draw.color")}</button>
+      <button class={"btn text" + (erasing.value ? " on" : "")} aria-pressed={erasing.value}
+        onClick={() => { setOpen(false); erasing.value = !erasing.peek(); }}>{t("draw.eraser")}</button>
+      <button class="btn text" disabled={!canUndoDrawing()} data-tip={t("blueprint.undoTip")} onClick={undoDrawing}>{t("blueprint.undo")}</button>
+      <button class="btn text" disabled={!drawings.value.length} onClick={clearAll}>{t("blueprint.clear")}</button>
+    </div>
+    {open && <ColourPicker value={colour} onCommit={hex => { setDisplay("drawColour", hex); erasing.value = false; }} />}
+  </div>;
+}
+
 /** The map's tool bar for the track, station, Delete and Select tools (the selection bar is `BlueprintBar`). */
 export function MapToolBar() {
   const tl = tool.value;
+  if (tl === "draw") return <DrawBar />;
   return tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "cities" ? <CitiesBar /> : tl === "blueprint" ? <SelectBar /> : tl === "delete" ? <DeleteBar /> : null;
 }

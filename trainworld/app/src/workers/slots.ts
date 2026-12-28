@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, dropOldBackups, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, hasGameContent, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, dropOldBackups, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -15,6 +15,7 @@ import { saveDb } from "../game/trackBuild";
 /** What this module needs of the clock worker: the game in hand, its model and its message queue. */
 export interface SlotHost {
   api(): TrackApi | null;
+  drawings(): number[][];
   /** the worker's load count (`game`), which only its `restart` moves */
   game(): number;
   send(msg: FromClock): void;
@@ -607,8 +608,7 @@ export function autosave(): Promise<boolean> {
   if (!saves.dirty) return Promise.resolve(true);
   const api = host.api();
   if (!api || saves.rebuilding || writeBlock(true)) return Promise.resolve(false);
-  // T-677: a new game whose slot was never written is not kept while its network is empty
-  if (saves.unwritten === saves.activeSlot && !api.nodes_info().length && !api.lines_info().length) {
+  if (saves.unwritten === saves.activeSlot && !hasGameContent(host.drawings(), () => !!api.nodes_info().length || !!api.lines_info().length)) {
     saves.dirty = saves.edited = false;
     return Promise.resolve(true);
   }

@@ -96,6 +96,28 @@ export function cleanNewHeadways(v: unknown): NewHeadways {
   return out;
 }
 
+export const MAX_DRAWING_POINTS = 50_000;
+export const drawingPoints = (line: number[]) => (line.length - 1) / 2;
+
+export function cleanDrawings(raw: unknown): number[][] {
+  const lines: number[][] = [];
+  if (!Array.isArray(raw)) return lines;
+  let left = MAX_DRAWING_POINTS;
+  for (const line of raw) {
+    if (left < 2) break;
+    if (!Array.isArray(line) || line.length < 5 || line.length % 2 !== 1 || drawingPoints(line) > left ||
+        !line.every(Number.isSafeInteger) || line[0] < 0 || line[0] > 0xffffff) continue;
+    lines.push(line);
+    left -= drawingPoints(line);
+  }
+  return lines;
+}
+
+// A new slot must be reloadable as soon as autosave would keep it.
+export function hasGameContent(drawings: number[][], hasNetwork: () => boolean) {
+  return drawings.length > 0 || hasNetwork();
+}
+
 /** Owned counts in money.rs FLEET_ROWS order. Absent fields mean zero. */
 export const FLEET_FIELDS = [
   "fleet", "fleetFast", "fleetBus", "fleetFerry", "fleetTram", "fleetFerrySmall", "fleetFerryLarge", "fleetBusArt", "fleetMonorail",
@@ -153,6 +175,7 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   hidden?: string[];
   /** T-3409: the zones the schematic is of; absent for the whole network (older saves too); `[NO_CITIES]` for none (T-3886) */
   schematic?: string[];
+  drawings?: number[][];
   /** T-728: absent in older saves, read as "normal" */
   mode?: GameMode;
   /** T-728: the zone the game started in; absent for a start on the world map and in older saves */
@@ -371,6 +394,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
+  drawings: true,
   game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true,
 };
