@@ -48,7 +48,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
   - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
-- T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders
+- T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders (taking, 2026-12-28, agent t8187)
   - Context: A player's shared Boston game: Green Line A and the Orange Line run, but going out their trains stand at a planned station joined to the listed one. Construct and the built check cover only the way back, and packService then drops the whole line from the riders. Plan: notes/T-8187-plan.md
   - Goal: A line whose trains run gets its riders, and its trains pass a station that isn't built
 
@@ -254,7 +254,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8151 [P2] {L:other-modes} {waits:cable stage 4 (tree t7883b) and T-8043 on master, same files} A cable car's riders count as its own kind
+- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind
   - Context: Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. T-7883's test line (Central Park, 3 stops, 0.8 km) gets about 34,700 rides a day, too many: report them before and after. After T-8043.
   - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
   - Other: Plan: notes/T-7883-trips-plan.md
