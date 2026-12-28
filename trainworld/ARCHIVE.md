@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8114 [P3] {L:checks} Repair standing check app-tests.mjs (2026-12-28): The one failing file, fetchLine.test.ts, counted the corridor file outside the download line; T-8042 put it into the line on purpose. Expected count corrected (28f8be95d), the file passes. notes/T-8042.md.
+- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800 (2026-12-28): The dev server serves noritetsu's files itself, so a gate's verdict no longer depends on 8800 being up, and a failed load names its URL. Close check (Neon): done.
+- T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master (2026-12-28): pack_gate.py ends a stuck session's own process as well, so the check goes on instead of waiting out the session. Close check (Neon): done.
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held (2026-12-28): closed without code: The flicker it came from is fixed (36b2a84b3). The held train is drawn standing, and map hover, camera and its panel count the time held. Left: the line's timetable says it has gone, since the hold is only in the drawing, near the view, 20 minutes at most. The real fix is the sim keeping two lines' trains apart at a shared end platform, which changes trip times; one sighting.
 - T-8088 [P4] {L:small-fixes} A small logo on the blank page while scripts load (2026-12-28): On a slow line the page has the logo at once, and it goes when the game draws. Close check (Neon): done.
 - T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change (2026-12-28): The arrows in the train panel count from the move that is stored, also for a train already on its way, so each click adds to the last and undo steps back through them. Close check (Neon): done.
