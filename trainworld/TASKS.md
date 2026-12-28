@@ -454,6 +454,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
   - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
   - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
+- T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
+  - Context: Dale X, 12-27, probably 0.5.2.1: at Xinzhuang trains call at one platform, turn behind the station and call at the other, but leave empty and fill from the second stop (305 departures, 0 boardings). Likely the second visit an end click adds (notes/T-7911.md); T-8050 stops that for new lines. Not reproduced. notes/player-sweep-2026-12-28.md.
+  - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
