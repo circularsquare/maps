@@ -2,6 +2,24 @@
 
 Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, base bf61581c1; nothing run). The check's three fixes (`T-7302-L3-check.md`) are in. Takes over from "Changes, landing 3" and "Files, landing 3" in `T-7302-plan.md`; its Step 0 still holds and is named below. **Start after landing 2 is on master.** One landing, about 70 min, Claude Opus. Paths are under `trainworld/`.
 
+## Settled after the second pictures: the way back opens with the bundles (track lead, 12-28 night; read in tree t7302c, nothing run)
+
+The rule in the next section stays. **Its "How" is replaced by this**, because at zoom 16.5 the approaches show two strokes and the island station one (`after2-first-island-z16_5.png`), and at 17 the second is see-through with darker beads (`after2-first-island-z17.png`).
+
+**Why.** Two different things open them. A double, and every line with its places, opens as the map's bundles do: `placesClosed`, from 1 to 0 while 4 m on screen goes from about 5.3 to 7 px (about zoom 15.7 to 16.1 at Tallinn), the same moment for every piece. That is `growth` in the stroke shader.
+`F_PAIR_XO` waits until there is room for a crossover's colour between two parted tracks, which is most of a zoom level later, and then fades it in. The version with the measured lane kept that test, so it moved with the island's width.
+
+**So: the hidden way back shows when the bundles are half open, everywhere at once, and whole, never faded.** Hidden where `growth < 0.5`, drawn as any stroke from there on.
+
+- A flag of its own on the row, in place of `F_PAIR_XO`, on a free bit of `a_flags` (check `F_HOLE`, `railFlags` and `LOOK_SHIFT` first). In the stroke's vertex shader, after `growth` is set: a row with it is culled while `growth < 0.5`, in every pass. No `v_alpha`.
+- The row keeps its own lane (`q.lane`): the `LANE_ONE` swap goes, and with it the wider pick reach of a hidden stroke.
+- `F_PAIR_XO` and real crossovers stay as they are.
+- The approaches need no change: they already open by `growth`.
+- About 10 lines in all, in place of the 10 there now. **Stop and tell me** if no bit is free, if `growth` isn't what opens the approaches before the places are in, or if it goes over about 25 lines.
+
+**To show**, island station, first seconds beside settled, at zoom 15, 15.7, 16, 16.5 and 17, on one sheet; the new line at 16.5. Expected: one stroke along the whole line at 15 and 15.7, two at the station from 16, with the approaches one thick stroke or two as in the settled picture. The small step where the line goes from the middle of a double to its own track stays: accepted, it goes when the places are in.
+The two times (9 s at opening, 8.5 s for a new line, big save, 3 cores) are enough, no new run. Then Neon's short second look, then the track lead asks Anita.
+
 ## Settled after the build: one stroke until the places are in (track lead, 12-28 night; by reading and from the builder's picture)
 
 The picture (`artifacts/trainworld/scratch/t7302c/first-seconds-before-after.png`) shows what this plan missed: round an island station the line's two tracks are drawn apart, and it gets nearly twice as wide,
