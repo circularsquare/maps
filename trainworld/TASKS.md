@@ -83,7 +83,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way
   - Context: T-7937 landing 2 (notes/T-7937-plan.md): worker restarts and the clock worker's fixed 60 s limit go through T-7937's one owner for start files; four separate retry loops go. Opus, about 45 min, after T-7827; shares clockClient.ts with T-8006, T-8016 and T-7916.
   - Goal: Every worker's files are fetched by one owner with one retry rule
-- T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation (taking, 2026-12-27, agent t8058)
+- T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation
   - Context: T-7519 (notes/T-7519.md): on a middle save calculating trips is about 60% of the wait, about 24 s of 40. Workers wait for each other between rounds; about 4% on New York.
   - Goal: Each worker's wait between rounds is counted on the middle save, and dropped if over 5%, trips unchanged
 - T-8083 [P3] {L:loading} {after:T-8081} City trip calculations keep tables only for stations they use
@@ -595,7 +595,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
-- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
+- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks (taking, 2026-12-27, agent t8073)
   - Context: Anita 12-27: 'yeah lets do both', the process streamlined first. pipeline/realauto.py builds Sydney, Melbourne, Chicago (players asked), then the biggest rail cities not in the game yet. Nothing ships. An agent compares each with the operator's or Wikipedia's list; failures are grouped by cause. How, and what to report: notes.
   - Goal: She sees which cities come out right on their own, and what stops the rest
 
