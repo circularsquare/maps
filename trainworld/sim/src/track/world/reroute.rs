@@ -346,6 +346,7 @@ impl TrackWorld {
                 issues.push(Issue::MoveKeepsTrack);
             }
         }
+        t.op_cuts = op_cuts;
         Ok((inv, t, der, issues, rows))
     }
 
@@ -727,7 +728,65 @@ pub(super) fn writes_move_plan(op: &Op) -> bool {
     }
 }
 
-pub(super) fn same_issue(a: &Issue, b: &Issue) -> bool {
+/// A fault an edit leaves, to compare with what was there before it.
+pub(super) struct Fault {
+    issue: Issue,
+    /// The fault as it read before the edit's cuts: named by the pieces that were there.
+    pub(super) was: Issue,
+    /// Where a `Geom` one is on the ground, and its piece's constructed tracks.
+    geom: Option<([f64; 2], u8)>,
+}
+
+/// How far a `Geom` fault may lie from where it was and still be the same one, ground m: a cut past it leaves it in
+/// place, one inside its curve moves it.
+const SAME_FAULT_M: f64 = 1.0;
+
+impl TrackWorld {
+    /// `issues` of the edit now in place, `t` what it touched. Half a cut piece brings along the faults of the piece it
+    /// was cut from; track that is new (a crossover's own) brings none.
+    pub(super) fn faults(&self, issues: Vec<Issue>, t: &super::net::Touch) -> Vec<Fault> {
+        // (a crossover cuts one piece twice)
+        let from = |e: u32| t.op_cuts.iter().chain(&t.cuts).rev().fold(e, |e, c| match *c {
+            super::TrackRemap::Split { edge, new_edge, .. } if new_edge == e => edge,
+            _ => e,
+        });
+        issues.into_iter().map(|issue| {
+            let (mut was, mut geom) = (issue.clone(), None);
+            match &mut was {
+                Issue::Geom { edge, issue } => {
+                    geom = Some((self.net.fault_place(*edge, *issue), self.net.built_tracks(*edge)));
+                    *edge = from(*edge);
+                }
+                Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => *edge = from(*edge),
+                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => {
+                    let (a, b) = (from(*e1), from(*e2));
+                    (*e1, *e2) = (a.min(b), a.max(b));
+                }
+                _ => {}
+            }
+            Fault { issue, was, geom }
+        }).collect()
+    }
+
+    /// Those of an edit's `faults` that weren't there `before` it, asked with the edit taken back.
+    pub(super) fn new_faults(&self, faults: Vec<Fault>, before: &[Issue]) -> Vec<Issue> {
+        let net = &self.net;
+        faults.into_iter().filter(|f| !before.iter().any(|b| match (&f.issue, &f.was, b) {
+            (&Issue::Geom { edge, issue }, &Issue::Geom { edge: host, .. }, &Issue::Geom { edge: on, issue: old }) => {
+                let (at, built) = f.geom.expect("a Geom fault");
+                let there = || {
+                    let p = net.fault_place(on, old);
+                    (p[0] - at[0]).hypot(p[1] - at[1]) <= SAME_FAULT_M * net.k_at(p[1])
+                };
+                // R108: track being constructed keeps no fault a blueprint had
+                on == host && built <= net.built_tracks(host) && (edge == host && issue == old || issue.same_kind(old) && there())
+            }
+            (_, was, b) => same_issue(was, b),
+        })).map(|f| f.issue).collect()
+    }
+}
+
+fn same_issue(a: &Issue, b: &Issue) -> bool {
     match (a, b) {
         (Issue::Crossing { e1, e2, overlap, .. }, Issue::Crossing { e1: f1, e2: f2, overlap: o2, .. }) => (e1, e2, overlap) == (f1, f2, o2),
         (Issue::GroundOverWater { edge, .. }, Issue::GroundOverWater { edge: f, .. }) => edge == f,

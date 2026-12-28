@@ -235,6 +235,24 @@ impl Network {
         out
     }
 
+    /// Where on piece `edge` its fault `issue` is, plane metres: its corner, or the end of its ramp that is at fault.
+    pub(crate) fn fault_place(&self, edge: u32, issue: GeomIssue) -> [f64; 2] {
+        let ramp = |i: usize, end: usize| {
+            let (x, y, _) = geom::pos_at(self.edge_pieces(edge), <[f64; 2]>::from(self.laid_ramps(edge)[i].span())[end]);
+            [x, y]
+        };
+        let corner = |i: usize| {
+            let c = self.edge_vertices(edge)[i];
+            [c.x, c.y]
+        };
+        match issue {
+            GeomIssue::ZeroLeg(i) | GeomIssue::Reversal(i) | GeomIssue::RadiusTooSmall(i) => corner(i),
+            GeomIssue::LevelRange(0) => corner(0),
+            GeomIssue::LevelRange(i) => ramp(i - 1, 1),
+            GeomIssue::RampTooShort(i, _) => ramp(i, 0),
+        }
+    }
+
     /// Validate only the named edges, nodes and lines, without `anchors_near` fan-out (for checking whether a refused
     /// sketch's specific issues were already present).
     pub(crate) fn validate_only(&self, edges: &[u32], nodes: &[u32], lines: &[u32]) -> Vec<Issue> {

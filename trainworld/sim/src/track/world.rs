@@ -41,7 +41,7 @@ pub(crate) use put_back::LineClick;
 pub use remap::JoinPart;
 pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
-use reroute::{merge_derived, same_issue};
+use reroute::{merge_derived, Fault};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::{shown_headway, AUTO_SLACK};
 use settle::FirstCome;
