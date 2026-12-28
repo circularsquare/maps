@@ -16,7 +16,7 @@ import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
 import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
-import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PAIR_XO_CAS, PAIR_XO_FADE, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 
@@ -602,11 +602,11 @@ void main() {
   float solid = !placement && !bp && (flags & 2) != 0 ? 0.0 : min(shown0, shown1);
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
-    float casHalf = casing ? 0.0 : 0.14 * u_width.x;
+    float casHalf = casing ? 0.0 : ${PAIR_XO_CAS} * u_width.x;
     float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf;
     float g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
-    float xo0 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g0);
-    float xo1 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g1);
+    float xo0 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g0);
+    float xo1 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g1);
     if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     v_alpha *= clamp(mix(xo0, xo1, u), 0.0, 1.0);
     solid = min(solid, min(xo0, xo1));

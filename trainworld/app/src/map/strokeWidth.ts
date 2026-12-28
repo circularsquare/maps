@@ -203,4 +203,19 @@ export function railHalfPx(zoom: number, dpr: number, lineScale: number, lanes: 
   return (lineWidthEased(core, apart, 1, 0, lanes.t) + casing) / (2 * dpr);
 }
 
+/** Casing half-width share and inner-gap fade window (shares of `wLine`) where a pair's crossover (`F_PAIR_XO`) fades in
+ * and the zoomed-out `M_XO` blueprint bar fades out. */
+export const PAIR_XO_CAS = 0.14;
+export const PAIR_XO_FADE = [0.06, 0.36] as const;
+
+/** How far a double-track pair's own crossover (`F_PAIR_XO`) has faded in (0..1) from the pair's inner gap. */
+export function pairXoFade(wLine: number, G: number, lanes: { t: number; share: number }): number {
+  if (lanes.t <= 0 || wLine <= 0) return 0;
+  const lineW = lineWidthEased(wLine * LINE_K, lanes.share * G, 1, 0, lanes.t);
+  const g = 0.5 * (G - lineW) - PAIR_XO_CAS * wLine;
+  const lo = PAIR_XO_FADE[0] * wLine, hi = PAIR_XO_FADE[1] * wLine;
+  const x = Math.max(0, Math.min(1, (g - lo) / (hi - lo)));
+  return x * x * (3 - 2 * x);
+}
+
 export const railHitPx = (minPx: number, halfPx: number) => Math.max(minPx, halfPx);

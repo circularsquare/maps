@@ -2,10 +2,10 @@
 // one-way loop/track chevrons, and train guard path tables. Extracted from `network.ts`.
 
 import { repeatedEdge } from "../game/repeatTrack";
-import { LEVEL_M } from "../game/types";
+import { LEVEL_M, LEVEL_MAX } from "../game/types";
 import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal, WORLD_ANCHOR } from "./geo";
-import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, M_TOWER, MARK_STRIDE } from "./markData";
+import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_NO_PICK, M_REPEAT, M_TOWER, M_XO, MARK_STRIDE } from "./markData";
 import { railLane, type EdgeEntry, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
 import { NO_WINDOWS, trackOf, winFrom, winTo, type LinesBuildResult } from "./networkLines";
@@ -196,7 +196,7 @@ function buildOneWayTrack(
     }
   }
   for (let k = 0; k < marks.length; k += MARK_STRIDE) {
-    if (marks[k + 2] !== M_RAMPEND && marks[k + 2] !== M_TOWER) clearFlat.push(marks[k], marks[k + 1]);
+    if (!M_NO_PICK.has(marks[k + 2])) clearFlat.push(marks[k], marks[k + 1]);
   }
 
   // Incremental path when the previous cache matches the scale and handedness and `buildEdges` produced a diff.
@@ -440,25 +440,70 @@ export function buildMarks(
   jn.forEach((n, i) => {
     if (n.crosses || n.geomCrosses) {
       const tier = (n.builtPorts >= 3 ? 0 : 1) + (n.crosses ? 0 : 2);
-      marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, tier, n.level);
+      marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, tier, n.level, 0);
     }
   });
   // T-3164: one-way track no train can use, at any node but a station; pointing in wins where both
   for (const n of s.nodes) {
     if (!n.unusable || n.platform > 0) continue;
     const p = nodeWorld.get(n.id, n.builtPorts < n.ports) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
-    marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level);
+    marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level, 0);
   }
   const cx = s.crossings;
   if (cx) for (let k = 0; k + 4 < cx.length; k += 5) {
     const kind = cx[k + 2];
     const shape = kind === 1 ? M_BAD : kind === 2 ? M_LOOSE : M_CROSSING;
     const tier = (cx[k + 4] === 1 ? 0 : 1) + (kind === 3 ? 2 : 0);
-    marks.push(cx[k], cx[k + 1], shape, 0, tier, cx[k + 3]);
+    marks.push(cx[k], cx[k + 1], shape, 0, tier, cx[k + 3], 0);
   }
   // (a heading runs from east to north, a mark's angle to the south as local y does)
   const tw = s.towers;
-  if (tw) for (let k = 0; k + 4 < tw.length; k += 5) marks.push(tw[k], tw[k + 1], M_TOWER, -tw[k + 2], tw[k + 3] === 1 ? 0 : 1, tw[k + 4]);
+  if (tw) for (let k = 0; k + 4 < tw.length; k += 5) marks.push(tw[k], tw[k + 1], M_TOWER, -tw[k + 2], tw[k + 3] === 1 ? 0 : 1, tw[k + 4], 0);
+  let plannedXos: typeof s.edges | null = null;
+  for (const e of s.edges) if (!e.built && e.crossover) (plannedXos ??= []).push(e);
+  if (plannedXos) {
+    // 2000 local-unit grid so each planned crossover finds its nearest station within 1.5 km in O(1)
+    const CELL = 2000;
+    const grid = new Map<number, number[]>();
+    const cellKey = (cx: number, cy: number) => cx * 1048576 + cy;
+    for (const n of s.nodes) {
+      if (n.platform <= 0) continue;
+      const p = nodeWorld.get(n.id) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
+      const gk = cellKey(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL));
+      let b = grid.get(gk);
+      if (!b) grid.set(gk, b = []);
+      b.push(p[0], p[1]);
+    }
+    for (const e of plannedXos) {
+      const pts = edgePts.get(e.id);
+      if (!pts || pts.length < 6) continue;
+      const k = Math.floor((pts.length / 3 - 1) / 2) * 3, f = ((pts.length / 3 - 1) % 2) / 2;
+      let dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1];
+      if (!dx && !dy) { dx = pts[pts.length - 3] - pts[0]; dy = pts[pts.length - 2] - pts[1]; }
+      const mx = pts[k] + f * (pts[k + 3] - pts[k]), my = pts[k + 1] + f * (pts[k + 4] - pts[k + 1]);
+      const z = pts[k + 2] + f * (pts[k + 5] - pts[k + 2]);
+      const maxD = 1500 * kAtY(my);
+      const rad = Math.ceil(maxD / CELL);
+      const cx0 = Math.floor(mx / CELL), cy0 = Math.floor(my / CELL);
+      let bestD2 = maxD * maxD, sx = 0, sy = 0;
+      for (let gx = cx0 - rad; gx <= cx0 + rad; gx++) {
+        for (let gy = cy0 - rad; gy <= cy0 + rad; gy++) {
+          const b = grid.get(cellKey(gx, gy));
+          if (!b) continue;
+          for (let i = 0; i < b.length; i += 2) {
+            const d2 = (mx - b[i]) ** 2 + (my - b[i + 1]) ** 2;
+            if (d2 < bestD2) { bestD2 = d2; sx = b[i]; sy = b[i + 1]; }
+          }
+        }
+      }
+      let stDist = -1;
+      if (bestD2 < maxD * maxD) {
+        stDist = Math.sqrt(bestD2);
+        if ((mx - sx) * dx + (my - sy) * dy < 0) { dx = -dx; dy = -dy; }
+      }
+      marks.push(mx, my, M_XO, Math.atan2(dy, dx), e.off ? 3 : 1, Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(z / LEVEL_M))), stDist);
+    }
+  }
   // T-3562: a loop at the first piece a line's run goes over twice in the same direction, at the piece's middle
   // (T-3966: looked for again only on a line whose row changed)
   const repeatsSeen = new Map<number, RepeatCacheEntry>();
@@ -471,7 +516,7 @@ export function buildMarks(
     if (!pts || pts.length < 6) continue;
     const k = Math.floor((pts.length / 3 - 1) / 2) * 3, f = ((pts.length / 3 - 1) % 2) / 2;
     const z = pts[k + 2] + f * (pts[k + 5] - pts[k + 2]);
-    marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / LEVEL_M))));
+    marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / LEVEL_M))), 0);
   }
   lap("rest.marks");
   // T-3094, T-5264: chevrons along one-way track, incrementally cached per edge with local-component peer clearance

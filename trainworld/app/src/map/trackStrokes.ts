@@ -438,7 +438,7 @@ export function previewMarks(pts: ArrayLike<number> | readonly ArrayLike<number>
   if (Array.isArray(pts)) {
     for (const p of pts) rampMarks(p, 1, m);
   } else rampMarks(pts as ArrayLike<number>, 1, m);
-  if (sim) for (let k = 0; k + 2 < sim.length; k += 3) m.push(sim[k], sim[k + 1], sim[k + 2] === 1 ? M_JUNCTION : M_CROSSING, 0, 1, sim[k + 2] === 1 ? 0 : sim[k + 2]);
+  if (sim) for (let k = 0; k + 2 < sim.length; k += 3) m.push(sim[k], sim[k + 1], sim[k + 2] === 1 ? M_JUNCTION : M_CROSSING, 0, 1, sim[k + 2] === 1 ? 0 : sim[k + 2], 0);
   return m.length ? new Float32Array(m) : undefined;
 }
 
