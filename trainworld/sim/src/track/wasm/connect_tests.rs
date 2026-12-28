@@ -76,11 +76,10 @@ fn t6416_four_singles_between_quads_cross_nothing() {
         assert!(rails.iter().any(|ends| ends.iter().zip(pair).all(|(p, q)| (p[0] - q[0]).hypot(p[1] - q[1]) < 0.001)), "{pair:?} vs {rails:?}");
     }
     assert_eq!(a.add_route(&ends(free(1600.0, -1000.0), free(2000.0, 1000.0)), &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.w.net.crossings.len(), 2, "{:?}", a.w.net.crossings);
-    for pair in [(2, 4), (3, 4)] {
+    assert_eq!(a.w.net.crossings.len(), 4, "{:?}", a.w.net.crossings);
+    for pair in [(2, 6), (3, 6), (4, 6), (5, 6)] {
         let c = a.w.net.crossings.iter().find(|c| (c.e1, c.e2) == pair).unwrap_or_else(|| panic!("missing crossing {pair:?}"));
         assert!(matches!(c.kind, crate::track::net::CrossKind::Flat(_)), "{c:?}");
-        // where the double's line meets the pair's, which is that of the single drawn first
         assert!((c.x - 1800.0 - c.y / 5.0).abs() < 0.001 && (c.y - a.w.net.line_end(c.e1, 0).1).abs() < 0.001, "{c:?}");
     }
     let found = [0.0, 40.0].map(throat);
@@ -638,228 +637,392 @@ fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
     assert_eq!(pick(&a, l1), Some(old), "the first line untouched");
 }
 
-/// T-6186 (R70): two corner-free singles from a double's end node D to a quad's end node Q (both her short-stroke
-/// 60 m gap and a 600 m gap longer than two `EASE_M`) join into one double piece in either drawing order, with no
-/// overlap refusal, no crossing, monotone >= pitch separation, kept rail and way untouched, exact end pairings, clean
-/// preview, and clean undo.
+/// T-8175 (R1): a single drawn alongside another track stays its own piece, never refused or overlapping,
+/// with its preview where it is laid, its direction derived from its two ends (R55), a station placed on
+/// one single covering both (R92) so a line runs out on one and back on the other, and clean undo.
 #[test]
-fn t6186_two_singles_double_to_quad_make_one_double() {
-    use crate::track::params::TRACK_PITCH_M;
-
-    for gap_m in [60.0_f64, 600.0] {
-        for (order, first_pair, second_pair) in [
-            ("left-then-right", (0usize, 1usize), (1usize, 2usize)),
-            ("right-then-left", (1usize, 2usize), (0usize, 1usize)),
-        ] {
-            let label = format!("gap={gap_m:.0}m {order}");
-            let label = label.as_str();
-            let qx = 1500.0 + gap_m;
-            let mut a = api(true);
-            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{label}: {}", a.issues());
-            assert_eq!(a.add_route(&ends(free(qx, 0.0), free(qx + 1900.0, 0.0)), &[], 4, false), 0, "{label}: {}", a.issues());
-            let d_node = node_near(&a, 1500.0, 0.0);
-            let q_node = node_near(&a, qx, 0.0);
-        let e_dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
-        let e_quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).unwrap();
-
-        let slot_pt = |a: &TrackApi, e: u32, slot: usize, s: f64| -> (f64, f64) {
-            let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
-            let (x, y, _) = a.w.net.track_pos_at(e, key, s);
-            (x, y)
-        };
-
-        // Lay first single.
-        let (x0, y0) = slot_pt(&a, e_dbl, first_pair.0, a.w.net.edge_len[e_dbl as usize]);
-        let (x1, y1) = slot_pt(&a, e_quad, first_pair.1, 0.0);
-        a.set_route_join(&[x0, y0, x1, y1]);
-        assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{label} first: {}", a.issues());
-        a.set_route_join(&[]);
-
-        let p = (0..a.w.net.edge_count() as u32)
-            .find(|&e| a.w.net.edge_ok(e) && ((a.w.net.edge_a[e as usize] == d_node && a.w.net.edge_b[e as usize] == q_node) || (a.w.net.edge_a[e as usize] == q_node && a.w.net.edge_b[e as usize] == d_node)))
-            .unwrap();
-        let kept_key = a.w.net.edge_recs[p as usize].recs()[0].key;
-        let kept_way = a.w.net.slot_ways(p)[0];
-        let kept_set = a.w.net.edge_recs[p as usize].recs()[0].set;
-        let p_len = a.w.net.edge_len[p as usize];
-        let kept_pts: Vec<[f64; 2]> = (0..=(p_len / 5.0).ceil() as usize)
-            .map(|i| {
-                let s = (i as f64 * 5.0).min(p_len);
-                let (x, y, _) = a.w.net.track_pos_at(p, kept_key, s);
-                [x, y]
-            })
-            .collect();
-        let before = vec![(p, kept_key, kept_pts)];
-
-        // Preview and lay second single.
-        let (sx0, sy0) = slot_pt(&a, e_dbl, second_pair.0, a.w.net.edge_len[e_dbl as usize]);
-        let (sx1, sy1) = slot_pt(&a, e_quad, second_pair.1, 0.0);
-        let route_ends = ends(at_node(&a, d_node), at_node(&a, q_node));
-        a.set_route_join(&[sx0, sy0, sx1, sy1]);
-        let prev = a.preview_route(&route_ends, &[], 1, false);
-        assert_eq!(prev[0], 1.0, "{label} preview refused: {}", a.issues());
-        assert!((prev[5] - x0).hypot(prev[6] - y0) < 0.05, "{label} preview verts start off the kept single's line: ({}, {}) vs ({x0}, {y0})", prev[5], prev[6]);
-
-        a.set_route_join(&[sx0, sy0, sx1, sy1]);
-        assert_eq!(a.add_route(&route_ends, &[], 1, false), 0, "{label} second: {}", a.issues());
-        a.set_route_join(&[]);
-
-        // Exactly one live piece joins D and Q, with 2 tracks and no crossings.
-        let between: Vec<u32> = (0..a.w.net.edge_count() as u32)
-            .filter(|&e| a.w.net.edge_ok(e) && ((a.w.net.edge_a[e as usize] == d_node && a.w.net.edge_b[e as usize] == q_node) || (a.w.net.edge_a[e as usize] == q_node && a.w.net.edge_b[e as usize] == d_node)))
-            .collect();
-        assert_eq!(between, vec![p], "{label}: expected single piece between D and Q");
-        assert_eq!(a.w.net.edge_tracks[p as usize], 2, "{label}: expected 2 tracks on P");
-        assert!(a.w.net.crossings.iter().all(|c| c.e1 != p && c.e2 != p), "{label}: unexpected crossing on P: {:?}", a.w.net.crossings);
-
-        // Two rails stay at least TRACK_PITCH_M - 1 mm apart every 5 m.
-        let recs = a.w.net.edge_recs[p as usize].recs();
-        let (k0, k1) = (recs[0].key, recs[1].key);
-        let len_after = a.w.net.edge_len[p as usize];
-        for i in 0..=(len_after / 5.0).ceil() as usize {
-            let s = (i as f64 * 5.0).min(len_after);
-            let (ax, ay, _) = a.w.net.track_pos_at(p, k0, s);
-            let (bx, by, _) = a.w.net.track_pos_at(p, k1, s);
-            let gap = (ax - bx).hypot(ay - by) / a.w.net.k_at((ay + by) * 0.5);
-            assert!(gap >= TRACK_PITCH_M - 0.001, "{label}: rails pinch to {gap:.4} m at s={s:.1}");
-        }
-
-        // First single's rail, way, and `set` untouched.
-        super::offset_tests::assert_rails_kept(label, &a.w.net, &before, 1.0);
-        let kept_slot = a.w.net.edge_recs[p as usize].slot_of(kept_key).unwrap() as usize;
-        assert_eq!(a.w.net.slot_ways(p)[kept_slot], kept_way, "{label}: kept way changed");
-        assert_eq!(a.w.net.edge_recs[p as usize].recs()[kept_slot].set, kept_set, "{label}: kept set changed");
-
-        // Each new end is paired only with its picked track at D and Q.
-        let new_slot = 1 - kept_slot;
-        let new_rec = a.w.net.edge_recs[p as usize].recs()[new_slot];
-        assert_eq!(new_rec.join, [Join::Link; 2], "{label}: new track joins");
-        let w_d = if a.w.net.edge_a[p as usize] == d_node { 0 } else { 1 };
-        let w_q = 1 - w_d;
-        let dbl_end_id = a.w.net.edge_recs[e_dbl as usize].recs()[second_pair.0].end[1];
-        let quad_end_id = a.w.net.edge_recs[e_quad as usize].recs()[second_pair.1].end[0];
-        let peers = |node: u32, id: u32| -> Vec<u32> {
-            a.w.net.conns_at(node).iter().filter_map(|&(u, v)| if u == id { Some(v) } else if v == id { Some(u) } else { None }).collect()
-        };
-        assert_eq!(peers(d_node, new_rec.end[w_d]), vec![dbl_end_id], "{label}: D pairing");
-        assert_eq!(peers(q_node, new_rec.end[w_q]), vec![quad_end_id], "{label}: Q pairing");
-
-        // Undo leaves one single again.
-        assert_eq!(a.undo(), 0, "{label}: undo failed: {}", a.issues());
-        assert_eq!(a.w.net.edge_tracks[p as usize], 1, "{label}: after undo");
-        }
-    }
-}
-
-/// T-6186 (R70): two corner-free singles between two offset, angled doubles (Shape B), the first set one way with the
-/// arrow tool and the second drawn backwards (Q -> D) with a picked direction, merge into one double with no flat
-/// crossing, end ids/joins on P's true ends, kept track's rail/way/set untouched, and picked way flipped into P's frame.
-#[test]
-fn t6186_two_singles_double_to_double_make_one_double() {
-    use crate::track::params::TRACK_PITCH_M;
-
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let ang = 10.0_f64.to_radians();
-    let (qx, qy) = (2100.0, 150.0);
-    assert_eq!(a.add_route(&ends(free(qx, qy), free(qx + 1500.0 * ang.cos(), qy + 1500.0 * ang.sin())), &[], 2, false), 0, "{}", a.issues());
-    let d_node = node_near(&a, 1500.0, 0.0);
-    let q_node = node_near(&a, qx, qy);
-    let e_d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == d_node).unwrap();
-    let e_q = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == q_node).unwrap();
-
+fn t8175_singles_beside_track_stay_own_pieces() {
     let slot_pt = |a: &TrackApi, e: u32, slot: usize, s: f64| -> (f64, f64) {
         let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
         let (x, y, _) = a.w.net.track_pos_at(e, key, s);
         (x, y)
     };
-
-    // First single: D slot 0 -> Q slot 0, then set one way with the arrow tool.
-    let (x0, y0) = slot_pt(&a, e_d, 0, a.w.net.edge_len[e_d as usize]);
-    let (x1, y1) = slot_pt(&a, e_q, 0, 0.0);
-    a.set_route_join(&[x0, y0, x1, y1]);
-    assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "first: {}", a.issues());
-    a.set_route_join(&[]);
-
-    let p = (0..a.w.net.edge_count() as u32)
-        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == d_node && a.w.net.edge_b[e as usize] == q_node)
-        .unwrap();
-    assert_eq!(a.set_tracks_way(&[p], &[0], &[WAY_BA]), 0, "arrow tool: {}", a.issues());
-
-    let kept_key = a.w.net.edge_recs[p as usize].recs()[0].key;
-    let kept_way = a.w.net.slot_ways(p)[0];
-    let kept_set = a.w.net.edge_recs[p as usize].recs()[0].set;
-    let p_len = a.w.net.edge_len[p as usize];
-    let kept_pts: Vec<[f64; 2]> = (0..=(p_len / 5.0).ceil() as usize)
-        .map(|i| {
-            let s = (i as f64 * 5.0).min(p_len);
-            let (x, y, _) = a.w.net.track_pos_at(p, kept_key, s);
-            [x, y]
-        })
-        .collect();
-    let before = vec![(p, kept_key, kept_pts)];
-
-    // Second single: drawn backwards from Q slot 1 to D slot 1 with picked direction back in stroke (D -> Q, distinct from kept WAY_BA).
-    let (sx0, sy0) = slot_pt(&a, e_q, 1, 0.0);
-    let (sx1, sy1) = slot_pt(&a, e_d, 1, a.w.net.edge_len[e_d as usize]);
-    let route_ends = ends(at_node(&a, q_node), at_node(&a, d_node));
-    a.set_route_ways(&[WAY_BA]);
-    a.set_route_join(&[sx0, sy0, sx1, sy1]);
-    let prev = a.preview_route(&route_ends, &[], 1, false);
-    assert_eq!(prev[0], 1.0, "preview refused: {}", a.issues());
-    assert!((prev[5] - x1).hypot(prev[6] - y1) < 0.05, "preview verts start off the kept single's line: ({}, {}) vs ({x1}, {y1})", prev[5], prev[6]);
-    assert_eq!(a.route_slot_ways(), vec![WAY_BA], "preview slot_ways reports new track only in stroke order");
-
-    a.set_route_join(&[sx0, sy0, sx1, sy1]);
-    assert_eq!(a.add_route(&route_ends, &[], 1, false), 0, "second: {}", a.issues());
-    a.set_route_join(&[]);
-    a.set_route_ways(&[]);
-
-    // One live piece between D and Q with 2 tracks and no flat crossing.
-    let between: Vec<u32> = (0..a.w.net.edge_count() as u32)
-        .filter(|&e| a.w.net.edge_ok(e) && ((a.w.net.edge_a[e as usize] == d_node && a.w.net.edge_b[e as usize] == q_node) || (a.w.net.edge_a[e as usize] == q_node && a.w.net.edge_b[e as usize] == d_node)))
-        .collect();
-    assert_eq!(between, vec![p], "expected one piece between D and Q");
-    assert_eq!(a.w.net.edge_tracks[p as usize], 2, "expected 2 tracks on P");
-    assert!(a.w.net.crossings.iter().all(|c| c.e1 != p && c.e2 != p), "unexpected crossing: {:?}", a.w.net.crossings);
-    assert!(a.w.net.crossings.iter().all(|c| !matches!(c.kind, crate::track::net::CrossKind::Flat(_))), "flat crossing stored: {:?}", a.w.net.crossings);
-
-    // Rails stay at least TRACK_PITCH_M - 1 mm apart every 5 m; kept rail, way, and `set` untouched.
-    let recs = a.w.net.edge_recs[p as usize].recs();
-    let (k0, k1) = (recs[0].key, recs[1].key);
-    let len_after = a.w.net.edge_len[p as usize];
-    for i in 0..=(len_after / 5.0).ceil() as usize {
-        let s = (i as f64 * 5.0).min(len_after);
-        let (ax, ay, _) = a.w.net.track_pos_at(p, k0, s);
-        let (bx, by, _) = a.w.net.track_pos_at(p, k1, s);
-        let gap = (ax - bx).hypot(ay - by) / a.w.net.k_at((ay + by) * 0.5);
-        assert!(gap >= TRACK_PITCH_M - 0.001, "rails pinch to {gap:.4} m at s={s:.1}");
-    }
-    super::offset_tests::assert_rails_kept("shape B", &a.w.net, &before, 1.0);
-    let kept_slot = a.w.net.edge_recs[p as usize].slot_of(kept_key).unwrap() as usize;
-    assert_eq!(a.w.net.slot_ways(p)[kept_slot], kept_way, "kept way changed");
-    assert_eq!(a.w.net.edge_recs[p as usize].recs()[kept_slot].set, kept_set, "kept set changed");
-
-    // New track has Link joins and exact pairings on P's true ends (a = D, b = Q), and runs WAY_AB (D -> Q) with set = true.
-    let new_slot = 1 - kept_slot;
-    let new_rec = a.w.net.edge_recs[p as usize].recs()[new_slot];
-    assert_eq!(new_rec.join, [Join::Link; 2]);
-    assert_ne!(new_rec.end[0], 0);
-    assert_ne!(new_rec.end[1], 0);
-    assert_eq!(a.w.net.slot_ways(p)[new_slot], WAY_AB, "picked back (D->Q) direction must flip to WAY_AB in P's a->b frame");
-    assert!(new_rec.set, "picked direction must be marked set = true");
-    let d_end_id = a.w.net.edge_recs[e_d as usize].recs()[1].end[1];
-    let q_end_id = a.w.net.edge_recs[e_q as usize].recs()[1].end[0];
-    let peers = |node: u32, id: u32| -> Vec<u32> {
-        a.w.net.conns_at(node).iter().filter_map(|&(u, v)| if u == id { Some(v) } else if v == id { Some(u) } else { None }).collect()
+    let sample_rail = |a: &TrackApi, e: u32, key: u8| -> Vec<[f64; 2]> {
+        let len = a.w.net.edge_len[e as usize];
+        (0..=(len / 5.0).ceil() as usize)
+            .map(|i| {
+                let (x, y, _) = a.w.net.track_pos_at(e, key, (i as f64 * 5.0).min(len));
+                [x, y]
+            })
+            .collect()
     };
-    assert_eq!(peers(d_node, new_rec.end[0]), vec![d_end_id], "P.a (D) pairing");
-    assert_eq!(peers(q_node, new_rec.end[1]), vec![q_end_id], "P.b (Q) pairing");
+    let assert_rails_apart = |label: &str, a: &TrackApi, e1: u32, k1: u8, e2: u32, k2: u8| {
+        let p1 = sample_rail(a, e1, k1);
+        let p2 = sample_rail(a, e2, k2);
+        let min_gap = p1
+            .iter()
+            .map(|&pt| dist_to(pt, &p2) / a.w.net.k_at(pt[1]))
+            .fold(f64::INFINITY, f64::min);
+        assert!(min_gap >= 3.85, "{label}: rails pinch to {min_gap:.4} m");
+    };
+    let pieces_between = |a: &TrackApi, n0: u32, n1: u32| -> Vec<u32> {
+        (0..a.w.net.edge_count() as u32)
+            .filter(|&e| {
+                a.w.net.edge_ok(e)
+                    && ((a.w.net.edge_a[e as usize] == n0 && a.w.net.edge_b[e as usize] == n1)
+                        || (a.w.net.edge_a[e as usize] == n1 && a.w.net.edge_b[e as usize] == n0))
+            })
+            .collect()
+    };
+    let peers = |a: &TrackApi, node: u32, id: u32| -> Vec<u32> {
+        a.w.net
+            .conns_at(node)
+            .iter()
+            .filter_map(|&(u, v)| if u == id { Some(v) } else if v == id { Some(u) } else { None })
+            .collect()
+    };
 
-    assert_eq!(a.undo(), 0, "undo failed: {}", a.issues());
-    assert_eq!(a.w.net.edge_tracks[p as usize], 1);
+    // 1. Shape A: double to quad, 60 m and 600 m gaps, both drawing orders.
+    for gap_m in [60.0_f64, 600.0] {
+        for (order, first_pair, second_pair) in [
+            ("left-then-right", (0usize, 1usize), (1usize, 2usize)),
+            ("right-then-left", (1usize, 2usize), (0usize, 1usize)),
+        ] {
+            let label = format!("shapeA gap={gap_m:.0}m {order}");
+            let label = label.as_str();
+            let qx = 1500.0 + gap_m;
+            let mut a = api(true);
+            a.set_quad_by_direction(true);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{label}: {}", a.issues());
+            assert_eq!(a.add_route(&ends(free(qx, 0.0), free(qx + 1900.0, 0.0)), &[], 4, false), 0, "{label}: {}", a.issues());
+            let d_node = node_near(&a, 1500.0, 0.0);
+            let q_node = node_near(&a, qx, 0.0);
+            let e_dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+            let e_quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).unwrap();
+            let dbl_ways = a.w.net.slot_ways(e_dbl);
 
-    // T-7434: a second single drawn on top of one that splits into a double at both ends is refused, straight, curved
+            let (x0, y0) = slot_pt(&a, e_dbl, first_pair.0, a.w.net.edge_len[e_dbl as usize]);
+            let (x1, y1) = slot_pt(&a, e_quad, first_pair.1, 0.0);
+            a.set_route_join(&[x0, y0, x1, y1]);
+            assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{label} first: {}", a.issues());
+            a.set_route_join(&[]);
+
+            let p1 = pieces_between(&a, d_node, q_node)[0];
+            let kept_key = a.w.net.edge_recs[p1 as usize].recs()[0].key;
+            let kept_way = a.w.net.slot_ways(p1)[0];
+            let kept_set = a.w.net.edge_recs[p1 as usize].recs()[0].set;
+            let before = vec![(p1, kept_key, sample_rail(&a, p1, kept_key))];
+
+            let (sx0, sy0) = slot_pt(&a, e_dbl, second_pair.0, a.w.net.edge_len[e_dbl as usize]);
+            let (sx1, sy1) = slot_pt(&a, e_quad, second_pair.1, 0.0);
+            let route_ends = ends(at_node(&a, d_node), at_node(&a, q_node));
+            a.set_route_join(&[sx0, sy0, sx1, sy1]);
+            let prev = a.preview_route(&route_ends, &[], 1, false);
+            assert_eq!(prev[0], 1.0, "{label} preview refused: {}", a.issues());
+            assert!((prev[5] - sx0).hypot(prev[6] - sy0) < 0.05, "{label} preview starts off laid line: ({}, {}) vs ({sx0}, {sy0})", prev[5], prev[6]);
+
+            a.set_route_join(&[sx0, sy0, sx1, sy1]);
+            assert_eq!(a.add_route(&route_ends, &[], 1, false), 0, "{label} second: {}", a.issues());
+            a.set_route_join(&[]);
+
+            let between = pieces_between(&a, d_node, q_node);
+            assert_eq!(between.len(), 2, "{label}: expected two separate single pieces between D and Q: {between:?}");
+            let p2 = between.iter().copied().find(|&e| e != p1).unwrap();
+            assert_eq!(a.w.net.edge_tracks[p1 as usize], 1, "{label}: p1 stays single");
+            assert_eq!(a.w.net.edge_tracks[p2 as usize], 1, "{label}: p2 is single");
+            assert!(a.w.net.crossings.is_empty(), "{label}: unexpected crossing: {:?}", a.w.net.crossings);
+
+            let k2 = a.w.net.edge_recs[p2 as usize].recs()[0].key;
+            assert_rails_apart(label, &a, p1, kept_key, p2, k2);
+            super::offset_tests::assert_rails_kept(label, &a.w.net, &before, 1.0);
+            assert_eq!(a.w.net.slot_ways(p1)[0], kept_way, "{label}: kept way changed");
+            assert_eq!(a.w.net.edge_recs[p1 as usize].recs()[0].set, kept_set, "{label}: kept set changed");
+
+            // R55: each single derives its direction from the two ends it joins, running opposite ways.
+            assert_eq!(a.w.net.slot_ways(p1)[0], dbl_ways[first_pair.0], "{label}: p1 way");
+            assert_eq!(a.w.net.slot_ways(p2)[0], dbl_ways[second_pair.0], "{label}: p2 way");
+            assert_ne!(a.w.net.slot_ways(p1)[0], a.w.net.slot_ways(p2)[0], "{label}: singles run opposite ways");
+
+            let new_rec = a.w.net.edge_recs[p2 as usize].recs()[0];
+            assert_eq!(new_rec.join, [Join::Link; 2], "{label}: new track joins");
+            let w_d = if a.w.net.edge_a[p2 as usize] == d_node { 0 } else { 1 };
+            let w_q = 1 - w_d;
+            let dbl_end_id = a.w.net.edge_recs[e_dbl as usize].recs()[second_pair.0].end[1];
+            let quad_end_id = a.w.net.edge_recs[e_quad as usize].recs()[second_pair.1].end[0];
+            assert_eq!(peers(&a, d_node, new_rec.end[w_d]), vec![dbl_end_id], "{label}: D pairing");
+            assert_eq!(peers(&a, q_node, new_rec.end[w_q]), vec![quad_end_id], "{label}: Q pairing");
+
+            // R92: a station placed on one single covers both, and a line runs out on one and back on the other.
+            if gap_m == 600.0 && order == "left-then-right" {
+                use crate::track::net::PlatformAt;
+                use crate::track::wasm::test_util::scenes::station_named;
+
+                let (mx, my, _) = a.w.net.track_pos_at(p1, kept_key, a.w.net.edge_len[p1 as usize] * 0.5);
+                assert_eq!(a.add_station_as(2, p1, mx, my, 200, "Mid".into(), super::stations::TEMPLATE_SIDE, 2, mx, my), 0, "{label} mid station: {}", a.issues());
+                let mid_anchors: Vec<u32> = (0..a.w.net.node_count() as u32)
+                    .filter(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some() && a.w.net.platform_len(n) > 0 && a.w.net.station_name(n) == "Mid")
+                    .collect();
+                assert_eq!(mid_anchors.len(), 2, "{label}: station on one single puts an anchor on both singles: {mid_anchors:?}");
+                assert_eq!(a.w.net.station_of(mid_anchors[0]), a.w.net.station_of(mid_anchors[1]), "{label}: both anchors share one station");
+                let mut covered: Vec<u32> = mid_anchors
+                    .iter()
+                    .flat_map(|&n| a.w.net.station_data(n).unwrap().at.all().map(|&PlatformAt::On { piece, .. }| piece).collect::<Vec<_>>())
+                    .collect();
+                covered.sort();
+                let mut want_pair = vec![p1, p2];
+                want_pair.sort();
+                assert_eq!(covered, want_pair, "{label}: station covers both singles");
+
+                assert_eq!(a.add_station_as(2, e_dbl, 700.0, 0.0, 200, "West".into(), super::stations::TEMPLATE_SIDE, 2, 700.0, 0.0), 0, "{label} west: {}", a.issues());
+                assert_eq!(a.add_station_as(2, e_quad, qx + 900.0, 0.0, 200, "East".into(), super::stations::TEMPLATE_SIDE, 4, qx + 900.0, 0.0), 0, "{label} east: {}", a.issues());
+                let (west, mid, east) = (station_named(&a, "West"), mid_anchors[0], station_named(&a, "East"));
+
+                let l = line(&mut a, &[west, mid, east]);
+                assert!(runs(&a, l), "{label}: line through mid station broken: {:?}", a.w.net.check_line(l));
+                let single_used = |path: &[PathEntry]| -> Vec<u32> {
+                    let mut hit: Vec<u32> = [p1, p2]
+                        .into_iter()
+                        .filter(|&e| path.iter().any(|&p| path_edge(p) == e))
+                        .collect();
+                    hit.sort();
+                    hit
+                };
+                let fwd = single_used(a.w.net.line_path(l));
+                let bwd = single_used(&a.w.net.line_data(l).unwrap().back.as_ref().expect("back path").path);
+                assert_eq!(fwd.len(), 1, "{label}: forward run uses one single: {fwd:?}");
+                assert_eq!(bwd.len(), 1, "{label}: back run uses one single: {bwd:?}");
+                assert_ne!(fwd[0], bwd[0], "{label}: line runs out on one single and back on the other: fwd={fwd:?} bwd={bwd:?}");
+                for _ in 0..4 {
+                    assert_eq!(a.undo(), 0, "{label}: undo station/line: {}", a.issues());
+                }
+            }
+
+            assert_eq!(a.undo(), 0, "{label}: undo failed: {}", a.issues());
+            assert_eq!(pieces_between(&a, d_node, q_node), vec![p1], "{label}: after undo");
+        }
+    }
+
+    // 1b. Shape A with the quad's default alternating layout (quad_by_direction = false):
+    // middle slots (1, 2) disagree with the double's ends so both singles stay two-way and the line runs;
+    // matching slots (0, 1) agree so the singles derive opposite ways and the line goes out on one and back on the other.
+    for (tag, pairs, ends_agree) in [
+        ("default-quad middle (1,2)", [(0usize, 1usize), (1usize, 2usize)], false),
+        ("default-quad matching (0,1)", [(0usize, 0usize), (1usize, 1usize)], true),
+    ] {
+        use crate::track::net::PlatformAt;
+        use crate::track::wasm::test_util::scenes::station_named;
+
+        let qx = 2100.0;
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{tag}: {}", a.issues());
+        assert_eq!(a.add_route(&ends(free(qx, 0.0), free(qx + 1900.0, 0.0)), &[], 4, false), 0, "{tag}: {}", a.issues());
+        let d_node = node_near(&a, 1500.0, 0.0);
+        let q_node = node_near(&a, qx, 0.0);
+        let e_dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+        let e_quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).unwrap();
+        let dbl_ways = a.w.net.slot_ways(e_dbl);
+
+        for (d_slot, q_slot) in pairs {
+            let (x0, y0) = slot_pt(&a, e_dbl, d_slot, a.w.net.edge_len[e_dbl as usize]);
+            let (x1, y1) = slot_pt(&a, e_quad, q_slot, 0.0);
+            a.set_route_join(&[x0, y0, x1, y1]);
+            assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{tag} single ({d_slot},{q_slot}): {}", a.issues());
+            a.set_route_join(&[]);
+        }
+        let between = pieces_between(&a, d_node, q_node);
+        assert_eq!(between.len(), 2, "{tag}: two singles: {between:?}");
+        let (p1, p2) = (between[0], between[1]);
+        let k1 = a.w.net.edge_recs[p1 as usize].recs()[0].key;
+        if ends_agree {
+            assert_eq!(a.w.net.slot_ways(p1)[0], dbl_ways[pairs[0].0], "{tag}: p1 way");
+            assert_eq!(a.w.net.slot_ways(p2)[0], dbl_ways[pairs[1].0], "{tag}: p2 way");
+            assert_ne!(a.w.net.slot_ways(p1)[0], a.w.net.slot_ways(p2)[0], "{tag}: singles run opposite ways");
+        } else {
+            assert_eq!(a.w.net.slot_ways(p1)[0], WAY_AB | WAY_BA, "{tag}: p1 is two-way");
+            assert_eq!(a.w.net.slot_ways(p2)[0], WAY_AB | WAY_BA, "{tag}: p2 is two-way");
+        }
+
+        let (mx, my, _) = a.w.net.track_pos_at(p1, k1, a.w.net.edge_len[p1 as usize] * 0.5);
+        assert_eq!(a.add_station_as(2, p1, mx, my, 200, "Mid".into(), super::stations::TEMPLATE_SIDE, 2, mx, my), 0, "{tag} mid: {}", a.issues());
+        let mid_anchors: Vec<u32> = (0..a.w.net.node_count() as u32)
+            .filter(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some() && a.w.net.platform_len(n) > 0 && a.w.net.station_name(n) == "Mid")
+            .collect();
+        assert_eq!(mid_anchors.len(), 2, "{tag}: station covers both singles: {mid_anchors:?}");
+        assert_eq!(a.w.net.station_of(mid_anchors[0]), a.w.net.station_of(mid_anchors[1]), "{tag}: one station");
+        let mut covered: Vec<u32> = mid_anchors
+            .iter()
+            .flat_map(|&n| a.w.net.station_data(n).unwrap().at.all().map(|&PlatformAt::On { piece, .. }| piece).collect::<Vec<_>>())
+            .collect();
+        covered.sort();
+        let mut want_pair = vec![p1, p2];
+        want_pair.sort();
+        assert_eq!(covered, want_pair, "{tag}: station covers both singles");
+
+        assert_eq!(a.add_station_as(2, e_dbl, 700.0, 0.0, 200, "West".into(), super::stations::TEMPLATE_SIDE, 2, 700.0, 0.0), 0, "{tag} west: {}", a.issues());
+        assert_eq!(a.add_station_as(2, e_quad, qx + 900.0, 0.0, 200, "East".into(), super::stations::TEMPLATE_SIDE, 4, qx + 900.0, 0.0), 0, "{tag} east: {}", a.issues());
+        let (west, mid, east) = (station_named(&a, "West"), mid_anchors[0], station_named(&a, "East"));
+        let l = line(&mut a, &[west, mid, east]);
+        assert!(runs(&a, l), "{tag}: line broken: {:?}", a.w.net.check_line(l));
+        if ends_agree {
+            let single_used = |path: &[PathEntry]| -> Vec<u32> {
+                let mut hit: Vec<u32> = [p1, p2]
+                    .into_iter()
+                    .filter(|&e| path.iter().any(|&p| path_edge(p) == e))
+                    .collect();
+                hit.sort();
+                hit
+            };
+            let fwd = single_used(a.w.net.line_path(l));
+            let bwd = single_used(&a.w.net.line_data(l).unwrap().back.as_ref().expect("back path").path);
+            assert_eq!(fwd.len(), 1, "{tag}: forward run uses one single: {fwd:?}");
+            assert_eq!(bwd.len(), 1, "{tag}: back run uses one single: {bwd:?}");
+            assert_ne!(fwd[0], bwd[0], "{tag}: line runs out on one single and back on the other: fwd={fwd:?} bwd={bwd:?}");
+        }
+    }
+
+    // 2. Shape B: two offset, 10°-angled doubles, second drawn backwards (Q -> D) with picked direction.
+    {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let ang = 10.0_f64.to_radians();
+        let (qx, qy) = (2100.0, 150.0);
+        assert_eq!(a.add_route(&ends(free(qx, qy), free(qx + 1500.0 * ang.cos(), qy + 1500.0 * ang.sin())), &[], 2, false), 0, "{}", a.issues());
+        let d_node = node_near(&a, 1500.0, 0.0);
+        let q_node = node_near(&a, qx, qy);
+        let e_d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == d_node).unwrap();
+        let e_q = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == q_node).unwrap();
+
+        let (x0, y0) = slot_pt(&a, e_d, 0, a.w.net.edge_len[e_d as usize]);
+        let (x1, y1) = slot_pt(&a, e_q, 0, 0.0);
+        a.set_route_join(&[x0, y0, x1, y1]);
+        assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "shapeB first: {}", a.issues());
+        a.set_route_join(&[]);
+
+        let p1 = pieces_between(&a, d_node, q_node)[0];
+        assert_eq!(a.set_tracks_way(&[p1], &[0], &[WAY_BA]), 0, "arrow tool: {}", a.issues());
+        let kept_key = a.w.net.edge_recs[p1 as usize].recs()[0].key;
+        let kept_way = a.w.net.slot_ways(p1)[0];
+        let kept_set = a.w.net.edge_recs[p1 as usize].recs()[0].set;
+        let before = vec![(p1, kept_key, sample_rail(&a, p1, kept_key))];
+
+        let (sx0, sy0) = slot_pt(&a, e_q, 1, 0.0);
+        let (sx1, sy1) = slot_pt(&a, e_d, 1, a.w.net.edge_len[e_d as usize]);
+        let route_ends = ends(at_node(&a, q_node), at_node(&a, d_node));
+        a.set_route_ways(&[WAY_BA]);
+        a.set_route_join(&[sx0, sy0, sx1, sy1]);
+        let prev = a.preview_route(&route_ends, &[], 1, false);
+        assert_eq!(prev[0], 1.0, "shapeB preview refused: {}", a.issues());
+        assert!((prev[5] - sx0).hypot(prev[6] - sy0) < 0.05, "shapeB preview starts off laid line: ({}, {}) vs ({sx0}, {sy0})", prev[5], prev[6]);
+        assert_eq!(a.route_slot_ways(), vec![WAY_BA], "shapeB preview slot_ways");
+
+        a.set_route_join(&[sx0, sy0, sx1, sy1]);
+        assert_eq!(a.add_route(&route_ends, &[], 1, false), 0, "shapeB second: {}", a.issues());
+        a.set_route_join(&[]);
+        a.set_route_ways(&[]);
+
+        let between = pieces_between(&a, d_node, q_node);
+        assert_eq!(between.len(), 2, "shapeB: expected two pieces between D and Q: {between:?}");
+        let p2 = between.iter().copied().find(|&e| e != p1).unwrap();
+        assert_eq!(a.w.net.edge_tracks[p1 as usize], 1);
+        assert_eq!(a.w.net.edge_tracks[p2 as usize], 1);
+        assert!(a.w.net.crossings.is_empty(), "shapeB unexpected crossing: {:?}", a.w.net.crossings);
+
+        let k2 = a.w.net.edge_recs[p2 as usize].recs()[0].key;
+        assert_rails_apart("shapeB", &a, p1, kept_key, p2, k2);
+        super::offset_tests::assert_rails_kept("shapeB", &a.w.net, &before, 1.0);
+        assert_eq!(a.w.net.slot_ways(p1)[0], kept_way, "shapeB kept way changed");
+        assert_eq!(a.w.net.edge_recs[p1 as usize].recs()[0].set, kept_set, "shapeB kept set changed");
+
+        let new_rec = a.w.net.edge_recs[p2 as usize].recs()[0];
+        assert_eq!(new_rec.join, [Join::Link; 2]);
+        assert_ne!(new_rec.end[0], 0);
+        assert_ne!(new_rec.end[1], 0);
+        assert_eq!(a.w.net.slot_ways(p2)[0], WAY_BA, "shapeB picked direction in its own Q->D frame");
+        assert_eq!(new_rec.way, WAY_BA, "shapeB picked direction is stored");
+        let w_d = if a.w.net.edge_a[p2 as usize] == d_node { 0 } else { 1 };
+        let w_q = 1 - w_d;
+        let d_end_id = a.w.net.edge_recs[e_d as usize].recs()[1].end[1];
+        let q_end_id = a.w.net.edge_recs[e_q as usize].recs()[1].end[0];
+        assert_eq!(peers(&a, d_node, new_rec.end[w_d]), vec![d_end_id], "shapeB D pairing");
+        assert_eq!(peers(&a, q_node, new_rec.end[w_q]), vec![q_end_id], "shapeB Q pairing");
+
+        assert_eq!(a.undo(), 0, "shapeB undo failed: {}", a.issues());
+        assert_eq!(pieces_between(&a, d_node, q_node), vec![p1]);
+    }
+
+    // 3. Unequal-end singles (same-sign and opposite-sign) and a third single beside a ramped double.
+    for (label, q_slot) in [("unequal-same-sign", 2usize), ("unequal-opposite-sign", 3usize)] {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{label}: {}", a.issues());
+        assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{label}: {}", a.issues());
+        let d_node = node_near(&a, 1500.0, 0.0);
+        let q_node = node_near(&a, 2100.0, 0.0);
+        let e_dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+        let e_quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).unwrap();
+
+        let (x0, y0) = slot_pt(&a, e_dbl, 0, a.w.net.edge_len[e_dbl as usize]);
+        let (x1, y1) = slot_pt(&a, e_quad, 0, 0.0);
+        a.set_route_join(&[x0, y0, x1, y1]);
+        assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{label} first: {}", a.issues());
+        a.set_route_join(&[]);
+
+        let p1 = pieces_between(&a, d_node, q_node)[0];
+        assert!(a.w.net.edge_recs[p1 as usize].eases().is_empty(), "{label}: the first single is its line");
+        let kept_key = a.w.net.edge_recs[p1 as usize].recs()[0].key;
+        let before = vec![(p1, kept_key, sample_rail(&a, p1, kept_key))];
+
+        let (sx0, sy0) = slot_pt(&a, e_dbl, 1, a.w.net.edge_len[e_dbl as usize]);
+        let (sx1, sy1) = slot_pt(&a, e_quad, q_slot, 0.0);
+        a.set_route_join(&[sx0, sy0, sx1, sy1]);
+        assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{label} second: {}", a.issues());
+        a.set_route_join(&[]);
+
+        let between = pieces_between(&a, d_node, q_node);
+        assert_eq!(between.len(), 2, "{label}: two separate singles");
+        let p2 = between.iter().copied().find(|&e| e != p1).unwrap();
+        assert!(a.w.net.crossings.is_empty(), "{label}: no crossing");
+        assert_rails_apart(label, &a, p1, kept_key, p2, a.w.net.edge_recs[p2 as usize].recs()[0].key);
+        super::offset_tests::assert_rails_kept(label, &a.w.net, &before, 1.0);
+    }
+
+    {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 4, false), 0, "q1: {}", a.issues());
+        assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "q2: {}", a.issues());
+        let n1 = node_near(&a, 1500.0, 0.0);
+        let n2 = node_near(&a, 2100.0, 0.0);
+        let q1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == n1).unwrap();
+        let q2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n2).unwrap();
+
+        let (d0x, d0y) = (1500.0, 4.0 * kk(a.w.net.frame().scaled(), 0.0));
+        let (d1x, d1y) = (2100.0, 0.0);
+        a.set_route_join(&[d0x, d0y, d1x, d1y]);
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), at_node(&a, n2)), &[], 2, false), 0, "double: {}", a.issues());
+        a.set_route_join(&[]);
+
+        let p1 = pieces_between(&a, n1, n2)[0];
+        assert!(a.w.net.edge_recs[p1 as usize].eases().is_empty(), "the double is its line");
+        let before: Vec<_> = a.w.net.edge_recs[p1 as usize].recs().iter().map(|r| (p1, r.key, sample_rail(&a, p1, r.key))).collect();
+
+        let (sx0, sy0) = slot_pt(&a, q1, 2, a.w.net.edge_len[q1 as usize]);
+        let (sx1, sy1) = slot_pt(&a, q2, 3, 0.0);
+        a.set_route_join(&[sx0, sy0, sx1, sy1]);
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), at_node(&a, n2)), &[], 1, false), 0, "third track: {}", a.issues());
+        a.set_route_join(&[]);
+
+        let between = pieces_between(&a, n1, n2);
+        assert_eq!(between.len(), 2, "third-beside-double: double and single stay separate");
+        let p2 = between.iter().copied().find(|&e| e != p1).unwrap();
+        assert_eq!(a.w.net.edge_tracks[p1 as usize], 2);
+        assert_eq!(a.w.net.edge_tracks[p2 as usize], 1);
+        assert!(a.w.net.crossings.is_empty(), "no crossing beside double");
+        let k_adj = a.w.net.edge_recs[p1 as usize].recs()[1].key;
+        let k_new = a.w.net.edge_recs[p2 as usize].recs()[0].key;
+        assert_rails_apart("third-beside-double", &a, p1, k_adj, p2, k_new);
+        super::offset_tests::assert_rails_kept("third-beside-double", &a.w.net, &before, 1.0);
+    }
+
+    // 4. T-7434: a second single drawn on top of one that splits into a double at both ends is refused, straight, curved
     // and 40 m long; a passing loop drawn by hand between the same two nodes is laid.
     let mut wrong = vec![];
     for (label, len, rise, loops) in [("straight", 1000.0, 0.0, &[40.0, 4.0][..]), ("curved", 2000.0, 300.0, &[40.0]), ("40 m", 40.0, 0.0, &[]), ("200 m", 200.0, 0.0, &[10.0])] {
@@ -939,122 +1102,4 @@ fn t6186_two_singles_double_to_double_make_one_double() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
-}
-
-/// T-6186 (R70): unequal-end singles and a third track beside a ramped double copy the adjacent kept track's stored
-/// ramps under the new key and add a Smooth remainder ramp for any extra end widening, so rails never pinch below `TRACK_PITCH_M`.
-#[test]
-fn t6186_ramped_singles_and_third_track_never_pinch() {
-    use crate::track::params::TRACK_PITCH_M;
-
-    let slot_pt = |a: &TrackApi, e: u32, slot: usize, s: f64| -> (f64, f64) {
-        let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
-        let (x, y, _) = a.w.net.track_pos_at(e, key, s);
-        (x, y)
-    };
-    let assert_no_pinch = |label: &str, a: &TrackApi, p: u32| {
-        let recs = a.w.net.edge_recs[p as usize].recs();
-        let len = a.w.net.edge_len[p as usize];
-        for pair in recs.windows(2) {
-            for i in 0..=(len / 5.0).ceil() as usize {
-                let s = (i as f64 * 5.0).min(len);
-                let (ax, ay, _) = a.w.net.track_pos_at(p, pair[0].key, s);
-                let (bx, by, _) = a.w.net.track_pos_at(p, pair[1].key, s);
-                let gap = (ax - bx).hypot(ay - by) / a.w.net.k_at((ay + by) * 0.5);
-                assert!(gap >= TRACK_PITCH_M - 0.001, "{label}: rails pinch to {gap:.4} m at s={s:.1}");
-            }
-        }
-    };
-
-    // 1. Double (0..1500) to quad (2100..4000): the first single runs D0 (+2) -> Q0 (+6);
-    // second single D1 (-2) -> Q2 (-2) (same-sign d) and D1 (-2) -> Q3 (-6) (opposite-sign d=[+2, -2]) both match it.
-    for (label, q_slot) in [("unequal-same-sign", 2usize), ("unequal-opposite-sign", 3usize)] {
-        let mut a = api(true);
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{label}: {}", a.issues());
-        assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{label}: {}", a.issues());
-        let d_node = node_near(&a, 1500.0, 0.0);
-        let q_node = node_near(&a, 2100.0, 0.0);
-        let e_dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
-        let e_quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).unwrap();
-
-        let (x0, y0) = slot_pt(&a, e_dbl, 0, a.w.net.edge_len[e_dbl as usize]);
-        let (x1, y1) = slot_pt(&a, e_quad, 0, 0.0);
-        a.set_route_join(&[x0, y0, x1, y1]);
-        assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{label} first: {}", a.issues());
-        a.set_route_join(&[]);
-
-        let p = (0..a.w.net.edge_count() as u32)
-            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == d_node && a.w.net.edge_b[e as usize] == q_node)
-            .unwrap();
-        assert!(a.w.net.edge_recs[p as usize].eases().is_empty(), "{label}: the first single is its line");
-        let kept_key = a.w.net.edge_recs[p as usize].recs()[0].key;
-        let p_len = a.w.net.edge_len[p as usize];
-        let before = vec![(
-            p,
-            kept_key,
-            (0..=(p_len / 5.0).ceil() as usize)
-                .map(|i| {
-                    let (x, y, _) = a.w.net.track_pos_at(p, kept_key, (i as f64 * 5.0).min(p_len));
-                    [x, y]
-                })
-                .collect(),
-        )];
-
-        let (sx0, sy0) = slot_pt(&a, e_dbl, 1, a.w.net.edge_len[e_dbl as usize]);
-        let (sx1, sy1) = slot_pt(&a, e_quad, q_slot, 0.0);
-        a.set_route_join(&[sx0, sy0, sx1, sy1]);
-        assert_eq!(a.add_route(&ends(at_node(&a, d_node), at_node(&a, q_node)), &[], 1, false), 0, "{label} second: {}", a.issues());
-        a.set_route_join(&[]);
-
-        assert_eq!(a.w.net.edge_tracks[p as usize], 2, "{label}: merged into P");
-        assert!(a.w.net.crossings.iter().all(|c| c.e1 != p && c.e2 != p), "{label}: no crossing");
-        assert_no_pinch(label, &a, p);
-        super::offset_tests::assert_rails_kept(label, &a.w.net, &before, 1.0);
-    }
-
-    // 2. Third track beside a ramped double (quad 0..1500 to quad 2100..4000, double slots 0,1 -> 1,2, then single 2 -> 3).
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 4, false), 0, "q1: {}", a.issues());
-    assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "q2: {}", a.issues());
-    let n1 = node_near(&a, 1500.0, 0.0);
-    let n2 = node_near(&a, 2100.0, 0.0);
-    let q1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == n1).unwrap();
-    let q2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n2).unwrap();
-
-    // Double from q1 slots 0,1 (midpoint +4) to q2 slots 1,2 (midpoint 0): one line between the two, with no ramps.
-    let (d0x, d0y) = (1500.0, 4.0 * kk(a.w.net.frame().scaled(), 0.0));
-    let (d1x, d1y) = (2100.0, 0.0);
-    a.set_route_join(&[d0x, d0y, d1x, d1y]);
-    assert_eq!(a.add_route(&ends(at_node(&a, n1), at_node(&a, n2)), &[], 2, false), 0, "double: {}", a.issues());
-    a.set_route_join(&[]);
-
-    let p = (0..a.w.net.edge_count() as u32)
-        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n1 && a.w.net.edge_b[e as usize] == n2)
-        .unwrap();
-    assert!(a.w.net.edge_recs[p as usize].eases().is_empty(), "the double is its line");
-    let p_len = a.w.net.edge_len[p as usize];
-    let before: Vec<_> = a.w.net.edge_recs[p as usize]
-        .recs()
-        .iter()
-        .map(|r| {
-            let pts = (0..=(p_len / 5.0).ceil() as usize)
-                .map(|i| {
-                    let (x, y, _) = a.w.net.track_pos_at(p, r.key, (i as f64 * 5.0).min(p_len));
-                    [x, y]
-                })
-                .collect();
-            (p, r.key, pts)
-        })
-        .collect();
-
-    let (sx0, sy0) = slot_pt(&a, q1, 2, a.w.net.edge_len[q1 as usize]);
-    let (sx1, sy1) = slot_pt(&a, q2, 3, 0.0);
-    a.set_route_join(&[sx0, sy0, sx1, sy1]);
-    assert_eq!(a.add_route(&ends(at_node(&a, n1), at_node(&a, n2)), &[], 1, false), 0, "third track: {}", a.issues());
-    a.set_route_join(&[]);
-
-    assert_eq!(a.w.net.edge_tracks[p as usize], 3, "third track merged into P");
-    assert!(a.w.net.crossings.iter().all(|c| c.e1 != p && c.e2 != p), "no crossing on 3-track P");
-    assert_no_pinch("third-beside-double", &a, p);
-    super::offset_tests::assert_rails_kept("third-beside-double", &a.w.net, &before, 1.0);
 }

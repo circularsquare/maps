@@ -1,7 +1,7 @@
 """T-3225: real networks with no hand work, from noritetsu's local OSM extract (notes/T-3225.md).
 
     python pipeline/realauto.py extract [id ...]          # the extract cut to each city -> $REALNET_OUT/osm_<id>.json
-    python pipeline/realauto.py build [id ...] [--jobs N] [--left id,...] # extract, net, geom, corridors, realsave, gamesave; a report per city
+    python pipeline/realauto.py build [id ...] [--jobs N] # extract, net, geom, corridors, realsave, gamesave; a report per city
     python pipeline/realauto.py report [id ...]           # the reports' table again
     python pipeline/realauto.py ship [id ...] [--force]   # realnet.py ship for the cities that passed and lose no route or station the shipped save serves, and the app's list
     python pipeline/realauto.py drop <id>                 # (a build step) the lines in auto_<id>_drop.json out of the network JSON
@@ -9,8 +9,10 @@
 
 The cities are `realauto.json` (a city pack id each, how they were picked in its "what"); with no ids a
 command takes them all. Any registry city with a pack can be built: `build <id>` takes ids not in the
-list too (`--left` names the ones whose metro keeps left, as `left` does for a listed one), and `ship`
+list too, and `ship`
 ships only listed ones with "ship": true, so a city goes on the new game sheet by an entry there.
+The side the trains keep to is measured from the two directions' own tracks (`running_side`); a city whose tracks
+give no majority fails the build until its entry says `left` (which always wins; an entry needs no `ship`).
 realnet.py makes each of these cities a `CITIES` entry with one `osm` source, so its own commands (net,
 geom, corridors, gamesave, ship) run on these as on the hand-made seven.
 
@@ -531,7 +533,8 @@ def cut(pack, rels, stops, ways, xy_of):
             listed_stops = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("stop")]
             fixed, n_add = tidy_stops(listed_stops, q, k, cands, stop_tags=stop_tags, inside=in_pack, train=t.get("route") == "train")
             pending[rid] = (q, cands, listed_stops, fixed, n_add)
-            shapes[route_key(rid)].append([[round(a, 6), round(b, 6)] for a, b in q])
+            platforms = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("platform")]
+            shapes[route_key(rid)].append([[round(a, 6), round(b, 6)] for a, b in oriented(q, listed_stops or platforms, k)])
     # the other direction of a route master was given a stop the relation lacks: this one gets it too
     # (JR Tokaido Main Line's two relations each miss different stations), with no count limit
     gave = defaultdict(set)
@@ -675,6 +678,76 @@ def _arcs(stops, q, k):
                 best = (dist, cum[i] + t * L[i])
         out.append(best)
     return out, cum[-1]
+
+
+def oriented(q, stops, k):
+    """The chain `q` running the way its relation lists its `stops` (`chain` may start with either end)."""
+    ar, _ = _arcs(stops, q, k)
+    steps = [b - a for (da, a), (db, b) in zip(ar, ar[1:]) if da <= ORDER_NEAR_M and db <= ORDER_NEAR_M]
+    return q[::-1] if sum(s < 0 for s in steps) > sum(s > 0 for s in steps) else q
+
+
+# how far apart two directions' own tracks lie: nearer is one shared or centerline track, farther another line
+SIDE_M = (2.0, 25.0)
+SIDE_STEP_M = 100.0
+# the metro's side is the city's; a city without one goes by its trams, then its trains
+SIDE_KINDS = (("subway",), ("light_rail", "tram"), ("train",))
+
+
+def line_side(polys):
+    """1 when a line's opposite direction runs to the right of its travel (trains keep left), -1 to the left, 0 no
+    answer. `polys` are the line's relation shapes, each in its direction of travel."""
+    import numpy as np
+    if len(polys) < 2:
+        return 0
+    k = math.cos(math.radians(polys[0][0][1]))
+    P = [np.array(q, float) * (k * 111195.0, 111195.0) for q in polys]
+    a = np.concatenate([p[:-1] for p in P])
+    d = np.concatenate([np.diff(p, axis=0) for p in P])
+    shape = np.concatenate([np.full(len(p) - 1, i) for i, p in enumerate(P)])
+    L = np.hypot(*d.T)
+    a, d, shape, L = a[L > 0.01], d[L > 0.01], shape[L > 0.01], L[L > 0.01]
+    u = d / L[:, None]
+    start = np.cumsum(L) - L
+    at = np.arange(SIDE_STEP_M / 2, L.sum(), SIDE_STEP_M)
+    on = np.searchsorted(start, at, side="right") - 1
+    vote = 0
+    for i, s in zip(on, a[on] + u[on] * (at - start[on])[:, None]):
+        other = np.flatnonzero((shape != shape[i]) & (u @ u[i] < -0.9))
+        if not len(other):
+            continue
+        f = np.clip(((s - a[other]) * d[other]).sum(1) / L[other] ** 2, 0, 1)
+        off = a[other] + d[other] * f[:, None] - s
+        dist = np.hypot(*off.T)
+        j = np.argmin(dist)
+        across = u[i][0] * off[j][1] - u[i][1] * off[j][0]  # sideways only: past the other shape's end it lies straight behind
+        if dist[j] <= SIDE_M[1] and abs(across) >= SIDE_M[0]:
+            vote += -1 if across > 0 else 1
+    return (vote > 0) - (vote < 0)
+
+
+def running_side(osm):
+    """(whether the city's trains keep left, or None with no majority; [lines measuring left, right]), from an
+    extract's relations and `shapes`."""
+    rel = {e["id"]: e for e in osm["elements"] if e["type"] == "relation"}
+    kind = {}
+    for i, e in rel.items():
+        if e["tags"].get("type") == "route_master":
+            kind[f"m{i}"] = next((rel[m["ref"]]["tags"].get("route") for m in e["members"] if m["ref"] in rel), None)
+        else:
+            kind[f"r{i}"] = e["tags"].get("route")
+    for kinds in SIDE_KINDS:
+        sides = Counter(line_side(q) for key, q in osm["shapes"].items() if kind.get(key) in kinds)
+        if sides[1] or sides[-1]:
+            return (None if sides[1] == sides[-1] else sides[1] > sides[-1]), [sides[1], sides[-1]]
+    return None, [0, 0]
+
+
+def side(city, osm):
+    """The side the city is built on: `left` in its realauto.json entry, else the measured one (None: unknown)."""
+    measured, votes = running_side(osm)
+    stated = next((c.get("left") for c in listed() if c["id"] == city), None)
+    return {"left": measured if stated is None else stated, "measured": measured, "votes": votes}
 
 
 def _span(stops, idx, k):
@@ -1015,13 +1088,19 @@ def first_path(city, name):
 FIRST_KEPT = ("real.json", "real_corridors.json")
 
 
-def build_one(city, exe, left=False):
+def build_one(city, exe):
     """The city's steps; when some lines do not run (a terminal with more tracks than a game node
     takes), they are left out (`drop`) and the city is built again, until every line runs or
     BUILD_PASSES builds. Every realnet.py step takes the city as its second argument, where
     realnet._register_auto finds one realauto.json does not list."""
     log = os.path.join(OUT, f"auto_{city}.log")
     env = {**os.environ, "REALNET_OUT": OUT, "OMP_NUM_THREADS": "1", "PYTHONIOENCODING": "utf-8"}
+    with open(os.path.join(OUT, f"osm_{city}.json"), encoding="utf-8") as f:
+        left = side(city, json.load(f))["left"]
+    if left is None:
+        with open(log, "w", encoding="utf-8") as f:
+            f.write(f"== side unknown: give {city} `left` in {LIST}\n")
+        return report(city, {}, failed="side unknown")
     steps = [("net", py(os.path.join(HERE, "realnet.py"), "net", city)),
              ("drop", py(os.path.abspath(__file__), "drop", city)),
              ("geom", py(os.path.join(HERE, "realnet.py"), "geom", city)),
@@ -1066,7 +1145,9 @@ def report(city, times=None, failed=None):
     r = {"city": city, "failed": failed, "seconds": times or {}}
     p = os.path.join(OUT, f"osm_{city}.json")
     if os.path.exists(p):
-        r["extract"] = json.load(open(p, encoding="utf-8"))["realauto"]
+        osm = json.load(open(p, encoding="utf-8"))
+        r["extract"] = osm["realauto"]
+        r["side"] = side(city, osm)
     p = os.path.join(OUT, f"{city}_real.json")
     if os.path.exists(p):
         net = json.load(open(p, encoding="utf-8"))
@@ -1117,21 +1198,23 @@ def table(rows):
     network's price, the save's size, build seconds."""
     print(f"{'city':5} {'pass':5} {'stations':>8} {'lines':>5} {'run':>4} {'latin':>6} {'off':>6} {'held':>6} {'US$B':>6} {'KB':>5}  seconds / failed")
     for r in rows:
+        s = r.get("side") or {}
+        differs = s.get("measured") is not None and s["measured"] != s["left"]
+        note = f"  keeps {'left' if s['left'] else 'right'}, tracks say {'left' if s['measured'] else 'right'}" if differs else ""
         print(f"{r['city']:5} {str(r['pass']):5} {r.get('stations', '-'):>8} {r.get('lines', '-'):>5} {r.get('running', '-'):>4} "
               f"{r.get('latin_names', '-'):>6} {r.get('off_graph_km', '-'):>6} {r.get('held_high', '-'):>6} "
-              f"{r.get('cost_busd', '-'):>6} {round((r.get('save_bytes') or 0) / 1e3):>5}  {sum((r['seconds'] or {}).values()):.0f} {r['failed'] or ''}{'lost ' + ', '.join(r['routes_lost']) if r.get('routes_lost') else ''}")
+              f"{r.get('cost_busd', '-'):>6} {round((r.get('save_bytes') or 0) / 1e3):>5}  {sum((r['seconds'] or {}).values()):.0f} {r['failed'] or ''}{'lost ' + ', '.join(r['routes_lost']) if r.get('routes_lost') else ''}{note}")
 
 
-def cmd_build(ids, jobs, left=()):
+def cmd_build(ids, jobs):
     sys.path.insert(0, HERE)
     import simbin
-    left = {*left, *(c["id"] for c in listed() if c.get("left"))}
     exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api")
     need = [i for i in ids if not os.path.exists(os.path.join(OUT, f"osm_{i}.json"))]
     if need:
         cmd_extract(need)
     with ThreadPoolExecutor(jobs) as ex:
-        rows = list(ex.map(lambda c: build_one(c, exe, c in left), ids))
+        rows = list(ex.map(lambda c: build_one(c, exe), ids))
     table(rows)
 
 
@@ -1209,11 +1292,6 @@ if __name__ == "__main__":
         i = a.index("--jobs")
         jobs = int(a[i + 1])
         del a[i:i + 2]
-    left = []
-    if "--left" in a:
-        i = a.index("--left")
-        left = a[i + 1].split(",")
-        del a[i:i + 2]
     force = "--force" in a
     if force:
         a.remove("--force")
@@ -1223,7 +1301,7 @@ if __name__ == "__main__":
     elif cmd == "tracklines":
         cmd_tracklines(ids)
     elif cmd == "build":
-        cmd_build(ids, jobs, left)
+        cmd_build(ids, jobs)
     elif cmd == "report":
         table([report(i) for i in ids if os.path.exists(os.path.join(OUT, f"auto_{i}.log"))])
     elif cmd == "drop":

@@ -114,7 +114,6 @@ impl TrackApi {
         self.route_flyover_edges.clear();
         self.flyover_fell_back = 0;
         self.route_pieces.clear();
-        self.route_added_slot = None;
         self.preview_dots.clear();
         let beside = self.route_beside;
         let first = self.route_op_plain(ends, pis, tracks);
@@ -235,15 +234,7 @@ impl TrackApi {
             // A fold is a curve too tight; anything else lays the plain route.
             return self.route_op_ramped(ends, pis, tracks);
         }
-        let r = self.route_op_ramped(ends, pis, tracks);
-        if let Ok((_, ref verts, ref nn, ref ne)) = r {
-            if let Some(added) = self.drawn_added_track(ends, pis, tracks, verts) {
-                let (nn, ne) = (nn.clone(), ne.clone());
-                self.release(&nn, &ne);
-                return added;
-            }
-        }
-        r
+        self.route_op_ramped(ends, pis, tracks)
     }
 
     /// T-5121 Stage 3: if `(e, w)` meets a through station node, find the continuing same-count piece on the opposite
@@ -1221,7 +1212,7 @@ impl TrackApi {
     /// Link track end `(piece, slot, w)` in `ops` to `(target.0, target.1, target.2)` across their shared node:
     /// converts the node if needed, assigns ids, records the pair in `conns`, writes `Join::Link`/`end[w]` on `(piece, slot, w)`.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn link_end(&self, ops: &mut Vec<Op>, conns: &mut Vec<(u32, Vec<(u32, u32)>)>, target: (u32, usize, usize), piece: u32, slot: usize, w: usize, next: &mut u32) -> bool {
+    fn link_end(&self, ops: &mut Vec<Op>, conns: &mut Vec<(u32, Vec<(u32, u32)>)>, target: (u32, usize, usize), piece: u32, slot: usize, w: usize, next: &mut u32) -> bool {
         let net = &self.w.net;
         let (e, target_slot, end) = target;
         // At a shifted station the stub and its outer node exist only in the edit.

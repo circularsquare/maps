@@ -346,7 +346,6 @@ impl TrackApi {
         // The express pair is drawn separately and has no slots in the first piece's ramps.
         let express = self.route_express.is_some();
         let ex_first = self.route_express_first;
-        let added_slot = self.route_added_slot;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         let drawing = kept.is_some().then(|| Drawing::new(&self.w.net, &op));
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
@@ -356,14 +355,7 @@ impl TrackApi {
             |w| {
                 let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
                 let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
-                let mut slot_ways = if let Some((slot, rev)) = added_slot {
-                    pieces.first().map_or_else(Vec::new, |&e| {
-                        let way = w.net.slot_ways(e).get(slot).copied().unwrap_or(0);
-                        vec![if rev && (way == crate::track::compile::WAY_AB || way == crate::track::compile::WAY_BA) { 3 - way } else { way }]
-                    })
-                } else {
-                    pieces.first().map_or_else(Vec::new, |&e| w.net.slot_ways(e))
-                };
+                let mut slot_ways = pieces.first().map_or_else(Vec::new, |&e| w.net.slot_ways(e));
                 if let Some((ex_e, ex_left)) = ex_first {
                     let ex_ways = w.net.slot_ways(ex_e);
                     if ex_left {
