@@ -18,16 +18,17 @@ And a bus line is recognised by the buses: its vehicle holds no more than the la
 - It doesn't mend cable cars: a cabin is 10/240 of a car, so it still reads as a bus. That is a decision for T-7883 stage 5 (trip model). Leave it.
 
 ## Changes
-- **demand/api/service.rs**: `Service::build`'s `cars` is a plain copy. The comment on `NetIn::tram` loses the share: the flag now means no boarding penalty, and tram-only stops.
+- **demand/api/service.rs**: `Service::build`'s `cars` is a plain copy. The comment on `NetIn::tram` loses the share and "boarding with no penalty": the flag only marks a station that only tram lines serve as a tram stop. (The stairs of a stop at grade are `NetIn::street`'s.)
 - **demand/network.rs**: delete `TRAM_CARS`. `bus_line` compares with the largest of `BUS_SIZE_CARS`. Its comment follows.
 - **demand/api.rs**: the import.
+- **track/params.rs** `TrainSpec`: the comment on `riders_scale` drops "Demand applies TRAM_CARS independently." The share is applied once, before the cars are sent.
 - **bin/frontier.rs** `snapshot`: a rail line's cars times its type's `riders_scale` (a study tool, it would otherwise lose the share).
 - **app game/boarding.ts**: delete `demandCars`. **workers/clockDemand.ts** calls `accountCars`.
 - **docs**: demand-kernel.md (bus line's definition), track-and-service.md (the two lines that say demand counts a tram car as 0.75, and that a bus holds less than a tram section).
 
 ## Readers
 ```
-TRAM_CARS     demand/network.rs:174, demand/api.rs:26, demand/api/service.rs:289 :418
+TRAM_CARS     demand/network.rs:174, demand/api.rs:26, demand/api/service.rs:289 :418, track/params.rs (comment, TrainSpec)
               tests: demand/api/tests.rs:1360, track/wasm/tests/fleet_tests.rs:550
 bus_line()    kernel/assign.rs:705, kernel/search.rs:379, kernel/subzones.rs:139, network.rs:181 (unchanged, same answer)
 demandCars    workers/clockDemand.ts:8 :555, game/demandCars.test.ts
@@ -50,7 +51,7 @@ No new test. Changed setups, with the same expected results:
 - `game/demandCars.test.ts` is deleted; `buses.test.ts` already checks a two-section tram is 1.5.
 
 ## Proof
-- `agent_cargo.py test --demand` on the changed modules, then `--full` once; typecheck; `npm run test:ts`; gates.
+- `agent_cargo.py test --demand` on the changed modules, then `--full` once; typecheck; `node trainworld/checks/ts-test.mjs`; gates.
 - The trip figures need no run of their own: `svc.cars` is the same number before and after, which the tests above check.
 
 ## Not here
@@ -67,6 +68,7 @@ files: trainworld/app/src/game/demandCars.test.ts
 - `trainworld/sim/src/demand/api.rs#use`
 - `trainworld/sim/src/demand/api/service.rs#NetIn#build`
 - `trainworld/sim/src/demand/network.rs#TRAM_CARS#bus_line`
+- `trainworld/sim/src/track/params.rs#TrainSpec`
 - `trainworld/sim/src/bin/frontier.rs#snapshot`
 - `trainworld/sim/src/demand/api/tests.rs#*`
 - `trainworld/sim/src/demand/api/tram_tests.rs#*`
@@ -79,7 +81,7 @@ files: trainworld/app/src/game/demandCars.test.ts
 - `trainworld/docs/track-and-service.md`
 
 ## Waits for
-t7795: it edits `TRAM_CARS`'s comment, demandCars.test.ts, fleet_tests.rs and track-and-service.md. Before T-7999 if possible (the one-car Maglev above). No overlap with t7781, t7302c or t6906.
+t7795: it edits params.rs, `TRAM_CARS`'s comment, demandCars.test.ts, fleet_tests.rs and track-and-service.md. Before T-7999 if possible (the one-car Maglev above). No overlap with t7781, t7302c or t6906.
 
 ## Estimate
 30 minutes, Sonnet: every place is listed and the expected numbers are known.

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7754 [P3] {L:track-simplify} A charge is split between regions where it is booked (2026-12-28): closed without code: Not worth building (notes/T-7754-plan.md, notes/T-7754-check.md): the clock thread rebuilds its network once per state, so quick edits would book charges to the wrong city; keeping one per edit is the very matching this was to delete. No player has a fault from today's way.
 - T-7756 [P3] {L:track-simplify} A line's boardings are stored one way (2026-12-28): closed without code: Not worth building (notes/T-7756-plan.md): only 8 places still ask which way a line stores its boardings, none gives a wrong answer, and players would gain nothing.
 - T-7644 [P3] {L:small-fixes} Editing mid-crossover track updates its level crossings (2026-12-28): closed without code: Not worth building (notes/T-7644-plan.md): it needs a rare imported layout, and the one sighting was another fault.
 - T-7970 [P2] {L:edit-speed} One search lays all the crossovers a stop click needs (2026-12-28): closed without code: Reached: laying the crossovers of the trial build at 5515 takes 80.5 G, was 173, goal about 77 (part 5 of notes/T-7751-count-l3-result.md). The rest of the click is partly in T-7973 and T-7966.
