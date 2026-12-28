@@ -1,6 +1,6 @@
 # Full trains
 
-A car holds {{sim/src/shared/mod.rs:RATED_PER_CAR|0}} people at its rated load and {{sim/src/shared/mod.rs:CRUSH_PER_CAR|0}} when it's as packed as it gets.
+Every car has a rated load, and a most it holds when it's as packed as it gets. Both depend on the train type ([[train-length-and-cars]]).
 
 A ride counts one minute a minute until the train is {{sim/src/demand/kernel.rs:Params.crowd_start*100|0}}% of the way to its rated load. After that each minute feels longer. At the rated load a minute counts {{sim/src/demand/kernel.rs:1+Params.crowd_alpha}}, and on a train as packed as it gets, {{sim/src/demand/kernel.rs:1+Params.crowd_alpha*((crate::shared::CRUSH_PER_CAR/crate::shared::RATED_PER_CAR-Params.crowd_start)/(1-Params.crowd_start))*(1+((crate::shared::CRUSH_PER_CAR/crate::shared::RATED_PER_CAR-Params.crowd_start)/(1-Params.crowd_start)))/2|1}}. The extra is a curve that bends upward: take how far along the stretch from the start to the rated load the train is, multiply it by one plus itself, halve it, and scale it. It keeps climbing past the rated load and never flattens. So a crowded line pushes people to other lines, or back to the car.
 

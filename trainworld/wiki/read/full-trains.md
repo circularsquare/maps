@@ -1,6 +1,6 @@
 # Full trains
 
-A car holds 160 people at its rated load and 240 when it's as packed as it gets.
+Every car has a rated load, and a most it holds when it's as packed as it gets. Both depend on the train type ([train length and cars](train-length-and-cars.md)).
 
 A ride counts one minute a minute until the train is 70% of the way to its rated load. After that each minute feels longer. At the rated load a minute counts 3, and on a train as packed as it gets, 10.8. The extra is a curve that bends upward: take how far along the stretch from the start to the rated load the train is, multiply it by one plus itself, halve it, and scale it. It keeps climbing past the rated load and never flattens. So a crowded line pushes people to other lines, or back to the car.
 

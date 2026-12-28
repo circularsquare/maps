@@ -2,9 +2,9 @@
 
 Track at ground level can't cross water. Draw across it at ground level and the game raises that stretch into a bridge for you, with ramps on land either side. If there's no room for the ramps the track is refused.
 
-Street tram track is the exception: it follows a street, and the street crosses on its own bridge, so it stays at ground level over water with no ramps. Tram track off the street, and rail, still get raised.
+Street tram track is the exception: it follows a street, and the street crosses on its own bridge, so it stays at ground level over water with no ramps. Every other kind of track still gets raised.
 
-Over or under water, track adds {{sim/src/track/params.rs:WATER_SURCHARGE}} to its [[levels-and-tunnels|level's multiplier]], at any level. Stations, junctions and crossings over water cost {{sim/src/track/params.rs:WATER_COST|0}} times as much.
+Over or under water, track adds {{sim/src/track/params.rs:WATER_SURCHARGE}} to its [[levels-and-tunnels|level's multiplier]], at any level. Street tram track adds {{sim/src/track/params.rs:STREET_TRAM_TRACK.water_mult*100|0}}% of that. High-speed track adds {{sim/src/track/params.rs:HIGH_SPEED_TRACK.water_mult}} times as much. Stations, junctions and crossings over water cost {{sim/src/track/params.rs:WATER_COST|0}} times as much.
 
 Water replaces [[terrain]]: what the ground would have been under it adds nothing.
 
