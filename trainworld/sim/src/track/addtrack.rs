@@ -8,10 +8,10 @@ use super::world::{Op, TrackWorld};
 /// Stub kept past each platform end when trimming track past a station or adding a platform-box track, m.
 pub(crate) const STATION_TRIM_MARGIN_M: f64 = 4.0;
 
-/// Nudge a cut at `s` on piece `e` by up to 2.5 m if `split_plan` refuses (e.g. a ramp starts right past the stub),
+/// Nudge a cut at `s` on piece `e` by up to 2.5 m if no cut can go there (e.g. a ramp starts right past the stub),
 /// using only nudges allowed by the caller. Returns `None` when neither `s` nor any nudge splits.
 pub(crate) fn adjust_cut(net: &Network, e: u32, s: f64, allowed: impl Fn(f64) -> bool) -> Option<f64> {
-    if net.split_plan(e, s).is_ok() {
+    if net.split_joint(e, s).is_ok() {
         return Some(s);
     }
     for delta in [1.0, 2.0, 2.5] {
@@ -22,7 +22,7 @@ pub(crate) fn adjust_cut(net: &Network, e: u32, s: f64, allowed: impl Fn(f64) ->
             if !allowed(cand) {
                 continue;
             }
-            if net.split_plan(e, cand).is_ok() {
+            if net.split_joint(e, cand).is_ok() {
                 return Some(cand);
             }
         }
@@ -323,7 +323,7 @@ impl Network {
                     continue;
                 }
                 let s = if w == 0 { super::loops::CUT_ROOM_M } else { len - super::loops::CUT_ROOM_M };
-                if self.split_plan(e, s).is_ok() {
+                if self.split_joint(e, s).is_ok() {
                     if w == 0 { *a = s; } else { *b = s; }
                 }
             }
@@ -468,7 +468,7 @@ impl Network {
             };
             if spans.iter().any(|&(a, b)| {
                 let cut = if forward { b } else { a };
-                self.crowded(n, e, a, b, clear, clear) || (cut > 0.0 && cut < len && self.split_plan(e, cut).is_err())
+                self.crowded(n, e, a, b, clear, clear) || (cut > 0.0 && cut < len && self.split_joint(e, cut).is_err())
             }) {
                 break;
             }

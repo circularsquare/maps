@@ -142,7 +142,7 @@ impl TrackApi {
             if oe == e {
                 // The first split keeps `e` for 0..os; anything beyond is in its new half, which starts at the node as
                 // laid, up to 0.71 mm from the cut.
-                let (nd, _, _) = self.w.net.split_plan(e, os)?;
+                let (nd, _) = self.w.net.split_joint(e, os)?;
                 let os = self.w.net.project(e, nd.x, nd.y).0;
                 if s > os {
                     target = new_edge;

@@ -109,9 +109,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   as squares on the map; dragging one previews the new shape with each curve's radius and speed
   (or why it cannot be built), letting go applies it as one undoable edit, Escape puts it back. A set
   radius that a drag leaves no room for stays set and the fit narrows it (T-1898; splitting track for a station or a
-  branch sets the radii next to the split so its shape does not change; a split inside a curve
-  gives the two new PIs the radius that ends each half at the node, the curve's own to under 1%,
-  or goes to the curve's end when it is within a few metres of it, T-258). A joint between two
+  branch sets the radii next to the split so its shape does not change; every curve keeps its radius, and
+  the corner beside the split gives way by a millimetre or two, or goes where it hardly turns, T-7549;
+  a split within 2 m of a curve's end goes to that end). A joint between two
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
