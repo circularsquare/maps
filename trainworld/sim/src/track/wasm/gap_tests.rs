@@ -277,11 +277,21 @@ fn one_way_marks_against_track() {
 
     let fs = faults(&a, &[id], &[u32::MAX]);
     assert_eq!(fs.len(), 1, "{fs:?}");
-    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 2, sa, sb));
+    // Trains get from A to B by turning at both, but pass through B.
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 2, sb, sc));
     assert_eq!(fs[0].metres, 0.0);
     assert!(near(fs[0].a, fs[0].b, 1e-3), "{:?}", fs[0]);
-    let ea = edge_at(&a, 1000.0);
-    assert!(near(fs[0].a, [0.5 * a.w.net.edge_len[ea as usize], 0.0], 15.0), "{:?}", fs[0]);
+    assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
+
+    // No crossover to turn at, both tracks running into A.
+    let mut a = tracks(&[(4000.0, &[W, W])]);
+    let [sa, sb] = [(1000.0, "A"), (3000.0, "B")].map(|(x, name)| station(&mut a, x, 0.0, name));
+    let id = line(&mut a, &[sa]);
+    assert_ne!(a.add_stop(id, sb), 0, "one-way track refuses the stop");
+    assert_eq!(a.issue_kinds(), "OneWayReach");
+    let fs = faults(&a, &[id], &[sb]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, sa, sb), "{:?}", fs[0]);
 }
 
 #[test]

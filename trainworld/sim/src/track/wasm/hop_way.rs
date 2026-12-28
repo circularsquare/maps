@@ -174,6 +174,15 @@ impl TrackApi {
     /// Returns `Reaches` on a cost-0 path, `Against(tk)` with the first cost-1 track on a cheapest path, or `None` when
     /// not joined.
     pub(crate) fn hop_way(&self, a: u32, b: u32, tram: bool, end_xo: bool) -> HopWay {
+        self.hop_search(a, b, tram, end_xo, true)
+    }
+
+    /// `hop_way` for a train passing through `a`, which can't turn there.
+    pub(super) fn hop_way_through(&self, a: u32, b: u32, tram: bool) -> HopWay {
+        self.hop_search(a, b, tram, false, false)
+    }
+
+    fn hop_search(&self, a: u32, b: u32, tram: bool, end_xo: bool, turn_at_a: bool) -> HopWay {
         let net = &self.w.net;
         let targets = self.one_way_station_tracks(b, tram);
         if targets.is_empty() {
@@ -183,7 +192,6 @@ impl TrackApi {
             return HopWay::Reaches;
         }
         let a_anchored = net.anchor_of(a).is_some();
-        let b_anchored = net.anchor_of(b).is_some();
         let found = |first_bad: Option<TrackId>| first_bad.map_or(HopWay::Reaches, HopWay::Against);
         let mut search = HopSearch {
             net, tram, b, targets,
@@ -194,7 +202,7 @@ impl TrackApi {
             let tr = net.track(t);
             for dir in [WAY_AB, WAY_BA] {
                 if a_anchored || search.at_end((t, dir, a)) {
-                    if search.turn(flip(search.leaving((t, dir, a))), 0, None) {
+                    if turn_at_a && search.turn(flip(search.leaving((t, dir, a))), 0, None) {
                         return HopWay::Reaches;
                     }
                     let cost = u32::from(tr.way & dir == 0);
@@ -208,15 +216,17 @@ impl TrackApi {
             }
             let e = net.track(t).piece;
             let incoming = u32::from(dir == WAY_AB);
-            if (b_anchored || net.end_node(e, incoming) == b) && search.targets.contains(&t) {
-                return found(first_bad);
-            }
             let parts = std::iter::successors(Some(search.leaving((t, dir, from))), |&p| {
                 net.at_cut(p).then(|| with_part(p, if incoming == 1 { path_part(p) + 1 } else { path_part(p) - 1 }))
             });
-            for p in parts.flat_map(|p| net.windows_ahead(p)) {
-                if search.turn(p, cost, first_bad) {
+            for part in parts {
+                if net.path_nodes(part).1 == b && search.targets.contains(&t) {
                     return found(first_bad);
+                }
+                for p in net.windows_ahead(part) {
+                    if search.turn(p, cost, first_bad) {
+                        return found(first_bad);
+                    }
                 }
             }
             for u in net.nodes_ahead(from, e << 1 | (1 - incoming)) {
