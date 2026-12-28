@@ -114,16 +114,16 @@ function drivesHead(bytes: Uint8Array): { v: DataView; ids: string[]; counts: nu
   for (let i = 0; i < n; i++, at += 2) counts.push(v.getUint16(at, true));
   return { v, ids, counts, at };
 }
-/** T-7520: where each zone's detours are in market-zones.bin, [start, end), zones with none left out; null for a table
- * that holds every zone's detours itself. The table's tail (sim intercity/drives.rs `Drives::decode`). */
-function detoursIn(bytes: Uint8Array): Map<string, [number, number]> | null {
+/** T-7520: where each zone's detours are in market-zones.bin, [start, end), zones with none left out. The table's tail
+ * (sim intercity/drives.rs `Drives::decode`). */
+function detoursIn(bytes: Uint8Array): Map<string, [number, number]> {
+  const out = new Map<string, [number, number]>();
   const h = drivesHead(bytes);
-  if (!h) return null;
+  if (!h) return out;
   const ferries = h.at + 4 * h.counts.reduce((a, b) => a + b, 0);
   let p = ferries + 4 + 7 * h.v.getUint32(ferries, true);
-  if (bytes.byteLength <= p + 4 || h.v.getUint32(p, true) !== 0) return null;
+  if (bytes.byteLength !== p + 4 + 8 * h.ids.length + 36 || h.v.getUint32(p, true) !== 0) throw new Error("invalid market drives");
   p += 4;
-  const out = new Map<string, [number, number]>();
   for (const id of h.ids) {
     const start = h.v.getUint32(p, true), len = h.v.getUint32(p + 4, true);
     if (len) out.set(id, [start, start + len]);
@@ -212,8 +212,8 @@ export function setMarketRows(byZone: Record<string, MarketRow>) {
  * (ERR_INSUFFICIENT_RESOURCES), and the rule's drives are another market (T-1605). */
 let drivesLoading: Promise<Uint8Array | null> | null = null;
 const DRIVES_RETRY_MS = [500, 1500, 4000, 10000];
-/** `detoursIn` the table last downloaded (null with no table too); undefined before the first */
-let detours: Map<string, [number, number]> | null | undefined;
+/** `detoursIn` the table last downloaded (empty with no table); undefined before the first */
+let detours: Map<string, [number, number]> | undefined;
 /** T-7520: the bytes of market-zones.bin that hold zone `id`'s detours; null where it has none there */
 export async function detoursAt(id: string): Promise<[number, number] | null> {
   if (detours === undefined) await loadDrives();
@@ -225,7 +225,7 @@ function loadDrives(): Promise<Uint8Array | null> {
       const r = await patientFetch(dataUrl("market-drives.bin"));
       if (r.status === 404) {
         invariants.event({ rule: "pack.unreachable", id: "pack market-drives.bin", cause: "404, so every drive is the rule's" });
-        detours = null;
+        detours = new Map();
         return null;
       }
       if (!r.ok) throw new Error(`market drives: ${r.status}`);

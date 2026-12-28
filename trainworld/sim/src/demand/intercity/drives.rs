@@ -38,8 +38,8 @@ impl Drive {
     }
 }
 
-/// The routed drives, and the zone detours (T-2424) of the places that have them here: an open pack's, given with
-/// the pack (`open`), or every place's from a table that still holds them all.
+/// The routed drives, and the zone detours (T-2424) of the places whose packs are open, each given with its pack
+/// (`open`).
 #[derive(Clone, Default)]
 pub(super) struct Drives {
     table: Rc<Table>,
@@ -55,8 +55,8 @@ struct Table {
     ferry: Vec<(u32, u32, f32, u8)>,
     /// the place of each id in the table's order, which the detours name places by
     ids: Vec<Option<usize>>,
-    /// T-7520: by place, whether `market-zones.bin` has detours for it; none where the table holds them itself
-    listed: Option<Vec<bool>>,
+    /// T-7520: by place, whether `market-zones.bin` has detours for it; empty with no table
+    listed: Vec<bool>,
 }
 /// A place's zones' detours towards other places.
 #[derive(Default)]
@@ -79,7 +79,7 @@ impl Drives {
     pub(super) fn heap_bytes(&self) -> usize {
         use crate::demand::mem::vb;
         let t = &self.table;
-        vb(&t.off) + vb(&t.to) + vb(&t.ferry) + vb(&t.ids) + t.listed.as_ref().map_or(0, vb) + vb(&self.detours) + self.detours.iter().flatten().map(|d| vb(&d.groups) + vb(&d.dense) + vb(&d.sparse)).sum::<usize>()
+        vb(&t.off) + vb(&t.to) + vb(&t.ferry) + vb(&t.ids) + vb(&t.listed) + vb(&self.detours) + self.detours.iter().flatten().map(|d| vb(&d.groups) + vb(&d.dense) + vb(&d.sparse)).sum::<usize>()
     }
 }
 fn bad() -> String {
@@ -178,25 +178,16 @@ impl Drives {
                 ferry.push((x, y, u16_at(e, 4) as f32, e[6]));
             }
         }
-        // after the ferries (a table from before T-2424 ends there), every place's detours; or T-7520 no groups and the
-        // index of `market-zones.bin`: per id u32 (offset, length), then the file's u32 length and SHA-256
+        // T-7520: after the ferries a u32 0 and the index of `market-zones.bin`: per id u32 (offset, length), then the
+        // file's u32 length and SHA-256
         let rest = &b[p..];
-        let mut detours: Vec<Option<Rc<Detours>>> = vec![None; np];
-        let mut listed = None;
-        if rest.len() > 4 && u32_at(rest, 0) == 0 {
-            if rest.len() != 4 + 8 * n + 4 + 32 {
-                return Err(bad());
-            }
-            let mut has = vec![false; np];
-            for (e, id) in rest[4..].chunks_exact(8).zip(&ids) {
-                if let Some(q) = *id {
-                    has[q] = u32_at(e, 4) > 0;
-                }
-            }
-            listed = Some(has);
-        } else if !rest.is_empty() {
-            for (q, d) in decode_groups(rest, &ids)? {
-                detours[q] = Some(Rc::new(d));
+        if rest.len() != 4 + 8 * n + 4 + 32 || u32_at(rest, 0) != 0 {
+            return Err(bad());
+        }
+        let mut listed = vec![false; np];
+        for (e, id) in rest[4..].chunks_exact(8).zip(&ids) {
+            if let Some(q) = *id {
+                listed[q] = u32_at(e, 4) > 0;
             }
         }
         all.sort_unstable_by_key(|e| (e.0, e.1));
@@ -209,13 +200,13 @@ impl Drives {
         for i in 0..np {
             off[i + 1] += off[i];
         }
-        Ok(Drives { table: Rc::new(Table { off, to: all.into_iter().map(|e| (e.1 as u16, e.2, e.3)).collect(), ferry, ids, listed }), detours })
+        Ok(Drives { table: Rc::new(Table { off, to: all.into_iter().map(|e| (e.1 as u16, e.2, e.3)).collect(), ferry, ids, listed }), detours: vec![None; np] })
     }
     /// T-7520: `place`'s pack opens with `block`, its part of `market-zones.bin` inflated (a `decode_groups` section),
     /// empty for a place the table lists no detours for. A block missing or not listed is refused: read as no
     /// detours, it would change the market's figures with nothing to say so.
     pub fn open(&mut self, place: usize, block: &[u8]) -> Result<(), String> {
-        let listed = self.table.listed.as_ref().is_some_and(|l| l[place]);
+        let listed = self.table.listed.get(place).copied().unwrap_or(false);
         if listed == block.is_empty() {
             return Err(format!("place {place}: its zone detours are {}", if listed { "missing" } else { "not in the drives table" }));
         }
@@ -228,10 +219,11 @@ impl Drives {
         }
         Ok(())
     }
-    /// `place`'s pack closed: the detours that came with it go (those of a table holding them all stay).
+    /// `place`'s pack closed: the detours that came with it go.
     pub fn close(&mut self, place: usize) {
-        if self.table.listed.is_some() {
-            self.detours[place] = None;
+        // (with no table there are no places here)
+        if let Some(d) = self.detours.get_mut(place) {
+            *d = None;
         }
     }
     /// T-2424: zone `k` of place `i`'s own drive towards place `j` over its place's (minutes, road
@@ -293,6 +285,8 @@ mod tests {
         b.extend(1u32.to_le_bytes());
         b.extend(80u16.to_le_bytes());
         b.push(1);
+        // an index of `market-zones.bin` with every length 0
+        b.extend([0u8; 4 + 8 * 4 + 36]);
         b
     }
 
@@ -315,27 +309,35 @@ mod tests {
 
     #[test]
     fn zone_detours_by_place_and_zone() {
-        // the same table, then zone 3 of "a" towards "b" and zone 0 of "x" (unknown) towards "a",
-        // and densely "c"'s three zones towards "a"
+        // the same table, with "a" and "c" listed in its index (`open` takes the block itself)
         let mut b = bytes();
-        b.extend(3u32.to_le_bytes());
+        let index = b.len() - 36 - 8 * 4;
+        for id in [0, 2] {
+            b[index + 8 * id + 4] = 1;
+        }
+        // "a"'s block: its zone 3 towards "b", and zone 0 of "x" (unknown) towards "a"
+        let mut of_a = 2u32.to_le_bytes().to_vec();
         for (a, o, zs) in [(0u16, 1u16, vec![(3u16, 64i8, -64i8)]), (3, 0, vec![(0, 10, 10)])] {
             for v in [a, o, zs.len() as u16] {
-                b.extend(v.to_le_bytes());
+                of_a.extend(v.to_le_bytes());
             }
             for (k, t, r) in zs {
-                b.extend(k.to_le_bytes());
-                b.extend([t as u8, r as u8]);
+                of_a.extend(k.to_le_bytes());
+                of_a.extend([t as u8, r as u8]);
             }
         }
+        // "c"'s block: its three zones towards "a", densely
+        let mut of_c = 1u32.to_le_bytes().to_vec();
         for v in [2u16, 0, 0x8000 | 3] {
-            b.extend(v.to_le_bytes());
+            of_c.extend(v.to_le_bytes());
         }
         for q in [0i8, 0, 64, 0, 0, -64] {
-            b.push(q as u8);
+            of_c.push(q as u8);
         }
         let place_of: HashMap<&str, usize> = [("a", 2), ("b", 0), ("c", 1)].into_iter().collect();
-        let d = Drives::decode(&b, &place_of, 3).unwrap();
+        let mut d = Drives::decode(&b, &place_of, 3).unwrap();
+        d.open(2, &of_a).unwrap();
+        d.open(1, &of_c).unwrap();
         assert_eq!(d.get(2, 0), Drives::decode(&bytes(), &place_of, 3).unwrap().get(2, 0));
         let (t, r) = d.zone(2, 3, 0);
         assert!((t - std::f32::consts::E).abs() < 1e-5 && (r - (-1f32).exp()).abs() < 1e-6);
@@ -351,11 +353,9 @@ mod tests {
         assert!(Drives::decode(&b[..b.len() - 1], &place_of, 3).is_err());
     }
 
-    /// T-7520 (docs/regional.md "Sites, pairs and what is solved"): a table holding every place's detours, and the same
-    /// table with an index and the detours a block per place, give the same detours and zone pair ratios between the
-    /// open places, one closed and opened again too.
+    /// T-7520 (docs/regional.md "Sites, pairs and what is solved"): a place's detours come with its pack and go with it.
     #[test]
-    fn detours_by_place_are_those_of_the_whole_table() {
+    fn detours_open_and_close_with_their_place() {
         use super::super::tests::{rows_json, world_packs, RULE};
         use super::super::MarketPacks;
         // (p9 is not a place here; the table's order is not the places')
@@ -396,7 +396,6 @@ mod tests {
             vec![],
         ];
         let section = |gs: &[Vec<u8>]| [(gs.len() as u32).to_le_bytes().to_vec(), gs.concat()].concat();
-        let whole = [head.clone(), section(&groups.concat())].concat();
         let blocks: Vec<Vec<u8>> = groups.iter().map(|g| if g.is_empty() { vec![] } else { section(g) }).collect();
         let mut table = [head, vec![0; 4]].concat();
         let mut at = 0u32;
@@ -411,37 +410,13 @@ mod tests {
         let packs = world_packs();
         let world = format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{},"attractions":[]}}"#, rows_json(&packs));
         let block = |place: usize| &blocks[ids.iter().position(|id| *id == format!("p{place}")).unwrap()][..];
-        let (mut one, mut two) = (MarketPacks::new(&world).unwrap(), MarketPacks::new(&world).unwrap());
-        assert_eq!(one.set_drives(&whole).unwrap(), two.set_drives(&table).unwrap());
+        let mut two = MarketPacks::new(&world).unwrap();
+        two.set_drives(&table).unwrap();
         for (p, pack) in packs.iter().enumerate() {
-            one.add(pack, &[]).unwrap();
             two.add(pack, block(p)).unwrap();
         }
-        // how many zone pairs' ratios are not their places'
-        let same = |one: &MarketPacks, two: &MarketPacks| {
-            let (a, b) = (one.market().unwrap().m, two.market().unwrap().m);
-            for (&i, &j) in one.zones.keys().flat_map(|i| one.zones.keys().map(move |j| (i, j))) {
-                for k in 0..5 {
-                    assert_eq!(a.drives.zone(i, k, j), b.drives.zone(i, k, j), "place {i} zone {k} to {j}");
-                }
-            }
-            let mut own = 0;
-            for (x, y) in a.zones.iter().zip(&b.zones) {
-                for (v, w) in a.zones.iter().zip(&b.zones) {
-                    let (r, s) = (a.pr(x.place, v.place), b.pr(y.place, w.place));
-                    assert_eq!(a.zone_ratios(&r, x, v), b.zone_ratios(&s, y, w));
-                    own += (a.zone_ratios(&r, x, v) != (r.rt, r.rk)) as usize;
-                }
-            }
-            own
-        };
-        let all = same(&one, &two);
-        assert!(all > 0);
         let before = two.market().unwrap().m;
-        for m in [&mut one, &mut two] {
-            assert!(m.remove(0));
-        }
-        assert!(same(&one, &two) < all);
+        assert!(two.remove(0));
         assert_eq!(two.drives.zone(0, 2, 2), (1., 1.), "a closed place's detours are dropped");
         assert_ne!(before.drives.zone(0, 2, 2), (1., 1.), "a market made before keeps them");
         // a block missing, another place's, or one the table does not list is refused, and the pack stays closed
@@ -450,9 +425,8 @@ mod tests {
         }
         assert!(two.add(&packs[3], block(1)).is_err());
         assert_eq!(two.places(), [1, 2, 3]);
-        one.add(&packs[0], &[]).unwrap();
         two.add(&packs[0], block(0)).unwrap();
-        assert_eq!(same(&one, &two), all);
+        assert_eq!(two.drives.zone(0, 2, 2), before.drives.zone(0, 2, 2), "opened again, they are back");
         assert!(MarketPacks::new(&world).unwrap().set_drives(&table[..table.len() - 1]).is_err());
     }
 
