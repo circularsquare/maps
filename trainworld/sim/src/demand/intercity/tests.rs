@@ -1757,7 +1757,7 @@ fn real_far_lines_share_rail_with_air() {
         ("tyo", "osa", (139.7671, 35.6812), (135.5003, 34.7334), 553., &[2.5]),
     ];
     for (a, b, sa, sb, km, hours) in pairs {
-        let mut api = IntercityApi::new(&real_world(root, Some(&[a, b]))).unwrap();
+        let mut api = IntercityApi::new(&real_world(root, &[a, b])).unwrap();
         let (pa, pb) = (api.m.places.iter().position(|p| p.zone == a).unwrap(), api.m.places.iter().position(|p| p.zone == b).unwrap());
         let c = api.m.corridor(pa, pb);
         let (air, car) = (api.corridor_modes()[2 * c], api.corridor_modes()[2 * c + 1]);
@@ -2174,9 +2174,9 @@ fn the_fixture_has_the_fields_of_todays_rule_and_rows() {
     assert_eq!(names([&copy["rule"]].into_iter()), names([&reg["market"]["rule"]].into_iter()), "market rule: {fix}");
     assert_eq!(names(rows.iter()), names(same), "market rows: {fix}");
 }
-/// The world composition as the app opens it, for the ignored tests on current data: the market rows of the registry's zones
-/// (T-776: market-rows.json, in registry order) and the packs of `ids` (all that exist with None).
-fn real_world(root: &str, ids: Option<&[&str]>) -> String {
+/// The world composition as the app opens it, for the ignored test on current data: the market rows of the registry's zones
+/// (T-776: market-rows.json, in registry order) and the packs of `ids`.
+fn real_world(root: &str, ids: &[&str]) -> String {
     // T-780: a copy of the registry and rows (`TW_REGISTRY`, `TW_ROWS`) while a batch is adding zones.
     let read = |var: &str, file: &str| -> serde_json::Value {
         let path = std::env::var(var).unwrap_or_else(|_| format!("{root}/app/src/game/{file}"));
@@ -2189,7 +2189,7 @@ fn real_world(root: &str, ids: Option<&[&str]>) -> String {
     let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows});
     let packs: Vec<String> = city_ids
         .iter()
-        .filter(|id| ids.map_or(true, |l| l.contains(id)))
+        .filter(|id| ids.contains(id))
         .filter_map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).ok())
         .collect();
     format!("{{\"world\":{world},\"zones\":[{}]}}", packs.join(","))
