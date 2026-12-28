@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::lateral::q64;
-use crate::track::net::{face_plan, face_planned, MovePlan, PlannedShape, PlatformAt};
+use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl TrackApi {
@@ -60,7 +60,7 @@ impl TrackApi {
                     }
                 }
                 Op::Edge { id, data: Some(ed) } => {
-                    next.edges.insert(*id, PlannedShape::of(ed));
+                    next.shape(net, *id, &ed.pis, &ed.ramps, ed.kind);
                     if !touched_edges.contains(id) {
                         touched_edges.push(*id);
                     }
@@ -162,7 +162,7 @@ impl TrackApi {
             if let Op::Batch(v) = &op {
                 for o in v {
                     if let Op::Edge { id, data: Some(d) } = o {
-                        next.edges.insert(*id, PlannedShape::of(d));
+                        next.shape(&self.w.net, *id, &d.pis, &d.ramps, d.kind);
                         branches.push(*id);
                     }
                 }
@@ -174,7 +174,7 @@ impl TrackApi {
         // (a crossover's corners change with its track's even where neither of its joints moves)
         for x in ends {
             let Some(d) = self.crossover_on_host(x).filter(|d| next.edges.contains_key(&x) || self.w.net.edge_data(x).is_some_and(|was| was.pis != d.pis || was.ramps != d.ramps)) else { continue };
-            next.edges.insert(x, PlannedShape::of(&d));
+            next.shape(&self.w.net, x, &d.pis, &d.ramps, d.kind);
             branches.push(x);
             if let Ok(inv) = self.w.sketch(Op::Edge { id: x, data: Some(d) }, false) {
                 undo.push(inv);
