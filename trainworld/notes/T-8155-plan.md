@@ -1,5 +1,7 @@
 # T-8155 plan: a new line gets riders without a second edit
 
+**Call made mid-build, 12-28 14:52 (orchestrator, to t8155):** Anita said yes to the shared Boston game: it is at C:\Users\anita\projects\maps\artifacts\trainworld\scratch\t8155\3jez86gn.save (0.3 MB, revision 3, day 439). After your own reopen test, do the plan's run on a copy of it ('The one game run'): the Lines tab at once, then the final figures with byLine, and say for the Green Line tram and the Orange Line whether they have riders, sit at 0, or have no entry. A line honestly at 0: don't change the game, use the plan's Ask Anita text in your report.
+
 Written 12-28 by reading master (e510e4464, with T-7944, T-7920, T-7606 and T-8127 in). Nothing was run: no test, build or game.
 Paths are under `trainworld/app/src/` unless they start with `trainworld/`.
 
