@@ -26,5 +26,13 @@
     "text": "T-7911, about 12 players, the top complaint in the 12-28 sweep. One rule: at a Terminal left on Any platform, trains use every platform they can get into and out of. (1) With three or more platforms a line uses all it can reach by track, not two, and lines share them: 30 trains an hour a pair as now, 60 for four. (2) Trains that turn past the station let riders off at the first platform, turn, and pick riders up at the platform on the way back; today they stop only at the first. No Terminal, or a platform you picked: nothing changes. The game still lays only the one X crossover a Terminal gets today; the player draws others.\nRow E30, old: 'A turn stands on its arrival platform track, and on its partner too where a line ends unpicked at a Terminal and scissors or a branch join them.' New: 'Trains turn on one platform, or where a line ends unpicked at a Terminal, on every platform they can get into and out of.'\nOK to plan and build this, with the new row?",
     "since": "2026-12-28",
     "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-28-32",
+    "title": "New refusal text: point or branch on a crossover",
+    "text": "Text to check. When you try to add a point or start a branch on a crossover, the game refuses. Old: \"A crossover can't have a point added to it.\" New: \"A crossover can't have a point or a branch added to it.\" OK?",
+    "since": "2026-12-28",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]

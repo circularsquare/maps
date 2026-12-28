@@ -46,7 +46,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
 - T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
-  - Context: Two players: Nanjing lines 5, 6 and 7 stay at 0 riders until a stop is changed (0.5.2.1, 1798443026, trips were still calculating), and a Boston tram line has 0 beside busy ones (Discord 1586597191269482658, share link). Not settled. T-7944 on master may cover the first.
+  - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
 
 ## Demand
