@@ -1,26 +1,30 @@
-# T-7581 planning session: where it stands (12-26: design agreed, landings being planned and built)
+# T-7581 planning session: where it stands (12-28: design agreed, most landings on master)
 
 For a session picking this up without the chat. Read, in this order: this file; the table "Her calls" at the top of
 notes/T-7581.md (every decision in her words, with dates); notes/T-7581-plan.md (the plan). The rest of
 notes/T-7581.md is the working-out behind the numbers. The old chat is not needed.
 
-## Now (12-28, before the switch to her other login at about 11:45)
-**Open with Anita** (each also filed with `tools/asks.py`, by newmodes; close it there when she answers, with her words):
+## Now (12-28, rewritten about 11:30 by the session that took over after Anita's login switch at 11:09)
+**Open with Anita** (each filed with `tools/asks.py`, by newmodes; close it there when she answers, with her words; never ask one again as new):
 - a-2026-12-28-16: does the money feel right in one of her own games on 8800.
-- (closed) a-2026-12-28-19, the Modes window. Anita, 12-28: "modes window looks fine. maybe instead of "follows the countrys prices" we say "scales with country's income"". The builder changes the text in all languages.
-- a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985).
+- a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985). Doesn't hold the build.
 - a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
 
-**Waiting to start**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra. Not started as of 12-28 about 10:00: starts once T-7302, T-8106 landing A and T-8115 are on master (they share files), first with a picture of towers at clicks. notes/handoff.md says whether it has. Its questions about the plan come to this session through the orchestrator.
+**With the orchestrator** (its notes/handoff.md is the newer word on any of these)
+- T-8002, the Modes window: built and reviewed, waits to land. She has seen the picture ("modes window looks fine"), and her "Scales with country's income" is in.
+- T-7883 cable stage 4 (notes/T-7883-bar-plan.md), by Astra: T-7302, T-8106 and T-8115 are on master now; it still waits for t7249 (planned platforms) to be done with `protocolState.ts`. Starts with a picture of towers at clicks. Questions about the plan come here.
+- After T-8002: T-8137 (monorail holds 130) and T-7985 (the message in old games; it also shares files with t3654). T-7985 is no longer held on her word: she answered on High speed lines 12-28 and the plan is rewritten and checked.
+- T-8158 with T-8159, maglev's ramps (notes/T-8158-plan.md): coded, not reviewed. Its one failing test is settled in the plan, point 8 of "What changes": the test is right, `station_room` on master scales a ground length by the map's stretch. The fix is one line.
+- Then T-8151, cable stage 5 (notes/T-7883-trips-plan.md), after T-7883 and T-8043; last T-8152, stage 6, docs and wiki (notes/T-7883-wiki-plan.md), after T-8151, T-8002 and T-8137. T-8117, cable car texts, after T-7883.
 
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
-2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It is T-8151, after T-7883 and T-8043. Checked (PASS WITH FIXES), fixes folded in 12-28: ready to build. Stage 6's plan is written too (T-8152, notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
-3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (she has seen the picture and it's fine, ask 19 is closed); when T-7985 is built, look at its two screenshots.
-4. The modes' wiki pages: in stage 6's plan (point 2).
-5. Her two maglev finds of 12-28 (ramps at 160 km/h, T-8158; "A platform blocks this track.", T-8159): causes and fixes in notes/T-7581-maglev-ramps.md. The second is settled on her save: it is the water, as she said (the piece before is raised into Fitler Square's +1 platform). Plan written 12-28, both as one landing: notes/T-8158-plan.md (each ramp uses the room it has; a lifted piece counts only if it passes the checks; high speed track too). Checked (PASS WITH FIXES), fixes folded in 12-28: ready to build, the orchestrator queues it.
+2. When T-8002 is on 8800, tell her the Modes window can be opened there. When T-7985 is built, look at its two screenshots.
+3. When T-8158 is on 8800, tell her: maglev ramps use the room they have, and her piece by Fitler Square builds. Track already laid has to be drawn again for it.
+4. Not planned yet, for later: a level at 6 m (landing 8, last before 0.6), real starts rebuilt (16), are the new modes ever worth building (18, after cable stage 5).
+5. The orchestrator tells this session when T-8086 is in: domestic long trips rise by about a fifth. No measurement is run again for it (plan, "All six saves").
 
-**Report to**: "trainworld orchestrator 15", local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3, or whoever has taken over (notes/handoff.md).
+**Report to**: "trainworld orchestrator 11", local_0704de1e-5690-4050-9be8-4f618595b97e, or whoever has taken over (notes/handoff.md). An older "New modes planning (T-7581)" of 12-25 in the app's list is out of date.
 
 ## What this is
 Anita's 12-23 ask: a long-term planning session for new modes (monorail, cable car, metro and commuter rail as
@@ -74,10 +78,10 @@ brings each next landing with its plan, its check and its files.
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
-| T-7883 | cable cars as track, 6 stages | stage 1 on master 12-27 (a2c502f43), the drawing 12-28 (a9364c9d2, notes/T-7883-draw-plan.md), which took stage 2 with it: towers are drawn, slow turns are dropped, the price waits for stage 4. Stage 4, the button, stations, prices and words: notes/T-7883-bar-plan.md (12-28, checked twice, ready), waits for question 3 alone |
+| T-7883 | cable cars as track, 6 stages | stage 1 on master 12-27 (a2c502f43), the drawing 12-28 (a9364c9d2, notes/T-7883-draw-plan.md), which took stage 2 with it: towers are drawn, slow turns are dropped, the price waits for stage 4. Stage 4, the button, stations, prices and words: notes/T-7883-bar-plan.md (checked, ready); what it waits for is under "Now" |
 | T-7930 | boats in the type table | on master 12-27 |
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
-| T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
+| T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | all on master 12-27 |
 
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
@@ -96,13 +100,13 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | on master 12-27 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | landed (d0cdb6ddb) | |
 | on master 12-28 (7627d1571) | T-7795 the switch is gone: the new rules are the only ones, and ?channel=next means nothing any more (notes/T-7795-plan.md) | nothing (her "no" 12-27: no games at the "next" address to keep) | T-7883 drawing, T-8004; not T-7999, T-8002 |
 | on master 12-28 (e62a8a77d) | T-7999 maglev (landing 12; notes/T-7999-plan.md). Look: a 35% gray fill between its two tracks, artifacts/trainworld/scratch/t7999/maglev3.png. On 8800 since 09:49 (6ef0f805b) | landed; she looks at it in the game | |
-| written 12-28, last review | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md). Picture scratch/t8002/sheet-light.png, sent to Anita 12-28 with what differs from the sketch | T-7999 to land first | anything but T-7998 and T-7999 (generated file) |
+| built and reviewed 12-28, waits to land | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md). Picture scratch/t8002/sheet-light.png, sent to Anita 12-28 with what differs from the sketch | nothing but its landing | |
 | after T-8002 | T-8137 monorail holds 130 (195) riders a car, not a metro's 160 (240): plan A4 and its table, hers 12-24 ("monorail seems fine, should be higher than tram"). No landing had it; found 12-28 on T-8002's picture. `MONORAIL.riders_scale` 0.8125 in track/params.rs, the row in fleet_tests.rs, the generated table and wiki. notes/T-8137-plan.md | T-8002 | not T-7985 |
 | dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The rule is T-8016 | | |
 | on master | T-8016 a game that opens short of cars buys them then, below zero if it must (notes/T-8016-plan.md) | landed | |
-| free to start 12-27 | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"): runs B to E from one commit, D and E by an edit a line without T-7985. Its domestic long trips are a sixth low until T-8086: read counts against A as the plan says | nothing: all it waited for is on master, run A was made before the switch | |
-| next for cable | stage 4: button, stations, prices, words (notes/T-7883-bar-plan.md, checked three times, ready; her yes 12-28 to goal Track 4's two lines and US$10M a km) | T-8002, T-8115 and the files its launch names | |
-| later | cable stages 5 and 6 (no plan yet), T-8117 cable car texts (the orchestrator's, after stage 4), real starts rebuilt (16), a level at 6 m (8, last before 0.6) | as in the plan's own table | |
+| closed 12-28, every number stays | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"): runs B to E from one commit, D and E by an edit a line without T-7985. Its domestic long trips are a sixth low until T-8086: read counts against A as the plan says | nothing: all it waited for is on master, run A was made before the switch | |
+| next for cable | stage 4: button, stations, prices, words (notes/T-7883-bar-plan.md, checked three times, ready; her yes 12-28 to goal Track 4's two lines and US$10M a km) | t7249 to be done with `protocolState.ts` | |
+| later | cable stages 5 (T-8151) and 6 (T-8152), both planned, T-8117 cable car texts (the orchestrator's, after stage 4), real starts rebuilt (16), a level at 6 m (8, last before 0.6) | as in the plan's own table | |
 | 6 | T-7985 an old game hears once what the train types mean for its lines: Train lines are offered Metro, High speed lines get a notice (landing 5's last part; notes/T-7985-plan.md, rewritten 12-28 on her answer) | T-8002 (stop-to-stop times) and t3654 (files); checked 12-28, fixes in; texts through Neon, sent to her 12-28 | not T-8137 (generated file) |
 
 One builder at a time fits on the upkeep pair; the measurement runs beside it.
@@ -141,5 +145,5 @@ one core in the scratch folder. No code, data, TASKS.md, handoff or .claude edit
 runs. Demand questions go to the world data session ("world data orch 22" on 12-24), not to her. Web requests never
 carry her name, email or the project. WebSearch: 38 of 200 used in this session (a new session starts its own count).
 
-12-26, evening: the simplification pass is done (notes/T-7581-simplify.md). T-7595 and landing 4 passed their second check and start after T-7692 and T-7694, in the order T-7595, T-7929, T-7927, T-7928. Orchestrator since 12-26 15:43: "trainworld orchestrator 15", local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3.
+12-26, evening: the simplification pass is done (notes/T-7581-simplify.md). T-7595 and landing 4 passed their second check and start after T-7692 and T-7694, in the order T-7595, T-7929, T-7927, T-7928.
 T-7694, the rules switch, landed 12-26 (3d783e9bc): the next rules are behind ?channel=next, with saves of their own, on 8800 since that evening.

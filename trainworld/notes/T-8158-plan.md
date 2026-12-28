@@ -67,6 +67,13 @@ Shortening before lifting would be a little simpler, but it slows crossings that
 6. **`short_end`** measures its reach by the floor, not the full length, now that the refusal comes on the first try. Else it could name a
    station with 500 m of room when the junction at the other end is the one too near.
 7. **`ramp_tries` stays.** It still serves a ramp that is refused for what it crosses (a platform on it, say). No step is added.
+8. **`station_room` gives ground metres** (added 12-28 after the build, from its one failing test: a first ramp of 340.28 m, 375.5 expected). **375.5 is
+   right, and the fault is on master.** `station_room` multiplies half the platform and its 10 m by `k`, but `ramped` adds the answer to places along the line, which
+   are ground metres (geom.rs, "Plane and ground"). In New York `k` is 1.32: 110 m became 145.2, and 500 - 14.5 - 145.2 is the 340.3 the test got.
+   - Fix: `h = h.max(p as f64 / 2.0 + 10.0)`. `reach` keeps its `k`: it is held against node places, which are plane metres. The test stays as it is.
+   - A player sees: over track with a station beside the crossing, the level stretch is half the platform and 10 m each way everywhere, no longer a third longer in New York and twice
+     as long at 60 degrees north. The ramps start that much nearer the crossing. Only newly drawn track.
+   - Read in the code, not run. If another test's figure moves by exactly this, change it and list old and new.
 
 **What is stored:** nothing new. A piece keeps its aimed length (`EdgeData::ramp`) and each ramp's own place (`EdgeData::ramps`). Speed limits and labels
 read each ramp's own length (`geom::ramp_limits`), and the checks take any length down to the kind's floor (`net/validate.rs`, `heights::issues`). Drawn level
@@ -195,6 +202,7 @@ Commands: `agent_cargo.py test --full` (routes move), `agent_cargo.py wasm`, `ed
 - `trainworld/sim/src/track/wasm/bridges.rs#short_end`
 - `trainworld/sim/src/track/wasm/bridges.rs#shaped`
 - `trainworld/sim/src/track/wasm/bridges.rs#ramped`
+- `trainworld/sim/src/track/wasm/bridges.rs#station_room`
 - `trainworld/sim/src/track/wasm/route.rs#route_op`
 - `trainworld/sim/src/track/wasm/route.rs#route_op_as`
 - `trainworld/sim/src/track/wasm/flyover.rs#ramp_leg`
