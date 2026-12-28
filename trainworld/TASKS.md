@@ -443,7 +443,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
-- T-8200 [P2] {L:track-rework} A loop run both ways lists each stop once (taking, 2026-12-28, agent t8200)
+- T-8200 [P2] {L:track-rework} A loop run both ways lists each stop once
   - Context: Anita 12-28: a line with a loop at its end, run both ways, looks like the line run twice: the stop list repeats every stop of the shared part and draws the line crossing itself. The panel already draws such a loop properly when it runs one way.
   - Goal: The stop list shows each stop once, with the loop drawn as a loop at the end, whichever way it runs.
 - T-8201 [P2] {L:track-rework} {waits:T-8200 on master; then a build on notes/T-8201-plan.md (app only)} A line with an end loop shows its real headway
@@ -522,6 +522,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares (taking, 2026-12-28, agent t8046)
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
+- T-8207 [P3] {L:checks} One board test expects seven working agents
+  - Context: board/test_running_now.py fails on master since before T-8197: it expects '1 of 7 working', the code says 6. Read which is right. Fold into the next task that touches the board.
+  - Goal: The board's tests all pass on master
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
