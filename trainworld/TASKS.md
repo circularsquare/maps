@@ -410,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P2] {L:track-rework} Terminals work the way players expect (taking, 2026-12-28, agent t7911)
+- T-7911 [P2] {L:track-rework} Terminals work the way players expect
   - Context: {after:T-8153} Anita approved the design and rules 12-28. notes/T-7911-plan.md (b622220b6 or later, checked twice), six landings in order: 1 Neon, starts once T-8153 is in; 2 Opus, also after T-8157; 3 Opus; 4 and 5 Neon; 6 Opus. Never publish 3, 4 or 5 without 6. Test changes outside the plan's table go to the track lead.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
