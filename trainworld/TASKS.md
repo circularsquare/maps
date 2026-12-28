@@ -124,6 +124,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
+- T-8188 [P2] {L:small-fixes} A train shows twice at a terminus, then vanishes
+  - Context: Found checking T-7911 landing 1, the same on master. At a 6 platform Terminal two trains of one line stand on one platform while the other is free. One leaves, the other stays about 25 game seconds, then vanishes in one frame: 4 trains drawn for 3 in service. Frames: artifacts/trainworld/review/t7911-double-master.png.
+  - Goal: A line draws as many trains as it runs, and none appears or vanishes at a terminus
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
