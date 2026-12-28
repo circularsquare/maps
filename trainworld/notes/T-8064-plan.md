@@ -156,7 +156,7 @@ Nothing. No strings, no changelog item.
 - trainworld/notes/T-3444-design/saves/north-america-day-383.save
 - trainworld/notes/T-3444-design/saves/vienna-3znpvqx7-rev2-day-337.save
 
-Also the ignore file in trainworld/ (a dot file, which the block above can't name).
+Also the project's git ignore file, which the list above can't name.
 
 ## Estimate
 - **40-50 min, Gemini Neon.** The nearest task with a stated length is T-8056 (tooling, "about 40 minutes" in `launches.jsonl`). `landings.jsonl` records no run lengths. This one has smaller edits in more files, plus one full Rust run.
