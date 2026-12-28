@@ -30,7 +30,7 @@ pub(super) const LINE_TERMINAL: u32 = 32;
 pub(super) const LINE_ALT: u32 = 64;
 pub(super) const LINE_PAIR: u32 = 128;
 pub(super) const LINE_STROKE: u32 = 256;
-/// `RAIL_STRIDE`'s rail kinds: a piece's track, or a single-lead link drawn along a double (`Lead`).
+/// `RAIL_STRIDE`'s rail kinds: a piece's track, or a lead drawn along a piece (`Lead`).
 pub(super) const RAIL_TRACK: f64 = 0.0;
 pub(super) const RAIL_LEAD: f64 = 1.0;
 
