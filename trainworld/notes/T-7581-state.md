@@ -11,7 +11,7 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985).
 - a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
 
-**Running**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra in tree t7883 since 12-28 09:54, first a picture of towers at clicks. Its questions about the plan come to this session through the orchestrator.
+**Waiting to start**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra. Not started as of 12-28 about 10:00: T-7302 (tree stack21, landing) changes the same map files. It starts once that is on master, first with a picture of towers at clicks. Its questions about the plan come to this session through the orchestrator.
 
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
