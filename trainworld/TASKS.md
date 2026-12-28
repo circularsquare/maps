@@ -305,9 +305,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-8173 [P3] {L:community} Friends, the server part
-  - Context: Landing 1a of notes/T-3850-plan.md, in C:\Users\anita\projects\shonei-server (Go), with the file list at the plan's end; brief.py refuses that repository. The game part (T-3850, landing 1b) is tried against this code. The deploy waits for Anita's yes.
-  - Goal: With SHONEI_FRIENDS=1 two accounts can turn friends on, find each other by whole name, ask, accept and list shared networks; with it off nothing changes
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -413,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6873 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Platforms of different lengths on one piece of track
   - Context: Folds in T-6874: a station placed level with a built one joins it as one station (sketch: notes/T-6318-plan-L3.md; its price is open). On 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level (notes/T-6318-plan-L2.md). Held under her 12-16 rule until the track goals are done.
   - Goal: A station click lays platforms of the length the bar shows, and one level with a built station joins it
-- T-6334 [P2] {L:track-rework} {goal:T8} {waits:the track simplifying (T-8050, T-8054, T-7781, T-7302)} Track rules: the rows the rework changed, folded
+- T-6334 [P2] {L:track-rework} {goal:T8} Track rules: the rows the rework changed, folded
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md

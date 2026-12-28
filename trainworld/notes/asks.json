@@ -14,10 +14,11 @@
     "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-47",
-    "title": "Platforms: click without a terminal, and the crossover rule",
-    "text": "Go ahead with three changes to the approved platforms design? (1) At a station without a Terminal, clicking another platform moves the stop, as today, and the hover adds 'Build a terminal to use more than one platform'; the click doesn't buy a terminal (on a built station that is paid at once and can't be undone). (2) Crossovers: D1 becomes 'The game lays new crossovers only where a line has no round trip or can't turn back on a platform it uses without them, or one saves over 20 s.' and D2 goes. (3) R93 becomes 'At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' and R67 ends with '(turning back at Terminals: R93)'. Plan: notes/T-7911-plan.md.",
+    "id": "a-2026-12-28-48",
+    "title": "T-6606 is the last open task under goal",
+    "text": "Ask Anita: T-6606 is the last open task under goal Track 1 (\"A placed track stays exactly where it is unless you edit that track or its own station\"). Once it closes, does she count that goal as reached? Known remainder, with no task: cutting curved track over 20 km long can shift stored places by up to 32 cm. (from r-028f11dd T-6606, report)",
     "since": "2026-12-28",
-    "by": "track lead"
+    "by": "t6606-plan new layouts in the edit table",
+    "role": "main"
   }
 ]

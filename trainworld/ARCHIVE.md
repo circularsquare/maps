@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8173 [P3] {L:community} Friends, the server part (2026-12-28): Friends' server part is in shonei-server (fc8ce53), off until SHONEI_FRIENDS=1: turn on, find, ask, accept, block, report and Anita's inbox. 498 Go tests pass, review PASS. The deploy waits for her yes.
 - T-6606 [P2] {L:checks} {goal:T1} Passing tracks and four new layouts join the edit table (2026-12-28): closed without code: Not worth building: standing tests already cover the first-click passing layouts (about 75) and all four extra layouts, and the two real faults, Paulstrasse and T-7631, have their own tests. Not covered, with no fault known: curved stations, and an island next to 2 tracks into 1. notes/T-6606-plan.md has an 8-row fallback.
 - T-8145 [P2] {L:real-networks} New cities' lines have real names, colors and sides (2026-12-28): The city extract gives one line per running service with its real name, keeps branches and expresses apart, and leaves out shuttles, zoo railways and unopened lines; checked on all 74 cities. Rest: T-8146. Close check (Neon): done.
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people (2026-12-28): closed without code: Closed as Anita said on 12-25 it could be: no model found keeps her rule that a new line never lowers riders and lets only a fraction ride, without more calculation time (four versions, notes/T-7838-plan4.md). Waits stay as they are.
