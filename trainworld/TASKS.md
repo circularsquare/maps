@@ -89,7 +89,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
-  - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
+  - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
