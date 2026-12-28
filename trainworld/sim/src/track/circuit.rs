@@ -29,7 +29,7 @@ pub struct Circuit {
 }
 
 /// `lap`'s waypoints, each with its hop where `before` stops come before the lap's own.
-pub(crate) fn vias_of(lap: &[Entry], before: usize) -> impl Iterator<Item = (usize, TrackSpot)> + '_ {
+fn vias_of(lap: &[Entry], before: usize) -> impl Iterator<Item = (usize, TrackSpot)> + '_ {
     let mut stops = before;
     lap.iter().filter_map(move |e| match *e {
         Entry::Stop(_) => {
@@ -338,18 +338,11 @@ impl Circuit {
 
 /// What placing a waypoint asks of its track.
 pub trait Ground {
-    fn two_way(&self, _: &TrackSpot) -> bool {
-        true
-    }
     /// Straight-line distance it adds to the way from node `a` to node `b`, m.
     fn added(&self, spot: &TrackSpot, a: u32, b: u32) -> f64;
 }
 
 impl Ground for Network {
-    fn two_way(&self, spot: &TrackSpot) -> bool {
-        !self.via_live(spot) || self.via_two_way(spot)
-    }
-
     fn added(&self, spot: &TrackSpot, a: u32, b: u32) -> f64 {
         if self.via_live(spot) { self.via_hop_added_m(self.via_xy(spot), a, b) } else { 0.0 }
     }
@@ -464,9 +457,7 @@ fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> Laps {
         }
     }
     out.sort_by_key(|o| (o.0, o.1, o.2));
-    let now = laps_with(runs, out.into_iter().map(|o| (o.0, o.1, o.3)));
-    super::old_place::compare(laps, &now, runs, ground);
-    now
+    laps_with(runs, out.into_iter().map(|o| (o.0, o.1, o.3)))
 }
 
 impl Network {

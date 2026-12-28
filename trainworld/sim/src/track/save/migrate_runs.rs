@@ -36,13 +36,7 @@ impl Network {
         let stops: Vec<u32> = run.iter().map(|s| s.node).collect();
         let found = find_hop(&stops, (Some(v.stops.0), Some(v.stops.1)), v.row as usize);
         let side = |k: usize| self.added(&v.spot, stops[k], stops[k + 1]);
-        let now = if passed_before(&[(side(found.first), side(found.last))]) == 1 { found.first } else { found.last };
-        let old = crate::track::old_place::hop_between(self, &stops, &v.spot, v.stops, v.row as usize);
-        let neither = !stops.contains(&v.stops.0) && !stops.contains(&v.stops.1);
-        if neither || now != old {
-            crate::track::old_place::say(format!("{}\t{:?} row {} in {stops:?}: old {old} new {now}", if neither { "NEITHER" } else { "SAVED" }, v.stops, v.row));
-        }
-        now
+        if passed_before(&[(side(found.first), side(found.last))]) == 1 { found.first } else { found.last }
     }
 
     /// `d`'s lists with the waypoints `saved`, and those whose run has no stops yet: they wait at its start.
