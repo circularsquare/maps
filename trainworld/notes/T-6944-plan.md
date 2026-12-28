@@ -1,0 +1,4 @@
+# T-6944 plan
+
+**Call made mid-build, 12-28 06:52 (orchestrator, answering t6944b's question 1):** Vite here reads each module once, so an edit never shows on 6100. I started a fresh one from your tree on port 6158 at 06:52: it has sheetThin.ts and sheetLines.ts as they are now. Start the game on it (play.mjs start <city> --port 6158) and take the six after pictures there. If you edit app files again after that, ask me and I start another. Before the pictures, check that sheetLines.ts is unchanged against master (the trace is out). Question: "The hosted Vite on 6100 still serves the old diagram worker after play.mjs reload cad (the removed trace field is still there and both old cuts still show). Can you restart this tree Vite to pick up sheetThin.ts and restored sheetLines.ts, or advise how to refresh it? I would restart Vite then use play.mjs reload for the six after pictures."
+
