@@ -1,6 +1,6 @@
 # Click the platforms a line may use
 
-Track lead, 2026-12-28, second version, after Anita tried it herself. Nothing built, no plan yet. Replaces this morning's version (in git, 703022de9) and T-7911's
+Track lead, 2026-12-28, second version, after Anita tried it herself. She said yes to the design 12-28; the rule wording waits for her. Nothing built, no plan yet. Replaces this morning's version (in git, 703022de9) and T-7911's
 "any means every platform". What players say: `notes/T-7911-what-players-want.md`.
 
 ## Her words, 12-28 afternoon
@@ -29,7 +29,7 @@ Track lead, 2026-12-28, second version, after Anita tried it herself. Nothing bu
 2. However many are lit, it is one stop: one number, one row in the list. The same with and without Exact stops. A second stop at that station is still possible with the + in the list.
 3. Trains take a lit platform that is free. They never use one that isn't lit.
 4. A goes away, and so does the Pick platforms switch. A line that is on A now gets lit platforms: the ones its trains use today.
-5. **Default for a new stop:** a pair of platforms no other line stops at, if trains can get there. If there is none, the pair with the fewest lines. A running line never moves by
+5. **Default for a new stop:** a pair of platforms no other line stops at, if trains can get there. If there is none, the pair with the fewest lines. However many seconds that adds: the 1.5 s lean isn't enough here. A running line never moves by
    itself afterwards (hers, 12-22, T-7432).
 6. A platform trains can't get into and out of: the click plans the crossovers with their price, as clicks do now. Where they don't fit, the hover says so.
 
@@ -43,9 +43,74 @@ click for each one more.
 
 **Doesn't cover:** ends where trains turn past the station (Dale X at Xinzhuang). That stays its own piece of T-7911.
 
-## To settle
+## Her yes and additions, 12-28 later
 
-- **Go-ahead on this design.** Asked 12-28, with the default (two free platforms, not all) named.
-- Rule rows that change, wording to her once she says go: E30 (which platforms a turn stands on), R93 (A), R67 (what a click does), R71 (numbered circles), maybe D2 and R80.
-- For the plan: measure the lean on her setup; how capacity is shared where two lines have some platforms in common; the finder in `notes/T-7911-plan.md` (every platform with a way in and
-  out) is still needed; whether an end needs one circle a platform, not two.
+"yeah i think this makes sense." "default being 2 platforms is fine i think. though people should just be able to click more platforms to allow it to spread out over all 6." On 1.5 s: "doesn't sound
+like enough but idk". On the hover: "Allow Line 2 to use this platform to terminate" or "Disallow Line 2 from using this platform to terminate" "or something". On the circle: "not be a < or > sign, but
+rather a terminate sign (still pointing in a certain direction relative to the track). we might even want to offer both a terminate sign and a < or > ? idk. so that people can choose whether they want to
+add it as a terminal or to add it as a normal stop? cuz like for people who want the line to continue past and loop around". Then: "we dont necessarily need to build like more explicit passing track
+handling right now, but its probably worth thinking about how we might build terminal logic in a way that could be extendeable into more explicit passing track handling (this line runs on this track past
+this station, or this line runs into this platform idk)".
+
+## The signs
+
+Picture: `artifacts/trainworld/review/platform-signs-2026-12-28.png` (a drawing, not the game).
+
+- **Turn back:** an arrow against a bar, pointing the way trains come in. One a platform at a line's last station. Not the U-turn arrow: the track end warning already looks like that.
+- **< and > beside it, only where the track goes on past the station** to somewhere trains can turn or loop. They mean stop and go on. This is Dale X's case.
+- A line turns back at the station or goes on past it, not both: clicking one kind turns the other kind off.
+- The lit sign also tells what the line does today: a line that already turns past the station shows lit > and <.
+
+## One model underneath, so passing tracks fit later
+
+**For each direction at a station, a line holds what it does there and on which tracks.** What it does is one of: turn back, stop and go on, run through. The tracks are a list.
+
+| What the player wants | What it does | Tracks | When |
+|---|---|---|---|
+| Line 2 ends on these platforms | turn back | several | now |
+| Line 2 stops here, turns farther on | stop and go on | one each way first | second |
+| Line 2 stops at any of these mid-line platforms | stop and go on | several | later |
+| The express runs past on this track | run through | one | later |
+
+- "Run through on one track" is what a waypoint on that track does now (R25), so it needs a sign and no new routing.
+- **The limit:** several tracks mid-line work only where a train can get back to the line's own track before the next stop. Otherwise it is another route, not a platform choice (`notes/T-5456-platforms.md`).
+- For the first landing this asks two things: the list is saved with what the line does there, not as "platforms of an end"; and the finder of ways in and out takes a station and tracks, not an end.
+
+## Order
+
+1. Turn back signs, picked platforms, the new default; A and Pick platforms go (T-7911 landing 1 with T-8169).
+2. < and > at a last station, with turning past the station (T-7911's second piece).
+3. Later, not planned: several platforms mid-line, the run through sign.
+
+## Hovers
+
+| Where | Old | New |
+|---|---|---|
+| Turn back sign, not lit | Move the stop to this platform | Allow {line} to turn back at this platform |
+| Turn back sign, lit | Remove the stop at this platform | Disallow {line} from turning back at this platform |
+| The only lit one | Remove the stop at this platform | keep |
+| Second line, no Terminal yet and one platform lit | new | Adds a terminal |
+| < and > | Add a stop at this platform | keep |
+
+Hers, with "terminate" changed to "turn back", the game's word (`docs/text-style.md` word list). Gone: "Pick platforms", "Any platform", "Turn back on any platform", "Trains use any platform here".
+
+## Rule wording (waits for her yes)
+
+- **R93** old: At a turning end with multiple places and arrival buttons, A opens the end to any platform and clicking it lit removes the stop (R67, R71).
+  New: Where a line turns back at its last station, clicking a platform lets trains turn back there too, clicking a lit one takes it off, and taking off the last one removes the stop.
+- **E30** old: A turn stands on its arrival platform track, and on its partner too where a line ends unpicked at a Terminal and scissors or a branch join them.
+  New: Trains turning back at a line's last station use whichever of its lit platforms is free; using more than one needs a Terminal.
+- **The lean, in "What the player set stays"** old: An Auto stop leans 1.5 s toward the platform fewest lines pass through without stopping, then the one fewest other lines use (Anita, 2026-12-21).
+  New: the same, then: A new stop at a line's last station takes the platforms fewest other lines use, however many seconds that adds.
+- **D2** old: A Terminal station always gets arrival-side scissors on the arrival track and its partner, whatever the cycle needs.
+  New: A Terminal station always gets the crossovers trains need to turn back on every platform the line uses there, whatever the cycle needs.
+- **R67** old: Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop.
+  New: the same, then: Platforms where the line turns back follow R93.
+- **R71** old: Each exact stop in `made`, ring laps too, gets a numbered row; only A or a numbered stop fills a circle.
+  New: Each exact stop in `made`, ring laps too, gets a numbered row; only a numbered stop fills circles, one for each platform it uses.
+- **R48** old: Running an exact line pins all stops except ends open to any platform, and every click changes just one stop.
+  New: Running an exact line pins all stops, and every click changes just one stop.
+  With it, "On an exact line every stop is set except an end open to any platform (`R48`, `R93`)." becomes "On an exact line every stop is set."
+
+No row is added. For the plan: how capacity is shared where two lines have some platforms in common; the finder in `notes/T-7911-plan.md`; where a new stop's free pair needs crossovers, the price shows as
+now.
