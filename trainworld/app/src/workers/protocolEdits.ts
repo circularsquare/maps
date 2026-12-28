@@ -378,6 +378,15 @@ export type EditOp =
   | { op: "undo"; after?: number }
   | { op: "redo"; after?: number };
 
+/** The line tool's edits a hover asks for as a dry run ("editPath"). */
+export type HoverEdit = Extract<EditOp, { op: "toggleStop" | "lineVia" | "dropVia" | "dropExactStop" }>;
+
+/** Whether two edits are the same but for `autoFast`, which moves no stop. */
+export function sameOp(a: EditOp, b: EditOp): boolean {
+  const [x, y] = [a, b].map((op) => ({ ...op, autoFast: undefined }) as Record<string, unknown>);
+  return [...Object.keys(x), ...Object.keys(y)].every((k) => x[k] === y[k]);
+}
+
 /** How wide Traffic draws each line, for its places: in line widths, by line number, with the
  * stops they are between. The network posted with those places says `figures` (`NetworkBuffers.placeFigures`). */
 export interface TrafficWidths {
@@ -586,10 +595,9 @@ export type ToClock =
       seq: number;
       sign?: string;
       q:
-        /** Both dry clicks return `[tier, a, b, ...existingEdgeIds]` so the tag and path share one answer. */
-        | { what: "clickPath"; line: number; station: number }
+        /** what the click that sends `op` would do (`TrackApi::click_path` has the answer's form) */
+        | { what: "editPath"; op: HoverEdit }
         | { what: "trackReach"; edge: number; slot: number; at: number }
-        | { what: "viaPath"; line: number; edge: number; slot: number; at: number }
         | { what: "stopTiers"; line: number }
         | { what: "markerTiers"; line: number }
         /** `clicked`: for a right click, not for a tag */
@@ -598,7 +606,7 @@ export type ToClock =
         | { what: "linePlatforms"; line: number }
         | { what: "linePlatformUsers"; line: number }
         | { what: "linePlatformVisits"; line: number }
-        | { what: "platformReach"; line: number; station: number; side: number; place: number; path?: boolean; drop?: readonly [run: number, index: number] }
+        | { what: "platformReach"; line: number; station: number; side: number; place: number; path?: boolean }
         | { what: "routeFaults"; lines: number[]; stations: number[] }
         | { what: "lineDetours"; line: number }
         | { what: "passedStations"; line: number }

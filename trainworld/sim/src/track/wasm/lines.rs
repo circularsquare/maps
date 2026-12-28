@@ -409,22 +409,6 @@ impl TrackApi {
         self.money_short = None;
         STOP_SPLIT
     }
-    /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, a, b]` on refusal or no
-    /// line, else `[tier, a, b, n, edges(n), rows...]`. `tier` is 1, 2 or 4 (`insert_tier`; `a` is the reversal node,
-    /// `b` is `-1`) when the dry click added `station` (or its sister node) as a stop, or a refusal tier (9 `TramTrack`,
-    /// 11 `OneWayReach`/`NoWayBack`), else `-1` so the bulk tier stands. `edges` are the existing edges the click leaves
-    /// drawn; `rows` are `line_polylines` of the line in the dry state.
-    pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
-        self.pointed(Pointed::Station { line, station }, |a| {
-            if a.preview_rail_line(line).is_none() { return vec![]; }
-            pack_path(&a.dry_click(line, true, |a| a.toggle_stop(line, station), |a| a.last_click_tier))
-        })
-    }
-    /// Whether the last `click_path`, `via_path`, `platform_reach_at` or `exact_drop_at` stopped on the way (`Hover`): what
-    /// it gave is no answer, and asked again it goes on.
-    pub fn pointer_paused(&self) -> bool {
-        self.w.net.hover.left_off()
-    }
     /// T-4097 / T-5416 §2.3: the line tool's plain click on a stop: every visit of `station` out, never refusing.
     pub fn take_stop(&mut self, id: u32, station: u32) -> u32 {
         self.exact_edit(id, Some(station), |a| a.take_stop_in(id, station))
@@ -997,45 +981,6 @@ impl TrackApi {
     }
 }
 
-pub(super) struct DryClick {
-    pub code: u32,
-    pub offer: bool,
-    pub issues: Vec<Issue>,
-    pub taken: (f64, f64),
-    pub edges: Vec<u32>,
-    pub rows: Vec<f64>,
-}
-
-pub(super) fn refusal_tier(issues: &[Issue]) -> (f64, f64, f64) {
-    issues.iter().find_map(|i| match i {
-        Issue::LinePath { .. } => Some((3.0, -1.0, -1.0)),
-        Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
-        Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
-        Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
-        _ => None,
-    }).unwrap_or((-1.0, -1.0, -1.0))
-}
-
-pub(super) fn put_tail(out: &mut Vec<f64>, click: &DryClick) {
-    if click.code != 0 || click.rows.is_empty() {
-        return;
-    }
-    out.reserve(1 + click.edges.len() + click.rows.len());
-    out.push(click.edges.len() as f64);
-    out.extend(click.edges.iter().map(|&e| e as f64));
-    out.extend_from_slice(&click.rows);
-}
-
-pub(super) fn pack_path(click: &DryClick) -> Vec<f64> {
-    if click.code != 0 {
-        let (tier, a, b) = refusal_tier(&click.issues);
-        return vec![tier, a, b];
-    }
-    let mut out = vec![click.taken.0, click.taken.1, -1.0];
-    put_tail(&mut out, click);
-    out
-}
-
 #[cfg(test)]
 pub(super) fn tail_edges(v: &[f64], prefix: usize) -> &[f64] {
     if v.len() <= prefix {
@@ -1057,30 +1002,6 @@ pub(super) fn tail_rows(v: &[f64], prefix: usize) -> &[f64] {
 impl TrackApi {
     pub(super) fn preview_rail_line(&self, line: u32) -> Option<LineData> {
         self.w.net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none())
-    }
-
-    pub(super) fn click_snapshot(&self, id: u32) -> Option<(LineData, Vec<u32>, Vec<u32>)> {
-        let d = self.preview_rail_line(id)?;
-        let prev_app = crate::track::net::app_path(&d.path);
-        let prev_turns = turn_nodes(&self.w.net, &d);
-        Some((d, prev_app, prev_turns))
-    }
-
-    pub(super) fn record_click_tier(
-        &mut self,
-        id: u32,
-        r: u32,
-        snap: Option<(LineData, Vec<u32>, Vec<u32>)>,
-        added: impl FnOnce(&LineData, &LineData) -> bool,
-    ) {
-        self.last_click_tier = if r == 0 {
-            snap.and_then(|(before, prev_app, prev_turns)| {
-                let ld = self.w.net.line_data(id)?;
-                added(&before, &ld).then(|| insert_tier(&self.w.net, &prev_app, &prev_turns, &ld))
-            }).unwrap_or((-1.0, -1.0))
-        } else {
-            (-1.0, -1.0)
-        };
     }
 
     fn record_stop_click(&mut self, id: u32, station: u32, f: impl FnOnce(&mut Self) -> u32) -> u32 {
@@ -1243,34 +1164,6 @@ impl TrackApi {
         }
     }
 
-    pub(super) fn dry_click(
-        &mut self,
-        line: u32,
-        with_rows: bool,
-        edit: impl FnOnce(&mut Self) -> u32,
-        taken: impl FnOnce(&Self) -> (f64, f64),
-    ) -> DryClick {
-        let out = self.dry(false, |a| {
-            let code = edit(a);
-            if code != 0 {
-                return (code, (-1.0, -1.0), vec![], vec![]);
-            }
-            let Some(ld) = a.w.net.line_data(line) else {
-                return (0, (-1.0, -1.0), vec![], vec![]);
-            };
-            let pair = taken(a);
-            if !with_rows || (pair == (-1.0, -1.0) && !a.dry.as_ref().is_some_and(|d| d.tried)) {
-                return (0, pair, vec![], vec![]);
-            }
-            let edges = drawn_edges(&a.w.net, line, &ld);
-            let rows = super::polylines::rows_after(a, line);
-            (0, pair, edges, rows)
-        });
-        let (code, taken, edges, rows) = out.value;
-        let edges = edges.into_iter().filter(|&e| self.w.net.edge_ok(e)).collect();
-        DryClick { code, offer: out.offer, issues: out.issues, taken, edges, rows }
-    }
-
     pub(super) fn added_hop_refusal(&self, id: u32, d: &LineData) -> Option<Issue> {
         let net = &self.w.net;
         let old = net.line_ok(id).then(|| net.line_runs(id));
@@ -1401,15 +1294,6 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
         _ => station,
     };
     Some(crate::track::runs::RunStop { serves: if d.exact { node } else { station }, ..crate::track::runs::RunStop::auto(node) })
-}
-
-/// Tier 4 with the first new partway reversal node, else 1 if `app_path(new.path)` keeps `prev_app`, else 2.
-fn insert_tier(net: &Network, prev_app: &[u32], prev_turns: &[u32], new: &LineData) -> (f64, f64) {
-    match turn_nodes(net, new).into_iter().find(|t| !prev_turns.contains(t)) {
-        Some(t) => (4.0, t as f64),
-        None if prev_app.is_empty() || crate::track::net::app_path(&new.path).windows(prev_app.len()).any(|w| w == prev_app) => (1.0, -1.0),
-        None => (2.0, -1.0),
-    }
 }
 
 /// Edges drawn for a routed `LineData`: its forward path followed by its stored return (when the line runs both ways).

@@ -2619,7 +2619,6 @@
   "stopMarkers.platformTrack": "Binario {num}, {bound, select, east {Direzione est} west {Direzione ovest} north {Direzione nord} south {Direzione sud} other {Doppio senso}}",
   "stopMarkers.remove": "Clicca per rimuovere la fermata",
   "stopMarkers.removeWaypoint": "Clicca per rimuovere il punto di passaggio",
-  "stopMarkers.reverseAt": "{tram, select, true {Clicca per aggiungere una fermata. I tram invertono a {name}} other {Clicca per aggiungere una fermata. I treni invertono a {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Clicca per aggiungere una fermata. I tram invertono alla fine del binario} other {Clicca per aggiungere una fermata. I treni invertono alla fine del binario}}",
   "stopMarkers.reverseSome": "{tram, select, true {Clicca per aggiungere una fermata. I tram invertono a una fermata} other {Clicca per aggiungere una fermata. I treni invertono a una stazione}}",
   "stopMarkers.reversedAt": "{tram, select, true {I tram invertono la marcia a {name}} other {I treni invertono la marcia a {name}}}",

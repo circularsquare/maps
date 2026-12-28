@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Botão direito na primeira ou na última parada para fechar um circuito",
   "stopMarkers.oneWay": "Parada de um só sentido",
   "stopMarkers.remove": "Clique para remover a parada",
-  "stopMarkers.reverseAt": "{tram, select, true {Clique para adicionar uma parada. Os bondes invertem o sentido em {name}} other {Clique para adicionar uma parada. Os trens invertem o sentido em {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Clique para adicionar uma parada. Os bondes invertem o sentido no fim da via} other {Clique para adicionar uma parada. Os trens invertem o sentido no fim da via}}",
   "stopMarkers.reverseSome": "{tram, select, true {Clique para adicionar uma parada. Os bondes invertem o sentido em uma parada} other {Clique para adicionar uma parada. Os trens invertem o sentido em uma estação}}",
   "stopMarkers.reversedAt": "{tram, select, true {Os bondes invertem o sentido em {name}} other {Os trens invertem o sentido em {name}}}",

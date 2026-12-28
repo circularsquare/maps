@@ -2,7 +2,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
-import type { ToClock } from "./protocol";
+import type { HoverEdit, ToClock } from "./protocol";
 import { busQuoteLL } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
@@ -29,10 +29,19 @@ function tailToWorld(data: Float64Array, prefix: number): Float64Array {
   return data;
 }
 
+/** The dry run of the call `applyInner` makes for `op`. */
+function editPath(a: TrackApi, op: HoverEdit): Float64Array {
+  switch (op.op) {
+    case "toggleStop": return a.click_path(op.line, op.station);
+    case "lineVia": return a.via_path(op.line, op.edge, op.slot, op.at);
+    case "dropVia": return a.drop_via_path(op.line, op.index);
+    case "dropExactStop": return a.drop_stop_path(op.line, op.run, op.index);
+  }
+}
+
 const QUERY_HANDLERS: QueryHandlers = {
   trackReach: (a, q) => Float64Array.from(a.track_reach(q.edge, q.slot, q.at)),
-  viaPath: (a, q) => tailToWorld(a.via_path(q.line, q.edge, q.slot, q.at), 3),
-  clickPath: (a, q) => tailToWorld(a.click_path(q.line, q.station), 3),
+  editPath: (a, q) => tailToWorld(editPath(a, q.op), 3),
   stopTiers: (a, q) => a.stop_tiers(q.line),
   markerTiers: (a, q) => a.marker_tiers(q.line),
   loopTiers: (a, q) => a.loop_tiers(q.line),
@@ -41,7 +50,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   linePlatformUsers: (a, q) => new Float64Array(a.line_platform_users(q.line)),
   linePlatformVisits: (a, q) => new Float64Array(a.line_platform_visits(q.line)),
   platformReach: (a, q) => {
-    const d = q.path && q.drop ? a.exact_drop_at(q.line, q.side, q.place, ...q.drop) : a.platform_reach_at(q.line, q.station, q.side, q.place, !!q.path);
+    const d = a.platform_reach_at(q.line, q.station, q.side, q.place, !!q.path);
     return q.path ? tailToWorld(d, 6) : d;
   },
   routeFaults: (a, q) => a.route_faults(new Uint32Array(q.lines), new Uint32Array(q.stations)),
@@ -147,7 +156,7 @@ function unlessCalledOff(api: TrackApi, url: string, ask: () => Float64Array): F
 
 export async function handleQuery(msg: QueryMsg) {
   const q = msg.q;
-  const hover = q.what === "clickPath" || q.what === "viaPath" || q.what === "platformReach";
+  const hover = q.what === "editPath" || q.what === "platformReach";
   const skip = () => send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
   if (msg.sign && await editWaitsBehind()) return skip();
   const a = cs.api!;

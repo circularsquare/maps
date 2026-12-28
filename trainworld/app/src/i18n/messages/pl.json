@@ -2621,7 +2621,6 @@
   "stopMarkers.platformTrack": "Tor {num}, {bound, select, east {na wschód} west {na zachód} north {na północ} south {na południe} other {dwukierunkowy}}",
   "stopMarkers.remove": "Kliknij, aby usunąć przystanek",
   "stopMarkers.removeWaypoint": "Kliknij, aby usunąć punkt trasy",
-  "stopMarkers.reverseAt": "{tram, select, true {Kliknij, aby dodać przystanek. Tramwaje zawracają na {name}} other {Kliknij, aby dodać przystanek. Pociągi zawracają na {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Kliknij, aby dodać przystanek. Tramwaje zawracają na końcu toru} other {Kliknij, aby dodać przystanek. Pociągi zawracają na końcu toru}}",
   "stopMarkers.reverseSome": "{tram, select, true {Kliknij, aby dodać przystanek. Tramwaje zawracają na przystanku} other {Kliknij, aby dodać przystanek. Pociągi zawracają na stacji}}",
   "stopMarkers.reversedAt": "{tram, select, true {Tramwaje zawracają na {name}} other {Pociągi zawracają na {name}}}",

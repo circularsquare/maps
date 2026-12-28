@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Clic dret a la primera o l’última parada per tancar un bucle",
   "stopMarkers.oneWay": "Parada d’un sol sentit",
   "stopMarkers.remove": "Fes clic per treure la parada",
-  "stopMarkers.reverseAt": "{tram, select, true {Fes clic per afegir una parada. Els tramvies canvien de sentit a {name}} other {Fes clic per afegir una parada. Els trens canvien de sentit a {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Fes clic per afegir una parada. Els tramvies canvien de sentit al final de la via} other {Fes clic per afegir una parada. Els trens canvien de sentit al final de la via}}",
   "stopMarkers.reverseSome": "{tram, select, true {Fes clic per afegir una parada. Els tramvies canvien de sentit en una parada} other {Fes clic per afegir una parada. Els trens canvien de sentit en una estació}}",
   "stopMarkers.reversedAt": "{tram, select, true {Els tramvies canvien de sentit a {name}} other {Els trens canvien de sentit a {name}}}",

@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "첫 정차역이나 마지막 정차역을 우클릭해서 순환으로 이으세요",
   "stopMarkers.oneWay": "한 방향 정류장",
   "stopMarkers.remove": "클릭해서 정차역 제거",
-  "stopMarkers.reverseAt": "{tram, select, true {클릭해서 정류장 추가. {name}에서 트램이 회차해요} other {클릭해서 정차역 추가. {name}에서 열차가 회차해요}}",
   "stopMarkers.reverseEnd": "{tram, select, true {클릭해서 정류장 추가. 선로 끝에서 트램이 회차해요} other {클릭해서 정차역 추가. 선로 끝에서 열차가 회차해요}}",
   "stopMarkers.reverseSome": "{tram, select, true {클릭해서 정류장 추가. 어떤 정류장에서 트램이 회차해요} other {클릭해서 정차역 추가. 어떤 역에서 열차가 회차해요}}",
   "stopMarkers.reversedAt": "{tram, select, true {트램이 {name}에서 회차해요} other {열차가 {name}에서 회차해요}}",
