@@ -1,6 +1,7 @@
 // Pure station upgrade constants, passing-track cost/state packing, and eligibility rules.
 // Kept free of browser-runtime imports so tests and workers can import it directly.
 
+import { TRACK_SPECS } from "./trackSpecs";
 import type { StationInput } from "./types";
 
 export const UPGRADE = { terminal: 1, parkRide: 2, waitingRoom: 4, passing: 8 } as const;
@@ -111,7 +112,7 @@ export function upgradeCellState(s: StationInput, bit: number, ctx: UpgradeEligi
     if (on) return "on";
     return ctx.housed ? "housedDisabled" : "available";
   }
-  // Rail or tram station.
+  if (s.kind === TRACK_SPECS.cable.id && (bit === UPGRADE.passing || bit === UPGRADE.terminal)) return "ineligible";
   if (bit === UPGRADE.terminal) {
     if (on) return "on";
     return ctx.oneTrack ? "ineligible" : "available";

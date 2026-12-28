@@ -137,9 +137,12 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - Monorail has a beam 60% of regular track's width and a round pillar dot every 30 m. The dots fade as their spacing falls from five track widths to 2.5. On built track in Line and Traffic views the dot also tints the casing, staying inside regular track's outline.
 - A cable car's track is always double and draws as two thin cables: the monorail's beam at 0.3 of regular track's width,
-  without the pillar dots. A line on it is half a line's width. Its towers stand where the cable bends or leaves a
-  station and at most 300 m apart (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`): a thicker piece on
-  each cable, as wide in every view as regular track in the Level view, a bar between them and a white dot in the middle. They fade as 300 m gets from
+  without the pillar dots. A line on it is half a line's width. A tower stands at each end and bend, including straight joins.
+  Corners less than 40 m apart along a piece form one bend with a tower at its midpoint. A bend within 40 m
+  of a joined end takes the place of the nearer end's tower. Extra towers divide gaps evenly to keep them at most
+  300 m apart. A station replaces towers within 15 m of the stop. Towers appear once the piece is placed and hide with the mode.
+  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables shorten as the
+  cables draw closer together (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`). They fade as 300 m gets from
   five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
 - Maglev track has regular width. A single stroke has a pale middle up to 70% of its width, with at least one device pixel
   of track color on each side. Where less than a pixel remains for the middle, the stroke is solid.

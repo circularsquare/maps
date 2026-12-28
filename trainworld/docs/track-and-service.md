@@ -275,13 +275,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 #### Track settings
 
-- **A cable** (T-7883; no button draws one yet) is a kind of track, always double, one track each way (R115, R116,
-  `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, crosses at most 1 km of open water (`water_span_m`), joins
-  only cable, never branches and carries one line, however many pieces it is drawn in. Its platforms are 20 m, and its price is US$7M a km on any ground.
-  Its stations take no Terminal.
+- **A cable** (T-7883) is a kind of track, always double, one track each way (R115, R116,
+  `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, cannot cross track at its own level and joins
+  only cable, never branches and carries one line, however many pieces it is drawn in. It costs US$10M a km including towers.
+  A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
+  Each vehicle has one cabin. The line uses Simple schedules and automatic stops only.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually
-  drawn tracks.) **Single track** is the track bar's other count (any track type, T-3352; high-speed track costs 0.9x double and upkeep 0.9x, single tram 0.6x its price): cheaper, one
+  drawn tracks.) **Single track** is the track bar's other count (except busways and cables, T-3352; high-speed track costs 0.9x double and upkeep 0.9x, single tram 0.6x its price): cheaper, one
   track for both directions unless it runs one way (below), with sections split at stations; a
   station on it with a platform each way stands on its passing loop, real double track ("Station templates", T-3971), and a one-track
   station is a stop where trains cannot pass. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
@@ -502,7 +503,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stop (`Network::tram_stop`) or a rail station by its track, and drawing or deleting track never changes that. They
   also cross flat (T-3032 below).
   A stop is a station with a 20 to 80 m platform (default 40, remembered apart from rail's), at US$4M
-  at ground and 20% of a train station's price at every other level (US$18M at +1, US$25M at -1; `TrackSpec::station_flat`) and
+  at ground and 20% of a train station's price at every other level (US$18M at +1, US$25M at -1; `TrackSpec::station_price`) and
   US$20 a day upkeep ("Station upkeep by riders"), and takes only the Waiting room and Passage upgrades. A line with a tram stop
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
@@ -2574,7 +2575,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   mask in the pack (T-030), and outside every pack's mask from the world's coarse mask (T-1285).
 - **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 and up, the bridge a ground segment
   becomes included) or a cut and cover tunnel (-1) is refused over more than 30 km of unbroken
-  water, 1 km for a cable (`TrackSpec::water_span_m`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
+  water, including for a cable (`WATER_SPAN_MAX`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
   along the track and across edges that meet at a node in the water. Bored tunnels (-2 and down) have no
   limit, and a bored stretch ends the count. No depth is known, so there is no depth rule. Track
   already built is not refused again, but an edit touching it is checked.
@@ -2842,7 +2843,7 @@ and an amount each time a rider boards or disembarks there, riders changing trai
 |---|---|---|
 | Train, monorail, rubber-tired metro | US$10k | US$10 |
 | the same, underground | US$40k | US$10 |
-| Port | US$2k | US$10 |
+| Port or cable car station | US$2k | US$10 |
 | Tram stop | US$2k | US$5 |
 | Bus station | US$1k | US$2 |
 | Street bus stop | free | free |
@@ -2869,8 +2870,9 @@ rate is the ground, viaduct, cut and cover or bored one times the kind's factor,
 | Tram, off street | US$10k | US$25k, 40k, 90k, 120k |
 | Tram, on streets | US$10k | US$11k, 20k, 50k, 68k |
 | Busway | none | US$35k, 50k, 100k, 130k |
+| Cable | none | US$10k on a viaduct, its only structure |
 
-A maglev train pays US$10 a km, other trains US$50 and a tram US$25. Buses and boats pay nothing. The trains' part is a share of the line's running cost at world prices, by the cars its
+A maglev train pays US$10 a km, other trains US$50 and a tram US$25. Cabins, buses and boats pay nothing. The trains' part is a share of the line's running cost at world prices, by the cars its
 trains run (`wearShare`, game/runningCost.ts), at its countries' upkeep prices. The clock charges it evenly within the hour
 as running cost, into the ledgers' `upkeep`, by region where the line runs; `lineWearADay` is the page's figure for a day.
 It is on top of the flat part: `MoneyState.upkeep`, the track model's figures and a piece of track's own have none of it.

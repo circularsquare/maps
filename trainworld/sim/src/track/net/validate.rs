@@ -141,7 +141,7 @@ impl Network {
     fn crossing_issue(&self, c: &Crossing) -> Issue {
         let overlap = c.kind == CrossKind::Overlap;
         if !overlap && [c.e1, c.e2].iter().any(|&e| self.edge_kind[e as usize].spec().ring) {
-            return Issue::FlatCrossing { e1: c.e1, e2: c.e2 };
+            return Issue::FlatCrossing { e1: c.e1, e2: c.e2, cable: true };
         }
         Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap }
     }
@@ -295,11 +295,15 @@ impl Network {
                 out.push(Issue::GroundOverWater { edge: e, s });
             }
         }
-        if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > spec.water_span_m {
+        if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > WATER_SPAN_MAX {
             out.push(Issue::WaterTooLong { edge: e });
         }
-        if spec.ring && (!self.one_each_way(e) || !self.edge_recs[e as usize].blueprint_nodes().is_empty()) {
-            out.push(Issue::Tracks { edge: e });
+        if spec.ring {
+            if !self.edge_recs[e as usize].blueprint_nodes().is_empty() {
+                out.push(Issue::Cable { edge: e, why: "Branch" });
+            } else if !self.one_each_way(e) {
+                out.push(Issue::Cable { edge: e, why: "Pair" });
+            }
         }
     }
 
@@ -385,11 +389,10 @@ impl Network {
 
     /// The longest stretch of viaduct or cut and cover over unbroken water that runs through edge
     /// `e`, m, counting the same stretch on the edges meeting it at a node in the water (T-1930).
-    /// Stops adding past its kind's `water_span_m`, which every piece it can meet shares.
     pub(super) fn bridged_water_through(&self, e: u32) -> f64 {
         const TOL: f64 = 1.0;
         let len = self.edge_len[e as usize];
-        let most = self.edge_kind[e as usize].spec().water_span_m;
+        let most = WATER_SPAN_MAX;
         let mut best = 0.0f64;
         for r in self.bridged_water(e) {
             let mut total = r[1] - r[0];
@@ -530,7 +533,7 @@ impl Network {
             out.push(Issue::JoinsOwnOnly { node: n, kind: highest });
         }
         if p.ends().len() > 1 && self.edge_kind[(p.ends()[0] >> 1) as usize].spec().ring && (p.ends().len() > 2 || self.one_sided(n)) {
-            out.push(Issue::Tracks { edge: p.ends()[0] >> 1 });
+            out.push(Issue::Cable { edge: p.ends()[0] >> 1, why: "Branch" });
         }
         let on_busway = busway || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
         if on_busway && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {

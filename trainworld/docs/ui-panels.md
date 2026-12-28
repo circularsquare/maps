@@ -152,7 +152,7 @@ date moves nothing.
   before that), and over dead space. The zone named is the focused zone ([ui-demand-views.md](ui-demand-views.md)).
 - **Transit by mode** (`game/transitModes.ts`): with Settings' "Show transit by mode" (off
   by default) every such bar (this one and the World's, the Cities tab's, the city view's two, the far-zoomed city's
-  hover, both trip explorers') draws its transit part as ferry, monorail, tram, rubber-tired metro, metro, train, high speed,
+  hover, both trip explorers') draws its transit part as ferry, monorail, cable car, tram, rubber-tired metro, maglev, metro, train, high speed,
   intercity and bus (high speed: a line of high-speed trains), teal to blueish purple, the same in both themes and every
   bubble scheme. Metro and intercity take their icon colors, close to train's and high speed's, so every hoverable bar
   names the types (Anita, 12-27: "nearly identical colors is fine. like people can just mosue over it to see the
@@ -660,7 +660,7 @@ with every section showing while searching.
     open, not remembered, so a reload never opens on a map missing a level; 0 also hides every bus and ferry line with its stops
     and ports, from the map and the schematic, while a raised busway or bus station goes by its own level;
   - under them icon buttons for every mode offered (`modeShown`) or hidden now, whether or not the game has any (Train, High
-    speed, Tram, Monorail, Rubber-tired metro, Bus and Ferry, the Lines tab's Type icons, each white with its icon in its
+    speed, Tram, Monorail, Rubber-tired metro, Maglev, Cable car, Bus and Ferry, the Lines tab's Type icons, each white with its icon in its
     `MODE_ICON_COLOURS` mode colour, lit and unlit like the level buttons), a click removes that kind's lines and their
     vehicles, its track (a busway is the buses') and the stations no shown kind uses (one stays while its own kind or any line
     stopping there is shown), with their names and marks, from the map and the schematic, picks and snaps passing over them,

@@ -632,6 +632,8 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::JoinsOwnOnly { kind, .. } => format!("JoinsOwnOnly:{kind:?}"),
         Issue::KeepsKind { kind, .. } => format!("KeepsKind:{kind:?}"),
+        Issue::Cable { why, .. } => format!("Cable:{why}"),
+        Issue::FlatCrossing { cable: true, .. } => "FlatCrossing:Cable".into(),
         Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
         Issue::NoRoomToSpread { split: true, .. } => "NoRoomToSpread:Split".into(),
         // T-6067: what the platform meets, the node it meets it at (-1 for none), and m of room (-1: moving fits)

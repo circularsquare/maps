@@ -6,7 +6,7 @@
 import { figuresFit, runsFit } from "./lineRuns";
 import type { DemandView, LineDemand } from "./demand";
 import { baseTrips, busUpkeepDay, fareMulOf, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
-import { blendLevels, specOf } from "./trackKinds";
+import { blendLevels, specOf, TRACK_SPECS } from "./trackKinds";
 import { builtShare } from "./trackShare";
 import type { MoneyState } from "../workers/protocol";
 import { zoneCountry, type CityId } from "./cities";
@@ -177,15 +177,16 @@ export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?:
   const km = e.lengthM / 1000, share = builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle), spec = specOf(e);
   return (km * upkeepRateAt(e, m).rate * share * spec.upkeep - km * spec.upkeepCut * share) * m.economy;
 }
-type StationTerms = Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepStop" | "upkeepBusStation" | "economy">;
+type StationTerms = Pick<MoneyState, "upkeepPort" | "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepStop" | "upkeepBusStation" | "economy">;
 /** T-867: a station's flat upkeep a day (sim `UpkeepRates`; what its riders cost: `useByStop`), without what is bought on
  * it; T-2619: dearer below ground, as the track model counts it (`cost::station_upkeep`) */
-export const stationUpkeepOf = (m: StationTerms, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean }) =>
+export const stationUpkeepOf = (m: StationTerms, s: Pick<StationInput, "level" | "kind" | "tram" | "brt" | "onePlatform"> & { port?: unknown }) =>
+  s.port || s.kind === TRACK_SPECS.cable.id ? (m.upkeepPort ?? 0) * m.economy :
   s.tram ? m.upkeepStop * m.economy : s.brt ? m.upkeepBusStation * m.economy : stationUpkeep(m, s.level) * (s.onePlatform ? m.upkeepOnePlatform : 1);
 /** T-3922: a station's or port's flat upkeep a day, US$, what is bought on it included (as the track model's
  * `upkeep_shares` counts it) */
-export const nodeUpkeepOf = (m: StationTerms & Pick<MoneyState, "upkeepPort">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean; port?: unknown; upgradeUpkeep?: number }) =>
-  (s.port ? (m.upkeepPort ?? 0) * m.economy : stationUpkeepOf(m, s)) + (s.upgradeUpkeep ?? 0);
+export const nodeUpkeepOf = (m: StationTerms, s: Parameters<typeof stationUpkeepOf>[1] & { upgradeUpkeep?: number }) =>
+  stationUpkeepOf(m, s) + (s.upgradeUpkeep ?? 0);
 export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "economy">, level: number) =>
   blendLevels(level, (w) => (w < 0 ? m.upkeepStationUnder : m.upkeepStation)) * m.economy;
 

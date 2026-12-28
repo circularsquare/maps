@@ -20,7 +20,7 @@ import { cancelLink, joining, linking, linksAmong, startJoin, stationNodes, unli
 import { shiftAt } from "../../game/localTime";
 import { copyStationLayout } from "../../game/stationLayout";
 import { display, selection } from "../../game/ui";
-import { specOf } from "../../game/trackKinds";
+import { specOf, TRACK_SPECS } from "../../game/trackKinds";
 import { stationVehicle, vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { platformRefusal } from "../../game/issues";
@@ -484,6 +484,7 @@ function upkeepRule(m: MoneyState, s: StationInput): string {
   return s.brt ? tr("stationInspector.brtUpkeepRiders", { price: day(m.upkeepBusStation), rider: rider(m.upkeepRiderBus) })
     : s.port ? tr("stationInspector.portUpkeepRiders", { price: day(m.upkeepPort), rider: rider(m.upkeepRider) })
     : s.tram ? tr("stationInspector.tramUpkeepRiders", { price: day(m.upkeepStop), rider: rider(m.upkeepRiderStop) })
+    : s.kind === TRACK_SPECS.cable.id ? tr("stationInspector.cableUpkeepRiders", { price: day(m.upkeepPort), rider: rider(m.upkeepRider) })
     : tr("stationInspector.stationUpkeepRiders", { under: day(m.upkeepStationUnder), other: day(m.upkeepStation), rider: rider(m.upkeepRider) });
 }
 

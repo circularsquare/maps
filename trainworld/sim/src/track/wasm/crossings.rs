@@ -377,7 +377,7 @@ impl TrackApi {
 
     fn map_add_track_issue(edge: u32, issue: Issue) -> Issue {
         match issue {
-            Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge, why: "NoFit" },
+            Issue::Tracks { .. } | Issue::Cable { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge, why: "NoFit" },
             i => i,
         }
     }

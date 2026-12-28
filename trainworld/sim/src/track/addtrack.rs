@@ -562,7 +562,7 @@ impl Network {
 
     /// Whether piece `e` can take one more track (shared by `segment_ops` and `platform_windows`).
     pub(crate) fn can_add_track(&self, e: u32) -> Result<(), Issue> {
-        if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.edge_recs[e as usize].n() as usize >= MAX_TRACKS {
+        if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.edge_kind[e as usize].spec().ring || self.edge_recs[e as usize].n() as usize >= MAX_TRACKS {
             return Err(Issue::AddTrack { edge: e, why: "NoFit" });
         }
         if self.edge_recs[e as usize].is_crossover() {

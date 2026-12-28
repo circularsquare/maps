@@ -619,7 +619,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
     let mut blamed = vec![];
     for i in issues {
         match *i {
-            Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => pair(e1, e2, &mut out),
+            Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => pair(e1, e2, &mut out),
             Issue::Geom { edge: e, .. }
             | Issue::GroundOverWater { edge: e, .. }
             | Issue::WaterTooLong { edge: e }
@@ -627,6 +627,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::StationTrack { edge: e }
             | Issue::EdgeLoop { edge: e }
             | Issue::Tracks { edge: e }
+            | Issue::Cable { edge: e, .. }
             | Issue::NodeHeading { edge: e, .. }
             | Issue::SplitPoint { edge: e, .. }
             | Issue::NoRoomForCrossover { edge: e }
@@ -830,7 +831,9 @@ impl TrackApi {
         let before = flat(net);
         let mut kept = KeptTrial::default();
         let new_flats = |tw: &TrackWorld| -> Vec<Issue> {
-            flat(&tw.net).iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing { e1: k.0, e2: k.1 }).collect()
+            flat(&tw.net).iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing {
+                e1: k.0, e2: k.1, cable: [k.0, k.1].iter().any(|&e| tw.net.edge_kind[e as usize].spec().ring),
+            }).collect()
         };
         let try_check = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
             let new = tw.trial_check(Op::Batch(ops), &new_flats)?;

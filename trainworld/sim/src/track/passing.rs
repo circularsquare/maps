@@ -38,7 +38,7 @@ fn passing_candidate(net: &Network, n: u32) -> Result<(), Issue> {
     if d.one != 0 && !(net.node_tracks(n) == 1 && net.leg_stop(n)) {
         return Err(Issue::OneTrackHere { node: n });
     }
-    if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || super::loops::on_loop(net, n, false) || net.station_passing_state(n) > 0 {
+    if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || net.node_kind(n).spec().ring || super::loops::on_loop(net, n, false) || net.station_passing_state(n) > 0 {
         return Err(here);
     }
     Ok(())

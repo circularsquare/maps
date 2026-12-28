@@ -1,4 +1,4 @@
-// T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, monorail, rubber-tyred, maglev, bus, ferry).
+// T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, monorail, rubber-tyred, maglev, cable car, bus, ferry).
 // Plain mode lists across the UI (Show modes, Diagram mode buttons, Settings' Line shapes, route-mode shortcut keys)
 // derive from here, as do the line types (Lines tab Type column and gear). Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
 // Modes window (ui/ModesSheet.tsx).
@@ -14,10 +14,10 @@ import { autoKind, buildModes, setTrackType, STATION_TRACKS, stationChoice, trac
 import type { Vehicle } from "./vehicle";
 
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
-export type ModeIconKey = "train" | "highSpeed" | "tram" | "monorail" | "rubberTyred" | "maglev" | "bus" | "ferry";
+export type ModeIconKey = "train" | "highSpeed" | "tram" | "monorail" | "rubberTyred" | "maglev" | "cable" | "bus" | "ferry";
 
 /** Modes with a box in the Modes window (train is always offered). */
-export type GearMode = "hsr" | "tram" | "monorail" | "rubberTyred" | "maglev" | "bus" | "ferry";
+export type GearMode = "hsr" | "tram" | "monorail" | "rubberTyred" | "maglev" | "cable" | "bus" | "ferry";
 
 /** The Modes window's groups, in its order. `oneBox`: one box on the group's line instead of one per mode. */
 export const MODE_GROUPS = [
@@ -53,6 +53,7 @@ export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } =
   monorail: { id: "monorail", name: "transitModes.monorail", icon: "monorail", group: "ownTrack", colour: MODE_ICON_COLOURS.monorail, gear: false },
   rubberTyred: { id: "rubberTyred", name: "transitModes.rubberTyred", icon: "rubberTyred", group: "ownTrack", colour: MODE_ICON_COLOURS.rubberTyred, gear: false },
   maglev: { id: "maglev", name: "transitModes.maglev", icon: "maglev", group: "ownTrack", colour: MODE_ICON_COLOURS.maglev, gear: false },
+  cable: { id: "cable", name: "transitModes.cable", icon: "cable", group: "ownTrack", colour: MODE_ICON_COLOURS.cable, gear: false },
   bus: { id: "bus", name: "transitModes.bus", icon: "bus", group: "streets", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
   ferry: { id: "ferry", name: "transitModes.ferry", icon: "ferry", group: "water", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
 };
@@ -122,6 +123,7 @@ export const STATION_KINDS: Readonly<Record<StationKind, (typeof STATION_TRACKS)
   monorail: { ...STATION_TRACKS.monorail, mode: "monorail", name: "toolBar.monorailStation", icon: "monorail", colour: MODE_ICON_COLOURS.monorail },
   rubberTyred: { ...STATION_TRACKS.rubberTyred, mode: "rubberTyred", name: "toolBar.rubberTyredStation", icon: "rubberTyred", colour: MODE_ICON_COLOURS.rubberTyred },
   maglev: { ...STATION_TRACKS.maglev, mode: "maglev", name: "toolBar.maglevStation", icon: "maglev", colour: MODE_ICON_COLOURS.maglev },
+  cable: { ...STATION_TRACKS.cable, mode: "cable", name: "toolBar.cableStation", icon: "cable", colour: MODE_ICON_COLOURS.cable },
   bus: { ...STATION_TRACKS.bus, mode: "bus", name: "stationInspector.brtStation", icon: "brt", colour: MODE_ICON_COLOURS.brt },
   port: { ...STATION_TRACKS.port, mode: "ferry", name: "stationInspector.port", icon: "anchor", colour: MODE_ICON_COLOURS.ferry },
 };

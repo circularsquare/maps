@@ -180,7 +180,7 @@ impl TrackApi {
             self.refuse(Issue::NoSuchEdge { edge });
             return vec![];
         }
-        let pick = Pick { template, count, pt: Some([px, py]), room: true };
+        let pick = self.station_pick_for(edge, Pick { template, count, pt: Some([px, py]), room: true });
         let s = self.w.net.project(edge, x, y).0;
         let st = StationData { platform, name: String::new(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
         let plan = match self.resolve_edge_pick(edge, s, platform, pick) {
@@ -526,7 +526,16 @@ impl TrackApi {
         self.station_on_edge(id, s, platform, st, dry, pick)
     }
 
+    fn station_pick_for(&self, edge: u32, pick: Pick) -> Pick {
+        if self.w.net.edge_kind[edge as usize].spec().ring {
+            Pick { template: TEMPLATE_SIDE, count: 2, ..pick }
+        } else {
+            pick
+        }
+    }
+
     fn station_on_edge(&mut self, id: u32, s: f64, platform: u16, st: StationData, dry: bool, pick: Pick) -> u32 {
+        let pick = self.station_pick_for(id, pick);
         let plan = match self.resolve_edge_pick(id, s, platform, pick) {
             Ok(p) => p,
             Err(i) => {

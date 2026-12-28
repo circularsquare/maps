@@ -2,6 +2,9 @@
 
 use super::*;
 
+// A station on track always has tracks, so the packed row can reserve zero for a flat price (Blueprint.tsx).
+const FLAT_STATION: u8 = 0;
+
 const QUANTITY_EPSILON: f64 = 1e-6;
 
 enum Built {
@@ -169,6 +172,8 @@ impl Rows {
             self.plain(12, 1.0, price);
         } else if net.station_road(id).is_some() {
             self.plain(17, 1.0, price);
+        } else if matches!(net.node_kind(id).spec().station_price, StationPrice::Flat(_)) {
+            self.add(1, level, FLAT_STATION, false, 0, 1.0, price);
         } else {
             let tracks = net.priced_tracks(n, net.station_tracks(id), built);
             self.add(1, level, tracks, wet, 0, 1.0, price);
