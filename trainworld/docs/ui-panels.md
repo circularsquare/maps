@@ -191,48 +191,53 @@ date moves nothing.
   says that terrain or the map could not load or is on its way, that edits are held while paused, and what a click waits for. On
   a map column under 520 px the tag (and the busy tag after it) goes under the day and night picture at the top right,
   right-aligned and as wide as its text (`MapSky`), taking no row of its own; the demand row stops short of the day and night
-  picture at the top right. Top-centre bars and notices can share the find button's row. **"Calculating trips here…"** shows
-  whenever the trips of the zone in view are rough, early, from before an edit or from the last session's cache, or while its
-  detailed solve is on the way; when the solve doing it is a whole one over several zones (a game's load, an intercity edit's
-  whole solve after its local one) it says **"Calculating trips in 171 cities…"** instead, the zones that solve has still to
-  finish (`demandScope`, `demandSolving`), since that takes much longer on a big game than the zone in view alone, except while
-  a game's load solves the zone in view on its own first, which says "Calculating trips here…"; it goes once the zone in view's
-  figures are final, though other zones still solve, but with no zone in view it shows through a whole solve of several zones,
-  and a zone solved on its own first counts as final at its last round. The tag shows all the while the clock is capped (below):
-  when the zone in view is final and the cap still holds for an edit, it says **"Calculating trips after your change…"**. It
-  says the same while an intercity edit's whole solve runs after its local result showed, until that solve's final: the local
-  result keeps the longer trips and other zones' riders as they were before the edit (a line with no trains left can read tens
-  of thousands). A city edit's solve ends at its local result, and the tag with it; the idle refresh after it shows nothing
-  unless an edit waits for it [docs/demand-runtime.md]. While capped, the tag's hover says "Time capped at 4x while calculating
-  trips". With "Recalculate trips while paused" off, edits made while paused say "Trips recalculate when you unpause"; a basemap
-  missing its tiles for 3 s says "Loading map…". After an edit the hover's first line is the time left: on "Calculating trips
-  after your change…" to the edit's final, on the recomputing tag to the zone in view's figures; "About 5 min left" in whole
-  minutes, "Less than a minute left" under 60 s, "Time left not known yet" before the solve has a plan, or while units whose
-  populations mostly have no timed pass are left and none like them has ended (the first edit after some loads of a big game).
-  Each solving worker times its units of the solve (a period of a local solve, a round of a period of a cluster solved whole,
-  the zone in view's split free flow) by its populations' last passes, at the pace this solve and the last edit's ran against
-  them, period by period, and a unit with no passes by its populations at this solve's time a population; the slowest worker's
-  time, plus the page's wait between the local and the whole solve and the last edit's stretch from its last unit to its
-  figures, is the estimate; with a newer edit waiting for that solve's final, as long again as the running solve's whole time
-  (not for one made in the first 10 s of a local solve, which likely goes at its local result). A newer edit that stops the
-  running whole solve (in its first 40%) starts the time left and the tag's bar again from the new solve. It is one wait, as the
-  loading card's (Loading, "Every wait's time left is worked out fresh"): its time left is the workers' figure of the moment, so
-  it can go up when a unit runs over. **"Calculation 1 day behind"** ("Calculation 3 days behind") takes the tag's place when a
-  whole game day or more has passed since the oldest edit no solve's final covers yet (`demandBehindFrom`) while a line is in
-  `linesPending` or the zone in view is recomputing. A line stops contributing to `behindDays` at its local result, even if its
-  label stays up for intercity trips. While the edit changes the zone in view's figures the split is faded, the figures held; a
-  zone the edit does not touch, or whose cluster is already done, keeps its split unfaded. The split's hover ends "(calculating
-  trips…)" in the same cases. A city loading later shows "Loading data" with a thin bar after it (Loading, below). Every status
-  text has a thin bar after it and nothing before it (no bar on a failure or on edits held while paused), past half only where
-  measured (Loading, "Every bar passes half only on a measured time left"): the load's own bar for "Loading data"; a zone's bar
-  (`zoneLoads`) for a wait on a zone's load, for data or bubbles on their way and a click waiting on a zone; else, while a solve
-  runs (a recomputing, behind or capped status, and data, bubbles or a click waiting behind it), the share of the wait by the
-  time left its hover gives, measured while a load's solve's passes or the workers' units bound it, and at empty until it has a
-  first estimate; terrain downloads finished of the most waiting at once (measured); and where nothing measures the work, a wait
-  expected to take as long as the last such one did, 3 s for the first (a guess). Only the load's bar has a hover; the others
-  pass the pointer to the tag. The figures change in one step when a detailed solve lands [docs/demand-runtime.md "Levels of
-  detail"]. No grey and no bar: those stay for a zone with no figures. A rough zone's city view, opened from elsewhere, and the
-  Cities list mark nothing: rough figures are close enough (Anita, 2026-10-28).
+  picture at the top right. Top-centre bars and notices can share the find button's row.
+
+  **"Calculating trips here…"** shows whenever the trips of the zone in view are rough, early, from before an edit or from the
+  last session's cache, or while its detailed solve is on the way; when the solve doing it is a whole one over several zones (a
+  game's load, an intercity edit's whole solve after its local one) it says **"Calculating trips in 171 cities…"** instead, the
+  zones that solve has still to finish (`demandScope`, `demandSolving`), since that takes much longer on a big game than the
+  zone in view alone, except while a game's load solves the zone in view on its own first, which says "Calculating trips here…";
+  it goes once the zone in view's figures are final, though other zones still solve, but with no zone in view it shows through a
+  whole solve of several zones, and a zone solved on its own first counts as final at its last round. The tag shows all the
+  while the clock is capped (below): when the zone in view is final and the cap still holds for an edit, it says **"Calculating
+  trips after your change…"**. It says the same while an intercity edit's whole solve runs after its local result showed, until
+  that solve's final: the local result keeps the longer trips and other zones' riders as they were before the edit (a line with
+  no trains left can read tens of thousands). A city edit's solve ends at its local result, and the tag with it; the idle
+  refresh after it shows nothing unless an edit waits for it [docs/demand-runtime.md]. While capped, the tag's hover says "Time
+  capped at 4x while calculating trips". With "Recalculate trips while paused" off, edits made while paused say "Trips
+  recalculate when you unpause"; a basemap missing its tiles for 3 s says "Loading map…".
+
+  After an edit the hover's first line is the time left: on "Calculating trips after your change…" to the edit's final, on the
+  recomputing tag to the zone in view's figures; "About 5 min left" in whole minutes, "Less than a minute left" under 60 s,
+  "Time left not known yet" before the solve has a plan, or while units whose populations mostly have no timed pass are left and
+  none like them has ended (the first edit after some loads of a big game). Each solving worker times its units of the solve (a
+  period of a local solve, a round of a period of a cluster solved whole, the zone in view's split free flow) by its
+  populations' last passes, at the pace this solve and the last edit's ran against them, period by period, and a unit with no
+  passes by its populations at this solve's time a population; the slowest worker's time, plus the page's wait between the local
+  and the whole solve and the last edit's stretch from its last unit to its figures, is the estimate; with a newer edit waiting
+  for that solve's final, as long again as the running solve's whole time (not for one made in the first 10 s of a local solve,
+  which likely goes at its local result). A newer edit that stops the running whole solve (in its first 40%) starts the time
+  left and the tag's bar again from the new solve. It is one wait, as the loading card's (Loading, "Every wait's time left is
+  worked out fresh"): its time left is the workers' figure of the moment, so it can go up when a unit runs over.
+
+  **"Calculation 1 day behind"** ("Calculation 3 days behind") takes the tag's place when a whole game day or more has passed
+  since the oldest edit no solve's final covers yet (`demandBehindFrom`) while a line is in `linesPending` or the zone in view
+  is recomputing. A line stops contributing to `behindDays` at its local result, even if its label stays up for intercity trips.
+  While the edit changes the zone in view's figures the split is faded, the figures held; a zone the edit does not touch, or
+  whose cluster is already done, keeps its split unfaded. The split's hover ends "(calculating trips…)" in the same cases. A
+  city loading later shows "Loading data" with a thin bar after it (Loading, below).
+
+  Every status text has a thin bar after it and nothing before it (no bar on a failure or on edits held while paused), past half
+  only where measured (Loading, "Every bar passes half only on a measured time left"): the load's own bar for "Loading data"; a
+  zone's bar (`zoneLoads`) for a wait on a zone's load, for data or bubbles on their way and a click waiting on a zone; else,
+  while a solve runs (a recomputing, behind or capped status, and data, bubbles or a click waiting behind it), the share of the
+  wait by the time left its hover gives, measured while a load's solve's passes or the workers' units bound it, and at empty
+  until it has a first estimate; terrain downloads finished of the most waiting at once (measured); and where nothing measures
+  the work, a wait expected to take as long as the last such one did, 3 s for the first (a guess). Only the load's bar has a
+  hover; the others pass the pointer to the tag. The figures change in one step when a detailed solve lands
+  [docs/demand-runtime.md "Levels of detail"]. No grey and no bar: those stay for a zone with no figures. A rough zone's city
+  view, opened from elsewhere, and the Cities list mark nothing: rough figures are close enough (Anita, 2026-10-28).
 - **Busy** [`ui/BusyTag.tsx`, `game/busy.ts`]: when the page is about to freeze for a while working something out, a tag in the
   status tag's style after it on the same row says what, in a word or a few, with no hover: "Drawing the network" (the network
   redrawn whole, at a new draw anchor) and "Updating the network" (a state after an edit). The tag is drawn and a frame painted
