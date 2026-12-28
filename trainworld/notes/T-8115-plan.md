@@ -6,6 +6,17 @@ Built on T-7781's tree (`t7781`), which lands first. Paths below are under `trai
 about 43 s -> 15 s. These are worked out from counted states, not measured on a build of the fix. What is left is a different fault
 (see "What stays slow"). Size: about 100 lines of code and 50 of test.
 
+## Asked during the build: the player takes a new crossover out (track lead, 12-28; by reading, nothing run)
+
+**Keep it as built.** On a line whose waypoint makes it double back, with its only existing trip over twice the least time, the game lays another crossover 20 m along when the player takes one out, and goes the long way once that is out too.
+
+- R63 keeps the game off the same spot only. A line with no other way already gets its crossover somewhere else when one is taken out (`lay_input` puts that candidate aside and searches again). A way of over twice the least time now counts the same.
+- A condition for that one click wouldn't last: the line's next stop edit has the near limit again and would lay the crossover then. To last, it would have to hold for every line with a removed crossover.
+- It would also bring the full search back on just that click, where the line may have no trip left on its track: the runaway this task removes.
+- A player who wants no crossover takes the second one out as well, or switches automatic crossovers off.
+
+**`end_trip` is right as a rule:** what is laid stays only if the final trip crosses it, the same as `T-7751-plan3.md`. The review looks at one thing: that it never takes off a crossover the line waits for (`waits_for`), on a running line with a planned station at its end.
+
 ## The cause
 
 - `Pass::search` (`net/cycle.rs`) looks for a trip on existing track. With a waypoint one row late, the line must double back, and on
