@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
   - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
   - Goal: You read it before paying, and it is true of what the click then does
-- T-8149 [P2] {L:small-fixes} The page shows the pink train while its scripts load (taking, 2026-12-28, agent t8149)
+- T-8149 [P2] {L:small-fixes} The page shows the pink train while its scripts load
   - Context: Anita, 12-28, about T-8088's logo on the blank page: 'it looks a bit cold. i'm wondering if we could reuse a version of this loading thing. with the pink train. doesnt have to be animated if thats hard. would be nice to have a progress bar.' She sent the loading card.
   - Goal: The blank page shows the loading card's pink train, the word Loading and an honest progress bar, and passes into the real card or start menu without a jump.
 - T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines
@@ -136,7 +136,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence
   - Context: Anita, 12-28, on issues.crossing (three sentences): 'also this rejection is too verbose. we dont need to say all this.' It becomes 'One track is still on its ramp where they cross.' Other refusals of track and stations run as long or say what to do: a list old to new goes to her first (docs/text-style.md example 28).
   - Goal: Every refusal says what is in the way in one short sentence, in all languages, and nothing about what to do.
-- T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode (taking, 2026-12-28, agent t8164)
+- T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode
   - Context: Anita, 12-28: 'whatever i set in auto mode just like applied to whatever im placing in auto mode'. Today 15 cars on Auto counts for train stations only; a maglev station gets its own 10. A tram stop then takes 4, the closest it can. Her words and the plan: notes/T-8164-plan.md.
   - Goal: On Auto the bar's length goes for every kind of station, or the closest it allows; a kind's own length counts only when picked.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -278,7 +278,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed
+- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed (taking, 2026-12-28, agent t8158)
   - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. Cause: one ramp that doesn't fit shortens every ramp of the drawn track to 200 m (notes/T-7581-maglev-ramps.md). High speed does the same.
   - Goal: An automatic ramp on maglev track doesn't slow it below what the kind and the slope allow, and the figure shown is the true one.
 - T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
