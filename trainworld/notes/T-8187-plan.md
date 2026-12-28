@@ -1,5 +1,11 @@
 # T-8187 plan: a running line with an unbuilt stop gets its riders
 
+**After the check (12-28, notes/T-8187-check.md, PASS WITH FIXES). These win over the text below:**
+1. R44 already names 5 tests, the most a row may have: put the new case into an existing R44 test (`t3348_split_legs_stop_each_way_on_its_own_leg` in `wasm/perdir_tests.rs`, if it fits there) instead of adding a sixth. No row of track-rules.md is added.
+2. Build the tree's WASM (`agent_cargo.py wasm`) before the Boston game run.
+3. A train that reverses at an unbuilt stand-in: `bare` in `build.rs` filters `reversals` against `visits.entries()`, made before `build_run`. Take it from the stops the run really makes, so `run.turn` and `bare` agree.
+A loop's last stop needs nothing extra (check, point 3).
+
 Written 12-28 by reading master and tree t8155's note. No test, build or game was run. One small script (not in the repo) read the bytes of save files on disk.
 Paths are under `trainworld/` unless whole.
 
@@ -119,7 +125,7 @@ No uncommitted change to `service/build.rs`, `wasm/links.rs` or `stand_in_tests.
 ## Production files
 - trainworld/sim/src/track/service/build.rs#build_run
 - trainworld/sim/src/track/wasm/links.rs#line_parts
-- trainworld/sim/src/track/wasm/stand_in_tests.rs#* (new test)
+- trainworld/sim/src/track/wasm/perdir_tests.rs#*
 - trainworld/docs/track-and-service.md
 - trainworld/docs/track-rules.md (R44's test list)
 

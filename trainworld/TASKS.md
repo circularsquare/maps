@@ -48,7 +48,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
   - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
-- T-8187 [P2] {L:solve-speed} {waits:its plan check} A running line at an unbuilt station gets no riders
+- T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders
   - Context: A player's shared Boston game: Green Line A and the Orange Line run, but going out their trains stand at a planned station joined to the listed one. Construct and the built check cover only the way back, and packService then drops the whole line from the riders. Plan: notes/T-8187-plan.md
   - Goal: A line whose trains run gets its riders, and its trains pass a station that isn't built
 
@@ -426,9 +426,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
   - Context: Written by a cloud builder (d92ea18db, d2845985d on origin/claude/busy-meitner-43a701); its review says FIX 1 (artifacts/trainworld/review/cloud-T-8108-code-written-neon.md). A joint dropped on a built ramp is accepted and Construct then refuses. joints_follow refuses it with SplitPoint, as net/paths.rs does, plus a test. New tree once T-8057 is on master, Neon.
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
-- T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing
-  - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Plan: notes/T-8166-plan.md, about 50 minutes, Neon.
-  - Goal: Track that is already there can change to a level where it crosses other track flat, and the price has the crossing in it.
 - T-8174 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} Single tracks keep the direction they were laid with
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
@@ -525,9 +522,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs
-  - Context: Found planning T-8034 (notes/T-8034-plan.md): demand_mem passes the solver only bus stretches and gaps, so the landing's figure diff misses changes to tram stops, stairs, passages, spans, islands and carry-on runs. Its --next run also uses today's riders a car for Train and High speed (notes/T-8014.md, end).
-  - Goal: demand_mem gives the solver every network input the game does, under today's and the next rules
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
