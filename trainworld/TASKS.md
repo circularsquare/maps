@@ -606,6 +606,9 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
+- T-8162 [P2] {L:region-redraws} Fill the empty land in Malaysia and Brunei
+  - Context: Anita 12-28: gaps near Brunei and in the center of the peninsula. 1.4M people are in no zone, nearly all because districts under 20 people a km2 are skipped. Studied: six new zones, and Kuching and Bandar Seri Begawan grow a little. Needs her look at the map and her OK for a 256 MB map file. After T-8110.
+  - Goal: Malaysia and Brunei have no empty land where people live, and no existing zone loses land.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
