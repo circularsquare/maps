@@ -84,10 +84,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} A waypoint on unjoined track gets its answer at once
-  - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
-  - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
-  - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
 - T-7973 [P2] {L:edit-speed} {waits:T-7911; then the track lead plans its fourth part} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
@@ -95,11 +91,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8125 [P2] {L:edit-speed} {after:T-7805} The route estimate reverses a train only where it could
+- T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
-- T-8142 [P2] {L:edit-speed} {after:T-7805} A waypoint behind blueprint track doesn't freeze the game
+- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game (taking, 2026-12-28, agent t8142)
   - Context: Counted in T-8115, on master too: on the big save a waypoint on a blueprint way round takes 573-610 G on line 227 (110-165 s) and 600-773 G on line 35. With only its middle built, line 227 wasn't done after 20 minutes. notes/T-8115.md.
   - Goal: Such a waypoint takes about as long as one on built track
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -112,9 +108,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
   - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
   - Goal: You read it before paying, and it is true of what the click then does
-- T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines
-  - Context: At Shin-Osaka (0.5.2, report 1798408322, two pictures) picking one of six tracks lists the lines of another; inside and outside look swapped against the station panel and the trains drawn. Perhaps the same: Andy picks platform 4 and the panel shows 3 (0.5.1, 1798209216). T-7971 changed the highlight only, as far as read.
-  - Goal: The lines listed, the trains drawn and the platform number agree on every track of a wide station
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
@@ -122,13 +115,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8170 [P3] {L:small-fixes} Sao Paulo's line 6 doesn't step sideways
+- T-8170 [P3] {L:small-fixes} {waits:T-7911 part 1 on master} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
 - T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
   - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
   - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
-- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line
+- T-8172 [P3] {L:small-fixes} {waits:T-8019 on master} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -265,12 +258,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed
-  - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. Cause: one ramp that doesn't fit shortens every ramp of the drawn track to 200 m (notes/T-7581-maglev-ramps.md). High speed does the same.
-  - Goal: An automatic ramp on maglev track doesn't slow it below what the kind and the slope allow, and the figure shown is the true one.
-- T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
-  - Context: {after:T-8158} Anita, 12-28: 'if i put it near the water, it's like assuming something about how i want the ramp and then saying a platform blocks it.' The river is closer than the 750 m ramp, so the game lifts the piece laid before into Fitler Square's platform. Replayed on her save; fix about 40 lines, notes/T-7581-maglev-ramps.md.
-  - Goal: A lifted piece that hits something is dropped, shorter ramps are tried, and otherwise it says 'Not enough space for bridge ramps'.
 - T-8180 [P2] {L:other-modes} {waits:T-7883 stage 4 on master} Maglev lines look different from regular ones zoomed out
   - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
   - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
@@ -391,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8163 [P3] {L:track-simplify} Waypoint clicked on a one-way loop's other rail
   - Context: From T-8148's look at the landing build: on a one-way loop over double track, a waypoint put on the rail the line doesn't use is accepted, but goes between two other stops, with empty rows in the list. No player reported it. Steps and pictures: notes/T-8148.md.
   - Goal: A waypoint on the rail the loop does not use goes between the stops where the player clicked, or is refused there.
-- T-8167 [P3] {L:track-simplify} {after:T-8153} One way to number a piece's tracks
+- T-8167 [P3] {L:track-simplify} One way to number a piece's tracks
   - Context: Two functions, line_path_tracks and line_back_tracks, still number tracks the way T-8153 drops, and no app code reads them. checks/lib/edit-steps.mjs passes such a number where a slot is expected, so its waypoint steps can land on the wrong track. Kept apart because it shifts the edit counts between a tree and master.
   - Goal: Both functions are gone and the edit counts put waypoints on the track they name
   - Other: notes/T-8153-plan.md
@@ -427,7 +414,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P2] {L:track-rework} Terminals work the way players expect
+- T-7911 [P2] {L:track-rework} Terminals work the way players expect (taking, 2026-12-28, agent t7911)
   - Context: {after:T-8153} Anita approved the design and rules 12-28. notes/T-7911-plan.md (b622220b6 or later, checked twice), six landings in order: 1 Neon, starts once T-8153 is in; 2 Opus, also after T-8157; 3 Opus; 4 and 5 Neon; 6 Opus. Never publish 3, 4 or 5 without 6. Test changes outside the plan's table go to the track lead.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
@@ -444,9 +431,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
   - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
   - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
-- T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
-  - Context: Dale X, 12-27, read from his save: where trains turn past the station they stand at the arrival platform, then at the other. Boarding marks are read at the arrival platform only, so 'disembarking only' there closes the departure too: 14 ends. The fix opens 13; line 5 at Xinzhuang keeps a mark from T-8160's bug. Plan: notes/T-8157-plan.md
-  - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
 - T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing (taking, 2026-12-28, agent t8166)
   - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Plan: notes/T-8166-plan.md, about 50 minutes, Neon.
   - Goal: Track that is already there can change to a level where it crosses other track flat, and the price has the crossing in it.
@@ -466,7 +450,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-28, agent t8179)
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
   - Context: Anita, 12-28: 'it shows both the blueprinted double track like pre putting the station and post putting the station so it looks like theres 4 blueprinted tracks despite me only ever wanting to put 2'. Constructing gives the right result. In the live version too, since T-7230 (12-20).
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -486,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
   - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
-- T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
+- T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side (taking, 2026-12-28, agent t8146)
   - Context: Landing 2 (2a to 2d): a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes, before 20:00 on 12-28. Plan: notes/T-8145-plan.md
   - Goal: Mumbai, Kuala Lumpur, Jakarta, Stockholm, Rome, Lisbon and Brussels can ship with true colors and sides
 
