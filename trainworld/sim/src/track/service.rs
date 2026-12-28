@@ -1057,7 +1057,7 @@ impl Service {
         let n = self.cal.len().max(cal.len());
         let at = |c: &[Cal], l: usize| c.get(l).copied().unwrap_or(Cal::NONE);
         let changed: Vec<u32> = (0..n)
-            .filter(|&l| noted || self.has_moves(l))
+            .filter(|&l| noted || self.moves.get(l).is_some_and(|m| !m.is_empty()))
             .filter(|&l| {
                 let (a, b) = (at(&self.cal, l), at(&cal, l));
                 let lo = a.day0.min(b.day0);
@@ -1069,11 +1069,6 @@ impl Service {
         if !changed.is_empty() {
             self.note_changed(&changed);
         }
-    }
-
-    /// Whether line `l` runs any moved departure (the player's or the game's), so its departures read its calendar.
-    pub(super) fn has_moves(&self, l: usize) -> bool {
-        self.moves.get(l).is_some_and(|m| !m.is_empty())
     }
 
     /// T-4544: a line's moved departures (none for most).
@@ -1496,7 +1491,7 @@ impl Service {
     }
 
     /// `line_trips` with every day of kind `row` when given, whatever the line's calendar says (`run_deps_as`).
-    pub fn line_trips_on(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64) -> Vec<Trip> {
+    pub(super) fn line_trips_on(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64) -> Vec<Trip> {
         let mut out: Vec<Trip> = vec![];
         if l < self.lines.len() {
             self.line_window_as(net, l, t0, t1, row, false, &mut vec![], &mut out);

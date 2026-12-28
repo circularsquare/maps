@@ -107,9 +107,16 @@ impl TrackWorld {
     }
 
     /// Where the train of line `line` leaving at `dep` (its pattern's time, `Trip::dep`) running `run` may be moved to, and
-    /// what stops it each way (rules 1 to 4).
+    /// what stops it each way (rules 1 to 4). A move runs on every day of its kind, so the room is that kind of day's, as
+    /// `clamped` holds it, whatever the days next to it are.
     pub fn move_range(&self, line: u32, run: u8, dep: f64) -> Result<Range, Refused> {
-        self.range_on(line, run, dep, None)
+        let row = self.svc.lattice(&self.net, line as usize).map(|lat| lat.row_at(dep));
+        match self.range_on(line, run, dep, row) {
+            // a train of the next day's timetable leaves up to `lead` before midnight: next to a day of the other kind, only
+            // the calendar has it
+            Err(Refused { why: Why::NoTrain, .. }) => self.range_on(line, run, dep, None),
+            r => r,
+        }
     }
 
     /// `move_range` with every day of kind `row` when given, whatever the line's calendar says.

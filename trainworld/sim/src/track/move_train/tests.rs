@@ -309,6 +309,45 @@ fn stored_seconds_run_clamped_and_a_move_with_no_train_waits() {
     holidays_after(&mut w);
     w.retime();
     assert_eq!(w.svc.moves_of(c)[0].secs, limit, "held at its limit over the holidays");
+
+    // next to a holiday, a train goes as far as it is then held at: Monday's (day 8) late trains, 10 min apart, before a
+    // Tuesday holiday's, 20 min apart
+    let (mut w, h, _) = corridor(3);
+    set_headway(&mut w, h as u32, [6.0; 3]);
+    half_weekends(&mut w, h as u32);
+    w.svc.set_cal(vec![Cal::from_days(&[(9, WEEKEND as u8)]); w.net.line_count()], true);
+    // (weekend nights 5 minutes earlier, so the first train of Tuesday's timetable leaves before midnight)
+    w.apply(w.nudge_op(h as u32, 2, -300.0, true).unwrap().unwrap()).unwrap();
+    let (from, to) = (8.0 * DAY + 23.0 * 3600.0, 9.0 * DAY);
+    let (monday, tuesday): (Vec<Trip>, Vec<Trip>) = trips(&w, h, from, to).into_iter().filter(|t| t.dep >= from && t.dep < to).partition(|t| t.day == 8);
+    assert!(monday.len() > 5 && !tuesday.is_empty(), "{} trains of Monday's timetable, {} of Tuesday's", monday.len(), tuesday.len());
+    // (a train of Tuesday's timetable leaving before midnight is on no Monday but this one: it moves all the same)
+    for t in &tuesday {
+        assert!(w.move_op(h as u32, t.run, t.dep, -60.0).is_ok_and(|op| op.is_some()), "{t:?}");
+    }
+    for t in &monday {
+        let r = w.move_range(h as u32, t.run, t.dep).unwrap();
+        for (far, end) in [(40_000.0, r.hi), (-40_000.0, r.lo)] {
+            w.set_moves(h, vec![Move::new(t.run, key_at(&w, h, t.dep), far, MoveKind::Own, WEEKDAYS as u8)]);
+            w.retime();
+            let held = w.svc.moves_of(h)[0].secs as f64;
+            assert!((held - end).abs() < 1e-3, "offered {end}, held at {held}: {t:?} {r:?}");
+        }
+        w.set_moves(h, vec![]);
+        w.retime();
+    }
+
+    // the first move of a line with no weekend trains of its own, made on a public holiday (day 2), is the holiday's
+    let (mut w, _, c) = corridor(3);
+    let (t, before) = (pick(&w, c), w.svc.trips_key(&w.net, c));
+    w.svc.set_cal(vec![Cal::from_days(&[(2, WEEKEND as u8)]); w.net.line_count()], true);
+    assert_eq!(w.svc.trips_key(&w.net, c), before, "a calendar changes nothing for a line with no moves");
+    let op = w.move_op(c as u32, t.run, t.dep, 60.0).unwrap().unwrap();
+    w.apply(op).unwrap();
+    assert_eq!(w.net.stored_moves(c)[0].row, WEEKEND as u8, "a move of the holiday's kind of day");
+    assert_eq!(moved_trains(&w, c, t.run), vec![(t.dep, 60.0)], "it runs that day");
+    let on = |day: f64| trips(&w, c, day * DAY, (day + 1.0) * DAY).iter().filter(|t| t.moved != 0.0).count();
+    assert_eq!((on(3.0), on(6.0)), (0, 1), "no weekday has it, the next Saturday does");
 }
 
 /// Local and express headways (minutes) on the test line: far enough apart that a train has room to move.
