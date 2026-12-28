@@ -48,6 +48,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit (taking, 2026-12-28, agent t8155)
   - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
+- T-8187 [P2] {L:solve-speed} A running line with an unbuilt stop gets no riders
+  - Context: Found on a player's shared Boston game (T-8155). Green Line A and the Orange Line run with 14 to 33 trains but have a stop or two still planned. demandPack.ts packService drops the whole line, so it never gets riders or money, and the panel stays empty with no reason. Numbers in notes/T-8155.md.
+  - Goal: A line whose trains run gets its riders at the stops that are built
 
 ## Demand
 
@@ -447,7 +450,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out (taking, 2026-12-28, agent t8184)
+- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
@@ -455,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
-- T-8186 [P2] {L:track-rework} {waits:the track lead's plan} Tracks crossing 100 m away show a junction at stations
+- T-8186 [P2] {L:track-rework} {waits:Anita on R84; then the track lead's plan} Tracks crossing 100 m away show a junction at stations
   - Context: Second half of T-8185, Anita's Tong Mi. Her red double runs 5 to 6 m under a yellow single about 100 m north of node 35. rail_pairs_hit drops the heights, so order_ends flips their order at the node: a full junction with 5 min 4 s of delay, all false. Measured in notes/T-8185.md. Its landing needs the riders comparison.
   - Goal: A station shows a junction only where tracks at its mouth join or cross
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
@@ -502,7 +505,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners (taking, 2026-12-28, agent t7182)
+- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners
   - Context: The walk (checks/walk.mjs) has not run since 12-15: its guard against newer commits stops it on nearly every build. Fix that, and let it read the drawing banners on three held saves. Simpler form from notes/T-7182-check.md, about 40 lines. Would not have caught T-8185. Plan: notes/T-7182-plan.md
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
