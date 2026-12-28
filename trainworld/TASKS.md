@@ -454,7 +454,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save
   - Context: Landing B of notes/T-7592-plan.md, split from T-7592: AWS runs and perf_compare's normal ranges use the typical player save, the fuzz run goes. tools/aws/guard.py is a safety hook and stays as it is without Anita's word (T-8040).
   - Goal: No timing run or range is measured on New York's network
-- T-8081 [P2] {L:releases} Rust tests that only read New York's network go
+- T-8081 [P2] {L:releases} {waits:T-8034, which changes the same test files; then cloud builder 2} Rust tests that only read New York's network go
   - Context: Landing C of notes/T-7592-plan.md, split from T-7592: seven demand tests that read a missing file, nyc_day and the Woodside test go; five drawing tests take --save. No game code changes but one test-only switch.
   - Goal: No Rust test reads nyc_real_track.json or judges on New York alone
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
