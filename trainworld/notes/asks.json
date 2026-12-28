@@ -14,9 +14,9 @@
     "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-46",
-    "title": "One kind of junction, for 0.1 s on drawn crossovers",
-    "text": "Go ahead with one kind of junction in the code (T-7229)? She chose this 12-27 for fewer mistakes. Counted: drawing a crossover on busy track gets about 0.1 s slower on a typical save, no difference on a big one. The line's trains are worked out again when it is drawn, as already happens for crossovers the game adds. It would come after the platforms work. Track lead's pick: yes. Reasons: top of notes/T-7229-plan3.md. Replaces a-2026-12-28-45, which was closed with a wrong reason (the design was not dropped).",
+    "id": "a-2026-12-28-47",
+    "title": "Platforms: click without a terminal, and the crossover rule",
+    "text": "Go ahead with three changes to the approved platforms design? (1) At a station without a Terminal, clicking another platform moves the stop, as today, and the hover adds 'Build a terminal to use more than one platform'; the click doesn't buy a terminal (on a built station that is paid at once and can't be undone). (2) Crossovers: D1 becomes 'The game lays new crossovers only where a line has no round trip or can't turn back on a platform it uses without them, or one saves over 20 s.' and D2 goes. (3) R93 becomes 'At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' and R67 ends with '(turning back at Terminals: R93)'. Plan: notes/T-7911-plan.md.",
     "since": "2026-12-28",
     "by": "track lead"
   }

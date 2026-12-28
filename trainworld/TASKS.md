@@ -435,8 +435,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P2] {L:track-rework} {waits:the track lead's build plan (design and rules approved 12-28)} Terminals work the way players expect
-  - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
+- T-7911 [P2] {L:track-rework} Terminals work the way players expect
+  - Context: {after:T-8153} Anita approved the design 12-28 (platforms-per-line-design.md; 'general tsructure is good to build'). Plan notes/T-7911-plan.md, checked. Landing 1 (app takes any number of platforms at a line's end, nothing visible, Neon, 80 min) starts once T-8153 is in; 2 (Opus, 85 min) after 1 and T-8157; 3 to 6 held for her answer on platforms without a Terminal.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
 - T-7961 [P3] {L:track-rework} Crossovers where trains must turn away from a stop
