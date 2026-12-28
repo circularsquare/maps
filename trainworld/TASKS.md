@@ -461,12 +461,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
-- T-8186 [P2] {L:track-rework} {waits:the track lead's new plan: Anita wants such track refused (12-28); the count of skipped crossings comes first} Track crosses under a level apart beside a junction
+- T-8186 [P2] {L:track-rework} {waits:T-8185 on master; then Opus, plan checked (notes/T-8186-plan.md)} Track crosses under a level apart beside a junction
   - Context: T-7617 (live since 0.5.2) lets it through by accident; at Tong Mi trains wait 5 min for track 5.7 m below. Anita 12-28: we should refuse it. notes/T-8186-plan.md.
   - Goal: Such track is refused, as everywhere else. Built track stays.
 - T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
   - Context: T-7617's exception for a junction's own crossing skipped the height check too, so track under a level apart went live. Look at every place that skips a track check whole. Anita 12-28: never stop refusing by overriding all refusals.
   - Goal: Each exception names the one case it allows; everything else is still refused.
+- T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
+  - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
+  - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -524,7 +527,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
-- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted
+- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted (taking, 2026-12-28, agent t7524)
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
