@@ -15,6 +15,8 @@
    - it goes more than 30 levels up or down, or within 5 degrees of a pole
    - passing tracks have no room to join the line, because a branch or another station is too close
    - it would connect kinds of track that don't connect: train, high-speed and tram track connect to each other, and any other kind only to its own
+   - a cable car's cable would cross other track on the same level
+   - a cable would branch, or join two cables that each have a line
    - curve too tight, slope too steep, ground track over water, not enough money
    - a viaduct or cut and cover over more than 30 km of open water
 5. Drawing or extending track starts and ends on the track you actually clicked.
