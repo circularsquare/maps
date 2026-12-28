@@ -658,8 +658,9 @@ impl Network {
     }
 
     /// Validate one split point `s` on piece `e`: `SPLIT_ROOM` from both ends, post-snap chainage within
-    /// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage.
-    pub(in crate::track) fn split_point_ok(&self, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<f64, Issue> {
+    /// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage and
+    /// the level there.
+    pub(in crate::track) fn split_point_ok(&self, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<(f64, Lv), Issue> {
         let refuse = Issue::SplitPoint { edge: e };
         if !self.edge_ok(e) {
             return Err(refuse);
@@ -668,7 +669,7 @@ impl Network {
         if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
             return Err(refuse);
         }
-        let (nd, _, _) = self.split_plan(e, s)?;
+        let (nd, _) = self.split_joint(e, s)?;
         let at = self.project(e, nd.x, nd.y).0;
         if at < SPLIT_ROOM - PROJECT_EPS || at > len - SPLIT_ROOM + PROJECT_EPS {
             return Err(refuse);
@@ -680,7 +681,7 @@ impl Network {
         if self.split_blocked_by_other_platform(e, s, slots) || self.split_blocked_by_other_platform(e, at, slots) {
             return Err(Issue::NoRoomForCrossover { edge: e });
         }
-        Ok(at)
+        Ok((at, nd.level))
     }
 
     fn single_chain(&self, start_e: u32, start_w: u32, max_dist: f64, station: u32, fit: Fit) -> Vec<SingleSeg> {
@@ -729,7 +730,7 @@ impl Network {
         let d = self.track_off_at(e, recs[slots[1]].key, clicks[1]).gap(self.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
         let least = fit.least_len(d, self.edge_kind[e as usize].spec().min_radius);
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
-        let (lo_at, hi_at) = (self.split_point_ok(e, lo, Some(slots))?, self.split_point_ok(e, hi, Some(slots))?);
+        let ((lo_at, _), (hi_at, _)) = (self.split_point_ok(e, lo, Some(slots))?, self.split_point_ok(e, hi, Some(slots))?);
         let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
         if self.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
             return Err(refuse);
@@ -803,7 +804,7 @@ impl Network {
             if lo < a - 1e-6 || hi > b + 1e-6 || hi - lo < least - 1e-6 {
                 return false;
             }
-            let (Ok((nd0, _, _)), Ok((nd1, _, _))) = (self.split_plan(e, lo), self.split_plan(e, hi)) else {
+            let (Ok((nd0, _)), Ok((nd1, _))) = (self.split_joint(e, lo), self.split_joint(e, hi)) else {
                 return false;
             };
             let (lo_at, hi_at) = (self.project(e, nd0.x, nd0.y).0, self.project(e, nd1.x, nd1.y).0);
@@ -965,18 +966,15 @@ impl Network {
                         let (bi, s_b) = proj.get()?;
                         let sb = &chain_b[bi];
                         let (s_near, s_far) = if seg_a.fwd { (tlo, thi) } else { (thi, tlo) };
-                        let a_at = self.split_point_ok(seg_a.edge, s_far, Some([0, 0])).ok()?;
+                        let (a_at, a_level) = self.split_point_ok(seg_a.edge, s_far, Some([0, 0])).ok()?;
                         if a_at < a - PROJECT_EPS || a_at > b + PROJECT_EPS || (a_at - s_near).abs() < least - PROJECT_EPS {
                             return None;
                         }
-                        let b_at = self.split_point_ok(sb.edge, s_b, Some([0, 0])).ok()?;
+                        let (b_at, b_level) = self.split_point_ok(sb.edge, s_b, Some([0, 0])).ok()?;
                         if busy_b[bi].iter().any(|&(ba, bb)| (s_b > ba && s_b < bb) || (b_at > ba && b_at < bb)) {
                             return None;
                         }
-                        let (Ok((nd_a, _, _)), Ok((nd_b, _, _))) = (self.split_plan(seg_a.edge, s_far), self.split_plan(sb.edge, s_b)) else {
-                            return None;
-                        };
-                        if nd_a.level != nd_b.level {
+                        if a_level != b_level {
                             return None;
                         }
                         Some(SplitSpot { a: (seg_a.edge, s_far, seg_a.fwd), b: (sb.edge, s_b, sb.fwd) })
@@ -1039,17 +1037,31 @@ impl Network {
     /// is asked for: it goes wherever a normal one does.
     pub(in crate::track) fn turn_has_spot(&self, need: &TurnNeed, facing: bool) -> bool {
         let (station, Some((edge, start_s, fwd, slots))) = (need.station, self.arrival_start(need)) else { return false };
+        self.spot_beside(need, facing)
+            || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, &mut vec![edge])
+            || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
+    }
+
+    /// Whether a Terminal's leg (the facing one where `facing`) has a spot: beside the other leg, or in the open within
+    /// the throat.
+    pub(in crate::track) fn leg_has_room(&self, need: &TurnNeed, facing: bool) -> bool {
+        let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
+        self.spot_beside(need, facing)
+            || self.spot_on_side(need.station, edge, start_s, fwd, slots, None, None, Fit::Tight, Walk::Throat).is_some()
+    }
+
+    /// Whether a crossover on the arrival side for `need` has room for another beside it (the facing leg where `facing`).
+    fn spot_beside(&self, need: &TurnNeed, facing: bool) -> bool {
+        let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
         // (asked inside the walk: a leg with no room across it must not hide one on another branch)
-        let across_mate = self.throat_walk(station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
+        let found = self.throat_walk(need.station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
             let last = branch.last()?;
             let (x, mid_e, w, pair, _) =
                 self.crossover_at_node_info(last.far_node, path_edge(last.entry), u32::from(path_dir(last.entry) == 0), last.slots, Some(!facing), View::Planned)?;
             let st = self.crossover_stretch(x).filter(|st| st.edge == mid_e)?;
             self.parallel_host_slot_free(&st, pair, Fit::Tight, Some(facing == (w == 1))).then_some(())
         });
-        across_mate.is_some()
-            || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, &mut vec![edge])
-            || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
+        found.is_some()
     }
 
     /// Whether `spot_at_step` finds a tight spot at `st` or on any way on from it (`any_steps`); `seen` is the pieces walked.

@@ -25,6 +25,40 @@ thread_local! {
     static POOL: std::cell::RefCell<Vec<Buf>> = const { std::cell::RefCell::new(vec![]) };
 }
 
+/// Where a cut falls: the node there, its chainage, and the shape's piece holding it, with the place and heading before rounding.
+struct Joint {
+    node: NodeData,
+    s: f64,
+    piece: usize,
+    at: (f64, f64, f64),
+}
+
+/// The joint of a cut at chainage `s` of a line of this shape (pieces, heights, length) and ramps. Err: no cut can go there. `planned`: the
+/// chainage of a planned junction there. `e`: the piece the issue names.
+fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps): (Lv, &[LaidRamp]), s: f64, planned: Option<f64>, e: u32) -> Result<Joint, Issue> {
+    use crate::track::lateral::q64;
+    let mut s = planned.unwrap_or(s);
+    if !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
+        return Err(Issue::SplitPoint { edge: e });
+    }
+    // An existing plan already chose its boundary. Recover that exact boundary from
+    // fixed point without moving the cut to another one on a reshaped host.
+    for p in pieces {
+        for b in [p.s0, p.s0 + p.len] {
+            if planned.map_or_else(|| (s - b).abs() < 2.0, |ps| q64(ps) == q64(b)) {
+                s = b;
+            }
+        }
+    }
+    if geom::on_ramp(vert, s - 1.0, s + 1.0) {
+        return Err(Issue::SplitPoint { edge: e });
+    }
+    let piece = geom::piece_at(pieces, s);
+    let at = pieces[piece].at(s - pieces[piece].s0);
+    let level = heights::slice(from, ramps, s, len).0;
+    Ok(Joint { node: NodeData { x: quant(at.0), y: quant(at.1), level, flying: false }, s, piece, at })
+}
+
 impl Drop for Search<'_> {
     fn drop(&mut self) {
         let mut buf = std::mem::take(&mut self.buf);
@@ -677,6 +711,26 @@ impl Network {
         self.split_plan_in(e, s)
     }
 
+    /// T-8121: `split_plan_at`'s node and chainage alone, for a caller that only tries the place: read off the piece's stored shape, with no
+    /// fit. Only between edits: an op in a batch comes before `derive`, and `Op::Split` cuts what the ones before it left.
+    pub(crate) fn split_joint(&self, e: u32, s: f64) -> Result<(NodeData, f64), Issue> {
+        if !self.edge_ok(e) {
+            return Err(Issue::NoSuchEdge { edge: e });
+        }
+        let (from, shape) = (self.node_level[self.edge_a[e as usize] as usize], (self.edge_pieces(e), self.edge_vert(e), self.edge_len[e as usize]));
+        if cfg!(test) {
+            let f = self.fit_line(&self.edge_line(e));
+            assert!(shape == (&f.pieces[..], &f.vert[..], f.len), "piece {e} cut at {s} before its shape was derived");
+        }
+        joint(shape, (from, self.laid_ramps(e)), s, self.planned_cut(e, s), e).map(|j| (j.node, j.s))
+    }
+
+    /// The chainage of the planned junction at `s` on piece `e`.
+    fn planned_cut(&self, e: u32, s: f64) -> Option<f64> {
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        nodes.iter().find(|b| b.s == crate::track::lateral::q64(s)).map(|b| b.chainage())
+    }
+
     /// Where a drawn end that cuts piece `e` at chainage `s` goes (T-3690, T-7411): `s` where the cut as it snaps is
     /// `SPLIT_ROOM` clear of every junction on the piece, planned ones and its two ends alike; else the first such spot
     /// `CUT_ROOM` or more in from the junction it is too near and from the next one. Err: that junction, where the cut
@@ -696,7 +750,7 @@ impl Network {
         let hi = nodes.get(next).map_or((len, self.edge_b[i]), |b| (b.chainage(), b.node));
         let room = |at: f64| (at - lo.0).min(hi.0 - at);
         let clear = |at: f64| room(at) >= SPLIT_ROOM + ROUNDING;
-        let snapped = |s: f64| self.split_plan_at(e, s).map(|p| p.3);
+        let snapped = |s: f64| self.split_joint(e, s).map(|p| p.1);
         let mut at = s;
         if (SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
             match snapped(s) {
@@ -749,35 +803,17 @@ impl Network {
 
     /// `line` cut at chainage `s`: the node there, the two parts and where the cut fell. `e`: the piece an issue names.
     pub(super) fn cut_line(&self, line: &Line, s: f64, planned: Option<f64>, e: u32) -> Result<(NodeData, Line, Line, f64), Issue> {
-        use crate::track::lateral::q64;
         let f = self.fit_line(line);
         let v = &line.v[..];
-        let mut s = planned.unwrap_or(s);
-        let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
-        if !room.contains(&s) {
-            return Err(Issue::SplitPoint { edge: e });
-        }
-        // An existing plan already chose its boundary. Recover that exact boundary from
-        // fixed point without moving the cut to another one on a reshaped host.
-        for p in &f.pieces {
-            for b in [p.s0, p.s0 + p.len] {
-                if planned.map_or_else(|| (s - b).abs() < 2.0, |ps| q64(ps) == q64(b)) {
-                    s = b;
-                }
-            }
-        }
-        if geom::on_ramp(&f.vert, s - 1.0, s + 1.0) {
-            return Err(Issue::SplitPoint { edge: e });
-        }
-        let (level, second) = heights::slice(line.from, &line.ramps, s, f.len);
-        let ramps = [heights::slice(line.from, &line.ramps, 0.0, s).1, second];
-        let j = geom::piece_at(&f.pieces, s);
-        let piece = f.pieces[j];
-        let (x, y, th) = piece.at(s - piece.s0);
-        let node = NodeData { x: quant(x), y: quant(y), level, flying: false };
+        let Joint { node, s, piece: j, at: (x, y, th) } = joint((&f.pieces, &f.vert, f.len), (line.from, &line.ramps), s, planned, e)?;
+        let (piece, level) = (f.pieces[j], node.level);
+        let ramps = [(0.0, s), (s, f.len)].map(|(a, b)| heights::slice(line.from, &line.ramps, a, b).1);
         let marker = Corner::new(node.x, node.y, 0.0);
         let (mut p1, mut p2): (Vec<Corner>, Vec<Corner>);
         let (mut w1, mut w2): (Vec<f64>, Vec<f64>);
+        // (on each side, the nearest corner's tangent, and by how much its curve and the next one overlap already: the fit lets 1 cm pass)
+        let near: [(f64, f64); 2];
+        let over = |i: usize| (f.tangent[i] + f.tangent[i + 1] - (v[i].x - v[i + 1].x).hypot(v[i].y - v[i + 1].y)).max(0.0);
         let inside_arc = piece.k != 0.0 && s > piece.s0 + 1e-9 && s < piece.s0 + piece.len - 1e-9;
         if inside_arc {
             let m = f.piece_at_vertex[j] as usize;
@@ -788,38 +824,16 @@ impl Network {
             let d2 = piece.plen - d1;
             let t1 = rt * (d1 * piece.k.abs() / 2.0).tan();
             let t2 = rt * (d2 * piece.k.abs() / 2.0).tan();
-            let mut pi1 = Corner::new(quant(x - t1 * th.cos()), quant(y - t1 * th.sin()), 0.0);
-            let mut pi2 = Corner::new(quant(x + t2 * th.cos()), quant(y + t2 * th.sin()), 0.0);
-            // On the millimetre grid a new PI a few metres from the node turns by a slightly
-            // different angle than the arc did, and at the arc's radius its curve would overrun
-            // the leg to the node ("does not fit", T-258). Each takes the radius that ends its
-            // curve at the node; that is the arc's to well under 1% unless the PI is within a few
-            // metres of the node. Prefer the arc's end then, provided it is a legal cut.
-            // the radius at `p` (between `a` and `b`) whose tangent is `leg` long
-            let fits = |a: (f64, f64), p: &Corner, b: (f64, f64), leg: f64| -> f64 {
-                let half = geom::wrap((b.1 - p.y).atan2(b.0 - p.x) - (p.y - a.1).atan2(p.x - a.0)).abs() / 2.0;
-                if half < 1e-12 { f64::INFINITY } else { leg / half.tan() }
-            };
-            let to_node = |p: &Corner| (node.x - p.x).hypot(node.y - p.y);
-            let r1 = fits((v[m - 1].x, v[m - 1].y), &pi1, (node.x, node.y), to_node(&pi1));
-            let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
-            let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
-            if planned.is_none() && r1.min(r2) < 0.99 * rt && room.contains(&end) {
-                return self.cut_line(line, end, None, e);
-            }
-            let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));
-            pi1.radius = radius(r1, 0.0, ds);
-            pi2.radius = radius(r2, ds, piece.len);
+            let (r1, r2) = (rt / piece.scale_mid(0.0, ds, scaled), rt / piece.scale_mid(ds, piece.len, scaled));
             p1 = v[..m].to_vec();
-            p1.push(pi1);
-            p1.push(marker);
+            p1.push(Corner::new(x - t1 * th.cos(), y - t1 * th.sin(), 0.0));
             w1 = f.radius[..m].to_vec();
-            w1.push(pi1.radius);
-            w1.push(0.0);
-            p2 = vec![marker, pi2];
+            w1.push(r1);
+            p2 = vec![Corner::new(x + t2 * th.cos(), y + t2 * th.sin(), 0.0)];
             p2.extend_from_slice(&v[m + 1..]);
-            w2 = vec![0.0, pi2.radius];
+            w2 = vec![r2];
             w2.extend_from_slice(&f.radius[m + 1..]);
+            near = [(t1, over(m - 1)), (t2, over(m))];
         } else {
             // On the straight of leg i (a boundary snap lands on a straight's leg too).
             let i = if piece.k == 0.0 {
@@ -829,19 +843,24 @@ impl Network {
             } else {
                 f.piece_at_vertex[j] as usize
             };
-            // A corner at the split point is the node now.
-            let at_node = |p: &Corner| (p.x - node.x).hypot(p.y - node.y) < 0.01;
-            let drop_prev = i > 0 && at_node(&v[i]);
-            let drop_next = i + 1 < v.len() - 1 && at_node(&v[i + 1]);
-            p1 = v[..i + !drop_prev as usize].to_vec();
-            p1.push(marker);
-            w1 = f.radius[..i + !drop_prev as usize].to_vec();
-            w1.push(0.0);
-            p2 = vec![marker];
-            p2.extend_from_slice(&v[i + 1 + drop_next as usize..]);
-            w2 = vec![0.0];
-            w2.extend_from_slice(&f.radius[i + 1 + drop_next as usize..]);
+            p1 = v[..=i].to_vec();
+            w1 = f.radius[..=i].to_vec();
+            p2 = v[i + 1..].to_vec();
+            w2 = f.radius[i + 1..].to_vec();
+            let after = if i + 2 < v.len() { over(i + 1) } else { 0.0 };
+            near = [(f.tangent[i], i.checked_sub(1).map_or(0.0, over)), (f.tangent[i + 1], after)];
         }
+        p1.push(marker);
+        w1.push(0.0);
+        p2.insert(0, marker);
+        w2.insert(0, 0.0);
+        let r_min = self.edge_kind[e as usize].spec().min_radius;
+        p1.reverse();
+        w1.reverse();
+        self.keep_curve(&mut p1, &mut w1, (x, y, th + std::f64::consts::PI), near[0], r_min, inside_arc);
+        p1.reverse();
+        w1.reverse();
+        self.keep_curve(&mut p2, &mut w2, (x, y, th), near[1], r_min, inside_arc);
         // Keep every corner at its fitted radius.
         self.keep_radii(&mut p1, &w1);
         self.keep_radii(&mut p2, &w2);
@@ -849,11 +868,68 @@ impl Network {
         Ok((node, Line { v: p1, from: line.from, ramps: first }, Line { v: p2, from: level, ramps: second }, s))
     }
 
+    /// T-7549: `half` is a cut line's part from its joint on. Where its first curve reaches the joint, every curve keeps its radius (`want`)
+    /// and the first corner gives way: it moves a millimetre or two, or goes where it hardly turns, whichever moves the rail least. `half[1]` is
+    /// that corner before rounding, with its curve's `tangent` and how much that is `over` the room beside the next curve already (plane m), `at`
+    /// the joint before rounding and the track's heading there. No curve gets under `r_min` that wasn't. Where nothing fits, the corner of a cut
+    /// `inside` its curve goes to the nearest millimetre with the radius that fits, and one at a curve's end stays.
+    fn keep_curve(&self, half: &mut Vec<Corner>, want: &mut Vec<f64>, at: (f64, f64, f64), (tangent, over): (f64, f64), r_min: f64, inside: bool) {
+        let gap = |a: &Corner, b: &Corner| (a.x - b.x).hypot(a.y - b.y);
+        let (start, th, k) = (Corner::new(at.0, at.1, 0.0), at.2, self.k_at(at.1));
+        if half.len() < 3 || gap(&start, &half[1]) - tangent > FIT_TOL * k {
+            return;
+        }
+        let [joint, corner, next] = [half[0], half[1], half[2]];
+        let dir = |a: &Corner, b: &Corner| (b.y - a.y).atan2(b.x - a.x);
+        let on = dir(&corner, &next);
+        // (tan of half the turn at `c`, and the curve's plane radius)
+        let bend = |a: f64, c: &Corner| (geom::wrap(dir(c, &next) - a).abs() / 2.0).tan();
+        let r = if want[1] > 0.0 { tangent / bend(th, &corner) } else { 0.0 };
+        // (how far the rail moves: a corner by its distance from the curve's two straights, no corner by the curve's from the chord)
+        let mut tries = vec![(r * (1.0 - geom::wrap(dir(&start, &next) - th).cos()), None)];
+        let legs = [th, on].map(f64::sin_cos);
+        for (i, j) in (-4..=4).flat_map(|i| (-4..=4).map(move |j| (i, j))) {
+            let c = Corner::new(quant(corner.x + i as f64 * QUANT), quant(corner.y + j as f64 * QUANT), quant(want[1]));
+            let moved = legs.map(|(sin, cos)| ((c.x - corner.x) * sin - (c.y - corner.y) * cos).abs());
+            tries.push((moved[0].max(moved[1]), Some(c)));
+        }
+        tries.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // (only the half's first corners can change with the one at the joint)
+        let near = half.len().min(6);
+        for (_, c) in tries {
+            let leaves = dir(&joint, &c.unwrap_or(next));
+            // (most points without room at the joint need no fit to tell)
+            let short = c.is_some_and(|c| r * bend(leaves, &c) > gap(&joint, &c) + QUANT * k);
+            if short || geom::wrap(leaves - th).abs() > HEADING_TOL / 2.0 {
+                continue;
+            }
+            let mut p: Vec<Corner> = [joint].into_iter().chain(c).chain(half[2..near].iter().copied()).collect();
+            let w: Vec<f64> = [0.0].into_iter().chain(c.map(|c| c.radius)).chain(want[2..near].iter().copied()).collect();
+            self.keep_radii(&mut p, &w);
+            let f = self.fit_shape(&p);
+            // (`keep_radii` leaves a radius within 1 cm; the corner tried has all of its own, unless the fit narrows it)
+            let kept = (c.is_none() || !f.clamped.contains(&1))
+                && (1..(p.len() - 1).min(4)).all(|i| f.radius[i] >= w[i] - 0.01 && (f.radius[i] >= r_min - 1e-6 || w[i] < r_min - 1e-6));
+            // (curves that overlap already may go on doing so, by no more: with no room at all, every point would be turned down)
+            let room = f.tangent[1] <= gap(&p[0], &p[1]) + 1e-4 * k && (c.is_none() || f.tangent[1] + f.tangent[2] <= gap(&p[1], &p[2]) + over.max(QUANT * k));
+            if kept && room && !f.issues.iter().any(|i| matches!(i, geom::GeomIssue::ZeroLeg(_) | geom::GeomIssue::Reversal(_))) {
+                half.splice(1..2, c);
+                want.splice(1..2, c.map(|c| c.radius));
+                return;
+            }
+        }
+        if inside {
+            let c = Corner::new(quant(corner.x), quant(corner.y), 0.0);
+            let fits = gap(&joint, &c) / bend(dir(&joint, &c), &c);
+            want[1] = quant(want[1] * (fits / r).min(1.0));
+            half[1] = Corner { radius: want[1], ..c };
+        }
+    }
+
     pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
         use crate::track::lateral::q64;
         let nodes = self.edge_recs[e as usize].blueprint_nodes();
-        let planned = nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
-        let (node, p1, p2, s) = self.cut_line(&self.edge_line(e), s, planned, e)?;
+        let (node, p1, p2, s) = self.cut_line(&self.edge_line(e), s, self.planned_cut(e, s), e)?;
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
