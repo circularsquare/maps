@@ -18,6 +18,10 @@ was reviewed or taken, and the task it was on.
 After a change of login Anita connects GitHub on the new one first (claude.ai, Settings, Connectors, GitHub). Without it a cloud session
 stops at "Clone repository: Failed" (12-28), and a new session is needed after connecting.
 
+**Anita doesn't watch these sessions** (12-28: "in general i can't be relied on to check these"). Put in every brief: "Nobody reads this chat. End with a
+statement, never a question or a choice; questions go at the end of the note, with what you did meanwhile." The orchestrator reads the note at each
+push and answers it.
+
 ## Starting one
 
 - At most three at once; two run by Anita's yes of 12-27, a third needs her yes. They don't count toward the agent target.
