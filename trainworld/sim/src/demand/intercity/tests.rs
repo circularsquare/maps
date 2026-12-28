@@ -710,8 +710,8 @@ fn another_station_never_makes_rail_dearer() {
     let mut terms = vec![];
     for car in [60f32, 200., 600.] {
         let th = p.soften(theta, car);
-        let (one, _) = rail_logsum_cols(&[(&to_2, &[], 0.)], 0., &list(&[(0, 10.)]), &[(2, 1.)], p.beta, th, None, &mut terms);
-        let (two, _) = rail_logsum_cols(&[(&to_2, &[], 0.)], 0., &list(&[(0, 10.), (1, 5.)]), &[(2, 1.)], p.beta, th, None, &mut terms);
+        let (one, _) = rail_logsum_cols(&[(&to_2, &[], 0.)], &[0, 1, 2, 3], 0., &list(&[(0, 10.)]), &[(2, 1.)], p.beta, th, None, &mut terms);
+        let (two, _) = rail_logsum_cols(&[(&to_2, &[], 0.)], &[0, 1, 2, 3], 0., &list(&[(0, 10.), (1, 5.)]), &[(2, 1.)], p.beta, th, None, &mut terms);
         assert!((one - 40.).abs() < 1e-3, "{one}");
         assert!(two <= one && two > one - 5., "the car at {car}: {one} alone, {two} with the metro stop");
     }
@@ -2244,12 +2244,12 @@ fn regional_station_pairs_take_the_local_scale() {
     // 5 perceived minutes to either station
     let w = (-p.beta * 5.0f32).exp();
     let mut terms = vec![];
-    let (c, sum) = rail_logsum_cols(&[(&to_2, &[], 0.)], 0., &[(0, w), (1, w)], &[(2, 1.)], p.beta, th, None, &mut terms);
+    let (c, sum) = rail_logsum_cols(&[(&to_2, &[], 0.)], &[0, 1, 2, 3], 0., &[(0, w), (1, w)], &[(2, 1.)], p.beta, th, None, &mut terms);
     let share = terms[0].2 / sum;
     assert!((share - 1. / (1. + (-1f64).exp())).abs() < 1e-4, "3 minutes at a third: {share}");
     let want = 5. + 30. - (1. + (-1f32).exp()).ln() / th;
     assert!((c - want).abs() < 1e-3, "{c} against {want}");
-    let (c, sum) = rail_logsum_cols(&[(&to_1, &[], 0.)], 0., &[(1, w)], &[(1, 1.)], p.beta, th, None, &mut terms);
+    let (c, sum) = rail_logsum_cols(&[(&to_1, &[], 0.)], &[0, 1, 2, 3], 0., &[(1, w)], &[(1, 1.)], p.beta, th, None, &mut terms);
     assert!(c.is_infinite() && sum == 0. && terms.is_empty(), "no route");
 }
 /// T-780: each curve worked out once gives every zone pair's trips to the bit.
@@ -2777,11 +2777,11 @@ fn a_rail_mix_follows_each_groups_own_logsum() {
     let (beta, th) = (0.1f32, 0.3f32);
     let cols: Vec<EndCol> = (0..2).map(|j| (&r[j][..], &km[j][..], (b[j].1 as f64).ln())).collect();
     let (mut terms, mut fares) = (vec![], vec![]);
-    let mix = rail_mix_cols(&cols, 0., &a, &b, beta, th, Some(&fx), -0.6, &mut terms, &mut fares);
-    let (c0, _) = rail_logsum_cols(&cols, 0., &a, &b, beta, th, Some((&fx, -0.6)), &mut vec![]);
+    let mix = rail_mix_cols(&cols, &[0, 1, 2, 3], 0., &a, &b, beta, th, Some(&fx), -0.6, &mut terms, &mut fares);
+    let (c0, _) = rail_logsum_cols(&cols, &[0, 1, 2, 3], 0., &a, &b, beta, th, Some((&fx, -0.6)), &mut vec![]);
     assert!((mix.at(-0.6, th) - c0).abs() < 1e-3);
     for (d, t) in [(-0.4, 0.27f32), (-0.75, 0.33), (-0.5, 0.3)] {
-        let (c, _) = rail_logsum_cols(&cols, 0., &a, &b, beta, t, Some((&fx, d)), &mut vec![]);
+        let (c, _) = rail_logsum_cols(&cols, &[0, 1, 2, 3], 0., &a, &b, beta, t, Some((&fx, d)), &mut vec![]);
         assert!((mix.at(d, t) - c).abs() < 0.01 * c, "d {d} th {t}: {} against {c}", mix.at(d, t));
     }
 }

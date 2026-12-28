@@ -417,7 +417,8 @@ from its home stations to its destination zone's stations, and fills those stati
 outing's trip home fills its home stations'). So the pass goes through the destination zones in the order of their
 centres' x. A station's route costs, the same with the planned first wait and its fare km are held from the first zone
 that reads them to the last; its columns of trips (longer trips, their lean, commutes, each everyday purpose) from the
-first zone that touches it to the last, when they are assigned along its strategy and dropped. The strategy, searched
+first zone that touches it to the last, when they are assigned along its strategy and dropped. A column has one number
+for each station in the market's access lists (`IntercityApi::stations`), not for each of the network's. The strategy, searched
 at the first read, is kept to then within 192 MB (`WINDOW_STRATEGY_BYTES`, the stations assigned soonest first), else
 searched again. No station x station table is held (measured on all of Japan: notes/T-1169.md). A station's loads are
 its column's, added in the window's order (rounding apart, the figures of one table of every pair). Each destination

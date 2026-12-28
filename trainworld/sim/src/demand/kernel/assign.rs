@@ -87,11 +87,7 @@ pub fn assign_od(g: &Graph, sk: &Skims, pl: &Places, od: &[f32], mut xf: Option<
     let mut a = DestAssign::new(g, sk.most_change_nodes(), xf.is_some());
     for (j, &dst) in pl.st.iter().enumerate() {
         let dst = dst as usize;
-        let taken = a.take(dst, |src| match pl.at[src] {
-            NONE => [0.0],
-            i => [od[i as usize * k + j]],
-        });
-        if !taken { continue; }
+        if !a.take(dst, &pl.st, |i| [od[i * k + j]]) { continue; }
         let slot = sk.slot[dst] as usize;
         if slot == NONE as usize {
             a.l[0].dropped += a.taken();
@@ -380,22 +376,22 @@ impl<const L: usize> DestAssign<L> {
     pub fn taken(&self) -> f64 {
         self.taken
     }
-    /// Take destination `dst`'s column of the OD, `col(src)` riders from each station; false
-    /// when nobody rides there (there is nothing to walk).
+    /// Take destination `dst`'s column of the OD, `col(i)` riders from each station `starts[i]` (rising);
+    /// false when nobody rides there (there is nothing to walk).
     #[inline(always)]
-    pub fn take(&mut self, dst: usize, col: impl Fn(usize) -> [f32; L]) -> bool {
+    pub fn take(&mut self, dst: usize, starts: &[u32], col: impl Fn(usize) -> [f32; L]) -> bool {
         self.flow.fill([0.0; L]);
         self.eflow.clear();
         self.taken = 0.0;
         let Self { l, flow, taken, .. } = self;
-        take_column(l, flow, taken, dst, col)
+        take_column(l, flow, taken, dst, starts, col)
     }
-    /// T-4041: add to the column `take` took towards `dst` the inter-city trips `col(src)`, whose
+    /// T-4041: add to the column `take` took towards `dst` the inter-city trips `col(i)`, whose
     /// first boarding is at the planned waits (`Strategy::entry_dep`); false when it adds none.
-    pub fn take_entry(&mut self, dst: usize, col: impl Fn(usize) -> [f32; L]) -> bool {
+    pub fn take_entry(&mut self, dst: usize, starts: &[u32], col: impl Fn(usize) -> [f32; L]) -> bool {
         self.eflow.resize(self.l[0].entry.len(), [0.0; L]);
         let Self { l, eflow, taken, .. } = self;
-        take_column(l, eflow, taken, dst, col)
+        take_column(l, eflow, taken, dst, starts, col)
     }
     /// Walk the column taken towards `dst` along its strategy.
     pub fn walk(&mut self, g: &Graph, dst: usize, st: Strategy, xf: Option<(&XferIndex, &mut [f32])>) {
@@ -483,12 +479,12 @@ pub(crate) fn add_lanes<const L: usize>(a: &mut [f32; L], b: &[f32; L]) {
     }
 }
 
-/// A column of riders by station, each lane's own, added to `flow` and to the lanes' entries and exits.
+/// A column of riders from each of `starts`, each lane's own, added to `flow` and to the lanes' entries and exits.
 #[inline(always)]
-fn take_column<const L: usize>(l: &mut [Loads; L], flow: &mut [[f32; L]], taken: &mut f64, dst: usize, col: impl Fn(usize) -> [f32; L]) -> bool {
+fn take_column<const L: usize>(l: &mut [Loads; L], flow: &mut [[f32; L]], taken: &mut f64, dst: usize, starts: &[u32], col: impl Fn(usize) -> [f32; L]) -> bool {
     let mut total = [0.0; L];
-    for src in 0..l[0].entry.len() {
-        let v = col(src);
+    for (i, &src) in starts.iter().enumerate() {
+        let (src, v) = (src as usize, col(i));
         add_lanes(&mut flow[src], &v);
         add_lanes(&mut total, &v);
         for (l, v) in l.iter_mut().zip(v) {

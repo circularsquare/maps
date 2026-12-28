@@ -76,6 +76,7 @@ impl IntercityApi {
         }
         r.add(format!("{at}served zones, served_comp, want, win"), vb(&self.served) + vb(&self.served_at) + nested(&self.served_comp) + vb(&self.want) + vb(&self.win));
         r.add(format!("{at}access lists (access, _work, _c, _cw, _c_walk, _ew)"), nested(&self.access) + nested(&self.access_work) + nested(&self.access_c) + nested(&self.access_cw) + nested(&self.access_c_walk) + nested(&self.access_ew));
+        r.add(format!("{at}the access lists' stations (list, places)"), std::mem::size_of_val(&*self.stations.st) + std::mem::size_of_val(&*self.stations.at));
         r.add(format!("{at}commute pairs served (CPair)"), vb(&self.cpairs));
         r.add(format!("{at}everyday pairs served (EPairOn)"), vb(&self.epairs));
         if let Some(s) = &self.svc {

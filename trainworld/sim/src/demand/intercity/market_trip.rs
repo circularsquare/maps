@@ -256,18 +256,20 @@ impl IntercityApi {
         }
         let sk = skims_for(g, p, &want);
         // per searched station, by its slot: the route costs, the same with the first wait planned (T-1430) and
-        // the fare km while anyone needs them, each by the station a trip starts from
+        // the fare km while anyone needs them, each by the place of the station a trip starts from
         let fx = self.need_km().then_some(FareX { base: p.fare_min });
-        let (mut table, mut kw, mut dep) = (Columns::Skims(&sk), vec![], vec![]);
+        let pl = &self.stations;
+        let (mut table, mut full, mut kw, mut dep) = (Columns::Skims(&sk), vec![], vec![], vec![]);
         let mut far_cols: Vec<[Vec<f32>; 3]> = vec![];
         for dst in (0..s).filter(|&d| want[d]) {
-            let (mut r, mut re, mut has_re, mut km) = (vec![0f32; s], vec![0f32; s], false, vec![]);
-            let strategy = table.fill(dst, &mut r, &mut re, &mut has_re, true).unwrap();
+            let (mut r, mut re, mut has_re, mut km) = (vec![0f32; pl.len()], vec![0f32; pl.len()], false, vec![]);
+            let strategy = table.fill(pl, dst, &mut r, &mut re, &mut has_re, true).unwrap();
             if !has_re {
                 re.copy_from_slice(&r);
             }
             if fx.is_some() {
-                self.fare_col(g, strategy.view(), dst, &mut km, &mut kw, &mut dep);
+                self.fare_col(g, strategy.view(), dst, &mut full, &mut kw, &mut dep);
+                km.extend(pl.st.iter().map(|&a| full[a as usize]));
             }
             debug_assert_eq!(sk.slot[dst] as usize, far_cols.len());
             far_cols.push([r, re, km]);
@@ -323,7 +325,7 @@ impl IntercityApi {
             let mut offered = false;
             let th0 = p.band_unsoftened(self.base.band_of_d2(d * d * 1e6));
             let (ra, rb) = (&self.access[a], &self.access_work[bb]);
-            let mix = solvable.then(|| rail_mix_cols(&cols(rb, true), p.fare_min, ra, rb, p.beta, p.soften(th0, r.alt(car_cost, split, from.w() * fm).car), fx.as_ref(), self.fare_d(a, fm), &mut terms, &mut fares));
+            let mix = solvable.then(|| rail_mix_cols(&cols(rb, true), &pl.at, p.fare_min, ra, rb, p.beta, p.soften(th0, r.alt(car_cost, split, from.w() * fm).car), fx.as_ref(), self.fare_d(a, fm), &mut terms, &mut fares));
             for &(share, f) in gs {
                 let tg = t * share as f64;
                 let alt = r.alt(car_cost, split, from.w() * f);
@@ -411,7 +413,7 @@ impl IntercityApi {
         let mut spread = |trip: &LineTrip, hz: usize, far: &[(usize, f32)], legs: f64, rail_legs: f64| {
             let (n, by) = if rail_legs > 0. { (rail_legs, &mut by_o) } else { (legs, &mut by_idle) };
             let home = if trip.ride { &self.access_c[hz] } else { &self.access_c_walk[hz] };
-            let (_, sum) = rail_logsum_cols(&cols(far, false), p.fare_min, home, far, pc.beta, trip.theta(&pc), self.fx_of(&fx, hz, 1.), &mut terms);
+            let (_, sum) = rail_logsum_cols(&cols(far, false), &pl.at, p.fare_min, home, far, pc.beta, trip.theta(&pc), self.fx_of(&fx, hz, 1.), &mut terms);
             if sum > 0. {
                 for &(sa, sb, v) in &terms {
                     let x = n * v / sum;

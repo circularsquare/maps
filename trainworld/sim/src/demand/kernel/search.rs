@@ -839,7 +839,7 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
     sk.walk.iter_mut().for_each(|r| r.reserve_exact(todo.len()));
     for &dst in &todo {
         sk.slot[dst] = sk.next.len() as u32;
-        let d = q.run_col_for(dst, &mut col, sk.entries);
+        let d = q.run_col_for(dst, |a, v| col[a] = v, sk.entries);
         for (row, &c) in sk.r.iter_mut().zip(&col) {
             row.push(c);
         }
@@ -1380,9 +1380,9 @@ impl<'a> DestSearch<'a> {
     pub fn run_for(&mut self, dst: usize, entries: bool) -> DestStrategy {
         self.run_by(dst, entries, None::<fn(usize, f32)>)
     }
-    /// `run_for` with the route costs written into `col`, by the station the trip starts from (T-1545).
-    pub fn run_col_for(&mut self, dst: usize, col: &mut [f32], entries: bool) -> DestStrategy {
-        self.run_by(dst, entries, Some(|src: usize, v: f32| col[src] = v))
+    /// `run_for` with the route costs handed to `put`, by the station the trip starts from (T-1545).
+    pub fn run_col_for(&mut self, dst: usize, put: impl FnMut(usize, f32), entries: bool) -> DestStrategy {
+        self.run_by(dst, entries, Some(put))
     }
     pub(super) fn run_by(&mut self, dst: usize, entries: bool, put: Option<impl FnMut(usize, f32)>) -> DestStrategy {
         self.q.run(dst);

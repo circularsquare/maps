@@ -483,6 +483,11 @@ impl IntercityApi {
                 self.want[st] = true;
             }
         }
+        let mut near = self.want.clone();
+        for &(st, _) in self.access.iter().flatten() {
+            near[st] = true;
+        }
+        self.stations = Places::of(&near);
         // T-174: only pairs between zones a station serves can carry a rail trip
         let served: Vec<usize> = (0..nzz).filter(|&z| !self.access[z].is_empty() || !self.access_work[z].is_empty()).collect();
         // T-409: and only pairs whose zones reach one track component
