@@ -166,15 +166,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting
-  - Context: 13 phone rows in 0.5.2, none in 0.5.1.1: 'page setup threw: undefined is not an object'. Likely in-app browsers' own scripts: the start's error listener takes any window error, and since 0.5.2 the start waits once. notes/phone-setup-error-2026-12-27.md. LoadingScreen.tsx: after T-8049.
-  - Goal: Only the game's own errors stop a start, and a crash row says where its error came from
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
 - T-8078 [P1] {L:small-fixes} {waits:cloud builder 1, after its test run; draw.rs last, on a master with T-8017; Construct asks first only after that, with the track lead} A running line stops when a drawn crossover is constructed
   - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
+- T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way
+  - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
+  - Goal: In every language the card names each way apart, and its counts and waits are true
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -320,7 +320,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' An update that changes trains leaves some old games short, and the next edit is refused or billed for it. They are bought at opening at the usual price, below zero if need be, with the notice the game has.
   - Goal: A game that opens short of cars buys them then, and no edit is refused for them
   - Other: Plan: notes/T-8016-plan.md
-- T-8068 [P2] {L:other-modes} The Lines gear filters by exact type of line
+- T-8068 [P2] {L:other-modes} The Lines gear filters by exact type of line (taking, 2026-12-27, agent t8068)
   - Context: Anita 12-27: 'we should be able to filter in lines view exact mode though, like metro vs intercity'. Metro, Train, Intercity and High speed each get a button in Show. Only the Lines view changes: statistics and the map stay. It comes in place of line tags; players' requests are in the notes.
   - Goal: A player shows or hides metro, train, intercity and high speed lines apart in the Lines tab
 - T-8070 [P2] {L:other-modes} {after:T-8068} Statistics split metro and intercity from other trains
@@ -434,7 +434,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
-  - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
+  - Context: Landing A is in: t1174 runs on the typical save and trips come out the same, to the trip, after each restart. The AWS timing runs moved to the typical save with T-8080. Left: check edit-size, and the Rust tests that only run on request or read New York's network (T-8081 takes those).
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York. From T-7410: if the line-order test stays, it reads the save given with --save and its scale is checked. From T-7424: the seven tests reading the missing nyc_real_track.json are deleted or moved to a player's save; if deleted, say what still checks the trip explorer and ferries on a big network
 - T-8081 [P2] {L:releases} {waits:cloud builder 2, after its docs} Rust tests that only read New York's network go
@@ -546,7 +546,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8098 [P2] {L:track-rework} Junction card counts tracks that never meet
   - Context: A player on 12-27 (Nagoya, notes/T-8098.md): the card at a station throat says five tracks meet and lists waits between two groups of lines that share no track and no crossing; the up and down track of one group are apart too. Being diagnosed.
   - Goal: A junction holds only tracks that cross or join, and its waits are only between trains that can meet
-- T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback
+- T-8099 [P2] {L:track-rework} {waits:after T-8017 is on master} Picking platforms by hand on one-way tracks at a turnback
   - Context: Same player, 12-27 (notes/T-8098.md): with three one-way tracks at Nagoya some platforms can be picked and others are refused as wrong way or not connected; one that worked couldn't be picked again after it was removed. Two-way tracks work. Being diagnosed.
   - Goal: What can be picked depends only on the track as it is now, and a refusal names what is in the way
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
