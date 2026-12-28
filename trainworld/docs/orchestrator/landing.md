@@ -76,7 +76,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   Parking leaves it alone until that sim/ passes or master has a different sim/. A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
   passed: `agent_cargo.py test --full` in the main tree.
-- **GitHub runs the full Rust tests at most 10 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and
+- **GitHub runs the full Rust tests at most 20 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and
   cancelled runs too. The limit is `MAX_RUNS_A_DAY` in `.github/workflows/sim-tests.yml` and changes only on Anita's word.
 - **Several simulation trees in one landing** (`--and`, up to four): hold the first for at most 30 minutes to collect others; app trees and a fix
   Anita waits for never wait. No tree in a group can use `--skip-checks`; send each tree's approvals with it. A failed tree is set aside: read the final failures even when

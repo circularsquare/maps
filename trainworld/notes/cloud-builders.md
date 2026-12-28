@@ -7,7 +7,7 @@ For any orchestrator, on any Claude login. In use since 2026-12-27. The live sta
 | Thing | Where it lives | After a change of login |
 |---|---|---|
 | Branches, plans, notes, finished code | GitHub and this folder | nothing to do |
-| Tests on GitHub's machines (`.github/workflows/sim-tests.yml`, 10 a day) | the GitHub repository and the `gh` login | nothing to do |
+| Tests on GitHub's machines (`.github/workflows/sim-tests.yml`, 20 a day) | the GitHub repository and the `gh` login | nothing to do |
 | Cloud builder sessions | the Claude login that started them | start new ones on the new login ("Starting one"); the old ones can't be counted on |
 | The orchestrator's subagents (landing agent, planners, Claude builders) | the session that started them | stop with it; let them finish first |
 | Neon, Helium and Astra workers | their own processes and logins | keep running, reports arrive in the inbox |

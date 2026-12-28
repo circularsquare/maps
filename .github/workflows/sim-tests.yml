@@ -19,7 +19,7 @@ concurrency:
 
 env:
   # Anita's limit, by New York's day, whoever pushed; refused and cancelled runs count too. It changes only on her word.
-  MAX_RUNS_A_DAY: 10
+  MAX_RUNS_A_DAY: 20
   RUST: 1.99.0
 
 defaults:
