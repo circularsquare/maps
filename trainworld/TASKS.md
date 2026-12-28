@@ -338,7 +338,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused
+- T-8144 [P3] {L:track-drawing} {waits:the track lead's change to notes/T-8144-plan.md after its review of 12-28 15:24} The tightest curve the game proposes isn't refused
   - Context: Found in T-6187, on master too: a tangent curve asked at exactly the kind's smallest radius comes out 1 mm under it (tangent_arc's rounded points, then design_radii's floor, geom.rs), so preview_route says RadiusTooSmall. Second one: design_corners (stroke.rs) sets 29 m where four tracks need 31. notes/T-6187.md.
   - Goal: A curve the game itself proposes at the smallest radius can be built
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
