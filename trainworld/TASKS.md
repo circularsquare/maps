@@ -432,7 +432,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P2] {L:track-rework} {waits:Anita's yes on the rule wording (a-2026-12-28-43), then the plan} Terminals work the way players expect
+- T-7911 [P2] {L:track-rework} {waits:the track lead's build plan (design and rules approved 12-28)} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
@@ -449,7 +449,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
   - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
   - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
-- T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms (taking, 2026-12-28, agent t8157)
+- T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
   - Context: Dale X, 12-27, read from his save: where trains turn past the station they stand at the arrival platform, then at the other. Boarding marks are read at the arrival platform only, so 'disembarking only' there closes the departure too: 14 ends. The fix opens 13; line 5 at Xinzhuang keeps a mark from T-8160's bug. Plan: notes/T-8157-plan.md
   - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
 - T-8160 [P2] {L:track-rework} Boarding only for one line leaves the others alone
