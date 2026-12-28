@@ -1,7 +1,7 @@
 # Track lead: state
 
-Role: `docs/track-lead.md`. State only, rewritten in place, at most 150 lines. Rewritten 2026-12-28 before Anita changed Claude login: no session survives that, so a fresh one starts here.
-Orchestrator: `notes/handoff.md` names the current one (until 12-28 "trainworld orchestrator 15"). If you are new, message it first: who you are, and that track questions come to you.
+Role: `docs/track-lead.md`. State only, rewritten in place, at most 150 lines. Taken over 2026-12-28 11:15 by a fresh session after Anita changed Claude login (it ends every session; the one before can't be reached).
+Orchestrator: `notes/handoff.md` names the current one (12-28: "trainworld orchestrator 11", local_0704de1e-5690-4050-9be8-4f618595b97e). If you are new, message it first: who you are, and that track questions come to you.
 
 ## Why this session exists
 
@@ -28,20 +28,22 @@ track tasks need fewer runs. Look back at that around 2027-01-01. Hers, 12-26: "
 
 Every open thing I owe someone is a row here; a row goes when it is done or handed over. She asked 12-25: "please make sure u dont let anything drop / lay forgotten. use subagents where appropriate".
 
-| What | Where it is (12-28 10:00) | My next step |
+| What | Where it is (12-28 11:20) | My next step |
 |---|---|---|
-| **T-8106** landing A (a waypoint stays after the stop before it), **T-8115 with T-7751** (waypoint clicks quicker; no unused crossover stays), **T-7302** landing 3 (old line drawing out, R38 "yes fine") | one round, landing now; T-8148 is the game look it owes | check on master that all three are in. T-7302: then ask her with the goal's sentence before "Lines and trains" goal 3 is marked achieved. T-8106's second landing (no limit of 4 waypoints) is a task of its own after T-7805 |
-| **T-7805** (waypoint on track not joined to the line), then **T-8142**, then **T-8125** (the route estimate reverses a train only where it could) | T-7805 building; plans checked, T-8125's has T-8143's count at its top | answer stops. T-8125 stops itself if the winner's estimate rises by less than half its gap: then a new design is mine |
-| **T-8055** (a loop's first stop stored once), **T-8065** (a way back keeps no second stop list) | T-8055 built and reviewed, two fixes under way in the cloud. T-8065: plan judged 12-28, my verdict at its top: the way back's stored list goes, the line's own list stays (the player's rows). After T-7783 landing A | the planner adds the missing parts, then a plan check: answer its findings. **T-8165** (P4, was T-7669: where a loop's laps stop) needs a plan by me after T-8065 |
-| **T-7783** (one message adds, drops or moves a stop or waypoint), then **T-8147** (a stop added after a station goes right after it, waypoint or not) | plan decided 12-28 (its top); A after T-8106 A, T-8115 and T-8055, then B. Her word for it: "all hidden from the player" | none unless it stops. I read its section 5: only quick clicks get better, fine. T-8147 makes D4 true as written, so no row changes |
-| **T-7229** (takes in T-7244): a planned crossover is a real junction from the start. Her 12-27 "ok yes lets do neat" | option 2 of `notes/T-7229-design2.md`, 4 or 5 landings; all it waited for is in once this round lands | **write a fresh plan**; stop if the code gets no simpler. The biggest thing I owe |
-| **T-6334** (goal Track 8, fewer rules), **T-6606** (goal Track 1, new layouts in the edit check) | both waited for the same round | T-6334: every row that changes goes to her once, old and new text, wording checked first (below). T-6606: the orchestrator's to start |
-| **T-7911** terminals as players expect. Her 12-26: not urgent, "for future updates" | `notes/T-7911.md`, players' words and what the code does; not designed | design it, then a proposal to her before any build |
+| **"Lines and trains" goal 3** (T-7302 is on master, 93a0b5253; T-8106 A and T-8115 with T-7751 too, all archived) | asked her 12-28 with the goal's sentence and what still shows. 8800 (6ef0f805b) is from before T-7302's last landing, which changes only the first seconds after opening | record her answer: `asks.py answer <id> --yes L3 --note "..."`, tell the orchestrator, who edits `GOALS.md` and closes T-7302 |
+| **T-7805** (waypoint on track not joined to the line), then **T-8142**, **T-8125** (the route estimate reverses a train only where it could), **T-8129** (no limit of 4 waypoints) | T-7805 built and looked at in the game; left: rebase and edit-work, the orchestrator's. T-8125's plan has T-8143's count at its top. Never T-8125 and T-8142 at once | answer stops. T-8125 stops itself if the winner's estimate rises by less than half its gap: then a new design is mine |
+| **T-8055** (a loop's first stop stored once), **T-8065** (a way back keeps no second stop list) | T-8055 built, review PASS, no line of 43 real saves changes, waits to land (12c86678e). T-8065: my verdict is at its plan's top: the way back's stored list goes, the line's own list stays (the player's rows). Its planner went with the login switch. After T-7783 landing A | **mine now**: point 7 of the verdict (each landing's files with functions, estimates, what the player sees, row code cells, landing 2 in `T-8065-plan-L2.md`), then ask the orchestrator for the plan check. **T-8165** (P4, was T-7669: where a loop's laps stop) needs a plan by me after T-8065 |
+| **T-7783** (one message adds, drops or moves a stop or waypoint), then **T-8147** (a stop added after a station goes right after it, waypoint or not) | plan decided 12-28 (its top); A waits only for T-8055 now, then B. Her word for it: "all hidden from the player" | none unless it stops. I read its section 5: only quick clicks get better, fine. T-8147 makes D4 true as written, so no row changes |
+| **T-7229** (takes in T-7244): a planned crossover is a real junction from the start. Her 12-27 "ok yes lets do neat" (so the handoff's "held on her word" is out of date) | option 2 of `notes/T-7229-design2.md`, 4 or 5 landings; all it waited for is on master | **write a fresh plan**, after T-7911's proposal; stop if the code gets no simpler. The biggest thing I owe |
+| **T-6334** (goal Track 8, fewer rules), **T-6606** (goal Track 1, new layouts in the edit check) | all they waited for is on master (T-7302, T-8106, T-8017, T-8050, T-7781) | T-6334: every row that changes goes to her once, old and new text, wording checked first (below). T-6606: the orchestrator's to start |
+| **T-7911** (P2 since 12-28) terminals as players expect. Her 12-26: not urgent, "for future updates" | `notes/T-7911.md`, players' words and what the code does; not designed. Her 12-24 stands: "yes using both platforms at end of line needs terminal." | **first thing I do**: design it, then a proposal to her before any build |
 | **T-7961** (crossovers where trains must turn away from a stop) | causes in `notes/T-7960.md` | needs R80 changed, so her word. Not before T-7229 |
 | **T-7469** (newer saves also list lines that stopped while loading) | `notes/T-7570-plan.md` | its wording and two questions go to her when she has room |
-| **T-8132** landing 1 (a crossover finds a place before or after a bend) | building; agreed 12-28 | read its report for two things it leaves: `spot_between`, and a Terminal's second crossover beside the first in a bend |
-| **T-8000 with T-8057, T-8108** (her yes 12-28: a new station on blueprint track with a waiting move is refused) | next round | none |
-| **T-7973** (pointing at a platform) | count again after T-8115 and T-8121 | none; the orchestrator decides on a fourth landing. Part B goes without its waypoint item |
+| **T-8132** landing 1 (a crossover finds a place before or after a bend) | built, checked (798025629), in the next round | read its report for two things it leaves: `spot_between`, and a Terminal's second crossover beside the first in a bend |
+| **T-8000 with T-8057, T-8108** (her yes 12-28: a new station on blueprint track with a waiting move is refused) | built, in the next round | none |
+| **T-8163** (P3): a waypoint clicked on a one-way loop's other rail goes between two other stops | found in T-8148's look, `notes/T-8148.md`; no player report | a plan by me after T-7783, which moves the same code |
+| **T-8133** (after T-7763): the delete tool's list also says station or track | three small extras in section 5 of `notes/T-7763-plan.md` wait for her | bring them to her when T-7763 has landed |
+| **T-7973** (pointing at a platform) | both it waited for are on master, so count it again now | none; the orchestrator decides on a fourth landing. Part B goes without its waypoint item |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on 8800 (12-28 09:49 build) | new step in `artifacts/trainworld/review/detour-tour/gaps.txt`; ask her to try it once, only if nothing else covers it |
 | Quick looks | T-6187 (building), T-7894, T-7881, T-7900 | look at a picture before asking her to test any of them |
 | Goal Track 6 ("anything you pick stays") | not marked | one read-only look before anyone tells her it is met |
@@ -53,7 +55,7 @@ Seoul line 6 "1/1 trains an hour"; fanassymic's bypass on a running line; javer'
 
 ## Waiting on her
 
-Nothing of mine is filed (12-28 10:00). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
+One ask filed 12-28: is "Lines and trains" goal 3 met (a-2026-12-28-28). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
 
 ## Settled, don't ask again
 
@@ -119,9 +121,9 @@ Two other things keep their own names: a line that **got longer** on opening (al
 
 Evidence and doubts: `notes/track-overview.md`.
 
-1. **Crossovers are decided at some edits and not others, by two calculations** (14 tasks). Tried: a fix per case (T-6889, T-7112, T-7401, T-7404, T-7618). Now one answer: T-7751, closed with this round.
+1. **Crossovers are decided at some edits and not others, by two calculations** (14 tasks). Tried: a fix per case (T-6889, T-7112, T-7401, T-7404, T-7618). Now one answer: T-7751, on master.
 2. **Tracks are joined by where they lie, never by direction** (8 tasks). An up track can meet a down track and nothing says so. Tried: T-6111, T-6146, T-6150 (each changed the guess), T-6551 (joins stored, which ended the moving), T-7118.
-3. **Stops and waypoints are two things** (9 tasks). Tried: about 17 single fixes. Now one circle (`notes/T-8011.md`): T-7993, T-8011, T-8017, T-7781, T-8050 and T-8054 on master; T-8106, T-8055, T-8065, T-7783 left.
+3. **Stops and waypoints are two things** (9 tasks). Tried: about 17 single fixes. Now one circle (`notes/T-8011.md`): T-7993, T-8011, T-8017, T-7781, T-8050, T-8054 and T-8106 on master; T-8055, T-8065, T-7783 left.
 4. **The page and the simulation each work out the same answer** (6 tasks). Each earlier ghost and train fix removed one copy.
 5. **Old saves and premade networks are repaired line by line** (14 tasks). Nearly done; it shouldn't grow.
 
@@ -129,4 +131,4 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Order of work
 
-1. What is landing or building now: the table's first five rows. 2. T-7229's fresh plan. 3. T-6334, fewer rules (goal Track 8). 4. T-7911, terminals: a proposal to her. 5. T-7961 and the small ones. 6. Wishes.
+1. T-7911, terminals: a proposal to her (P2, and players' biggest track complaint). 2. T-8065's missing parts, before T-7783 A lands. 3. T-7229's fresh plan. 4. T-6334, fewer rules (goal Track 8). Stops and questions from what is building come before all of these. 5. T-7961 and the small ones. 6. Wishes.
