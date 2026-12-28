@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "t8050-1",
+      "text": "fixed clicking the other direction's platform at the end of a line adding a second stop there: it now moves the end to that platform",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8050",
+      "by": "t8050",
+      "at": "2026-12-28T11:11:36Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "lines without Exact stops"
+    },
+    {
       "id": "c076",
       "text": "Seoul's real network has the Line 6 loop at Eungam",
       "edited": null,
