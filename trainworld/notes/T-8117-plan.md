@@ -12,6 +12,15 @@ Written against master 2342972ea plus stage 4 of `notes/T-7883-bar-plan.md`. Fro
 - schedule.limit needs no cabin case if only the 12 s gap can limit a cable line: stage 4 words that itself (schedule.limitCable). The builder confirms it by reading.
 - Cable cars keep sharing the train's line shape (point 3 stands). "train" on tram lines in Exact schedules is a separate small task.
 
+## From the check (notes/T-8117-check.md), part of the plan
+
+- With the choices above 59 texts are left (57 changed, 2 new), and ExactStops.tsx, SchedulePanel.tsx, TrainTable.tsx and schedule.tsx drop out of the files; lineInspector.fits goes back to rail only.
+- Blueprint.tsx: kind 19 also goes into NOT_TRACK and NOUN ("cabin"), or its row doesn't show in one view and its hover says "item".
+- StationInspector.tsx: the length row says "1 car" on a cable station. Hide it where the platform length can't change (specOf(s).platform has one value).
+- lineShape.ts exports ShapeMode = Exclude<Vehicle, "cabin">; game/ui.ts and game/modes.ts use it, and both join the production files, or the typecheck fails.
+- No separate script for the renamed placeholders: l10n.mjs merge rewrites messages and sources for all keys in the one landing (batch needs --out).
+- After T-8116 (endWhy.ts, StationUpgrades.tsx, en.json, context.json) and T-7883 stage 4.
+
 ## 1. Simplest model
 **Invariant: every text that names what a line runs takes `{vehicle}` from `vehicleOf` or `stationVehicle`, and every such text a cable line can show names `cabin`.**
 - Add `"cabin"` to `VEHICLES`. The check then lists the 39 texts worded for every kind.
@@ -109,6 +118,9 @@ Edit time: no change, only words and one loop entry in the bill. Derived state: 
 - trainworld/app/src/game/world.ts#lineVehicle
 - trainworld/app/src/game/lineShape.ts#MODE_SHAPES
 - trainworld/app/src/game/lineShapeState.ts#lineMode
+- trainworld/app/src/game/ui.ts#DisplaySettings
+- trainworld/app/src/game/modes.ts#*
+- trainworld/app/src/ui/inspector/StationInspector.tsx#*
 - trainworld/app/src/game/endWhy.ts#openEndText
 - trainworld/app/src/game/routeFaults.ts#faultText#detourText#brokenLineText
 - trainworld/app/src/game/routeFaults.test.ts#*
@@ -126,10 +138,6 @@ Edit time: no change, only words and one loop entry in the bill. Derived state: 
 - trainworld/app/src/ui/inspector/BusInspector.tsx#*
 - trainworld/app/src/ui/inspector/CrowdingPanel.tsx#*
 - trainworld/app/src/ui/inspector/StationUpgrades.tsx#ComplexUpgrade
-- trainworld/app/src/ui/inspector/ExactStops.tsx#*
-- trainworld/app/src/ui/inspector/SchedulePanel.tsx#*
-- trainworld/app/src/ui/inspector/TrainTable.tsx#*
-- trainworld/app/src/ui/inspector/schedule.tsx#*
 - trainworld/app/src/workers/clockMoney.ts#BOUGHT_VEHICLE
 - trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS#blueprint_quote
 - trainworld/sim/src/track/wasm/edits.rs#take_bought_vehicle
