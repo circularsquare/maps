@@ -515,9 +515,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback
   - Context: Same player, 12-27 (notes/T-8098.md): with three one-way tracks at Nagoya some platforms can be picked and others are refused as wrong way or not connected; one that worked couldn't be picked again after it was removed. Two-way tracks work. Being diagnosed.
   - Goal: What can be picked depends only on the track as it is now, and a refusal names what is in the way
-- T-8107 [P3] {L:track-rework} {after:T-8099} {waits:cloud builder 1, step 1} Trains turn where a two-way single meets two one-way tracks
-  - Context: From T-8099. A two-way single opens into a double whose tracks both point at the station. Trains get no turn there, so its platforms are refused as one-way, though a crossover in the same place gives one and stubturn.rs says a two-way single does too. First step in notes/T-8107.md. May be what the Nagoya player met
-  - Goal: Trains turn at such a station and run back to the single, or the note says why not
+- T-8107 [P3] {L:track-rework} {after:T-8099} Trains turn where a single joins one of two tracks
+  - Context: From T-8099. Where a two-way single joins only one track of a double, trains get no turn at the station past it, so the game refuses it as one-way. Cause found 12-28: stub_track reads the direction from a field only single track fills. Plan notes/T-8107-plan.md, one condition, under an hour
+  - Goal: Trains turn at such a station and run back to the single
 - T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game.
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
