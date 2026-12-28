@@ -1,5 +1,7 @@
 # T-8116 plan: a Terminal says when its crossover doesn't fit
 
+**Call made mid-build (orchestrator, to t8116; accepted in the night of 12-28 after the first review, written down here at 07:41):** The line's stamp has to cover everything the app's row shows, so `line_stamp` (wasm/touched.rs) also takes `line_run_rows` and `line_stop_picks`: without them a line whose end reason alone changed was not sent again. So that the run rows aren't built twice, `take_stamped_rows` hands over both the drawn rows and the run rows, and `readHeavy` reads those. The stamp also takes the exact schedule's entries (`line_daily_deps`) and a broken line's reason (`line_issue`). `line_row_trains` leaves the stamp: nothing in the app reads it. No new WASM export and no new kept state. Neon's second look passed it (artifacts/trainworld/review/t8116-T-8116-second-look-neon.md).
+
 Read at master f0defde05 (T-8103 is in). Nothing was run for this plan. Paths start at `trainworld/`.
 
 **New text (for Anita's review, not a gate), one new string:**
