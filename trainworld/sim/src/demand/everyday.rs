@@ -510,23 +510,24 @@ struct Columns {
 }
 
 impl Columns {
-    fn new(kinds: usize, s: usize) -> Columns {
-        Columns { off: vec![vec![]; kinds], src: vec![vec![]; kinds], trips: vec![vec![]; kinds], rows: vec![false; s] }
+    fn new(kinds: usize, k: usize) -> Columns {
+        Columns { off: vec![vec![]; kinds], src: vec![vec![]; kinds], trips: vec![vec![]; kinds], rows: vec![false; k] }
     }
-    /// Moves one kind's trips out of `od` (`od[a * s + b]`), leaving it zero. Counted, then placed
+    /// Moves one kind's trips out of `od`, by start and end place in `pl`, leaving it zero. Counted, then placed
     /// in arrays of the kind's own exact length, so packing copies nothing: the everyday pass sets
     /// a solving worker's peak (T-3160).
     ///
     /// Both passes test `to_bits() != 0` (integer comparison) rather than `!= 0.0`: on 32-bit ARM
     /// WebAssembly, an auto-vectorised `f32x4.ne` (NEON) flushes subnormals to zero while scalar
     /// `f32.ne` (VFP) keeps them, making the placing pass write past the counted length (T-4390).
-    fn pack(&mut self, od: &mut [f32], s: usize, kind: usize) {
+    fn pack(&mut self, od: &mut [f32], pl: &Places, kind: usize) {
         debug_assert!(self.off[kind].is_empty(), "the pairs are stored purpose by purpose");
+        let (s, k) = (pl.at.len(), pl.len());
         let mut off = vec![0u32; s + 1];
-        for (a, row) in od.chunks_exact(s).enumerate() {
+        for (a, row) in od.chunks_exact(k).enumerate() {
             if self.rows[a] {
-                for (b, v) in row.iter().enumerate() {
-                    off[b + 1] += (v.to_bits() != 0) as u32;
+                for (v, &b) in row.iter().zip(pl.st.iter()) {
+                    off[b as usize + 1] += (v.to_bits() != 0) as u32;
                 }
             }
         }
@@ -536,15 +537,15 @@ impl Columns {
         let n = off[s] as usize;
         let (mut src, mut trips) = (vec![0u32; n], vec![0f32; n]);
         let mut at = off.clone();
-        for (a, row) in od.chunks_exact_mut(s).enumerate() {
+        for ((a, row), &from) in od.chunks_exact_mut(k).enumerate().zip(pl.st.iter()) {
             if !std::mem::take(&mut self.rows[a]) {
                 continue;
             }
-            for (b, v) in row.iter_mut().enumerate() {
+            for (v, &b) in row.iter_mut().zip(pl.st.iter()) {
                 if v.to_bits() != 0 {
-                    let j = at[b] as usize;
-                    (src[j], trips[j]) = (a as u32, *v);
-                    at[b] += 1;
+                    let j = at[b as usize] as usize;
+                    (src[j], trips[j]) = (from, *v);
+                    at[b as usize] += 1;
                     *v = 0.0;
                 }
             }
@@ -596,7 +597,7 @@ impl NodeIx for u32 {
     }
 }
 
-/// `kernel::assign_with_transfers` for every purpose in one walk of each destination's strategy
+/// `kernel::assign_od` for every purpose in one walk of each destination's strategy
 /// (T-433): each lane does the kernel's `DestWalk` arithmetic in its order, so lane k is the
 /// assignment of kind k's trips alone to the bit (`lanes_match_the_kernel_assignment` checks it;
 /// a change to `DestWalk` is made here too). The transfers count every purpose's riders together,
@@ -1246,7 +1247,7 @@ impl EverydayApi {
             return (probability, zero.clone(), vec![Part::of(&zero); kinds], xfer, walk_lost, rail_d, unr_lost);
         }
         let (loads, parts) = with_skims(g, p, &want, |sk| {
-            // The station pairs' `station_exp` in the pair's distance band (T-710) are worked out
+            // The station pairs' exps in the pair's distance band (T-710) are worked out
             // for each pair as it comes (`in_zone_choice`), not as one table per band (stations²
             // floats each, the largest part of a solving worker's peak, T-3160)
             // One station-pair matrix, filled by one purpose's pairs (they are
@@ -1254,8 +1255,11 @@ impl EverydayApi {
             // destination's strategy assigns every purpose, each kept apart for the display filter
             // (T-158, T-433). Their sum is the total.
             assert!(kinds <= LANES);
-            let mut od = vec![0.0; s * s];
-            let mut cols = Columns::new(kinds, s);
+            let pl = self.engine.places(g, &self.ferry);
+            let width = pl.len();
+            let acc_st: Vec<EndStation> = sz.acc_st.iter().map(|&a| EndStation { st: a, slot: sk.slot[a as usize], at: pl.at[a as usize] }).collect();
+            let mut od = vec![0.0; width * width];
+            let mut cols = Columns::new(kinds, width);
             let mut od_kind = usize::MAX;
             let mut od_used = false;
             // per band (T-710) and subzone: the cheapest walk and each walk's weight at it; and
@@ -1306,7 +1310,7 @@ impl EverydayApi {
             let park: Vec<(f32, f32, f32)> = (0..self.engine.z.n).map(|j| p.park_parts(&self.engine.z, j)).collect();
             let (part, parts) = self.engine.part;
             // T-2196: the ferry fans' costs, only while any line is a ferry
-            let fan_costs = if self.ferry.is_empty() { None } else { FanCosts::new(g, p, sk, &self.ferry, |x| sk.slot[x] != u32::MAX) };
+            let fan_costs = if self.ferry.is_empty() { None } else { FanCosts::new(g, p, sk, &self.ferry, &pl, |x| sk.slot[x] != u32::MAX) };
             let fans = fan_costs.as_ref();
             let mut fan_rides = vec![[0f32; 3]; fans.map_or(0, |fc| kinds * fc.np() * fc.np())];
             let mut buf = ChoiceBuf::default();
@@ -1316,7 +1320,7 @@ impl EverydayApi {
                 }
                 if pair.kind() as usize != od_kind {
                     if od_used {
-                        cols.pack(&mut od, s, od_kind);
+                        cols.pack(&mut od, &pl, od_kind);
                     }
                     od_kind = pair.kind() as usize;
                     od_used = false;
@@ -1344,7 +1348,7 @@ impl EverydayApi {
                 if hb + xm > p.pair_walk_max {
                     continue;
                 }
-                let [home, far] = [(hr, hw, hm), (xr, acc, xm)].map(|(r, w, min)| ChoiceEnd { st: &sz.acc_st[r.clone()], w: &w[r.clone()], min, walk: &acc_walk[r], most: 0.0 });
+                let [home, far] = [(hr, hw, hm), (xr, acc, xm)].map(|(r, w, min)| ChoiceEnd { st: &acc_st[r.clone()], w: &w[r.clone()], min, walk: &acc_walk[r], most: 0.0 });
                 for direction in 0..2 {
                     let (u, v, a, b) = if direction == 0 { (h, x, home, far) } else { (x, h, far, home) };
                     let (a, b) = (ChoiceEnd { most: rule_from[u], ..a }, ChoiceEnd { most: rule_to[v], ..b });
@@ -1384,10 +1388,10 @@ impl EverydayApi {
                     let [trips, trips_f, trips_t] = out.rates(pair.trips * share);
                     if out.pr_t > 0.0 {
                         let mut c = buf.c.iter();
-                        for &ia in a.st {
+                        for &EndStation { at: ia, .. } in a.st {
                             cols.rows[ia as usize] = true;
-                            for &ib in b.st {
-                                od[ia as usize * s + ib as usize] += trips_t * *c.next().unwrap();
+                            for &EndStation { at: ib, .. } in b.st {
+                                od[ia as usize * width + ib as usize] += trips_t * *c.next().unwrap();
                             }
                         }
                     }
@@ -1396,11 +1400,11 @@ impl EverydayApi {
                     }
                     let nb = b.st.len();
                     let Some(fc) = fans.filter(|_| out.fan_share > 0.0) else {
-                        for (i, (&ia, &wa)) in a.st.iter().zip(a.w).enumerate() {
+                        for (i, (&EndStation { at: ia, .. }, &wa)) in a.st.iter().zip(a.w).enumerate() {
                             cols.rows[ia as usize] = true;
-                            for (j, (&ib, &wb)) in b.st.iter().zip(b.w).enumerate() {
+                            for (j, (&EndStation { at: ib, .. }, &wb)) in b.st.iter().zip(b.w).enumerate() {
                                 if buf.keep(i, j) {
-                                    od[ia as usize * s + ib as usize] += trips * wa * wb * buf.e[i * nb + j];
+                                    od[ia as usize * width + ib as usize] += trips * wa * wb * buf.e[i * nb + j];
                                 }
                             }
                         }
@@ -1409,15 +1413,15 @@ impl EverydayApi {
                     // everyone else's trips by the ordinary costs; the fans' by theirs, those
                     // riding a ferry as the rides to and from its ports, the ride itself apart
                     let np = fc.np();
-                    for (i, (&ia, &wa)) in a.st.iter().zip(a.w).enumerate() {
+                    for (i, (&EndStation { at: ia, .. }, &wa)) in a.st.iter().zip(a.w).enumerate() {
                         let ia = ia as usize;
                         cols.rows[ia] = true;
-                        for (j, (&ib, &wb)) in b.st.iter().zip(b.w).enumerate() {
+                        for (j, (&EndStation { at: ib, .. }, &wb)) in b.st.iter().zip(b.w).enumerate() {
                             if !buf.keep(i, j) {
                                 continue;
                             }
                             let ib = ib as usize;
-                            let (at, w, k) = (ia * s + ib, wa * wb, i * nb + j);
+                            let (at, w, k) = (ia * width + ib, wa * wb, i * nb + j);
                             let j = fc.via[at] as usize;
                             if j == NO_FAN as usize {
                                 od[at] += (trips + trips_f) * w * buf.e[k];
@@ -1426,12 +1430,12 @@ impl EverydayApi {
                             od[at] += trips * w * buf.e[k];
                             let x = trips_f * w * buf.fan_e[k];
                             let fi = fc.first[ia * np + j] as usize;
-                            let (pp, qq) = (fc.ports[fi] as usize, fc.ports[j] as usize);
+                            let (pp, qq) = (fc.port_at[fi] as usize, fc.port_at[j] as usize);
                             if ia != pp {
-                                od[ia * s + pp] += x;
+                                od[ia * width + pp] += x;
                             }
                             if ib != qq {
-                                od[qq * s + ib] += x;
+                                od[qq * width + ib] += x;
                                 cols.rows[qq] = true;
                             }
                             let ride = &mut fan_rides[(pair.kind() as usize * np + fi) * np + j];
@@ -1447,7 +1451,7 @@ impl EverydayApi {
                 }
             }
             if od_used {
-                cols.pack(&mut od, s, od_kind);
+                cols.pack(&mut od, &pl, od_kind);
             }
             drop((od, accs, acc_rs));
             let mut lanes = assign_lanes(g, sk, &cols, ix, &mut xfer);

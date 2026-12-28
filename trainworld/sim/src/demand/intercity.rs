@@ -1002,7 +1002,7 @@ struct Apart {
 struct Market {
     /// T-2216 stage 3: `apart`, worked out when first asked
     apart: std::cell::OnceCell<Apart>,
-    /// T-1431: some place's riders come in income groups (their fares then need `pair_km`)
+    /// T-1431: some place's riders come in income groups (their fares then need the fare km, `fare_col`)
     grouped: bool,
     rule: Rule,
     /// zone distances on the sphere; false: a plane pack (straight in its plane)
