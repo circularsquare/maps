@@ -23,6 +23,8 @@ import tasks  # noqa: E402
 import testroot  # noqa: E402
 import watch  # noqa: E402
 
+tasks.TARGET_AGENTS = 7  # the tests' own, so the setting can change
+
 TASKS_MD = "# Tasks\n\n- T-1 [P2] {L:x} First task. Open.\n- T-2 [P2] {L:x} Second task. Open.\n"
 
 

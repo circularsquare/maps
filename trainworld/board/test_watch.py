@@ -18,6 +18,8 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 import testroot  # noqa: E402
 import watch  # noqa: E402
 
+watch.tasks.TARGET_AGENTS = 7  # the tests' own, so the setting can change
+
 
 class SharedTest(unittest.TestCase):
     def test_park_reports_removal_even_without_a_target(self):
