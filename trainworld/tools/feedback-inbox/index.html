@@ -511,11 +511,14 @@ async function loadPending() {
   communityAvailable = !!p;
   $("tabCommunity").hidden = !p;
   if (!p) { $("ping").hidden = true; document.title = TITLE; if (tabNow === "community") setTab("threads"); return; }
-  const n = p.reported + p.hidden;
+  const shares = p.reported + p.hidden, people = p.people || 0, n = shares + people;
   $("tabCount").hidden = !n;
   $("tabCount").textContent = n;
   $("ping").hidden = !n;
-  $("ping").textContent = `${n} reported share${n === 1 ? "" : "s"} waiting: ${p.hidden} hidden, ${p.reported} still showing`;
+  $("ping").textContent = [
+    shares && `${shares} reported share${shares === 1 ? "" : "s"} waiting: ${p.hidden} hidden, ${p.reported} still showing`,
+    people && `${people} reported ${people === 1 ? "person" : "people"} waiting`,
+  ].filter(Boolean).join(" · ");
   document.title = (n ? `(${n}) ` : "") + TITLE;
 }
 
@@ -569,13 +572,13 @@ const INBOX_N = "trainworld/inbox/names";
 let nameTimer = 0;
 $("nameQ").addEventListener("input", () => { clearTimeout(nameTimer); nameTimer = setTimeout(loadNames, 250); });
 
-async function nameAct(n, hide) {
-  try { await api("POST", `${INBOX_N}/${hide ? "hide" : "unhide"}`, { account: n.account, name: n.name }); await loadNames(); }
+async function nameAct(n, hide, refresh = loadNames) {
+  try { await api("POST", `${INBOX_N}/${hide ? "hide" : "unhide"}`, { account: n.account, name: n.name }); await refresh(); }
   catch (e) { fail(e); }
 }
 
 function nameRow(n) {
-  const where = [...n.boards.map((b) => b + " board"), n.shares ? `${n.shares} share${n.shares === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+  const where = [...n.boards.map((b) => b + " board"), n.shares ? `${n.shares} share${n.shares === 1 ? "" : "s"}` : "", n.friends && "friends"].filter(Boolean).join(" · ");
   return el("div", { class: "nrow" + (n.hidden ? " off" : "") },
     el("span", { class: "name", text: n.name }),
     el("span", { class: "sub", text: `${where} · account ${n.account}${n.hidden ? " · shown as player" : ""}` }),
@@ -680,22 +683,44 @@ async function shareAct(id, what) {
   catch (e) { fail(e); }
 }
 
-function shareRow(s) {
-  const canvas = el("canvas", { "aria-label": "The shared network" });
+function reportSummary(s) {
   const counts = {};
   for (const r of s.reports) counts[r.reason] = (counts[r.reason] || 0) + 1;
   const reasons = Object.entries(counts).map(([r, n]) => `${n} ${r}`).join(", ") || "no reports";
   const last = s.reports.length ? "last " + ago(Math.max(...s.reports.map((r) => r.at))) + " ago" : "";
-  const acts = askBan === s.id
-    ? el("div", { class: "actions" }, el("span", { class: "sub", text: "Hide everything of theirs and stop them sharing?" }),
-        el("button", { type: "button", text: "Ban account", onclick: () => shareAct(s.id, "ban") }),
+  return el("div", { class: "reasons", text: [reasons, last].filter(Boolean).join(" ") });
+}
+
+function actions(id, middle, extra, question) {
+  return askBan === id
+    ? el("div", { class: "actions" }, el("span", { class: "sub", text: question }),
+        el("button", { type: "button", text: "Ban account", onclick: () => shareAct(id, "ban") }),
         el("button", { type: "button", text: "Not now", onclick: () => { askBan = ""; loadShares(); } }))
     : el("div", { class: "actions" },
-        el("button", { type: "button", text: "Keep", onclick: () => shareAct(s.id, "keep") }),
+        el("button", { type: "button", text: "Keep", onclick: () => shareAct(id, "keep") }),
+        middle,
+        el("button", { type: "button", text: "Ban", onclick: () => { askBan = id; loadShares(); } }),
+        extra);
+}
+
+function personRow(p) {
+  const old = [...new Set(p.reports.map((r) => r.name).filter((name) => name && name !== p.name))];
+  const hide = p.name && !p.hidden ? el("button", { type: "button", text: "Hide name", onclick: () => nameAct(p, true, loadShares) }) : null;
+  return el("div", { class: "share" },
+    el("div", { class: "head" },
+      el("span", { class: "name", text: p.name || "(no name)" }),
+      p.hidden ? el("span", { class: "tag bad", text: "hidden name" }) : null,
+      actions("person/" + p.id, hide, null, "Hide everything of theirs and stop them sharing or using friends?")),
+    reportSummary(p),
+    el("div", { class: "sub", text: [...old.map((name) => `reported as "${name}"`), `account ${p.account}`].join(" · ") }));
+}
+
+function shareRow(s) {
+  const canvas = el("canvas", { "aria-label": "The shared network" });
+  const acts = actions(s.id,
         el("button", { type: "button", text: "Remove", onclick: () => shareAct(s.id, "remove") }),
-        el("button", { type: "button", text: "Ban", onclick: () => { askBan = s.id; loadShares(); } }),
-        // T-3115: line names are only in the save; it opens in the game with Load from file
-        s.copy ? el("button", { type: "button", text: "Download save", onclick: () => downloadShareSave(s) }) : null);
+        s.copy ? el("button", { type: "button", text: "Download save", onclick: () => downloadShareSave(s) }) : null,
+        "Hide everything of theirs and stop them sharing?");
   const box = el("div", { class: "share" },
     el("div", { class: "head" },
       s.hidden ? el("span", { class: "tag bad", text: "hidden" }) : el("span", { class: "tag", text: "showing" }),
@@ -704,7 +729,7 @@ function shareRow(s) {
       el("span", { class: "name", text: s.name || "(no name)" }),
       el("span", { class: "sub", text: [s.title ? `game "${s.title}"` : "", s.city, Math.round(s.points).toLocaleString("en-US") + " points", `${s.lines} lines`, `${s.stations} stations`, `${s.likes} like${s.likes === 1 ? "" : "s"}`, s.sandbox ? "sandbox" : ""].filter(Boolean).join(" · ") }),
       acts),
-    el("div", { class: "reasons", text: `${reasons} ${last}` }),
+    reportSummary(s),
     el("div", { class: "sub", text: `account ${s.account} · share ${s.id} rev ${s.rev}` }),
     canvas);
   api("GET", `${INBOX_C}${s.id}/${s.rev}`).then((r) => r.json()).then((d) => viewer(canvas, d)).catch(fail);
@@ -713,9 +738,10 @@ function shareRow(s) {
 
 async function loadShares() {
   try {
-    const list = (await (await api("GET", INBOX_C + "reported")).json()).shares || [];
+    const { shares, people } = await (await api("GET", INBOX_C + "reported")).json();
+    const list = [...(people || []).map(personRow), ...(shares || []).map(shareRow)];
     $("commCount").textContent = list.length ? `${list.length} to look at` : "Nothing reported.";
-    $("shares").replaceChildren(...list.map(shareRow));
+    $("shares").replaceChildren(...list);
   } catch (e) { fail(e); }
 }
 

@@ -22,7 +22,7 @@
 <body>
 <main>
 <h1>trainsworld privacy</h1>
-<p class="muted">Last updated 26 December 2026</p>
+<p class="muted">Last updated 28 December 2026</p>
 
 <p>trainsworld is a railway building game that runs in your browser. It is a hobby project
 run by one person, Anita. This page describes what it stores about you.</p>
@@ -89,6 +89,7 @@ you in on the other. If you sign in, the server keeps:</p>
     station names), its title, points, cities, game day, line and station counts, game version, and
     the time you shared it. Unless you untick Let others open a copy, the game itself goes up too,
     with its name. Who liked or reported it is stored too. So are the networks you bookmark.</li>
+  <li>If you turn on friends: your friends, requests, blocks and reports.</li>
 </ul>
 <p>Everything travels to the server over an encrypted connection (HTTPS). On the server it is
 stored without encryption, on a computer Anita rents from Hetzner in Ashburn, Virginia, in the
@@ -104,6 +105,9 @@ where you have them. Your username and email are never shown to anyone. Nothing 
 with your display name, station names, points and cities. Unless you untick Let others open a
 copy, anyone can also open a copy of the game and play it, with its name, line names, money and
 history. Anita runs the server, so she can read the files on it.</p>
+<p>Friends is off until you turn it on. While it is on, other players with friends on can find you by
+your whole display name and see your flag and how many networks you share. No other player sees your
+friends list or who you blocked. The person you report is not told.</p>
 <p>Your feedback is private. Only you, Anita and the AI tools she uses to fix bugs see it.</p>
 
 <h2>Feedback</h2>
@@ -143,7 +147,8 @@ you across other sites.</p>
 ids behind them go at the end of each day. A browser's play totals go 13 months after it was
 last seen. Feedback stays until you delete it in the feedback form or Anita deletes it. If you can't
 reach it any more, write to her. The email Anita got about it stays in her mailbox unless you
-ask her to delete that too. The server is backed up once per day by Hetzner, and an
+ask her to delete that too. A friend request goes after 30 days without an answer. A report about a
+player goes when Anita has looked at it, or after 90 days. The server is backed up once per day by Hetzner, and an
 encrypted copy also goes to Cloudflare. Each backup is kept for 7 days, so a deleted account or
 deleted feedback can stay in the backups for up to 7 days
 after you delete it, and a deleted game for up to 14 days.</p>
@@ -156,8 +161,9 @@ trainsworld, unless the game was changed there.</p>
 <p>Stopping sharing, or deleting the game, removes the shared network and its game from the
 server straight away. A copy someone already opened stays in their own games. Deleting your
 account removes your shares and your likes.</p>
+<p>Turning friends off deletes your friends list and requests. Your blocks stay, for when you turn it on again.</p>
 <p>You can delete your account from the account panel in the game or on noritetsu. That
-removes your sign-in details, email address, games, scores, feedback and leaderboard entries, and your
+removes your sign-in details, email address, games, scores, feedback, friends, requests, blocks and leaderboard entries, and your
 noritetsu rides, from the server straight away. The games in your browser stay there.</p>
 
 <h2>Contact</h2>

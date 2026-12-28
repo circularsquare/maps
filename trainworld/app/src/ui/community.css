@@ -2,7 +2,12 @@
 
 .community-panel { width: min(1100px, calc(var(--win-w) - 32px)); }
 .cm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
-.cm-views { display: flex; gap: 6px; }
+.cm-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.cm-community, .cm-views .btn { position: relative; }
+.cm-person { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; }
+.cm-person strong { min-width: 0; max-width: 100%; }
+.cm-find-person, .cm-person input { width: min(100%, 280px); }
+.community-panel h3 { margin: 16px 0 8px; }
 .cm-where { display: flex; align-items: center; gap: 8px; }
 .cm-bar .lb-find { position: relative; margin: 0; width: 200px; }
 .cm-bar .lb-hits { position: absolute; left: 0; right: 0; z-index: 3; background: var(--bg); border: 1px solid var(--rule); }

@@ -439,6 +439,15 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   returns to the normal page. Works signed out.
 - **Likes**: every share starts with one, its player's own, which they cannot take back; on their own share the
   heart shows filled and disabled.
+- **Friends** [T-3850, `game/friends.ts`, `ui/Friends.tsx`, server `trainworld_friends.go`] is the last tab
+  when Community and `trainworldFriends` are on. Off by default. Turning it on takes a display name and 60 minutes
+  played with an account. Players who opt in can find one another by whole name (case and accents ignored).
+  Enter or a 600 ms pause searches. A request lasts 30 days. Declining quietly leaves Asked on the other side.
+  Accepting shows each other's public networks, newest first, 12 per page. Turning off removes friends and requests,
+  preserving blocks and declines. Blocking ends the friendship and prevents discovery and requests.
+  Reports on an incoming request or friend go privately to the Community inbox for review and expire after 90 days.
+  A dot on Community and Friends marks incoming requests. The count comes with account settings at sign-in and load,
+  on opening Community and hourly while visible if opted in, and with each full Friends response.
 - **Share again from Community**: an opened share of the player's own has Share again. For the game being played
   it opens the Share dialog; for another game in this browser it opens that game, then the dialog once it plays
   (the wish rides the reload in sessionStorage); for one not in this browser it says to open it in Saved games.

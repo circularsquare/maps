@@ -58,6 +58,7 @@ export interface AccountConfig {
   trainworldCrash?: boolean;
   trainworldAchievements?: boolean;
   trainworldCommunity?: boolean;
+  trainworldFriends?: boolean;
   trainworldCommunityPreview?: boolean;
   trainworldCommunitySearch?: boolean;
   trainworldCommunityPages?: boolean;
@@ -133,6 +134,8 @@ const readSession = (): Session | null => { const s = lsGet<Session>(AUTH_KEY); 
 export const session = signal<Session | null>(readSession());
 /** The leaderboard setting, from `/trainworld/me`; null until it answers. */
 export const boardSetting = signal<BoardSetting | null>(null);
+type FriendsState = { on: boolean; requests: number };
+export const friendsState = signal<FriendsState | null>(null);
 export const accountOpen = signal(false);
 export const boardsOpen = signal(false);
 
@@ -153,7 +156,7 @@ export async function api<T>(method: string, path: string, body?: unknown, opts:
   if (r.status !== 204) { try { j = await r.json(); } catch { /* no body */ } }
   if (!r.ok) {
     // a dead token means signed out; a wrong current password (keep401) does not
-    if (r.status === 401 && opts.auth !== false && !opts.keep401 && s) tokenGone();
+    if (r.status === 401 && opts.auth !== false && !opts.keep401 && s && s === session.peek()) tokenGone();
     const msg = typeof j?.error === "string" ? j.error : t("account.answered", { status: r.status });
     throw new ApiError(msg.charAt(0).toUpperCase() + msg.slice(1).replace(/([^.])$/, "$1."), r.status, typeof j?.code === "string" ? j.code : "", j && typeof j === "object" ? j : null);
   }
@@ -283,6 +286,7 @@ export function storeSession(j: { token: string; account: AccountView }) {
 function tokenGone() {
   session.value = null;
   boardSetting.value = null;
+  friendsState.value = null;
   lsSet(AUTH_KEY, null);
 }
 export function signOut() { tokenGone(); }
@@ -329,8 +333,15 @@ export function cloudContext(): CloudContext | null {
 export const deviceId = () => DEVICE;
 
 export async function loadBoardSetting() {
-  if (!session.peek() || accountState.peek() !== "on") return;
-  try { boardSetting.value = (await api<{ board: BoardSetting }>("GET", "trainworld/me")).board; }
+  const owner = session.peek(), previous = friendsState.peek();
+  if (!owner || accountState.peek() !== "on") return;
+  try {
+    const me = await api<{ board: BoardSetting; friends?: FriendsState }>("GET", "trainworld/me");
+    if (session.peek() !== owner) return;
+    boardSetting.value = me.board;
+    // A friend action may have returned a newer count while /me was in flight.
+    if (friendsState.peek() === previous) friendsState.value = me.friends ?? null;
+  }
   catch { /* shown as not joined; a 401 has signed out */ }
 }
 
@@ -726,6 +737,9 @@ export function startAccount() {
       catch { /* a 401 has signed out; offline keeps the token for next time */ }
     }
     startFeedbackWatch(); // T-2853: after the refresh, so a lapsed session is found out before a claim
+    if (!BETA_BUILD && accountConfig.peek()?.trainworldFriends) setInterval(() => {
+      if (!document.hidden && friendsState.peek()?.on) void loadBoardSetting();
+    }, 3_600_000);
     setInterval(() => void sendScores(), 15_000);
     effect(() => { void saveSlotsState.value; void session.value; void accountState.value; void dropDeleted(); });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void sendScores(true); });
@@ -735,6 +749,7 @@ export function startAccount() {
     if (e.key !== AUTH_KEY) return;
     session.value = readSession();
     boardSetting.value = null;
+    friendsState.value = null;
     void loadBoardSetting();
   });
 }

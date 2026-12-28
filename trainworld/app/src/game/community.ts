@@ -20,7 +20,7 @@ import { runningRelease } from "./release";
 import { BETA_BUILD } from "./trackBuild";
 
 /** T-3132: Random, Biggest (`top`, by points) and Most liked; T-3652: Newest, shown only when the server says it has it */
-export type ShareView = "random" | "newest" | "top" | "liked" | "bookmarked";
+export type ShareView = "random" | "newest" | "top" | "liked" | "bookmarked" | "friends";
 export type ReportReason = "offensive" | "fake-score" | "other";
 
 export interface ShareLineageNode {
@@ -177,7 +177,7 @@ export async function openSharedView(row: ShareRow, name: string) {
 }
 
 /** What went wrong, in plain words, for each of the server's codes. */
-function plain(e: unknown, act: "share" | "like" | "report"): Error {
+export function plain(e: unknown, act: "share" | "like" | "report" | "friends"): Error {
   const err = e as ApiError, code = err.code;
   switch (code) {
     case "bad-upload": case "bad-drawing": case "bad-save": return new Error(t("community.errSend"));
@@ -187,6 +187,7 @@ function plain(e: unknown, act: "share" | "like" | "report"): Error {
     case "bad-title": return new Error(t("community.errBadTitle"));
     case "too-new": {
       const sec = err.extra?.played ?? accountList.peek()?.played, known = typeof sec === "number" ? "yes" : "no", time = typeof sec === "number" ? playedText(sec) : "";
+      if (act === "friends") return new Error(t("friends.tooNew", { known, time }));
       return new Error(act === "share" ? t("community.errNewShare", { known, time }) : t("community.errNewLike", { known, time }));
     }
     case "preview": return new Error(t("community.errPreview"));
@@ -199,7 +200,7 @@ function plain(e: unknown, act: "share" | "like" | "report"): Error {
     case "own": return new Error(t("community.errOwn"));
     case "rename-limit": return renameRefused(e)!;
   }
-  if (err.status === 404) return new Error(t("community.errGone"));
+  if (err.status === 404) return new Error(act === "friends" ? t("community.errDown") : t("community.errGone"));
   if (err.status === 429) return new Error(t("community.errBusy"));
   if (err.status === 503) return new Error(t("community.errDown"));
   return new Error(err.message);

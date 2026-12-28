@@ -10,7 +10,9 @@ import { composing } from "../game/keys";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CITIES, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
-import { accountOpen, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
+import { Friends } from "./Friends";
+import { friendError, friendsOn, friendsView } from "../game/friends";
+import { accountOpen, friendsState, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { endSaveRun, loadingSave, runSave, SaveSays } from "./saveRun";
 import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, sharePhase, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
 import { shareCopyTip } from "../game/lineageTip";
@@ -272,7 +274,9 @@ function Detail({ row, onBack, onChange }: { row: ShareRow; onBack: () => void; 
       </div>
     </div>
     <SaveSays id={id} />
-    {reporting && <ReportAsk busy={sending} onCancel={() => setReporting(false)} onSubmit={(r) => void report(r)} />}
+    {reporting && <ReportAsk<ReportReason> title={t("community.reportTitle")}
+      reasons={[["offensive", t("community.offensive")], ["fake-score", t("community.fakeScore")], ["other", t("community.somethingElse")]]}
+      busy={sending} onCancel={() => setReporting(false)} onSubmit={(r) => void report(r)} />}
     {msg && <p class="acct-msg bad">{msg}</p>}
     <div class="cm-canvas-box">
       <canvas ref={canvas} class="cm-canvas" style={{ touchAction: "none" }} />
@@ -301,7 +305,11 @@ function Browse() {
     fetchShare(linked).then(setPicked, (e) => setLinkError((e as Error).message)).finally(() => setLinkWait(false));
   }, [linked]);
   const signedIn = session.value?.account.id ?? "";
-  const city = placeParam(boardKey);
+  const friends = view === "friends", filtered = !friends && view !== "bookmarked";
+  const people = friends ? friendsView.value : null;
+  const ids = people?.on ? people.friends.map((p) => p.id).sort().join() : "";
+  const showList = !friends || !!(signedIn && ids);
+  const city = filtered ? placeParam(boardKey) : "";
   // T-3224: what is typed in the search box, and the search sent once typing pauses (at once when cleared)
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
@@ -315,42 +323,55 @@ function Browse() {
   // the player's own shares, for Share again on an opened one
   useEffect(() => { void refreshMyShares(); }, [signedIn]);
   // T-3402: Random is fetched a page at a time (the server's order is the seed's); the others arrive whole
-  const paged = view === "bookmarked" || ((view === "random" || view === "newest") && communityPagesOn());
+  const paged = friends || view === "bookmarked" || ((view === "random" || view === "newest") && communityPagesOn());
   const marked = view === "bookmarked" ? bookmarks.value.join() : "";
-  useEffect(() => { setPage(0); }, [view, city, seed, search, signedIn, shareTick.value]);
+  useEffect(() => { setPage(0); }, [view, city, seed, search, signedIn, ids, shareTick.value]);
   useEffect(() => {
     let live = true;
     if (!(paged && page > 0)) setRows(null);
     setError("");
-    fetchShares(view, city, seed, search, paged ? page * PAGE : 0).then((l) => { if (live) { setRows(l.rows); setCount(l.count); } }, (e) => { if (live) setError((e as Error).message); });
+    if (!showList) return;
+    fetchShares(view, city, seed, filtered ? search : "", paged ? page * PAGE : 0).then((l) => {
+      if (live) { setRows(l.rows); setCount(l.count); }
+    }).catch(async (e) => {
+      if (!live) return;
+      if (friends) {
+        try { await friendError(e); return; }
+        catch (err) { e = err; }
+      }
+      if (live) setError(e.message);
+    });
     return () => { live = false; };
-  }, [view, city, seed, search, signedIn, shareTick.value, paged ? page : 0, marked]);
+  }, [view, city, seed, search, signedIn, ids, shareTick.value, paged ? page : 0, marked]);
   const mine = [...pointsScore.value].filter(([id, v]) => id && v > 0).sort((a, b) => b[1] - a[1]).map(([id]) => id);
   const lands = [...new Set(mine.map((id) => zoneCountry(id)?.toLowerCase() ?? "").filter(Boolean))];
   const areas = [...new Set(mine.map(regionOf).filter((r): r is string => !!r))];
   const change = (r: ShareRow) => { setPicked(r); setRows((all) => all && all.map((x) => (x.id === r.id ? r : x))); };
-  if (picked) return <Detail key={picked.id} row={picked} onBack={() => { endSaveRun(); setPicked(null); }} onChange={change} />;
-  if (linked || linkWait) return <p class="small muted">{t("leaderboard.loading")}</p>;
+  if (!picked && (linked || linkWait)) return <p class="small muted">{t("leaderboard.loading")}</p>;
   const list = rows ?? [], total = paged ? count : list.length, pages = Math.max(1, Math.ceil(total / PAGE)), shown = paged ? list : list.slice(page * PAGE, (page + 1) * PAGE);
   const views: [ShareView, string][] = [["random", t("community.random")], ...(communityNewestOn() ? [["newest", t("community.newest")] as [ShareView, string]] : []), ["top", t("community.biggest")], ["liked", t("community.mostLiked")], ...(bookmarks.value.length || view === "bookmarked" ? [["bookmarked", t("community.bookmarked")] as [ShareView, string]] : [])];
+  if (friendsOn()) views.push(["friends", t("friends.tab")]);
   return <>
-    <div class="cm-bar">
+    {!picked && <div class="cm-bar">
       <div class="cm-views" role="tablist">
-        {views.map(([v, label]) => <button type="button" role="tab" aria-selected={view === v} class={"btn text" + (view === v ? " on" : "")} onClick={() => setView(v)}>{label}</button>)}
+        {views.map(([v, label]) => <button type="button" role="tab" aria-selected={view === v} class={"btn text" + (view === v ? " on" : "")} onClick={() => setView(v)}>{label}{v === "friends" && <RequestDot />}</button>)}
       </div>
-      {view !== "bookmarked" && <div class="cm-where">
+      {filtered && <div class="cm-where">
         <span>{t("community.in")}</span>
         <CityPick boardKey={boardKey} mine={mine} all={ALL_CITIES} countries={lands} more={{ ...MORE_PLACES, regions: areas }} onPick={setBoardKey} />
       </div>}
       {view === "random" && <button type="button" class="btn text cm-shuffle" onClick={() => setSeed(newSeed())}>{t("community.shuffle")}</button>}
-      {searchOn && view !== "bookmarked" && <FindInput type="search" wrap="cm-search" class="new-game-find" onClear={() => setTyped("")} maxLength={SEARCH_MAX} placeholder={t("community.search")} aria-label={t("community.search")}
+      {searchOn && filtered && <FindInput type="search" wrap="cm-search" class="new-game-find" onClear={() => setTyped("")} maxLength={SEARCH_MAX} placeholder={t("community.search")} aria-label={t("community.search")}
         value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)}
         onKeyDown={(e) => { if (e.key === "Escape" && !composing(e) && typed) { e.preventDefault(); e.stopPropagation(); setTyped(""); } }} />}
-    </div>
-    {linkError && <p class="acct-msg bad">{linkError}</p>}
+    </div>}
+    {!picked && linkError && <p class="acct-msg bad">{linkError}</p>}
+    {friends && <div hidden={!!picked}><Friends key={signedIn} /></div>}
+    {picked ? <Detail key={picked.id} row={picked} onBack={() => { endSaveRun(); setPicked(null); }} onChange={change} /> : showList && <>
+    {friends && <h3>{t("friends.shared")}</h3>}
     {error ? <p class="acct-msg bad">{error}</p>
       : !rows ? <p class="small muted">{t("leaderboard.loading")}</p>
-      : !list.length ? <p class="muted">{view === "bookmarked" ? t("community.noBookmarks") : search ? t("community.noMatch") : t("community.empty")}</p>
+      : !list.length ? <p class="muted">{friends ? t("friends.noShares") : view === "bookmarked" ? t("community.noBookmarks") : search ? t("community.noMatch") : t("community.empty")}</p>
       : <ul class="cm-cards">{shown.map((r) => <Card key={r.id + r.rev} row={r} onOpen={() => setPicked(r)} />)}</ul>}
     {view === "top" && !error && rows && <p class="small muted cm-note-foot">{t("community.sandboxNote")}</p>}
     {rows && list.length > 0 && <div class="cm-pager">
@@ -358,12 +379,14 @@ function Browse() {
       <span class="small muted num">{page + 1} / {pages}</span>
       <button type="button" class="btn icon" aria-label={t("community.next")} data-tip={t("community.next")} disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}><Icon.goOut /></button>
     </div>}
+    </>}
   </>;
 }
 const ALL_CITIES: ReadonlySet<string> = new Set(CITIES.map((c) => c.id));
 
 export function Community() {
   const open = communityOpen.value && communityOn();
+  useEffect(() => { if (open && friendsOn() && friendsState.peek()?.on) void loadBoardSetting(); }, [open]);
   return <Modal open={open} onClose={() => { endSaveRun(); communityOpen.value = false; }} title={t("community.heading")} cls="community-panel" head={<><ShareButton upload /><CommunityLinks /></>}>
     {open && <Browse />}
   </Modal>;
@@ -376,15 +399,15 @@ function CommunityLinks() {
   </>;
 }
 
-/** T-3991: Report this save?, with the reasons to pick from. Built on the game's confirmation dialog look. */
-function ReportAsk({ onCancel, onSubmit, busy }: { onCancel: () => void; onSubmit: (reason: ReportReason) => void; busy: boolean }) {
+export function ReportAsk<R extends string>({ title, reasons, onCancel, onSubmit, busy }: {
+  title: string; reasons: [R, string][]; onCancel: () => void; onSubmit: (reason: R) => void; busy: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [reason, setReason] = useState<ReportReason>("offensive");
+  const [reason, setReason] = useState<R>(reasons[0][0]);
   useModalDialog(dialog, true);
-  const reasons: [ReportReason, string][] = [["offensive", t("community.offensive")], ["fake-score", t("community.fakeScore")], ["other", t("community.somethingElse")]];
   return <dialog class="confirmation" ref={dialog} aria-labelledby="report-title" onCancel={(e) => { e.preventDefault(); onCancel(); }}
     onKeyDown={(e) => e.stopPropagation()}>
-    <h2 id="report-title">{t("community.reportTitle")}</h2>
+    <h2 id="report-title">{title}</h2>
     <div class="cm-reasons" role="radiogroup" aria-labelledby="report-title">
       {reasons.map(([r, label]) => <label class="check"><input type="radio" name="report-reason" checked={reason === r} onChange={() => setReason(r)} /><span>{label}</span></label>)}
     </div>
@@ -395,11 +418,17 @@ function ReportAsk({ onCancel, onSubmit, busy }: { onCancel: () => void; onSubmi
   </dialog>;
 }
 
+const hasRequests = () => friendsOn() && !!friendsState.value?.requests;
+
+function RequestDot() {
+  return hasRequests() ? <span class="fb-dot" role="img" aria-label={t("friends.dot")} /> : null;
+}
+
 /** Opens Community: in the head of the saves panel and of the leaderboards, and in Settings beside Controls (T-3132). */
 export function CommunityButton({ settings, start }: { settings?: boolean; start?: boolean }) {
   if (!communityOn()) return null;
   const cls = start ? "btn icon cm-start" : settings ? "btn icon" + (communityOpen.value ? " on" : "") : "btn icon save-head-mark cm-head"; // i18n-ignore: class names
-  return <button type="button" class={cls} data-tip={t("community.title")} aria-label={t("community.title")} onClick={() => (communityOpen.value = true)}><Icon.people /></button>;
+  return <button type="button" class={cls + " cm-community"} data-tip={hasRequests() ? t("friends.dot") : t("community.title")} aria-label={t("community.title")} onClick={() => (communityOpen.value = true)}><Icon.people /><RequestDot /></button>;
 }
 
 /** Share on the game being played: on its card in the saves panel and beside Save picture on the schematic with

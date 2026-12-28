@@ -330,7 +330,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `dataBase.ts`: pack/terrain URL prefixes (`dataUrl`)
 - `home.ts`: player's home city signal
 - `account.ts`, `accountGames.ts`: anita.garden account, leaderboards, cloud saves
-- `community.ts`, `sharedSave.ts`, `feedbackImages.ts`: sharing, bookmarks, shared saves, feedback shots
+- `community.ts`, `friends.ts`, `sharedSave.ts`, `feedbackImages.ts`: sharing, friends, bookmarks, shared saves, feedback shots
 - `flags.ts`, `flags.json`, `tzCountry.json`: player country flags and timezone map
 - `achievements.ts`, `achievementCounts.ts`: achievement tiers and progress
 
@@ -469,7 +469,7 @@ Network diagram (docs/ui-diagram.md).
 - `SettingsTab.tsx`, `SettingsSearch.tsx`, `LanguageSelect.tsx`, `SideSwitch.tsx`: settings, search, language, running side
 - `SavesPanel.tsx`, `thumbShade.ts`, `KeepDot.tsx`: saves modal, thumbnails, browser-only dot
 - `StartMenu.tsx`, `StartLogo.tsx`, `NewGame.tsx`, `Changelog.tsx`, `Credits.tsx`: start menu, logo, new game, changelog, credits
-- `AccountPanel.tsx`, `Leaderboard.tsx`, `Community.tsx`, `Flag.tsx`, `FeedbackPanel.tsx`: account, boards, community, flags, feedback (`account.css`, `community.css`, `flag.css`)
+- `AccountPanel.tsx`, `Leaderboard.tsx`, `Community.tsx`, `Friends.tsx`, `Flag.tsx`, `FeedbackPanel.tsx`: account, boards, community, flags, feedback (`account.css`, `community.css`, `flag.css`)
 - `Achievements.tsx`, `Guide.tsx`, `ripple.ts`: achievement toasts (`achievements.css`), tutorial card and ripple (`guide.css`)
 - `DemandSelector.tsx`, `DiagramButton.tsx`, `Search.tsx`, `FindInput.tsx`, `HelpPanel.tsx`, `ZoomButtons.tsx`: map controls, search, help, zoom
 - `LoadingScreen.tsx`, `DemandStopped.tsx`, `FiguresStopped.tsx`, `ModelStopped.tsx`, `MemoryWarn.tsx`, `BasemapNote.tsx`, `NewVersion.tsx`, `InstallBanner.tsx`: loading, error, memory and install prompts
