@@ -584,7 +584,7 @@ one side in `artifacts/trainworld/review/riders-<new stamp>.md`. The bench recor
 A demand change that needs no extract read and no joint solve (education, airports, the everyday kernel's
 inputs, the market's normalisers) reaches every shipped tier 0 pack through `pipeline/light_pass.py`, not a
 world run: the res-9 copies hold the joint solve's result and a merge keeps every zone's sums. From the maps
-root, overnight (its gate's rates program builds from sim/ once at its start; no sim/ landings while it starts):
+root (its gate's rates program builds from sim/ once at its start; no sim/ landings while it starts):
 
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py step light_pass run --jobs 10
 
