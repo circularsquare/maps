@@ -7,7 +7,7 @@ import { cityFareScales } from "../game/fareDefault";
 import { getWorldFrame } from "../game/cities";
 import { stationFareCity } from "../game/moneyRules";
 import { LEVEL } from "./demandClusters";
-import type { DemandNetwork } from "./demandProtocol";
+import { LineKind, type DemandNetwork } from "./demandProtocol";
 import type { Service, Solve } from "./demandClient";
 
 export const PERIOD_STRIDE = 6;
@@ -27,6 +27,13 @@ export function periodsOfWorker(i: number, n: number): number[] {
   const clash = qs.some((q) => qs.some((s) => s > q && PERIODS[s].demand === PERIODS[q].demand && s % n === q % n));
   const order = clash ? qs.slice().sort((a, b) => LEVEL[PERIODS[a].demand] - LEVEL[PERIODS[b].demand] || a - b) : qs;
   return order.filter((_, k) => k % n === i).sort((a, b) => a - b);
+}
+
+function lineKind(l: Service["lines"][number]): number {
+  if (l.ferry) return LineKind.Ferry;
+  if (l.catches) return LineKind.Bus;
+  if (l.tram) return LineKind.Tram;
+  return l.cable ? LineKind.Cable : LineKind.Train;
 }
 
 /** Pack a service for the workers; lines naming a station that is not in the list are left out. */
@@ -88,6 +95,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     });
   }
   const nStops = lines.reduce((a, l) => a + l.stops.length, 0);
+  const kind = Uint8Array.from(lines, lineKind);
   const net: DemandNetwork = {
     stXY: new Float32Array(svc.stations.flatMap((s) => [s.x, s.y])),
     // a station without a complex number is one of its own: numbered past every complex
@@ -110,10 +118,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     ...(lines.some((l) => l.gaps) ? { gaps: new Float32Array(PERIODS.length * 2 * nStops).fill(1) } : {}),
     // T-3978: island platform ids per route node, only where some line stops at an island
     ...(lines.some((l) => l.islands) ? { islands: new Uint32Array(2 * nStops) } : {}),
-    // T-2196, T-3888: ferry lines (`NetIn.ferry`: ferry lines pay no stairs, nor trams at a stop on the street, T-4041)
-    ...(lines.some((l) => l.ferry) ? { ferry: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
-    // T-2926: tram lines, only where there are any (`NetIn.tram`)
-    ...(lines.some((l) => l.tram) ? { tram: Uint8Array.from(lines, (l) => (l.tram ? 1 : 0)) } : {}),
+    ...(kind.some((k) => k !== LineKind.Train) ? { kind } : {}),
     ...(street.size ? { streetStops: Uint8Array.from(lines.flatMap((l) => l.stops.map((s) => (street.has(s) ? 1 : 0)))) } : {}),
   };
   // T-3348: run 1's stations, only where a line has a platform beside for its way back
@@ -132,7 +137,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     });
     return w;
   };
-  const muls = lines.map((l) => lineFareMul({ id: l.id, railFare: l.railFare, ferry: l.ferry, boat: l.boat, bus: !!l.catches && !l.ferry, brt: l.brt }, svc.fare));
+  const muls = lines.map((l, i) => lineFareMul({ id: l.id, railFare: l.railFare, ferry: kind[i] === LineKind.Ferry, boat: l.boat, bus: kind[i] === LineKind.Bus, brt: l.brt }, svc.fare));
   if (muls.some((m) => m !== 1)) net.fareW = perNode(muls);
   // T-3578: the line's own multiple scales the base too, a trip paying it times the largest of its lines'
   const own = lines.map((l) => ownLineFare(svc.fare, l.id));

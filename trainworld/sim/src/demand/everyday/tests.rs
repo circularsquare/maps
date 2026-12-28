@@ -1195,7 +1195,7 @@ fn ferry_fans_change_to_and_from_the_ferry() {
         // a train to a port 1.5 km out, a ferry 5 km on (20 minutes), a train on from its other port
         let line = |t: f32| [t, 0.0, t, 0.0, t, 0.0, 0.0, t, 0.0, t, 0.0, t];
         let times: Vec<f32> = [line(120.0), line(1200.0), line(120.0)].concat();
-        a.set_network(&[0.0, 0.0, 1500.0, 0.0, 6500.0, 0.0, 8000.0, 0.0], &[2, 2, 2], &[0, 1, 1, 2, 2, 3], &times, &[12.0; 9], &[4.0, 2.0, 4.0], NetIn { ferry: vec![0, 1, 0], ..Default::default() }).unwrap();
+        a.set_network(&[0.0, 0.0, 1500.0, 0.0, 6500.0, 0.0, 8000.0, 0.0], &[2, 2, 2], &[0, 1, 1, 2, 2, 3], &times, &[12.0; 9], &[4.0, 2.0, 4.0], NetIn { kind: vec![0, crate::demand::network::LineKind::Ferry as u8, 0], ..Default::default() }).unwrap();
         a.set_fares(1.0, 0.1, &[1.5, 0.0, 0.0, 1.5, 5.0, 0.0, 0.0, 5.0, 1.5, 0.0, 0.0, 1.5]).unwrap();
         a.set_ferry(ferry).unwrap();
         for q in 0..5 {

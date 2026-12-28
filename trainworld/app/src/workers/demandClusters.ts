@@ -400,8 +400,7 @@ export const SLICED = {
   fz: "station", // fare zones
   fareS: "station", // T-6525: per-station rate fare multiple (default 1)
   baseS: "station", // T-6525: per-station base fare multiple (default 1)
-  ferry: "line", // T-2196, T-3888
-  tram: "line", // T-2926
+  kind: "line",
   streetStops: "stop",
 } as const satisfies Partial<Record<keyof DemandNetwork, "line" | "stop" | "station">>;
 
@@ -476,7 +475,7 @@ function fareKey({ fare, fz }: DemandNetwork): string {
 function optParts(net: DemandNetwork): (ArrayBufferView | string)[] {
   // the rest go into each signature by their own rules (`periodSigs`, `subNetwork`)
   const { stXY, complex, lineN, stops, times, tph, cars, hopKm, fare, span, gaps, borders, ...parts } = net;
-  const opt = { ups: parts.ups, passages: parts.passages, apart: parts.apart, catchN: parts.catchN, catchXY: parts.catchXY, fareW: parts.fareW, baseW: parts.baseW, fareS: parts.fareS, baseS: parts.baseS, ferry: parts.ferry, tram: parts.tram, streetStops: parts.streetStops, back: parts.back, on: parts.on, fz: parts.fz, fzDist: parts.fzDist, fzPassOff: parts.fzPassOff, fzPass: parts.fzPass, islands: parts.islands } satisfies Record<keyof typeof parts, unknown>;
+  const opt = { ups: parts.ups, passages: parts.passages, apart: parts.apart, catchN: parts.catchN, catchXY: parts.catchXY, fareW: parts.fareW, baseW: parts.baseW, fareS: parts.fareS, baseS: parts.baseS, kind: parts.kind, streetStops: parts.streetStops, back: parts.back, on: parts.on, fz: parts.fz, fzDist: parts.fzDist, fzPassOff: parts.fzPassOff, fzPass: parts.fzPass, islands: parts.islands } satisfies Record<keyof typeof parts, unknown>;
   return Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
 }
 

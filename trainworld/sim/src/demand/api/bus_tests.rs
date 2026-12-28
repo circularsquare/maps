@@ -2,6 +2,7 @@
 
 use super::tests::small;
 use super::*;
+use crate::demand::network::LineKind;
 
 /// A feeder bus north from the station at (x0, 0): its stops every `step` m up to `len`, each with
 /// its stretch of route (the station first, with none). Returns the line's stops' positions, the
@@ -66,7 +67,7 @@ fn a_feeder_bus_brings_riders_to_rail_and_no_bus_changes_nothing() {
     let mut cn = vec![0u32; stops.len()];
     cn.extend(&bcn);
     let (mut api3, ..) = small();
-    let bus = NetIn { bus_n: cn, bus_pts: bcxy.iter().map(|&v| v as f64).collect(), ..Default::default() };
+    let bus = NetIn { kind: vec![0, 0, LineKind::Bus as u8], bus_n: cn, bus_pts: bcxy.iter().map(|&v| v as f64).collect(), ..Default::default() };
     api3.set_network(&xy3, &n3, &stops3, &times3, &tph3, &cars3, bus).unwrap();
     assert!(api3.solve(0));
     let s3 = api3.summary(0);

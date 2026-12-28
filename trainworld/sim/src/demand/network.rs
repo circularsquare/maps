@@ -34,6 +34,22 @@ pub const BUS_WALK_M: f32 = 150.0;
 /// minutes more than its walk, so a passage there saves one minute.
 pub const CONNECTION_MIN: f32 = 1.0;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum LineKind {
+    Train = 0,
+    Tram = 1,
+    Bus = 2,
+    Ferry = 3,
+    Cable = 4,
+}
+
+impl LineKind {
+    pub fn from_code(code: u8) -> Option<Self> {
+        [Self::Train, Self::Tram, Self::Bus, Self::Ferry, Self::Cable].into_iter().find(|&k| k as u8 == code)
+    }
+}
+
 #[derive(Clone)]
 pub struct Network {
     /// Station position, metres from the pack origin.
@@ -102,9 +118,8 @@ pub struct Network {
     /// line's two directions stop at different platforms (one-way track): the platform on the
     /// return run's own track. Empty: every reverse stop at the listed stop's station.
     pub back_stops: Vec<u32>,
-    /// T-3888: per line, whether it is a ferry, whose trips pay no stairs (`Params::train_in_min`).
-    /// Empty: none is.
-    pub line_pier: Vec<bool>,
+    /// Empty when all lines are trains.
+    pub line_kind: Vec<LineKind>,
     /// T-4041: per stop (parallel to `line_stops`), whether it is a tram stop on the street, where a
     /// trip pays no boarding cost (both runs take the listed stop's). Empty: none is.
     pub stop_street: Vec<bool>,
@@ -167,19 +182,13 @@ impl Network {
     pub fn back_stop(&self, k: usize) -> u32 {
         self.back_stops.get(k).copied().unwrap_or(self.line_stops[k])
     }
-    /// Whether line `l` is a bus line (T-1577): its vehicle holds no more than the largest bus (`BUS_SIZE_CARS`),
-    /// whatever its stops are (a short bus between two train stations has no bus-only stop), or it has a bus-only stop.
     #[inline]
     pub fn bus_line(&self, l: usize) -> bool {
-        let largest = BUS_SIZE_CARS.into_iter().fold(0.0, f32::max);
-        self.line_crush.get(l).is_some_and(|&c| c > 0.0 && c <= largest * super::api::CRUSH_PER_CAR)
-            || self.line_stops[self.line_off[l] as usize..self.line_off[l + 1] as usize].iter().any(|&st| self.bus_only(st as usize))
+        self.line_kind.get(l) == Some(&LineKind::Bus)
     }
-    /// T-3888: whether line `l`'s trips can pay the stairs: a train or a tram, not a bus or a ferry
-    /// (`line_pier`).
     #[inline]
     pub fn stairs_line(&self, l: usize) -> bool {
-        !self.line_pier.get(l).copied().unwrap_or(false) && !self.bus_line(l)
+        matches!(self.line_kind.get(l), None | Some(LineKind::Train | LineKind::Tram))
     }
     /// T-4041: whether stop `k` (an index into `line_stops`) is a tram stop on the street (`stop_street`).
     #[inline]
@@ -310,7 +319,7 @@ pub fn synth_network() -> Network {
         st_bus: vec![],
         st_tram: vec![],
         back_stops: vec![],
-        line_pier: vec![],
+        line_kind: vec![],
         stop_street: vec![],
         bus_walks: None,
     };
@@ -536,8 +545,7 @@ impl GameNet {
                 apart: u32s(take("apart")?),
                 bus_n: u32s(take("catchN")?),
                 bus_pts: vec![],
-                tram: u8s(take("tram")?),
-                ferry: u8s(take("ferry")?),
+                kind: u8s(take("kind")?),
                 street: u8s(take("streetStops")?),
                 back: u32s(take("back")?),
                 on: u32s(take("on")?),
@@ -575,7 +583,7 @@ mod game_net_tests {
         let file = json!({ "zones": ["nyc"], "lines": ["7", "7:back"], "net": {
             "stLL": [-73.98, 40.75], "catchLL": [-73.97, 40.76], "lineN": [2], "stops": [3], "times": [4.5], "tph": [5.5],
             "cars": [6.5], "hopKm": [7.5], "complex": [8], "ups": [9], "passages": [10, 11], "apart": [12, 13], "catchN": [14],
-            "tram": [15], "ferry": [16], "streetStops": [17], "back": [18], "on": [19, 4294967295u32], "span": [-1.0, 0.25],
+            "kind": [15], "streetStops": [17], "back": [18], "on": [19, 4294967295u32], "span": [-1.0, 0.25],
             "gaps": [1.25], "islands": [20],
             "fare": { "base": 2 }, "borders": "{}", "fz": [1], "fzDist": [1], "fzPassOff": [1], "fzPass": [1], "fareW": [1],
             "baseW": [1], "fareS": [1], "baseS": [1],
@@ -587,10 +595,10 @@ mod game_net_tests {
         assert_eq!((g.times, g.tph, g.cars, g.hop_km), (vec![4.5], vec![5.5], vec![6.5], vec![7.5]));
         let e = g.extra;
         assert_eq!((e.complex, e.ups, e.passages, e.apart), (vec![8], vec![9], vec![10, 11], vec![12, 13]));
-        assert_eq!((e.bus_n, e.tram, e.ferry, e.street), (vec![14], vec![15], vec![16], vec![17]));
+        assert_eq!((e.bus_n, e.kind, e.street), (vec![14], vec![15], vec![17]));
         assert_eq!((e.back, e.on, e.islands), (vec![18], vec![19, u32::MAX], vec![20]));
         assert_eq!((e.span, e.gaps), (vec![-1.0, 0.25], vec![1.25]));
-        assert_eq!(g.inputs.len(), 21);
+        assert_eq!(g.inputs.len(), 20);
         assert_eq!(g.unused.len(), 10);
 
         let mut more = file;

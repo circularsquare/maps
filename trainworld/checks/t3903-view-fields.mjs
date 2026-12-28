@@ -24,7 +24,7 @@ const SHAPE = {
   fare: 'view',
   stXY: ['station', 2], complex: ['station', 1], ups: ['station', 1], fz: ['station', 1],
   passages: 'part', apart: 'part', borders: 'skip',
-  lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], on: ['line', 2],
+  lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], kind: ['line', 1], on: ['line', 2],
   stops: ['stop', 1], back: ['stop', 1], streetStops: ['stop', 1], catchN: ['stop', 1], catchXY: 'part', times: ['stop', 6],
   hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], gaps: ['node', 3], islands: ['node', 1], fzPassOff: 'part', fzPass: 'part',
   fareS: ['station', 1], baseS: ['station', 1],
@@ -63,7 +63,7 @@ try {
     islands: set(Uint32Array, nodes, [6, 7], 9),
     fareW: new Float32Array(nodes).fill(1.5), baseW: new Float32Array(nodes).fill(1.25),
     catchN: set(Uint32Array, nStops, [3, 4], 2), catchXY: Float32Array.from([6000, 0, 6100, 0, 6000, 10, 6100, 10]),
-    ferry: set(Uint8Array, 3, [1]), tram: set(Uint8Array, 3, [1]), streetStops: set(Uint8Array, nStops, [3, 4]),
+    kind: set(Uint8Array, 3, [1]), streetStops: set(Uint8Array, nStops, [3, 4]),
     fzDist: set(Uint8Array, nodes, [6, 7, 8]),
     fzPassOff: Uint32Array.from({ length: nodes + 1 }, (_, r) => (r <= 6 ? 0 : Math.min(2, r - 6))), fzPass: Uint32Array.from([7, 7]),
     fareS: new Float32Array(S).fill(1.5), baseS: new Float32Array(S).fill(1.25),
@@ -88,7 +88,7 @@ try {
     check(!bad.length, `a ${what} carries every field, one entry per its ${Object.keys(size).join(', ')}`, bad.join('; ') || `${size.line} lines, ${size.stop} stops`);
   }
   check(v.net.stops.length === 5 && cl.net.stops.length === 9, 'the views are cut as meant', `${cl.net.stops.length} and ${v.net.stops.length} stops`);
-  check([...(cl.net.tram ?? [])].join('') === '010' && [...(v.net.tram ?? [])].join('') === '01', 'the tram flag follows its line', `${[...(cl.net.tram ?? [])]} and ${[...(v.net.tram ?? [])]}`);
+  check([...(cl.net.kind ?? [])].join('') === '010' && [...(v.net.kind ?? [])].join('') === '01', 'the tram kind follows its line', `${[...(cl.net.kind ?? [])]} and ${[...(v.net.kind ?? [])]}`);
   const NO = 0xffffffff;
   check(
     [...(cl.net.on ?? [])].join(',') === [1, NO, 3, NO, NO, NO].join(',') && [...(v.net.on ?? [])].join(',') === [NO, NO, 3, NO].join(','),

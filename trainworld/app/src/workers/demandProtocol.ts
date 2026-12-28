@@ -12,6 +12,10 @@ export const TRIP_LAYOUT = { HEAD: 48, PAIR_LEN: 20, LEG_LEN: 16 } as const;
 export const MARKET_TRIP_LAYOUT = { HEAD: 30, PAIR_LEN: 7 } as const;
 /** T-2879: the crowding round shown early before refining to `ROUNDS` (3). */
 export const EARLY_ROUND = 2;
+
+/** Wire codes shared with demand/network.rs LineKind. */
+export const LineKind = { Train: 0, Tram: 1, Bus: 2, Ferry: 3, Cable: 4 } as const;
+
 // Messages between the main thread and the demand workers (T-026, T-021; notes/T-026.md).
 //
 // Each worker owns a copy of the city (parsed from the pack it is sent once) and a fixed set of
@@ -118,10 +122,8 @@ export interface DemandNetwork {
    * bus route, 0 for none, and their x, y after one another in world metres; absent with no buses */
   catchN?: Uint32Array;
   catchXY?: Float32Array;
-  /** T-2196, T-3888 (`NetIn.ferry`, `EverydayApi.set_ferry`): 1 for each ferry line (whose trips pay no stairs), 0 for the rest; absent with none */
-  ferry?: Uint8Array;
-  /** T-2926 (`NetIn.tram`): 1 for each tram line, 0 for the rest; absent with none */
-  tram?: Uint8Array;
+  /** LineKind per line, omitted for trains alone. */
+  kind?: Uint8Array;
   /** T-4041 (`NetIn.street`): per stop (as `stops`), 1 at a tram stop on the street, where a trip pays no boarding cost; absent with none */
   streetStops?: Uint8Array;
 }

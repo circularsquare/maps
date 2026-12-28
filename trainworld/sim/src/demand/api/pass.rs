@@ -46,7 +46,7 @@ impl DemandApi {
             st_bus: svc.st_bus.clone(),
             st_tram: svc.st_tram.clone(),
             back_stops: svc.back.clone(),
-            line_pier: svc.pier.clone(),
+            line_kind: svc.kind.clone(),
             stop_street: svc.street.clone(),
             bus_walks: svc.fold.as_ref().and_then(|f| f.walks.clone()),
         };

@@ -115,8 +115,7 @@ pub const ONLY_MATCH_M: f64 = HAND_GAP_M * 0.5;
 pub const BUS_LEN_M: f64 = 12.0;
 
 /// T-5565: a bus line's bus size (Anita 12-06, notes/T-5565-design.md 4): same speed and stops, its own fleet, spares
-/// shared between bus lines. Demand tells a bus from a train by its riders (`demand::network::Network::bus_line`), so
-/// every size holds less than one tram section.
+/// shared between bus lines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BusSize {
     #[default]

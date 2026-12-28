@@ -550,6 +550,7 @@ export function buildSnapshot(): NetworkSnapshot {
       // T-3915: and a BRT line's the BRT multiple
       ...(bus && a.bus_brt(id) ? { brt: true } : {}),
       ...(type === "tram" ? { tram: true } : {}),
+      ...(type === "cabin" ? { cable: true } : {}),
       // T-3758: what fare zones read, only while the fares have areas
       ...(cs.fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
       ...passFaresObj,

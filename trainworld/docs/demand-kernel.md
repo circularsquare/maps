@@ -199,20 +199,21 @@ levels:
    order), whichever platform the run stops at; trains stop and dwell there as anywhere. A period whose `phi` changed is solved again
    like one whose trains an hour did (T-124), and the cache key (T-328) includes it. The wait
    inside service stays half the period's headway.
-   **Boarding a bus** costs what boarding a train does (T-3856; from T-1576 to then a bus boarding cost 6, later 4,
-   perceived minutes). A bus line (`Network::bus_line`: a vehicle no larger than the largest bus, half a car, T-5565, or a bus-only stop, a BRT line too)
+   The game sends one kind per line (train, tram, bus, ferry or cable car) in `NetIn::kind`. A bus line (BRT included)
    differs in its crowding (`BUS_CROWD_START`), in counting each minute aboard `BUS_RIDE_WEIGHT` (1.1) times, and in
    a headway of at least twice `BUS_MIN_WAIT_MIN` (2 minutes) in `build_graph`, so its wait is at least 2 minutes and
    its share of a stop's boardings is worked from that headway (T-4224); its real minutes and room are unchanged.
+   **Cable cars** wait half a headway (6 seconds at a cabin every 12 seconds). Ride time, station access and
+   crowding count as on a train, with 10 riders at crush per cabin. There is no boarding cost or fan preference.
    **Ferries** (T-2195, design notes/T-2177.md 3.6): a ferry line is a line like any other in the
    snapshot (`SnapshotLine.ferry`), its stops its ports, which are stations: walked to as any station
    (a landing the pack's walk grid calls water starts its walks from the nearest land pixels, as any
    station does, step 2), joined to stations near them in complexes, its hop times the boats' run
-   with their acceleration. A boat is 1, 2 or 8 cars by size (its row's `riders_scale`; Medium 320 rated, 480 at crush), so it is no bus line and is crowded as a train. Its route nodes
+   with their acceleration. A boat is 1, 2 or 8 cars by size (its row's `riders_scale`; Medium 320 rated, 480 at crush), and is crowded as a train. Its route nodes
    charge the Ferry multiplier (`Fares.ferry`) as a high-speed line's charge theirs. The ferry fans
    (T-2196, [demand-mode.md](demand-mode.md) "Ferry fans") compose their costs from these tables
    through the ports, with no search of their own; the everyday layer and the commute are told
-   which lines are ferries (`EverydayApi.set_ferry`, `DemandApi.set_ferry`, `DemandNetwork.ferry`).
+   which lines are ferries (`EverydayApi.set_ferry`, `DemandApi.set_ferry`, `DemandNetwork.kind`).
    A change of trains costs a fixed 2 perceived minutes (`transfer_min`, Anita, T-717), its wait
    and the walk between the two platforms' centres (below); the first boarding pays neither the
    fixed cost nor a platform walk. A line joins only if it can be first (its cost from boarding

@@ -1,4 +1,5 @@
 use super::*;
+use crate::demand::network::LineKind;
 use crate::demand::{kernel, pack, synth};
 
 /// The small pack: the synthetic city's inner 12 km, gravity solved and shipped.
@@ -1188,7 +1189,7 @@ fn empty_network_is_all_road_and_walk() {
 fn a_boat_is_two_cars_and_no_bus() {
     let (mut api, xy, n, stops, times, tph, mut cars) = small();
     cars[1] = 2.0;
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![0, LineKind::Ferry as u8], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (2.0 * SEATS_PER_CAR, 2.0 * RATED_PER_CAR, 2.0 * CRUSH_PER_CAR));
     assert!(!net.bus_line(1));
@@ -1325,6 +1326,21 @@ fn runs_on_reaches_the_graph_and_checks_length() {
     assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).line_on.is_empty());
 }
 
+/// docs/demand-kernel.md "Access and station-to-station times": a bus stretch belongs to its own line.
+#[test]
+fn line_kinds_must_be_known_and_match_bus_stretches() {
+    let off = [0, 2, 4];
+    let mut net = NetIn { kind: vec![0, 255], ..Default::default() };
+    assert!(net.check(4, &off).is_err());
+    net.bus_n = vec![0, 0, 2, 0];
+    net.kind = vec![LineKind::Bus as u8, LineKind::Cable as u8];
+    assert!(net.check(4, &off).is_err());
+    net.kind.clear();
+    assert!(net.check(4, &off).is_err());
+    net.kind = vec![0, LineKind::Bus as u8];
+    assert!(net.check(4, &off).is_ok());
+}
+
 /// T-8034 (docs/demand-kernel.md "Access and station-to-station times"): every field of a `NetIn` reaches its own field
 /// of the network built from it.
 #[test]
@@ -1347,7 +1363,7 @@ fn every_network_input_reaches_its_field() {
     gaps[12] = 1.4;
     let mut islands = vec![0u32; 2 * nstops];
     islands[13] = 9;
-    let net = NetIn { complex, ups, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], tram: vec![0, 1], ferry: vec![1, 0], street, back, on, span: span.clone(), gaps: gaps.clone(), islands: islands.clone() };
+    let net = NetIn { complex, ups, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], kind: vec![LineKind::Bus as u8, LineKind::Tram as u8], street, back, on, span: span.clone(), gaps: gaps.clone(), islands: islands.clone() };
     api.set_network(&xy, &n, &stops, &times, &tph, &cars, net).unwrap();
     let svc = api.svc.as_ref().unwrap();
     let at = |s: usize| svc.st_map[s];
@@ -1360,7 +1376,7 @@ fn every_network_input_reaches_its_field() {
     assert_eq!(svc.cars, cars);
     // stops[3] is on line 0 alone, stops[20] on line 1 alone
     assert!(!svc.st_tram[at(stops[3] as usize) as usize] && svc.st_tram[at(stops[20] as usize) as usize]);
-    assert_eq!(svc.pier, vec![true, false]);
+    assert_eq!(svc.kind, vec![LineKind::Bus, LineKind::Tram]);
     assert_eq!(svc.street.iter().position(|&v| v), Some(7));
     assert_eq!(svc.back[10], at(20));
     assert_eq!(svc.on, vec![[1, u32::MAX], [u32::MAX, u32::MAX]]);

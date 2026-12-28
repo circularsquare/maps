@@ -593,9 +593,8 @@ impl IntercityApi {
         let Some((times, tph)) = per.filter(|_| st_xy.len() % 2 == 0 && stops.len() == *off.last().unwrap() as usize && cars.len() == line_n.len() && stops.iter().all(|&s| (s as usize) < st_xy.len() / 2)) else {
             return Err("intercity network arrays disagree".into());
         };
-        net_in.check(st_xy.len() / 2, line_n.len(), stops.len())?;
         // T-4094: the market has no cells, so a run's stops share its figures equally
-        let svc = Service::build(st_xy, off, stops, times, tph, cars, &net_in, &bus_pts, (self.base.station_merge_m, self.base.bus_merge_m));
+        let svc = Service::build(st_xy, off, stops, times, tph, cars, &net_in, &bus_pts, (self.base.station_merge_m, self.base.bus_merge_m))?;
         // T-124: as `DemandApi::set_network`, access is kept with the layout and a period with
         // its level's inputs
         let old = self.svc.as_ref();

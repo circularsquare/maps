@@ -2,6 +2,7 @@
 
 use super::tests::small;
 use super::*;
+use crate::demand::network::LineKind;
 
 /// `small()`'s two metro lines plus one more line of `n` stops from (x0, y) in `step` m steps along x,
 /// 90 s a hop, 8 trains an hour; returns the arguments `set_network` takes and the new line's index.
@@ -33,7 +34,7 @@ fn with_line(n: usize, x0: f32, y: f32, step: f32, cars: f32) -> (DemandApi, Vec
 fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     // five tram stops 150 m apart across the centre, 100 m north of it
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 1.5);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { kind: vec![0, 0, LineKind::Tram as u8], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     let trams: Vec<usize> = (0..net.st_x.len()).filter(|&s| net.tram_only(s)).collect();
     assert_eq!(trams.len(), 5, "only the five new stops are tram-only");
@@ -61,7 +62,7 @@ fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
 #[test]
 fn a_tram_stop_a_metro_serves_is_not_tram_only() {
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 0.0, 150.0, 1.5);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { kind: vec![0, 0, LineKind::Tram as u8], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((0..net.st_x.len()).filter(|&s| net.tram_only(s)).count(), 4, "the stop merged into the metro station is not tram-only");
 }
@@ -81,7 +82,7 @@ fn a_tram_carries_at_least_the_bus_it_replaces() {
         }
         // (T-4041: its stops on the street, as a bus's, pay no boarding cost; the metro's do)
         let street: Vec<u8> = (0..stops.len()).map(|k| (k >= stops.len() - 8) as u8).collect();
-        let net = NetIn { tram: if tram { vec![0, 0, 1] } else { vec![] }, street, ..Default::default() };
+        let net = NetIn { kind: vec![0, 0, (if tram { LineKind::Tram } else { LineKind::Bus }) as u8], street, ..Default::default() };
         api.set_network(&xy, &counts, &stops, &times, &tph, &c, net).unwrap();
         assert!(api.solve(0));
         // the third line's route nodes are the last 16
@@ -101,8 +102,8 @@ fn a_tram_carries_at_least_the_bus_it_replaces() {
 #[test]
 fn a_per_line_input_of_the_wrong_length_is_an_error() {
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
-    let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![1, 0], ..Default::default() }).unwrap_err();
-    assert!(err.contains("tram lines: 2 entries, one per line wants 3"), "{err}");
+    let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { kind: vec![1, 0], ..Default::default() }).unwrap_err();
+    assert!(err.contains("line kinds: 2 entries, one per line wants 3"), "{err}");
     let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { street: vec![1, 0], ..Default::default() }).unwrap_err();
     assert!(err.contains("stops at grade"), "{err}");
     api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
@@ -127,7 +128,7 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     let open = |tram: bool| {
         let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 1.5);
         let mut ev = EverydayApi::beside_with(&api, &h, &b, &[]).unwrap();
-        let net = || NetIn { tram: if tram { vec![0, 0, 1] } else { vec![] }, ..Default::default() };
+        let net = || NetIn { kind: if tram { vec![0, 0, LineKind::Tram as u8] } else { vec![] }, ..Default::default() };
         api.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();
         ev.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();
         (api, ev)

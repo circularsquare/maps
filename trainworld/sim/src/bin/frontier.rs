@@ -18,7 +18,7 @@
 use serde_json::{json, Value};
 use trainworld_sim::demand::api::{DemandApi, NetIn};
 use trainworld_sim::demand::everyday::EverydayApi;
-use trainworld_sim::demand::network::{BUS_SIZE_CARS, PERIODS};
+use trainworld_sim::demand::network::{LineKind, BUS_SIZE_CARS, PERIODS};
 use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::params::{TrainType, BUS_DWELL_S, BUS_TURN_S, ECONOMY, PERIOD_HOURS};
 use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
@@ -206,8 +206,7 @@ struct Snap {
     grade: Vec<u8>,
     catch_n: Vec<u32>,
     catch_xy: Vec<f32>,
-    tram: bool,
-    bus: bool,
+    kind: LineKind,
     fast: bool,
 }
 
@@ -276,14 +275,14 @@ fn snapshot(a: &TrackApi, city: &City, id: u32) -> Snap {
     }
     let li = a.lines_info();
     let row = li.chunks_exact(LINE_INFO_STRIDE).find(|r| r[0] as u32 == id).unwrap();
-    let tram = !bus && a.line_tram(id);
+    let kind = if bus { LineKind::Bus } else if a.line_tram(id) { LineKind::Tram } else { LineKind::Train };
     let fast = a.line_type(id) == TrainType::HighSpeed as u8;
     let grade = stops.iter().map(|&s| (level[s as usize] == 0.0) as u8).collect();
     let cars = if bus { BUS_SIZE_CARS[a.bus_size(id) as usize] } else { (row[21] as f64 * TrainType::ALL[a.line_type(id) as usize].spec().riders_scale) as f32 };
     if catch_n.len() != n && bus {
         panic!("bus catches: {} for {n} stops", catch_n.len());
     }
-    Snap { xy, line_n: vec![n as u32], stops, times, tph: a.line_demand_tph(id), cars: vec![cars], hop_km, grade, catch_n, catch_xy, tram, bus, fast }
+    Snap { xy, line_n: vec![n as u32], stops, times, tph: a.line_demand_tph(id), cars: vec![cars], hop_km, grade, catch_n, catch_xy, kind, fast }
 }
 
 fn main() {
@@ -322,12 +321,12 @@ fn main() {
         };
         let s = snapshot(&a, &city, id);
         let n = s.stops.len();
-        let mul = if s.bus { num(fares, "bus") } else if s.fast { num(fares, "hsr") } else { 1.0 } as f32;
+        let mul = if s.kind == LineKind::Bus { num(fares, "bus") } else if s.fast { num(fares, "hsr") } else { 1.0 } as f32;
         let fare_mul = if mul != 1.0 { vec![mul; 2 * n] } else { vec![] };
         // setUpPops, in its order
         api.set_fare_weight(num(fares, "weight") as f32).unwrap();
         ev.set_fare_weight(num(fares, "weight") as f32).unwrap();
-        let net_in = || NetIn { bus_n: s.catch_n.clone(), bus_pts: s.catch_xy.iter().map(|&v| v as f64).collect(), tram: vec![s.tram as u8], street: s.grade.clone(), ..Default::default() };
+        let net_in = || NetIn { bus_n: s.catch_n.clone(), bus_pts: s.catch_xy.iter().map(|&v| v as f64).collect(), kind: vec![s.kind as u8], street: s.grade.clone(), ..Default::default() };
         api.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars, net_in()).unwrap();
         ev.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars, net_in()).unwrap();
         api.set_fares(base, per_km, &s.hop_km).unwrap();
