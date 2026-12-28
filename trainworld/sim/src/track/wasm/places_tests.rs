@@ -615,16 +615,13 @@ fn compare_layouts(
 // docs/ui-map.md "High-speed track and lines sharing track"
 #[test]
 #[ignore]
-fn places_nyc_px_steps_and_single_owner() {
-    let path = std::env::var("TW_REAL_SAVE")
-        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
-    let Some(api) = crate::track::wasm::mend::mend_tests::load_real(&path) else {
-        panic!("missing {path}");
-    };
+fn places_real_save_px_steps_and_single_owner() {
+    let path = std::env::var("T6179_SAVE").expect("pass a player's save with --save");
+    let api = load_on_map_plane(&path);
     let buf = api.line_polylines();
     let tracks = Tracks::from_polylines(&buf, LINE_LAYOUT);
     let order = chain_order(&tracks);
-    println!("NYC tracks: {:.1} km, {} chains", tracks.total_km(), tracks.chains.len());
+    println!("tracks: {:.1} km, {} chains", tracks.total_km(), tracks.chains.len());
 
     // 1. Every place is in at most one bundle at z15, z14, z13.
     for &z in &[15.0, 14.0, 13.0] {
@@ -1080,40 +1077,6 @@ fn swapped(laid: &Laid, near: usize, far: usize) -> Vec<Swapped> {
         out.extend(open.into_values());
     }
     out
-}
-
-// docs/ui-map.md "High-speed track and lines sharing track"
-#[test]
-#[ignore]
-fn places_nyc_woodside_is_one_bundle_until_it_opens() {
-    let path = std::env::var("T6179_SAVE")
-        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
-    let api = load_on_map_plane(&path);
-    let laid = lay_out(&api.line_polylines());
-    let at = api.from_lonlat(-73.9012, 40.745);
-    let at = (at[0], at[1]);
-    for z in &laid.zooms {
-        let turns: usize = z.orders.iter().map(side_changes).sum();
-        println!("z{}: bundles={} side changes={turns}", z.zoom, z.res.runs.len());
-    }
-
-    // The bundle with the most lines at the station.
-    let z = &laid.zooms[0];
-    let k = crate::track::frame::merc_k(at.1);
-    let (r, j) = z
-        .res
-        .runs
-        .iter()
-        .enumerate()
-        .flat_map(|(r, run)| (0..run.s_m.len()).map(move |j| (r, j)))
-        .filter(|&(r, j)| (z.res.runs[r].x[j] - at.0).hypot(z.res.runs[r].y[j] - at.1) < 100.0 * k)
-        .max_by_key(|&(r, j)| (z.orders[r].lines_at(j).len(), usize::MAX - r, usize::MAX - j))
-        .expect("a bundle at Woodside");
-    assert_eq!(z.orders[r].lines_at(j).len(), 17, "Woodside's lines are one bundle");
-    for zoom in [14.0, 15.0] {
-        let v = side_changes_near(&laid, zoom, at, 1000.0);
-        assert!(v.is_empty(), "z{zoom}: lines cross within 1 km of Woodside: {v:?}");
-    }
 }
 
 // docs/ui-map.md "High-speed track and lines sharing track"
@@ -2167,8 +2130,7 @@ fn places_table_one_line_on_two_tracks_stays_full_width() {
 #[test]
 #[ignore]
 fn places_real_save_settled_lines_dont_overlap() {
-    let path = std::env::var("T6179_SAVE")
-        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
+    let path = std::env::var("T6179_SAVE").expect("pass a player's save with --save");
     let api = load_on_map_plane(&path);
     let buf = api.line_polylines();
     let (laid, d) = (lay_out(&buf), Drawn::of(&buf));
@@ -2228,16 +2190,10 @@ fn places_real_save_settled_lines_dont_overlap() {
             );
         }
     }
-    // Known fault, New York at Woodside: these tracks jog 5 to 10 m sideways within 25 m. The table has a place every
-    // `JOIN_STEP_M` and a straight line between, so the lines keep some of the jog and come up to 1.8 px too near.
-    let jog = api.from_lonlat(-73.90255, 40.74563);
-    let known = |o: &Overlap| {
-        [[36, 59], [42, 55]].contains(&o.lines) && (o.at.0 - jog[0]).hypot(o.at.1 - jog[1]) < 50.0 * merc_k(jog[1])
-    };
     // Past zoom 15.4 a line with a track on each side of another splits around it as the bundle opens, so overlaps there are
     // printed, not held to anything. Known fault among them, T-7523: two lines whose order in the bundle is the reverse of
     // their tracks' pass through each other.
-    let settled: Vec<_> = worst.iter().filter(|o| o.0 <= 15.4 && o.1.look == Look::Settled && !known(&o.1)).collect();
+    let settled: Vec<_> = worst.iter().filter(|o| o.0 <= 15.4 && o.1.look == Look::Settled).collect();
     assert!(settled.is_empty(), "lines overlap in a bundle where nothing changes: {settled:?}");
 }
 
@@ -2269,8 +2225,7 @@ fn places_table_slot_part_eases_where_the_whole_move_stands_still() {
 #[test]
 #[ignore]
 fn places_real_save_zoomed_out_lines_keep_their_slots() {
-    let path = std::env::var("T6179_SAVE")
-        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
+    let path = std::env::var("T6179_SAVE").expect("pass a player's save with --save");
     let api = load_on_map_plane(&path);
     let buf = api.line_polylines();
     let (laid, d) = (lay_out(&buf), Drawn::of(&buf));
@@ -2370,8 +2325,7 @@ fn places_past_the_limit_are_counted() {
 #[test]
 #[ignore]
 fn places_real_save_traffic_covers_less_in_its_own_slots() {
-    let path = std::env::var("T6179_SAVE")
-        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
+    let path = std::env::var("T6179_SAVE").expect("pass a player's save with --save");
     let api = load_on_map_plane(&path);
     let buf = api.line_polylines();
     let riders = made_up_riders(&buf);
@@ -2432,20 +2386,18 @@ fn places_real_save_traffic_covers_less_in_its_own_slots() {
             }
         }
     }
-    let midtown = api.from_lonlat(-73.985, 40.755);
-    let near = |o: &Overlap| (o.at.0 - midtown[0]).hypot(o.at.1 - midtown[1]) < 9000.0 * merc_k(midtown[1]);
     for zoom in [14.0, 15.0, 15.8] {
         let [_, before, after] = [("its own track", &still), ("Line's slots", &in_lines), ("riders' slots", &traffic)].map(|(what, d)| {
             let over = overlaps(&laid, d, zoom, OVERLAP_PX);
             let km = |v: &mut dyn Iterator<Item = &Overlap>| v.map(|o| o.len_m).sum::<f64>() / 1000.0;
             let all = km(&mut over.iter());
-            println!("COVERED z{zoom}, {what}: {all:.1} km, {:.1} km near Midtown", km(&mut over.iter().filter(|o| near(o))));
+            println!("COVERED z{zoom}, {what}: {all:.1} km");
             for look in [Look::Settled, Look::OtherOrder, Look::OneZoom, Look::Easing, Look::Apart] {
                 let of = |swap: bool| over.iter().filter(move |o| o.look == look && o.crosses(zoom) == swap);
                 let most = |swap: bool| of(swap).map(|o| o.most_px).fold(0.0, f64::max);
                 println!(
-                    "  {look:?}: where the two swap sides {:.1} km, most {:.1} px; elsewhere {:.1} km, {:.1} km near Midtown, most {:.1} px",
-                    km(&mut of(true)), most(true), km(&mut of(false)), km(&mut of(false).filter(|o| near(o))), most(false)
+                    "  {look:?}: where the two swap sides {:.1} km, most {:.1} px; elsewhere {:.1} km, most {:.1} px",
+                    km(&mut of(true)), most(true), km(&mut of(false)), most(false)
                 );
             }
             all
@@ -2458,9 +2410,8 @@ fn places_real_save_traffic_covers_less_in_its_own_slots() {
 // docs/ui-map.md "High-speed track and lines sharing track"
 #[test]
 #[ignore]
-fn places_nyc_table_closes_every_joint() {
-    let path = std::env::var("T6179_SAVE")
-        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
+fn places_real_save_table_closes_every_joint() {
+    let path = std::env::var("T6179_SAVE").expect("pass a player's save with --save");
     let api = load_on_map_plane(&path);
     let buf = api.line_polylines();
     let laid = lay_out(&buf);
@@ -2468,12 +2419,10 @@ fn places_nyc_table_closes_every_joint() {
     assert_kept(&buf, &d);
     println!("points {} -> {}", (buf.len() - 1 - buf[0] as usize * LINE_STRIDE) / LINE_PT_STRIDE, d.places.len() / STRIDE);
 
-    let woodside = api.from_lonlat(-73.9012, 40.745);
-    let (mut near, mut wide, mut apart, mut moved, mut loose) = (0, 0, 0, 0, 0);
+    let (mut wide, mut apart, mut moved, mut loose) = (0, 0, 0, 0);
     let mut worst = (0.0, String::new());
     let met = meetings(&laid, &d);
     for &[a, b] in &met {
-        near += usize::from((a.own.0 - woodside[0]).hypot(a.own.1 - woodside[1]) < 1000.0);
         let mut shift = 0.0_f64;
         for (zoom, over) in wider_px(&d, [a, b]) {
             assert!(over.is_finite(), "z{zoom:.2} at {:?}", a.own);
@@ -2488,7 +2437,7 @@ fn places_nyc_table_closes_every_joint() {
         moved += usize::from(shift > 1.0);
         loose += usize::from(shift > 1.0 && laid.tracks.strokes[a.stroke].chain != laid.tracks.strokes[b.stroke].chain);
     }
-    println!("pairs of ends that meet {}, {near} near Woodside; {apart} apart on the ground, {moved} drawn off their track, {loose} of those on two chains", met.len());
+    println!("pairs of ends that meet {}; {apart} apart on the ground, {moved} drawn off their track, {loose} of those on two chains", met.len());
     let eased: Vec<f64> = laid
         .tracks
         .strokes
@@ -2533,7 +2482,7 @@ fn places_nyc_table_closes_every_joint() {
     println!("strokes the easing folds back: {} of {}", folds.count(), laid.tracks.strokes.len());
 
     assert_eq!(wide, 0, "worst {:.3} px, {}", worst.0, worst.1);
-    assert!(near > 0 || std::env::var("T6179_SAVE").is_ok());
+    assert!(!met.is_empty(), "no ends meet on this save");
 }
 
 // docs/ui-map.md "High-speed track and lines sharing track"

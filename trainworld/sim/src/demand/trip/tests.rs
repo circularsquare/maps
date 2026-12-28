@@ -1,6 +1,6 @@
 use super::*;
 use crate::demand::api::NetIn;
-use crate::demand::network::{route_nodes, RealNet, PERIODS};
+use crate::demand::network::PERIODS;
 use crate::demand::everyday::KIND_COUNT;
 use crate::demand::purpose::{ev, ERRANDS, MEDICAL, SCHOOL};
 use crate::demand::{kernel, pack, synth};
@@ -492,99 +492,6 @@ fn ride_parts_add_up() {
         let k = sz.ride(u).min_by(|&a, &b| sz.acc_w[a].total_cmp(&sz.acc_w[b])).unwrap();
         let want = sz.acc_w[k] - (p.ride_w() - p.w_drive) * sz.acc_t[k];
         assert!(sz.bound_min(&p, u) <= want + 1e-4);
-    }
-}
-
-/// The real New York pack and network (nyc_real_track.json), free flow in the morning peak:
-/// for each origin of three trips, its rail trips over every destination add up to the solve's
-/// own for that origin subzone; prints the three trips as the explorer reads them.
-/// `cargo test --release --features demand trip_real_network -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn trip_real_network() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    let (h, b) = pack::load_raw(&format!("{root}/data/packs/nyc.json")).unwrap();
-    let mut a = DemandApi::new(&h, &b).unwrap();
-    let (RealNet { st_xy, line_n, stops, times, tph, cars }, j) = RealNet::load(&format!("{root}/data/work/realnet/nyc_real_track.json"));
-    let names: Vec<String> = j["stations"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect();
-    let lines: Vec<String> = j["lines"].as_array().unwrap().iter().map(|l| format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap())).collect();
-    let (rn_st, _, hop_km) = route_nodes(&st_xy, &line_n, &stops);
-    a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-    a.set_fares(2.9, 0.1, &hop_km).unwrap();
-    a.solve(0);
-    // lon/lat to the pack's equirectangular frame (origin -73.985, 40.758)
-    const R: f64 = 6371008.8;
-    let rad = std::f64::consts::PI / 180.0;
-    let at = |lon: f64, lat: f64| ((R * (lon + 73.985) * rad * (40.758 * rad).cos()) as f32, (R * (lat - 40.758) * rad) as f32);
-    let trips = [
-        ("Park Slope to Midtown", at(-73.978, 40.672), at(-73.981, 40.757)),
-        ("Jersey City to Wall St", at(-74.063, 40.733), at(-74.009, 40.706)),
-        ("Mineola to Hicksville", at(-73.640, 40.749), at(-73.525, 40.768)),
-    ];
-    let st = a.period(0).unwrap();
-    let line_of = |rn: f64| lines[st.g.rn_line[rn as usize] as usize].clone();
-    let name_of = |rn: f64| if rn < 0.0 { "?".to_string() } else { names[rn_st[rn as usize]].clone() };
-    let sz = a.sz.as_ref().unwrap();
-    let sk = kernel::skims_for(&st.g, &st.p, &kernel::egress_stations(sz, st.g.n_st));
-    let (z, gr) = (&a.z, &a.gr);
-    // TW_TRIP_DUMP=<file>: the three answers, to compare with the WASM worker's
-    let mut dump = serde_json::Map::new();
-    for (what, o, dd) in trips {
-        let v = a.trip(0, o.0, o.1, dd.0, dd.1);
-        dump.insert(what.to_string(), serde_json::json!({ "from": [o.0, o.1], "to": [dd.0, dd.1], "answer": v }));
-        println!("\n{what}: cells {} -> {}, subzones {} -> {}, {:.1} km ({:.1} km between the subzones' centres)", v[2], v[3], v[4], v[5], v[6] / 1000.0, v[7] / 1000.0);
-        println!("  walk {:.1}%, train {:.1}%, drive {:.1}% (rail {:.1}% of those not walking; utility {:.2})", 100.0 * v[17], 100.0 * v[18], 100.0 * v[19], 100.0 * v[15], v[16]);
-        println!("  drive {:.1} min (x1.33 = {:.1}) + parking {:.1} = {:.1} perceived; rail {:.1} perceived (walks {:.1} + {:.1}, base fare {:.1})", v[9], v[10], v[11], v[12], v[14], v[20], v[21], v[22]);
-        let np = v[24] as usize;
-        for k in 0..np.min(4) {
-            let p = &v[HEAD + k * PAIR_LEN..HEAD + (k + 1) * PAIR_LEN];
-            println!("  pair {:.1}%: {} ({:.0} m, {:.1}) to {} ({:.0} m, {:.1}), strategy {:.1}", 100.0 * p[9], name_of(p[2]), p[4], p[5], name_of(p[3]), p[6], p[7], p[8]);
-        }
-        let mut o2 = HEAD + np * PAIR_LEN;
-        for _ in 0..v[25] as usize {
-            let (share, n) = (v[o2 + 1], v[o2 + 2] as usize);
-            let legs: Vec<String> = (0..n)
-                .map(|k| {
-                    let l = &v[o2 + 3 + k * LEG_LEN..o2 + 3 + (k + 1) * LEG_LEN];
-                    if l[0] == 1.0 {
-                        format!("{} {} to {} ({} stops, wait {:.1}, ride {:.1})", line_of(l[1]), name_of(l[1]), name_of(l[2]), l[10], l[8], l[5])
-                    } else {
-                        format!("walk to {} ({:.1} min)", name_of(l[2]), l[5])
-                    }
-                })
-                .collect();
-            println!("  route {:.1}%: {}", 100.0 * share, legs.join("; "));
-            o2 += 3 + n * LEG_LEN;
-        }
-        // the check: this origin's rail trips over every destination are the solve's own
-        if v[4] < 0.0 {
-            continue;
-        }
-        let u = v[4] as usize;
-        let i = sz.zone[u] as usize;
-        let ou = sz.origin_weight(u, z, gr, st.p.period_share as f64);
-        let mut rail = 0f64;
-        for w in 0..sz.n {
-            let jz = sz.zone[w] as usize;
-            if sz.jobs[w] <= 0.0 || z.jobs[jz] <= 0.0 {
-                continue;
-            }
-            let pc = pair_choice(&a, sz, &st.p, &sk, None, u, w);
-            // (T-3888: the walk tier rides where the rule refuses every station pair, so `why` is not the test)
-            if pc.r <= 0.0 {
-                continue;
-            }
-            let dv = (gr.col[jz] * sz.jobs[w] as f64 / z.jobs[jz]) as f32;
-            let f = gr.ftab[(gr.base(z, i) + gr.key(z, jz)) as usize] * gr.k(z, i, jz);
-            rail += (ou * f * dv * pc.r) as f64;
-        }
-        let want = st.sub.rail_home[u] as f64;
-        println!("  check: origin subzone {u}'s rail trips over every destination {rail:.3}, the solve's {want:.3} (off by {:.1e})", (rail - want).abs() / want.max(1e-9));
-        assert!((rail - want).abs() <= 1e-4 * want.max(1.0));
-    }
-    if let Ok(path) = std::env::var("TW_TRIP_DUMP") {
-        std::fs::write(&path, serde_json::to_string(&dump).unwrap()).unwrap();
-        println!("dumped to {path}");
     }
 }
 
