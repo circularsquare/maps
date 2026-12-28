@@ -23,6 +23,9 @@ Track lead, 2026-12-28, second version, after Anita tried it herself. She said y
   arrival platform only, and the part about lines that stop counts only for a stop with no platform yet. The way to the outer tracks probably costs more than that; to be measured on her setup.
 - **Without a Terminal there is one platform**, whatever the track allows (`end_turn`, `EndWhy::NoTerminal`). Hers, 2026-11-30.
 
+**Being changed (ask a-2026-12-28-47, waits for Anita):** the click no longer plans a Terminal (point 7). Without one, a click on another platform moves the stop, as today, and the hover says to build a terminal. The wording of
+R93, R67, D1 and D2 that stands is in `notes/T-7911-plan.md`, not below.
+
 ## The design: at a line's last station, lit means used
 
 1. The platforms the line uses are lit in its color. Click another to add it. Click a lit one to take it off. Taking off the only one removes the stop, as now.

@@ -1,135 +1,178 @@
-# T-7911 L1 plan: a Terminal end turns on every platform it can reach
+# T-7911 plan: click the platforms a line turns back on
 
-**OVERTAKEN 12-28 afternoon, not to be built:** she wants picked platforms, not "any means every one" (`notes/platforms-per-line-design.md`). The finder below is still useful. Anita, 12-28 about 12:06: "i feel like we're not really understanding what players want to do here", and she will follow up with the track lead. A helper's draft, not checked by me; no plan check was run and landing 2 wasn't written. Its reading of the code is worth keeping.
+Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28; nothing was run. [R] = read in the code, [I] = inferred, so check it first. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. T-8157 is read as built in `.tw-trees/t8157`. It hasn't landed; landing 2 needs it first (`Run::stands`, `rail_line`, `station_rows`).
 
-Read-only plan, 2026-12-28. [R] = read in the code, [I] = inferred. Rust paths below are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. L2 (ends that turn past the station) is `trainworld/notes/T-7911-plan-L2.md`.
+## Calls by the track lead, 12-28
+- **D1's new wording and D2 going** wait for Anita. Landings 1 to 5 don't depend on them; landing 6 does.
+- **Buying a Terminal** lights a second platform for lines whose end was never clicked. Settled: it is what buying one does today.
+- **The two reworded messages** go through the normal string review, not a question of their own.
+- **Adding a second stop at the last station** with the + in the line's list (Exact stops) stays possible: while that + is on, the station shows today's arrows, not the turn back signs, and a click adds a numbered
+  stop. The design keeps this (point 2), and players use it now to run trains on past a station.
+- **No Terminal by click** (changes what Anita approved, so it waits for her; landings 1 to 3 don't depend on it). On a built station an upgrade is paid at once and is final, and a player who only wants
+  another platform would buy one by accident. At a station without a Terminal, built or blueprint, a click on another platform moves the stop, as today, and the hover gets a second line: "Build a terminal to use
+  more than one platform". At a Terminal, clicks add and take off.
+- **No price on the hover:** crossovers show theirs after the click, as now.
+- **R93 and R67 in 30 words or fewer** (wait for her too), counted as `checks/track-rules.mjs` does:
+  - R93, 29: "At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop."
+  - R67, 30: "Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop (turning back at Terminals: R93)." The draft with "at a
+    Terminal" counts 31.
+- **Publishing:** 4 and 5 are not published without 6. On 8800 they can be tried one by one.
 
-**Invariant:** an end left open at a Terminal holds one list of platforms, those a train can enter from the line's way in and leave to its way out, and capacity, marks, drawing and the panel all read that list.
+## Say first
+1. **D2 can go, and D1's draft wording loses something.** "Where trains can't turn back on a platform the line uses" leaves out lines with no round trip for another reason (a switch between stops, a loop, a reversal partway). D1 instead, 30 words: **"The game lays new crossovers only where a line has no round trip or can't turn back on a platform it uses without them, or one saves over 20 s."** Needs Anita's yes.
+2. **`propose_cycle` stays for the line's own round trip and isn't run once per platform.** Three reasons, all [R]: it searches a whole round trip, so an edit would pay one search more per lit platform; it prefers the spot nearest the platform (R80), so six platforms could get a crossover each; it may answer with a turn past the station, which isn't turning on that platform. The 20 s half has nothing to do there [I]: inside 450 m a train runs the same metres whichever crossover it takes, and the 40 km/h cap starts only past 450 m (R73). `lay_turn` is reused.
+3. **Exact stops, no Terminal, a platform the player picked: the click keeps adding a second stop, as today.** The track lead leaned to moving it. Anita asked for the opposite on 12-19 (T-7165): "i dont want it to move the stop you already clicked when you click another platform at the same station ... only automatic stops can be moved". So R67 needs no other words, and the `t7165` tests keep their results. The platforms that would add a stop keep today's arrows, one-way check included, since trains run on through the first stop there.
+4. **Joined stations:** the list holds platforms of the stop's own station piece. Platforms on the other piece are clicked as today. The save format has room for them.
+5. **T-8169's gray symbols and the station panel's picture are their own landing** (last section). `line_platform_users` walks every line's whole route [R]; running it for every line after every edit would bring edit time back.
+6. **New refusal:** at a Terminal, a click on a platform is refused where no crossover fits. The hover says so before the click. Approved in the design.
+7. **Landing 3 isn't published without 6 either.** From 3 until 5 a new line's end at a Terminal uses one platform until A is clicked, where today it takes the second by itself. Landings 1 and 2 change nothing a player sees and can go out at any time.
+8. Ends whose trains turn **past** the station keep today's buttons and one platform until step 2.
 
-The draft calls this the simplest.
+## Model
+**Invariant: a line's last stop holds the list of platforms its trains turn back on. The buttons, router, crossovers, capacity, riders' marks and drawn trains all read that list, and one finder says whether trains can get in and out of each.**
 
-Why: one list replaces "the other platform", one search replaces four pair finders, one platform number replaces own/other in the app. The notes' smaller version (keep today's finders, call them once per platform) doesn't work, see Finder.
+Nothing simpler works: "one platform or any" (today) can't say three of six. Running today's pair finder once per platform fails because `throat_walk` follows one pair of tracks, and on her 7 tracks two neighbours reach the same track of the double, where a pair ends.
 
-## What is there now [R]
+- **Stored:** `RunStop` gets `lit: u16`, one bit per track key (keys are under `MAX_TRACKS` = 16 [R]); it stays `Copy`. `0` = no list: one platform, `place`, as today. Otherwise `place` is the lit platform the line's route comes in on. `Pin::Any` goes; `Pin` is Auto or Pinned, and a click makes it Pinned. `settle_auto` writes `place` on a stop that is Auto or has a list, and leaves the list alone, but for the case under Router.
+- **Only a turning end has a list.** `Circuit::of` and `Circuit::stood` clear `lit` on every other stop, so a line drawn on past its old end leaves nothing behind. The shared end stays one stop: `join` and `runs_of` already copy the whole `RunStop` [R].
+- **Router:** `Stand.pinned` carries the list; `stand_on` accepts any lit platform; the quickest one becomes `place` in `settle_auto`. If an Auto end's list leaves no route, `route_cycle_in` tries once more without it (only where the search has no time limit), and `settle_auto` then clears it. A Pinned list holds, like any set stop.
+- **A blueprint Terminal switched off** (`set_station_upgrade`) clears the lists there: only `place` stays lit, in the same edit.
+- **Later steps:** the list is on the stop, not on "an end", and the finder takes (station, tracks, way in, way out).
 
-- The timetable never picks a platform. Capacity pools a set; the app picks one per train. Nothing about it is saved: a save holds only the pin (Any, Auto, Pinned), and `EndTurn` is worked out when a line's service is built. No save change; old saves get the new behaviour on load.
-- At most one other platform (`other_platform_slot`: the partner, else the nearest).
+## Finder: `Network::platform_ways(station, tracks, way in, way out, view)` (new, `net/turn_end.rs`)
+For each platform track asked for: one search outward from the station on the side trains arrive, over `linked_ends_at`, ignoring one-way directions. It stops at 450 m or `WALK_LEGS` (16) stretches, whichever is first, or at the line's own turning crossover if that is farther. **Way in** = where it first meets the arriving path; **way out** = where it first meets the leaving path; fewest crossovers, then shortest. Crossovers are ordinary pieces to it, so ones the player placed count the same.
+- **`view`** (`net.rs` `View`) says which track, platforms and crossovers count, as `throat_walk` takes it today. `end_turn` asks with the line's own (`View::of_built`), so a running line never turns over blueprint track (R94). Only where that finds nothing does it ask `View::Planned`: a way there means the platform is waiting for construction, and no reason is given, as now.
+- Replaces in landing 2, called only by `end_turn` [R]: `throat_scissors`, `throat_branch`, `alt_steps`, `build_alt_way`. In landing 6, still called by D2's code until then: `turn_need`, `throat_crossover`, `other_platform_slot` (but for old saves).
+- `EndTurn.alt` becomes `alts: Vec<EndAlt>` (key, track, way in, way out); `places()` = 1 + `alts.len()`; `EndWhy::Set` goes in landing 3. Without a Terminal `alts` is empty (E30).
 
-| Reader or writer | With one other | With a list |
-|---|---|---|
-| `net/turn_end.rs` 417 `end_turn` (only writer, called from `service/build.rs` 585) | finds it, or says why not | every reachable one; `why` only when the list is empty |
-| `net/turn_end.rs` 128 `places`, 133 `spreads` | 1 or 2 | 1 + list length; `spreads` goes |
-| `capacity.rs` 441 `turn_at` | 2-bit mask | one bit per platform |
-| `service.rs` 731 `end_places`; `reach_over` 1283, `hand_over` 1395 | how many trains can wait | works with any number |
-| `spacing.rs` 222 `end_room` | same | works; subtracts every line ending on the piece even if platforms don't overlap, which is the careful side. Leave |
-| `service/tripkey.rs` 107 | 8 bits an end | fits (at most 16 tracks) |
-| `wasm/crossovers.rs` 416 `alt_ends_in` (`terminal_alt_ends` 510) | one row an end | one row per platform; the "already drawn" set shared across them |
-| `wasm/platforms.rs` 1595 `line_platforms` (lit A, pin 2) | `any` over rows | works unchanged with more rows |
-| `wasm/platpic.rs` 499 `station_rows` | adds the line to one more platform | works; folded into Marks below |
-| `wasm/runrows.rs` 186-311 | flags + ways + walks, place 0 or 1 | place = index in the end's platform list |
-| `map/terminalBays.ts` 228-621, `map/lineTails.ts`, `map/runRows.ts`, `workers/clockBays.ts` ~180, `map/trainGuard.ts` 42, 636, 887, 1132 | own/other | platform index (App below) |
-| `game/endWhy.ts`, `game/capacityKinds.ts` | reason for one platform | same codes, new words |
+## Crossovers: `lay_lit_turns` (new, `wasm/turns.rs`), in the place of `ensure_terminal_scissors`
+1. Ask the finder about the lit platforms. All have a way in and out: lay nothing.
+2. Else walk the lacking platforms' tracks outward to the first stretch where each has come onto the arriving or the leaving track. There `lay_turn` lays only the direction that is missing; the second direction goes across the first as an X (`lay_alongside`). Ask again.
+3. For each platform still lacking, nearest first: `lay_turn` between it and the nearest platform that works, starting at the platform.
+4. Still lacking: a click is undone and refused with the reason; after any other edit the platform stays lit, unused, and the end says why.
 
-## Design
+**No room or missing:** `leg_has_room` stays (the check is right that `EndWhy` needs it) and takes the start as an argument in place of `arrival_start`. Steps 2 and 3 list what they try, (tracks, start, direction), in one function `turn_tries` (new, `net/turn_end.rs`), read by the laying and by `end_turn`. A direction where `leg_has_room` fails on every try is `NoRoom`; otherwise `MissingCrossover`. Asked only where a lit platform has no way, as today.
 
-**Finder (question 3).** Today's `throat_scissors` and `throat_branch` walk one pair of tracks. They find a platform only if one crossover pair or one shared single joins it directly to the arrival track. They miss a platform behind a fan (a double that widens to four platforms with the X on the double) and a chain of crossovers 1-2, 2-3 [R for the pair walk, I for the two shapes]. Replace both, and `alt_steps` and `build_alt_way`, with one function in `turn_end.rs` (say `end_ways`):
-- Two searches per end over `linked_ends_at` (a crossover is an ordinary link there): one outward from the platforms to the arriving path, one to the departing path. Each visits a (piece, track) once.
-- Bounds that exist now: `THROAT_MAX_M` 450 m, `WALK_LEGS` 16 pieces, never through another station.
-- A platform counts if it is on the arrival piece, has a platform there, is built when the line runs on built track, and has BOTH a way in and a way out. Fewest crossovers first, then shortest, so a pair keeps today's drawn way.
-- Join points keep today's meaning (`join_idx`, `join_off` against `stretches`).
-- Like today, one-way directions are ignored inside the throat, and platforms on another piece of a joined station stay out.
-- `why` is still judged on `other_platform_slot`. The order of the checks in `end_turn` stays.
+**Automatic crossovers switched off** (Settings): nothing is laid unasked. A click that needs one becomes an offer with its price (`set_offer`, `NeedCrossovers`), as other clicks do now; the offer holds the crossovers these steps laid in the sketch (`Laid::specs`). Landing 4 does the same with today's laying.
 
-**Edit time.** Runs only for lines being rebuilt, at most 2 ends each, and only at unpicked Terminal ends that turn at the station. Each search is at most 16 tracks x 16 pieces; it replaces up to four walks. No whole-network scan. Run rows grow by up to 15 x 2 ways per end, each at most 450 m sampled at 4 m.
+**Order:** as `lay_line` has it today: a line with a path gets this before D1's `lay_input`, a new line after it. So for a new line D1 may first put a crossover beside the platform (R80), then this lays another on the double, and `lay_used` keeps the first because the line's route still runs over it [I]. So add to `lay_used`: where one edit laid both for an end, lay again without D1's, and keep it off unless the line loses its route or takes over 20 s longer. That is D1's own test: one more laying, only in that edit.
 
-**How a train gets its platform (question 2).** The app's `assignBays` 371: own platform if it has been free 30 s, else any free one, else the one that frees first. It starts an hour back from the timetable, so every view of the same time agrees [R]. It isn't stored; two days can differ if their trains do. Capacity doesn't know the pick. What keeps two trains off one platform: the capacity limit on average, the pick, and `trainGuard` holding a train short of a taken platform. With a list: own first, then the others in list order.
+**Lays more than needed:** four or more tracks running side by side for over 450 m (one crossover per platform); two groups of tracks that join the double at different places. **Finds none:** a junction, station, curve or slope closer than one crossover's length; a spot where the player deleted the game's crossover (`on_dropped`). The player sees "No room for a turnback crossover at {station}." on the hover, and nothing is laid.
 
-**A fault there today [R].** Places are own/other relative to each line's arrival track, but the "free since" table is shared by all lines on the piece. Two lines arriving on different tracks therefore mean different platforms by "own". Harmless-looking with one pair, wrong with three. So places must be numbered by the real platform.
+**If D2 goes, at an ordinary two-platform Terminal on a double:** nothing changes with both platforms lit: one direction in, one out, so the same X. With one platform lit, no X is laid any more, only what the line's own turn needs. Built crossovers stay; blueprint ones no line uses go at the next edit there, as now.
 
-**App.** The wire sends, per end, its list of platform tracks; ways and walks carry an index into it; the two SPREADS flags go. A bay code is the platform's index on its piece + 16 x (group + 1). `trainGuard` and the `clockBays` signatures compare the platform, not own/other. `lineTail`'s fixed 12 slots become a (first, count) entry per run end pointing at per-platform ways. The TypeScript and GLSL copies (`trainRowAt` and its shader twin, `wayAt`) change together.
+## Her case: two lines, a double into 7 tracks (top 4 one way, bottom 3 the other)
+`bundle_widen` joins every new track to the nearest track of the double [R], so tracks 1-4 meet the arriving track and 5-7 the leaving one [I: which group is which].
+1. **Red gets its last stop.** All platforms are free. It gets the pair with the platform its quickest route takes, say 3 and 4. Both have a way in; neither has a way out. Their tracks come together on the double, so one crossover goes there. If D1 first laid its own beside the platform, that one comes off again.
+2. **Blue.** Free pairs are 1-2, 5-6, 6-7. 1-2 works with that crossover already, so it wins. Nothing new is laid.
+3. **Blue clicks 6:** it has a way out and no way in. The click lays the other direction across the first, with its price as now. Now all seven work.
+4. **Any further click** by either line lays nothing. Clicking 1 and 2 off leaves blue on 6. Red never moves.
+5. **If the double starts over 450 m out,** or has no room for a crossover before the merge, step 3 of the laying applies: a crossover beside each such platform, or the refusal.
 
-**Capacity (question 4).** `turn_at` sets one bit per platform; `build_nodes` 549 already makes one limit per distinct set plus the whole station. With a 3 min turnaround a turn costs 240 s / platforms in the set:
-- 4 platforms, A = {1,2,3}, B = {3,4}: A alone 80 s = 45/h, B alone 120 s = 30/h, station 60 s = 60/h. Right.
-- 4 platforms, A = {1,2}, B = {2,3}: each 30/h and the station allows 60, but only three platforms are used, which carry 45. Over by 15. Fix: also make a limit for the union of sets that overlap, repeated until nothing new. At most a handful of sets.
+## Default for a new stop: `pick_free_platforms` (new, `wasm/platforms.rs`)
+- **When:** only where the edit gives the line a turning end at a station where it had none and the player didn't click a platform there, or for never-clicked ends when a Terminal is bought. Never while loading, building service or placing a platform, so T-7432 holds.
+- **Choice:** two platforms next to each other, by: fewest other lines stopping or passing (`rail_lines_at` for that station only), then fewest ways lacking, then sharing an island (`island_slots`), then nearest the quickest route's platform. Accept if the round trip is at most 60 s over the quickest (`route_cycle_under` with that limit); try three pairs at most, else the quickest platform and the best one beside it.
+- **Without a Terminal:** one platform by the same order; `lit` is written only if it isn't the one the quickest route takes.
+- **Where it is called:** once the line has a route, before anything is laid for its platforms: in `lay_edit`, and, with automatic crossovers off, where `lay_edit` never runs [R]: `run_line_turnbacks_core`'s other branch (beside `cycle_on_track`) and the end of `apply_offer_inner`. With them off only platforms that already have a way in and out can be picked: a second one if there is one, else one. `set_station_upgrade` asks for a bought Terminal before its `turnbacks_enabled` check, for the same reason.
+- A pair lists as Auto. The finder runs once per platform (16 at most).
 
-**Lines that could run fewer.** A turn costs 25 s more if another line's platform track is in its set (E7). A wider set touches more tracks: A = {1,2}, B = {3,4}, a through line on 4 gives about 51 trains/h now, but 42 if both become {1,2,3,4} at 85 s. Fix: for sets of three or more, charge 25 s x (crossed platforms / platforms in the set), about 54/h here. Pairs keep the full 25 s (24.8/h, documented). E7's words still hold. A line alone never loses (240/3 + 25 = 105 s < 120 s).
+## Clicks: `wasm/platforms.rs#plan_click`
+- **At a Terminal's turning end,** before the one-way check: not lit adds the bit, lit removes it, the only lit one removes the stop. Nothing else on the line changes. Same with Exact stops.
+- **At a turning end without a Terminal,** before the one-way check: the click moves the stop, as `move_visit` does now, onto one-way track too. With Exact stops this holds for an automatic end; a picked one stays and the click adds (Say first 3).
+- **Signs:** one per platform on the arrival side, the turn back sign on every platform whatever its track's direction, with or without a Terminal. Today's arrows stay where a click adds a stop: while the list's + is on (`stopRowAdd`), and in the Exact case above.
+- **Hover's second line** without a Terminal: shown on platforms that aren't lit where the end's reason is `EndWhy::NoTerminal`, which the app already gets. So never at a tram stop, as the game doesn't offer one there [R]. `reach_row` doesn't change.
 
-**Marks (question 5).** One reader on `LineSvc`: the platforms a stop's trains stand at, which is T-8157's `Run::stands` platforms plus the end's list at the last stop and the arriving run's list at the first. Used by the `only` fold (`service/build.rs` 530) and by `station_rows`; the separate block at `platpic.rs` 499 goes. `ls.carries_on` and `ls.ends` (565-587) must move above the fold. Marks combine as T-8157 does. The lie: at an end with one boarding-only and one disembarking-only platform, riders can do both, though a given train uses one of them.
+## Save
+`LRS1` flag 32 gets a real count and (station, slot) pairs, lit platforms in slot order; the format has the room and always wrote 0 [R]. Flag 4 (picked) is read whether or not flag 32 is set. New `save-levels/T-7911.level` and `LIT_LEVEL`. A save below it is converted once, after its lines have routes (beside `move_lines_once`, `wasm/saves.rs`): each Auto end, and each end with a list, gets the platforms its trains used: at a Terminal its own and the old second one, if the finder reaches it. An end that used one platform gets no list.
+- **An old A** (flag 32, count 0) is read as a list with every bit set. It means what A meant, any platform, so the route search and mending while loading behave as before. `settle_auto` runs first (`world/load.rs`) and pins an exact line's end, but leaves the list, so the conversion still finds it. Nothing else can have written a list below `LIT_LEVEL`, so any list there is an old A. No side record is needed (the check suggested one in `load_table`).
+- **A broken line** has no platform of its own: its old A becomes every platform on that side, and it settles when the line runs.
+- No crossover is laid and no route changes, so lines keep running (goal Saves 1). Pasted lines take the list through `filter_map`; `world/remap.rs` maps `lit` beside `place` through `stop_place`.
 
-**Depends on T-8157.** `Run::stands` wasn't written when I read its tree. Start step B after it lands. If it lands without that reader, stop and report.
+## Capacity and trains
+- **`capacity.rs#turn_at`, `build_nodes`:** the mask is all usable lit platforms. Today: one limit for the whole station and one per distinct set. Missing: lines on {1,2} and {2,3} are never held to three platforms together. Add one limit for the union of each group of overlapping sets.
+- **The X:** every turning train crosses it once, in or out, on any platform. The line's own route is already counted at the X's nodes as a Junction [R], so a full X is named as a junction, not as platforms. The lie: other platforms use the other direction of the X; the count is the same. No new code; one test.
+- `spacing.rs#end_room` works with any number; the read of `ends[..].alt` near 705 takes the farthest of `alts`. `tripkey.rs` gives an end's places 8 bits [R]: enough.
+- **Who gives a train its platform:** `assignBays` in the app. It keeps "own or other" per line in a table lines share, so two lines' "other" can be different platforms. It becomes the real track key: own if free within 30 s, else any free lit one, else the first to be free. `trainGuard` compares those keys.
+- **Riders:** T-8157's `Run::stands` gives the route's own platform. `service/build.rs#rail_line` also folds in the end's other lit platforms: boarding is closed only if it is closed at all of them.
 
-## Order: two steps, each right alone
+## Partners at a line's end: each goes, but the last
+| Place | |
+|---|---|
+| `net/turn_end.rs` `other_platform_slot`, `turn_need`, throat finders | go: the finder |
+| `TurnNeed` | stays: two tracks named by the caller; `at` never asks for a partner [R] |
+| `xo_room.rs` `throat_walk`, `spot_beside`, `leg_has_room` | the first two stay: `turn_has_spot` asks them about two named tracks for D1. `leg_has_room` stays for `NoRoom`, asked with a start |
+| `wasm/turns.rs` `line_turns` (also read by `wasm/crossovers.rs` and `wasm/links.rs#crossovers_brought`: "does this line turn at a Terminal here"), `cycle_has_terminal_scissors`, `ensure_terminal_scissors`, `built_first_scissors`, `line_scissors_in`, `needed_crossovers` | read the finder's ways: "crossovers a line uses" = on its route or on a lit platform's way |
+| `wasm/crossovers.rs` `alt_ends_in`, `plan_terminal_scissors_ops` | loop over `alts`; lay for the lit list |
+| `capacity.rs` `turn_at` (`1 - side`) | goes: the key is in the list |
+| App: `BAY_OTHER`, `spreads`, `walkIn/Out[own, other]`, `lineTails` kinds | go: platform number |
+| `runrows.rs` `mirrors`, `pair` | stay: how a double's two directions are drawn |
+| `save/migrate_runs.rs` | stays, and takes `other_platform_slot`: only to know what an old save's trains used |
 
-- **Step A, app and wire (75 min).** Platform numbers instead of own/other, any count. The sim still sends at most two. Fixes the mix-up above.
-- **Step B, sim (90 min).** Finder, list, capacity sets, 25 s share, marks, texts, docs.
+**Partners elsewhere, untouched:** which track a line returns on along a double (`compile.rs`, `perdir.rs`), track pairs and their directions (`tracks.rs`, `addtrack.rs`, `wasm/oneway.rs`), and drawing a double as one stroke (`runrows.rs`, `polylines.rs`, `snapshot.rs`). `track_partner` in `net/conns.rs` and `facing_island_partner` are other things with the same word.
 
-In one run this is over 90 minutes; don't.
+## One line each
+Trams: as trains, wherever the stop can take the upgrade. Ferries, buses: untouched. Circles: no end, no list. Balloons: the shared stop holds the list; `share_ends` copies it. Exact lines: same clicks, one number and row; every end is set. Single track ending in two platform tracks: the finder reaches both with no crossover. One-track station: one platform. Waypoints: no change, they have no platforms.
 
-## Production files
+## What the player will see, by landing (each leaves the game working; publish none of 3, 4 and 5 without 6)
+| | What | Player sees | Min |
+|---|---|---|---|
+| 1 | App: bays, tails, guard by platform number, any count | nothing | 80 |
+| 2 | Finder, `alts` list, capacity union; the sim still picks the second platform as today | nothing | 85 |
+| 3 | `lit`, save level, conversion, `Pin::Any` gone; the A button writes the list | A no longer moves a line to other platforms; until 5, a new end uses one platform until A is clicked | 80 |
+| 4 | Signs, clicks, hovers; A and Pick platforms go | the design, but for crossovers and default | 75 |
+| 5 | Default pair, on both settings; Terminal bought from the panel | new lines take free platforms | 70 |
+| 6 | `lay_lit_turns`; D2 and its code go | crossovers once per throat | 85 |
 
-- `trainworld/sim/src/track/net/turn_end.rs` #end_turn #EndTurn #end_ways (new)
-- `trainworld/sim/src/track/capacity.rs` #turn_at #build_nodes
-- `trainworld/sim/src/track/service.rs` #end_places, the stands reader (new)
-- `trainworld/sim/src/track/service/build.rs` #rail_line
-- `trainworld/sim/src/track/wasm/crossovers.rs` #alt_ends_in
-- `trainworld/sim/src/track/wasm/platpic.rs` #station_rows
-- `trainworld/sim/src/track/wasm/runrows.rs` #line_run_rows
-- `trainworld/app/src/map/terminalBays.ts` #terminalEnds #assignBays #bayCode #bayGroup #trainRowAt
-- `trainworld/app/src/map/lineTails.ts` #rowWays #wayAt; `trainworld/app/src/map/runRows.ts` #runRowsOf; `trainworld/app/src/map/networkLines.ts` (tail size)
-- `trainworld/app/src/map/trainGuard.ts` #leftFrom; `trainworld/app/src/workers/clockBays.ts` #endLook #signatures; `trainworld/app/src/workers/clockPatchLines.ts`
-- `trainworld/app/src/i18n/messages/en.json`; `trainworld/app/src/i18n/context.json` where a meaning moved
-- `trainworld/docs/track-rules.md` E30; `trainworld/docs/track-and-service.md` ~1067, 1402-1440; `trainworld/docs/ui-map.md` 763; `trainworld/wiki/line-capacity.md`, `trainworld/wiki/station-upgrades.md`
+**Order:** 2 after 1 (both change `line_run_rows`) and after T-8157; the rest one after another.
+**Laying as its own landing: yes.** Landing 4 uses every crossover there, whoever placed it; for the rest it calls today's code with (own platform, clicked platform) in place of the partner. Until 6, a player would notice crossovers beside single platforms, or "no room" where one X on the double would do.
+Builders: 1 Gemini Neon; 2, 3 and 6 Claude Opus (quiet wrong answers); 4 and 5 Neon. Sizes compared with T-7086 (+353/-175), T-7000 (+209/-118), T-7404 (+295/-159) in `notes/landings.jsonl`.
+
+## Edit time and derived state
+Per edited line: the finder once per lit platform beyond the first, 450 m and 16 stretches each; no search of the network. Default: up to four bounded route searches, only in the edit that makes a new end. Laying: only where the finder comes back empty. Load: conversion once per old save. Landings 2, 5 and 6 run `edit-work.mjs` typical, then big, against master; if routes searched per edit rises for edits that make no new end, stop and report. **Derived state: none new;** `alts` is rebuilt with the service, like `alt`.
+
+## Player text (old -> new; the design's hover table is approved)
+- `stopMarkers.anyLetter`, `anyPlatform`, `anyOn`, `anyOff`, `exactStops.anyTip`, `toolNotes.platforms`, `endWhy.set`: removed.
+- New `stopMarkers.turnOn` "Allow {line} to turn back at this platform", `turnOff` "Disallow {line} from turning back at this platform", `needsTerminal` "Build a terminal to use more than one platform". Reused: "Move the stop to this platform", "Remove the stop at this platform", "No room for a turnback crossover at {station}."
+- To review: `endWhy.noRoom` "No room to fit a crossover, so trains turn back on one platform." -> "No room to fit a crossover, so trains turn back on fewer platforms."; `upgrades.terminalMissingCrossover` "A crossover is missing, so trains turn back on one platform." -> "A crossover is missing, so trains turn back on fewer platforms."
+- Changelog (landing 4, area track): "at a terminal, click the platforms a line turns back on, as many as you like".
+- Rule rows: R93 and R67 as in the calls above; E30, R71, R48 and the lean as approved; D1 as above; D2 goes (one row fewer, goal Track 8); R80 and E7 unchanged. Also `docs/track-and-service.md` (crossovers, Terminal, "Why an end uses one platform"), `docs/ui-building.md` "Pick platforms", `wiki/line-capacity.md` "Turning".
+
+**Not asked for, left out:** advice at a full Terminal with unlit platforms ("Try: let trains turn back on more platforms").
 
 ## Deletes
+`Pin::Any`, `ANY_PLACE`, `OpenEnd`, `open_end`'s A half, `end_platform_set`, `EndWhy::Set`, the finders above, `EndAlt.legs`, `line_turns`, `ensure_terminal_scissors`, `cycle_has_terminal_scissors`, `platformButtons` and its saved setting, `openEndText`, `BAY_OTHER`, `spreads` flags. No old path stays beside the new one.
 
-`throat_scissors`, `throat_branch`, `alt_steps`, `build_alt_way` (only `end_turn` calls them), `EndTurn::spreads`, `EndAlt.legs` and its fixed arrays, the SPREADS flags, BAY_OWN/BAY_OTHER, the 12 fixed `lineTail` slots, `platpic.rs` 499-510. Stay, because D2's laying of the X uses them: `throat_crossover`, `arrival_start`, `turn_need`, `other_platform_slot`, `leg_has_room`.
+## Tests whose result changes (each needs approval)
+| Test | Old -> new |
+|---|---|
+| `plats_tests` `t6901_any_marks_the_platforms_it_uses`, `t6543_exact_end_uses_all_turning_room`, `t6543_normal_end_clears_pick_then_removes`, `t6543_only_turning_ends_with_extra_room`, `t6902_any_end_turns_from_the_quicker_side` | A lit, one click pins -> both platforms lit, a click takes one off, the last removes the stop. Rewrite in place |
+| `plats_tests` `t7908_a_switch_leaves_ends_open`; `runs_tests` near 1348; `stop_edit_tests` `t7165_removal_keeps_two_platforms_of_one_station`; `vias_tests` near 1130; `mend_tests` 1282, 1367 | `Pin::Any` -> a list of two, Pinned on exact lines |
+| `crossover_tests` `t6200_a_set_end_keeps_its_platform_at_a_terminal`, `t7000_a_terminal_missing_a_leg...` | `EndWhy::Set` -> one lit, no reason; the `end_platform_set` asserts go |
+| `turns_tests` `t6215_a_terminal_x_takes_the_partner_track` | goes with `other_platform_slot`; becomes: any two of four platforms lit get their crossovers |
+| `t5462`, `t6973` (two), `t7006`; `capacity` `t7000_quad_end...`, `t6542` | same results expected; the quads may pick a neighbour, not the partner, for a new end [I] |
+| `answer_tests` `t7326_running_terminal_x_keeps_second_platform_past_blueprint_station`, `t7227_one_drawn_leg_gets_its_x` | `alt.legs` -> the crossovers on the platform's ways; same result (landing 2) |
+| `t6973` and `t7006` (`crossover_tests`), `t7447_a_crossover_at_a_dead_end_gets_its_x` (`turns_tests`), `terminal_bought_over_a_drawn_leg_makes_its_junctions_real` (`answer_tests`) | `throat_crossover` and `line_turns` -> `platform_ways`; same result (landing 6) |
+| `stop_edit_tests` `t6966_ghost_rows_are_the_clicks_rows`, `t7163_stop_click_reports_new_reversal_tier` | the filter that skips A's row goes; same result (landing 4) |
+| `stopCircleLayout.test.ts` | its checks of A's circle go; the rest stays |
+| `curvedTerminus.test.ts`, `clockBays.test.ts`, `networkEval.test.ts` | own/other codes -> platform numbers |
 
-## Texts (list for Anita, old -> new)
+The `t7165` tests in `plats_tests` stay as they are: they have no Terminal. New cases go into those tests, so the count doesn't rise: her 7 tracks into `t7006` (copy its fan; if it doesn't reproduce in 2 runs, stop and report the shape), overlapping sets into `t6542`.
+**Done:** `agent_cargo.py test --full`; `npm run check --prefix trainworld/app`; landings 1, 4, 5: one `play.mjs` run with a screenshot of two lines at a 6 platform Terminal; landing 3: the held saves load with every line running and the same trains per line as master; `gates.mjs --change feature`.
 
-| Key | Old | New |
-|---|---|---|
-| `endWhy.noTerminal` | Trains turn on one platform. Build a terminal to use both. | Trains turn on one platform. Build a terminal to use more. |
-| `endWhy.set` | Trains turn on one platform. Click A in Edit stops to use both. | Trains turn on one platform. Click A in Edit stops to use more. |
-| `upgrades.terminalDoes` | Trains turning here use both platforms. Turning capacity goes from 15 trains per hour to 30. | Trains turning here use every platform they can reach. Turning capacity goes from 15 trains per hour to 30 on two platforms. |
-| `capacityKinds.terminusOneHelp` (train words; an old kind no longer made) | ...so trains turn on both platforms. | ...so trains turn on every platform they can reach. |
+## Production files
+1: trainworld/sim/src/track/wasm/runrows.rs#line_run_rows, trainworld/app/src/map/runRows.ts#runRowsOf, trainworld/app/src/map/lineTails.ts#*, trainworld/app/src/map/terminalBays.ts#terminalEnds#assignBays#trainRowAt#TRAIN_ROW_GLSL, trainworld/app/src/map/trainGuard.ts#holdForPlaces, trainworld/app/src/map/networkLines.ts#*, trainworld/app/src/workers/clockBays.ts#*, trainworld/app/src/workers/clockPatchLines.ts#*
+2: trainworld/sim/src/track/net/turn_end.rs#*, trainworld/sim/src/track/capacity.rs#turn_at#build_nodes, trainworld/sim/src/track/spacing.rs#*, trainworld/sim/src/track/service.rs#end_places, trainworld/sim/src/track/service/build.rs#rail_line, trainworld/sim/src/track/wasm/crossovers.rs#alt_ends_in, trainworld/sim/src/track/wasm/platpic.rs#station_rows, trainworld/sim/src/track/wasm/polylines.rs#*, trainworld/sim/src/track/wasm/runrows.rs#line_run_rows
+3: trainworld/sim/src/track/runs.rs#*, trainworld/sim/src/track/circuit.rs#of#stood#join, trainworld/sim/src/track/ring.rs#*, trainworld/sim/src/track/net/cycle.rs#route_cycle_in, trainworld/sim/src/track/save.rs#*, trainworld/sim/src/track/save/blocks/late.rs#write_lrs1#read_lrs1, trainworld/sim/src/track/save/migrate_runs.rs#*, trainworld/sim/src/track/wasm/saves.rs#*, trainworld/sim/src/track/world/remap.rs#*, trainworld/sim/src/track/wasm/platforms.rs#*, trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade, trainworld/sim/save-levels/T-7911.level (new)
+4: trainworld/sim/src/track/wasm/platforms.rs#plan_click#line_platforms#station_platforms, trainworld/app/src/map/stopMarkers.ts#*, trainworld/app/src/map/stopCircleLayout.ts#*, trainworld/app/src/map/lineTool.ts#platformStop, trainworld/app/src/ui/ToolNotes.tsx#*, trainworld/app/src/ui/inspector/ExactStops.tsx#*, trainworld/app/src/game/ui.ts#platformButtons, trainworld/app/src/game/endWhy.ts#*, trainworld/app/src/i18n/messages/en.json#*
+5: trainworld/sim/src/track/wasm/platforms.rs#pick_free_platforms (new), trainworld/sim/src/track/wasm/turns.rs#lay_edit, trainworld/sim/src/track/wasm/crossovers.rs#plan_terminal_scissors_ops#run_line_turnbacks_core#apply_offer_inner, trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade
+6: trainworld/sim/src/track/wasm/turns.rs#*, trainworld/sim/src/track/net/turn_end.rs#*, trainworld/sim/src/track/net/xo_room.rs#leg_has_room#spot_beside, trainworld/sim/src/track/wasm/links.rs#crossovers_brought, trainworld/sim/src/track/wasm/crossovers.rs#plan_terminal_scissors_ops, trainworld/docs/track-rules.md
 
-Keep: `exactStops.anyTip` "Trains use any platform here", `stopMarkers.anyOn` "Turn back on any platform", `endWhy.past`, `endWhy.noRoom`, `upgrades.terminalMissingCrossover`, `capacityKinds.terminusHelp` ("twice as often" is right for two platforms), published update notes. One changelog item.
+## T-8169, after landing 4
+Other lines' symbols for every line while editing stops: `line_platform_users` drops its exact-only check and takes the stations on screen, using `rail_lines_at` and `through_places` (each route walked once) in place of the loop over all lines. The station panel's Platforms picture for joined stations goes with it. About 60 min.
 
-## Rule rows
-
-E30 gets Anita's approved text: "Trains turn on one platform, or where a line ends unpicked at a Terminal, on every platform they can get into and out of." Code cell: `end_ways` for the pair finders. It is wholly true only once L2 lands, so release both together. D2, R28, R93 and E7 keep their words. Goals: no new refusal; Track 4 and 9 untouched.
-
-## Tests
-
-- Extend `wasm/crossover_tests.rs` `t6973_scissors_past_a_fan_turn_on_both_platforms`: the scene fans a double stub to a four-track trunk. Add a mirrored end whose Terminal is on the four-track side with the X on the double. Expected: 4 places, was 1 or 2 (print master's in the same run). If it can't be laid that way in 2 tries, stop and report the shape needed.
-- Extend `capacity/tests.rs` `t7000_quad_end_counts_its_own_platforms` (scene `four_track`): pairs not joined, so 2 places stays 2; crossovers added between the pairs gives 4. Add the overlapping sets {1,2} and {2,3}: a 45/h limit exists.
-- `map/curvedTerminus.test.ts`, `map/networkEval.test.ts`, `workers/clockBays.test.ts`: same positions, new numbering. Add to `clockBays.test.ts`: two lines arriving on different tracks never share a platform while one is free.
-- Mechanical only: tests that read `.alt`, `.legs`, `alt.branch()` or SPREADS (`spacing.rs` 705, `wasm/runrows_tests.rs` 410, `wasm/tests/answer_tests.rs` 1069 and 1372, `wasm/mend_tests.rs` 923-940, `wasm/crossover_tests.rs` 275-334, 831-859). Any changed count or reason: stop and ask.
-
-## The count (question 9), part of done-when, not a gate
-
-A one-off script in the task's scratch folder, built on how `checks/held-saves.mjs` opens the held saves with a given WASM folder, plus the two in `checks/player-saves.json`. Master and tree in the same run. Print: open Terminal ends reaching a third platform; Terminal ends turning past the station that come back at another platform (L2 reuses it); lines whose most trains per hour rises; lines where it falls, by save, line and station. Falls must be none, or each one explained by the overlapping-sets limit.
-
-## Done
-
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (budget row "Trip figures, sim")
-- Typecheck and app unit tests, and 1 game run at a four-platform Terminal showing trains on all four (row "App logic")
-- The count, in the report
-
-Builder: Opus for both steps (shader twin in A, quiet capacity errors in B).
-
-## What the player will see
-
-At a Terminal end left on A, trains use every platform the track lets them reach. The platform picture and the lit A platforms list the line on all of them. Such an end with three or four platforms can turn 45 or 60 trains an hour if the track before it carries that. Most existing Terminals have one X and look the same, because the game lays no more than that. More trains run only on lines that were short of turning room.
-
-## Not asked for
-
-- Laying more crossovers; platforms on another piece of a joined station; `end_room` for lines on separate platforms.
-- `capacityKinds.reversingCause` says "or 30 at a station with a terminal", but the docs say partway reversals stay at 15 (T-4178). Existing fault, worth a line of its own.
-
-## Not verified
-
-- Nothing was built or run. Trains/h figures are by hand.
-- Whether any held save has an open Terminal end reaching a third platform. The count answers it.
-- Which WASM read gives a line's most trains per hour for the script.
-- A one-way track inside the throat that the player set: today's finder ignores it and so does this one.
+VERDICT: simplest
+edit time ok (to be shown by the counts above in landings 2, 5 and 6)
+derived state: none
+visible: landing 4 on
+goals: none further away; Track 6 and 8 come nearer
+gaps: platforms on a joined station's other piece; lines that turn past the station (step 2); more crossovers than needed where tracks run side by side for over 450 m
