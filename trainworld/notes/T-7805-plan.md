@@ -68,3 +68,7 @@ Pointing a waypoint at track that isn't joined to the line gives its answer at o
 **Stop and tell the track lead** if an answer changes, or if 35 on 4075 misses its limit.
 
 VERDICT: simplest
+
+## Approved after the build (orchestrator, 12-28)
+
+`cut_off` in `wasm/cut_off.rs` changes too, against the plan: its own rule is that it only errs towards false, and on a broken tram line in a shared station it said wrongly that reachable track was cut off. The reason is in notes/T-7805.md.
