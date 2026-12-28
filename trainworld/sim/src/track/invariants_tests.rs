@@ -45,12 +45,58 @@ impl TrackWorld {
         if !invariants::on() || !self.invariants || self.owes() || self.net.cycle_lenient {
             return;
         }
+        if let Some(to) = std::env::var_os("T8055_OUT") {
+            use std::io::Write;
+            let name = std::thread::current().name().unwrap_or("").to_string();
+            let all: String = t8055_laps(&self.net).iter().map(|x| format!("{x}\t{name}\n")).collect();
+            std::fs::OpenOptions::new().append(true).create(true).open(to).unwrap().write_all(all.as_bytes()).unwrap();
+        }
         let mut lines: Vec<u32> = dirty.lines.iter().chain(&dirty.service.rebuilt).copied().collect();
         lines.sort_unstable();
         lines.dedup();
         let breaks: Vec<_> = lines.into_iter().flat_map(|l| self.net.line_breaks(l)).collect();
         check_breaks(breaks, 0);
     }
+}
+
+/// T-8055's count: what the first copy of a closed lap's stop holds that its closing copy doesn't.
+pub(crate) fn t8055_laps(net: &super::net::Network) -> Vec<String> {
+    let mut out = vec![];
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
+        let runs = net.line_runs(l);
+        let back = net.back_path(l).unwrap_or_default();
+        let paths = [net.line_path(l), &back];
+        for r in 0..2 {
+            let run = &runs[r];
+            if !super::runs::exact_closed(run) {
+                continue;
+            }
+            let (first, last) = (run[0], run[run.len() - 1]);
+            let balloon = net.line_balloon(l);
+            let mut says = vec![];
+            let mut same = |what: &str, same: bool| if !same { says.push(what.to_string()) };
+            same("side", first.side == last.side);
+            same("place", first.place == last.place);
+            same("one", first.one == last.one);
+            same("serves", first.serves == last.serves);
+            if first.pin != last.pin {
+                says.push(format!("pin {:?}/{:?}", first.pin, last.pin));
+            }
+            let ins = super::runs::run_ins(runs, paths, balloon)[r].map(|(_, p)| p);
+            let path = if paths[r].is_empty() {
+                if first.side < 2 { "no path, side stored" } else { "no path, side blank" }
+            } else {
+                match net.start_stand(ins, paths[r]) {
+                    Some((side, place)) if side == first.side && (!net.by_track(first.node) || place == first.place) => "as the path",
+                    Some(_) if first.side >= 2 => "path knows, blank",
+                    Some(_) => "NOT as the path",
+                    None => "path says nothing",
+                }
+            };
+            out.push(format!("{} {} run {r}: {path}; differs in [{}]", if balloon { "balloon" } else { "circle" }, if net.line_exact[l as usize] { "exact" } else { "normal" }, says.join(", ")));
+        }
+    }
+    out
 }
 
 impl TrackApi {
