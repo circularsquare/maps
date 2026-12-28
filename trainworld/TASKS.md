@@ -237,7 +237,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load (taking, 2026-12-28, agent t7985)
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
@@ -453,7 +453,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8200 [P2] {L:track-rework} A loop run both ways lists each stop once (taking, 2026-12-28, agent t8200)
   - Context: Anita 12-28: a line with a loop at its end, run both ways, looks like the line run twice: the stop list repeats every stop of the shared part and draws the line crossing itself. The panel already draws such a loop properly when it runs one way.
   - Goal: The stop list shows each stop once, with the loop drawn as a loop at the end, whichever way it runs.
-- T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway
+- T-8201 [P2] {L:track-rework} {waits:T-8200 on master; then a build on notes/T-8201-plan.md (app only)} A line with an end loop shows its real headway
   - Context: Anita 12-28: 'making the headway halved'. Run both ways, half the trains go around each way and share the rest of the line, evenly spaced; the panel shows the gap between trains going the same way around, twice the wait there. Riders already get the real wait.
   - Goal: The headway shown and typed is the one on the shared part of the line; trains and riders do not change.
 - T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list
@@ -533,7 +533,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8197 [P2] {L:landings} Fewer agents start while finished work piles up (taking, 2026-12-28, agent t8197)
+- T-8197 [P2] {L:landings} Fewer agents start while finished work piles up
   - Context: Anita, 12-28: lower the agent target by itself while many things wait to go in. When over 5 finished tasks can land now, the idle line asks for 4 agents, not 6, and offers plans and reading only. Work held for a reason (world data's night) doesn't count; the board shows it apart, with the reason. startlist.py, watch.py, board/build.py, board.js.
   - Goal: The target drops when finished work piles up and comes back once it lands; Waiting to land shows only what can land
 
