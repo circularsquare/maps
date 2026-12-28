@@ -370,7 +370,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
   - Goal: A fifth waypoint between two stops goes in like any other
 - T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track
-  - Context: Second landing of notes/T-7763-plan.md {after:T-7763}: the page still chooses station or track and gets it wrong in rare places: a platform past a joint, a very short stretch between two cuts, a station not drawn at this zoom. Its section 5 has three small extras that wait for Anita.
+  - Context: Second landing of T-7763's plan (the first is on master). The page still chooses station or track and gets it wrong in rare places: a platform past a joint, a very short stretch between two cuts, a station not drawn at this zoom. Section 5 has three small extras that wait for Anita. Plan: notes/T-7763-plan.md
   - Goal: Pointing at a platform always means that station, and a delete never takes a station away from the pointer
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
   - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
@@ -455,9 +455,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
-- T-8185 [P1] {L:track-rework} {waits:the look at Anita's save on live and on master, then the track lead's plan} A line leaves its track at a wide station's mouth
-  - Context: Anita, 12-28 14:26, live 15382, new Hong Kong game: at a four track station a line swings out at the mouth with sharp corners, while bare gray rails cross it. The banner check says nothing is wrong. Her words: 'line still having weird issues again. thought we fixed these darn'.
-  - Goal: At that station the line lies on its rails, smooth, and a check would catch it if it came back
+- T-8185 [P1] {L:track-rework} {waits:the look at Anita's save on live and on master, then the track lead's plan} A line leaves its track and shows a false junction
+  - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
+  - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.

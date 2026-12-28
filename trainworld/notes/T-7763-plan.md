@@ -136,7 +136,14 @@ Everything here is from reading master at b43a4602c. I ran no game, build or tes
 - **Per question:** one `pick_cuts` (a pass over the platforms; today's two questions make several), one `platforms_on` (a search bounded by platform reach), then at most (tracks + 1) x (a few rows per cut). No sketch, no loop over lines.
 - **Derived state:** the page's lists, dropped as in section 2. They replace `answers`, which has the same key and lifetime.
 
-## 9. Production files (landing 1)
+## Production files
+- `trainworld/app/src/map/toolDelete.ts#*`
+- `trainworld/app/src/game/remove.ts#*`
+- `trainworld/sim/src/track/wasm/delete_stretches.rs#*`
+
+(Landing 2, T-8133.)
+
+## 9. Files of landing 1 (on master)
 - `trainworld/sim/src/track/wasm/delete_stretches.rs#*` (new)
 - `trainworld/sim/src/track/wasm.rs#mod delete_stretches` (new line)
 - `trainworld/sim/src/track/wasm/links.rs#plan_removal#removal_spans#track_parts_at`
