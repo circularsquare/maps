@@ -100,10 +100,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
-  - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
+  - Context: The gap where two single tracks merge into one is gone (Boston, line 126, node 8427), and Caracas opens clean. Left, on the next 8800 build: open the Boston save and look at line 126 after line 94 loses a waypoint; no banner and no gap closes this. Sao Paulo's notch is T-8170, the bare rails at merges T-8172.
   - Goal: The cause of each is known, and a gap a player can see is gone
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
-  - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
+  - Context: The hover says it before the click, from the same code as the Build at ends hover, which was looked at. Left, on the next 8800 build: look at the single Terminal hover on a station in a complex, and at the notice after buying.
   - Goal: You read it before paying, and it is true of what the click then does
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
@@ -118,7 +118,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
   - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
   - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
-- T-8172 [P3] {L:small-fixes} {waits:T-8019 on master and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
+- T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -325,10 +325,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track
-  - Context: Her 12-11 playtest. By reading, ordinary two-track curves can't disagree any more (notes/T-6187.md). What's left: with 3 or more tracks, or tracks further apart, ghost_tangent in stroke.rs uses the plain smallest radius and the worker route_min_radius. One line, then one look at a tight U-turn, two tracks and four. After T-7999.
-  - Goal: The ghost on a tight curve draws where the track will go
-  - Other: notes/triage-2026-12-11-1630.md
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
@@ -336,7 +332,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused
+- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused (taking, 2026-12-28, agent t8144)
   - Context: Found in T-6187, on master too: a tangent curve asked at exactly the kind's smallest radius comes out 1 mm under it (tangent_arc's rounded points, then design_radii's floor, geom.rs), so preview_route says RadiusTooSmall. Second one: design_corners (stroke.rs) sets 29 m where four tracks need 31. notes/T-6187.md.
   - Goal: A curve the game itself proposes at the smallest radius can be built
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
@@ -455,10 +451,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
-- T-8185 [P1] {L:track-rework} {waits:the look at Anita's save on live and on master, then the track lead's plan} A line leaves its track and shows a false junction
+- T-8185 [P1] {L:track-rework} {waits:its plan check, then an Opus builder at once (track lead sends the go)} A line leaves its track and shows a false junction
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
+- T-8186 [P2] {L:track-rework} {waits:the level of the two tracks where they cross (notes/T-8185.md), then the track lead's plan} Tracks crossing 100 m away show a junction at stations
+  - Context: Second half of Anita's Tong Mi report (T-8185). Her red double and a yellow single cross about 100 m north of node 35. order_ends flips their order at the node, so the game shows a full junction at the station's mouth and holds trains 5 min 4 s. Measured in notes/T-8185.md. Waits to know if they are on one level.
+  - Goal: A station shows a junction only where tracks at its mouth join or cross
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
