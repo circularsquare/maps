@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path (2026-12-28): closed without code: Landed as c32b68989. Its changelog line is owed: the tool refused the text by mistake (T-8040); noted in notes/plan-0.6.md, Before publishing.
+- T-6906 [P3] {L:track-rework} Snap beside any single track (2026-12-28): New track drawn beside a piece lies next to the track the pointer is at, also where a passing track lies on one side only. Close check (Neon): done.
 - T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends (2026-12-28): closed without code: Landed as 045ec827d; Sydney 22 of 22, Chicago 38 of 38, Berlin 128 of 133. Its goal isn't fully met: Melbourne leaves out 9 lines (goal 8) and its short tram 96 stops on a rebuild; that rest is T-7549, and Melbourne isn't shipped before it.
 - T-8113 [P3] {L:small-fixes} The first trip click can answer for another city (2026-12-28): The first click with the trip explorer answers for the city that was clicked. Close check (Neon): done.
 - T-8089 [P3] {L:passing-tracks} Locals keep their next trip when an express passes close (2026-12-28): Where a wait for a faster train would cost a local its next trip, its run leaves closer behind that train. Trips lost a weekday: typical save 25 to 0, big save 529 to 187, with fewer trains run through on the line. Close check (Neon): done.

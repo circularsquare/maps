@@ -38,6 +38,8 @@ stops (T-7998), hidden behind the next rules. Four timing rules (T-8024), stops 
 - Memory measured on the big save against 0.5.2.1 (demand_mem --next first has to use the game's riders a car, end of notes/T-8014.md).
 - A new freeze, its rows and packs together (T-7995's lesson: code, rows and freeze from one base), the trials of `docs/orchestrator/publish.md`.
 - Changelog: c014, c015, c042 looked at again; lines that shipped in 0.5.2.1 stay hidden.
+- Changelog, owed: T-7781's line (area track), "pointing at a waypoint draws the route the line would take without it". The tool refused it by mistake; it goes in once Anita has settled T-8040.
+- T-8117: a cable car line's texts say cabins, all languages.
 - Old saves: what the new rules do to a running company (upkeep up, 8 of 2,167 lines a train or more fewer).
 
 ## After it
