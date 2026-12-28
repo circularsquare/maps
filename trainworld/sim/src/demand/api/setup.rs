@@ -193,16 +193,12 @@ impl DemandApi {
                 let acc = build_access(&self.city, &net, &self.base);
                 let sz = build_subzones_on(&self.city, self.pop(), self.jobs(), &self.z, &acc, &net, &self.base);
                 self.want = egress_stations(&sz, svc.st_x.len());
-                self.od_at = vec![u32::MAX; svc.st_x.len()];
+                let mut reached = vec![false; svc.st_x.len()];
                 for &a in &sz.acc_st {
-                    self.od_at[a as usize] = 0;
+                    reached[a as usize] = true;
                 }
-                for (a, at) in self.od_at.iter_mut().enumerate() {
-                    if *at == 0 {
-                        *at = self.od_st.len() as u32;
-                        self.od_st.push(a as u32);
-                    }
-                }
+                let pl = Places::of(&reached);
+                (self.od_st, self.od_at) = (pl.st.into_owned(), pl.at.into_owned());
                 self.sz = Some(sz);
             }
         }

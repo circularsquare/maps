@@ -8,6 +8,8 @@ station takes two edge ends, one each way), or several side by side where its tr
 platform tracks than one (PLAT_LOAD: a terminus fed by one pair, London Bridge, Clapham
 Junction); where more than one end or platform meets on a side, a junction node stands past the
 platforms' end, as the drawing tool puts one (nearer, where the next node that side is closer).
+A line end with under TURN_CLEAR between its platform and the next node or platform, where trains
+turn, stands farther out by what is missing, half its platform at most, its track running on past the stop.
 A group with no stops is one
 plain or junction node. Every node gets a heading from its ends, and every edge leaves it along
 that heading through a lead point, as `realsave` does for a station. A line changing pair at a
@@ -36,6 +38,8 @@ import numpy as np
 
 PAIR_GAP = 8.0
 BRANCH_CLEAR = 20.0
+# kept past a platform: the 26 m a crossover needs before the next node (the sim's `turn_room`), and slack
+TURN_CLEAR = BRANCH_CLEAR + 10
 JUNCTION_MIN = 15.0
 LEAD_TURN_COS = math.cos(math.radians(45))
 NUDGE = 6.0
@@ -61,6 +65,12 @@ def platform_len(cars, tram=False):
     return (min(max(cars * 20, lo), hi) // 20) * 20
 
 
+def platform_reach(platform, dead):
+    """How far a platform reaches along the track from its station node, as the sim's
+    `platform_reach`: all of it at a dead end, else half each way."""
+    return platform if dead else platform / 2
+
+
 def along_dir(poly, at_end):
     """Unit vector into the polyline from one end, over HEAD_M or a third of it."""
     p = poly[::-1] if at_end else poly
@@ -74,10 +84,16 @@ def along_dir(poly, at_end):
 
 
 def track_model(doc, polys, net):
-    from shapely.geometry import LineString
+    from shapely.geometry import LineString, Point
     pieces, clines = doc["pieces"], doc["lines"]
     lines, stations = net["lines"], net["stations"]
     st = Counter()
+    stations_at = defaultdict(set)
+    for L, l in zip(clines, lines):
+        for n, s in zip(L["stops"], l["stops"]):
+            stations_at[n].add(s)
+    st["pieces between two stops of one station"] = sum(
+        1 for P in pieces if P["ends"][0] != P["ends"][1] and stations_at[P["ends"][0]] & stations_at[P["ends"][1]])
 
     # a piece shorter than a cut point's snap can have both ends on one node: lines pass it inside the node
     loop = {P["id"] for P in pieces if P["ends"][0] == P["ends"][1]}
@@ -398,8 +414,9 @@ def track_model(doc, polys, net):
             for sd in (0, 1):
                 if per_side[sd] > 1 or (n_plat > 1 and per_side[sd] > 0):
                     # past the platform
-                    off, _ = side_off(sd, plat / 2 + BRANCH_CLEAR + 10)
-                    if off < plat / 2 + BRANCH_CLEAR:
+                    reach = platform_reach(plat, dead)
+                    off, _ = side_off(sd, reach + TURN_CLEAR)
+                    if off < reach + BRANCH_CLEAR:
                         st["junctions inside a platform's clearance (no room)"] += 1
                     q = base + (1 if sd == 1 else -1) * off * hv
                     chain.append((sd, len(nodes)))
@@ -432,6 +449,36 @@ def track_model(doc, polys, net):
             if stub_sides:
                 st["turns back at a split junction (no stub)"] += 1
         g_side[g] = (hv, side)
+
+    def one_sided(g):
+        return len(set(g_side[g][1].values())) == 1
+
+    # line ends short of room to turn, moved out before any edge is laid: an edge's leads start at its nodes
+    moved_ends = []
+    for g, (chain, sids) in g_chain.items():
+        if not sids or not one_sided(g):
+            continue
+        hv, side = g_side[g]
+        e = groups[g][0]
+        inward = hv if side[e] == 1 else -hv
+        at = np.array(nodes[sids[0]]["xy"])
+        plat = nodes[sids[0]]["station"]["platform"]
+        if chain:
+            free = float((np.array(nodes[chain[0][1]]["xy"]) - at) @ inward)
+        else:
+            far = (e[0], e[1], 1 - e[2])
+            b = nodes[node_of[far]]
+            line = LineString(pair_poly[e[:2]])
+            free = abs(line.project(Point(b["xy"])) - line.project(Point(at)))
+            if b["station"]:
+                free -= platform_reach(b["station"]["platform"], one_sided(find(far)))
+        out = min(TURN_CLEAR - (free - platform_reach(plat, True)), plat / 2)
+        if not out >= 1.0:  # nan on a piece of no length
+            continue
+        for n in sids:
+            nodes[n]["xy"] = (np.array(nodes[n]["xy"]) - out * inward).round(3).tolist()
+        moved_ends.append({"nodes": sids, "m": round(out, 1), "from": at.tolist()})
+    st["line ends moved out"] = len(moved_ends)
 
     def add_edge(a, b, ha, da, hb, db, poly):
         """An edge a to b leaving a along da * ha and b along db * hb, the polyline between."""
@@ -585,4 +632,4 @@ def track_model(doc, polys, net):
     print("model:", dict(st))
     for r in reversals:
         print("  reverses:", r)
-    return {"nodes": nodes, "edges": edges, "lines": out_lines, "stats": dict(st), "reversals": reversals}
+    return {"nodes": nodes, "edges": edges, "lines": out_lines, "stats": dict(st), "reversals": reversals, "moved_ends": moved_ends}

@@ -118,3 +118,8 @@ crossing, and the main line's row keeps its figures.
 - `trainworld/app/src/i18n/sources/zh-TW.json`
 
 In the language files and their sources only the dropped key goes.
+
+## Asked by the track lead (12-28, 02:44), part of the build
+
+One picture of the junction card on the `throat` scene from `connect_tests.rs`, with lines on both groups: it shows the new words, and that the
+two groups no longer wait for each other. Light mode, into `artifacts/trainworld/scratch/t8100/`. The track lead sees it before the landing.

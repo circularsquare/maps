@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "Bensin dan tol sebesar {rate} jalan, dibagi {people} orang di mobil",
   "marketTrip.shareUsers": "{share} pengguna angkutan umum antara {cities, select, true {kota} other {tempat}} ini memakai rute persis ini.",
   "marketTrip.stationTip": "Stasiun ke stasiun: {terms} = {total}",
-  "marketTrip.straightCenters": "Garis lurus antara pusat kedua tempat",
   "marketTrip.to": "Ke {station}",
   "marketTrip.totalTip": "{amount} perjalanan {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Perjalanan dengan angkutan umum pada {period}, semua jenis, antara kedua ujung{picked, select, true {} other {; periode dengan perjalanan terbanyak}}",

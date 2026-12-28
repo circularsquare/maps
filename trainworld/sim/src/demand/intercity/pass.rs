@@ -63,7 +63,7 @@ impl IntercityApi {
     /// touches it to the last, then its trips are assigned along its strategy and it is dropped. So
     /// no station x station table is held, and a destination is searched once, or twice when its
     /// strategy was not kept (`WINDOW_STRATEGY_BYTES`). The longer trips
-    /// cost their first boarding at the planned wait (`Skims::entry_r`, T-1430); the commutes and
+    /// cost their first boarding at the planned wait (`DestStrategy::entry`, T-1430); the commutes and
     /// everyday outings as the local layer. Each destination's loads are the column's sums, added
     /// in another order than station order: the same trips, to rounding.
     pub(super) fn pass_window<'a>(&self, g: &'a Graph, p: &Params, q: usize, ix: &XferIndex, mut src: Columns<'a>, win: &[bool]) -> Pass {
@@ -229,7 +229,7 @@ impl IntercityApi {
         let (mut live_r, mut live_w) = (0usize, 0usize);
         let mut stats = [0usize; 5];
 
-        let fx = need_km.then(|| FareX { dist: &[], base: p.fare_min });
+        let fx = need_km.then(|| FareX { base: p.fare_min });
         let fx_of = |zone: usize| self.fx_of(&fx, zone, 1.);
         // T-1300: the riders' fare sensitivity: each trip's rail share with its fare dearer by
         // `FARE_D_MIN` perceived minutes of the market's (times its fare factor), less its share

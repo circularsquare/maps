@@ -94,6 +94,7 @@ No strings. No changelog item: no player can make one yet. docs/ui-map.md: "Widt
 - `trainworld/sim/src/track/wasm/kept.rs#meta_rows_of`
 - `trainworld/sim/src/track/wasm/touched.rs#stamp_phases`
 - `trainworld/sim/src/track/wasm/snapshot.rs#cable_towers`
+- `trainworld/sim/src/track/wasm/polylines.rs#line_polylines_by`
 - `trainworld/app/src/workers/clockMain.ts#*`
 - `trainworld/app/src/workers/protocolState.ts#ClockState`
 - `trainworld/app/src/map/networkTypes.ts#*`
@@ -116,6 +117,12 @@ No strings. No changelog item: no player can make one yet. docs/ui-map.md: "Widt
 - `trainworld/app/src/map/gradeMarks.test.ts#*`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7883_cabins_go_round_at_both_ends`
 - `trainworld/docs/ui-map.md`
+
+## The pictures, judged 12-28 (artifacts/trainworld/scratch/t7883-draw)
+
+- **Towers: the wider ones**, as wide in every view as in the Level view. At the bare track's width the line hides them.
+- **End station: the line stops where the cabins turn, on both cables.** The extra half platform on one cable comes from `line_polylines_by`'s "Terminal rows" (wasm/polylines.rs, part b), which adds the platform beyond the stop for the run that arrives. Skip it for a line on `ring` track: one condition. The grey cables still run on to the platform's end. The cabins use the near half of the box; left so.
+- The rest is as planned: thin cables, cabins in the line's color with a white rim, creeping, going round.
 
 ## Left after this
 

@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "Yakıt ve geçiş ücretleri, yolda {rate}, arabadaki {people} kişi arasında bölüşülür",
   "marketTrip.shareUsers": "Bu {cities, select, true {şehirler} other {yerler}} arasında toplu taşıma kullananların {share} kadarı tam bu güzergâhı kullanır",
   "marketTrip.stationTip": "İstasyondan istasyona: {terms} = {total}",
-  "marketTrip.straightCenters": "İki yerin merkezleri arasındaki kuş uçuşu mesafe",
   "marketTrip.to": "Giriş: {station}",
   "marketTrip.totalTip": "{day} {where} {amount} yolculuk: {parts}",
   "marketTrip.trainOthersTip": "İki uç arasında her türden toplu taşıma yolculuğu, dönem: {period}{picked, select, true {} other {; en çok yolculuğun olduğu dönem}}",

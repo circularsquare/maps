@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from realcorridors import line_items, map_chains  # noqa: E402
+from realcorridors import Union, join_stops, line_items, map_chains, station_places  # noqa: E402
 from test_real_tram import _fake_graph  # noqa: E402
 
 
@@ -52,3 +52,57 @@ class ClosedCorridorTests(unittest.TestCase):
         runs = metro_runs(graph, hops)
         self.assertEqual(len(runs), 1)
         self.assertEqual(runs[0][3][1], [40, 150])
+
+
+class OneStopPerTrackTests(unittest.TestCase):
+    """docs/architecture.md, "Real networks": a station has one stop on a track."""
+
+    def test_two_stops_of_one_station_are_one_cut(self):
+        def run(al, st):
+            return [("run", 0, al, st, [0] * len(al))]
+        # station 1 at 1000 for a line that ends there and 1100 for one that runs on
+        items = [run([0, 1000], {0: [0], 1: [1000]}), run([2000, 1100, 0], {0: [2000], 1: [1100], 2: [0]})]
+        places, ends, turned = station_places(items, [[0, 1], [2, 1, 0]], {})
+        self.assertEqual((places[(0, 0, 1)], places[(1, 0, 1)]), (1050, 1050))
+        self.assertEqual(ends, {(0, 0): (0, 1050), (1, 0): (2000, 0)})
+        self.assertEqual(turned, [])
+
+    def test_a_short_track_passed_through_keeps_its_ends(self):
+        def run(m, al, st):
+            return ("run", m, al, st, [0] * len(al))
+        # 40 m of track 1 between two others, with a stop in the middle; then a line whose stop is on both tracks
+        items = [[run(0, [0, 500], {0: [0]}), run(1, [0, 40], {1: [20]}), run(2, [0, 500], {2: [500]})],
+                 [run(0, [0, 500], {0: [0], 1: [490]}), run(2, [10, 500], {1: [15], 2: [500]})]]
+        _, ends, _ = station_places(items, [[0, 1, 2], [0, 3, 2]], {})
+        self.assertEqual([ends[(0, r)] for r in range(3)], [(0, 500), (0, 40), (0, 500)])
+        self.assertEqual([ends[(1, r)] for r in range(2)], [(0, 490), (15, 500)])
+
+    def test_a_run_takes_the_stop_on_its_side_of_the_closing_point(self):
+        L = 4000.0
+        items = [[("run", 0, [3000, 3980], {0: [3000], 1: [3980]}, [0, 0])], [("run", 0, [80, 1000], {0: [80], 1: [1000]}, [0, 0])]]
+        places, ends, turned = station_places(items, [[0, 1], [1, 2]], {0: L})
+        self.assertEqual((places[(0, 0, 1)], places[(1, 0, 0)]), (L, 30))
+        self.assertEqual(ends, {(0, 0): (3000, L), (1, 0): (30, 1000)})
+        self.assertEqual(turned, [])
+
+    def pieces(self, *polys):
+        return [{"ends": (i, i + 1), "poly": np.array(p, float)} for i, p in enumerate(polys)]
+
+    def test_stops_either_side_of_a_corridor_change_join_midway(self):
+        pieces, nodes = self.pieces([[0, 0], [900, 0]], [[900, 0], [1000, 0]], [[1000, 0], [2000, 0]]), Union()
+        join_stops(pieces, [{0: 7, 1: 8}, {2: 8, 3: 9}], nodes)
+        self.assertEqual(nodes.find(1), nodes.find(2))
+        self.assertEqual([pieces[0]["poly"][-1].tolist(), pieces[2]["poly"][0].tolist()], [[950, 0], [950, 0]])
+        for P in (pieces[0], pieces[2]):
+            self.assertTrue(np.all(np.diff(P["poly"][:, 0]) >= 0))
+
+    def test_a_piece_that_passes_the_middle_starts_there(self):
+        pieces, nodes = self.pieces([[0, 0], [900, 0]], [[900, 0], [1000, 0]], [[1000, 0], [2000, 0]]), Union()
+        pieces.append({"ends": (1, 4), "poly": np.array([[900.0, 0], [900, 5], [1500, 5]])})
+        join_stops(pieces, [{0: 7, 1: 8}, {2: 8, 3: 9}], nodes)
+        self.assertEqual(pieces[3]["poly"].tolist(), [[945, 5], [1500, 5]])
+
+    def test_stops_on_two_tracks_at_a_corner_stay_two(self):
+        pieces, nodes = self.pieces([[0, 0], [900, 0]], [[900, 0], [900, 100]], [[900, 100], [900, 900]]), Union()
+        join_stops(pieces, [{0: 7, 1: 8}, {2: 8, 3: 9}], nodes)
+        self.assertNotEqual(nodes.find(1), nodes.find(2))

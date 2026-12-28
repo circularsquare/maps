@@ -79,15 +79,40 @@ pub fn note_dropped(dst: usize, trips: f64) {
 /// Each destination's strategy is walked from its farthest nodes towards it. Station flow
 /// splits over useful departures; route flow follows its best ride/alight/walking-transfer edge.
 /// Work is O(edges) per destination, independent of the number of OD pairs carrying flow.
-pub fn assign(g: &Graph, sk: &Skims, od: &[f32]) -> Loads {
-    assign_inner(g, sk, od, None)
+/// `od`: the trips by start and end station, each by its place in `pl`. With `xf` the period's transfers
+/// are added into its table too (laid out by its index, T-176): counted beside the loads, never mixed in.
+pub fn assign_od(g: &Graph, sk: &Skims, pl: &Places, od: &[f32], mut xf: Option<(&XferIndex, &mut [f32])>) -> Loads {
+    debug_assert!(xf.as_ref().is_none_or(|(ix, x)| x.len() == ix.len));
+    let k = pl.len();
+    let mut a = DestAssign::new(g, sk.most_change_nodes(), xf.is_some());
+    for (j, &dst) in pl.st.iter().enumerate() {
+        let dst = dst as usize;
+        let taken = a.take(dst, |src| match pl.at[src] {
+            NONE => [0.0],
+            i => [od[i as usize * k + j]],
+        });
+        if !taken { continue; }
+        let slot = sk.slot[dst] as usize;
+        if slot == NONE as usize {
+            a.l[0].dropped += a.taken();
+            note_dropped(dst, a.taken());
+            continue;
+        }
+        a.walk(g, dst, sk.strategy(slot), xf.as_mut().map(|(ix, x)| (*ix, &mut **x)));
+    }
+    let [l] = a.l;
+    l
 }
 
-/// `assign`, also adding the period's transfers into `xfer` (laid out by `ix`, T-176). The loads
-/// are `assign`'s to the bit: the transfers are counted beside them, never mixed in.
+/// `assign_od` on a table of every pair of stations.
+#[cfg(test)]
+pub fn assign(g: &Graph, sk: &Skims, od: &[f32]) -> Loads {
+    assign_od(g, sk, &Places::all(g.n_st), od, None)
+}
+
+#[cfg(test)]
 pub fn assign_with_transfers(g: &Graph, sk: &Skims, od: &[f32], ix: &XferIndex, xfer: &mut [f32]) -> Loads {
-    debug_assert_eq!(xfer.len(), ix.len);
-    assign_inner(g, sk, od, Some((ix, xfer)))
+    assign_od(g, sk, &Places::all(g.n_st), od, Some((ix, xfer)))
 }
 
 /// Where transfers are counted (T-176): one slot per (arriving edge, departure) pair a rider can
@@ -169,23 +194,6 @@ pub fn transfer_pairs(g: &Graph, ix: &XferIndex, xfer: &[f32], sel: &[u8], out: 
             }
         }
     }
-}
-
-pub(super) fn assign_inner(g: &Graph, sk: &Skims, od: &[f32], mut xf: Option<(&XferIndex, &mut [f32])>) -> Loads {
-    let s = sk.s;
-    let mut a = DestAssign::new(g, sk.most_change_nodes(), xf.is_some());
-    for dst in 0..s {
-        if !a.take(dst, |src| [od[src * s + dst]]) { continue; }
-        let slot = sk.slot[dst] as usize;
-        if slot == NONE as usize {
-            a.l[0].dropped += a.taken();
-            note_dropped(dst, a.taken());
-            continue;
-        }
-        a.walk(g, dst, sk.strategy(slot), xf.as_mut().map(|(ix, x)| (*ix, &mut **x)));
-    }
-    let [l] = a.l;
-    l
 }
 
 #[derive(Default)]
@@ -494,7 +502,7 @@ fn take_column<const L: usize>(l: &mut [Loads; L], flow: &mut [[f32; L]], taken:
     total != [0.0; L]
 }
 
-/// One destination's part of `assign_inner`: its flows walked back along the settle order.
+/// One destination's part of `assign_od`: its flows walked back along the settle order.
 pub(super) struct DestWalk<'a, const L: usize> {
     pub(super) g: &'a Graph,
     pub(super) s: usize,

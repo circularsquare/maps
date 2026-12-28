@@ -1805,7 +1805,6 @@
   "marketTrip.runningTip": "الوقود والرسوم بسعر {rate} للطريق، مقسومة على {people} أشخاص في السيارة",
   "marketTrip.shareUsers": "يستخدم {share} من ركاب النقل العام بين هاتين {cities, select, true {المدينتين} other {المكانين}} هذا المسار تحديداً.",
   "marketTrip.stationTip": "من محطة إلى محطة: {terms} = {total}",
-  "marketTrip.straightCenters": "خط مستقيم بين مركزي المكانين",
   "marketTrip.to": "إلى {station}",
   "marketTrip.totalTip": "{amount} تنقل {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "التنقلات عبر النقل العام في {period}، من كل نوع، بين الطرفين{picked, select, true {} other {؛ الفترة الأكثر تنقلاً}}",

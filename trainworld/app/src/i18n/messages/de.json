@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "Sprit und Maut bei {rate} gefahrener Strecke, aufgeteilt auf die {people} Personen im Auto",
   "marketTrip.shareUsers": "{share} der ÖPNV-Nutzer zwischen diesen {cities, select, true {Städten} other {Orten}} nehmen genau diese Strecke.",
   "marketTrip.stationTip": "Von Station zu Station: {terms} = {total}",
-  "marketTrip.straightCenters": "Luftlinie zwischen den Zentren der beiden Orte",
   "marketTrip.to": "Nach {station}",
   "marketTrip.totalTip": "{amount} Reisen {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Reisen mit dem ÖPNV ({period}), jeder Art, zwischen den beiden Enden{picked, select, true {} other {; die Tageszeit mit den meisten Reisen}}",

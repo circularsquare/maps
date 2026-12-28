@@ -22,7 +22,7 @@ workers on demand (`purposeModes`) and answered only from a finished round, like
 alone is the commute sums the bubbles already have.
 
 **Transfers** (T-176, for the complex map, [ui-inspectors.md](ui-inspectors.md)). A station's flow is everyone there, so
-loading alone forgets which line a rider arrived on. `kernel::assign_with_transfers` keeps it: when
+loading alone forgets which line a rider arrived on. `kernel::assign_od` keeps it: when
 a route node's riders leave the train at a station that is not the destination (at their own
 station, or by a walking transfer to one within 300 m or in the same complex, T-161), the riders and the edge they arrived by
 are noted on that station's list for this destination. A station is loaded after every node that

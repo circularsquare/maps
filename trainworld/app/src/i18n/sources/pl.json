@@ -1736,7 +1736,6 @@
   "marketTrip.runningTip": "Fuel and tolls at {rate} of road, split between the {people} people in the car",
   "marketTrip.shareUsers": "{share} of transit users between these {cities, select, true {cities} other {places}} take this exact route.",
   "marketTrip.stationTip": "Station to station: {terms} = {total}",
-  "marketTrip.straightCenters": "Straight line between the two places' centers",
   "marketTrip.to": "To {station}",
   "marketTrip.totalTip": "{amount} trips {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Trips by transit in the {period}, of every kind, between the two ends{picked, select, true {} other {; the period with most trips}}",

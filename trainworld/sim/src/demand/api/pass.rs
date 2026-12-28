@@ -75,12 +75,13 @@ impl DemandApi {
         let sz = self.sz.as_ref().unwrap();
         // the strategies are shared with the other populations on the same service (T-119)
         let (mo, l, od_sub) = with_skims(g, p, &self.want, |sk| {
-            let er = ExpSrc::Skims(sk, p);
+            // the access stations, and the ports while any line is a ferry
+            let pl = self.places(g, &self.ferry);
             // T-3892: the ferry fans' costs, only while any line is a ferry
-            let fans = if self.ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, &self.ferry, |x| sk.slot[x] != u32::MAX) };
-            let mut mo = mode_choice_rows(&self.z, &self.gr, sz, er, &sk.walk, &sk.walk_max, g.n_st, p, &self.nr, self.part, fans.as_ref());
+            let fans = if self.ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, &self.ferry, &pl, |x| sk.slot[x] != u32::MAX) };
+            let mut mo = mode_choice(&self.z, &self.gr, sz, sk, &pl, p, &self.nr, self.part, fans.as_ref());
             // the trips home: the same station pairs reversed
-            let s = g.n_st;
+            let s = pl.len();
             let (w, h) = (TO_WORK[q], TO_HOME[q]);
             let fw = w / (w + h);
             let fh = h / (w + h);
@@ -88,15 +89,15 @@ impl DemandApi {
             // the fans on a ferry: their station pairs in the views, their rides to and from the
             // ports in the assignment
             let (od_sub, rides) = match fans.as_ref() {
-                None => (self.compact_od(&od, s), vec![]),
+                None => (self.compact_od(&od, &pl), vec![]),
                 Some(cf) => {
                     let mut both = od.clone();
                     for (o, &f) in both.iter_mut().zip(&mo.od_fan) {
                         *o += f;
                     }
-                    let sub = self.compact_od(&both, s);
+                    let sub = self.compact_od(&both, &pl);
                     drop(both);
-                    let rides = cf.route_all(s, &mo.od_fan, &mut od);
+                    let rides = cf.route_all(&mo.od_fan, &mut od);
                     (sub, rides)
                 }
             };
@@ -108,11 +109,8 @@ impl DemandApi {
                     od[t * s + a] = fw * y + fh * x;
                 }
             }
-            let rides = fans.as_ref().map(|cf| cf.both_ways(s, &rides, fw, fh, &mut od));
-            let mut l = match xfer {
-                Some((ix, x)) => assign_with_transfers(g, sk, &od, ix, x),
-                None => assign(g, sk, &od),
-            };
+            let rides = fans.as_ref().map(|cf| cf.both_ways(&rides, fw, fh, &mut od));
+            let mut l = assign_od(g, sk, &pl, &od, xfer);
             if let (Some(cf), Some(r)) = (fans.as_ref(), rides.as_ref()) {
                 cf.add_rides(g, r, &mut l);
             }
@@ -132,10 +130,20 @@ impl DemandApi {
         (mo.rail, mo.rail_walk, l, mo.pairs, sub, mo.sense, mo.len)
     }
 
-    /// An S x S station-pair table over `od_st` only (`SubOut::od`).
-    pub(crate) fn compact_od(&self, od: &[f32], s: usize) -> HalfTable {
+    /// The stations the population's trips start and end at (`od_st`), with every port of its `ferry` lines.
+    pub(crate) fn places(&self, g: &Graph, ferry: &[bool]) -> Places<'_> {
+        if ferry.is_empty() {
+            Places { st: self.od_st.as_slice().into(), at: self.od_at.as_slice().into() }
+        } else {
+            with_ports(g, ferry, &self.od_st)
+        }
+    }
+
+    /// A station-pair table on `pl` over `od_st` only (`SubOut::od`).
+    pub(crate) fn compact_od(&self, od: &[f32], pl: &Places) -> HalfTable {
         let k = self.od_st.len();
-        HalfTable::build(k * k, |i| od[self.od_st[i / k] as usize * s + self.od_st[i % k] as usize])
+        let at: Vec<usize> = self.od_st.iter().map(|&a| pl.at[a as usize] as usize).collect();
+        HalfTable::build(k * k, |i| od[at[i / k] * pl.len() + at[i % k]])
     }
 }
 

@@ -1141,8 +1141,7 @@ def failure_signature(res, ids):
 def _kill_tree(p):
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-    else:
-        p.kill()
+    p.kill()  # our own handle still ends the session where taskkill is refused (a Codex agent's sandbox)
     try:
         p.wait(timeout=60)
     except subprocess.TimeoutExpired:

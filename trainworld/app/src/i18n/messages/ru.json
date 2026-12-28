@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "Топливо и платные дороги: {rate} дороги, делятся поровну между всеми в машине, их {people}",
   "marketTrip.shareUsers": "{share} пассажиров общественного транспорта между {cities, select, true {этими городами} other {этими местами}} едут именно этим маршрутом.",
   "marketTrip.stationTip": "От станции до станции: {terms} = {total}",
-  "marketTrip.straightCenters": "Прямая линия между центрами двух мест",
   "marketTrip.to": "До станции {station}",
   "marketTrip.totalTip": "{amount} поездок {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Поездки на общественном транспорте всех видов между двумя концами, период: {period}{picked, select, true {} other {; период, в который их больше всего}}",

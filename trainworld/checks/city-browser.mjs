@@ -22,7 +22,7 @@
 import { writeFile, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GAME_NAVIGATION, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, collectErrors, launchChrome } from './lib.mjs';
 import { placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
 
@@ -243,7 +243,6 @@ const WORKERS = process.env.WORKERS ?? '3';
 const { ctx, close } = await launchChrome({ prefix: join(process.env.PROFILE_DIR ?? tmpdir(), `tw-cb-${multi ? 'rows' : zones[0].id}-`), args: ['--enable-unsafe-swiftshader'] });
 // screenshots have no wait of their own, and Playwright's 30 s is short for a busy machine
 ctx.setDefaultTimeout(300000);
-const IGNORE = /favicon|openfreemap|AJAXError/;
 const NET_ERROR = /net::ERR_/;
 const topBar = (page) => page.evaluate(() => ({ city: document.querySelector('.topbar .city, .city')?.textContent ?? null, split: document.querySelector('.split-row')?.getAttribute('data-tip') ?? null }));
 // a condition, waited for at most `ms` (the fixed waits these replace, T-928): whether it held
@@ -273,9 +272,7 @@ async function openPage() {
   const dead = new Promise((_, no) => { crashed = no; });
   dead.catch(() => {});
   page.on('crash', () => { page.__twStale = true; console.log('note: the page crashed'); crashed(Error('the page crashed')); });
-  page.on('pageerror', e => errors.push(e.message));
-  // Chrome's "Failed to load resource" text has no URL
-  page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(NET_ERROR.test(m.text()) ? `${m.text()} (${m.location().url})` : m.text()); });
+  collectErrors(page, errors);
   const url = `${BASE}?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`;
   const load = async () => {
     await page.goto(url, { ...GAME_NAVIGATION, timeout: 0 });

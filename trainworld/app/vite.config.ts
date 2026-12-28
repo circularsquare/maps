@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { safePath } from "../checks/static-serve.mjs";
+import { maps } from "../checks/twpaths.mjs";
 import { oneNear } from "./src/game/oneNear";
 import { isRtl, LANGS } from "./src/i18n/intl";
 
@@ -60,11 +62,19 @@ function sendFile(res: ServerResponse, file: string, range?: { start: number; en
 /** `file`, or the part of it a Range request asks for */
 function sendRanged(req: IncomingMessage, res: ServerResponse, file: string): void {
   const size = statSync(file).size;
-  const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? "");
+  // one range, `a-b`, `a-` or the last `-n` bytes; anything else gets the whole file, as serve.py answers it
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range?.trim() ?? "");
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Content-Type", file.endsWith(".geojson") ? "application/geo+json" : file.endsWith(".json") ? "application/json" : "application/octet-stream");
-  if (range) {
-    const a = Number(range[1]), b = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (range && (range[1] || range[2])) {
+    const a = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const b = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (a > b) {
+      res.statusCode = 416;
+      res.setHeader("Content-Range", `bytes */${size}`);
+      res.end();
+      return;
+    }
     res.statusCode = 206;
     res.setHeader("Content-Range", `bytes ${a}-${b}/${size}`);
     res.setHeader("Content-Length", b - a + 1);
@@ -210,6 +220,27 @@ function packs(): Plugin {
           for (const f of readdirSync(join(index, tier.name))) put(join(index, tier.name, f), join(out, "place-index", tier.name, f));
         }
       } else this.warn("place name index missing: run pipeline/place_index.py");
+    },
+  };
+}
+
+/** noritetsu's data beside the game (map/realNetwork.ts), from its own folder: 8800 has it too, but a dev server that
+ * passed the path on to 8800 failed a gate whenever 8800 restarted (T-5885). */
+function noritetsu(): Plugin {
+  const dir = join(maps(), "noritetsu/dist");
+  return {
+    name: "tw-noritetsu",
+    configureServer(server) {
+      server.middlewares.use("/noritetsu", (req, res) => {
+        const file = safePath(dir, decodeURIComponent((req.url ?? "").split("?")[0]));
+        // never the page for a file that is not there
+        if (!file) {
+          res.statusCode = 404;
+          res.end();
+          return;
+        }
+        sendRanged(req, res, file);
+      });
     },
   };
 }
@@ -391,7 +422,7 @@ function asciiWorkerAssets(): Plugin {
   };
 }
 
-/** page-start.js inline at index.html's marker, with its two texts in every language. */
+/** page-start.js inline at index.html's marker, with its two texts in every language; and the logo's data address. */
 function pageStart(): Plugin {
   const marker = "<!--page-start-->";
   return {
@@ -410,7 +441,8 @@ function pageStart(): Plugin {
         if (!html.includes(marker)) throw new Error(`page-start.js: index.html has no ${marker}`);
         // the website's Jekyll reads these as its own
         if (/\{\{|\{%/.test(script)) throw new Error("page-start.js: the inline script holds {{ or {%");
-        return html.replace(marker, () => `<script>\n${script}</script>`);
+        const logo = encodeURIComponent(readFileSync(resolve(here, "public/favicon.svg"), "utf8"));
+        return html.replace(marker, () => `<script>\n${script}</script>`).replace("__LOGO__", () => logo);
       },
     },
   };
@@ -423,8 +455,5 @@ export default defineConfig({
   // TW_CHANNEL=beta: the beta channel (/trainsworld/beta/, T-5215, deploy.py --channel beta)
   define: { __TW_SAVE_LEVEL__: JSON.stringify(saveLevel()), __TW_BUILD__: JSON.stringify(BUILD), __TW_VERSION__: JSON.stringify(VERSION), __TW_UNOFFICIAL__: JSON.stringify(UNOFFICIAL), __TW_BETA__: JSON.stringify(process.env.TW_CHANNEL === "beta") },
   build: { outDir: "dist", target: "es2022", rolldownOptions: { output: { minify: ASCII_JS } } },
-  // T-682: the real-network layer reads noritetsu's tiles beside the game (map/realNetwork.ts); 8800 serves them
-  // at /noritetsu/ and sends no CORS headers, so the dev server passes the path through
-  server: { proxy: { "/noritetsu": "http://localhost:8800" } },
-  plugins: [packs(), pageStart(), buildStamp(), demandKey(), sharedRegistry(), marketAssets(), asciiWorkerAssets()],
+  plugins: [packs(), noritetsu(), pageStart(), buildStamp(), demandKey(), sharedRegistry(), marketAssets(), asciiWorkerAssets()],
 });

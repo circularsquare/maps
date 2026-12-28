@@ -15,7 +15,6 @@ pub(super) const FAR_CHUNK_MAX: f64 = 16.;
 pub(super) const FAR_DEAL_KM: f64 = 250.;
 /// A destination's strategy for `IntercityApi::assigned`: a table's, or searched for it alone.
 pub(super) enum Held<'a> {
-    #[allow(dead_code)]
     Ref(Strategy<'a>),
     Own(DestStrategy),
 }

@@ -688,6 +688,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   shows the same without stopping the download. The next load that gets in counts it (`game/crashCount.ts`).
   The unstyled game runs on behind that message, so index.html itself holds `#map { contain: size }`: the map
   sizes its canvases from `#map`, and a `#map` sized by its canvases grows them without end.
+  Until the map is made, an empty `#map` draws the favicon in the middle of the window (index.html, T-8088).
   A download the game waits on gives up after 45 s with no headers or no byte of its body (the
   account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`, T-3313), so a
   connection that died without an error fails like any other instead of holding every solve or sync
@@ -1067,7 +1068,10 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
   real track [T-1303]: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
-  pairs, as many as their trains need [T-1305]; a hop with no real track near (trams, monorails, people
+  pairs, as many as their trains need [T-1305]; a station has one stop on a track, midway between the places
+  its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
+  next node or platform runs on past its stop by what is missing, half a platform at most, so trains have
+  room to turn [T-8102]; a hop with no real track near (trams, monorails, people
   movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Track lies on its
   real level [T-1773, `pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a
   bridge, clamped to -3..3, with bridges and cuts under 400 m dropped where no other line crosses, and

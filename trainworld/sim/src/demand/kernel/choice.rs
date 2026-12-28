@@ -5,10 +5,20 @@ use super::*;
 // the trip explorer (trip.rs) call `in_zone_choice`; the commutes' loop (`mode_choice`) takes the
 // same steps eight pairs at a time, and `pair_choice_reproduces_mode_choice` holds the two together.
 
+/// A station as the tables of station pairs number it.
+#[derive(Clone, Copy)]
+pub struct EndStation {
+    pub st: u32,
+    /// its slot in the skims (`Skims::slot`)
+    pub slot: u32,
+    /// its place (`Places`), what `FanCosts` goes by; not read without fans
+    pub at: u32,
+}
+
 /// The stations one end of a pair reaches: a run of its subzone's access entries.
 #[derive(Clone, Copy)]
 pub struct ChoiceEnd<'a> {
-    pub st: &'a [u32],
+    pub st: &'a [EndStation],
     /// each one's weight, exp(-theta (its perceived way - `min`))
     pub w: &'a [f32],
     /// the cheapest perceived way to one
@@ -124,17 +134,17 @@ impl ChoiceOut {
 /// Inlined, its lists outside the pair loop: the outings' pass spends most of its time here.
 #[inline(always)]
 pub fn in_zone_choice(c: &ChoiceIn, buf: &mut ChoiceBuf) -> ChoiceOut {
-    let (p, sk, s) = (c.p, c.sk, c.sk.s);
+    let (p, sk) = (c.p, c.sk);
     let (a, b) = (c.start, c.end);
     let (th, off) = c.band;
     let nb = b.st.len();
     // every station pair's weight, and their sum as with the walking rule off
     buf.c.clear();
     buf.e.clear();
-    for &ia in a.st {
-        let row = &sk.r[ia as usize * s..][..s];
-        // (boarding and alighting at one station is no rail trip: `station_exp`'s zero diagonal)
-        buf.e.extend(b.st.iter().map(|&ib| if ib == ia { f32::INFINITY } else { row[ib as usize] }));
+    for x in a.st {
+        let row = &sk.r[x.st as usize][..];
+        // (boarding and alighting at one station is no rail trip: `ExpRows`' zero diagonal)
+        buf.e.extend(b.st.iter().map(|y| if y.st == x.st { f32::INFINITY } else { row.get(y.slot as usize).copied().unwrap_or(f32::INFINITY) }));
     }
     // (every exp taken, then kept or zeroed: with a branch around it the load was 8% slower)
     for e in buf.e.iter_mut() {
@@ -162,14 +172,14 @@ pub fn in_zone_choice(c: &ChoiceIn, buf: &mut ChoiceBuf) -> ChoiceOut {
         // T-2324: the refused pairs' bits first, with no branch on each pair (refusals are common
         // and come unpredictably), then the sums where any is
         let mut any = 0u32;
-        for ((&ia, &x), m) in a.st.iter().zip(a.walk).zip(buf.kept.iter_mut()) {
-            if x + sk.walk_max[ia as usize] as f32 + b.most <= c.walk_on {
+        for ((from, &x), m) in a.st.iter().zip(a.walk).zip(buf.kept.iter_mut()) {
+            if x + sk.walk_max[from.st as usize] as f32 + b.most <= c.walk_on {
                 continue;
             }
-            let row = &sk.walk[ia as usize * s..][..s];
+            let row = &sk.walk[from.st as usize][..];
             let mut r = 0u32;
-            for (j, (&ib, &y)) in b.st.iter().zip(b.walk).enumerate() {
-                r |= (!walk_ok(x, row[ib as usize], y, c.walk_on) as u32) << j;
+            for (j, (to, &y)) in b.st.iter().zip(b.walk).enumerate() {
+                r |= (!walk_ok(x, row.get(to.slot as usize).copied().unwrap_or(u16::MAX), y, c.walk_on) as u32) << j;
             }
             *m = !r;
             any |= r;
@@ -202,14 +212,14 @@ pub fn in_zone_choice(c: &ChoiceIn, buf: &mut ChoiceBuf) -> ChoiceOut {
     }
     // T-2196: the fans' sum, where a ferry is the fans' cheaper way between any of the pair's
     // stations; elsewhere they choose as everyone does
-    let any_of = |st: &[u32], on: &[bool]| st.iter().any(|&x| on[x as usize]);
-    if let Some(fc) = c.fans.filter(|fc| kept && c.fan_share > 0.0 && any_of(a.st, &fc.row) && any_of(b.st, &fc.col)) {
+    let any_of = |end: &ChoiceEnd, on: &[bool]| end.st.iter().any(|x| on[x.at as usize]);
+    if let Some(fc) = c.fans.filter(|fc| kept && c.fan_share > 0.0 && any_of(&a, &fc.row) && any_of(&b, &fc.col)) {
         let mut any = false;
         let mut refused_f = 0.0f32;
         buf.fan_e.clear();
-        for (i, (&ia, &wa)) in a.st.iter().zip(a.w).enumerate() {
-            for (j, (&ib, &wb)) in b.st.iter().zip(b.w).enumerate() {
-                let at = ia as usize * s + ib as usize;
+        for (i, (from, &wa)) in a.st.iter().zip(a.w).enumerate() {
+            for (j, (to, &wb)) in b.st.iter().zip(b.w).enumerate() {
+                let at = from.at as usize * fc.width() + to.at as usize;
                 let er = buf.e[i * nb + j];
                 let (by, keep) = (fc.via[at] != NO_FAN, buf.keep(i, j));
                 let e = if by && (keep || c.fans_as_all) { fast_exp(-th * (fc.cost[at] - off)) } else { er };
