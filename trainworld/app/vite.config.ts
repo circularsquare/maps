@@ -391,7 +391,7 @@ function asciiWorkerAssets(): Plugin {
   };
 }
 
-/** page-start.js inline at index.html's marker, with its two texts in every language. */
+/** page-start.js inline at index.html's marker, with its two texts in every language; and the logo's data address. */
 function pageStart(): Plugin {
   const marker = "<!--page-start-->";
   return {
@@ -410,7 +410,8 @@ function pageStart(): Plugin {
         if (!html.includes(marker)) throw new Error(`page-start.js: index.html has no ${marker}`);
         // the website's Jekyll reads these as its own
         if (/\{\{|\{%/.test(script)) throw new Error("page-start.js: the inline script holds {{ or {%");
-        return html.replace(marker, () => `<script>\n${script}</script>`);
+        const logo = encodeURIComponent(readFileSync(resolve(here, "public/favicon.svg"), "utf8"));
+        return html.replace(marker, () => `<script>\n${script}</script>`).replace("__LOGO__", () => logo);
       },
     },
   };

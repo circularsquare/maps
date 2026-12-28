@@ -8,6 +8,9 @@
     <!-- here, not in the stylesheet: the map sizes its canvases from #map, so #map must never take its size from
          them. Without this a page whose stylesheet failed grows the map without end. -->
     <style>#map { contain: size; }</style>
+    <!-- the logo while the scripts load: #map is empty until the map is made in it, so no code takes it away.
+         vite.config.ts pageStart fills in favicon.svg -->
+    <style>#map:empty::before { content: ""; position: fixed; inset: 0; background: url("data:image/svg+xml,__LOGO__") center / 64px no-repeat; }</style>
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; worker-src 'self' blob:" />
     <title>trainsworld</title>
     <meta name="description" content="Build trains around the world! A free web train building game." />

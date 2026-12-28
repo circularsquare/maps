@@ -688,6 +688,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   shows the same without stopping the download. The next load that gets in counts it (`game/crashCount.ts`).
   The unstyled game runs on behind that message, so index.html itself holds `#map { contain: size }`: the map
   sizes its canvases from `#map`, and a `#map` sized by its canvases grows them without end.
+  Until the map is made, an empty `#map` draws the favicon in the middle of the window (index.html, T-8088).
   A download the game waits on gives up after 45 s with no headers or no byte of its body (the
   account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`, T-3313), so a
   connection that died without an error fails like any other instead of holding every solve or sync
