@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked (2026-12-28): A trip's distance in its panel is the length of its line on the map, and the drive shows only for the two ends' own areas. Close check (Neon): done.
 - T-8114 [P3] {L:checks} Repair standing check app-tests.mjs (2026-12-28): The one failing file, fetchLine.test.ts, counted the corridor file outside the download line; T-8042 put it into the line on purpose. Expected count corrected (28f8be95d), the file passes. notes/T-8042.md.
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800 (2026-12-28): The dev server serves noritetsu's files itself, so a gate's verdict no longer depends on 8800 being up, and a failed load names its URL. Close check (Neon): done.
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master (2026-12-28): pack_gate.py ends a stuck session's own process as well, so the check goes on instead of waiting out the session. Close check (Neon): done.
