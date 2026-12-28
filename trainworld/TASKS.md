@@ -369,7 +369,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
   - Goal: A fifth waypoint between two stops goes in like any other
-- T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track
+- T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track (taking, 2026-12-28, agent t8133)
   - Context: Second landing of T-7763's plan (the first is on master). The page still chooses station or track and gets it wrong in rare places: a platform past a joint, a very short stretch between two cuts, a station not drawn at this zoom. Section 5 has three small extras that wait for Anita. Plan: notes/T-7763-plan.md
   - Goal: Pointing at a platform always means that station, and a delete never takes a station away from the pointer
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
@@ -451,7 +451,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8184 [P3] {L:track-rework} {waits:the outside check of notes/T-8184-plan.md} Planned crossovers show over the line when zoomed out
+- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
