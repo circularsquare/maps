@@ -1,5 +1,7 @@
 # T-8181 plan: a cable runs straight between its towers and stations, and the towers' blocks get slimmer
 
+**Parts 3 and 4 were checked again on 12-28 (notes/T-8182-check.md, Check 2, pass with four fixes): its item 6 is part of this plan.**
+
 New modes planning session, 12-28, from reading the cable builder's tree (`.tw-trees/t7883b`) and `towers.png`. Nothing was run. [R] = read in
 the code, [I] = inferred, check first. Simulation paths are under `sim/src/track/`.
 
@@ -88,9 +90,22 @@ Budget row: Trip figures, sim, plus the pictures above from one game run; no ben
 bends within 40 m stays true; "The thicker parts on the cables" gains: they follow the cable round its bend. Changelog: cable cars are new in 0.6, no line. No text a player reads.
 
 ## Production files
-`sim/src/track/params.rs`, `sim/src/track/wasm/stroke.rs`, `sim/src/track/wasm/route.rs`, `sim/src/track/wasm/draw.rs`, `sim/src/track/wasm/beside.rs` (not `net/beside.rs`),
-`sim/src/track/wasm/snapshot.rs`, `sim/src/app_tables.rs` if the column is shown to the app; `app/src/game/trackSpecs.ts` (generated), `app/src/map/trackStrokes.ts`,
-`networkEdges.ts`, `networkLines.ts`, `networkMarks.ts`, `markData.ts`, `gradeMarks.ts`.
+- trainworld/sim/src/track/params.rs#*
+- trainworld/sim/src/track/wasm/stroke.rs#*
+- trainworld/sim/src/track/wasm/route.rs#*
+- trainworld/sim/src/track/wasm/draw.rs#*
+- trainworld/sim/src/track/wasm/beside.rs#*
+- trainworld/sim/src/track/wasm/snapshot.rs#*
+- trainworld/sim/src/track/wasm/fleet_tests.rs#*
+- trainworld/sim/src/app_tables.rs#*
+- trainworld/app/src/game/trackSpecs.ts#*
+- trainworld/app/src/workers/clockMain.ts#*
+- trainworld/app/src/map/trackStrokes.ts#*
+- trainworld/app/src/map/networkEdges.ts#*
+- trainworld/app/src/map/networkLines.ts#*
+- trainworld/app/src/map/networkMarks.ts#*
+- trainworld/app/src/map/markData.ts#*
+- trainworld/app/src/map/gradeMarks.ts#*
 
 **Order:** after T-7883 stage 4 is on master. T-8158 also edits the drawing tools' ramps: whichever is second rebases.
 

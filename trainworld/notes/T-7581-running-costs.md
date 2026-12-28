@@ -1,5 +1,7 @@
 # Is there room to raise running costs or upkeep? (12-28)
 
+**Checked 12-28 (notes/T-8182-check.md, Check 1, pass with four fixes): its item 6 is part of this plan.** T-8137 (a monorail car holds 130 riders, notes/T-8137-plan.md) goes in the same run: both change `params.rs` and the generated tables once.
+
 Anita, 12-28: "im wondering if theres room to increase running cost or upkeep slightly tho since i feel like theyre maybe a bit unrealistically low.
 [...] im wondering if it took any like unprofitable saves (or really cloes to unprofitable ones) and turned them to profitable."
 Worked out from T-8004's saved runs (six player games; A = 0.5's rules, C = 0.6's), no game run: `artifacts/trainworld/scratch/t7581/running-costs/settings.py`.

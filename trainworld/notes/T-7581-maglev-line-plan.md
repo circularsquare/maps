@@ -83,8 +83,20 @@ Nothing is derived or stored that isn't today: a flag's value on strokes that ar
 through `node trainworld/checks/play.mjs`; `node trainworld/checks/gates.mjs --change feature`.
 
 ## Production files
-`app/src/map/networkLines.ts`, `lineAhead.ts`, `networkTypes.ts`, `rendererShaders.ts`, `rendererDraw.ts`, `renderer.ts` (the uniform's name); `app/src/game/shadeTable.ts`; `app/src/diagram/graph.ts`, `draw.ts`,
-`regions.ts`, `shared.ts`. Tests: `map/strokeWidth.test.ts` and the schematic's. Docs: `ui-map.md`, `ui-diagram.md`.
+- trainworld/app/src/map/networkLines.ts#*
+- trainworld/app/src/map/lineAhead.ts#*
+- trainworld/app/src/map/networkTypes.ts#*
+- trainworld/app/src/map/rendererShaders.ts#*
+- trainworld/app/src/map/rendererDraw.ts#*
+- trainworld/app/src/map/renderer.ts#*
+- trainworld/app/src/game/shadeTable.ts#*
+- trainworld/app/src/diagram/graph.ts#*
+- trainworld/app/src/diagram/draw.ts#*
+- trainworld/app/src/diagram/regions.ts#*
+- trainworld/app/src/diagram/shared.ts#*
+- trainworld/app/src/map/strokeWidth.test.ts#*
+- trainworld/docs/ui-map.md#*
+- trainworld/docs/ui-diagram.md#*
 
 **Order:** after cable stage 4 (t7883b), which has uncommitted work in the map drawing. T-7911's first landing changes other
 functions of `networkLines.ts` (the check), so it needn't wait for that. Free of T-8158. Line numbers here are from master on 12-28; find the places by name.
