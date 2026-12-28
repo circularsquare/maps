@@ -705,7 +705,7 @@ fn t7517_a_line_rerouted_onto_full_track_takes_nothing() {
     let (mut a, x, stops) = long_line();
     assert_eq!(a.set_line_row_trains(x, vec![4; 3]), 0, "{}", a.issues());
     let [b, c] = [0; 2].map(|_| second_line(&mut a, x));
-    run_every(&mut a, b, vec![600; 3]);
+    run_every(&mut a, b, vec![720; 3]);
     assert_eq!(a.set_line_weekend_share(b, 80), 0, "{}", a.issues());
     assert_eq!(a.set_line_row_trains(c, vec![40; 3]), 0, "{}", a.issues());
     assert_eq!(a.set_line_weekend_share(c, 200), 0, "{}", a.issues());

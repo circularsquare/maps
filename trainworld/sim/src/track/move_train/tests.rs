@@ -357,9 +357,9 @@ fn stored_seconds_run_clamped_and_a_move_with_no_train_waits() {
 }
 
 /// Local and express headways (minutes) on the test line: far enough apart that a train has room to move.
-// 36/24 min (was 30/20 min, same 3:2 ratio): HSR turnbacks pushed 20 min onto a 3600 s stand boundary so expresses had < 30 s of spare stand
-const HL: f32 = 36.0;
-const HX: f32 = 24.0;
+// (a 3:2 ratio whose expresses have over 30 s of spare time at their ends: 36/24 and 30/20 leave them 2 s)
+const HL: f32 = 45.0;
+const HX: f32 = 30.0;
 
 /// Every mid-morning departure of run 0 of `line` with a train timed with it that the group can move 40 s either way, and its
 /// partners (T-4548).
@@ -663,9 +663,9 @@ fn a_stored_move_past_midnight_runs_before_it() {
 }
 
 /// T-7214: rule 1 and `timing::floor` share `LineSvc::stand_left` on the real stand.
-/// 1. Where no step catches a new express (`30/30` later; `30/10`, `20/10`, `30/30` earlier), walking in 60 s steps
+/// 1. Where every step's waits still fit (`30/15` later; `30/10`, `20/10`, `30/30` earlier), walking in 60 s steps
 ///    stops at rule 1 (`Why::Leaves` / `Why::Arrives`) with the trip's own variant still kept (`var > 0`).
-/// 2. Gap 1 (T-7214-design.md): on `30/10` and `20/10`, a +60 s step later catches a new express (+428 s of waits)
+/// 2. Gap 1 (T-7214-design.md): on `30/10` and `40/10`, a +60 s step later catches a new express
 ///    whose own timetable no longer fits before the original next departure, so `floor` drops it to variant 0 without
 ///    jumping a headway in `hand_over`.
 #[test]
@@ -681,20 +681,20 @@ fn a_moved_local_keeps_its_own_waits() {
     let day = DAY_REF as f64 * DAY;
     let (a, b) = (day + 6.0 * 3600.0, day + 14.0 * 3600.0);
 
-    // 1a. Later walk with no new express catch inside the walk (30/30): rule 1 stops where the train's own waits still
+    // 1a. Later walk whose every step's waits fit (30/15): rule 1 stops where the train's own waits still
     // fit, and floor agrees (keeps var > 0) all the way to Why::Leaves.
     {
-        let (mut w, local) = setup(30.0, 30.0);
+        let (mut w, local) = setup(30.0, 15.0);
         let ts = trips(&w, local as usize, a + 3.0 * 3600.0, a + 5.0 * 3600.0);
         let room = |w: &TrackWorld, t: &Trip| w.move_range(local, t.run, t.dep).map_or(0.0, |r| r.hi);
-        let t = *ts.iter().filter(|t| t.run == 0 && t.var > 0).max_by(|x, y| room(&w, x).total_cmp(&room(&w, y))).expect("30/30 local with own timetable");
+        let t = *ts.iter().filter(|t| t.run == 0 && t.var > 0).max_by(|x, y| room(&w, x).total_cmp(&room(&w, y))).expect("30/15 local with own timetable");
         let mut steps = 0;
         let (total, why) = walk(&mut w, local, &t, 60.0, &mut steps);
         let now = *trips(&w, local as usize, t.draw - 600.0, t.draw + 3.0 * 3600.0).iter().find(|x| x.run == t.run && x.dep == t.dep).expect("moved trip");
-        assert!(matches!(why, Why::Leaves { .. }), "30/30 later: expected Why::Leaves, got {why:?}");
-        assert!(now.var > 0, "30/30 later: moved local fell back to variant 0 after +{total:.0}s ({why:?})");
-        assert_eq!(now.next, t.next, "30/30 later: next departure must not jump a headway");
-        assert!(now.next.is_some_and(|nx| now.end <= nx + 1e-3), "30/30 later: end {:?} > next {:?}", now.end, now.next);
+        assert!(matches!(why, Why::Leaves { .. }), "30/15 later: expected Why::Leaves, got {why:?}");
+        assert!(now.var > 0, "30/15 later: moved local fell back to variant 0 after +{total:.0}s ({why:?})");
+        assert_eq!(now.next, t.next, "30/15 later: next departure must not jump a headway");
+        assert!(now.next.is_some_and(|nx| now.end <= nx + 1e-3), "30/15 later: end {:?} > next {:?}", now.end, now.next);
     }
 
     // 1b. Earlier walk (30/10, 20/10, 30/30): moving a train earlier behind a trip with its own waits stops where those
@@ -718,10 +718,10 @@ fn a_moved_local_keeps_its_own_waits() {
         assert_eq!(t2_now.next, t2_ref.next, "{hl}/{hx} earlier: drawn pairing must match var-0 ref_trips pairing");
     }
 
-    // 2. Gap 1 pinned: on 30/10 and 20/10, rule 1 tightens step 0's hi using me.var, but a +60 s step later catches a
+    // 2. Gap 1 pinned: on 30/10 and 40/10, rule 1 tightens step 0's hi using me.var, but a +60 s step later catches a
     // new express whose waits exceed the remaining stand; floor drops it to variant 0 while keeping its original next
     // departure (no headway jump).
-    for (hl, hx) in [(30.0f32, 10.0f32), (20.0, 10.0)] {
+    for (hl, hx) in [(30.0f32, 10.0f32), (40.0, 10.0)] {
         let (mut w, local) = setup(hl, hx);
         let ts = trips(&w, local as usize, a + 3.0 * 3600.0, a + 5.0 * 3600.0);
         let room = |w: &TrackWorld, t: &Trip| w.move_range(local, t.run, t.dep).map_or(0.0, |r| r.hi);

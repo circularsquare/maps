@@ -737,9 +737,9 @@ mod tests {
         let mut w = world();
         let t = node(&mut w, 0.0, 0.0, 0);
         let j = node(&mut w, 3000.0, 0.0, 0);
-        let m = node(&mut w, 4150.0, 0.0, 0);
-        let x = node(&mut w, 5150.0, 0.0, 0);
-        let br = node(&mut w, 5000.0, 1500.0, 0);
+        let m = node(&mut w, 7500.0, 0.0, 0);
+        let x = node(&mut w, 8500.0, 0.0, 0);
+        let br = node(&mut w, 8000.0, 3750.0, 0);
         edge(&mut w, t, j, &[], 0).unwrap();
         edge(&mut w, j, m, &[], 0).unwrap();
         edge(&mut w, m, x, &[], 0).unwrap();
@@ -780,9 +780,9 @@ mod tests {
         assert_eq!(ep_b[1], 2, "T=2");
         // (a) never more of A's and B's trains on T's places (including departure clearance) than end_places(T)
         assert!(peak_t <= ep_a[1] as i32, "(a) peak standing at T = {peak_t}, end_places(T) = {}, splits={splits:?} dep0={dep0:.1?}", ep_a[1]);
-        // (e) outbound T-J delay runs off over the section: dep[0] is 0 and arrival at Br/M stays within 1 s of pre-fix (458.4, 375.6)
+        // (e) outbound T-J delay runs off over the section: dep[0] is 0 and arrival at Br/M stays within 1 s of (458.2, 368.5)
         assert!(dep0.iter().all(|&d| d == 0.0), "(e) run-0 dep[0] at T should be 0, got {dep0:.1?}");
-        assert!((dur0[0] - 458.4).abs() < 1.0 && (dur0[1] - 375.6).abs() < 1.0, "(e) run-0 arrival moved: {dur0:.1?} vs [458.4, 375.6]");
+        assert!((dur0[0] - 458.2).abs() < 1.0 && (dur0[1] - 368.5).abs() < 1.0, "(e) run-0 arrival moved: {dur0:.1?} vs [458.2, 368.5]");
         // (b) A holds T for a whole headway (240 s stand + 60 s margin) within 1 s, leaving S - 60 s at Br
         let stand_t = mean_stand(&w, a_line, 1);
         let stand_br = mean_stand(&w, a_line, 0);

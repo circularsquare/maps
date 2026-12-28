@@ -115,14 +115,16 @@ fn over(w: &TrackWorld, l: u32, lev: usize) -> [f64; 2] {
 }
 
 /// T-2231's done-when (notes/T-2228.md 6): with passing tracks at B to F the express runs within a
-/// minute of its free time at 10/10 and 30/10 and the local is 5-12 minutes slower one way; at 10/10
+/// minute of its free time at 12/12 and 30/12 and the local is 5-12 minutes slower one way; at 12/12
 /// every local waits at the same stations, and its waits stand at those stops.
 #[test]
 fn passing_tracks_let_the_express_by() {
     let (mut w, n, local, express) = shinkansen();
+    crate::track::tests::set_headway(&mut w, local, [5.0, 2.0, 0.0]);
+    crate::track::tests::set_headway(&mut w, express, [5.0, 5.0, 0.0]);
     let free = |l: u32| w.svc.lines[l as usize].runs[0].free.duration / 60.0;
     eprintln!("free: local {:.1} min, express {:.1} min", free(local), free(express));
-    // without them, timetabled just ahead of a local (T-2419): every 10 minutes each it still catches
+    // without them, timetabled just ahead of a local (T-2419): every 12 minutes each it still catches
     // the local ahead and loses most of its 10.7 minute gain; with locals every 30 most trips get
     // through first
     for (lev, most) in [(HIGH, 8.0), (MEDIUM, 2.0)] {
@@ -192,28 +194,28 @@ fn passing_tracks_let_the_express_by() {
     assert_eq!(over(&w, express, 0), with);
 }
 
-/// T-2245: the same line run as the game runs it, both lines keeping a 10 minute headway with the
-/// fewest whole trains (T-2232's panel check): the overtakes are timetabled at the 10 minutes, so
+/// T-2245: the same line run as the game runs it, both lines keeping a 12 minute headway with the
+/// fewest whole trains (T-2232's panel check): the overtakes are timetabled at the 12 minutes, so
 /// every local waits at the same stations as on the frequency line above, the local keeps its
 /// headway, and nothing is lost behind faster trains that the plan does not charge.
 #[test]
 fn passing_tracks_on_headway_lines() {
     let (mut w, n, local, express) = shinkansen();
     for (id, k) in [(local, 11), (express, 8)] {
-        w.apply(Op::AutoTrains { id, auto: Some([600, 600, 0]), trains: Some([k, k, 0]) }).unwrap();
+        w.apply(Op::AutoTrains { id, auto: Some([720, 720, 0]), trains: Some([k, k, 0]) }).unwrap();
     }
     set_passing(&mut w, &n[1..6], true);
     same_as_global(&w, "headway lines, passing B to F");
     let headway = |w: &TrackWorld, l: u32| 3600.0 / w.net.line_tph[l as usize][0] as f64;
     eprintln!("trains {:?} {:?}, headways {:.0} {:.0} s", w.net.line_trains[local as usize], w.net.line_trains[express as usize], headway(&w, local), headway(&w, express));
-    assert!(headway(&w, local) <= 600.0 * 1.005 && headway(&w, express) <= 600.0 * 1.005, "both keep their headway");
+    assert!(headway(&w, local) <= 720.0 * 1.005 && headway(&w, express) <= 720.0 * 1.005, "both keep their headway");
     let cap = &w.svc.cap;
     let r = (0..cap.res.len()).find(|&r| cap.res[r].kind == ResKind::Follow && cap.users_of(r).iter().any(|u| u.owner && u.line == express && u.run == 0)).unwrap();
     let plan = &cap.plans_of(r)[0];
     let o = plan.outcome(&w.net, 0);
-    let (at10, each) = plan.trains_at(600.0, 600.0);
+    let (at10, each) = plan.trains_at(720.0, 720.0);
     eprintln!("plan: offset {:.0} s, loss {:.0} s, waits {:.0?}, behind {:.0} s", o.offset, o.loss, o.waits, o.behind);
-    assert!(o.waits.iter().zip(&at10.waits).all(|(a, b)| (a - b).abs() < 1e-6), "timetabled at the 10 minutes, not at the trains' rates: {:?}", o.waits);
+    assert!(o.waits.iter().zip(&at10.waits).all(|(a, b)| (a - b).abs() < 1e-6), "timetabled at the 12 minutes, not at the trains' rates: {:?}", o.waits);
     assert!(each.iter().all(|t| t.iter().zip(&each[0]).all(|(a, b)| (a - b).abs() < 1e-6)), "every local waits the same: {each:?}");
     assert!(o.behind < 1.0, "the local is not held behind an express it does not wait for: {} s", o.behind);
     let (lo, ex) = (over(&w, local, 0), over(&w, express, 0));

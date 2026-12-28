@@ -198,7 +198,7 @@ fn a_weekend_hour_reads_the_weekend_account() {
     }
 
     // a night's first trains leave some minutes before midnight, on the next day's timetable: its riders, before midnight and after
-    let (mut w, l) = setup_apart(40.0, 30_000.0);
+    let (mut w, l) = setup_apart(40.0, 45_000.0);
     w.apply(Op::Weekend { id: l, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
     let mut b = Boarding::default();
     b.set_riders_day(&riders(l, [500.0, 200.0, 500.0, 200.0, 50.0]), 0);
