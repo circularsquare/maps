@@ -35,9 +35,9 @@ pub(crate) fn read_ltw2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             && !c.ltw_parent.iter().any(|s| *s == Some((p as u32, k as u8)));
         if ok {
             c.ltw_parent[i] = Some((p as u32, k as u8));
-            if c.net.line_exact[i] || !c.net.line_vias(i as u32).is_empty() {
+            let vias = c.net.load_table.vias.remove(&(i as u32));
+            if c.net.line_exact[i] || vias.is_some() {
                 c.net.line_exact[i] = false;
-                c.net.set_line_vias(i as u32, vec![]);
                 c.unknown += 1;
             }
             if c.net.daily_of(i).is_some() {
