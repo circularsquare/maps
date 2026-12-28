@@ -416,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
-  - Context: 6 of 1,838 lines stop when a new game opens (12-26): Hong Kong 19, Berlin 43, 131, 132, Osaka 3, Fukuoka 9. Landing 1 (a cut keeps the curve's radius) and 2 (blank end stops, T-8120) are in. Left: rebuild the nine cities in notes/T-7549-plan.md, then plan what they show. Melbourne isn't shipped again before its tram 96 runs.
+  - Context: Landing 1 is in (12-28). Eight cities built again: 836 of 840 lines run; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways; checking and shipping them is T-8128. Toronto (506, 510, 512) is still to build. Landing 2 (a nameless end stop beside a named one) only if Fukuoka's JE needs it. Plan: notes/T-7549-plan.md.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7783 [P2] {L:track-rework} {after:T-8054} One message adds, drops or moves a stop or waypoint
@@ -455,6 +455,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
+- T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped (taking, 2026-12-28, agent t8128)
+  - Context: From T-7549: Melbourne, Berlin, Osaka, Moscow, Saint Petersburg, Hong Kong, Madrid and Fukuoka built again 12-28 with the curve fix (scratch/t7549/out). Five run every line; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways. Compare each with its shipped file and open it in the game before shipping. Toronto is still to build.
+  - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
 
 ## Held features
 
