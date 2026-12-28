@@ -157,6 +157,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `stations.rs`: station placement, templates, naming, removal
 - `station_hover.rs`: the station hover's boxes and island
 - `slot_price.rs`: what a stop costs in each place it can go, and which wins
+- `hop_way.rs`: whether trains can get from one station to another the ways the tracks run, and the one-way track that stops them
 - `stop_places.rs`: where a clicked stop goes on a rail line, and the next places when that can't be built
 - `stopchip.rs`: stop-list track chip data
 - `stroke.rs`: stroke cutting, tram splits, quad offsets

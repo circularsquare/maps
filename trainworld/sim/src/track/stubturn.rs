@@ -115,7 +115,7 @@ pub(crate) fn slow_metres(stretches: &[(f64, bool)]) -> Vec<f64> {
 }
 
 /// The entry `p` runs the other way: the same piece, track and part.
-fn flip(p: PathEntry) -> PathEntry {
+pub(in crate::track) fn flip(p: PathEntry) -> PathEntry {
     entry_field(path_edge(p), path_key(p), part_field(p), 1 - path_dir(p))
 }
 

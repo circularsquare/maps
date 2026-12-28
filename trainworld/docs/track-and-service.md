@@ -1871,7 +1871,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`, backed by `Network::side_places`), plus on the side the line ends by at that station any far-flavour stub-turn platform trains can turn into (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's

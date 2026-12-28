@@ -1,7 +1,7 @@
 use super::trackpaths_tests::{api, at_node, ends, free, lay_auto, node_near};
 use crate::track::wasm::test_util::scenes::{chain, piece_between as piece, Chain};
 use super::*;
-use crate::track::wasm::lines::HopWay;
+use crate::track::wasm::hop_way::HopWay;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::wasm::test_util::{api_rich, api_rich_side, tool_station};
 
