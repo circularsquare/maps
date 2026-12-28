@@ -1,5 +1,7 @@
 # T-8166 plan: a level or type change may make a flat crossing
 
+**Call made mid-build, 12-28 14:00 (orchestrator, to t8166):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t8166-T-8166-code-written-20261228135957423998-opus.md. Check each finding against the code, fix the real ones and name the others.
+
 **Checked 12-28 (notes/T-8161-check.md, simplest, pass with fixes), part of the plan:** in `wet_run` the crossing tunnel is 3 km long, so its ramp may miss the run at -1: shorten it, or put its ramp across
 the run, so the test really meets `Crossing`. The new row in `near_a_junction`: if it doesn't reproduce in 2 runs, stop and report the shape you need.
 
