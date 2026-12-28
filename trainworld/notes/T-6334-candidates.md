@@ -1,5 +1,7 @@
 # T-6334: which track rules could go by making the game handle more cases the same way
 
+**Anita, 12-28:** the goal is now at most 110 ("sure, 110 track rules"). A is off: "i'd rather just break it tbh". C is T-8174, D T-8176, E T-8177, G T-8175, B goes with T-7783. That makes 112, two short of the goal. F stays out (track lead).
+
 Read-only study for goal Track 8, 2026-12-28. Nothing was built, run or tested. [read] = I read the code or the words;
 [inferred] = my conclusion from reading. Sizes are guesses. Paths are under `trainworld/sim/src/track/` unless said otherwise.
 
