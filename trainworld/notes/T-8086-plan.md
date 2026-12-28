@@ -17,11 +17,11 @@ The design, the trap and the proof are in notes/T-7600-plan.md, "The last step".
 No player text and no changelog item: it belongs to the long trips change, which has its line.
 
 ## Production files
-- `trainworld/pipeline/fit_board.py`
-- `trainworld/pipeline/longhaul.json`
-- `trainworld/pipeline/longtrip_fit.py`
-- `trainworld/pipeline/market_zones.py`
-- `trainworld/pipeline/survey_targets.py`
-- `trainworld/pipeline/test_market_zones.py`
+- `trainworld/pipeline/fit_board.py#*`
+- `trainworld/pipeline/longhaul.json#*`
+- `trainworld/pipeline/longtrip_fit.py#*`
+- `trainworld/pipeline/market_zones.py#*`
+- `trainworld/pipeline/survey_targets.py#*`
+- `trainworld/pipeline/test_market_zones.py#*`
 
 VERDICT: simplest
