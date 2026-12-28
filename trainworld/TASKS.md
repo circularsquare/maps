@@ -282,7 +282,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route stays at the station drawn to (blueprint too), and while drawing, the highlight and dashed link show the station each stop will belong to
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section. Preview (from T-7676): bus_quote sends no station today (wasm/bus.rs, app busLinks.ts)
-- T-7795 [P2] {L:other-modes} Delete the switch that hides the new modes
+- T-7795 [P2] {L:other-modes} Delete the switch that hides the new modes (taking, 2026-12-28, agent t7795)
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md; Plan: notes/T-7795-plan.md. Nothing of hers to keep at the next address (her "no", 12-27)
@@ -534,7 +534,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
   - Goal: Frankston and Belgrave run within a third of their timetables' peak, and no other route changes
   - Other: Plan: notes/T-8101-plan.md; five looked-up routes showed that no general rule fits
-- T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends
+- T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends (taking, 2026-12-28, agent t8102)
   - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
   - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
   - Other: Plan: notes/T-8102-plan.md; diagnosis notes/T-8105.md
