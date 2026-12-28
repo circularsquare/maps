@@ -1,5 +1,17 @@
 # T-8106 plan
 
+**Track lead, 12-28 (wins over the text below).** Accepted, both landings, once the check's findings are in. One change to landing A, and the reason for the turned order.
+
+- **One function makes a loop run once round, and every edit that does it calls that function.** It takes off the way back's waypoints on one-way track, then empties the way back; the two-way ones move to the way out, turned (step 4). Anita's answer of 12-24, "yes ok to take off waypoints that work in other direction", was about switching a loop to One way. Closing a line that was set to One way earlier is the same event, and so is closing one whose track goes only one way round. In the text below only the button takes them off (section 4, step 4), and closing the line would stop it.
+  - Callers: `set_line_one_way`, `single_lap`, `settle_edit`, `write_line_with_service`, and the balloon in net/derive.rs (about 343). Where one of them can't have such a waypoint left, say so in the report and leave it.
+  - While loading (`one_way_old_loops`), a loop is stored without the waypoint only where it then runs. The code there already skips a loop that still doesn't.
+  - `set_line_one_way` keeps its second try, without any waypoint from the way back.
+  - One more case in the One way test: a line set to One way, with a waypoint on one-way track on its way back, then closed. It runs, and the waypoint is off.
+- **A one-way loop's order turned round applies, and the line stops and says why.** Same view as the plan, for this reason: the rules page refuses an edit only where the track can't do what the click asks. The click asks for an order, which the track may allow. The waypoint is something the player set earlier, and that "stays at any cost". A stop in its place would do the same. With the point above, only a list sent in reverse gets here, and the app never sends one.
+- **Section 6 changes with it:** closing a line set to One way earlier no longer stops it.
+- The two rare differences (opening a loop, a quickest order that parts P and Q) are fine.
+- The button that turns a loop round: no question to Anita from this plan.
+
 Read at `tw/t8050` 19f6a5a70 (master has changed none of these sim files since they split). Nothing was built or run: line counts, "same as today" and "no click does this" are all from reading. Paths are under `trainworld/sim/src/track/` unless given whole.
 
 **Said first**
