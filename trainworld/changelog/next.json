@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c057",
+      "text": "changing a blueprint's elevation or type is kept when the track beside it has a planned move",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8057",
+      "by": "t8057",
+      "at": "2026-12-28T04:33:40Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "t8000-1",
       "text": "dragging blueprint track no longer moves a built station on it",
       "edited": null,

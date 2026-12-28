@@ -129,6 +129,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
   track, following each further move and turning with it. Dragged itself, its joint slides along the track.
   Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
+  A blueprint's elevation or type changes at the planned place too, by the rules there, and is kept in both.
   Constructing it brings the move, switched off or not; Construct all leaves it with a move that is off. Until then
   its old place, which the map doesn't show, is in no other edit's way. Discarding the move, or deleting or cutting the moved
   constructed track, bends it back to the old place, and is refused where it doesn't fit there.

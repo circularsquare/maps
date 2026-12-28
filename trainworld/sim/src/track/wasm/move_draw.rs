@@ -1,9 +1,11 @@
-//! Track drawn onto track with a planned move (`MovePlan`): planned where the move puts it, then kept in both places,
-//! the planned shapes in the plan and the ones at the old place in the network trains run on.
+//! A blueprint edit beside a planned move (`MovePlan`), whether it draws track or changes a piece's elevation or type:
+//! planned where the move puts the track, then kept in both places, the planned shapes in the plan and the ones at the old
+//! place in the network trains run on.
 
 use super::*;
 use crate::track::{frame::near_x, lateral::q64, tracks::BlueprintNode};
 use crate::track::heights::LaidRamp;
+use crate::track::net::{PlatformAt, Where};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A piece as one of its two places has it.
@@ -23,8 +25,16 @@ struct Stand {
     at: (f64, f64, Lv),
     /// How far along its piece a joint or an anchor station is.
     on: Option<f64>,
-    /// The way of the track it is on that this edit does not lay.
-    way: Option<f64>,
+    /// The way of the track there: of the piece it stands partway along (None), or of each piece that ends there.
+    ways: Vec<(Option<u32>, f64)>,
+}
+
+impl Stand {
+    /// The way of the track here in this place and in `other`, both of the same piece and none of `but`: read off
+    /// different ones, an end could turn half round.
+    fn ways_with(&self, other: &Stand, but: &BTreeSet<u32>) -> Option<(f64, f64)> {
+        self.ways.iter().filter(|w| w.0.is_none_or(|e| !but.contains(&e))).find_map(|w| Some((w.1, other.ways.iter().find(|o| o.0 == w.0)?.1)))
+    }
 }
 
 /// The pieces and nodes an edit names, in one place.
@@ -34,7 +44,7 @@ struct Place {
     nodes: BTreeMap<u32, Stand>,
 }
 
-/// A drawing edit made in the planned view, with what `TrackApi::laid_drawing` needs of that view.
+/// A blueprint edit made in the planned view, with what `TrackApi::laid_drawing` needs of that view.
 pub(super) struct Drawing {
     op: Op,
     /// The new pieces, but for the parts of a cut piece.
@@ -90,7 +100,7 @@ fn carried(from: &Piece, to: &Piece, s: f64) -> f64 {
 
 impl Place {
     /// `pieces` and `nodes` as `net` has them, those it lacks left out.
-    fn of(net: &Network, pieces: &BTreeSet<u32>, nodes: &BTreeSet<u32>, fresh: &BTreeSet<u32>) -> Self {
+    fn of(net: &Network, pieces: &BTreeSet<u32>, nodes: &BTreeSet<u32>) -> Self {
         let pieces = pieces.iter().filter(|&&e| net.edge_ok(e)).map(|&e| {
             let d = net.edge_data(e).unwrap();
             let ends = [d.a, d.b].map(|n| (n, net.node_x[n as usize], net.node_y[n as usize], net.node_level[n as usize]));
@@ -99,10 +109,16 @@ impl Place {
         let nodes = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| {
             let i = n as usize;
             let on = net.place_on_piece(n);
-            let end = || net.node_ports[i].ends().iter().copied().filter(|c| !fresh.contains(&(c >> 1))).min();
-            let spot = on.or_else(|| end().map(|c| (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] })));
-            let way = spot.map(|(e, s)| geom::pos_at(net.edge_pieces(e), s).2);
-            (n, Stand { at: (net.node_x[i], net.node_y[i], net.node_level[i]), on: on.map(|p| p.1), way })
+            let way = |e: u32, s: f64| geom::pos_at(net.edge_pieces(e), s).2;
+            let ways = on.map_or_else(
+                || {
+                    let mut ends = net.node_ports[i].ends().to_vec();
+                    ends.sort_unstable();
+                    ends.iter().map(|&c| (Some(c >> 1), way(c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] }))).collect()
+                },
+                |(e, s)| vec![(None, way(e, s))],
+            );
+            (n, Stand { at: (net.node_x[i], net.node_y[i], net.node_level[i]), on: on.map(|p| p.1), ways })
         });
         Place { pieces: pieces.collect(), nodes: nodes.collect() }
     }
@@ -116,7 +132,7 @@ impl Drawing {
         let (mut pieces, mut nodes, mut cut, mut fresh) = (BTreeSet::new(), BTreeSet::new(), BTreeMap::new(), BTreeSet::new());
         for o in all {
             match o {
-                Op::Node { id, .. } => _ = nodes.insert(*id),
+                Op::Node { id, .. } | Op::Station { node: id, .. } => _ = nodes.insert(*id),
                 Op::Edge { id, data: Some(d) } => {
                     pieces.insert(*id);
                     nodes.extend([d.a, d.b]);
@@ -137,7 +153,7 @@ impl Drawing {
                 _ => {}
             }
         }
-        let before = Place::of(net, &pieces, &nodes, &fresh);
+        let before = Place::of(net, &pieces, &nodes);
         Drawing { op: op.clone(), fresh, before, after: None }
     }
 
@@ -175,7 +191,7 @@ impl Drawing {
             nodes.extend([net.edge_a[e as usize], net.edge_b[e as usize]]);
             nodes.extend(net.joints_on(e).chain(net.stops_cut_on(e)));
         }
-        let after = Some(Place::of(net, &pieces, &nodes, &self.fresh));
+        let after = Some(Place::of(net, &pieces, &nodes));
         Drawing { op: self.op.clone(), fresh: self.fresh.clone(), before: self.before.clone(), after }
     }
 }
@@ -185,11 +201,11 @@ impl TrackApi {
     /// what is new stands on it where it is now, and the planned shapes go to `MovePlan`. The edit as it is where
     /// it touches nothing that moves.
     pub(super) fn laid_drawing(&mut self, drawn: &Drawing) -> Result<Op, Vec<Issue>> {
-        let Drawing { op, fresh, before, after } = drawn;
+        let Drawing { op, before, after, .. } = drawn;
         let after = after.as_ref().expect("read once applied");
         let keys = |p: &Place| (p.pieces.keys().copied().collect::<BTreeSet<u32>>(), p.nodes.keys().copied().collect::<BTreeSet<u32>>());
         let (pieces, nodes) = keys(before);
-        let now = Place::of(&self.w.net, &pieces, &nodes, fresh);
+        let now = Place::of(&self.w.net, &pieces, &nodes);
         if now == *before {
             return Ok(op.clone());
         }
@@ -201,7 +217,7 @@ impl TrackApi {
         let mut next = self.w.net.move_plan.clone();
         let (pieces, nodes) = keys(after);
         let inv = self.w.apply_plan(Op::Batch(ops.clone()), true)?;
-        let laid = Place::of(&self.w.net, &pieces, &nodes, fresh);
+        let laid = Place::of(&self.w.net, &pieces, &nodes);
         for (&e, p) in &after.pieces {
             let same = laid.pieces.get(&e).is_some_and(|l| l.pis == p.pis && l.ramps == p.ramps);
             if !same || next.edges.contains_key(&e) {
@@ -210,7 +226,8 @@ impl TrackApi {
         }
         for (&n, p) in &after.nodes {
             let l = laid.nodes.get(&n);
-            let moved = l.is_none_or(|l| l.at != p.at || l.on != p.on);
+            // (a station's level follows its piece's: at another level alone it stands where it did)
+            let moved = l.is_none_or(|l| (l.at.0, l.at.1, l.on) != (p.at.0, p.at.1, p.on) || (l.at.2 != p.at.2 && self.w.net.anchor_of(n).is_none()));
             match p.on {
                 Some(s) if moved || next.anchors.contains_key(&n) => _ = next.anchors.insert(n, s),
                 None if moved || next.nodes.contains_key(&n) => _ = next.nodes.insert(n, p.at),
@@ -290,8 +307,21 @@ impl TrackApi {
                         continue;
                     };
                     let mut d = d.clone();
-                    if parts.contains_key(id) || before.pieces.get(id).is_some_and(|b| b.pis == d.pis && b.ramps == d.ramps) {
-                        (d.pis, d.ramps) = (laid.pis, laid.ramps);
+                    let was = before.pieces.get(id);
+                    if parts.contains_key(id) || was.is_some_and(|b| b.pis == d.pis) {
+                        d.pis = laid.pis;
+                        d.ramps = match was.zip(now.pieces.get(id)).filter(|(b, _)| !parts.contains_key(id) && b.ramps != d.ramps) {
+                            Some((b, n)) => {
+                                let level = |k: usize| after.as_ref().and_then(|a| a.nodes.get(&b.ends[k].0)).map_or(b.ends[k].3, |p| p.at.2);
+                                let ends = [0, 1].map(|k| if level(k) == b.ends[k].3 { n.ends[k].3 } else { level(k) });
+                                let ramps: Vec<_> = d.ramps.iter().map(|r| {
+                                    let ((a, z), mid) = (r.span(), carried(b, n, r.mid()));
+                                    LaidRamp::new(mid - (z - a) / 2.0, mid + (z - a) / 2.0, r.to)
+                                }).collect();
+                                heights::between(level(0), &ramps, ends, n.len, geom::Ramps::of(d.ramp, d.kind))
+                            }
+                            None => laid.ramps,
+                        };
                         // (a track added here keeps the ramps it was drawn with, at the piece's old length)
                         let mut added = d.tracks.clone();
                         added.set_eases(added.eases().iter().filter(|r| laid.tracks.slot_of(r.key).is_none()).cloned().collect());
@@ -303,7 +333,7 @@ impl TrackApi {
                     } else {
                         redrawn.insert(*id);
                     }
-                    if before.pieces.get(id).is_none_or(|b| b.kind == d.kind) {
+                    if was.is_none_or(|b| b.kind == d.kind) {
                         d.kind = laid.kind;
                     }
                     let on = d.tracks.blueprint_nodes().iter().map(|b| {
@@ -314,6 +344,15 @@ impl TrackApi {
                     let on = on.collect();
                     d.tracks.set_blueprint_nodes(on);
                     ops.push(Op::Edge { id: *id, data: Some(d) });
+                }
+                Op::Station { node, data: Some(d) } => {
+                    let mut d = d.clone();
+                    if let (Some(from), Some(to)) = (before.nodes.get(node).and_then(|b| b.on), now.nodes.get(node).and_then(|n| n.on)) {
+                        for PlatformAt::On { along, .. } in d.at.all_mut() {
+                            if *along == Where::Mid(from) { *along = Where::Mid(to); }
+                        }
+                    }
+                    ops.push(Op::Station { node: *node, data: Some(d) });
                 }
                 _ => ops.push((*o).clone()),
             }
@@ -330,7 +369,7 @@ impl TrackApi {
         struct Drag { node: u32, to: (f64, f64, Lv), by: (f64, f64), ways: Option<(f64, f64)> }
         let mut drags = vec![];
         let mut placed = vec![];
-        for (&n, now) in &Place::of(net, &BTreeSet::new(), &ends, redrawn).nodes {
+        for (&n, now) in &Place::of(net, &BTreeSet::new(), &ends).nodes {
             let Some(p) = planned.nodes.get(&n) else { continue };
             let host = net.blueprint_host(n).map(|h| h.0);
             let to = match (host, now.on) {
@@ -340,7 +379,7 @@ impl TrackApi {
                 }
                 _ => now.at,
             };
-            let ways = p.way.zip(now.way);
+            let ways = p.ways_with(now, redrawn);
             let still = |a: f64| a.abs() < 1e-9;
             let by = (quant(near_x(to.0, p.at.0) - p.at.0), quant(to.1 - p.at.1));
             if by == (0.0, 0.0) && to.2 == p.at.2 && ways.is_none_or(|(a, b)| still(geom::wrap(b - a))) {
