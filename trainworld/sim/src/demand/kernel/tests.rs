@@ -2190,7 +2190,7 @@ fn a_change_costs_fixed_minutes_and_the_walk_between_platforms() {
     assert!((total - sk.r[2]).abs() < 1e-4, "the legs add up to the strategy: {total}");
 }
 
-/// T-2220: a change at a station in a station building counts 0.8 of its fixed minutes (1.6); its
+/// T-2220: a change at a station in a station building counts half of its fixed minutes (1); its
 /// platform walk, the wait, the first boarding, the transfer fare and stations outside are as
 /// before.
 #[test]

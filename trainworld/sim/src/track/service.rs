@@ -1052,11 +1052,12 @@ impl Service {
     /// Each line's own calendar (`Cal`), by line id, from the clock worker (`TrackApi::set_line_rows`).
     /// A line whose rows changed on any day is noted as changed (`note_changed`); a window that only
     /// moved on is not. `noted`: false while no line runs other trains on weekends, so a calendar
-    /// moves nothing (T-3521).
+    /// moves only the lines with moves (T-3521).
     pub fn set_cal(&mut self, cal: Vec<Cal>, noted: bool) {
         let n = self.cal.len().max(cal.len());
         let at = |c: &[Cal], l: usize| c.get(l).copied().unwrap_or(Cal::NONE);
         let changed: Vec<u32> = (0..n)
+            .filter(|&l| noted || self.moves.get(l).is_some_and(|m| !m.is_empty()))
             .filter(|&l| {
                 let (a, b) = (at(&self.cal, l), at(&cal, l));
                 let lo = a.day0.min(b.day0);
@@ -1065,7 +1066,7 @@ impl Service {
             .map(|l| l as u32)
             .collect();
         self.cal = cal;
-        if noted && !changed.is_empty() {
+        if !changed.is_empty() {
             self.note_changed(&changed);
         }
     }
@@ -1486,9 +1487,14 @@ impl Service {
     /// One running line's trips drawn in `[t0, t1)`, as `trips` gives them (T-2603, the line's
     /// timetable chart, whose window can be hours long).
     pub fn line_trips(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
+        self.line_trips_on(net, l, None, t0, t1)
+    }
+
+    /// `line_trips` with every day of kind `row` when given, whatever the line's calendar says (`run_deps_as`).
+    pub(super) fn line_trips_on(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64) -> Vec<Trip> {
         let mut out: Vec<Trip> = vec![];
         if l < self.lines.len() {
-            self.line_window_as(net, l, t0, t1, false, &mut vec![], &mut out);
+            self.line_window_as(net, l, t0, t1, row, false, &mut vec![], &mut out);
         }
         out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
         out
@@ -1508,7 +1514,7 @@ impl Service {
     pub fn line_trips_plain(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
         let mut out: Vec<Trip> = vec![];
         if l < self.lines.len() {
-            self.line_window_as(net, l, t0, t1, true, &mut vec![], &mut out);
+            self.line_window_as(net, l, t0, t1, None, true, &mut vec![], &mut out);
         }
         out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
         out
@@ -1516,11 +1522,11 @@ impl Service {
 
     /// Line `l`'s trips drawn in `[t0, t1)` onto `out`; `buf` is scratch.
     pub(crate) fn line_window(&self, net: &Network, l: usize, t0: f64, t1: f64, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
-        self.line_window_as(net, l, t0, t1, false, buf, out)
+        self.line_window_as(net, l, t0, t1, None, false, buf, out)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn line_window_as(&self, net: &Network, l: usize, t0: f64, t1: f64, plain: bool, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
+    fn line_window_as(&self, net: &Network, l: usize, t0: f64, t1: f64, row: Option<usize>, plain: bool, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
         let ls = &self.lines[l];
         if !ls.running {
             return;
@@ -1535,7 +1541,7 @@ impl Service {
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + early[0].max(early[1]) + 1.0 + earlier);
         buf.clear();
         for r in 0..2 {
-            self.run_deps_with(net, l, r, a, b, None, plain, false, eras, buf);
+            self.run_deps_with(net, l, r, a, b, row, plain, false, eras, buf);
         }
         Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l), early, caps, hcap);
         // a train that had left service before a change stays gone, whatever the new profile

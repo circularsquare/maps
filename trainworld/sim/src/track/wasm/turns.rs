@@ -242,7 +242,9 @@ impl TrackApi {
         if let Some((_, _, answer)) = known.as_ref().filter(|(m, input, _)| *m == mark && input == inp) {
             #[cfg(test)]
             if CHECK_REUSE.get() {
-                assert_eq!(*answer, self.w.net.route_cycle(&out.runs(inp)), "line {} at {mark:?}", inp.line_id());
+                let fresh = self.w.net.route_cycle(&out.runs(inp));
+                // (a search called off can't be compared)
+                assert!(self.w.net.hover.paused() || *answer == fresh, "line {} at {mark:?}: {answer:?}, afresh {fresh:?}", inp.line_id());
             }
             return answer.clone();
         }

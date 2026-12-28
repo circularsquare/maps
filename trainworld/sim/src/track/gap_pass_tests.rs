@@ -497,10 +497,13 @@ fn a_line_sharing_two_stops_of_twenty_moves_little() {
 
 /// T-4728: one of two interlined lines runs other trains on weekends (the 11's at half the weekdays', 22 minutes). The gap
 /// and auto-space work out Saturday against Saturday's trains: the other line runs its weekday trains then, so its moves
-/// are the weekday row's alone and the player's weekend row holds the 11's.
+/// are the weekday row's alone and the player's weekend row holds the 11's. On a weekday holiday both lines run their weekend
+/// moves, where only one has a weekend pattern of its own (an offset held on weekends).
 #[test]
 fn weekend_gaps_are_worked_out_against_the_weekends_trains() {
     use super::net::Weekend;
+    use super::params::WEEKEND;
+    use super::service::Cal;
     let (mut w, a, b) = eleven_and_fourteen();
     let on_day = |w: &TrackWorld, day: f64| {
         let mut out = vec![];
@@ -544,6 +547,22 @@ fn weekend_gaps_are_worked_out_against_the_weekends_trains() {
     w.gap_on = false;
     auto(&mut w, b, false);
     assert_eq!((on_day(&w, 2.0), on_day(&w, 6.0)), (tuesday, saturday), "off puts every train back to the bit");
+
+    // T-6613: no line with weekend rates of its own, the 11's held 2 minutes later on weekends, and day 2 a holiday
+    let (mut w, a, b) = eleven_and_fourteen();
+    let op = w.nudge_op(a, 0, 120.0, true).unwrap().unwrap();
+    w.apply(op).unwrap();
+    assert!(!w.net.rest_solved && w.net.any_offset_rest(a) && !w.net.any_offset_rest(b));
+    w.gap_on = true;
+    w.retime();
+    assert!(rows(&w, b).0 > 0 && rows(&w, b).1 > 0, "the 14's trains move on both kinds of day: {:?}", rows(&w, b));
+    w.svc.set_cal(vec![Cal::from_days(&[(2, WEEKEND as u8)]); w.net.line_count()], true);
+    let gap = least_gap(&stop_deps(&w, &[a, b]));
+    assert!(gap >= MIN_GAP_S - 1e-3, "the holiday: {gap}");
+    // a calendar sent as moving no weekend trains is still a change to a line with moves
+    w.svc.take_changed();
+    w.svc.set_cal(vec![], false);
+    assert!(w.svc.take_changed().contains(&b), "the 14's departures are read again");
 }
 
 /// T-5223: turning auto-space on says why it moved nothing. "packed" and "allFixed" have no case here: a small world that

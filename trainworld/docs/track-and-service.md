@@ -115,7 +115,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). Dragging blueprint track that carries a built station leaves the station where it is when the new track still runs through its platform at the same level, or stages a planned move charged at Construct. notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -2354,7 +2354,8 @@ Greedy on
   later than its pattern draws it, the whole way along the line and one way only (a step 1 min, Shift 15 s, Ctrl 10 min;
   `Op::MoveTrain`: one undoable service edit with the edit lead, nothing to settle). No train enters or leaves service for it:
   a `Trip` carries its move and `hand_over` pairs trains by the unmoved times. **Range** (`move_range`, on each trip's own
-  timetable as it runs now (`Trip::var`), so a slow train's waits for faster trains still fit): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
+  timetable as it runs now (`Trip::var`), so a slow train's waits for faster trains still fit, and with every day of the train's own
+  kind, so next to a holiday it goes as far as it is then held at): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
   departure; earlier, the train that runs it stood that long at the first stop; a train going into or out of service has no stand
   to keep, so only its own line's trains limit it; at least the longer of 60 s and the line's
   longest `User::occ` that way from its own neighbours, so the order never changes; at most 12 h either way (`MAX_MOVE_S`: a move
@@ -2364,13 +2365,14 @@ Greedy on
   network's, per line (`Network::line_moves`): run, kind of day, seconds, own or with another train, and a key, the time of day of
   the pattern's point for the departure (`departure + shift + lead`). A departure takes the nearest key of its run within half
   its headway (`moves::secs`), so a move stays on "the 7:32" through a rate change, a new stop or a reroute. A move no
-  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now
-  (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
+  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now on a
+  day of the move's own kind, whatever date it is (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
   moves; a line with its ends swapped swaps its moves' runs; eras keep the moves they ran. Saved in `LMV1`, after `LOF1`, with
   the auto-space flags (save level 44). A line with a move is held as with an offset (`Service::move_holds`: `spacing::place`
   leaves its row). **Timed partners**: the trains `retime` timed directly with a moved train (`Service::pairs`, from
   `following` and `passing_waits`; one step, never through a partner) move by the same seconds as moves "with" it, the range
-  the tightest of the group's (`move_room`, which the arrows' hover reads), reset together. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
+  the tightest of the group's (`move_room`, which the arrows' hover reads). Reset takes a
+  partner's move away too, without asking for room. **Weekends**: a move belongs to its kind of day (`Move::row`); every line's lattice carries
   the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
   moved stand off its room and checks it per train (`train_lost`, `floor`). **Lies**: capacity's queueing and the spacing see
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to

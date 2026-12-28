@@ -1250,7 +1250,7 @@ impl TrackApi {
                 }
             }
         }
-        if let Some(data) = memo_data {
+        if let Some(data) = memo_data.filter(|_| !self.w.net.hover.paused()) {
             if self.crossover_offer.is_none() {
                 let key = CommitKey { id, data, kind, allow_dup, keep_kind, turnbacks, auto_crossovers };
                 if matches!(res, Ok(0)) {
