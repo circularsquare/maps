@@ -139,7 +139,7 @@ for B `checks/t2793-figure-dips.mjs`, `checks/t4509-zoom-edits.mjs`, `tools/edit
 
 **Landing B**
 5. **Group view: quick clicks all count.** Today a second click while the first is worked out does nothing (T-8031 chose this).
-6. **A loop's × in the line panel does what the map's click does** (section 6).
+6. **A loop's × in the line panel does what the map's click does** (section 6). In one tried case, a one-way simple ring with a waypoint losing its first station, that breaks a line the × keeps working today.
 7. **After taking a two-way loop's first station off on the map**, its way back starts at the same station as its way out (section 6).
 
 No text is added or changed. Changelog, landing B only, raw: "Quickly clicking several stops in a line group's view now takes off all of them, not only the first."
@@ -152,12 +152,16 @@ and one way, simple and exact, with and without a waypoint, and a line turned ro
 | Cases | × today | Map today | Which is right |
 |---|---|---|---|
 | 8, a two-way loop's first station | way back starts at the new first station, as the way out does | way back starts at the station before it | × |
-| 3, a one-way ring's first station, with a waypoint | the line shows broken | the same, but with other platforms at the closing stop, and on the simple ring another route | either: both are broken |
+| 2, a one-way exact ring's first station, with a waypoint | the line shows broken | the same, but with other platforms at the closing stop | either: both are broken |
+| 1, a one-way simple ring's first station, with a waypoint | the line still works | another route, and the line shows broken | × |
 | 2, one-way ring with a waypoint, simple | refused: "One-way track runs the wrong way between these stations." | the station goes; the line shows broken | map (R35: removing always succeeds) |
 | 1, the only station of its own on a turned line's loop | becomes a line between the two others | stays a loop round the track, stopping at the two others | map, I think: nothing but the station goes |
 
 So B sends the station everywhere, and `remove_at` closes a way back on its own last stop, so both runs start at the same station: 4 lines, not built or tried yet. Without that fix, B must leave `setStops`
 for a loop's first station.
+
+**One working line would break in B:** the one-way simple ring with a waypoint, its first station taken off by ×. That fix doesn't help it: the map breaks such a ring whichever station goes (the ×
+is refused or broken for the others). B's first step is to find why the map's edit loses the way there. If it can't be mended within B's time, B stops and says so.
 
 ## 7. Found on the way, not part of this
 
@@ -259,7 +263,7 @@ One landing would be about 135 minutes.
 
 ## Questions
 
-1. **B, loops**: is it right that a loop's × does what the map's click does, with the differences in section 6? I say yes: one act, one result, and R35 asks for it. If no, B leaves
+1. **B, loops**: is it right that a loop's × does what the map's click does, with the differences in section 6? I say yes, once the one-way ring there is mended: one act, one result, and R35 asks for it. If no, B leaves
    `setStops`, `withoutStop` and `takeOut` for loops, 15 lines more, and `remove_at` stays.
 2. **D4**: should a stop added after a station go right after it even with a waypoint in that gap, as the row says? Not needed for this task. I would do it for stops, as a task of its own.
 
