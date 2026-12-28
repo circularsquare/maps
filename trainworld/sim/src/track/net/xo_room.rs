@@ -667,22 +667,22 @@ impl Network {
     /// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage and
     /// the level there.
     pub(in crate::track) fn split_point_ok(&self, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<(f64, Lv), Issue> {
-        let refuse = Issue::SplitPoint { edge: e };
+        let refuse = Issue::SplitPoint { edge: e, what: Placing::Crossover };
         if !self.edge_ok(e) {
-            return Err(refuse);
+            return Err(Issue::NoSuchEdge { edge: e });
         }
         let len = self.edge_len[e as usize];
         if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
             return Err(refuse);
         }
-        let (nd, _) = self.split_joint(e, s)?;
+        let (nd, _) = self.split_joint(e, s).map_err(|i| i.placing(Placing::Crossover))?;
         let at = self.project(e, nd.x, nd.y).0;
         if at < SPLIT_ROOM - PROJECT_EPS || at > len - SPLIT_ROOM + PROJECT_EPS {
             return Err(refuse);
         }
         let (p_lo, p_hi) = (s.min(at), s.max(at));
         if self.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < p_hi && p_lo < b + 2.0) {
-            return Err(refuse);
+            return Err(Issue::SplitRamp { edge: e, what: Placing::Crossover });
         }
         if self.split_blocked_by_other_platform(e, s, slots) || self.split_blocked_by_other_platform(e, at, slots) {
             return Err(Issue::NoRoomForCrossover { edge: e });
@@ -724,9 +724,9 @@ impl Network {
     /// T-3974 / T-4798 / T-5208: validate chainages `clicks` on piece `e` for a crossover between `slots[0]` and
     /// `slots[1]`, as tight as `fit` allows.
     pub(in crate::track) fn crossover_span(&self, e: u32, clicks: [f64; 2], slots: [usize; 2], fit: Fit) -> Result<[f64; 2], Issue> {
-        let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
+        let no_room = Issue::NoRoomForCrossover { edge: e };
         if !self.edge_ok(e) {
-            return Err(refuse);
+            return Err(Issue::NoSuchEdge { edge: e });
         }
         let n = self.edge_recs[e as usize].n() as usize;
         if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
@@ -739,7 +739,7 @@ impl Network {
         let ((lo_at, _), (hi_at, _)) = (self.split_point_ok(e, lo, Some(slots))?, self.split_point_ok(e, hi, Some(slots))?);
         let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
         if self.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
-            return Err(refuse);
+            return Err(Issue::SplitRamp { edge: e, what: Placing::Crossover });
         }
         if self.busy_spans(e, Some(slots), fit, false).iter().any(|&(a, b)| (a < hi && lo < b) || (a < hi_at && lo_at < b)) {
             return Err(no_room);

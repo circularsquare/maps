@@ -628,10 +628,10 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::EdgeLoop { edge: e }
             | Issue::Tracks { edge: e }
             | Issue::NodeHeading { edge: e, .. }
-            | Issue::SplitPoint { edge: e }
+            | Issue::SplitPoint { edge: e, .. }
             | Issue::NoRoomForCrossover { edge: e }
             | Issue::CrossoverOnPlatform { edge: e }
-            | Issue::SplitRamp { edge: e }
+            | Issue::SplitRamp { edge: e, .. }
             | Issue::AddTrack { edge: e, .. }
             | Issue::KeepsKind { edge: e, .. }
             | Issue::BuiltStationLevel { edge: e } => edge(e, &mut out),
@@ -1096,17 +1096,6 @@ impl TrackApi {
             out.extend([e as f64, from as f64, m]);
         }
         out
-    }
-
-    /// T-4518: the part of piece `edge` (`Network::part_nodes`: between the stations on it, or a piece end) at its point
-    /// nearest (`x`, `y`), for a pick between stations; `u32::MAX` (the whole piece) where `edge` is not live.
-    pub fn part_at(&self, edge: u32, x: f64, y: f64) -> u32 {
-        let net = &self.w.net;
-        if !net.edge_ok(edge) {
-            return WHOLE;
-        }
-        let s = net.project(edge, x, y).0;
-        net.pick_cuts(edge).iter().filter(|a| a.1 < s).count() as u32
     }
 
     /// T-3060: how the edges the last `rebuild_quote` changes would look after it, five numbers each: id, track

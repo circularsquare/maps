@@ -953,7 +953,7 @@ pub enum Issue {
     BridgeNoRoomBuilt,
     /// A viaduct or cut and cover tunnel over more than its kind's `water_span_m` of unbroken water (T-1930).
     WaterTooLong { edge: u32 },
-    Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool, ramp: u16 },
+    Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool },
     /// T-5439: a rebuild of track (level, type or track count) that would make a flat crossing of `e1` and `e2` not
     /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross. Also any crossing of a cable
     /// less than a level apart (`TrackSpec::ring`).
@@ -1040,8 +1040,8 @@ pub enum Issue {
     /// tracks (shared, so the others would lose them).
     OneTrackJoined { node: u32 },
     LineSchedule { line: u32 },
-    /// A split point on a ramp, too near a node, or outside the edge.
-    SplitPoint { edge: u32 },
+    /// A split point too near a node or outside the edge.
+    SplitPoint { edge: u32, what: Placing },
     PointOnCrossover { edge: u32 },
     /// T-3974: a crossover on piece `edge` that would be shorter than the S of 40 km/h or would lie on a station's platform.
     NoRoomForCrossover { edge: u32 },
@@ -1050,8 +1050,8 @@ pub enum Issue {
     /// T-3975: line `line` needs a crossover between stations `from` and `to`, but no free spot fits between them;
     /// `from == to` only for a turnback at one of the line's end stops; `to == u32::MAX` names no second station.
     NoRoomForCrossovers { line: u32, from: u32, to: u32 },
-    /// A route end that would branch off a ramp: a node has one level, so a ramp is not split.
-    SplitRamp { edge: u32 },
+    /// A cut that would fall on a ramp: a node has one level, so a ramp is not split.
+    SplitRamp { edge: u32, what: Placing },
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,
     /// docs/world.md).
     OutsideWorld { x: f64, y: f64 },
@@ -1097,6 +1097,27 @@ pub enum Issue {
     MoveKeepsTrack,
     /// T-5164: a manual crossover would overlap a station platform.
     CrossoverOnPlatform { edge: u32 },
+}
+
+/// What a refused cut was placing (`Issue::SplitPoint`, `Issue::SplitRamp`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placing {
+    Station,
+    Junction,
+    Branch,
+    Crossover,
+    Point,
+}
+
+impl Issue {
+    /// Name what was being placed on a refused cut (`SplitPoint` or `SplitRamp`).
+    pub(crate) fn placing(mut self, w: Placing) -> Self {
+        match &mut self {
+            Issue::SplitPoint { what, .. } | Issue::SplitRamp { what, .. } => *what = w,
+            _ => {}
+        }
+        self
+    }
 }
 
 /// What the raw setters touched since the last `take_touch`.
@@ -1762,6 +1783,7 @@ pub use rail_end::{EndShift, NodePlace};
 pub(crate) use rail_end::{parts_across, RailEnd, StraightJoint};
 mod beside;
 mod stations;
+pub(crate) use stations::PlatformOn;
 pub use stations::HomePick;
 pub(crate) use stations::{END_PAD, PlatformChain, PlatformHop, PlatformStop};
 mod edit;

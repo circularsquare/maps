@@ -339,8 +339,135 @@ fn t7195_broken_line_counts_at_no_junction_while_owed() {
 
 #[test]
 fn t7260_delete_past_platform_across_joint() {
-    use crate::track::wasm::test_util::{at_node, ends, node_near, scenes::{piece_between, TEMPLATE_SIDE}};
+    use crate::track::wasm::delete_stretches::plane_frac;
     use crate::track::wasm::stations::TEMPLATE_SINGLE;
+    use crate::track::wasm::TrackApi;
+    use crate::track::wasm::test_util::{at_node, ends, node_near, scenes::{double_line, four_track, joint_station, piece_between, TEMPLATE_SIDE}};
+
+    #[derive(Debug)]
+    struct DecRow {
+        slot: i32,
+        from: f64,
+        to: f64,
+        station: Option<u32>,
+        takes_platform: bool,
+        part_lo: i32,
+        part_hi: i32,
+        metres: f64,
+        spans: Vec<(f64, f64)>,
+        why: String,
+    }
+
+    let decode = |buf: &[f64]| -> std::collections::HashMap<u32, Vec<DecRow>> {
+        let mut map = std::collections::HashMap::new();
+        let mut i = 0;
+        while i < buf.len() {
+            let edge = buf[i] as u32;
+            let count = buf[i + 1] as usize;
+            i += 2;
+            let mut rows = Vec::with_capacity(count);
+            for _ in 0..count {
+                let slot = buf[i] as i32;
+                let from = buf[i + 1];
+                let to = buf[i + 2];
+                let station = if buf[i + 3] < 0.0 { None } else { Some(buf[i + 3] as u32) };
+                let takes_platform = buf[i + 4] != 0.0;
+                let part_lo = buf[i + 5] as i32;
+                let part_hi = buf[i + 6] as i32;
+                let metres = buf[i + 7];
+                let n_spans = buf[i + 8] as usize;
+                i += 9;
+                let mut spans = Vec::with_capacity(n_spans);
+                for _ in 0..n_spans {
+                    spans.push((buf[i], buf[i + 1]));
+                    i += 2;
+                }
+                let why_len = buf[i] as usize;
+                i += 1;
+                let u16s: Vec<u16> = buf[i..i + why_len].iter().map(|&v| v as u16).collect();
+                i += why_len;
+                let why = String::from_utf16(&u16s).unwrap();
+                rows.push(DecRow { slot, from, to, station, takes_platform, part_lo, part_hi, metres, spans, why });
+            }
+            map.insert(edge, rows);
+        }
+        map
+    };
+
+    fn row_at(rows: &[DecRow], slot: i32, frac: f64) -> &DecRow {
+        rows.iter()
+            .find(|r| r.slot == slot && frac >= r.from - 1e-9 && frac <= r.to + 1e-9)
+            .unwrap_or_else(|| panic!("no row for slot {slot} at frac {frac} in {rows:?}"))
+    }
+
+    let check_stretches = |a: &mut TrackApi, label: &str| {
+        let edges = live_edges(a);
+        let decoded = decode(&a.delete_stretches(&edges));
+        assert_eq!(decoded.len(), edges.len(), "{label}: every live edge gets stretches");
+        for &e in &edges {
+            let n = a.w.net.edge_recs[e as usize].n() as i32;
+            let rows = &decoded[&e];
+            let mut expected_slots = vec![-1];
+            if n >= 2 {
+                expected_slots.extend(0..n);
+            }
+            for &slot in &expected_slots {
+                let srows: Vec<&DecRow> = rows.iter().filter(|r| r.slot == slot).collect();
+                assert!(!srows.is_empty(), "{label}: edge {e} slot {slot} has no rows");
+                assert_eq!(srows[0].from, 0.0, "{label}: edge {e} slot {slot} starts at 0");
+                assert_eq!(srows.last().unwrap().to, 1.0, "{label}: edge {e} slot {slot} ends at 1");
+                for w in srows.windows(2) {
+                    assert!((w[0].to - w[1].from).abs() < 1e-9, "{label}: edge {e} slot {slot} gap {:?} -> {:?}", w[0], w[1]);
+                }
+                for r in &srows {
+                    assert!(r.to > r.from - 1e-9, "{label}: edge {e} slot {slot} empty row {r:?}");
+                    let parts: Vec<u32> = if r.part_lo < 0 { vec![] } else { (r.part_lo as u32..=r.part_hi as u32).collect() };
+                    let assert_matches = |net: &crate::track::net::Network, planned: &[f64], issues: &str, tag: &str| {
+                        if planned.is_empty() {
+                            assert!(r.spans.is_empty(), "{label} ({tag}): edge {e} slot {slot} row {r:?} expected refusal {issues}");
+                            assert_eq!(r.metres, 0.0, "{label} ({tag}): edge {e} slot {slot} refused metres");
+                            assert_eq!(r.why, issues, "{label} ({tag}): edge {e} slot {slot} refusal kind");
+                        } else {
+                            assert!(r.why.is_empty(), "{label} ({tag}): edge {e} slot {slot} unexpected refusal {}", r.why);
+                            let mut exp_spans = vec![];
+                            let mut exp_m = 0.0;
+                            for ch in planned.chunks_exact(3) {
+                                assert_eq!(ch[0] as u32, e, "{label} ({tag}): span on unexpected edge");
+                                exp_m += ch[2] - ch[1];
+                                exp_spans.push((plane_frac(net, e, ch[1]), plane_frac(net, e, ch[2])));
+                            }
+                            assert!((r.metres - exp_m).abs() < 1e-5, "{label} ({tag}): edge {e} slot {slot} metres {} vs {exp_m}", r.metres);
+                            assert_eq!(r.spans.len(), exp_spans.len(), "{label} ({tag}): edge {e} slot {slot} spans {:?} vs {:?}", r.spans, exp_spans);
+                            for (&(a0, a1), &(b0, b1)) in r.spans.iter().zip(&exp_spans) {
+                                assert!((a0 - b0).abs() < 1e-9 && (a1 - b1).abs() < 1e-9, "{label} ({tag}): edge {e} slot {slot} span ({a0},{a1}) vs ({b0},{b1})");
+                            }
+                        }
+                    };
+                    if slot < 0 {
+                        let planned = a.removal_spans(&[e], &parts, &[], true);
+                        let issues = a.issue_kinds();
+                        assert_matches(&a.w.net, &planned, &issues, "all");
+                    } else {
+                        let rep = parts.len().max(1);
+                        let es = vec![e; rep];
+                        let ss = vec![slot as u8; rep];
+                        let at = if r.takes_platform { r.station.unwrap_or(u32::MAX) } else { u32::MAX };
+                        let planned = a.station_track_removal_spans(&es, &ss, &parts, at);
+                        let issues = a.issue_kinds();
+                        assert_matches(&a.w.net, &planned, &issues, "row_at");
+                        // Also call with `r.station` unconditionally so a wrongly false `takes_platform` is caught.
+                        if let Some(st) = r.station {
+                            let planned_st = a.station_track_removal_spans(&es, &ss, &parts, st);
+                            let issues_st = a.issue_kinds();
+                            assert_matches(&a.w.net, &planned_st, &issues_st, "with_station");
+                        }
+                    }
+                }
+            }
+        }
+        decoded
+    };
+
     for left in [false, true] {
         let mut a = api();
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -350,6 +477,7 @@ fn t7260_delete_past_platform_across_joint() {
         let east = piece_between(&a, j, node_near(&a, 2000.0, 0.0));
         let (home, target, x) = if left { (east, west, 1097.2) } else { (west, east, 902.8) };
         assert_eq!(a.add_station_as(3, home, x, 0.0, 200, "Across".into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        check_stretches(&mut a, if left { "across_left" } else { "across_right" });
         let len = a.w.net.edge_len[target as usize];
         let spans = a.removal_spans(&[target], &[], &[], true);
         let (lo, hi) = if left { (0.0, len - 7.0) } else { (7.0, len) };
@@ -372,25 +500,76 @@ fn t7260_delete_past_platform_across_joint() {
     };
 
     let (mut a, e) = scene(TEMPLATE_SIDE, 2);
-    let k = a.part_at(e, 700.0, 0.0);
+    let dec = check_stretches(&mut a, "branch_two_platforms");
+    let rows = &dec[&e];
+    let f700 = plane_frac(&a.w.net, e, 700.0);
+    let r_all = row_at(rows, -1, f700);
+    let k = r_all.part_lo as u32;
+    assert_eq!((r_all.part_lo, r_all.part_hi), (k as i32, k as i32));
     let spans = a.removal_spans(&[e], &[k], &[], true);
     assert_eq!(spans.len(), 3, "{}", a.issues());
     assert!(spans[1] > 500.0 && spans[1] < 700.0 && spans[2] == a.w.net.edge_len[e as usize], "{spans:?}");
     for slot in 0..2 {
-        assert_eq!(a.track_parts_at(e, slot, 700.0, 0.0), vec![k], "both tracks have a platform");
+        let r = row_at(rows, slot, f700);
+        assert_eq!((r.part_lo as u32, r.part_hi as u32), (k, k), "both tracks have a platform");
+        // One track through a multi-platform station takes its platform along and removes past the stub.
+        let r_mid = row_at(rows, slot, plane_frac(&a.w.net, e, 480.0));
+        assert!(r_mid.takes_platform && r_mid.station.is_some(), "slot {slot} takes platform through station");
+        assert!(r_mid.metres > 700.0, "slot {slot} removes through station without keeping stub, got {}", r_mid.metres);
     }
     // T-7779: the planned branch then cuts what stays, and the half takes the number the deleted part had. Nothing moved (I3).
-    assert_eq!((a.part_at(e, 100.0, 0.0), a.part_at(e, 300.0, 0.0), k), (0, 1, 2));
+    assert_eq!(
+        (
+            row_at(rows, -1, plane_frac(&a.w.net, e, 100.0)).part_lo as u32,
+            row_at(rows, -1, plane_frac(&a.w.net, e, 300.0)).part_lo as u32,
+            k,
+        ),
+        (0, 1, 2)
+    );
     for part in [k, 0, 1] {
         let (mut a, e) = scene(TEMPLATE_SIDE, 2);
         assert_eq!(a.delete_parts(&[e], &[part], &[]), 0, "{}", a.issues());
     }
 
     // One platform: the track without it goes on past the station, up to the branch.
-    let (a, e) = scene(TEMPLATE_SINGLE, 1);
-    let mut parts = [0, 1].map(|slot| a.track_parts_at(e, slot, 700.0, 0.0));
+    let (mut a, e) = scene(TEMPLATE_SINGLE, 1);
+    let dec = check_stretches(&mut a, "branch_one_platform");
+    let rows = &dec[&e];
+    let f700 = plane_frac(&a.w.net, e, 700.0);
+    let mut parts = [0, 1].map(|slot| {
+        let r = row_at(rows, slot, f700);
+        (r.part_lo as u32..=r.part_hi as u32).collect::<Vec<_>>()
+    });
     parts.sort_unstable();
     assert_eq!(parts, [vec![1, 2], vec![2]]);
+
+    // Scene library fixtures: double_line, four_track, joint_station.
+    check_stretches(&mut double_line().a, "double_line");
+    check_stretches(&mut four_track().a, "four_track");
+    check_stretches(&mut joint_station().a, "joint_station");
+
+    // Long north-south piece at 50 deg N (Mercator): plane fractions match `net.project` and differ from `s / len`.
+    let mut ns = TrackApi::new(0.0, 50.0, true);
+    let (x0, y0) = ns.w.net.frame().from_lonlat(0.0, 50.0);
+    let (x1, y1) = ns.w.net.frame().from_lonlat(0.0, 50.5);
+    assert_eq!(ns.add_route(&ends(free(x0, y0), free(x1, y1)), &[], 2, false), 0, "{}", ns.issues());
+    let e = live_edges(&ns)[0];
+    let y_mid = 0.5 * (y0 + y1);
+    assert_eq!(ns.add_station_as(3, e, x0, y_mid, 200, "NorthMid".into(), TEMPLATE_SIDE, 2, x0, y_mid), 0, "{}", ns.issues());
+    let dec = check_stretches(&mut ns, "north_south_50n");
+    let len = ns.w.net.edge_len[e as usize];
+    let s_mid = ns.w.net.project(e, x0, y_mid).0;
+    let pf_mid = plane_frac(&ns.w.net, e, s_mid);
+    assert!((pf_mid - 0.5).abs() < 1e-6, "plane midpoint must map to fraction 0.5, got {pf_mid}");
+    assert!((s_mid / len - 0.5).abs() > 5e-4, "ground fraction s/len must diverge from plane fraction on 55 km N-S piece");
+    let rows = &dec[&e];
+    let first_all = row_at(rows, -1, 0.1);
+    assert_eq!(first_all.spans.len(), 1);
+    let cut_s = ns.removal_spans(&[e], &[0], &[], true)[2];
+    let cut_y = crate::track::geom::pos_at(ns.w.net.edge_pieces(e), cut_s).1;
+    let exp_frac = (cut_y - y0) / (y1 - y0);
+    assert!((first_all.spans[0].1 - exp_frac).abs() < 1e-6, "span end {} vs plane frac {exp_frac}", first_all.spans[0].1);
+    assert!((first_all.spans[0].1 - cut_s / len).abs() > 5e-4, "span end must not be ground s/len");
 }
 
 #[test]

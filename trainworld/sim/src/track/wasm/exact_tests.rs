@@ -1642,7 +1642,7 @@ fn t7864_ends_are_where_trains_turn() {
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     let piece = scenes::piece_near(&a, 4600.0, 3000.0);
     assert_eq!(a.add_line_via(l, piece, 0, 0.5), 0, "{}", a.issues());
-    assert_eq!(a.set_station_only(l, n, 0, crate::track::net::BOARD_ONLY), 0, "{}", a.issues());
+    assert_eq!(a.set_stop_only(l, n, 0, crate::track::net::BOARD_ONLY), 0, "{}", a.issues());
     let net = &a.w.net;
     let right = net.line_data(l).unwrap();
     let back = net.back_path(l).expect("its own way back");
@@ -1675,7 +1675,7 @@ fn t7864_ends_are_where_trains_turn() {
         let mut s = scenes::double_line();
         assert_eq!(s.a.set_line_exact(s.line, exact), u32::from(!exact), "{}", s.a.issues());
         for (was, want) in [((OFF, ON), (0, 0)), ((ON, OFF), (0, 0)), ((OFF, 0), (0, 0)), ((ON, ON), (ON, 0)), ((OFF, OFF), (0, OFF))] {
-            assert_eq!(s.a.set_stop_only(s.line, s.mid, pack_only(was.0, was.1)), 0, "{}", s.a.issues());
+            assert_eq!(s.a.edit_stop_only(s.line, s.mid, |_| pack_only(was.0, was.1)), 0, "{}", s.a.issues());
             assert_eq!(s.a.drop_stop(s.line, 2), 0, "{}", s.a.issues());
             assert_eq!(s.a.w.net.line_stops(s.line), &[s.west, s.mid]);
             let now = unpack_only(s.a.w.net.stop_only(s.line, s.mid));

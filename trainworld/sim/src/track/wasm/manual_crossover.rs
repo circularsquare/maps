@@ -239,11 +239,11 @@ impl TrackApi {
     pub(in crate::track::wasm) fn plan_manual_crossover(&mut self, req: &ManualCrossoverReq, built: bool) -> Result<PlannedCrossover, Issue> {
         let net = &self.w.net;
         if req.segs.is_empty() {
-            return Err(Issue::SplitPoint { edge: u32::MAX });
+            return Err(Issue::NoSuchEdge { edge: u32::MAX });
         }
         let e_first = req.segs[0].edge;
         if !req.segs.iter().all(|s| net.edge_ok(s.edge)) {
-            return Err(Issue::SplitPoint { edge: e_first });
+            return Err(Issue::NoSuchEdge { edge: e_first });
         }
         let n = net.edge_recs[e_first as usize].n() as usize;
         let family = net.edge_kind[e_first as usize].spec().family;
@@ -270,7 +270,7 @@ impl TrackApi {
                 if at_a.contains(&target_a) && at_b.contains(&target_b) {
                     let mid_s = net.edge_len[e_first as usize] * 0.5;
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e_first), mid_s);
-                    return Err(Issue::Crossing { e1: s, e2: e_first, x: mx, y: my, overlap: true, ramp: 0 });
+                    return Err(Issue::Crossing { e1: s, e2: e_first, x: mx, y: my, overlap: true });
                 }
             }
         }
@@ -295,11 +295,11 @@ impl TrackApi {
         let snap_split = |edge: u32, s: f64| -> Result<(f64, NodeData), Issue> {
             let len = net.edge_len[edge as usize];
             if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
-                return Err(Issue::SplitPoint { edge });
+                return Err(Issue::SplitPoint { edge, what: Placing::Crossover });
             }
-            let (nd, at) = net.split_joint(edge, s)?;
+            let (nd, at) = net.split_joint(edge, s).map_err(|i| i.placing(Placing::Crossover))?;
             if at < SPLIT_ROOM - 1e-6 || at > len - SPLIT_ROOM + 1e-6 {
-                return Err(Issue::SplitPoint { edge });
+                return Err(Issue::SplitPoint { edge, what: Placing::Crossover });
             }
             Ok((at, nd))
         };
@@ -329,7 +329,7 @@ impl TrackApi {
             }
         }
         if end_lv[0] != end_lv[1] {
-            return Err(Issue::SplitPoint { edge: e_first });
+            return Err(Issue::SplitRamp { edge: e_first, what: Placing::Crossover });
         }
         // Check intermediate node levels, post-snap busy_spans, ramps, and accumulate total post-snap length.
         let m = req.segs.len();
@@ -351,12 +351,12 @@ impl TrackApi {
             }
             let (span_lo, span_hi) = (seg.s0.min(s0_at), seg.s1.max(s1_at));
             if net.ramp_spans(seg.edge).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
-                return Err(Issue::SplitPoint { edge: seg.edge });
+                return Err(Issue::SplitRamp { edge: seg.edge, what: Placing::Crossover });
             }
             if i + 1 < m {
                 let mid_n = net.end_node(seg.edge, seg.fwd as u32);
                 if net.node_level[mid_n as usize] != end_lv[0] {
-                    return Err(Issue::SplitPoint { edge: seg.edge });
+                    return Err(Issue::SplitRamp { edge: seg.edge, what: Placing::Crossover });
                 }
             }
             seg_spans.push((s0_at, s1_at));
@@ -383,12 +383,13 @@ impl TrackApi {
         built: bool,
         how: XoCut,
     ) -> Result<PlannedCrossover, Issue> {
+        let what = if matches!(how, XoCut::Merge) { Placing::Branch } else { Placing::Crossover };
         let net = &self.w.net;
         let e_first = req.segs[0].edge;
         let mut parts: Vec<Beside> = Vec::with_capacity(spans.len());
         let asides = net.line_asides(req.segs.iter().map(|s| (s.edge, s.fwd)));
         for ((seg, &(lo, hi)), &aside) in req.segs.iter().zip(spans).zip(&asides) {
-            parts.push(Beside::new(net, net.stretch_plan(seg.edge, lo, hi)?, !seg.fwd, -aside));
+            parts.push(Beside::new(net, net.stretch_plan(seg.edge, lo, hi).map_err(|i| i.placing(what))?, !seg.fwd, -aside));
         }
         let line = Beside::joined(net, &parts.iter().collect::<Vec<_>>());
         let fit = net.fit_shape(&line.v);
@@ -420,10 +421,10 @@ impl TrackApi {
             if m[0].node == m[1].node { Err(Issue::EdgeLoop { edge: e_first }) } else { Ok(m) }
         });
         match meets {
-            Ok(meets) => self.join_crossover(cuts, meets, s, e_first),
+            Ok(meets) => self.join_crossover(cuts, meets, s, e_first).map_err(|i| i.placing(what)),
             Err(err) => {
                 self.release(&cuts.nodes, &cuts.edges);
-                Err(err)
+                Err(err.placing(what))
             }
         }
     }
@@ -505,9 +506,9 @@ impl TrackApi {
         // Only a real split moves track ends the links read, so only then is anything sketched.
         let inv = match cuts.split.map(|_| self.w.sketch(Op::Batch(cuts.ops.clone()), false)).transpose() {
             Ok(inv) => inv,
-            Err(_) => {
+            Err(v) => {
                 self.release(&cuts.nodes, &cuts.edges);
-                return Err(Issue::SplitPoint { edge: e });
+                return Err(v.into_iter().next().unwrap_or(Issue::SplitPoint { edge: e, what: Placing::Crossover }));
             }
         };
         let net = &self.w.net;
@@ -524,7 +525,7 @@ impl TrackApi {
         }
         let Some(mut pieces) = pieces else {
             self.release(&cuts.nodes, &cuts.edges);
-            return Err(Issue::SplitPoint { edge: e });
+            return Err(Issue::NoSuchEdge { edge: e });
         };
 
         let net = &self.w.net;

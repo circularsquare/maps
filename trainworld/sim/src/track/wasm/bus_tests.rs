@@ -1528,8 +1528,8 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
     let (mid_station, mid_street) = (st[1][0] as u32, st[2][0] as u32);
     let k1 = pack_only(BOARD_ONLY, ALIGHT_ONLY);
     let k2 = pack_only(0, BOARD_ONLY);
-    assert_eq!(a.set_stop_only(b, mid_station, k1), 0, "{}", a.issues());
-    assert_eq!(a.set_stop_only(b, mid_street, k2), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(b, mid_station, |_| k1), 0, "{}", a.issues());
+    assert_eq!(a.set_stop_only(b, mid_street, 1, BOARD_ONLY), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[b as usize];
     let span = line_span(ls, &a.w.svc.lattice(&a.w.net, b as usize).unwrap(), &a.w.svc.moves_of(b as usize));
     let n = ls.stops.len();
@@ -1620,7 +1620,7 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     let st0 = stops(&a, b);
     let target = st0.iter().find(|s| (s[1] - 1600.0).abs() < 5.0).expect("stop at 1600");
     let k = pack_only(BOARD_ONLY, ALIGHT_ONLY);
-    assert_eq!(a.set_stop_only(b, target[0] as u32, k), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(b, target[0] as u32, |_| k), 0, "{}", a.issues());
 
     // 1. Place a planned station at x = 350, y = 50: not yet built, so built bus `b` ignores it,
     //    but `copy_line` sets `built = false`, letting the planned station into the copy's plan and shifting indices!
@@ -1696,7 +1696,7 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert_eq!(first_id, last_id, "closing street stop shares stop 0's id");
 
     let k1 = pack_only(BOARD_ONLY, ALIGHT_ONLY);
-    assert_eq!(a.set_stop_only(b, first_id, k1), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(b, first_id, |_| k1), 0, "{}", a.issues());
     assert_eq!(only_of(&a, b, first_id), k1);
     assert_eq!(only_of(&a, b, last_id), k1, "closing stop copy gets the same mark");
     assert_eq!(a.w.net.line_bus[b as usize].as_ref().unwrap().only.len(), 1);
@@ -1712,12 +1712,12 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert!(!at(1, n - 1).1 && at(1, n - 1).2, "run 1 lap end: disembark only");
 
     // clicking the duplicate closing stop with the same kind is a no-op
-    assert_eq!(a.set_stop_only(b, last_id, k1), 1, "same kind on closing copy is no-op");
+    assert_eq!(a.edit_stop_only(b, last_id, |_| k1), 1, "same kind on closing copy is no-op");
     assert_eq!(a.w.net.line_bus[b as usize].as_ref().unwrap().only.len(), 1);
 
     // clicking the duplicate closing stop updates both copies cleanly with no duplicate entry
     let k2 = pack_only(ALIGHT_ONLY, BOARD_ONLY);
-    assert_eq!(a.set_stop_only(b, last_id, k2), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(b, last_id, |_| k2), 0, "{}", a.issues());
     assert_eq!(only_of(&a, b, first_id), k2);
     assert_eq!(only_of(&a, b, last_id), k2);
     assert_eq!(a.w.net.line_bus[b as usize].as_ref().unwrap().only.len(), 1);
@@ -1729,10 +1729,17 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert_eq!(back.line_bus[b as usize].as_ref().unwrap().only.len(), 1);
 
     // clearing via the duplicate closing stop clears both copies and empties BusRoute::only
-    assert_eq!(a.set_stop_only(b, last_id, 0), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(b, last_id, |_| 0), 0, "{}", a.issues());
     assert_eq!(only_of(&a, b, first_id), 0);
     assert_eq!(only_of(&a, b, last_id), 0);
     assert!(a.w.net.line_bus[b as usize].as_ref().unwrap().only.is_empty());
+
+    // T-8160: setting run 0 on the first stop and run 1 on its closing copy via set_stop_only holds both in one entry
+    assert_eq!(a.set_stop_only(b, first_id, 0, BOARD_ONLY), 0, "{}", a.issues());
+    assert_eq!(a.set_stop_only(b, last_id, 1, ALIGHT_ONLY), 0, "{}", a.issues());
+    assert_eq!(only_of(&a, b, first_id), k1);
+    assert_eq!(only_of(&a, b, last_id), k1);
+    assert_eq!(a.w.net.line_bus[b as usize].as_ref().unwrap().only.len(), 1);
 
     // 2. Route that loops back (T-3109): out 2 km, round a 1 km square and back; placed stop at (1500, 0) appears on both passes
     let lb = a.new_line_id();
@@ -1745,15 +1752,21 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert_eq!(copies.len(), 2, "placed point on loopback makes two stops: {lbst:?}");
     assert_ne!(copies[0], copies[1], "loopback visits have distinct stop ids");
     assert!(a.line_one_way(lb), "loopback bus defaults to one way (run 0 only)");
-    assert_eq!(a.set_stop_only(lb, copies[0], k1), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(lb, copies[0], |_| k1), 0, "{}", a.issues());
     // T-5892: run 1 does not run on a one-way loop, so line_stop_only masks its bits while both visits report run 0
     assert_eq!(only_of(&a, lb, copies[0]), k1 & 3);
     assert_eq!(only_of(&a, lb, copies[1]), k1 & 3);
-    assert_eq!(a.set_stop_only(lb, copies[1], k1), 1, "same kind on second copy is no-op");
-    assert_eq!(a.set_stop_only(lb, copies[1], k2), 0, "{}", a.issues());
+    assert_eq!(a.edit_stop_only(lb, copies[1], |_| k1), 1, "same kind on second copy is no-op");
+    assert_eq!(a.edit_stop_only(lb, copies[1], |_| k2), 0, "{}", a.issues());
     assert_eq!(only_of(&a, lb, copies[0]), k2 & 3);
     assert_eq!(only_of(&a, lb, copies[1]), k2 & 3);
     assert_eq!(a.w.net.line_bus[lb as usize].as_ref().unwrap().only.len(), 1);
+
+    // T-8160: clicking run 0 on a one-way bus keeps run 1's hidden stored setting
+    assert_eq!(a.set_stop_only(lb, copies[1], 0, BOARD_ONLY), 0, "{}", a.issues());
+    assert_eq!(only_of(&a, lb, copies[0]), BOARD_ONLY);
+    assert_eq!(a.w.net.line_bus[lb as usize].as_ref().unwrap().only.len(), 1);
+    assert_eq!(a.w.net.line_bus[lb as usize].as_ref().unwrap().only[0].1, pack_only(BOARD_ONLY, BOARD_ONLY), "hidden run 1 setting kept");
 }
 
 /// T-5565: an Articulated line holds 120 at crush (80 rated) and runs as fast; it buys its own fleet at its own price and

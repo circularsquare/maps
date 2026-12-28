@@ -238,10 +238,10 @@ pub(super) mod exact_tests;
 #[path = "vias_tests.rs"]
 mod vias_tests;
 
-/// T-5274: boarding only at a station two lines stop at reaches both, each in the direction it runs that way, as one
-/// undoable edit; a line passing without stopping keeps none.
+/// T-8160: boarding only or disembarking only set on one line at a stop changes only that line in that direction,
+/// leaving other lines there and the other direction alone; each edit undoes in one step.
 #[test]
-fn t5274_station_only_reaches_every_line_stopping_there() {
+fn t8160_boarding_only_changes_one_line() {
     use crate::track::net::{pack_only, ALIGHT_ONLY, BOARD_ONLY};
     use crate::track::tests::{edge, headway_line, node, station, world};
     let mut w = world();
@@ -255,16 +255,21 @@ fn t5274_station_only_reaches_every_line_stopping_there() {
     let west = headway_line(&mut w, &[c, b], [6.0, 4.0, 2.0]);
     let past = headway_line(&mut w, &[a, c], [6.0, 4.0, 2.0]);
     let mut api = TrackApi::of_world(w);
-    assert_eq!(api.set_station_only(east, b, 0, BOARD_ONLY), 0, "{}", api.issues());
-    let net = &api.w.net;
-    assert_eq!(net.stop_only(east, b), pack_only(BOARD_ONLY, 0));
-    assert_eq!(net.stop_only(west, b), pack_only(0, BOARD_ONLY), "its run going east is run 1");
-    assert!(net.line_only(past).is_empty());
-    assert_eq!(api.set_station_only(west, b, 1, BOARD_ONLY), 1, "so already");
-    assert_eq!(api.set_station_only(west, b, 0, ALIGHT_ONLY), 0, "{}", api.issues());
-    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, ALIGHT_ONLY), "the other direction keeps its own");
-    assert_eq!(api.w.net.stop_only(west, b), pack_only(ALIGHT_ONLY, BOARD_ONLY));
+    assert_eq!(api.set_stop_only(east, b, 0, BOARD_ONLY), 0, "{}", api.issues());
+    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, 0));
+    assert!(api.w.net.line_only(west).is_empty(), "other stopping line stays untouched");
+    assert!(api.w.net.line_only(past).is_empty(), "passing line stays untouched");
+    assert_eq!(api.set_stop_only(east, b, 1, ALIGHT_ONLY), 0, "{}", api.issues());
+    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, ALIGHT_ONLY), "the first direction keeps its own");
+    assert_eq!(api.set_stop_only(west, b, 0, ALIGHT_ONLY), 0, "{}", api.issues());
+    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, ALIGHT_ONLY), "other line edit leaves first as it was");
+    assert_eq!(api.w.net.stop_only(west, b), pack_only(ALIGHT_ONLY, 0));
+    assert_eq!(api.set_stop_only(west, b, 0, ALIGHT_ONLY), 1, "so already");
     assert_eq!(api.undo(), 0);
+    assert!(api.w.net.line_only(west).is_empty());
+    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, ALIGHT_ONLY));
+    assert_eq!(api.undo(), 0);
+    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, 0));
     assert_eq!(api.undo(), 0);
     assert!(api.w.net.line_only(east).is_empty() && api.w.net.line_only(west).is_empty(), "one undo each");
 }
