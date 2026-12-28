@@ -448,7 +448,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped
   - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
-- T-8131 [P2] {L:real-networks} New games on a real network keep its running side (taking, 2026-12-28, agent t8131)
+- T-8131 [P2] {L:real-networks} New games on a real network keep its running side
   - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
   - Goal: A new game on any real network runs on the side its save was built with, from one source
 - T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend
@@ -528,9 +528,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text (taking, 2026-12-28, agent t8134)
   - Context: checks/agent-tree.mjs windowsProcesses got broken JSON on 12-28 and refused a landing; the next read was fine. Probably PowerShell's old console character set turning curly quotes in some command line into plain ones (not proven). Setting its output to UTF-8 should cure it.
   - Goal: A landing is never refused because some program's command line has odd characters
-- T-8136 [P2] {L:landings} A game check always runs the builder's present code (taking, 2026-12-28, agent t8136)
+- T-8136 [P2] {L:landings} A game check always runs the builder's present code
   - Context: checks/dev-nowatch.mjs reads each app file once, so after an edit a builder tests old code. On 12-28 two builders lost a game run and a question each to it. play.mjs start can ask the server to forget what it read before it opens the page; open pages still never reload.
   - Goal: play.mjs start opens the app as the tree has it now, without a restart
+- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open
+  - Context: On 12-28 t8131's Astra wrote its report at 07:52, but codex.exe stayed alive until the orchestrator stopped it at 08:11, so nothing was reported. The likely cause, not proven: a game it had started itself on a second port was still open. codex_agent.py could act on turn.completed with a final message.
+  - Goal: A builder's report arrives when it is written, whatever it left running
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
