@@ -41,7 +41,7 @@ Track lead, 12-28. [M] = measured on Anita's save by the orchestrator's agent, [
 - T-8179's landing 1 edits `spread_all` and what is around it in `net/spread.rs`: other functions. This one lands first and is small; T-8179 rebases.
 
 ## Check
-- One test, beside the seam tests in `wasm/spread_tests.rs`, named on the row R4: a pushed track whose stored end is 6 mm short of its piece's end reads the same at the end as just inside, at both ends, and still does after the piece is cut elsewhere; two stations sharing a seam in the middle still read one push there, not two. It fails on master.
+- One test, in `wasm/offset_tests.rs` (spread_tests.rs is held by T-8144), named on the row R4: a pushed track whose stored end is 6 mm short of its piece's end reads the same at the end as just inside, at both ends, and still does after the piece is cut elsewhere; two stations sharing a seam in the middle still read one push there, not two. It fails on master.
 - The new check run over every held save after load: how many pieces it finds on master, how many after. List the saves and stations it finds on master: those are places players see this too.
 - One picture of her save at Tong Mi's north mouth, zoom 18, and one at its south mouth.
 - Changelog, area `track`, a fix: "Fixed lines swinging off their track at the edge of some stations".
@@ -49,7 +49,7 @@ Track lead, 12-28. [M] = measured on Anita's save by the orchestrator's agent, [
 Size: about an hour, Opus (it is the sim's one source for where every rail lies).
 
 ## Production files
-trainworld/sim/src/track/net/spread.rs#push_at#Push#spread_clear, trainworld/sim/src/track/net/spread/way.rs#*, trainworld/sim/src/track/net/spread/parting.rs#is_held, trainworld/sim/src/track/lateral.rs#slice_push, trainworld/sim/src/track/invariants.rs#*, trainworld/sim/src/track/wasm/invariants.rs#*, trainworld/app/src/workers/clockInvariants.ts#*, trainworld/sim/src/track/wasm/spread_tests.rs#*, trainworld/docs/track-rules.md
+trainworld/sim/src/track/net/spread.rs#push_at#Push#spread_clear, trainworld/sim/src/track/net/spread/way.rs#*, trainworld/sim/src/track/net/spread/parting.rs#is_held, trainworld/sim/src/track/lateral.rs#slice_push, trainworld/sim/src/track/invariants.rs#*, trainworld/sim/src/track/wasm/invariants.rs#*, trainworld/app/src/workers/clockInvariants.ts#*, trainworld/sim/src/track/wasm/offset_tests.rs#*, trainworld/docs/track-rules.md
 
 ## Verdict
 VERDICT: simplest (one answer in place of several copies of a test; no stored data changes)
