@@ -180,7 +180,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s. See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8059 [P3] {L:edit-speed} Weekend timetable changes reach every train under way
+- T-8059 [P3] {L:edit-speed} {waits:the cloud builder, which is on it} Weekend timetable changes reach every train under way
   - Context: Seen in T-8020 (notes/T-8020-diagnosis.md), by reading: LineTables::line_moved compares a missing weekend offset or split with 0, the game falls back to the weekday value. A changed line could be skipped, its trains under way jump once.
   - Goal: line_moved and the timetable read the weekend values through one function
 - T-5644 [P3] {L:small-fixes} Tags on lines
@@ -492,7 +492,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
 - T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code
-  - Context: Folds in T-7747 (the shared_mid column, about 900 lines; first test the new drawing on crossovers between doubles and joints of three and four tracks) and T-7189 (3 small gaps on her saves; check whether they remain). Anita 12-23: no more work on the drawing itself. Starts once 0.5.1 has been out a few days without a drawing problem.
+  - Context: The old half of the band record and the dead shader terms go (landing 2), then the middle pull and shared_mid (landing 3). The 44 bytes a segment are the whole band record: landing 2 frees about 12 of them, landing 3 another 4.
   - Goal: One line drawing in the code, the ?places switch and shared_mid column gone, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
