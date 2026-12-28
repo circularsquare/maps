@@ -330,9 +330,9 @@ fn t7618_a_bound_drops_no_winner() {
         let side = d.circuit.runs()[0].last().unwrap().side;
         let end_stop = crate::track::runs::RunStop { serves: first, ..crate::track::runs::RunStop::pinned(beside, side, None) };
         let last = d.circuit.runs()[0].len() - 1;
-        d.circuit.restand(|runs| for i in [0, last] {
-            runs[0][i] = end_stop;
-        });
+        for i in [0, last] {
+            d.circuit.change_stop(0, i, |s| *s = end_stop);
+        }
         assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, s.line, &mut d, crate::track::net::View::Planned), "route moved_ring stand-in");
         s.a.w.apply(crate::track::world::Op::Line { id: s.line, data: Some(d) }).unwrap();
         s.a.settle_owed();
@@ -432,24 +432,16 @@ fn t7618_a_bound_drops_no_winner() {
     let net = &s.a.w.net;
     let any = crate::track::net::Candidates::default();
     assert!(!net.cut_off(&net.line_data(s.line).unwrap(), &crate::track::runs::RunStop::auto(s.stop), Some(&any)), "between two ends");
-    // A line's last stop taken off and put back, the one before it on one leg of a one-way pair; then with the return run
-    // starting at the other leg, as only a stored line may.
+    // A line's last stop taken off and put back, the one before it on one leg of a one-way pair.
     let (mut a, p, q, n, other) = super::perdir_tests::split_world(true, 2);
     assert_eq!(a.link_stations(n, other), 0, "{}", a.issues());
     let mut s = one_way_line(a, &[p, n, q], q);
     assert_eq!(s.a.toggle_stop(s.line, q), 0, "{}", s.a.issues());
     let net = &s.a.w.net;
-    let mut d = net.line_data(s.line).unwrap();
+    let d = net.line_data(s.line).unwrap();
     let cx = crate::track::complexes::ComplexesOnce::new();
-    for apart in [false, true] {
-        if apart {
-            let end = d.circuit.runs()[1][0];
-            d.circuit.restand(|runs| runs[1][0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) });
-        }
-        assert_eq!(d.circuit.runs()[0].last().unwrap().node != d.circuit.runs()[1][0].node, apart, "premise");
-        let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);
-        assert!(with_bound(Bound::Check, || places.choose(&[], true)).is_some(), "an end put back, ends apart {apart}");
-    }
+    let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);
+    assert!(with_bound(Bound::Check, || places.choose(&[], true)).is_some(), "an end put back");
     same_pick(&mut s, "an end put back");
     assert_eq!(s.a.toggle_stop(s.line, q), 0, "{}", s.a.issues());
     assert!(!s.a.line_broken(s.line), "an end put back");

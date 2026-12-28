@@ -43,17 +43,15 @@ impl TrackApi {
         if d.circuit.runs()[run_idx].iter().any(|rs| rs.serves == stop && rs.node == at) {
             return 1;
         }
-        let mut updated = false;
-        d.circuit.restand(|runs| for rs in &mut runs[run_idx] {
-            if rs.serves == stop {
-                rs.node = at;
-                rs.side = crate::track::runs::EXACT_ONLY;
-                rs.place = None;
-                rs.pin = crate::track::runs::Pin::Pinned;
-                updated = true;
-            }
+        let at_stop: Vec<usize> = (0..d.circuit.runs()[run_idx].len()).filter(|&i| d.circuit.runs()[run_idx][i].serves == stop).collect();
+        d.circuit.change_stops(run_idx, &at_stop, |rs| *rs = crate::track::runs::RunStop {
+            node: at,
+            side: crate::track::runs::EXACT_ONLY,
+            place: None,
+            pin: crate::track::runs::Pin::Pinned,
+            ..*rs
         });
-        if !updated && !crate::track::runs::exact_closed(&d.circuit.runs()[0]) {
+        if at_stop.is_empty() && !crate::track::runs::exact_closed(&d.circuit.runs()[0]) {
             // where the stop comes in the run's own order: run 1 goes through the stops the other way
             let k = d.stops.iter().position(|&x| x == stop).unwrap_or(0);
             let rank = |st: u32| d.stops.iter().position(|&x| x == st);

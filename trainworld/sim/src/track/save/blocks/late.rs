@@ -385,11 +385,11 @@ pub(crate) fn read_lxd1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 
 // --- LLT1 (read-only) ---
 
-/// Every rail line's runs share their end stops, once `LRS1` has given them.
+/// Every balloon's laps share their first and last stop, once `LRS1` has given them.
 pub(crate) fn share_run_ends(c: &mut DecodeCtx) {
     for i in 0..c.n_lines {
-        if c.live_rail(i) {
-            let kind = c.net.line_kind[i];
+        let kind = c.net.line_kind[i];
+        if c.live_rail(i) && kind == crate::track::net::LoopKind::Balloon {
             c.net.update_line_runs(i as u32, |runs| crate::track::runs::share_ends(runs, kind));
         }
     }
