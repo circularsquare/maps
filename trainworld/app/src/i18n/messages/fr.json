@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Clic droit sur le premier ou le dernier arrêt pour fermer la boucle",
   "stopMarkers.oneWay": "Arrêt dans un seul sens",
   "stopMarkers.remove": "Cliquer pour retirer l’arrêt",
-  "stopMarkers.reverseAt": "{tram, select, true {Cliquer pour ajouter un arrêt. Les trams font demi-tour à {name}} other {Cliquer pour ajouter un arrêt. Les trains font demi-tour à {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Cliquer pour ajouter un arrêt. Les trams font demi-tour au bout de la voie} other {Cliquer pour ajouter un arrêt. Les trains font demi-tour au bout de la voie}}",
   "stopMarkers.reverseSome": "{tram, select, true {Cliquer pour ajouter un arrêt. Les trams font demi-tour à un arrêt} other {Cliquer pour ajouter un arrêt. Les trains font demi-tour à une station}}",
   "stopMarkers.reversedAt": "{tram, select, true {Les trams font demi-tour à {name}} other {Les trains font demi-tour à {name}}}",

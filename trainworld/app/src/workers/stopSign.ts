@@ -2,7 +2,7 @@
 // can read an object URL then: the question carries the address of one, and the page revokes it. Called off, the question
 // is answered `skipped`.
 
-import type { EditOp, ToClock } from "./protocol";
+import { type EditOp, sameOp, type ToClock } from "./protocol";
 
 type Question = Extract<ToClock, { kind: "query" }>["q"];
 
@@ -29,8 +29,7 @@ const clickSign = new StopSign();
 /** The sign `q` carries; none for a question that is never called off. */
 export function signFor(q: Question): string | undefined {
   switch (q.what) {
-    case "clickPath":
-    case "viaPath":
+    case "editPath":
     case "platformReach": return pointerSign.carriedBy(q);
     case "loopTiers":
       if (!q.clicked) return pointerSign.carriedBy(q);
@@ -46,11 +45,8 @@ export const callOffPointer = () => pointerSign.callOff();
 
 /** The click on what `q` hovers: it takes over what the hover works out, so the hover goes on. */
 function clickOf(q: Question | null, op: EditOp): boolean {
-  if (q?.what === "clickPath") return op.op === "toggleStop" && op.line === q.line && op.station === q.station;
-  if (q?.what === "viaPath") return op.op === "lineVia" && op.run === undefined && op.line === q.line && op.edge === q.edge && op.slot === q.slot && op.at === q.at;
-  if (q?.what !== "platformReach" || !("line" in op) || op.line !== q.line) return false;
-  return q.drop ? op.op === "dropExactStop" && op.run === q.drop[0] && op.index === q.drop[1]
-    : op.op === "platformStop" && op.station === q.station && op.side === q.side && op.place === q.place;
+  if (q?.what === "editPath") return sameOp(q.op, op);
+  return q?.what === "platformReach" && op.op === "platformStop" && op.line === q.line && op.station === q.station && op.side === q.side && op.place === q.place;
 }
 
 const GOES_FIRST = new Set<ToClock["kind"]>(["edit", "leave", "saveSlot", "import", "newGame", "flush", "export", "flipSide"]);

@@ -1478,11 +1478,11 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
     for run in 0..2 {
         for idx in 0..a.w.net.line_runs(s.local)[run].len() as u32 {
             let before = snap(a);
-            let hover = a.exact_drop_at(s.local, 0, 0, run as u32, idx);
-            assert_eq!(snap(a), before, "exact_drop_at must not mutate game state");
+            let hover = a.drop_stop_path(s.local, run as u32, idx);
+            assert_eq!(snap(a), before, "drop_stop_path must not mutate game state");
             assert_eq!(a.remove_exact_stop(s.local, run as u32, idx), 0, "{}", a.issues());
             a.settle_owed();
-            assert_eq!(super::lines::tail_rows(&hover, 6), a.line_polylines_of(&[s.local]).as_slice(), "stop {idx} of run {run}: hover rows must equal post-click rows");
+            assert_eq!(super::lines::tail_rows(&hover, 3), a.line_polylines_of(&[s.local]).as_slice(), "stop {idx} of run {run}: hover rows must equal post-click rows");
             assert_eq!(a.undo(), 0);
             a.settle_owed();
         }
@@ -1536,4 +1536,18 @@ fn t7163_stop_click_reports_new_reversal_tier() {
         .expect("platform at Z");
     assert_eq!(a.platform_stop(l, st_z, plat.0, plat.1), 0, "{}", a.issues());
     assert_eq!(a.last_click_tier(), vec![4.0, st_b as f64]);
+    assert_eq!(a.toggle_stop(l, st_z), 0, "{}", a.issues());
+
+    // A waypoint on the branch does too, as its hover says.
+    let branch = super::test_util::scenes::piece_near(&a, 3100.0, -825.0);
+    let hover = a.via_path(l, branch, 0, 0.5);
+    assert_eq!(a.add_line_via(l, branch, 0, 0.5), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), &hover[..2]);
+    assert_eq!(hover[0], 4.0, "{hover:?}");
+    assert_eq!(a.undo(), 0);
+
+    // Z added from B's row of the stop list goes on the way back: trains turn at B, the end, as they did before.
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert_eq!(a.add_exact_stop_after(l, 0, 1, st_z, 2, 255, None), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), vec![1.0, -1.0]);
 }

@@ -303,9 +303,13 @@ fn t6018_platform_edit_keeps_stub_turn_pinned_stop() {
     assert_eq!(a.remove_exact_stop(l, 0, at as u32), 0, "{}", a.issues());
     assert!(a.w.net.line_runs(l).iter().flatten().all(|s| s.node != es), "E taken off");
     assert!(circle(a.line_platforms(l)) && !circle(a.line_platforms_against(l)), "E's platform still offered");
+    let hover = a.platform_reach_at(l, es, side, place as u32, true);
+    assert_eq!(hover[2], 1.0, "the hover offers it: {hover:?}");
     assert_eq!(a.platform_stop(l, es, side as u32, place as u32), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     assert_eq!(route(&a), before);
+    a.settle_owed();
+    assert_eq!(crate::track::wasm::lines::tail_rows(&hover, 6), a.line_polylines_of(&[l]).as_slice(), "the hover draws the click's route");
 }
 
 /// T-6141: two-way crossovers on a one-way double (both trailing and facing) show no unusable badge.

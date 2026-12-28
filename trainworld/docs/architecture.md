@@ -312,10 +312,10 @@ Web first, so it can be shared as a link.
   switched off station is drawn from its flags changed. A guess sent waits for its
   answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
   path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
-  (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
-  of `toggle_stop` asked while the pointer is over a station and again behind each click, since the worker answers in
-  message order [T-4147, T-4097]) feeds the hover tag's insert tier and reversal station and the ghost band over
-  the path. Shift over track uses `viaPath` for the band. The line panel's Delete
+  (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `editPath` (a dry run
+  of the very edit a click under the pointer would send, asked while the pointer is there [T-7781], and for a station again
+  behind each click, since the worker answers in message order [T-4147, T-4097]) feeds the hover tag's reversal, refusal and
+  warning and the ghost band over the path. The line panel's Delete
   line still hides the line at the click (`edges: null`). For a stop click the network follows in pieces, ahead of train work that can
   move running trains. A click arriving between pieces goes ahead and shares the final state and trips [T-4463, T-6462].
   While a stop click is unanswered, the client holds reads other than the line tool's
@@ -573,7 +573,7 @@ Web first, so it can be shared as a link.
   a time, and after each answer the next waits twice the worker's own time for it (at most 3 s), so repeats take at
   most a third of the worker. A panel's first ask since it opened or changed target (`fresh`, `useFirstAsk`, T-5631)
   goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. Reads asked as the
-  pointer moves (`clickPath`, `viaPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
+  pointer moves (`editPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
   the worker, the newest waiting on the page. One works for half a second at a time and stops between two places
   (sim `track/hover.rs`); if any message waits in the queue then, it is answered `skipped`, and the page asks it again
   behind that message if the pointer is still there. It goes on from the places done, which an edit drops. An edit, a

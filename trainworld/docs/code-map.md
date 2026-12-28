@@ -118,6 +118,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `buildings.rs`: station building edits
 - `bundles.rs`: `line_places`, packed rows with their place table
 - `bus.rs`: bus line exports
+- `click_path.rs`: what a click on the map would do to a rail line, as a dry run for the hover
 - `copy.rs`: copy/paste network clips
 - `crossings.rs`: grade crossing and junction queries
 - `crossovers.rs`: crossover geometry, turnbacks, crossover offer (where one fits: `net/xo_room.rs`)

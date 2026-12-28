@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Döngüyü kapatmak için ilk ya da son durağa sağ tıkla",
   "stopMarkers.oneWay": "Tek yönlü durak",
   "stopMarkers.remove": "Durağı kaldırmak için tıkla",
-  "stopMarkers.reverseAt": "{tram, select, true {Durak eklemek için tıkla. Tramvaylar {name} durağında yön değiştirir} other {Durak eklemek için tıkla. Trenler {name} istasyonunda yön değiştirir}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Durak eklemek için tıkla. Tramvaylar rayın sonunda yön değiştirir} other {Durak eklemek için tıkla. Trenler rayın sonunda yön değiştirir}}",
   "stopMarkers.reverseSome": "{tram, select, true {Durak eklemek için tıkla. Tramvaylar bir durakta yön değiştirir} other {Durak eklemek için tıkla. Trenler bir istasyonda yön değiştirir}}",
   "stopMarkers.reversedAt": "{tram, select, true {Tramvaylar {name} durağında yön değiştirir} other {Trenler {name} istasyonunda yön değiştirir}}",

@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "右键点击第一站或最后一站来闭合环线",
   "stopMarkers.oneWay": "单向站点",
   "stopMarkers.remove": "点击移除停靠站",
-  "stopMarkers.reverseAt": "{tram, select, true {点击添加停靠站。有轨电车会在{name}折返} other {点击添加停靠站。列车会在{name}折返}}",
   "stopMarkers.reverseEnd": "{tram, select, true {点击添加停靠站。有轨电车会在轨道尽头折返} other {点击添加停靠站。列车会在轨道尽头折返}}",
   "stopMarkers.reverseSome": "{tram, select, true {点击添加停靠站。有轨电车会在某个停靠站折返} other {点击添加停靠站。列车会在某座车站折返}}",
   "stopMarkers.reversedAt": "{tram, select, true {有轨电车将在{name}折返} other {列车将在{name}折返}}",

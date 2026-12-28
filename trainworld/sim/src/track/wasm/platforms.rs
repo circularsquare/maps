@@ -1,6 +1,7 @@
 //! T-4749 / T-5416: the line tool's platform buttons and single `commit_runs` / `plan_click` pipeline.
 //! Every stop edit builds `Runs` and commits through `commit_runs` (or `plan_removal_ops` for atomic delete batches).
 
+use super::click_path::{put_tail, Adds, DryClick};
 use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::slot_price::{choose_runs, choose_runs_where, Price};
 use super::*;
@@ -374,15 +375,6 @@ impl TrackApi {
         })
     }
 
-    /// `platform_reach_at` with `path`, on a circle whose click takes off exact stop `(run, idx)` (`remove_exact_stop`).
-    pub fn exact_drop_at(&mut self, line: u32, side: u8, place: u32, run: u32, idx: u32) -> Vec<f64> {
-        let click = self.pointed(Pointed::Stop { line, run, idx }, |a| a.dry_click(line, true, |a| a.remove_exact_stop(line, run, idx), |_| (-1.0, -1.0)));
-        let [why, from, to] = PlatReach::Ok.row();
-        let mut out = vec![side as f64, place as f64, why, from, to, 0.0];
-        super::lines::put_tail(&mut out, &click);
-        out
-    }
-
     /// T-5140: other rail lines occupying each platform direction `[node, side, place, other_line]` for an exact line
     /// (`line` and its hidden twins excluded). Includes both lines stopping at and lines passing through each platform track.
     pub fn line_platform_users(&self, line: u32) -> Vec<f64> {
@@ -467,7 +459,7 @@ impl TrackApi {
 
     /// A waypoint slot fixes the order even on a plain line, where automatic insertion could pick a different hop.
     pub fn add_exact_stop_after(&mut self, id: u32, run: u32, after_idx: u32, station: u32, side: u32, place: u32, insert: Option<u32>) -> u32 {
-        self.exact_edit(id, None, |a| a.add_exact_stop_after_in(id, run, after_idx, station, side, place, insert))
+        self.recorded(id, |a| a.exact_edit(id, None, |a| a.add_exact_stop_after_in(id, run, after_idx, station, side, place, insert)))
     }
 }
 
@@ -938,7 +930,7 @@ impl TrackApi {
         let head: [f64; REACH_STRIDE] = [row[1], row[4], why, from, to, moves as u8 as f64];
         let mut out = head.to_vec();
         if let Some(click) = click {
-            super::lines::put_tail(&mut out, &click);
+            put_tail(&mut out, &click);
         }
         out
     }
@@ -1304,8 +1296,8 @@ impl TrackApi {
         }
     }
 
-    fn dry_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, with_rows: bool) -> (PlatReach, super::lines::DryClick) {
-        let click = self.dry_click(id, with_rows, |a| a.platform_stop(id, station, side as u32, place), |_| (-1.0, -1.0));
+    fn dry_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, with_rows: bool) -> (PlatReach, DryClick) {
+        let click = self.dry_click(id, with_rows, Adds::Nothing, |a| a.platform_stop(id, station, side as u32, place));
         let reach = if click.code == 0 || click.offer {
             PlatReach::Ok
         } else {

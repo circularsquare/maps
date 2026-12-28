@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Clic derecho en la primera o la última parada para cerrar un circuito",
   "stopMarkers.oneWay": "Parada de un solo sentido",
   "stopMarkers.remove": "Haz clic para quitar la parada",
-  "stopMarkers.reverseAt": "{tram, select, true {Haz clic para añadir una parada. Los tranvías invierten la marcha en {name}} other {Haz clic para añadir una parada. Los trenes invierten la marcha en {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Haz clic para añadir una parada. Los tranvías invierten la marcha al final de la vía} other {Haz clic para añadir una parada. Los trenes invierten la marcha al final de la vía}}",
   "stopMarkers.reverseSome": "{tram, select, true {Haz clic para añadir una parada. Los tranvías invierten la marcha en una parada} other {Haz clic para añadir una parada. Los trenes invierten la marcha en una estación}}",
   "stopMarkers.reversedAt": "{tram, select, true {Los tranvías cambian de sentido en {name}} other {Los trenes cambian de sentido en {name}}}",

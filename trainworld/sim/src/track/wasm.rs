@@ -559,6 +559,7 @@ mod oneway;
 mod limits;
 mod flip;
 mod rebuild;
+mod click_path;
 mod lines;
 mod hop_way;
 mod schedule;
