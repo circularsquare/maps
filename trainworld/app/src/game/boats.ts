@@ -7,8 +7,7 @@ import { TRAIN_TYPES } from "./trackSpecs";
 
 export { MEDIUM, type Boat };
 
-/** Each boat size's row of the type table (sim `Boat::kind`), Small, Medium, Large. The rows themselves, as the next rules
- * change them in place (`setChannel`). */
+/** Each boat size's row of the type table (sim `Boat::kind`), Small, Medium, Large. */
 export const BOATS = [TRAIN_TYPES.smallBoat, TRAIN_TYPES.mediumBoat, TRAIN_TYPES.largeBoat] as const;
 
 /** A line's boat size from its row (Medium for a line with none). */

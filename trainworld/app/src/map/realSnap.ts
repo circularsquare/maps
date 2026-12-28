@@ -11,7 +11,6 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import type { PiInput, RouteEnd } from "../workers/protocol";
-import { channel } from "../game/trackBuild";
 import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { effect } from "@preact/signals";
@@ -141,7 +140,6 @@ export class RealSnap {
   private router(): Worker {
     if (!this.worker) {
       this.worker = new Worker(new URL("../workers/realRoute.worker.ts", import.meta.url), { type: "module" });
-      this.worker.postMessage({ kind: "channel", channel } satisfies ToRouter);
       this.worker.onmessage = (e: MessageEvent<FromRouter>) => this.answer(e.data);
       this.post({ kind: "init", graphs: dataUrl("realgraph/") });
       // freight and abandoned track are in extra graph files, fetched only while the setting is All

@@ -10,7 +10,6 @@ import type { PreviewAnswer } from "../workers/clockClient";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { getWorldFrame } from "../game/cities";
 import { toLngLat, toLocal } from "./geo";
-import { nextRules } from "../game/trackBuild";
 import { strokeLook, strokesFromPreview } from "./trackStrokes";
 
 type Sim = typeof import("../wasm/track/sim");
@@ -22,7 +21,6 @@ let loading: Promise<void> | null = null;
 export function warmGhostLocal(init?: { module_or_path: BufferSource }): Promise<void> {
   loading ??= import("../wasm/track/sim").then(async (m) => {
     await m.default(init);
-    if (nextRules()) m.use_next_rules();
     sim = m;
   }).catch(() => { loading = null; });
   return loading ?? Promise.resolve();

@@ -10,9 +10,9 @@ import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { otherRow, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
 import { putShownNet } from "./trackStrokes";
-import { backBaseOf, backSlotOf, bendAt, lineAt, phaseAt, profileS, sampleSegment, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto } from "./trainEval";
+import { backBaseOf, backSlotOf, bendAt, goneS, lineAt, phaseAt, profileS, sampleSegment, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto, turnAt } from "./trainEval";
 
-export { SPEED_LEVEL, backBaseOf, backSlotOf, bendAt, lineAt, phaseAt, profileS, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto };
+export { SPEED_LEVEL, backBaseOf, backSlotOf, bendAt, goneS, lineAt, phaseAt, profileS, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto };
 
 /** A run profile's speed at `x` m along its path, km/h: the moving phase holding `x` (phases are
  * t, s, v, a, notes/T-040.md "Keyframes"; a stop's standing phase spans no distance). */
@@ -227,7 +227,7 @@ export function strokeSpans(n: Pick<NetworkBuffers, "lineTable" | "sampleStrokeB
 export interface PlaceLook { table: Int16Array; scale: number; closed: number; width: number; look?: 0 | 1 }
 
 /** A trip's state at game time `t` (`dep` absolute): null if it is not on the track. `dx, dy`:
- * row direction there. No `place`: on its own rail. */
+ * row direction there. `s`: where along its run it is drawn; `gone`: how far it has got (`goneS`). No `place`: on its own rail. */
 export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: number, end = -Infinity, place?: PlaceLook | null, bay?: ArrayLike<number>, bayAt = 0) {
   const tau = t - dep;
   const at = metaAt(n.meta, profile), tripS = tripSeconds(n.meta, at);
@@ -245,13 +245,18 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   // the nearest its middle may come to either end of run 0 (T-3053), as the train shader clamps it
   const [lo, hi] = trainBounds(rowLen, gr, pa, pb, trainM);
   const other = otherRow(n.lineTable, backBaseOf(n.lineTable, n.meta), line, geo, gr, bay, bayAt);
-  const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, place);
-  return { ...point(d), s, run, line, geo, gr, ex: 0, lo, hi, point, trainM, count };
+  const turn = turnAt(n, profile, tau);
+  const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, place, turn);
+  return { ...point(d), s, gone: turn === 1 ? s : goneS(n, profile, tau), run, line, geo, gr, ex: 0, lo, hi, point, trainM, count };
 }
 
-function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr: number, runLen: number, other: number, bay: ArrayLike<number> | undefined, bayAt: number, d: number, place: PlaceLook | null | undefined) {
+function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr: number, runLen: number, other: number, bay: ArrayLike<number> | undefined, bayAt: number, d: number, place: PlaceLook | null | undefined, turn: number) {
   const evalRow = (r: number, x: number) => lineAt(n, r, x);
-  const atAt = (x: number) => trainRowAt(n.lineTable, n.lineTail, line, run, rowL, gr, runLen, other, bay, bayAt, x, evalRow);
+  const atAt = (x: number) => {
+    const p = trainRowAt(n.lineTable, n.lineTail, line, run, rowL, gr, runLen, other, bay, bayAt, x, evalRow);
+    p.pos[2] *= turn;
+    return p;
+  };
   const at = atAt(d), atB = atAt(d - 5), atF = atAt(d + 5);
   const row = at.pos, [x, y] = row;
   let dx = atF.pos[0] - atB.pos[0], dy = atF.pos[1] - atB.pos[1];

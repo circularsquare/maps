@@ -3,7 +3,7 @@ import { PLACE_GLSL } from "./linePlace";
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, CABIN_BELOW, F_CABLE, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, BAND_RECORD_GLSL, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M } from "./bandConstants";
@@ -16,7 +16,7 @@ import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
 import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
-import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 
@@ -395,6 +395,7 @@ void main() {
   bool tram = strokeLook == ${F_TRAM} || busway;
   bool monorail = strokeLook == ${F_MONORAIL};
   bool rubber = strokeLook == ${F_RUBBER};
+  bool cable = strokeLook == ${F_CABLE};
   bool striped = hsr;
   v_stripe = vec4(0.0);
   v_wire = vec4(0.0);
@@ -458,7 +459,8 @@ void main() {
   bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
   trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth
   builtLine = u_kind == 1 && !bpLine;
-  float tw = builtLine && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
+  // (networkTypes.ts \`lookWidth\`)
+  float tw = !builtLine ? 1.0 : tram ? ${TRAM_WIDTH.toFixed(2)} : cable ? ${CABLE_WIDTH.toFixed(2)} : 1.0;
   // T-6066, T-6112 (track-rules R38): a stroke's scale is its kind's and look's (strokeWidth.ts), never its piece's track
   // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
   // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
@@ -719,6 +721,10 @@ void main() {
     float tint = !casing && (!ghost || u_ghost_layer == 2) ? ${PILLAR_TINT} : 0.0;
     if (!blueprint && u_paint == 0) tint = casing ? ${PILLAR_RIM_TINT} : ${BARE_PILLAR_TINT}; // view: trackOverlay
     v_wire = vec4(vec3(u_pillar), tint);
+  } else if (cable && (u_kind == 0 || ghost)) {
+    // the monorail's beam, thinner; its towers are marks (gradeMarks.ts)
+    v_stroke_flags |= BEAM;
+    v_wire_hw = ${(1 - CABLE_K) / 2} * e0.trackW;
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
   // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
   // Rubber-tyred track's dark middle goes where the tram's wires go, as one stripe with no offset.
@@ -844,7 +850,8 @@ void main() {
   float pillar = 0.0;
   if (strokeFlag(BEAM)) {
     float beam = hw - v_wire_hw + 0.5 - length(vec2(max(0.0, past), v_cap.z));
-    float delta = round(v_along / v_wire_dash) * v_wire_dash - v_along;
+    // (a cable's beam has no pillars: no pitch)
+    float delta = v_wire_dash > 0.0 ? round(v_along / v_wire_dash) * v_wire_dash - v_along : 1e9;
     // A cap covers its own segment's discs but must never invent one on the extension past a bend.
     if (delta >= -v_cap.x && delta <= v_cap.y)
       pillar = clamp(hw + 0.5 - length(vec2(delta, v_cap.z)), 0.0, 1.0);
@@ -1560,6 +1567,8 @@ ivec2 tc(int i, int w) { return ivec2(i % w, i / w); }
 float g_stand = -1.0;
 // set by trainDist: a return run drawn along its own way back (T-3250), as a run 0 of its own row
 bool g_own = false;
+// set by trainDist: what a train's distance to its own rail is multiplied by, 1 but for a cabin going round an end (\`turnAt\`)
+float g_turn = 1.0;
 ${TRAIN_EVAL_GLSL(TEX_W, LINES_W)}
 ${TRAIN_ROW_GLSL(TEX_W, LINES_W)}`;
 
@@ -1624,7 +1633,7 @@ int g_run = 0;
 
 // from its own rail (\`side\`) over to its line's stroke (\`lb.y\`) as the line narrows into a slot
 float shiftAt(vec2 lb, float share, float side, float pxm) {
-  return mix(g_run == 0 ? side : -side, lb.y, share * u_place_closed) * pxm;
+  return mix((g_run == 0 ? side : -side) * g_turn, lb.y, share * u_place_closed) * pxm;
 }
 
 void main() {
@@ -1644,7 +1653,10 @@ void main() {
   // a bus (T-1464): one car under a full car's length, which is its value here; narrower than a train.
   // A boat (T-2194): below 0, its length in cars; one hull, 8 m across
   bool boat = rawCars < 0.0;
-  bool bus = !boat && rawCars < 0.99;
+  bool cabin = !boat && rawCars < ${CABIN_BELOW.toFixed(1)};
+  bool bus = !boat && !cabin && rawCars < 0.99;
+  // cabins 72 m apart would be one smear further out
+  if (cabin && !u_detail && u_pass != 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float cars = boat ? 1.0 : max(1.0, rawCars);
   // T-2957: a bus is one straight body; its minimum on-screen size is 0.65 as long (Anita undid the extra 10%, 2026-11-10)
   const float BUS_LEN = 0.65;
@@ -1685,6 +1697,7 @@ void main() {
   vec2 lb = laneAt(Rc, dc, pl);
   float lane = u_lane * lb.x;
   px.y = mix(px.y, (tram ? 2.4 : 3.0) * kM * u_px_per_unit, lane);
+  if (cabin) px = vec2(max(0.7 * u_min_px.y, 3.0 * kM * u_px_per_unit));
   // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
   // the sample segment under its centre, which turns in steps on curves (T-047). Its real length, never
   // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
@@ -1734,7 +1747,7 @@ void main() {
   // street corner is tighter than a car is long, T-4075). k: curvature, 1/px, towards +nrm; ends: where
   // the drawn ends lie across the frame (the drawn pill can be longer than the chord).
   float k = 0.0, ends = 0.0;
-  if (!bus && sl > 1e-3) {
+  if (!bus && !cabin && sl > 1e-3) {
     float hc = 0.5 * sl, s = dot(c.xy / c.w * half_vp - 0.5 * (bs + fs), nrm);
     k = clamp(-2.0 * s / (hc * hc + s * s), -2.0 / px.x, 2.0 / px.x);
     float hx = 0.5 * px.x;
@@ -1797,9 +1810,10 @@ void main() {
   }
   v_empty = mix(lc, vec3(1.0), 0.18);
   v_front = g_run == 0 ? 1.0 : -1.0;
-  v_consist = vec2(u_detail ? totalM * kM * u_px_per_unit : px.x, offsetM * kM * u_px_per_unit);
+  v_consist = vec2(u_detail && !cabin ? totalM * kM * u_px_per_unit : px.x, offsetM * kM * u_px_per_unit);
   v_detail = u_detail ? 1.0 : 0.0;
-  v_cab = u_detail && (g_run == 0 ? float(car) == cars - 1.0 : car == 0) ? 1.0 : 0.0;
+  // (-1: a cabin, for its corners)
+  v_cab = cabin ? -1.0 : u_detail && (g_run == 0 ? float(car) == cars - 1.0 : car == 0) ? 1.0 : 0.0;
 }`;
 
 // A capsule at city scale, or separate rounded cars close up (T-103), with a white edge.
@@ -1833,7 +1847,7 @@ ${SHAPE_GLSL}
 void main() {
   // along the train's bend and across it (T-189)
   vec2 p = arc(v_uv, v_k);
-  float r = v_detail > 0.5 || v_boat > 0.5 ? min(2.0 * u_dpr, v_px.y * 0.22) : v_px.y * 0.5;
+  float r = v_cab < -0.5 ? v_px.y / 3.0 : v_detail > 0.5 || v_boat > 0.5 ? min(2.0 * u_dpr, v_px.y * 0.22) : v_px.y * 0.5;
   vec2 q = abs(p) - (v_px * 0.5 - r);
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   if (v_boat > 0.5) {
@@ -1898,6 +1912,7 @@ void main() {
     vec4 O, R; int rowL, rowO, rr; float rd; bool cs, ce;
     otherRow(line, gr, a_bay, O, rowL, rowO, cs, ce);
     v_pos = trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d, R, rr, rd);
+    v_pos.z *= g_turn;
   } else v_pos = vec3(1e9);
   gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
 }`;

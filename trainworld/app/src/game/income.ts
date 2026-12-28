@@ -14,7 +14,6 @@
 
 import table from "./countryIncome.json";
 import fareBits from "./fareBits.json";
-import { nextRules } from "./trackBuild";
 
 export const FARE_W_REF = 4.4;
 export const FARE_Y_REF = 90000;
@@ -40,17 +39,17 @@ const hundredth = (v: number) => Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.ro
 
 /** T-2669 (T-2668 option N): a country's train running costs over the world price list (the US's),
  * (its GDP per head over the US's)^`RUN_E`, to a hundredth; 1 outside every zone or for a country
- * without a figure. Mostly wages, so they follow income; construction and trains stay at world prices, and
- * upkeep but for the next rules (`upkeepScale`). */
+ * without a figure. Mostly wages, so they follow income, as upkeep does (`upkeepScale`); construction and trains stay at
+ * world prices. */
 export const RUN_E = 0.5;
 export const runScale = (country: string | null | undefined): number => {
   const g = country ? GDP[country] : undefined;
   return g ? Math.max(0.01, Math.round((g / GDP.US) ** RUN_E * 100) / 100) : 1;
 };
-/** T-7983: a country's upkeep over the world price list, which is France's: under the next rules its running costs over
+/** T-7983: a country's upkeep over the world price list, which is France's: its running costs over
  * France's; 1 outside every country and for one without an income figure. */
 export const upkeepScale = (country: string | null | undefined): number =>
-  nextRules() && country && GDP[country] ? runScale(country) / runScale("FR") : 1;
+  country && GDP[country] ? runScale(country) / runScale("FR") : 1;
 /** T-2669: a line's running cost factor, its running km split between regions (`[zone, share]`,
  * game/regionMoney.ts `lineShares`'s `run`) each at its country's `runScale` (or another `scale`); 1 with none. */
 export function runFactorOf(shares: readonly [string, number][] | undefined, countryOf: (zone: string) => string | null | undefined, scale = runScale): number {

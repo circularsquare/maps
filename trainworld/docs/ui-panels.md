@@ -864,9 +864,9 @@ the value of the track and stations built, and the loan.
 
 **Yesterday and today**: fares, running trains, upkeep, the loan's payments
 while a loan is out or was paid yesterday (the network's only, never a region's), new trains,
-construction, net. Upkeep's hover has dollars per km of viaduct, the other levels as multiples of it, dollars per station, high speed
-rail's multiple and the station upgrades' share (`upkeepLines`; under the next rider rules high speed rail's own dollars per km, and
-what a train and a tram pay per km they run); Running trains' hover has the rate per km and per car. Headed by the Lines and Stations
+construction, net. Upkeep's hover has dollars per km of viaduct, the other levels as multiples of it, dollars per station and per
+rider boarding or disembarking there, dollars per underground station, high speed rail's own dollars per km of viaduct, what a
+train and a tram pay per km they run (`upkeepLines`), and the station upgrades' share; Running trains' hover has the rate per km and per car. Headed by the Lines and Stations
 tabs' place-or-world toggle (one setting
 for all three): with the place on, these figures and History are that region's (the
 place's hover adds how a region's money is counted), with the globe the network's. A region with

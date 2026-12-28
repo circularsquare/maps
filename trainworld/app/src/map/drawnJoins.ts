@@ -1,11 +1,11 @@
-import { F_BLUEPRINT, F_TRAM, LANE_ONE } from "./networkTypes";
+import { F_BLUEPRINT, LANE_ONE, lookWidth } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, isPairCrossover, LINE_PAIR, type I5Break } from "../workers/railPolylines";
 import { acrossAt, BAND_SHARE, bandWidth, lineShiftPx, placeRow, readRailOff } from "./bandConstants";
 import { PLACE_KEYS, placeAt, placeScale } from "./linePlace";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
 import { bandFold, LANE_M, placesClosed } from "./rendererParts";
-import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineRampPx, lineSpreadPx } from "./strokeWidth";
 import type { LineEntry } from "./networkLines";
 
 export interface BandView {
@@ -77,7 +77,7 @@ export function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, 
     miss = Math.hypot(x + axis.x * offset - rx, y + axis.y * offset - ry) / k;
   }
   const blueprint = (flags & F_BLUEPRINT) !== 0;
-  const lineK = LINE_K * ((flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1);
+  const lineK = LINE_K * lookWidth(flags);
   const place = s.places && s.band ? placeRow(s.band, seg, side) : -1;
   const at = ({ placeScale, line, closed, perM, G }: BandView) => {
     const loneW = line * lineK;

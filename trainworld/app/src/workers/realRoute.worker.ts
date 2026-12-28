@@ -18,8 +18,7 @@
 // The reach (T-839): every chain the search could get to from the first click under the same turn
 // rule, sent for the part of it in view so the map can light it up.
 
-import { nextRules, setChannel, type Channel } from "../game/trackBuild";
-import init, { TrackApi, use_next_rules } from "../wasm/track/sim";
+import init, { TrackApi } from "../wasm/track/sim";
 import { NEW_GAME_FRAME } from "../game/cities";
 import { EARTH_R } from "../game/frame";
 import { inRing, ringBox } from "../game/rings";
@@ -28,7 +27,6 @@ import { keepUnlessRejected, patientFetch } from "./patientFetch";
 import { followFor, isTramFollow, type SnapMode } from "../game/realFollow";
 
 export type ToRouter =
-  | { kind: "channel"; channel: Channel }
   | { kind: "init"; graphs: string }
   /** the Real world network is All: the graphs' extra files (freight and abandoned track) are loaded and followed (T-3495) */
   | { kind: "extra"; on: boolean }
@@ -609,13 +607,7 @@ function lineOf(legs: Leg[], start: Cand, end: Cand): { line: Float64Array; leng
 // ---------------------------------------------------------------- messages
 
 let api: TrackApi | null = null;
-let apiReady: Promise<void>;
-async function startApi(channel: Channel) {
-  setChannel(channel);
-  await init();
-  if (nextRules()) use_next_rules();
-  api = new TrackApi(NEW_GAME_FRAME.lon, NEW_GAME_FRAME.lat, true);
-}
+const apiReady = init().then(() => { api = new TrackApi(NEW_GAME_FRAME.lon, NEW_GAME_FRAME.lat, true); });
 
 /** Work this long between looks at the messages, ms (T-754). */
 const TRACE_SLICE_MS = 25;
@@ -679,9 +671,7 @@ self.onmessage = (ev: MessageEvent<ToRouter>) => {
 };
 
 async function handle(m: ToRouter) {
-  if (m.kind === "channel") {
-    apiReady = startApi(m.channel);
-  } else if (m.kind === "init") {
+  if (m.kind === "init") {
     graphBase = m.graphs;
     void sendCover();
   } else if (m.kind === "extra") {

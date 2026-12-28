@@ -8,7 +8,6 @@ import type { DiagramMode } from "../diagram/view";
 import type { MessageKey } from "../i18n";
 import type { Icon } from "../map/icons";
 import { MODE_ICON_COLOURS } from "./palette";
-import { nextRules } from "./trackBuild";
 import { TRACK_TYPES } from "./trackKinds";
 import type { LineType, TransitMode } from "./transitModes";
 import { autoKind, buildModes, setTrackType, STATION_TRACKS, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
@@ -37,8 +36,6 @@ export interface ModeSpec {
   colour: string;
   /** Default checkbox state in the Modes window; omitted for always-offered modes. */
   gear?: boolean;
-  /** Offered only under the next rules. */
-  next?: boolean;
   /** Route-mode shortcut key (lowercase), e.g. "u" for bus, "o" for ferry. */
   key?: string;
   /** Help panel Keys row label for `key`, e.g. "help.newBusLine". */
@@ -53,8 +50,8 @@ export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } =
   train: { id: "train", name: "transitModes.train", icon: "train", group: "trains", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
   hsr: { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", group: "trains", colour: MODE_ICON_COLOURS.hsr, gear: true },
   tram: { id: "tram", name: "transitModes.tram", icon: "tram", group: "ownTrack", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
-  monorail: { id: "monorail", name: "transitModes.monorail", icon: "monorail", group: "ownTrack", colour: MODE_ICON_COLOURS.monorail, gear: false, next: true },
-  rubberTyred: { id: "rubberTyred", name: "transitModes.rubberTyred", icon: "rubberTyred", group: "ownTrack", colour: MODE_ICON_COLOURS.rubberTyred, gear: false, next: true },
+  monorail: { id: "monorail", name: "transitModes.monorail", icon: "monorail", group: "ownTrack", colour: MODE_ICON_COLOURS.monorail, gear: false },
+  rubberTyred: { id: "rubberTyred", name: "transitModes.rubberTyred", icon: "rubberTyred", group: "ownTrack", colour: MODE_ICON_COLOURS.rubberTyred, gear: false },
   bus: { id: "bus", name: "transitModes.bus", icon: "bus", group: "streets", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
   ferry: { id: "ferry", name: "transitModes.ferry", icon: "ferry", group: "water", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
 };
@@ -112,11 +109,9 @@ export function setModeChecked(m: GearMode, on: boolean): void {
 export const modesHeld = signal<ReadonlySet<TransitMode>>(new Set());
 
 /** Whether mode `m`'s build and setup controls are offered: while its box is ticked or the game already has some of it;
- * always for a mode with no box, and under the published rules, which have no mode of the next ones. A control describing what is active or picked now stays
- * with it (the open bus or ferry tool, a pick holding tram or high-speed track). */
+ * always for a mode with no box. A control describing what is active or picked now stays with it (the open bus or ferry tool, a pick holding tram or high-speed track). */
 export function modeShown(m: TransitMode): boolean {
-  if (MODE_BY_ID[m].next && !nextRules()) return false;
-  return !nextRules() || MODE_BY_ID[m].gear === undefined || modeChecked(m as GearMode) || modesHeld.value.has(m);
+  return MODE_BY_ID[m].gear === undefined || modeChecked(m as GearMode) || modesHeld.value.has(m);
 }
 
 /** What the station tool places, in the bar's order (track types are `TRACK_TYPES`, game/trackKinds.ts). */
@@ -137,7 +132,7 @@ export function stationKindShown(k: StationKind): boolean {
   return modeShown(STATION_KINDS[k].mode);
 }
 
-// When a mode is unticked (or a browser remembers a type these rules don't offer), a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto
+// When a mode is unticked (or a browser remembers a type whose mode is unticked), a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto
 // once Train is the only kind left (its button goes with the kind row).
 effect(() => {
   if (!trackTypeShown(trackType.value)) setTrackType(2);

@@ -265,13 +265,6 @@ class TestPlanTests(unittest.TestCase):
             self._run_main(["test", "my_case"], changed)
             self._run_main(["test", "--full"], (), checks=3)
 
-    def test_next_run_ignores_live_results(self):
-        for args in (dict(worker="run-a", stamped=True), dict(passed=True)):
-            writes, commands = self._run_main(["test", "--full", "--next"], checks=0 if args.get("stamped") else 3, **args)
-            self.assertTrue(commands)
-            self.assertNotIn(mock.call(agent_cargo.TESTED, "abc123"), writes.call_args_list)
-            self.m_record.assert_not_called()
-
     def test_main_full_run_stamps_tested(self):
         full = [["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2"]]
         plain = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]

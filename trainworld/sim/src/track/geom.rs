@@ -502,7 +502,7 @@ pub fn fit_shape<V: Vertex>(v: &[V], scaled: bool, cap: f64) -> Fit {
     f
 }
 
-/// `fit_capped` for track whose smallest radius is `r_min` (T-2927: a tram kind's 18 m; T-3082:
+/// `fit_capped` for track whose smallest radius is `r_min` (T-2927: a tram kind's 15 m; T-3082:
 /// high-speed track's 50 m): a curve of `r_min` up to `MIN_RADIUS` is no `RadiusTooSmall`, and a
 /// curve under `r_min` above `MIN_RADIUS` is one.
 pub fn fit_min(v: &[Pi], scaled: bool, cap: f64, r_min: f64) -> Fit {
@@ -1086,7 +1086,6 @@ mod tests {
     /// no limit.
     #[test]
     fn ramps_take_the_room_they_have_and_set_their_speed() {
-        let _live = crate::track::params::live_rules_for_test();
         let p = |x: f64, l: i8| Pi::new(x, 0.0, 0.0, Lv::of(l));
         let kmh = |f: &Fit, old: bool, cap: f64| limits(&f.pieces, &f.vert, old, cap / 3.6).iter().map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
         let hsr = Ramps::of(400, TrackKind::HighSpeed);
@@ -1101,7 +1100,7 @@ mod tests {
         assert!((kmh(&f, false, 320.0) - 200.0).abs() < 1e-9);
         let lims = limits(&f.pieces, &f.vert, false, 320.0 / 3.6);
         assert!(lims.len() == 1 && lims[0].ramp);
-        // 119 m is under rail's 120 m floor; 120 m fits at 96 km/h; tram track's 80 m floor takes 80 m at 64 km/h and refuses 79 m
+        // 119 m is under rail's 120 m floor; 120 m fits at 96 km/h; tram track's 75 m floor takes 75 m at 60 km/h and refuses 74 m
         let f = with_ramps(hsr, || fit(&[p(0.0, 0), p(RAMP_FLOOR - 1.0, 1)]));
         assert!(f.issues.contains(&GeomIssue::RampTooShort(0, RAMP_FLOOR as u16)));
         let f = with_ramps(hsr, || fit(&[p(0.0, 0), p(RAMP_FLOOR, 1)]));

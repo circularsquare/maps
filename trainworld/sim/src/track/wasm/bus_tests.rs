@@ -2294,16 +2294,40 @@ fn a_redrawn_bus_route_keeps_the_ends_left_in_place() {
         station_at(&mut a, x, 100.0, "Near");
     }
     let ids = |k: [usize; 2]| k.map(|k| st[k] as f64);
+    // x, y and station per stop
+    let quoted = |q: &[f64]| q[4..4 + 4 * q[3] as usize].chunks_exact(4).map(|c| [c[0], c[1], c[3]]).collect::<Vec<_>>();
+    let made = |a: &TrackApi| stops(a, b).iter().map(|c| [c[1], c[2], c[5]]).collect::<Vec<_>>();
     for (route, ends) in [(vec![from, [4000.0, 900.0], to], ids([1, 3])), (vec![to, from], ids([3, 1])), (vec![from, [4000.0, 80.0]], ids([1, 2]))] {
         let quote = a.bus_quote(b, &street(&route));
         assert_eq!(a.set_bus_route(b, &street(&route)), 0, "{}", a.issues());
         assert_eq!(ends_of(&a, b), ends, "{route:?}");
-        let made: Vec<[f64; 2]> = stops(&a, b).iter().map(|c| [c[1], c[2]]).collect();
-        let quoted: Vec<[f64; 2]> = quote[4..4 + 3 * quote[3] as usize].chunks_exact(3).map(|c| [c[0], c[1]]).collect();
-        assert_eq!(quoted, made, "{route:?}");
+        assert_eq!(quoted(&quote), made(&a), "{route:?}");
     }
     station_at(&mut a, 3960.0, 100.0, "Nearer");
     assert_eq!(ends_of(&a, b), ids([1, 2]));
+    // a constructed line redrawn to a blueprint station ends there once it is constructed
+    assert_eq!(a.construct_line(b), 0, "{}", a.issues());
+    let brt = |a: &mut TrackApi, x: f64, y: f64| {
+        assert_eq!(a.add_brt_station(x, y, 0.0, "Road".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        a.last_brt_station()
+    };
+    // short of the route's end, so the stop built at the end below is past it
+    let drawn = brt(&mut a, 4975.0, 100.0);
+    let route = street(&[from, [5000.0, 80.0]]);
+    let quote = a.bus_quote(b, &route);
+    assert_eq!(quoted(&quote).last().unwrap()[2], drawn as f64);
+    assert_eq!(a.set_bus_route(b, &route), 0, "{}", a.issues());
+    let nearer = brt(&mut a, 5000.0, 70.0);
+    assert_eq!(a.construct(&[], &[nearer]), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(ends_of(&a, b)[1], nearer as f64);
+    assert_eq!(a.construct(&[], &[drawn]), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(ends_of(&a, b)[1], drawn as f64);
+    let saved = a.save();
+    assert!(a.load(&saved));
+    assert_eq!(ends_of(&a, b)[1], drawn as f64);
 }
 
 /// T-7544: a loop's one end stays at its station too, and one built nearer its closing point is no stop beside it.

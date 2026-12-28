@@ -26,7 +26,7 @@ import { display } from "../game/ui";
 import type { LineInput, StationInput } from "../game/types";
 import { linesAtMap, world } from "../game/world";
 import { Faces, type Mood, type PlatformSpot } from "./faces";
-import { lineAt, platformShapeAt, profileS, stationIndexOf } from "./networkEval";
+import { goneS, lineAt, platformShapeAt, stationIndexOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { toLngLat } from "./geo";
 import type { Overlay } from "./overlay";
@@ -237,7 +237,7 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
       const run = profileRun(profile), lst = w.lineStats[vl.line.id];
       const S = lst?.stopS?.[run];
       if (!S) continue;
-      const sNow = profileS(net, profile, tau), sPrev = profileS(net, profile, Math.max(0, prev - dep));
+      const sNow = goneS(net, profile, tau), sPrev = goneS(net, profile, Math.max(0, prev - dep));
       if (sNow <= sPrev) continue;
       for (const { k, s } of vl.runs[run]) {
         // the train's offset passes the stop's (the first stop is where the trip starts: not an arrival)

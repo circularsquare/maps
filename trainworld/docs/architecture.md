@@ -1287,7 +1287,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   arrives is compared with it: the same one takes its place with no second look, a different one
   takes the result down and is looked up as on any load.
 - **Old saves convert on load** and their lines keep running (goal Saves 1 in `GOALS.md`).
-- **The 0.6 preview** [T-7694] uses `anitabuilder-next` and prefixes local and session storage keys with `next:`. It has no account or sharing. Open a downloaded game there to play a separate copy. Only the preview writes `rules: "next"` in the header. Live and beta treat it as newer, and shared copies refuse it before dropping unknown fields. Earlier builds see an unknown field.
+- **Saves from the 0.6 preview** [T-7694, T-7795] have `rules: "next"` in the header. They open like any other; nothing writes the field now, and builds before 0.6 refuse it as a newer save.
 - **The beta's saves** [T-5215, T-7482; `game/trackBuild.ts`, `workers/saveFile.ts` `betaSavesMoved`]: a beta series keeps its
   games under a name of its own (`BETA_CHANNEL`: its database, its localStorage prefix and the mark on its account games), so
   the main game never lists them. Once the series is released, `MERGED_BETA` names it and the main game takes its games in: the page moves each slot,

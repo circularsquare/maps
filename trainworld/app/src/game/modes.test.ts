@@ -4,7 +4,6 @@ import "./bubbleTestEnv";
 import "./clock"; // before world: the game modules import each other in a loop
 import { MODES, modeShown, modesHeld, setModeChecked } from "./modes";
 import { noteModesHeld } from "./modesHeld";
-import { setChannel } from "./trackBuild";
 import type { WorldView } from "./types";
 import { setTrackType, trackType } from "./ui";
 import { setEditSink, undo, world } from "./world";
@@ -17,9 +16,6 @@ const shown = () => MODES.map((m) => m.id).filter(modeShown);
 
 setModeChecked("tram", false);
 setModeChecked("ferry", false);
-same(shown(), ["train", "hsr", "tram", "bus", "ferry"], "published play ignores the boxes");
-
-setChannel("next");
 same(shown(), ["train", "hsr", "bus"], "an unticked mode hides");
 modesHeld.value = new Set(["tram"]);
 same(shown(), ["train", "hsr", "tram", "bus"], "shown again when the game has some");

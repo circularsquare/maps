@@ -3,7 +3,6 @@
 import "./bubbleTestEnv";
 import "./clock"; // before world: the game modules import each other in a loop
 import { setModeChecked, trackTypeShown } from "./modes";
-import { setChannel } from "./trackBuild";
 import { TRACK_SPECS, TRACK_TYPES } from "./trackKinds";
 import { buildLevel, setTrackType } from "./ui";
 
@@ -14,10 +13,7 @@ function same(got: unknown, want: unknown, msg: string) {
 
 const rows = Object.values(TRACK_TYPES);
 same(rows.filter((r) => !Object.values(TRACK_SPECS).includes(r.kind)).map((r) => r.type), [], "rows with no kind in the simulation");
-same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types in published play");
-
-setChannel("next");
-same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types under the next rules");
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types as the boxes start");
 setModeChecked("monorail", true);
 same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "busway"], "types with Monorail ticked");
 setModeChecked("rubberTyred", true);

@@ -13,7 +13,7 @@ import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
 import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
-import { LANE_ONE, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, F_TRAM, type NetworkBuffers } from "./networkTypes";
+import { LANE_ONE, lookWidth, trainsDrawn, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
@@ -21,7 +21,7 @@ import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
 import { acrossAt, BAND_SHARE, bandCount, lineShiftPx, placeRow, RAIL_OFF_RANGE_M, readRailOff } from "./bandConstants";
 import { placeAt } from "./linePlace";
-import { LINE_K, lineWidthEased, trafficWidth, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, lineWidthEased, trafficWidth } from "./strokeWidth";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -206,7 +206,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     if (accept && !accept(i)) continue;
     if (skip?.(i)) continue;
     const flags = line ? net.lines.flags[i] : 0;
-    const tw = (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1;
+    const tw = lookWidth(flags);
     const kindK = LINE_K * tw, riders = wide ? wide[i] : 1;
     const col = line ? net.lines.colour[i] : -1;
     const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
@@ -520,6 +520,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
       const owner = profileLine(prof);
       if (hidden.lines.has(owner)) continue; // T-3420
+      if (!trainsDrawn(n, owner, r.detailedTrains)) continue;
       const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, look, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {

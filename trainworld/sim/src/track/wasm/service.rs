@@ -765,13 +765,14 @@ impl TrackApi {
     }
     fn push_phases(&self, line: usize, out: &mut Vec<f32>) {
         let Some(l) = self.svc_geom(line as u32) else { return };
+        let mut push = |r: usize, p| out.extend(l.drawn_phases(r, p).iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
         for r in 0..2 {
             for k in 0..SLOTS {
-                out.extend(l.runs[r].prof[k].phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
+                push(r, &l.runs[r].prof[k]);
                 // T-3346 stage 2: its variants after it, as `profile_meta` counts them
                 if self.w.net.slot_worked(k) {
                     for x in l.runs[r].vars[k].iter() {
-                        out.extend(x.prof.phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
+                        push(r, &x.prof);
                     }
                 }
             }

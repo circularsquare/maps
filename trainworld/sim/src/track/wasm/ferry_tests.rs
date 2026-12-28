@@ -388,8 +388,6 @@ fn riders_wait_at_ports() {
 #[test]
 fn boat_sizes_carry_buy_run_and_undo() {
     use crate::track::ferry::Boat;
-    // the next rules give Medium a faster start than Large
-    let live = crate::track::params::live_rules_for_test();
     let mut a = api();
     let (p, q) = (port(&mut a, 0.0, "A"), port(&mut a, 20000.0, "B"));
     let l = ferry_line(&mut a, &[p, q], &straight(&[0.0, 20000.0], &[0, 1], 45.0));
@@ -410,12 +408,13 @@ fn boat_sizes_carry_buy_run_and_undo() {
     assert!((cash - a.cash() - large as f64 * LARGE_BOAT_PRICE).abs() < 1e-6, "{}", cash - a.cash());
     let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 20.0 * TrainType::LargeBoat.spec().run_train_km * ECONOMY / 1e6;
     assert!((run_hour(&a, 0) - hour).abs() < 1e-12, "{} {hour}", run_hour(&a, 0));
-    assert_eq!(a.stop_times(l, 0, 0)[1], run_m, "Large runs at Medium's speed");
+    // at Medium's speed, but slower to start and stop
+    let longer = a.stop_times(l, 0, 0)[1] - run_m;
+    assert!((longer - 45.0 / 3.6 * (1.0 / 0.15 - 1.0 / 0.2)).abs() < 0.1, "{longer} s longer");
     // undone: Medium again with its old dwell, the Large boats kept as spares
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!((a.ferry_boat(l), a.w.net.line_stand_s(l)), (Boat::Medium.code(), (60.0, 300.0)));
     assert_eq!(cars_needed(&a.w)[6], 0);
-    drop(live);
     // Small: 160 riders, 65 km/h in open water, so the run is shorter, at US$15M a boat
     let cash = a.cash();
     assert_eq!(a.set_ferry_boat(l, Boat::Small.code()), 0, "{}", a.issues());

@@ -57,6 +57,8 @@ unfinished features players don't get.
    When a beta merges into the main game, take `channel: "beta"` off that series' entries in app/src/ui/updates.ts on that branch.
    She reads the unpublished changelog on the board, its one place: never put it in a file or message for her. The start-menu line is hers,
    written there too: publish what is there, never ask for it. A file of new text holds only what the board doesn't show.
+   **Until 0.6 is out**, a repair for live players is built from a new branch at 56ff0943c (the first parent of e9fe8040a), never from
+   master or the tip of `release-0.5.2.1`: both have the 0.6 rules and prices. Keep the branch `release-0.5.2.1`.
 4. When she asks when an update goes out, read `notes/release-timings.md`; otherwise say only what is left (docs/orchestrator.md "Telling
    her"). Add a row after each publish.
 
