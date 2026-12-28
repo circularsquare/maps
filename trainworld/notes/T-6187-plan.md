@@ -16,3 +16,6 @@ VERDICT: simplest
 
 ## Production files
 - `trainworld/sim/src/track/wasm/stroke.rs#ghost_tangent`
+
+**Call at the end, 12-28 (orchestrator):** the game look for two maglev tracks stops at moving against still; the placed track was compared with four. That is enough: the Rust test compares the preview with the routed track for two maglev tracks at both spacings. No further check.
+
