@@ -118,13 +118,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
-- T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence (taking, 2026-12-28, agent t8171)
+- T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
   - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
   - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} {waits:part 1 of T-7911 on master (trainGuard.ts); then Opus, plan checked} A turning train shows twice at a line's end
+- T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end
   - Context: Measured, notes/T-8188.md: an old trip is drawn for 180 s after it arrives, but the train's next trip can leave sooner when it was moved for the 90 s least gap. One train then shows twice for 2 to 89 s: about a third of turnarounds on a tight line, at any end.
   - Goal: A line draws as many trains as it runs, and none appears or vanishes at a line's end
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -241,10 +241,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures
-  - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
-  - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
-  - Other: Plan: notes/T-8002-plan.md
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
@@ -261,13 +257,13 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8180 [P2] {L:other-modes} {waits:T-7911 part 1 on master (networkLines.ts)} Maglev lines look different from regular ones zoomed out
+- T-8180 [P2] {L:other-modes} Maglev lines look different from regular ones zoomed out
   - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
   - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
 - T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8182 [P2] {L:other-modes} {waits:T-8002 on master (params.rs); one run with T-8137} Trains cost 50 cents more per car-km to run
+- T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run
   - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
   - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -383,10 +379,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8163 [P3] {L:track-simplify} Waypoint clicked on a one-way loop's other rail
   - Context: From T-8148's look at the landing build: on a one-way loop over double track, a waypoint put on the rail the line doesn't use is accepted, but goes between two other stops, with empty rows in the list. No player reported it. Steps and pictures: notes/T-8148.md.
   - Goal: A waypoint on the rail the loop does not use goes between the stops where the player clicked, or is refused there.
-- T-8167 [P3] {L:track-simplify} One way to number a piece's tracks
-  - Context: Two functions, line_path_tracks and line_back_tracks, still number tracks the way T-8153 drops, and no app code reads them. checks/lib/edit-steps.mjs passes such a number where a slot is expected, so its waypoint steps can land on the wrong track. Kept apart because it shifts the edit counts between a tree and master.
-  - Goal: Both functions are gone and the edit counts put waypoints on the track they name
-  - Other: notes/T-8153-plan.md
 - T-8169 [P2] {L:track-simplify} {waits:Anita} Show and pick each line's platforms without a switch
   - Need from Anita: Yes to the design in notes/platforms-per-line-design.md
   - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md. After T-7911's first landing.
@@ -416,7 +408,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
 - T-7911 [P2] {L:track-rework} Terminals work the way players expect
-  - Context: {after:T-8153} Anita approved the design and rules 12-28. notes/T-7911-plan.md (b622220b6 or later, checked twice), six landings in order: 1 Neon, starts once T-8153 is in; 2 Opus, also after T-8157; 3 Opus; 4 and 5 Neon; 6 Opus. Never publish 3, 4 or 5 without 6. Test changes outside the plan's table go to the track lead.
+  - Context: Landing 1 of notes/T-7911-plan.md is in: the app draws a line's end by platform number, for any count; nothing a player sees. Left, landings 2 to 6: lines use the platforms the player picks at a Terminal, new lines take free ones, and crossovers are laid once per throat. Never publish 3, 4 or 5 without 6.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
 - T-7961 [P3] {L:track-rework} Crossovers where trains must turn away from a stop
@@ -515,9 +507,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners
-  - Context: The walk (checks/walk.mjs) has not run since 12-15: its guard against newer commits stops it on nearly every build. Fix that, and let it read the drawing banners on three held saves. Simpler form from notes/T-7182-check.md, about 40 lines. Would not have caught T-8185. Plan: notes/T-7182-plan.md
-  - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
