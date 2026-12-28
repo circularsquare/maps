@@ -484,7 +484,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops (taking, 2026-12-27, agent t8017)
+- T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops
   - Context: Anita 12-27: a waypoint should be just like a stop. Landing B of T-8011's plan, after A (T-8011: one type holds a line's stops and waypoints). Opus, about 3 h. Its check (notes/T-8011-check2.md) found loading, pasting and five carry cases to settle first. Plan to come: notes/T-8017-plan.md.
   - Goal: A waypoint is an entry among a line's stops, and edits keep it where the player put it
 - T-8050 [P1] {L:track-simplify} {waits:T-8017, whose code it changes} A line is one circle of stops, with no ends
@@ -655,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8093 [P1] {L:landings} Full tests run in the cloud count for a landing
+- T-8093 [P1] {L:landings} Full tests run in the cloud count for a landing (taking, 2026-12-27, agent t8093)
   - Context: After every sim landing agent-tree.mjs finish runs the full Rust tests on this computer, unless that exact sim/ passed here; on 12-27 cores were full for over four hours. Cloud builders already run both suites on a pushed commit. A plan first: how a result is tied to the exact code, and what still runs here.
   - Goal: A landing no longer waits for cores to run tests the cloud has run on the same code
 
@@ -801,6 +801,12 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5740 [P4] {L:demand-ideas} Pilgrimage and festival travel surges
   - Context: Your 12-07 idea: Hajj (Mecca, the Haramain high-speed line and the Mashair metro) as a demand event, maybe others: Kumbh Mela (Prayagraj), Chhath (Bihar), Rath Yatra (Puri), Durga Puja (Kolkata), Arbaeen (Karbala), Eid homecoming (Indonesia's mudik), Chinese New Year. A complicating factor for demand, so the design comes to you first.
   - Goal: Big yearly pilgrimages and festivals bring their real crowds to the places they happen.
+- T-8096 [P4] {L:demand-ideas} Placeable attractions in a sandbox
+  - Context: Anita 12-27: "custom addable POI demand", "just for destinations", "we can just do attraction right?". Spot, name, icon, visitors a year. Needs a limit by people nearby and visits at its own pin. Malls and offices are out. Not asked to be built yet. Near T-263, T-3857.
+  - Goal: In a sandbox a player can place, edit and delete an attraction, sees its expected visitors first, and a station at its gate gets them
+- T-8097 [P4] {L:demand-ideas} Free build mode with homes, offices and malls for money
+  - Context: Anita 12-27: "be able to plop a house anywhere for money. separate game mode i guess", "we can pursue this maybe in the future". The network must not decide how much can be built. Someday; suggestions she hasn't approved: notes/T-8095.md.
+  - Goal: A design for her to approve, when she picks it up
 
 ### Performance
 
