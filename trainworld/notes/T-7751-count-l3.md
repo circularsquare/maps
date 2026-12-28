@@ -13,7 +13,7 @@ From the builder's print and three scenes (end of `T-7751-count-l3-result.md`) a
   - It does nothing for the 22. Those need the placer to follow `stub_walk`'s limits too, and why they go unused isn't proven.
   - What it could save is time: one or more extra rounds when such a line's stops are edited. Not measured by itself.
   - Take it up again if a player's stop click is slow for this reason, or a player gets a crossover their trains don't use. The design is ready: walk outward from the stop over the pieces this turn's train comes in on and goes out on again, piece by piece, and stop where they part.
-- **One thing to settle before T-7751 closes: T4B on the big save** kept a crossover its trains don't cross. `lay_used` should have taken it off (T-7892), and a player would pay for it. One print from the count's tree: for that single, what `line_crossovers` and `waits_for` say in `spares`, and the round trip with and without it.
+- **Settled 12-28: `T-7751-plan3.md`** (the line doesn't use it; `lay_input` kept it for 0.0012 s, and `spares` is right). What was asked: T4B on the big save kept a crossover its trains don't cross. `lay_used` should have taken it off (T-7892), and a player would pay for it. One print from the count's tree: for that single, what `line_crossovers` and `waits_for` say in `spares`, and the round trip with and without it.
   - `spares` calls it used, or waited for, when it isn't: that is a small fix in `spares`, with this line as its case.
   - The line does use it, or waits for it: nothing to do.
 - **What was folded in and stays open:** a Terminal whose crossover doesn't fit says nothing (T-6903, Anita's own, 12-17) and T-6898, now T-8116.
