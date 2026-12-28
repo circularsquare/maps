@@ -1,0 +1,4 @@
+# T-8162 plan
+
+**Call made mid-build, 12-28 11:43 (orchestrator, to t8162):** World data: good work, and yes to your fix of the Brunei gap. Make it in this tree, in notes/T-3688/kit/plan_edit.py: units named in the spec's moves count as wanted beside the held ones when load_units looks past the plan state (your want = move uids, missing = (held | want) - set(by)). Keep the one source of units; no second path. Check that both specs then run dry through the real command (plan_edit.py <spec>, never --go) with nothing live written: the wave files it writes stay in the tree's notes/T-8162/. Also run one older spec dry before and after the fix (notes/T-4823/plan_edit_THA.json copied to your scratch folder) and show its output is the same. If plan_edit.py's fixed main-tree path makes the tree's spec read main's plan, that is fine for a dry run; say so. No full pipeline suite again (nothing it covers changes): ruff and gates only. Report 'Code written', under 20 lines.
+
