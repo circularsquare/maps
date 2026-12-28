@@ -1,6 +1,6 @@
 # T-7911 L1 plan: a Terminal end turns on every platform it can reach
 
-**PAUSED, not to be built.** Anita, 12-28 about 12:06: "i feel like we're not really understanding what players want to do here", and she will follow up with the track lead. A helper's draft, not checked by me; no plan check was run and landing 2 wasn't written. Its reading of the code is worth keeping.
+**OVERTAKEN 12-28 afternoon, not to be built:** she wants picked platforms, not "any means every one" (`notes/platforms-per-line-design.md`). The finder below is still useful. Anita, 12-28 about 12:06: "i feel like we're not really understanding what players want to do here", and she will follow up with the track lead. A helper's draft, not checked by me; no plan check was run and landing 2 wasn't written. Its reading of the code is worth keeping.
 
 Read-only plan, 2026-12-28. [R] = read in the code, [I] = inferred. Rust paths below are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. L2 (ends that turn past the station) is `trainworld/notes/T-7911-plan-L2.md`.
 
