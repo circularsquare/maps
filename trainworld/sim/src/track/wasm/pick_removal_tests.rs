@@ -444,7 +444,7 @@ fn t7260_delete_past_platform_across_joint() {
                         }
                     };
                     if slot < 0 {
-                        let planned = a.removal_spans(&[e], &parts, &[], true);
+                        let planned = a.removal_spans(&vec![e; parts.len().max(1)], &parts, &[], true);
                         let issues = a.issue_kinds();
                         assert_matches(&a.w.net, &planned, &issues, "all");
                     } else {
@@ -477,14 +477,28 @@ fn t7260_delete_past_platform_across_joint() {
         let east = piece_between(&a, j, node_near(&a, 2000.0, 0.0));
         let (home, target, x) = if left { (east, west, 1097.2) } else { (west, east, 902.8) };
         assert_eq!(a.add_station_as(3, home, x, 0.0, 200, "Across".into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
-        check_stretches(&mut a, if left { "across_left" } else { "across_right" });
+        let dec = check_stretches(&mut a, if left { "across_left" } else { "across_right" });
         let len = a.w.net.edge_len[target as usize];
+        let station = a.w.net.anchors_by_record(home)[0].0;
+        // The platform crosses the joint by 2.8 m. Its 6.8 m keep moves to the first legal cut at 7 m.
+        for d in [1.0, 6.9] {
+            let frac = plane_frac(&a.w.net, target, if left { len - d } else { d });
+            for slot in [-1, 0, 1] {
+                let r = row_at(&dec[&target], slot, frac);
+                assert_eq!(r.station, Some(station));
+                assert!(!r.takes_platform, "past the joint the pick is the station");
+            }
+        }
         let spans = a.removal_spans(&[target], &[], &[], true);
         let (lo, hi) = if left { (0.0, len - 7.0) } else { (7.0, len) };
         assert_eq!(spans, vec![target as f64, lo, hi]);
         assert_eq!(a.delete_parts(&[target], &[], &[]), 0, "{}", a.issues());
         let kept: f64 = live_edges(&a).into_iter().filter(|&e| e != home).map(|e| a.w.net.edge_len[e as usize]).sum();
         assert!((kept - (len - (hi - lo))).abs() < 1e-5, "kept {kept}");
+        let stub = live_edges(&a).into_iter().find(|&e| e != home).unwrap();
+        let dec = check_stretches(&mut a, "platform_stub");
+        let r = row_at(&dec[&stub], -1, 0.5);
+        assert_eq!((r.station, r.takes_platform, r.why.as_str()), (Some(station), false, "StationTrack"));
     }
 
     // T-7762: parts are cut at planned branches as well as stations, so a click past both names the part under it.
@@ -543,10 +557,40 @@ fn t7260_delete_past_platform_across_joint() {
     parts.sort_unstable();
     assert_eq!(parts, [vec![1, 2], vec![2]]);
 
-    // Scene library fixtures: double_line, four_track, joint_station.
+    let (mut a, e) = scene(TEMPLATE_SIDE, 2);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 206.0, 0.0, 0.0], free(706.0, -450.0)), &[], 2, false), 0, "{}", a.issues());
+    let dec = check_stretches(&mut a, "short_between_branches");
+    for slot in [-1, 0, 1] {
+        let r = row_at(&dec[&e], slot, plane_frac(&a.w.net, e, 203.0));
+        assert_eq!((r.station, r.part_lo, r.part_hi), (None, 1, 2));
+        assert!(r.metres > 190.0, "{r:?}");
+    }
+
+    let (mut a, e) = scene(TEMPLATE_SINGLE, 1);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 206.0, 0.0, 0.0], free(706.0, -450.0)), &[], 2, false), 0, "{}", a.issues());
+    let dec = check_stretches(&mut a, "short_before_one_platform");
+    let rows = &dec[&e];
+    let bare = (0..2).find(|&s| row_at(rows, s, 0.5).station.is_none()).unwrap();
+    let r = row_at(rows, bare, plane_frac(&a.w.net, e, 203.0));
+    assert_eq!((r.station, r.part_lo, r.part_hi), (None, 1, 3));
+    assert_eq!(r.spans.last().unwrap().1, 1.0);
+
+    let (mut a, e) = scene(TEMPLATE_SIDE, 2);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 390.0, 0.0, 0.0], free(890.0, -450.0)), &[], 2, false), 0, "{}", a.issues());
+    let dec = check_stretches(&mut a, "short_beside_station");
+    let r = row_at(&dec[&e], -1, plane_frac(&a.w.net, e, 393.0));
+    assert_eq!(r.station, Some(a.w.net.anchors_by_record(e)[0].0));
+
     check_stretches(&mut double_line().a, "double_line");
     check_stretches(&mut four_track().a, "four_track");
-    check_stretches(&mut joint_station().a, "joint_station");
+    let mut joint = joint_station();
+    let dec = check_stretches(&mut joint.a, "joint_station");
+    for (e, f) in [(joint.xm, 0.99), (joint.my, 0.01)] {
+        assert_eq!(row_at(&dec[&e], -1, f).station, Some(joint.mid));
+        let bare: Vec<_> = (0..3).map(|s| row_at(&dec[&e], s, f)).filter(|r| r.station.is_none()).collect();
+        assert_eq!(bare.len(), 1);
+        assert_eq!(bare[0].spans, vec![(0.0, 1.0)]);
+    }
 
     // Long north-south piece at 50 deg N (Mercator): plane fractions match `net.project` and differ from `s / len`.
     let mut ns = TrackApi::new(0.0, 50.0, true);

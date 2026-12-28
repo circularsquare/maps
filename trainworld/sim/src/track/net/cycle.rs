@@ -122,7 +122,8 @@ pub struct EditFrom {
 
 impl EditFrom {
     /// The track the line edited into `d` is routed on: built track first while it was running, unless the player set
-    /// something not built yet, which leaves no built way to look for.
+    /// something not built yet or no one joined part of the built track holds all its stops and waypoints, which leaves
+    /// no built way to look for.
     pub fn see(&self, net: &Network, d: &LineData) -> LineView<'_> {
         self.see_stops(net, d.circuit.runs(), &d.stops, &d.circuit)
     }

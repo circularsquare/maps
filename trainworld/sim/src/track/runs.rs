@@ -87,8 +87,13 @@ pub struct Stand {
 }
 
 impl Stand {
+    /// The station nodes a train may stand at for this stop.
+    pub(crate) fn places(&self) -> [u32; 2] {
+        [self.node, self.serves]
+    }
+
     pub(crate) fn matches_node(&self, node: u32) -> bool {
-        node == self.node || node == self.serves
+        self.places().contains(&node)
     }
 }
 
