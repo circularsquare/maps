@@ -70,3 +70,13 @@ a one way stop", and the click does it. All three texts exist. Nothing changes o
 - `trainworld/app/src/map/stopMarkers.ts#*`
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/track-rules.md`
+
+## From the check (12-28), part of the build
+
+- One new test at most, and R49 keeps 5 named tests: put both checks (the two way ring, and the farther of two neighboring one way stops on an open
+  line) into one test, and merge the two `t7496_*` tests in `wasm/perdir_tests.rs` for its place in the row.
+- Built after T-7781: there the hover words are in `stationWords(id, op)`, not `hoverText`; keep `this.exact ||` in `shiftAdd`.
+- Step 4: if walking back finds no stop the other run serves, the place is the end of that run (`runs[other_r].len()`).
+- `oneLap` reads false on a broken one way loop, so the hover would offer a click that does nothing: read the line's own one way flag from the
+  saved line, not from its drawn geometry, or leave the hint out while the line is broken. Say which.
+- Commands: `npm run typecheck --prefix trainworld/app`, and `agent_cargo.py wasm` before the game run.
