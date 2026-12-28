@@ -24,6 +24,21 @@ Riders don't react to costs, so only money moves. Domestic long trips are a sixt
 - Against real: running and upkeep together come to $3.70 to $4.80 a car-km at US prices ($7.50 in the big save, whose trains are 3 cars), and
   about $2.60 on the typical save at Japan's prices. Real: $3.50 to $6 for cheap operators, Tokyo Metro 5.9, New York 11 (research/running-costs.md).
 
-**Proposal:** $0.50 more a car-km for every train type but maglev (train, intercity and tram $2.50, metro and high speed as they compare today: $3 and $3.50, monorail
+**Decided:** $0.50 more a car-km for every train type but maglev (train, intercity and tram $2.50, metro and high speed as they compare today: $3 and $3.50, monorail
 $2.50, rubber-tired metro $4). By the car, because quiet lines run short trains: 12% more on 2 cars, 20% on 8. Not flat upkeep, which quiet lines pay most.
-Metro stays $0.50 above Train (hers, 12-28). Maglev, cabins, buses and boats stay. Not decided: waits for her.
+Metro stays $0.50 above Train (hers, 12-28). Maglev, cabins, buses and boats stay. **Anita, 12-28: "ok we can try 50 cent per car km iguess."**
+
+## Plan
+**The rule:** every train type but maglev pays $0.50 more a car-km. The train-km part, wear, country prices, cabins, boats, buses and maglev stay.
+1. `sim/src/track/params.rs`, `run_car_km`: train, intercity, tram, monorail 2 to 2.5; metro 2.5 to 3; high speed 3 to 3.5; rubber-tired metro 3.5 to 4. Everything
+   else reads these rows (`money.rs` `run_costs`, `runningCost.ts` `wearShare`, the hovers in `format.ts`). `trackSpecs.ts` is generated.
+2. **Expected results that change, approved by this plan:** `blueprint_tests.rs:599` (4, 2.5); the rows of `fleet_tests.rs:604`; money totals in other tests that follow
+   from the new rate, each listed old and new. `moneyRules.test.ts:219` states its own rate and stays.
+3. Docs: `docs/track-and-service.md` 1165, 2772 to 2777 (a 4-car train $14 a train-km, 9 cars $26.50, 12 cars $34; high speed $5 and $3.50) and 3153; the tables in
+   docs that give metro, tram, monorail or rubber-tired metro's rate; the wiki pages that give a rate.
+4. Changelog, one raw item: "trains cost $0.50 more per car-km to run". Its note says maglev doesn't change. Strings: the hovers show the new figures, no wording changes.
+5. Check: Rust tests, typecheck, one screenshot of the train length hover. Then the profit of the typical and the big save against the table above (typical
+   about -6%, big about -4%), by the way T-8004 ran them.
+
+**Old games:** the new rate applies from loading on, as with any price change. **Done when** the figures above show in the game and the two saves land within 1 point.
+**Order:** `params.rs` is also in T-8181. Whichever is second rebases.
