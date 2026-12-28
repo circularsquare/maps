@@ -418,6 +418,37 @@ const clockAt = await import("../game/clock");
   }
 }
 
+// T-8155: a second hole with no local edit owes one quiet refresh, and a twice-refused refresh owes none
+{
+  const { h, solves, asked, result } = page(true), first = network(), shown = h.pub.days;
+  const pub = h.pub as unknown as { localEdits: number; refreshTimer: number; refreshNow(): void };
+  h.packs.opened.add(zone);
+  h.solver.dispatch(first, 0);
+  result(0, HOLE);
+  pub.refreshTimer = 0;
+  result(0, HOLE);
+  await settled();
+  assert(h.pub.days === shown && !h.failed && !demandUpdating.peek(), "the last finished figures stay");
+  assert(pub.localEdits === 0 && !!pub.refreshTimer, "with no local edit, a twice-refused solve still owes a refresh");
+  pub.refreshNow();
+  assert(asked() === 3 && !!solves[2].refresh && !solves[2].fresh && h.cur!.svc === first, "the refresh asks for the same network again");
+  pub.refreshTimer = 0;
+  result(0, HOLE);
+  assert(asked() === 4 && !!solves[3].refresh && !!solves[3].fresh, "a hole in the refresh retries once as a refresh");
+  result(0, HOLE);
+  await settled();
+  assert(!pub.refreshTimer && asked() === 4, "refused twice again, the refresh owes no other");
+  pub.refreshNow();
+  assert(asked() === 4, "and running refreshNow dispatches nothing");
+  // a rough solve refused once does not owe a refresh
+  h.solver.dispatch(first, 0);
+  h.cur!.rough = true;
+  pub.refreshTimer = 0;
+  result(0, HOLE);
+  await settled();
+  assert(!pub.refreshTimer && asked() === 5, "a refused rough solve owes no refresh");
+}
+
 // an edit held behind a whole solve: its zone in view is refined aside once edits have been quiet for a second
 {
   const { DemandAside } = await import("./demandAside");

@@ -683,8 +683,8 @@ one after an edit, the rounds with the barrier (docs/ui-panels.md "Status and bu
 
 ### The idle refresh
 
-The refresh is owed when a solve ends with a local result shown (a city edit's or a local refine's) or with zones
-waiting to go coarse ("Levels of detail"). It waits 2 minutes (`REFRESH_IDLE_MS`) after the last edit or that solve's
+The refresh is owed when a solve ends with a local result shown (a city edit's or a local refine's), with zones
+waiting to go coarse ("Levels of detail"), or when a non-rough, non-refresh solve is refused twice for holes. It waits 2 minutes (`REFRESH_IDLE_MS`) after the last edit or that solve's
 end, whichever came later. Showing a cached local result at load also starts that wait. With nothing waiting to be
 solved and the game running (or "Recalculate trips while paused" on), the waiting zones open again coarse, and once
 they have, the page solves the same network again (`refresh`): each cluster holding a period from a local solve or a
@@ -755,7 +755,8 @@ worker solves is no hole, nor is a city that was solved and has no trips. The pa
 periods in which a zone is in some and missing from others; one missing from all five is shown and counted on twstats.
 A refused network is asked for again once with nothing kept (`fresh`: every cluster, every period). If that has a hole
 too, the last finished figures stay, "calculating trips" ends and a waiting edit goes; the page counts that solve as
-over, and lets its workers run to its end (`go`) so nothing waits for their job. On a first load, with none of this
+over, lets its workers run to its end (`go`) so nothing waits for their job, and schedules one quiet refresh 2 minutes
+later if the refused solve was not itself a refresh (a twice-refused refresh owes no other). On a first load, with none of this
 game's to keep, the solve goes on and shows what it has: whatever is missing or not a number counts and pays as 0
 (`holeAsZero`), until a later solve. A hole in a rough solve waits for the whole solve that follows, one in the focus
 pool ends the pool. Each solve with a hole sends twstats one line (`figuresHole`). A cached result with a total that

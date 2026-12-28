@@ -430,8 +430,8 @@ export class DemandClientPublish {
       demandSolving.value = null;
       demandWork.value = null;
       this.unsettled = null;
-      // the figures kept may be a local result's, whose refresh this solve put off: it waits its 2 minutes again (a refused
-      // refresh does not come back by itself, or it would for good)
+      // the figures kept may be a local result's, or this solve itself may be owed one quiet refresh after two holes:
+      // it waits its 2 minutes again (a refused refresh does not come back by itself, or it would for good)
       if (!s.refresh) { this.localAt = performance.now(); this.refreshSoon(); }
       this.h.solver.flush();
       this.cacheSolved(s);
@@ -584,9 +584,14 @@ export class DemandClientPublish {
     }
   }
 
-  /** Local results are shown, or zones wait to go coarse (T-7621). */
+  /** A non-rough, non-refresh solve refused twice for holes still owes one quiet refresh. */
+  private refusedOwed(s: Solve | null = this.h.cur): boolean {
+    return !!s?.refused && !!s.fresh && !s.rough && !s.refresh;
+  }
+
+  /** Local results are shown, zones wait to go coarse (T-7621), or the solve in hand was refused twice. */
   private refreshOwed(): boolean {
-    return this.localEdits > 0 || this.h.levels.leaving().length > 0;
+    return this.localEdits > 0 || this.h.levels.leaving().length > 0 || this.refusedOwed();
   }
 
   /** Any solve sent clears the timer. A solve's end or a cached local result can be newer than the last edit. */
@@ -610,7 +615,7 @@ export class DemandClientPublish {
     const opening = this.h.levels.leave() || !need || !this.h.packs.allOpen(need);
     this.refreshFor = opening ? s.version : -1;
     if (opening) return again();
-    if (this.localEdits || !this.h.solver.covers(s, need)) this.h.solver.dispatch(s.svc, performance.now(), true);
+    if (this.localEdits || this.refusedOwed(s) || !this.h.solver.covers(s, need)) this.h.solver.dispatch(s.svc, performance.now(), true);
   }
 
   /** T-2188: an edit waits for the refresh (T-3925: past 40% of it), which then shows as an edit's whole solve does */

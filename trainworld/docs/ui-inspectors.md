@@ -131,9 +131,11 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
   line inspector's locate button does; a triple click on the name renames it.
 - On a line's opening day ([ui-map.md](ui-map.md) "Opening day") its Riders cell reads 0 until its figure first shows,
   then counts up to it over 2.4 s; the hover always gives the real figure.
-- **A line whose riders are being worked out again after an edit** keeps a riders figure with a small label above it,
-  "calculating trips…", both for a line that has just started running (its blueprint constructed, or new) and for one
-  already running whose stops, service or times changed (a train count, say, or track moved under it). The figure is the last
+- **A line whose riders are being worked out** keeps a riders figure with a small label above it,
+  "calculating trips…", for a line that has just started running (its blueprint constructed, or new), for one
+  already running whose stops, service or times changed (a train count, say, or track moved under it), and for any
+  running line with trains that has no entry in the figures shown while a calculation is under way or held (a game
+  reopened with kept figures from before the line was built, or before a load's first figures land). The figure is the last
   there is (`pendingRiders` in game/today.ts): its count now; else its last count while the line exists (a line stopped and
   built again; a game load forgets them); else the riders a day demand has for it. With none, for a line that never had
   riders, the label stands alone.
@@ -150,7 +152,7 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
     earlier edit's solve finishing first (the edit waits for it) never reads as the change's figures. The label then stays
     while the result has riders for the line that the boarding account has not counted yet (no count, or 0; `pendingOf` in
     game/today.ts), so a figure never reads 0 before its riders show. An edit that brings demand no new network (nothing
-    demand reads changed) drops the label after 8 s; demand stopping drops it at once; a game load shows none.
+    demand reads changed) drops the label after 8 s; demand stopping or trips being off drops it at once.
   - What an edit did to riders and profit is on the map ([ui-map.md](ui-map.md) "Edit note").
 - **Trains to add**: a row's Fleet count is coloured by the line's load in the period now on today's kind of day, otherwise
   muted (a 0 is muted and has no hover): the straight mean of the period's intervals' loads (`periodLoad` in

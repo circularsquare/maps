@@ -234,7 +234,7 @@ export const upkeepToday = (l: LineInput, st: LineStats, use: number): number =>
 export function hasTrains(l: LineInput): boolean {
   return (todayService.value.get(l.id) ?? l.runCost).some((x) => x > 0);
 }
-/** A line with no riders gets no demand entry, so once its edit is no longer pending it counts as calculated too. */
+/** A solved line has an entry in `demandView` (0 riders included); before its solve lands, a non-pending line still counts as calculated once figures are shown. */
 export const profitKnown = (l: LineInput) => {
   const dv = demandView.value;
   return hasTrains(l) && !!dv && (dv.lines.has(l.id) || !linesPending.value.has(l.id));

@@ -4,7 +4,7 @@ import { batch, computed, effect, signal } from "@preact/signals";
 import { clock } from "./clock";
 import { gameStamp } from "../workers/clockSaves";
 import { editStamp, lineStopped, quietEdits, resetEdits, wideCovered, wideEdits } from "./editCap";
-import { demandBehindFrom, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
+import { demandBehindFrom, demandHeld, demandUpdating, demandView, finalWorld, networkWorld } from "./demand";
 import { loadFailure, loadProgress, tripsOff } from "./loading";
 import { openedZones } from "./openedZones";
 import { nowInactiveText } from "./lineRunning";
@@ -24,7 +24,17 @@ export const linesPending = signal<ReadonlyMap<string, PendingKind>>(new Map());
 const linesOwed = signal<ReadonlyMap<string, PendingKind>>(new Map());
 export const linesCalculating = computed(() => {
   const pending = linesPending.value, owed = linesOwed.value;
-  return owed.size ? new Map([...pending, ...owed]) : pending;
+  let out: Map<string, PendingKind> | null = owed.size ? new Map([...pending, ...owed]) : null;
+  if (!noneComing.value && (demandUpdating.value || demandHeld.value)) {
+    const w = world.value, lines = demandView.value?.lines;
+    if (w) for (const l of w.save.lines) {
+      if (pending.has(l.id) || owed.has(l.id)) continue;
+      if (w.lineStats[l.id]?.status !== "running" || !l.tphP.some((x) => x > 0)) continue;
+      if (lines?.has(l.id)) continue;
+      (out ??= new Map(pending)).set(l.id, "build");
+    }
+  }
+  return out ?? pending;
 });
 
 /** The label over a pending line's riders: one word for a new line and a changed one (Anita, 2026-11-06). */
