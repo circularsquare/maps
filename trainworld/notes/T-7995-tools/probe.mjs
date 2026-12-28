@@ -12,18 +12,45 @@ export async function probe(page, save, run, folder) {
   writeFileSync(file, JSON.stringify({ save, run, ...got }), { flag: 'wx' });
   const n = got.network, sum = (k) => got.lines.reduce((a, l) => a + l[k], 0);
   return {
-    file, next: got.next, version: got.version, network: n, checkProfit: sum('fares') - sum('running') - n.upkeep - n.profit, longerOfLines: sum('longer') - n.longer,
+    file, next: got.next, version: got.version, network: n,
+    checkProfit: sum('fares') - sum('running') - n.upkeep - n.upRiders - n.upTrains - n.profit,
+    checkUse: [sum('use') - n.upRiders, got.nodes.reduce((a, x) => a + x.use, 0) - n.upRiders], checkWear: sum('wear') - n.upTrains, longerOfLines: sum('longer') - n.longer,
     trackFlat: got.trackFlat, pools: got.pools, notes: got.notes.slice(0, 5), nNotes: got.notes.length,
     status: got.lines.reduce((a, l) => { a[l.status] = (a[l.status] ?? 0) + 1; return a; }, {}),
     noAlight: got.lines.filter((l) => l.riders > 0 && l.stops.every((s) => s[2] === null)).length, countries: Object.keys(got.scales),
   };
 }
 
+// T-8004's runs D and E: the close-stop lines switched by one `lineType` edit a line, in the open game. D: the lines the
+// load question offers (T-7985's plan, step 2). E, after D: close-stop High speed lines too.
+//   do 'import("file:///<this file>").then((m) => m.switchLines(page, edit, "D"))'
+export async function switchLines(page, edit, run) {
+  const switched = [], refused = [];
+  for (const { num, name, from, to, cars, spacing } of await page.evaluate(closeStops, run)) {
+    const got = await edit({ op: 'lineType', line: num, type: to });
+    (got?.ok === false ? refused : switched).push({ num, name, from, to, cars, spacing, ...(got?.ok === false ? { why: got } : {}) });
+  }
+  return { switched, refused };
+}
+
+// runs in the page
+async function closeStops(run) {
+  const [ts, wd] = await Promise.all(['trackSpecs', 'world'].map((p) => import(`/src/game/${p}.ts`)));
+  const w = wd.world.value;
+  return w.save.lines.flatMap((l) => {
+    const st = w.lineStats[l.id], at = st?.stopS?.[0];
+    if (st?.type !== (run === 'D' ? 'train' : 'highSpeed') || !(at?.length >= 2)) return [];
+    const spacing = (at[at.length - 1] - at[0]) / (at.length - 1), close = spacing > 0 && spacing < 2550 && st.cars <= ts.TRAIN_TYPES.metro.maxCars;
+    const to = close ? 'metro' : run === 'E' && spacing > 0 && spacing < 8000 ? 'train' : null;
+    return to ? [{ num: Number(l.num), name: l.name, from: st.type, to, cars: st.cars, spacing: Math.round(spacing) }] : [];
+  });
+}
+
 // runs in the page
 async function read() {
   const mod = (p) => import(`/src/game/${p}.ts`);
-  const [dm, mo, pe, rm, rr, inc, cit, zp, zo, ia, st0, lr, fl, per, tk, ts, tb, wd] = await Promise.all(
-    ['demand', 'money', 'profitEstimate', 'regionMoney', 'regionRules', 'income', 'cities', 'zonePlace', 'zones', 'inactiveCities', 'stops', 'lineRuns', 'fleets', 'periods', 'trackKinds', 'trackSpecs', 'trackBuild', 'world'].map(mod));
+  const [dm, mo, pe, rm, rr, inc, cit, zp, zo, ia, st0, lr, fl, per, tk, ts, tb, wd, mr] = await Promise.all(
+    ['demand', 'money', 'profitEstimate', 'regionMoney', 'regionRules', 'income', 'cities', 'zonePlace', 'zones', 'inactiveCities', 'stops', 'lineRuns', 'fleets', 'periods', 'trackKinds', 'trackSpecs', 'trackBuild', 'world', 'moneyRules'].map(mod));
   const HRS = per.PERIOD_HOURS;
   // ---- settled? `wait.final()` waits neither for the countries' prices nor, on a big save, for a first solve with lines in it
   const z0 = zo.zonesLoaded.value, v0 = dm.demandByDay.value[0]?.view?.version, t0 = mo.moneyState.value?.upkeep.total;
@@ -57,6 +84,7 @@ async function read() {
   const shares = rm.lineShares.value;
   const lines = [];
   const notes = [];
+  const useAt = new Map(); // by station, US$ a day: what riders add to its upkeep
   if (!longer) notes.push('no boardings on longer trips in this view');
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id], d = dv.lines.get(l.id), li = income.lines.get(l.id), sh = shares.get(l.num);
@@ -85,7 +113,15 @@ async function read() {
     }
     const c = new Map();
     for (const id of l.stops) { const s = st0.stopsById(w).get(id); if (s) { const z = cit.zoneCountry(zoneOf(s)) ?? ''; c.set(z, (c.get(z) ?? 0) + 1); } }
+    // the riders' upkeep at train stations and ports apart: the $10 rate is theirs alone
+    let useTrain = 0;
+    for (const { id, per: p } of mr.useByStop(w, l, d, m)) {
+      const v = p.reduce((a, x) => a + x, 0) * m.economy, s = byId.get(id);
+      useAt.set(id, (useAt.get(id) ?? 0) + v);
+      if (!s.tram && !s.brt) useTrain += v;
+    }
     lines.push({
+      use: li ? day(li.use) * 1e6 : 0, useTrain, wear: pe.lineWearADay(l, st),
       id: l.id, num: l.num, name: l.name, letter: l.letter, country: [...c].sort((a, b) => b[1] - a[1]).map((x) => x[0]).join('+'),
       type: st.type ?? (st.bus?.ferry ? 'ferry' : 'bus'), status: st.status, issue: st.issue, cars: st.cars,
       auto: !!st.rows?.auto, autoS: st.rows?.auto ?? null, daily: !!st.daily, trains: st.trainsNeeded, rowTrains: st.rows?.trains, tphP: Array.from(l.tphP), trainsDay: per.trainsADay(l.tphP), trainsHours: day(l.tphP),
@@ -101,7 +137,7 @@ async function read() {
   }
   const edges = w.edges.filter((e) => e.built).map((e) => ({
     id: e.id, kind: tk.specOf(e).name, km: e.lengthM / 1000, tracks: e.tracks, planned: e.plannedSlots?.length ?? 0, lo: e.levelMin, hi: e.levelMax,
-    ...rr.upkeepRateAt(e, m), factor: tk.specOf(e).upkeep, here: rr.edgeUpkeepHere(w, e, m), world: rr.edgeUpkeepAt(e, m), lines: e.lines, ...place(rr.edgeZone(w, e)),
+    ...rr.upkeepRateAt(e, m), factor: tk.specOf(e).upkeep, cut: tk.specOf(e).upkeepCut, here: rr.edgeUpkeepHere(w, e, m), world: rr.edgeUpkeepAt(e, m), lines: e.lines, ...place(rr.edgeZone(w, e)),
   }));
   // flat track upkeep by kind, before any cut: `world` at world prices, `here` as charged
   const trackFlat = {};
@@ -111,13 +147,14 @@ async function read() {
   }
   const nodes = built.map((s) => ({
     id: s.id, name: s.name, kind: s.port ? 'port' : s.brt ? 'bus' : s.tram ? 'tram' : 'train', level: s.level, under: tk.blendLevels(s.level, (x) => (x < 0 ? 1 : 0)),
-    one: !!s.onePlatform, ups: s.upgradeUpkeep ?? 0, here: rr.nodeUpkeepHere(m, s), world: rr.nodeUpkeepOf(m, s), ...place(zoneOf(s)),
+    one: !!s.onePlatform, ups: s.upgradeUpkeep ?? 0, here: rr.nodeUpkeepHere(m, s), world: rr.nodeUpkeepOf(m, s), use: useAt.get(s.id) ?? 0, ...place(zoneOf(s)),
   }));
   return {
     next: tb.nextRules(), version: dv.version, zones: zo.zonesLoaded.value, day: dv.day, types: JSON.parse(JSON.stringify(T)), clock: window.tw.clock.now(), economy: m.economy, single: m.upkeepSingle,
     network: {
       rides: dv.railTripsPerDay, trips: dv.tripsPerDay, boardings: [...dv.lines.values()].reduce((a, x) => a + x.ridersPerDay, 0), longer: longer ? [...longer.values()].reduce((a, x) => a + x.ridersPerDay, 0) : 0,
-      fares: day(income.perHour) * 1e6, running: pe.runningADay(w), upkeep: total, profit: pe.dayProfit(w, income, m), cash: m.cash, mode: m.mode, loan: m.loan, upEdges, upNodes, upBus, upkeepOff: off,
+      // `upkeep` is the flat part alone; riders' and trains' are beside it
+      fares: day(income.perHour) * 1e6, running: pe.runningADay(w), upkeep: total, upRiders: day(income.use) * 1e6, upTrains: w.save.lines.reduce((a, l) => a + pe.lineWearADay(l, w.lineStats[l.id]), 0), profit: pe.dayProfit(w, income, m), cash: m.cash, mode: m.mode, loan: m.loan, upEdges, upNodes, upBus, upkeepOff: off,
     },
     pools: fl.FLEETS.map((f) => ({ f, ...fl.fleetStock(m, f) })).filter((x) => x.owned || x.needed), trackFlat,
     inactive: [...new Set([...nodes, ...edges].filter((x) => x.inactive).map((x) => x.zone))], scales: Object.fromEntries([...new Set(nodes.map((n) => n.country))].map((c) => [c, { up: inc.upkeepScale(c), run: inc.runScale(c) }])),
