@@ -556,14 +556,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
-  - Context: Anita 12-27: 'yeah lets do both', the process streamlined first. pipeline/realauto.py builds Sydney, Melbourne, Chicago (players asked), then the biggest rail cities not in the game yet. Nothing ships. An agent compares each with the operator's or Wikipedia's list; failures are grouped by cause. How, and what to report: notes.
+  - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8094 [P2] {L:real-networks} One station per place when OSM names each platform
+- T-8094 [P2] {L:real-networks} One station per place when OSM names each platform (taking, 2026-12-27, agent t8094)
   - Context: Found by T-8073's trial builds: Sydney gets 119 stations too many at 75 places and Melbourne 286 at 211 (Central is 15 stations), and 11 of 37 and 23 of 171 lines repeat another. With platforms joined, Melbourne's trains are one station off the real count. notes/T-8073.md in tree t8073.
   - Goal: Sydney and Melbourne build within a few stations of the real count, and no shipped city changes for the worse
 - T-8101 [P2] {L:real-networks} A route's tagged interval isn't run once per pattern
   - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
   - Goal: Five routes checked against real timetables run within a third of their real peak
+- T-8102 [P2] {L:real-networks} {after:T-8094} The network builder leaves room to turn at line ends
+  - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
+  - Goal: Chicago's three left-out lines build and run, and no shipped city runs fewer lines on a rebuild
+- T-8103 [P2] {L:real-networks} {after:T-8094} A refused turnback says why, and another one is tried
+  - Context: notes/T-7549-ends.md, fix 3: mend.rs cycle_line lays one crossover, throws the refusal away and drops the line. Leave that turn out, search again, return the reason. Look first at one RadiusTooSmall and one NodeHeading case. 7 trial lines, and about 35 of the shipped cities' on a rebuild. Opus.
+  - Goal: No line is left out while its end has another place to turn, and each one left out has its reason in the report
 
 ## Held features
 
