@@ -1776,12 +1776,13 @@ mod split_pairs;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod xo_room;
+pub(in crate::track) use xo_room::slide_spot;
 pub(in crate::track) mod detour;
 mod steps;
 pub(in crate::track) use steps::{ShuntRule, StepCache, StepKind, StepRules};
 mod cycle;
 pub(in crate::track) use cycle::stop_nodes_of;
-pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, EditFrom, HopBounds, LapMode, LineView, NewStop, OpposedJoint, PastStep, Place, Proposal, Reach, RouteCost, TurnCosts};
+pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, EditFrom, HopBounds, LapMode, LineView, NewStop, OpposedJoint, PastStep, Place, Proposal, Reach, RouteCost, StopTurn, TurnCosts};
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;

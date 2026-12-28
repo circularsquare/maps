@@ -169,6 +169,12 @@ fn a_move_leaves_an_era_at_the_edit() {
     assert_eq!(get(&early).draw, early.draw, "a train that has left stays");
     assert_eq!(get(&late).draw, late.draw + 60.0, "a later one moves");
     assert!(w.svc.moves_of(c).iter().all(|m| m.kind == MoveKind::Own) && w.svc.moves_of(c).len() == 2);
+    // a second click on the train that has left counts from the first
+    let op = w.move_op(c as u32, 0, early.dep, 60.0).unwrap().unwrap();
+    w.apply(op).unwrap();
+    assert_eq!(w.move_range(c as u32, 0, early.dep).unwrap().now, 120.0);
+    assert!(w.svc.moves_of(c).iter().any(|m| m.secs == 120.0) && w.svc.moves_of(c).len() == 2);
+    assert_eq!(trips(&w, c, early.draw - 10.0, early.draw + 10.0).iter().find(|x| x.run == 0 && x.dep == early.dep).unwrap().draw, early.draw);
 }
 
 

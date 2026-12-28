@@ -345,10 +345,10 @@ fn open_balloon_marks_turn_place() {
 
 #[test]
 fn sikora_branch_between_platform_and_crossover_marks_turn_place() {
-    use crate::track::wasm::test_util::{draw_xo, edge_at, scenes};
+    use crate::track::wasm::test_util::{auto_off, draw_xo, edge_at, scenes};
 
     let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
-    a.set_auto_crossovers(false);
+    auto_off(&mut a);
     // Arrival-side crossovers at W (1080..1200) and E (2800..2920): trains reverse along the arrival track (`stub_walk`).
     draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
     draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
@@ -995,6 +995,7 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
     draw_missing(&mut a, 0);
     assert!(!a.line_broken(id), "{:?}", faults(&a, &[id], &[u32::MAX]));
     assert_eq!(auto_xos(&a), [all + 1, blueprint + 1]);
+    a.settle_owed();
     let after = bytes(&a);
     assert_eq!(a.undo(), 0);
     assert!(bytes(&a) == before, "one undo takes back the track and the crossover");

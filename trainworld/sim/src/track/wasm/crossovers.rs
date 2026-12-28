@@ -1,16 +1,13 @@
-//! T-3974 / T-4798 / T-3975: crossover geometry, free-spot finder and turnback crossover placement.
+//! T-3974 / T-4798 / T-3975: crossover geometry and turnback crossover placement.
 //!
 //! A crossover is single track between two nodes split out of a piece of two or more tracks (`plan_crossover`), linked
 //! at each end to one track across. Its speed is the highest its S allows up to the track's own (`Network::s_cap`).
-//! `Network::free_spans` and `spot_on_piece` are shared by turnback placement (T-4798) and the crossover placer (T-3975).
+//! Where one fits is asked of the network (`net/xo_room.rs`), by the route search and the placer alike.
 //! Which crossovers a line needs is one rule, its cheapest cycle (`turns.rs`, T-5415).
 
 use super::*;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, PathEntry, View, DAY_UNKNOWN};
-use crate::track::pair_walk::placement::{split_pair, Walk};
-use crate::track::shunt::{FarTurn, WalkAction, WalkStep, XoStretch, WALK_LEGS};
-use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
 use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
@@ -94,176 +91,7 @@ pub(super) fn crossover_single_data(
     EdgeData { a, b, tracks, pis: line.corners(), ramps: line.ramps, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift }
 }
 
-/// How far (m) a split point's projected chainage may stray from where it was asked for and still count as not snapped.
-/// Projecting a point back onto a curved piece's fitted arcs is only good to about 0.2 mm; `split_plan`'s snaps move it
-/// metres.
-const PROJECT_EPS: f64 = 1e-3;
-
-/// A free spot for a turnback crossover on piece `edge` between `slots[0]` (arriving) and `slots[1]` (leaving).
-#[derive(Clone, Debug)]
-pub(super) struct TurnbackSpot {
-    pub edge: u32,
-    /// Chainage `[lo, hi]` with `lo < hi`.
-    pub span: [f64; 2],
-    /// Slots on `edge` (in `edge`'s a->b frame): `[slot_in, slot_out]`.
-    pub slots: [usize; 2],
-    /// True when the turning stop lies past `span[1]` (toward `b`), false when before `span[0]` (toward `a`).
-    pub toward_hi: bool,
-    /// T-5181: the crossover stretch it shares, for a parallel crossover on a disjoint track pair of 4+ tracks.
-    pub alongside: Option<XoStretch>,
-    pub fit: Fit,
-}
-
-/// Validate one split point `s` on piece `e`: `SPLIT_ROOM` from both ends, post-snap chainage within
-/// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage.
-fn split_point_ok(net: &Network, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<f64, Issue> {
-    let refuse = Issue::SplitPoint { edge: e };
-    if !net.edge_ok(e) {
-        return Err(refuse);
-    }
-    let len = net.edge_len[e as usize];
-    if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
-        return Err(refuse);
-    }
-    let (nd, _, _) = net.split_plan(e, s)?;
-    let at = net.project(e, nd.x, nd.y).0;
-    if at < SPLIT_ROOM - PROJECT_EPS || at > len - SPLIT_ROOM + PROJECT_EPS {
-        return Err(refuse);
-    }
-    let (p_lo, p_hi) = (s.min(at), s.max(at));
-    if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < p_hi && p_lo < b + 2.0) {
-        return Err(refuse);
-    }
-    if net.split_blocked_by_other_platform(e, s, slots) || net.split_blocked_by_other_platform(e, at, slots) {
-        return Err(Issue::NoRoomForCrossover { edge: e });
-    }
-    Ok(at)
-}
-
-/// Curvature-proof sliding search over span `(a, b)`: try `extra` anchors and 10 m steps nearest first, stepping
-/// length down from `want` to `least` at each anchor until `check` accepts.
-fn slide_spot<T>(
-    (a, b): (f64, f64),
-    near_hi: bool,
-    near_limit: Option<f64>,
-    min_margin: f64,
-    extra: &[f64],
-    mut lengths: impl FnMut(f64) -> Option<(f64, f64)>,
-    mut check: impl FnMut(f64, f64, f64) -> Option<T>,
-) -> Option<T> {
-    let mut anchors: Vec<f64> = vec![if near_hi { b } else { a }];
-    anchors.extend(extra.iter().copied().filter(|&x| x >= a && x <= b));
-    let step = 10.0;
-    let mut cur = if near_hi { b - step } else { a + step };
-    while (near_hi && cur >= a + min_margin) || (!near_hi && cur <= b - min_margin) {
-        anchors.push(cur);
-        cur = if near_hi { cur - step } else { cur + step };
-    }
-    anchors.sort_by(|x, y| if near_hi { y.total_cmp(x) } else { x.total_cmp(y) });
-    anchors.dedup_by(|x, y| (*x - *y).abs() < 0.5);
-    for anchor in anchors {
-        if near_limit.is_some_and(|lim| if near_hi { anchor < lim - 1e-6 } else { anchor > lim + 1e-6 }) {
-            continue;
-        }
-        let Some((least, want)) = lengths(anchor) else { continue };
-        let avail = if near_hi { anchor - a } else { b - anchor };
-        if avail < least - 1e-6 {
-            continue;
-        }
-        // Projection can shave a few µm off a split, so the shortest try keeps a small margin over `least`.
-        let floor = if avail >= least + 0.35 { least + 0.25 } else { least };
-        let mut try_len = avail.min(want).max(floor);
-        loop {
-            let (tlo, thi) = if near_hi { (anchor - try_len, anchor) } else { (anchor, anchor + try_len) };
-            if let Some(hit) = check(tlo, thi, least) {
-                return Some(hit);
-            }
-            if try_len <= floor + 1e-6 {
-                break;
-            }
-            try_len = (try_len - ((try_len - floor) / 2.0).clamp(2.0, 20.0)).max(floor);
-        }
-    }
-    None
-}
-
-/// A free spot for a turnback crossover between two split singles: `(edge, split_s, outward_fwd)` on arrival single
-/// `a` (outer half linked) and departure single `b` (inner half linked).
-#[derive(Clone, Copy, Debug)]
-pub(super) struct SplitSpot {
-    pub a: (u32, f64, bool),
-    pub b: (u32, f64, bool),
-}
-
-struct SingleSeg {
-    edge: u32,
-    fwd: bool,
-    dist0: f64,
-    len: f64,
-}
-
-fn single_chain(net: &Network, start_e: u32, start_w: u32, max_dist: f64, station: u32, fit: Fit) -> Vec<SingleSeg> {
-    let mut out = vec![];
-    let (mut cur_e, mut cur_w, mut dist) = (start_e, start_w, 0.0);
-    let mut seen = vec![start_e];
-    for _ in 0..WALK_LEGS {
-        if !net.edge_ok(cur_e) || net.edge_tracks[cur_e as usize] != 1 {
-            break;
-        }
-        let len = net.edge_len[cur_e as usize];
-        let fwd = cur_w == 0;
-        out.push(SingleSeg { edge: cur_e, fwd, dist0: dist, len });
-        let start_s = if fwd { 0.0 } else { len };
-        if net.anchor_obstacle(cur_e, start_s, fwd, station, Some([0, 0]), fit, crate::track::net::View::Planned).is_some() {
-            break;
-        }
-        dist += len;
-        if dist >= max_dist {
-            break;
-        }
-        let far_n = net.end_node(cur_e, fwd as u32);
-        let Some((ne, nw)) = net.plain_joint_other(far_n, cur_e) else { break };
-        if seen.contains(&ne) || net.edge_tracks[ne as usize] != 1 {
-            break;
-        }
-        seen.push(ne);
-        cur_e = ne;
-        cur_w = nw;
-    }
-    out
-}
-
 impl TrackApi {
-    /// T-3974 / T-4798 / T-5208: validate chainages `clicks` on piece `e` for a crossover between `slots[0]` and
-    /// `slots[1]`, as tight as `fit` allows.
-    fn crossover_span(&self, e: u32, clicks: [f64; 2], slots: [usize; 2], fit: Fit) -> Result<[f64; 2], Issue> {
-        let net = &self.w.net;
-        let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
-        if !net.edge_ok(e) {
-            return Err(refuse);
-        }
-        let n = net.edge_recs[e as usize].n() as usize;
-        if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
-            return Err(no_room);
-        }
-        let recs = net.edge_recs[e as usize].recs();
-        let d = net.track_off_at(e, recs[slots[1]].key, clicks[1]).gap(net.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
-        let least = fit.least_len(d, net.edge_kind[e as usize].spec().min_radius);
-        let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
-        let (lo_at, hi_at) = (split_point_ok(net, e, lo, Some(slots))?, split_point_ok(net, e, hi, Some(slots))?);
-        let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
-        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
-            return Err(refuse);
-        }
-        if net.busy_spans(e, Some(slots), fit, false).iter().any(|&(a, b)| (a < hi && lo < b) || (a < hi_at && lo_at < b)) {
-            return Err(no_room);
-        }
-        if (hi_at - lo_at) < least - 1e-6 {
-            return Err(no_room);
-        }
-        Ok(clicks)
-    }
-
     /// T-3974 / T-5121: the S of a crossover along its centreline pieces `pcs` (length `l`), from offset `offs[0]` at
     /// `s = 0` to `offs[1]` at `s = l` (ground m, left looking a->b), two equal curves (`geom::s_radius`) whose tangent
     /// points lie on those two tracks' lines. Works for single-piece, non-adjacent, multi-piece, and scissors crossovers.
@@ -296,7 +124,7 @@ impl TrackApi {
     /// `clicks[1]` on `slots[1]`. `way` sets the single's `TrackRec::way` (0 automatic, 1 a->b, 2 b->a, 3 two-way);
     /// `built` sets whether the single is built (false for blueprint). Centred at the two tracks' midpoint (`TrackRec::off`).
     pub(crate) fn plan_crossover(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2], way: u8, built: bool, fit: Fit) -> Result<PlannedCrossover, Issue> {
-        let s = self.crossover_span(e, clicks, slots, fit)?;
+        let s = self.w.net.crossover_span(e, clicks, slots, fit)?;
         let net = &self.w.net;
         let fwd = s[0] <= s[1];
         let ((nd0, _, _, at0), (nd1, _, _, at1)) = (net.split_plan_at(e, s[0])?, net.split_plan_at(e, s[1])?);
@@ -321,8 +149,8 @@ impl TrackApi {
         {
             return Err(Issue::NoRoomForCrossover { edge: a_edge });
         }
-        split_point_ok(net, a_edge, a_s, Some([0, 0]))?;
-        split_point_ok(net, b_edge, b_s, Some([0, 0]))?;
+        net.split_point_ok(a_edge, a_s, Some([0, 0]))?;
+        net.split_point_ok(b_edge, b_s, Some([0, 0]))?;
         let ((ma, _, _, at_a), (mb, _, _, at_b)) = (net.split_plan_at(a_edge, a_s)?, net.split_plan_at(b_edge, b_s)?);
         let [(o_a, ax, ay, th_a), (o_b, bx, by, th_b)] = [(a_edge, at_a), (b_edge, at_b)].map(|(e, s)| {
             let key = net.edge_recs[e as usize].recs()[0].key;
@@ -357,7 +185,7 @@ impl TrackApi {
             offs,
             way,
             built,
-            kind: if ka.spec().v_cap_kmh <= kb.spec().v_cap_kmh { ka } else { kb },
+            kind: ka.slower(kb),
             ramp: 0,
             shift: Default::default(),
         };
@@ -371,284 +199,6 @@ impl TrackApi {
                 Err(err)
             }
         }
-    }
-
-    /// T-4798 / T-3975 / T-5049: find the nearest free spot on piece `e` inside `window = (w0, w1)` for a `fit` crossover
-    /// between `slots[0]` and `slots[1]`, taking the highest speed that fits up to `AUTO_XO_V` or `e`'s own if lower (down
-    /// to `fit.least_len`), or a length of `want_cap` m where crossovers share a gap.
-    /// Curvature-proof: validates post-snap chainages and slides past arc-end snap zones / steps length down when needed.
-    pub(super) fn spot_on_piece(
-        &self,
-        e: u32,
-        window: (f64, f64),
-        slots: [usize; 2],
-        near_hi: bool,
-        near_limit: Option<f64>,
-        want_cap: Option<f64>,
-        turn: Option<FarTurn<'_>>,
-        fit: Fit,
-    ) -> Option<[f64; 2]> {
-        let net = &self.w.net;
-        if !net.edge_ok(e) || net.is_crossover_host(e) {
-            return None;
-        }
-        let n = net.edge_recs[e as usize].n() as usize;
-        if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
-            return None;
-        }
-        let recs = &net.edge_recs[e as usize];
-        let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
-        let (r0, r1) = (net.rail(e, k0), net.rail(e, k1));
-        let base_d = r1.own.gap(r0.own).abs();
-        let v_cap = net.v_cap(e);
-        let r_min = net.edge_kind[e as usize].spec().min_radius;
-        let lengths = |gap| {
-            let full = geom::s_len(gap, AUTO_XO_V.min(v_cap));
-            let least = fit.least_len(gap, r_min);
-            (least, want_cap.map_or(full, |c| c.clamp(least, full)))
-        };
-        let (least, want) = lengths(base_d);
-        // (a cheap gate: `xo_room` answers for a tight fit only)
-        if fit == Fit::Tight && net.xo_room(e, window, slots) < least {
-            return None;
-        }
-        let want_in = |a: f64, b: f64| -> f64 {
-            if r0.plain && r1.plain {
-                return want;
-            }
-            let s0 = (b - a).min(want);
-            let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
-            let d_true = r1.off_at(hi0).gap(r0.off_at(lo0)).abs().max(base_d);
-            lengths(d_true).1
-        };
-        let len = net.edge_len[e as usize];
-        let (w0, w1) = (window.0.max(0.0), window.1.min(len));
-        if w1 - w0 < least {
-            return None;
-        }
-        let mut free = net.free_spans(e, slots, fit);
-        if near_hi {
-            free.reverse();
-        }
-        let valid_in = |lo: f64, hi: f64, a: f64, b: f64| -> bool {
-            if lo < a - 1e-6 || hi > b + 1e-6 || hi - lo < least - 1e-6 {
-                return false;
-            }
-            let (Ok((nd0, _, _)), Ok((nd1, _, _))) = (net.split_plan(e, lo), net.split_plan(e, hi)) else {
-                return false;
-            };
-            let (lo_at, hi_at) = (net.project(e, nd0.x, nd0.y).0, net.project(e, nd1.x, nd1.y).0);
-            if lo_at < a - PROJECT_EPS || hi_at > b + PROJECT_EPS || hi_at - lo_at < least - PROJECT_EPS {
-                return false;
-            }
-            if near_limit.is_some_and(|lim| if near_hi { hi_at < lim - PROJECT_EPS } else { lo_at > lim + PROJECT_EPS }) {
-                return false;
-            }
-            let far = if near_hi { lo_at } else { hi_at };
-            turn.is_none_or(|t| net.far_turn_run(e, far, (!near_hi) as usize, slots, t).is_some())
-                && self.crossover_span(e, [lo, hi], slots, fit).is_ok()
-        };
-        let mut fit_pieces: Option<Vec<(f64, f64)>> = None;
-        for (fa, fb) in free {
-            let (a, b) = (fa.max(w0), fb.min(w1));
-            if b - a < least {
-                continue;
-            }
-            // A span flush with `len - SPLIT_ROOM` projects a hair past it, so keep clear of the exact edges.
-            let (a, b) = if b - a > least + 0.1 { (a + 0.05, b - 0.05) } else { (a, b) };
-            let span_want = want_in(a, b);
-            let s_len = (b - a).min(span_want);
-            let (lo, hi) = if near_hi { (b - s_len, b) } else { (a, a + s_len) };
-            if valid_in(lo, hi, a, b) {
-                return Some([lo, hi]);
-            }
-            // If `split_plan`'s 2 m boundary snap trimmed the length just under `least`, widen the far end if room allows.
-            let (lo2, hi2) = if near_hi { ((lo - SNAP_SLACK_M).max(a), hi) } else { (lo, (hi + SNAP_SLACK_M).min(b)) };
-            if valid_in(lo2, hi2, a, b) {
-                return Some([lo2, hi2]);
-            }
-            // T-5049: curvature-proof sliding search — jump past arc-end snap zones and step s_len down from want to least.
-            let pcs = fit_pieces.get_or_insert_with(|| {
-                let f = net.fit_shape(&net.edge_vertices(e));
-                f.pieces.iter().map(|p| (p.s0, p.s0 + p.len)).collect()
-            });
-            let mut extra: Vec<f64> = pcs.iter().flat_map(|&(ps0, ps1)| [ps0, ps1]).collect();
-            if fit.plat_clear(false).is_none() {
-                let margin = fit.own_plat_clear();
-                for p in net.platforms_on(e, margin) {
-                    if !p.hits_slots(net, e, Some(slots)) {
-                        let c = net.platform_reach(p.node) + margin;
-                        extra.extend([p.mid - c, p.mid + c]);
-                    }
-                }
-            }
-            if let Some(hit) = slide_spot(
-                (a, b),
-                near_hi,
-                near_limit,
-                least,
-                &extra,
-                |_| Some((least, span_want)),
-                |tlo, thi, _| valid_in(tlo, thi, a, b).then_some([tlo, thi]),
-            ) {
-                return Some(hit);
-            }
-        }
-        None
-    }
-
-    /// T-6889: where a double ends within `THROAT_MAX_M` and splits into two singles (`trip`'s, at a fork: `split_pair`),
-    /// find the nearest free spot between them for an arrival-side turnback crossover.
-    pub(super) fn spot_past_split(
-        &self,
-        station: u32,
-        edge: u32,
-        start_s: f64,
-        fwd: bool,
-        slots: [usize; 2],
-        trip: Option<&[PathEntry]>,
-        fit: Fit,
-    ) -> Option<SplitSpot> {
-        let net = &self.w.net;
-        let mut last: Option<WalkStep> = None;
-        net.walk_turnback_side::<()>(edge, start_s, fwd, slots, Walk::Throat, |st| {
-            let obs = net.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), fit, crate::track::net::View::Planned);
-            if obs.is_some() {
-                last = None;
-                WalkAction::Stop
-            } else {
-                last = Some(st);
-                WalkAction::Continue
-            }
-        });
-        let st = last?;
-        let walked = st.dist + if st.fwd { net.edge_len[st.edge as usize] - st.start_s } else { st.start_s };
-        let remain = THROAT_MAX_M - walked;
-        if remain <= 0.0 {
-            return None;
-        }
-        let [(ea, wa, _), (eb, wb, _)] = split_pair(net, st.edge, st.fwd as u32, st.slots, trip)?;
-        let chain_a = single_chain(net, ea, wa, remain, station, fit);
-        let chain_b = single_chain(net, eb, wb, remain, station, fit);
-        if chain_a.is_empty() || chain_b.is_empty() {
-            return None;
-        }
-        let busy_b: Vec<Vec<(f64, f64)>> = chain_b.iter().map(|seg| net.busy_spans(seg.edge, Some([0, 0]), fit, true)).collect();
-        for seg_a in &chain_a {
-            let max_u = (remain - seg_a.dist0).min(seg_a.len);
-            if max_u <= 0.0 {
-                continue;
-            }
-            let (w0, w1) = if seg_a.fwd { (0.0, max_u) } else { (seg_a.len - max_u, seg_a.len) };
-            let near_hi = !seg_a.fwd;
-            let mut free = net.free_spans(seg_a.edge, [0, 0], fit);
-            if near_hi {
-                free.reverse();
-            }
-            let pcs: Vec<f64> = net.fit_shape(&net.edge_vertices(seg_a.edge)).pieces.iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
-            let a_key = net.edge_recs[seg_a.edge as usize].recs()[0].key;
-            let a_fam = net.edge_kind[seg_a.edge as usize].spec().family;
-            let a_v = net.v_cap(seg_a.edge);
-            let a_rmin = net.edge_kind[seg_a.edge as usize].spec().min_radius;
-            for (fa, fb) in free {
-                let (a, b) = (fa.max(w0), fb.min(w1));
-                if b - a <= 1e-6 {
-                    continue;
-                }
-                let (a, b) = if b - a > 0.2 { (a + 0.05, b - 0.05) } else { (a, b) };
-                let proj = std::cell::Cell::new(None::<(usize, f64)>);
-                let hit = slide_spot(
-                    (a, b),
-                    near_hi,
-                    None,
-                    0.0,
-                    &pcs,
-                    |anchor| {
-                        let (ax, ay, _) = net.track_pos_at(seg_a.edge, a_key, anchor);
-                        let best = chain_b
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, sb)| net.edge_kind[sb.edge as usize].spec().family == a_fam)
-                            .filter_map(|(bi, sb)| {
-                                let (s_b, _) = net.project(sb.edge, ax, ay);
-                                let b_key = net.edge_recs[sb.edge as usize].recs()[0].key;
-                                let (bx, by, _) = net.track_pos_at(sb.edge, b_key, s_b);
-                                let d_b = (ax - bx).hypot(ay - by) / net.k_at(ay);
-                                let u_b = if sb.fwd { s_b } else { sb.len - s_b };
-                                (sb.dist0 + u_b <= remain + 1e-6 && d_b > 0.5).then_some((bi, s_b, d_b))
-                            })
-                            .min_by(|x, y| x.2.total_cmp(&y.2))?;
-                        proj.set(Some((best.0, best.1)));
-                        let sb = &chain_b[best.0];
-                        let v_cap = a_v.min(net.v_cap(sb.edge));
-                        let r_min = a_rmin.max(net.edge_kind[sb.edge as usize].spec().min_radius);
-                        let want = geom::s_len(best.2, AUTO_XO_V.min(v_cap));
-                        let least = fit.least_len(best.2, r_min);
-                        // (`s_cap` can hold a single joining two doubles under `S_LEAST_V`; a tight fit's least is its radius)
-                        Some((if fit == Fit::Normal { least.min(want) } else { least }, want))
-                    },
-                    |tlo, thi, least| {
-                        let (bi, s_b) = proj.get()?;
-                        let sb = &chain_b[bi];
-                        let (s_near, s_far) = if seg_a.fwd { (tlo, thi) } else { (thi, tlo) };
-                        let a_at = split_point_ok(net, seg_a.edge, s_far, Some([0, 0])).ok()?;
-                        if a_at < a - PROJECT_EPS || a_at > b + PROJECT_EPS || (a_at - s_near).abs() < least - PROJECT_EPS {
-                            return None;
-                        }
-                        let b_at = split_point_ok(net, sb.edge, s_b, Some([0, 0])).ok()?;
-                        if busy_b[bi].iter().any(|&(ba, bb)| (s_b > ba && s_b < bb) || (b_at > ba && b_at < bb)) {
-                            return None;
-                        }
-                        let (Ok((nd_a, _, _)), Ok((nd_b, _, _))) = (net.split_plan(seg_a.edge, s_far), net.split_plan(sb.edge, s_b)) else {
-                            return None;
-                        };
-                        if nd_a.level != nd_b.level {
-                            return None;
-                        }
-                        Some(SplitSpot { a: (seg_a.edge, s_far, seg_a.fwd), b: (sb.edge, s_b, sb.fwd) })
-                    },
-                );
-                if hit.is_some() {
-                    return hit;
-                }
-            }
-        }
-        None
-    }
-
-    /// Walk out from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`, so a train can turn on it by a
-    /// stub turn) along continuing tracks (`pair_on`) to find the nearest free spot for a turnback crossover between
-    /// `slots[0]` (arriving) and `slots[1]` (leaving).
-    fn spot_on_side(
-        &self,
-        station: u32,
-        edge: u32,
-        start_s: f64,
-        fwd: bool,
-        slots: [usize; 2],
-        want_cap: Option<f64>,
-        turn: Option<FarTurn<'_>>,
-        fit: Fit,
-        walk: Walk<'_>,
-    ) -> Option<TurnbackSpot> {
-        let net = &self.w.net;
-        let mut parallel_cand: Option<TurnbackSpot> = None;
-        let found = net.walk_turnback_side(edge, start_s, fwd, slots, walk, |st| {
-            let (window, obs) = net.turn_step_window(&st, station, fit);
-            if !st.host {
-                let remain = (THROAT_MAX_M - st.dist).max(0.0);
-                let near_limit = Some(if st.fwd { st.start_s + remain } else { st.start_s - remain });
-                if let Some(span) = self.spot_on_piece(st.edge, window, st.slots, !st.fwd, near_limit, want_cap, turn, fit) {
-                    return WalkAction::Take(TurnbackSpot { edge: st.edge, span, slots: st.slots, toward_hi: !st.fwd, alongside: None, fit });
-                }
-            }
-            if parallel_cand.is_none() {
-                parallel_cand = net.stretch_spot(&st, window, fit, None, turn)
-                    .map(|xs| TurnbackSpot { edge: st.edge, span: xs.span, slots: st.slots, toward_hi: !st.fwd, alongside: Some(xs), fit });
-            }
-            if obs.is_some() { WalkAction::Stop } else { WalkAction::Continue }
-        });
-        found.or(parallel_cand)
     }
 
     /// Whether edge `xo` is still an auto-placed blueprint crossover candidate for cleanup or finalization.

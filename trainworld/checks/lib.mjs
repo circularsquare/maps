@@ -24,8 +24,10 @@ export const MAPS = fileURLToPath(new URL('../../', import.meta.url));
 export const ARTIFACTS = fileURLToPath(new URL('../../artifacts/trainworld/', import.meta.url));
 // Agent trees share the artifacts junction, so their screenshots must stay in their own scratch directory.
 export const SHOTS = basename(dirname(MAPS)) === '.tw-trees' ? join(ARTIFACTS, 'scratch', basename(MAPS)) : ARTIFACTS;
-/** the real New York save, read from this tree (an agent worktree has its own) */
-export const REAL_SAVE = fileURLToPath(new URL('../T-007-real-nyc.save', import.meta.url));
+/** the untracked test saves checks and tests open by name; absent on a checkout that is not this computer's */
+export const SAVES = join(ARTIFACTS, 'saves');
+/** the real New York save */
+export const REAL_SAVE = join(SAVES, 'T-007-real-nyc.save');
 /** smoke's figures by url (T-1135), for checks that compare against the current data */
 export const SMOKE_FIGURES = fileURLToPath(new URL('../../artifacts/trainworld/smoke-figures.json', import.meta.url));
 /** Linux is the AWS bench machine (tools/aws/bench.py): Chrome from Google's .deb, WebGL on SwiftShader (no GPU there) */

@@ -42,6 +42,20 @@ impl Candidate {
         Some(if low { (n, self.piece << 1, [self.a_key, self.b_key]) } else { (n, self.piece << 1 | 1, [self.b_key, self.a_key]) })
     }
 
+    /// The turn this is where a train arriving on `p` reverses over it; None where it arrives at no stop's track.
+    pub(crate) fn turn_at(&self, net: &Network, p: PathEntry) -> Option<StopTurn> {
+        let station = net.path_nodes(p).1;
+        (net.platform_len(station) > 0).then(|| net.arrive_side(p)).flatten()
+            .map(|side| StopTurn { station, side, keys: [self.a_key, self.b_key], past_stop: self.past_stop() })
+    }
+
+    /// Whether a train arriving on `p` and leaving on `q` over this turns by the facing leg; None where it is no turn on the
+    /// arrival side, or known not to fit.
+    pub(super) fn turn_leg(&self, p: PathEntry, q: PathEntry) -> Option<bool> {
+        let turns = self.place == Place::OnPart && !self.short && path_dir(p) != path_dir(q);
+        turns.then(|| (self.a_key == path_key(p)) != (path_dir(p) == 1))
+    }
+
     /// Two candidates cannot both be laid: they overlap on one track, unless together they are a scissors (the same two
     /// tracks, diagonals the other way round, the same span).
     pub fn collides(&self, o: &Candidate) -> bool {
@@ -60,6 +74,16 @@ impl Candidate {
         }
         (self.s0_dm >= at).then(|| Self { piece: new_edge, part: self.part - c, s0_dm: self.s0_dm - at, s1_dm: self.s1_dm - at, ..self })
     }
+}
+
+/// A turn at a stop, known again once a laid crossover has split its piece: the station, the side trains arrive by, the keys
+/// of the candidate's tracks, and whether it is past the stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StopTurn {
+    pub station: u32,
+    pub side: u8,
+    pub keys: [u8; 2],
+    pub past_stop: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -91,6 +115,8 @@ impl MidPieces {
 #[derive(Clone, Debug, Default)]
 pub struct Candidates {
     pub disabled: Vec<Candidate>,
+    /// Turns with a crossover laid for them already: another along the throat would serve them no better.
+    pub laid_for: Vec<StopTurn>,
     pub mid: MidPieces,
     /// Keep crossovers whose tightest S exceeds `room`, marked `short`, to diagnose a refusal.
     pub any_room: bool,
@@ -105,6 +131,10 @@ impl Candidates {
 
     pub fn own_track() -> Self {
         Self { mid: MidPieces::Only(Vec::new()), ..Self::default() }
+    }
+
+    pub(super) fn has_laid(&self, net: &Network, p: PathEntry, cand: &Candidate) -> bool {
+        !self.laid_for.is_empty() && cand.turn_at(net, p).is_some_and(|t| self.laid_for.contains(&t))
     }
 }
 
@@ -129,6 +159,23 @@ impl Proposal {
         }
         Some(self)
     }
+}
+
+/// A turn over a candidate on the arrival side: the entry arrived on, the candidate, and whether by its facing leg.
+pub(super) type CandTurn = (PathEntry, Candidate, bool);
+
+/// The turns on the ways to the labels `dropped` and on the trip `found`: its last label, and the candidate it closes over
+/// with the entry that leads to. A turn without a spot can push out a slower way that a rule on the way so far would have
+/// let through, so those on dropped ways count too.
+pub(super) fn turns_on(labels: &[Label], dropped: &[usize], found: Option<(usize, Option<(Candidate, PathEntry)>)>) -> Vec<CandTurn> {
+    let turn = |from: usize, c: Candidate, q| Some((labels[from].st.p, c, c.turn_leg(labels[from].st.p, q)?));
+    let mut out: Vec<CandTurn> = found.and_then(|(i, last)| last.and_then(|(c, q)| turn(i, c, q))).into_iter().collect();
+    let mut seen = HashSet::new();
+    for i in dropped.iter().copied().chain(found.map(|f| f.0)).filter(|&i| labels[i].lays) {
+        let way = std::iter::successors(Some(i), |&j| labels[j].prev).take_while(|&j| seen.insert(j));
+        out.extend(way.filter_map(|j| turn(labels[j].prev?, labels[j].cand?.0, labels[j].st.p)));
+    }
+    out
 }
 
 /// What laying a crossover costs a trip over its running time, s, by what trains do there: carry on (`mid`) or turn.
@@ -307,21 +354,26 @@ impl<'a> Pass<'a> {
         out
     }
 
-    /// Whether a non-far reversing candidate `cand` arriving on `p` passes `Network::turn_room` (memoised per pass).
-    pub(super) fn turn_fits(&self, p: PathEntry, cand: Candidate, facing: bool) -> bool {
+    /// Whether the placer has a spot for reversing candidate `cand`, on the arrival side of where `p` arrives
+    /// (`Network::turn_has_spot`, memoised per pass). Where not to `ask`, true until it is known to have none.
+    pub(super) fn turn_fits(&self, p: PathEntry, cand: Candidate, facing: bool, ask: bool) -> bool {
         let net = self.net;
-        let (e, dir) = (path_edge(p), path_dir(p));
-        let k_in = path_key(p);
+        let (e, k_in) = (path_edge(p), path_key(p));
         let k_out = if cand.a_key == k_in { cand.b_key } else { cand.a_key };
         let recs = &net.edge_recs[e as usize];
         let (Some(s_in), Some(s_out)) = (recs.slot_of(k_in), recs.slot_of(k_out)) else { return false };
-        let station = net.path_nodes(p).1;
-        let key = (station, e, dir, s_in as usize, s_out as usize);
-        let tr = *self.turn_room.borrow_mut().entry(key).or_insert_with(|| {
-            net.turn_room(station, e, dir, [s_in as usize, s_out as usize])
-        });
-        let terminal = net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
-        tr.fits(facing, terminal)
+        let need = TurnNeed::at(net, net.path_nodes(p).1, e, path_dir(p), s_in as usize, s_out as usize);
+        let key = (need.station, e, need.dir_in, need.slot_in, need.slot_out, facing);
+        if !ask {
+            return self.turn_spot.borrow().get(&key).copied().unwrap_or(true);
+        }
+        *self.turn_spot.borrow_mut().entry(key).or_insert_with(|| net.turn_has_spot(&need, facing))
+    }
+
+    /// Whether turns over `cand` are asked about on the way, as no found trip is there to check: in `cut_off`, in a
+    /// diagnosis, and over a crossover of lap 0. Else `with_cands` asks about those a trip uses.
+    pub(super) fn asks_ahead(&self, cand: &Candidate) -> bool {
+        self.any_room || self.layers.is_empty() || self.fixed.contains(cand)
     }
 
     /// The outward diagonal puts the train on the leaving track before it reverses.
@@ -408,7 +460,10 @@ impl<'a> Pass<'a> {
                 .and_then(|t| crate::track::runs::stand_on(net, stand, node, side, t)).is_some())
             .filter_map(|CandStep { q, s, cand: c, .. }| {
                 let mut cand = Candidate { a_key: c.b_key, b_key: c.a_key, ..c };
-                if !self.turn_fits(st, cand, true) {
+                if off.has_laid(net, st, &cand) {
+                    return None;
+                }
+                if !self.turn_fits(st, cand, true, self.asks_ahead(&cand)) {
                     if !self.any_room {
                         return None;
                     }
@@ -420,13 +475,17 @@ impl<'a> Pass<'a> {
     }
 
     /// The cheapest cycle with candidates under `ub` s: a pass charging each use,
-    /// then reuse passes with the candidates found so far prepaid while they grow (section 1.4).
+    /// then reuse passes with the candidates found so far prepaid while they grow (section 1.4). A search that
+    /// rests on a turn where the placer has no spot (`turns_on`) is made again without it, so this ends once none is left.
     fn with_cands(&mut self, starts: &[PathEntry], off: &Candidates, ub: f64) -> Option<Found> {
         let (mut prepaid, mut best): (Vec<Candidate>, Option<Found>) = (vec![], None);
         loop {
             let limit = best.as_ref().map_or(ub, |f| f.cost);
             let found = self.search(starts, Some(off), &prepaid, limit)
                 .filter(|f| best.as_ref().is_none_or(|b| (f.past, f.cost) < (b.past, b.cost)));
+            if self.turns.iter().filter(|&&(p, c, facing)| !self.turn_fits(p, c, facing, true)).count() > 0 {
+                continue;
+            }
             let Some(f) = found else { return best };
             let new: Vec<Candidate> = f.laid.iter().filter(|c| !prepaid.contains(c)).copied().collect();
             best = Some(f);
@@ -457,7 +516,7 @@ impl<'a> Pass<'a> {
             }
             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
             let mut without = |x: Candidate| {
-                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone(), any_room: off.any_room, not_partway: off.not_partway };
+                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), ..off.clone() };
                 self.with_cands(starts, &o, ub)
             };
             let (fa, fb) = (without(a), without(b));

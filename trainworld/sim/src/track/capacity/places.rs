@@ -286,7 +286,7 @@ pub(crate) fn update_is_whole(w: &mut super::super::world::TrackWorld, moved: &[
     (took, edges.len(), nodes.len())
 }
 
-/// T-4444: `update_is_whole` on the real New York save (trainworld/T-007-real-nyc.save), for three running lines. On
+/// T-4444: `update_is_whole` on the real New York save (artifacts/trainworld/saves/T-007-real-nyc.save), for three running lines. On
 /// request, on the save's track bytes (gunzipped, after its JSON header):
 /// `T4444_TRACK=<file> cargo test --profile agent update_on_the_real_save -- --ignored --nocapture`.
 #[cfg(test)]

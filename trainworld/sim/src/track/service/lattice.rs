@@ -1,6 +1,6 @@
 //! Departure patterns (`Lattice`, `Hours`, `Cal`), stretches, and departure generation.
 
-use super::Service;
+use super::{Service, Trip};
 use crate::track::daily::DailySchedule;
 use crate::track::moves::{self, Move, Moves};
 use crate::track::net::{DayFleet, Network};
@@ -140,6 +140,11 @@ impl Lattice {
     /// (`cal`, the week where it has none); what a move's kind is checked against. Not gated by `rest_on`.
     pub fn row_at(&self, g: f64) -> usize {
         self.cal.row(((g + self.shift) / DAY_S).floor() as i64)
+    }
+    /// The seconds `moves` give `t`'s departure on this pattern, its line's now, which a trip that left before an edit did not
+    /// run; `row`: the kind of day, the departure's own when None.
+    pub(crate) fn secs_now(&self, moves: &[Move], t: &Trip, row: Option<usize>) -> f64 {
+        moves::secs(moves, t.run as usize, t.dep, t.hw, self.shift + self.lead, row.unwrap_or_else(|| self.row_at(t.dep)))
     }
     /// A slot's trains an hour, offset and phase (`levels_on`).
     pub fn slot(&self, s: usize) -> (f32, f64, f64) {

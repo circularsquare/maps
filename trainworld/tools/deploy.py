@@ -239,10 +239,11 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
         missing += [f for f in ("outlines.json", "market-drives.bin") if f not in live]
         if "market-drives.bin" in live:
             try:
-                if served_zones_index(f"{PUBLIC}/{r2_version}/") is not None and "market-zones.bin" not in live:
+                served_zones_index(f"{PUBLIC}/{r2_version}/")  # a table it can't read stops the publish
+                if "market-zones.bin" not in live:
                     missing.append("market-zones.bin")
             except (OSError, ValueError, zlib.error) as e:
-                problems.append(f"could not read {r2_version}/market-drives.bin to see whether it needs market-zones.bin ({e})")
+                problems.append(f"could not read {r2_version}/market-drives.bin ({e})")
     for f in ([] if r2_version else ["outlines.json", "realgraph/index.json"]):
         if not os.path.isfile(os.path.join(packs, f)):
             missing.append(f)
@@ -644,10 +645,8 @@ def served_zones_index(base):
 
 def detours_by_range(base):
     """T-7520: a zone's block of market-zones.bin, read by Range where the live drives table says it is, inflates to
-    whole groups. A table that holds the detours itself needs no such file."""
+    whole groups."""
     index = served_zones_index(base)
-    if index is None:
-        return True, "the drives table holds them itself"
     zid = "nyc" if "nyc" in index else next(iter(index))
     at, n = index[zid]
     c, h, buf = fetch(base + "market-zones.bin", {"Range": f"bytes={at}-{at + n - 1}", "Origin": "https://anita.garden"})

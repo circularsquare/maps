@@ -6,7 +6,7 @@
 // Usage:
 //   node trainworld/tools/convert_legacy_saves.mjs [--out <dir>] [--dry-run] [--json] [file.save ...]
 //
-// With no positional files, converts `trainworld/T-007-real-nyc.save` and every `*.save` in
+// With no positional files, converts `artifacts/trainworld/saves/T-007-real-nyc.save` and every `*.save` in
 // `artifacts/trainworld/perfbench/saves/` (excluding `*-converted.save`).
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 const TW = fileURLToPath(new URL('..', import.meta.url));
 const TREE = fileURLToPath(new URL('../..', import.meta.url));
 const DEFAULT_SAVES_DIR = join(TREE, 'artifacts', 'trainworld', 'perfbench', 'saves');
-const REAL_NYC = join(TW, 'T-007-real-nyc.save');
+const REAL_NYC = join(TREE, 'artifacts', 'trainworld', 'saves', 'T-007-real-nyc.save');
 const WASM_PATH = new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url);
 
 // Match sim/src/track/wasm/world_data.rs (`FrameKind::Merc = 2`) and app/src/workers/infoRows.ts.

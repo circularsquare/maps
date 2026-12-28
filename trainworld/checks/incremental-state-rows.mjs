@@ -36,11 +36,11 @@
 // after the read and the construct-all quote's trials. --self-test-tables skips bringing them up to date: the check must fail.
 // T-4125: after every step the page's nearest track node and junction to the capacity tags and to points near nodes
 // (map/snapIndex.ts `nearestNode`, from its grids) must be the ones a scan of every node finds.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import init, { TrackApi } from '../app/src/wasm/track/sim.js';
-import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
+import { loadApp, REAL_SAVE, SAVES, ARTIFACTS } from './lib.mjs';
 import { terrainBlock } from './lib/edit-steps.mjs';
 
 const { StateRows, upgradesOf, Regions, PlatformLines, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } = await loadApp("export { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } from '@app/src/workers/infoRows.ts';export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
@@ -53,7 +53,11 @@ const SELF = process.argv.includes('--self-test-tracks') ? 'tracks' : process.ar
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const SEEDS = Number(args[0] ?? 4), STEPS = Number(args[1] ?? 30), SETUP = args[2] ?? 'nyc';
 // T-3896: Tokyo's has lines timed train by train (T-3346), which New York's has none of
-const SAVE = SETUP === 'asia' ? ARTIFACTS + 't3600-asianita-1852.save' : SETUP === 'japan' ? ARTIFACTS + 't737-japan-trains.save' : SETUP === 'tokyo' ? fileURLToPath(new URL('fixtures/t3302-tokyo-day77.save', import.meta.url)) : REAL_SAVE;
+const SAVE = SETUP === 'asia' ? ARTIFACTS + 't3600-asianita-1852.save' : SETUP === 'japan' ? ARTIFACTS + 't737-japan-trains.save' : SETUP === 'tokyo' ? join(SAVES, 't3302-tokyo-day77.save') : REAL_SAVE;
+if (SETUP !== 'asia' && SETUP !== 'japan' && !existsSync(SAVES)) {
+  console.log('skipped: no artifacts/trainworld/saves');
+  process.exit(0);
+}
 const raw = gunzipSync(readFileSync(SAVE));
 const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
 

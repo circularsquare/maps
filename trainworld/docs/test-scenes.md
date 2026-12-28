@@ -63,11 +63,13 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 - `artifacts/trainworld/scratch/t7261/fetched/sao-paulo-day-926.save` (her 12-20, copy of Downloads `trainsworld-1581360765879713963-1-trainsworld-sao-paulo-day-925-day-926.save`; T-7261): an 11-24 km/h hairpin near Palmeiras-Barra Funda that was drawn and constructed.
 - `C:\Users\anita\Downloads\trainsworld-trainsworld-warsaw-day-356-day-378.save` (T-7205). Pin track reach on Line 3 approaching Legionowo to compare the western and eastern platforms.
 
-Her-save tests live under `trainworld/checks/fixtures/` (tracked, left out of the open-source copy), load the save as stored without rewriting its tracks or ways through `mend_tests::load_fixture_save` (skips when `checks/fixtures/` is absent in the open-source copy; panics if a named fixture is missing in the main repo), and are not `#[ignore]`d so every landing runs them.
+Saves that checks and tests open by name are in `artifacts/trainworld/saves/`, which no repo tracks (git ignores `*.save` under `trainworld/`). The orchestrator copies a new test save there before it launches the task that needs it. Where the folder is absent (a cloud machine, the open-source copy) its tests skip; where it is there and the save is not, they fail.
 
-- `trainworld/checks/fixtures/t7112-berlin-day-55.save` (her 12-19 08:34, Berlin Friesenstraße -> Golßener Straße): split two-way singles with manual crossover 294 (`mend_tests.rs` `t7112_her_day55_turns_back_at_friesenstrasse`, `t7112_her_day55_turns_without_her_crossover`; T-7112).
-- `trainworld/checks/fixtures/t7112-berlin-day-56.save` (her 12-19, Berlin Friesenstraße -> Golßener Straße): crossover deleted, side tracks automatic one-way (`mend_tests.rs` `t7112_her_day56_gets_an_auto_crossover`, `t7112_her_day56_crossover_changes_no_way`; T-7112).
-- `trainworld/checks/fixtures/t7253-sao-paulo-day-925.save` (Discord community save 12-20: Line 2 (line 17) serves Teleférico da Providência from the west over one-way branch chords E1745/E1743; `oneway_tests.rs` `t7253_sao_paulo_line2_reaches_its_middle_stop`; T-7253).
+Her-save tests load the save as stored without rewriting its tracks or ways through `mend_tests::load_fixture_save`, and are not `#[ignore]`d so every landing runs them.
+
+- `artifacts/trainworld/saves/t7112-berlin-day-55.save` (her 12-19 08:34, Berlin Friesenstraße -> Golßener Straße): split two-way singles with manual crossover 294 (`mend_tests.rs` `t7112_her_day55_turns_back_at_friesenstrasse`, `t7112_her_day55_turns_without_her_crossover`; T-7112).
+- `artifacts/trainworld/saves/t7112-berlin-day-56.save` (her 12-19, Berlin Friesenstraße -> Golßener Straße): crossover deleted, side tracks automatic one-way (`mend_tests.rs` `t7112_her_day56_gets_an_auto_crossover`, `t7112_her_day56_crossover_changes_no_way`; T-7112).
+- `artifacts/trainworld/saves/t7253-sao-paulo-day-925.save` (Discord community save 12-20: Line 2 (line 17) serves Teleférico da Providência from the west over one-way branch chords E1745/E1743; `oneway_tests.rs` `t7253_sao_paulo_line2_reaches_its_middle_stop`; T-7253).
 - `C:\Users\anita\Downloads\trainsworld-new-york-boblovespi-day-511.save` (her 12-11 21:38, re-downloaded; copy in artifacts/trainworld/scratch/t6238/fetched/): bundled lines narrow at mid zoom where their tracks part past a gap, e.g. near Secaucus (T-6238). Line 4 and Newark Heights test five drawn joins at nodes 4914, 4924 and 4925 (T-6431, `t6431_boblovespi_joins_meet`, override the path with `T6431_SAVE`).
 - `C:\Users\anita\Downloads\trainsworld-leeds-day-26.save` (her 12-18 22:49, with diagnostics (37)): line 19, a train leaving the top platform drawn over the crossover from the bottom track, and the line not drawn on that crossover (T-7082).
 - `C:\Users\anita\Downloads\trainsworld-leeds-day-8.save` (her 12-18 ~11:55 playtest; copy in artifacts/trainworld/scratch/t7002/): line 14, a tram line broken after an island stop was added between its two stops (T-7002).
@@ -103,8 +105,8 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 | `scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save` | Line 46, a plain double oval with 4 stations (Vilja AU, Vatslaserva AU, Harku, Raja keskus): clicking three stops counterclockwise gives A C B over the top, crossovers laid past the end stations. Line 47: removing Maekula 2 makes a loop and a one-way stop at Southeast Harku | T-6073, T-6094 |
 | `scratch/bastioni/fetched/bastioni-helsinki-day-97.save` (+ `bastioni-diagnostics.json`) | Red line split onto Bastioni's side tracks; an I5 banner after dropping and restoring three lines' last stops (`mend_tests.rs` `t6098_bastioni_last_stop_round_trips`) | T-6004, T-6077, T-6098 |
 | `tallinn-repro-day77.save` | Kaubamaja loop in Traffic view, Pallasti to Ulemiste widths | T-6077 |
-| `trainworld/T-6111-helsinki-day105.save` (repo) | X marks: doubles on lines 2, 4, 17 cross-paired at crossover and branch nodes after a track was made two-way; lines 2 and 17 change track there | T-6111 |
-| `trainworld/T-007-real-nyc.save` (repo) | New York's real network, for the smoke check. Speed, memory and figures: `checks/player-saves.json` | |
+| `saves/T-6111-helsinki-day105.save` | X marks: doubles on lines 2, 4, 17 cross-paired at crossover and branch nodes after a track was made two-way; lines 2 and 17 change track there | T-6111 |
+| `saves/T-007-real-nyc.save` | New York's real network, for the smoke check. Speed, memory and figures: `checks/player-saves.json` | |
 
 ## Not here yet
 

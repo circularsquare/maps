@@ -2,18 +2,11 @@
 
 use super::*;
 use crate::track::save::{LEVEL, OLD_CYCLES};
-use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near};
+use crate::track::wasm::test_util::{api_rich as api, auto_off, free, kept_save, node_near};
 
-/// Loads a private save fixture from `checks/fixtures/`. Skips when that folder is absent
-/// (the open-source copy leaves out `checks/fixtures/`), and panics if the folder is present
-/// but the named file is missing so typos fail loudly in the main repo.
+/// A kept save ([`kept_save`]) by name, or a whole path.
 pub(crate) fn load_fixture_save(file: &str) -> Option<(u32, Vec<u8>)> {
-    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../checks/fixtures"));
-    if !dir.is_dir() {
-        eprintln!("skipped: no {} (private fixtures)", dir.display());
-        return None;
-    }
-    let path = dir.join(file);
+    let path = kept_save(file)?;
     let path_str = path.to_str().expect("utf-8 fixture path");
     Some(save_net(path_str).unwrap_or_else(|| panic!("no fixture at {path_str}")))
 }
@@ -788,10 +781,11 @@ pub(crate) fn load_breaks(a: &TrackApi) -> Vec<String> {
     out
 }
 
-fn city_saves() -> [(&'static str, String); 2] {
+fn city_saves() -> Vec<(&'static str, String)> {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let tallinn = std::env::var("T5531_TALLINN").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/tallinn-repro-day77.save"));
-    [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)]
+    let nyc = kept_save("T-007-real-nyc.save").map(|p| ("NYC", p.to_string_lossy().into_owned()));
+    nyc.into_iter().chain([("Tallinn", tallinn)]).collect()
 }
 
 #[test]
@@ -808,7 +802,7 @@ fn t6592_real_saves_two_track_strokes() {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save").to_string()
         }
     });
-    let mut saves: Vec<(&'static str, String)> = city_saves().into_iter().collect();
+    let mut saves = city_saves();
     saves.push(("Leeds", leeds));
     let mut total_spreading = 0usize;
     let mut total_failed_ways = 0usize;

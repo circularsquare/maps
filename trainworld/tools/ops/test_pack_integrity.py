@@ -1,6 +1,7 @@
 """Unit tests for pack_integrity.py (T-5435). Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/ops/test_pack_integrity.py
 """
+import hashlib
 import json
 import struct
 import sys
@@ -13,14 +14,15 @@ import pack_integrity as pi  # noqa: E402
 
 
 def drives(ids):
-    """A whole TWD1 table: each zone one drive to the next, one ferry."""
+    """A whole TWD1 table: each zone one drive to the next, one ferry, and an index of an empty market-zones.bin."""
     b = bytearray(b"TWD1") + struct.pack("<I", len(ids))
     for k in ids:
         b += struct.pack("<B", len(k)) + k.encode()
     b += struct.pack(f"<{len(ids)}H", *[1] * len(ids))
     for i in range(len(ids)):
         b += struct.pack("<Hbb", (i + 1) % len(ids), 0, 0)
-    return bytes(b + struct.pack("<I", 1) + struct.pack("<IHB", 0, 12, 1))
+    b += struct.pack("<I", 1) + struct.pack("<IHB", 0, 12, 1)
+    return bytes(b + bytes(4 + 8 * len(ids) + 4) + hashlib.sha256(b"").digest())
 
 
 class PackIntegrity(unittest.TestCase):
@@ -44,6 +46,7 @@ class PackIntegrity(unittest.TestCase):
             (self.packs / (cid + ".market.json")).write_text(
                 f'{{"format":3,"zone":"{cid}","place":{c["place"]},"frame":{{"kind":"equirect"}},{pad}"zones":[{zones}],"commute_place":[9]}}')
         (self.packs / "market-drives.bin").write_bytes(drives(["bar", "mad"]))
+        (self.packs / "market-zones.bin").write_bytes(b"")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -92,7 +95,7 @@ class PackIntegrity(unittest.TestCase):
     def test_corrupt_drives_are_loud(self):
         whole = drives(["bar", "mad"])
         bad = {"short header": b"TWD1\x02", "cut before an id": whole[:12], "cut inside the last id": whole[:15],
-               "cut in the counts": whole[:18], "cut in the ferries": whole[:-1],
+               "cut in the counts": whole[:18], "cut in the ferries": whole[:-57], "cut in the index": whole[:-1],
                "id not utf-8": whole[:9] + b"\xff\xfe\xfd" + whole[12:], "not TWD1": b"\x1f\x8b" + whole[2:]}
         for what, b in bad.items():
             with self.subTest(what):

@@ -740,6 +740,11 @@ impl TrackKind {
         self.spec().v_cap_kmh / 3.6
     }
 
+    /// The kind a crossover between track of this kind and `other` is laid as.
+    pub fn slower(self, other: TrackKind) -> TrackKind {
+        if self.v_cap() <= other.v_cap() { self } else { other }
+    }
+
     /// Top speed of this kind of track along an alignment with height breakpoints `vert`, m/s: street
     /// tram track keeps its 60 km/h only at grade; raised or sunk it is priced as tram track and
     /// takes tram track's cap (T-4438, Anita 2026-11-27).
