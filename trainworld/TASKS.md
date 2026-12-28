@@ -433,7 +433,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
 - T-7911 [P2] {L:track-rework} Terminals work the way players expect
-  - Context: {after:T-8153} Anita approved the design 12-28 (platforms-per-line-design.md; 'general tsructure is good to build'). Plan notes/T-7911-plan.md, checked. Landing 1 (app takes any number of platforms at a line's end, nothing visible, Neon, 80 min) starts once T-8153 is in; 2 (Opus, 85 min) after 1 and T-8157; 3 to 6 held for her answer on platforms without a Terminal.
+  - Context: {after:T-8153} Anita approved the design and rules 12-28. notes/T-7911-plan.md (b622220b6 or later, checked twice), six landings in order: 1 Neon, starts once T-8153 is in; 2 Opus, also after T-8157; 3 Opus; 4 and 5 Neon; 6 Opus. Never publish 3, 4 or 5 without 6. Test changes outside the plan's table go to the track lead.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
 - T-7961 [P3] {L:track-rework} Crossovers where trains must turn away from a stop
