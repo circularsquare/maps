@@ -2385,13 +2385,14 @@ Greedy on
   network's, per line (`Network::line_moves`): run, kind of day, seconds, own or with another train, and a key, the time of day of
   the pattern's point for the departure (`departure + shift + lead`). A departure takes the nearest key of its run within half
   its headway (`moves::secs`), so a move stays on "the 7:32" through a rate change, a new stop or a reroute. A move no
-  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now
-  (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
+  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now on a
+  day of the move's own kind, whatever date it is (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
   moves; a line with its ends swapped swaps its moves' runs; eras keep the moves they ran. Saved in `LMV1`, after `LOF1`, with
   the auto-space flags (save level 44). A line with a move is held as with an offset (`Service::move_holds`: `spacing::place`
   leaves its row). **Timed partners**: the trains `retime` timed directly with a moved train (`Service::pairs`, from
   `following` and `passing_waits`; one step, never through a partner) move by the same seconds as moves "with" it, the range
-  the tightest of the group's (`move_room`, which the arrows' hover reads), reset together. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
+  the tightest of the group's (`move_room`, which the arrows' hover reads). Reset takes a
+  partner's move away too, without asking for room. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
   the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
   moved stand off its room and checks it per train (`train_lost`, `floor`). **Lies**: capacity's queueing and the spacing see
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to

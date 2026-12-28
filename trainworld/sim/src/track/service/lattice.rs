@@ -682,7 +682,10 @@ impl Service {
             }
             h
         };
-        let week = Lattice { tph, off, lead, shift: ls.shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot: net.period_slot(), hours: hours_of(&tph), daily: None };
+        let cal = self.cal.get(l).copied().unwrap_or(Cal::NONE);
+        // T-4549: a line with moves carries its calendar (without `rest_on`) so a move runs on its own kind of day only
+        let week_cal = if self.has_moves(l) { cal } else { Cal::NONE };
+        let week = Lattice { tph, off, lead, shift: ls.shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: week_cal, period_slot: net.period_slot(), hours: hours_of(&tph), daily: None };
         // T-3521: no line runs other trains on weekends: every day the weekdays' pattern, at no cost
         if !net.rest_solved && !net.any_offset_rest(l as u32) {
             return Some(self.joined(net, l, week));
@@ -692,11 +695,8 @@ impl Service {
         // rates equal to the weekdays' run the weekdays' pattern, so they keep `rest_on` off and the
         // lattice equal to one read back from a save, whose eras keep no weekend rates
         if rest_tph == tph && rest_off == off && rest_phase == phase {
-            // T-4549: a line with moves carries its calendar (without `rest_on`) so a move runs on its own kind of day only
-            let cal = if self.moves.get(l).is_some_and(|m| !m.is_empty()) { self.cal.get(l).copied().unwrap_or(Cal::NONE) } else { Cal::NONE };
-            return Some(self.joined(net, l, Lattice { cal, ..week }));
+            return Some(self.joined(net, l, week));
         }
-        let cal = self.cal.get(l).copied().unwrap_or(Cal::NONE);
         Some(self.joined(net, l, Lattice { rest_tph, rest_off, rest_phase, rest_on: true, cal, hours: hours_of(&rest_tph), ..week }))
     }
 
