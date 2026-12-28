@@ -35,7 +35,8 @@ run together; else `name` (Japanese kana and kanji). A line is its route master'
 letters or digits), else that name. Each relation's ways, chained, are its shape: where the router
 finds no real-network track (trams, light rail), the track follows them. Trains an hour from
 `interval` tags, else realnet.OSM_TPH by kind, shared by a route master's patterns each way
-(`split_tph`); a suburban train with no route master and no ref every SUBURBAN_INTERVAL minutes.
+(`split_tph`); a suburban train with no route master and no ref every SUBURBAN_INTERVAL minutes. A route
+listed in `realauto.json`'s `tph` runs those trains instead, on its longest pattern each way.
 Run times from the distance at realnet.OSM_KMH; train lengths realnet.OSM_TRAIN_M. A light-rail
 route on main-line track (S-Bahn Berlin and Hamburg, OSM's `railway=light_rail` + `usage=main`;
 HEAVY_*) runs commuter trains at commuter speed, through the extract's own `lines`. The extract
@@ -121,6 +122,30 @@ HANZI_REGIONS = {"cn", "hk", "tw"}
 
 def listed():
     return json.load(open(LIST, encoding="utf-8"))["cities"]
+
+
+def stated(pack):
+    """The city's routes whose trains an hour are given by hand, {ref: [peak, midday, first hour]}."""
+    return json.load(open(LIST, encoding="utf-8"))["tph"].get(pack, {})
+
+
+def relations_re(ids):
+    """A `lines` row's regex for these relations."""
+    return r"\| r(" + "|".join(str(r) for r in ids) + r")$"
+
+
+def stated_rows(rates, refs, route_of, heavy):
+    """`stated` as `lines` rows. `refs` is {relation id: ref} of the kept relations. A row's ref must be all of
+    one route (a route's other relations would run their tags beside it) and none of the light rail's on main-line
+    track (the first matching row wins, so it would lose its train length)."""
+    rows = []
+    for ref, tph in rates.items():
+        ids = [r for r in refs if refs[r] == ref]
+        routes = {route_of(r) for r in ids}
+        if len(routes) != 1 or ids != [r for r in refs if route_of(r) in routes] or set(ids) & set(heavy):
+            raise SystemExit(f"{LIST}: the stated trains of {ref!r} no longer fit: routes {sorted(routes)}, relations {ids}")
+        rows.append([relations_re(ids), {"tph": tph}])
+    return rows
 
 
 def registry():
@@ -402,7 +427,7 @@ def cut(pack, rels, stops, ways, xy_of):
         # a suburban train with no line of its own (no route master, no ref) is one of many
         # destinations out of a terminal (Russia's elektrichki): every half hour, not the
         # commuter default, which would fill the terminal's tracks many times over
-        if t.get("route") == "train" and not masters.get(rid) and not t.get("ref") and not t.get("interval"):
+        if t.get("route") == "train" and not masters.get(rid) and not t.get("ref") and not realnet.osm_minutes(t.get("interval", "")):
             tags["interval"] = SUBURBAN_INTERVAL
         mem = [{"type": "node", "ref": r, "role": role} for ty, r, role in ms if ty == "n" and r in nodes and role.startswith(("stop", "platform"))]
         if rid in reordered:
@@ -436,8 +461,9 @@ def cut(pack, rels, stops, ways, xy_of):
     platform_names = {"worded": endings["worded"], "bare": endings["bare"],
                       "left": sorted({n for n in written.values() if re.search(r"[0-9０-９]\s*[)）]?$", n)})}
     # realnet's osm adapter takes these as its `lines` (a regex on "name | name:en | ref | r<id>")
-    lines = [[r"\| r(" + "|".join(str(r) for r in heavy) + r")$",
-              {"train_m": realnet.OSM_TRAIN_M["commuter"], "kmh": realnet.OSM_KMH["commuter"]}]] if heavy else []
+    lines = stated_rows(stated(pack), {rid: pick_ref(rels[rid][0]) for rid in keep}, route_key, heavy)
+    if heavy:
+        lines.append([relations_re(heavy), {"train_m": realnet.OSM_TRAIN_M["commuter"], "kmh": realnet.OSM_KMH["commuter"]}])
     return {"elements": el, "shapes": shapes, "lines": lines,
             "realauto": {"kept": len(keep), "kinds": dict(kinds), "platform_names": platform_names, "heavy_light_rail": len(heavy), "reordered": len(reordered), "stops_added": sum(added.values()), "dropped": dict(why),
                          "dropped_routes": {k: sorted(v) for k, v in gone.items()},

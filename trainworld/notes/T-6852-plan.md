@@ -9,6 +9,17 @@ Sources and fits go to `docs/data-register.md` (already the per-country source t
 for demand: **11 -> 2** (plus zones.md, which keeps zone geometry and the joint solve's pipeline but loses its demand
 rules). Goals: none made less true (D1-D5 untouched; this moves text, not behaviour).
 
+## Where it stands, 12-28 (wins over the text below)
+
+Read against today's docs, for the next landing only. Landings 3 to 5 keep their text and get the same look before they start.
+
+- **Landing 1 as written here never landed.** `docs/demand-engine.md` is in no commit, and demand-runtime, demand-market and demand-views are all there. What came in since is other work: demand-plain.md went into the wiki (T-7700),
+  demand-worldwide and demand-runtime were shortened (T-7697). TASKS.md says "Landing 1 is in"; that line needs correcting.
+- **No demand-engine.md.** `docs/demand-runtime.md` already is the doc for how demand is computed. Computing text goes there, so nothing is moved only for its file name. Read "demand-engine.md" below as "demand-runtime.md".
+- **No Part A.** The wiki says it in plain words, with figures from the code. The rules page starts with the principles that are at the top of `docs/demand.md` and a link to `wiki/index.md` "People and their trips".
+- Docs with demand in them: 10 today (demand, sources, timing, mode, kernel, runtime, market, views, worldwide, regional), 8 after this landing.
+- Conflicts 2, 9 and 10 are gone: demand-plain is deleted, and zones.md has the weekend's 0.37 and 0.24 (T-8069). Conflict 11 stands: rows say how far it takes for the chance to halve.
+
 ## 1. Target layout
 
 **docs/demand-rules.md**, modelled on track-rules.md:
@@ -187,23 +198,31 @@ Production files: `docs/demand-engine.md#*` (new), `docs/demand-runtime.md#*`, `
 669, 767, 780), comments `app/src/game/demand.ts` 375, `app/src/game/trip.ts` 1, `app/src/workers/demandFocus.ts` 2,
 `app/src/workers/demandClusters.ts` 5, `sim/src/demand/trip.rs` 8. No wiki line names these files.
 
-**2. Rules page: Part A, Who travels, Calendar** (Opus, ~90 min). demand-rules.md head, Part A, groups 1 and 3 and
-Part C; empty group headings for 2, 4, 5 ("Between cities": its rules are in regional.md 5.1 until landing 4). Each
-number read against code; conflicts 1, 2, 9, 10, 11 settled the code's way. Empties and deletes demand-sources,
-demand-timing, demand-plain, demand.md (and demand-market's lean and touristy rules, then the file); commute rules
-leave demand-kernel's "Gravity between zones" (heading deleted). Sources to data-register; computing to the engine.
-Production files: `docs/demand-rules.md#*` (new), `docs/demand-sources.md#*`, `docs/demand-timing.md#*`,
-`docs/demand-plain.md#*`, `docs/demand.md#*`, `docs/demand-market.md#*`, `docs/demand-kernel.md#Gravity between zones`,
-`docs/demand-engine.md#*`, `docs/data-register.md#*` (17-18 and the US cells), `CLAUDE.md#Files#Game principles`
-(76, 85, 221: "a demand rule change edits its row in docs/demand-rules.md"), `SPEC.md#4. Demand: local trips` (shrunk
-to a paragraph and a link; 18 too), `docs/adding-a-city-by-hand.md#*` (125), `docs/code-tour.md#*` (45),
-`docs/track-and-service.md#*` (2940), `docs/world.md#*` (278), `docs/ui-panels.md#*` (365), `docs/zones.md#*` (322,
-383, 426), wiki `wiki/who-travels.md` (its demand-kernel and demand-plain parts; regional stays),
-`wiki/perceived-minutes.md` (its demand-plain part -> `docs/regional.md` "Mode choice" until landing 4),
-`wiki/rush-hours.md`, comments `app/src/game/attractions.ts` 1, `app/src/game/days.ts` 1,
-`app/src/ui/inspector/TripInspector.tsx` 94, `app/src/workers/demandSums.ts` 557, `sim/src/demand/days.rs` 1,
-`sim/src/demand/kernel/gravity.rs` 754 and 1056, `pipeline/attractions_json.py` 1, `pipeline/attractions_osm.py` 2,
-`pipeline/merge_cells.py` 332; then `wiki/read/*` rebuilt.
+**2. Rules page: who travels, and the calendar** (Opus, about 90 min; the next landing). Rewritten 12-28.
+
+*Result:* `docs/demand-rules.md` holds every rule on who travels, where to and on which day, once, as a row. demand.md, demand-sources.md and demand-timing.md are deleted.
+
+1. **`docs/demand-rules.md`**, new, laid out as `track-rules.md`: the principles, moved word for word from `docs/demand.md`; the words the rows use; the table (`# | Rule | Source | Code | Check`, ids `M1...`); how the table is kept; and a list of
+   the other demand docs, one line each, from demand.md's table. Two groups with rows, "Who travels and where to" (about 24) and "Calendar" (about 11, with three tables: weekday shares by period, day rates by purpose, weekend shares by period). No headings yet for groups
+   without rows: each comes with its landing.
+2. **Read each number in the code, not in the doc**: `demand/purpose.rs` `TABLE`, `demand/days.rs`, `shared/mod.rs` `PERIOD_HOURS` and `PEAK_HOUR_FACTOR`, `kernel::PULL_CAP`, `everyday::CENTRAL_SHARE`, `lengths::MIN_TRIP_KM`. I compared the day
+   rates and both share tables with `purpose.rs`: they agree. Where a doc and the code disagree, the row says what the code does, and the report lists it.
+3. **demand-sources.md**: rules to rows. The cells and how they are merged go to demand-runtime.md, under one heading "The cells". Where the United States' schools, universities, airports and institutions come from goes to `data-register.md`, as a section "The United States' sources" at its end (its line 18
+   sends readers to demand-sources.md for that today).
+4. **demand-timing.md**: rules and the tables to rows; how a weekend is scaled from the weekday's solve, and the columns for lean and touristy pairs, to demand-runtime.md under "Kinds of day".
+5. **demand-kernel.md "Gravity between zones"**: its rules (reach, borders inside and outside a country, trips under 500 m, the pull cap) become rows and leave the text; the balancing, the 4 km blocks and the old flat near end stay. The heading stays too: the wiki and three tests in `joint_balance.rs` name it.
+6. **demand-market.md isn't touched, but for its first line's link.** Lean, touristy zones and the holiday share are about trips between cities: landing 4. The calendar's rows name its two headings.
+7. **Every reader below points at the new page in this landing**, at a row id where it means one rule. The first line of kernel, mode, runtime, views and market links to demand-rules.md. Five Rust comments name demand.md or demand-timing.md: `demand/api.rs` 45, `days.rs` 1, `routes.rs` 1, `trip.rs` 9, `bin/pack_walk.rs` 10.
+   They change no code but would rebuild the sim, so they go in with the next sim landing, as T-8069's did: the report gives the lines, old and new.
+8. `CLAUDE.md`: line 45's index and line 145's "Principles" name demand-rules.md. The sentence "A demand rule change updates docs/demand-worldwide.md, and the wiki page" becomes "edits its row here, and the wiki page". SPEC.md 18, 99, 177 and 191 get the new links; its text isn't shortened here.
+
+*Cut, don't move:* task history, old values and what was tried before. A measurement worth keeping goes to `notes/demand-measurements.md`.
+
+*Beside other work:* not at the same time as T-7697's row C (demand-worldwide's country sections).
+
+*Stop and report if* a rule in these docs has no code behind it, or two rows can't both be true in the code: that is a finding for the world lead, not a wording to choose.
+
+*Done:* the commands above for landings 1 to 4, and `git grep -n "demand-sources\|demand-timing\|demand\.md" -- trainworld ':!trainworld/notes' ':!trainworld/research' ':!trainworld/ARCHIVE*'`: only the Rust comments are left. The report gives the table's rows and words.
 
 **3. Mode choice and Capacity** (Opus, ~90 min). Groups 4 and 5 (long-trip modes wait for landing 4). Empties and
 deletes demand-mode and demand-kernel; worldwide's Homes, Commute flows, Mode choice, Other purposes, Timing and
@@ -261,3 +280,42 @@ the "plans and specs" row, so Opus for landings 2-4; landing 1 is a mechanical m
 
 VERDICT: simplest. Two files is the floor: merging the engine into the rules page would bury her table under 1,600
 lines of worker detail, and keeping engine and runtime apart adds only cross-links.
+
+## Production files
+
+Landing 2 only.
+
+- `trainworld/docs/demand-rules.md`
+- `trainworld/docs/demand.md`
+- `trainworld/docs/demand-sources.md`
+- `trainworld/docs/demand-timing.md`
+- `trainworld/docs/demand-kernel.md`
+- `trainworld/docs/demand-runtime.md`
+- `trainworld/docs/demand-mode.md`
+- `trainworld/docs/demand-market.md`
+- `trainworld/docs/demand-views.md`
+- `trainworld/docs/demand-worldwide.md`
+- `trainworld/docs/data-register.md`
+- `trainworld/docs/regional.md`
+- `trainworld/docs/zones.md`
+- `trainworld/docs/world.md`
+- `trainworld/docs/ui-panels.md`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/adding-a-city-by-hand.md`
+- `trainworld/CLAUDE.md`
+- `trainworld/SPEC.md`
+- `trainworld/wiki/rush-hours.md`
+- `trainworld/wiki/weekends-and-holidays.md`
+- `trainworld/wiki/who-travels.md`
+- `trainworld/wiki/read/rush-hours.md`
+- `trainworld/wiki/read/weekends-and-holidays.md`
+- `trainworld/wiki/read/who-travels.md`
+- `trainworld/app/src/game/attractions.ts`
+- `trainworld/app/src/game/days.ts`
+- `trainworld/app/src/workers/demandClusters.ts`
+- `trainworld/app/src/workers/demandSums.ts`
+- `trainworld/pipeline/attractions_json.py`
+- `trainworld/pipeline/attractions_osm.py`
+- `trainworld/pipeline/merge_cells.py`
+- `trainworld/pipeline/routes.py`
+- `trainworld/notes/demand-measurements.md`

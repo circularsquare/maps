@@ -417,8 +417,9 @@ export function unchangedRuns(runs: Int32Array, count: number, was: number): boo
   return count === was && (count === 0 ? runs.length === 0 : runs.length === 3 && runs[0] === 0 && runs[1] === count && runs[2] === 0);
 }
 
-export function checkStrokes(rnd: NetworkRenderer, name: string, v: StrokeVao | null, s: Strokes) {
-  if (!v?.attribs || !s.count) return;
+/** what of set `v` on the GPU differs from `s`, logged too; null: nothing to compare */
+export function checkStrokes(rnd: NetworkRenderer, name: string, v: StrokeVao | null, s: Strokes): string[] | null {
+  if (!v?.attribs || !s.count) return null;
   const gl = rnd.gl, n = s.count;
   const want: ArrayBufferView[] = [s.seg, s.colour, s.edge, s.level, s.flags, s.speed ? shownSpeed(s.speed, s.trainSpeed) : new Float32Array(n).fill(160), s.lane ?? new Uint8Array(n * 2).fill(LANE_ONE), s.band ?? new Int16Array(n * BAND_STRIDE)];
   const bad: string[] = [];
@@ -440,6 +441,7 @@ export function checkStrokes(rnd: NetworkRenderer, name: string, v: StrokeVao | 
     if (open) bad.push(`${open} slots holding no segment not marked as holes`); // i18n-ignore: diagnostics, not shown to players
   }
   if (bad.length) console.error(`T-1028 check: the ${name} strokes patched on the GPU differ from the network's in ${bad.join(", ")}`);
+  return bad;
 }
 
 /** `?patch=check` (T-2403): a set's `a_full` patched by runs against one worked out whole (the track's), or against

@@ -651,9 +651,9 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   its opening: a new game (no station) opens its viewed zone bare, its solve covers the market
   alone, and the card goes when the bare figures arrive (T-351). The cached result
   (section 11) releases it as soon as the game's network is in and the zone in view has figures
-  (`cacheDone`, T-2560): it is the final of that very network. The first game opened in a tab is
+  (`cacheDone`, T-2560): it is the final of that very network. A game is
   drawn behind the card from its first state (T-7914), and the zone in view's first figures from a rough solve or an
-  estimate are too, for any game, without releasing it (T-1533,
+  estimate are too, without releasing it (T-1533,
   [demand-runtime.md](demand-runtime.md) "The zone in view first"). A city opened later (a pan,
   construction) is a load without a hold and counts as done at its first estimate (`READY_ROUND`).
   **Startup order** (main.ts) [T-677]: the page sets up the map, overlay and UI, then waits on the
@@ -1054,7 +1054,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   extract: route relations cut to the pack, intercity, high-speed and heritage trains left out (Kansai and Nagoya
   also get the lines OSM maps only as track, from N02 [T-3935, `pipeline/realtracks.py`]), stations
   by name within 400 m, where a stop's name is its place's with any platform ending off (a bare number
-  as in "Craigieburn 1" only where a route numbers its platforms at 2 or more places, `realauto.place_names`), trains an hour from OSM's `interval` else a default by kind of line (a suburban
+  as in "Craigieburn 1" only where a route numbers its platforms at 2 or more places, `realauto.place_names`), trains an hour from OSM's `interval` else a default by kind of line shared by the route's patterns;
+  a route whose tags come to far more trains than its timetable has them stated in `realauto.json`
+  `tph` and runs them on its longest pattern each way only [T-8101] (a suburban
   train with no line of its own every half hour; a light-rail route on main-line track with 5 or more
   stops at least 1 km apart, as OSM maps Berlin's S-Bahn, runs commuter trains at commuter speed on its
   own track [T-3265]), names in Latin letters where OSM has them (Cyrillic

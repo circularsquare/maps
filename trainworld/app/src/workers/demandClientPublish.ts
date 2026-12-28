@@ -19,6 +19,7 @@ import {
   finalWorld,
   focusZones,
   lineLoadsFor,
+  noDays,
   settledDemand,
   NO_CORRIDORS,
   type CorridorBook,
@@ -51,6 +52,9 @@ import {
   type Solve,
   type Step,
 } from "./demandClientCores";
+
+/** thrown by `daysOf` to end the publish of a solve whose game was replaced while its days were worked out */
+const OUTDATED = new Error("outdated"); // i18n-ignore
 
 export class DemandClientPublish {
   /** T-1208: the publishes waiting for their views (`inOrder`) */
@@ -103,8 +107,41 @@ export class DemandClientPublish {
   constructor(private readonly h: DemandClient) {}
 
   /** the shown figures, which every publish merges into and writes */
-  get days(): DayDemand[] { return demandByDay.peek(); }
-  set days(days: DayDemand[]) { demandByDay.value = days; }
+  get days(): DayDemand[] { return this.away ?? demandByDay.peek(); }
+  set days(days: DayDemand[]) { if (this.away) this.away = days; else demandByDay.value = days; }
+
+  /** The figures in hand while no one sees them: the lines were numbered again, and whether they are for the network as
+   * numbered now is known once it comes. Their solve, still running, goes on writing here. */
+  private away: DayDemand[] | null = null;
+  putAway() {
+    this.away ??= demandByDay.peek();
+    demandByDay.value = noDays();
+  }
+  /** The network came, and is the one the figures put away are for (`same`) or another. */
+  judgeAway(same: boolean) {
+    if (!this.away) return;
+    if (!same) return this.forgetFigures();
+    demandByDay.value = this.away;
+    this.away = null;
+  }
+
+  /** Nothing in hand is for the network that came: back to a first open. */
+  forgetFigures() {
+    const s = this.h.cur;
+    this.away = null;
+    this.h.cur = this.h.waiting = null;
+    this.h.lastKey = "";
+    if (s && s.published < ROUNDS) this.h.solver.endWork(s);
+    this.h.versionBeforeGame = this.h.version;
+    batch(() => {
+      this.days = noDays();
+      this.pushed.clear();
+      this.cityVersion.clear();
+      this.marketVersion = undefined;
+      this.settled = null;
+      this.showSettled();
+    });
+  }
 
   clearRefreshTimer() {
     clearTimeout(this.refreshTimer);
@@ -166,14 +203,17 @@ export class DemandClientPublish {
 
   /** T-1208: `work` once every earlier publish has been applied, so the views change in the order
    * they were published while their sums are worked out in the sums worker. The network of `s` is held until then: a
-   * newer solve may replace `s` meanwhile (`replaceSolve`). */
-  inOrder(s: { svc: Service }, work: () => Promise<void> | void) {
+   * newer solve may replace `s` meanwhile (`replaceSolve`). None of it for a solve of the game before (`daysOf` too). */
+  inOrder(s: Pick<Solve, "version" | "svc">, work: () => Promise<void> | void) {
     const held = { svc: s.svc };
     this.publishing.add(held);
     this.dayQueue = this.dayQueue
-      .then(async () => { await yieldNow(); await work(); })
-      .catch((err) => console.error("demand publish:", err))
+      .then(async () => { await yieldNow(); if (!this.outdated(s)) await work(); })
+      .catch((err) => { if (err !== OUTDATED) console.error("demand publish:", err); })
       .finally(() => void this.publishing.delete(held));
+  }
+  private outdated(s: Pick<Solve, "version">): boolean {
+    return s.version <= this.h.versionBeforeGame;
   }
 
   /** T-1208: a solve's views of every kind of day for the lines of `layout`, worked out in the sums
@@ -209,6 +249,7 @@ export class DemandClientPublish {
       // Unpack one kind of day per task, and keep signal subscribers out of the last day's task.
       await yieldNow();
     }
+    if (this.outdated(s)) throw OUTDATED;
     // A zone can open during the yields and update only the views about to be replaced.
     const bare = this.bareIds();
     for (let i = 0; i < madeOut.length; i++) {

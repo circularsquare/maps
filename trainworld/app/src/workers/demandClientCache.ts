@@ -3,7 +3,7 @@
 import { activeCity, cityById, type CityId } from "../game/cities";
 import { DEMAND_DAYS } from "../game/days";
 import { marketOff } from "../game/ui";
-import { demandUpdating, heldRows, INTERCITY_PLACES, seedRows, type CorridorBook, type Corridors } from "../game/demand";
+import { demandUpdating, heldRows, INTERCITY_PLACES, noDays, seedRows, type CorridorBook, type Corridors } from "../game/demand";
 import { gameLoadArmed, gameLoadSeq } from "../game/loading";
 import { SPLIT } from "./exactSum";
 import { loadFootprints } from "./cityReach";
@@ -13,8 +13,7 @@ import { concat } from "./demandQueries";
 import type { DemandClient } from "./demandClient";
 import { mobileDevice } from "./deviceMemory";
 import { packService } from "./demandPack";
-import { isMarket, marketItem, marketZone, ROUNDS } from "./demandLoadModel";
-import type { ToDemand } from "./demandProtocol";
+import { isMarket, marketItem, marketZone } from "./demandLoadModel";
 import type { NetworkSnapshot } from "./protocol";
 import { readDemandAhead, readDemandCache, readDemandNet, writeDemandAhead, writeDemandCache } from "./saveFile";
 import { channel } from "../game/trackBuild";
@@ -97,6 +96,8 @@ export class DemandClientCache {
   loadKey: { key: string; svcKey?: string; snapshot?: NetworkSnapshot } | null = null;
   /** the network of the cached result found for the loading save, and whether it is shown */
   early: { svc: Service; key: string; shown?: boolean } | null = null;
+  /** a load's `netAhead` came and its "loaded", which is the next, has not */
+  private aheadDue = false;
   /** the save key of the cached result shown, if it held one */
   private cachedAhead: string | null = null;
   /** the network's arrival after a cached result found ahead of it: when, and whether it was the same */
@@ -187,6 +188,8 @@ export class DemandClientCache {
       if (differs) log.standIn = differs;
       // (T-1533: a rough solve's estimate gives way to it)
       if (late() || this.h.failed) return void (log.miss = "late");
+      // (its figures come back with the network, which starts no solve to replace these)
+      if (ahead && keyOf(svc) === this.h.lastKey) return void (log.miss = "in hand");
       this.applyCache(svc, stored.standIn ? withCounts(canon, svc) : canon, { ...stored, modes: keptModes(stored, key) }, hash, cities, !!differs);
       if (ahead && this.early) this.early.shown = true;
       log.shownAt = performance.now();
@@ -214,6 +217,8 @@ export class DemandClientCache {
     // T-5453: a stand-in's zones this solve no longer covers are not shown as solved
     const own = new Set(cities);
     for (const d of days) for (const id of d.cities.keys()) if (!own.has(id)) d.cities.delete(id);
+    // (shown ahead of its network: what was in hand is the last network's)
+    if (keyOf(svc) !== this.h.lastKey) this.h.pub.forgetFigures();
     const now = performance.now();
     // (a market this session never downloads has no pack hash to key a later write by)
     const wanted = this.h.packs.wantsMarket(svc);
@@ -236,12 +241,8 @@ export class DemandClientCache {
     }
     // A stand-in can lack zones already shown by the focus pool.
     this.h.asides.hideFocus();
-    // T-1533: a rough solve under way gives way, so the packs it holds back open at once (a rough
-    // solve of no zone, without the barrier, ends the worker's at its next look)
-    if (this.h.cur?.rough) {
-      const version = ++this.h.version;
-      for (const w of this.h.workers) w.postMessage({ kind: "solve", version, ...(({ net, ids }) => ({ net, ids }))(packService(this.h.cur.svc)), rounds: ROUNDS, only: [] } satisfies ToDemand);
-    }
+    // T-1533: a rough solve under way gives way, so the packs it holds back open at once
+    if (this.h.cur?.rough) this.h.solver.endWork(this.h.cur);
     demandUpdating.value = true;
     this.h.pub.days = this.h.asides.withFocus(days, this.h.log[0], 0);
     // T-5453: the levels its figures were solved at, which a stand-in's may not be this solve's
@@ -402,8 +403,9 @@ export class DemandClientCache {
    * worker works the network out again. The network that arrives is compared with it.
    */
   netAhead(key: string) {
+    this.forgetEarly();
     this.loadKey = { key };
-    this.early = null;
+    this.aheadDue = true;
     if (!this.cacheOn || this.h.failed) return;
     void (async () => {
       const stored = await readDemandAhead<StoredDemand>(key);
@@ -447,6 +449,19 @@ export class DemandClientCache {
     if (await writeDemandAhead(slots.active, kept, { save: key, snapshot: snap, build: BUILD })) this.cachedAhead = key;
   }
 
+  /** The lines are numbered again, by a load or a repair: whether the cached result shown is that load's own. An earlier
+   * load's, whose network never came, goes. */
+  numbered(repair: boolean): boolean {
+    const own = this.aheadDue && !repair;
+    this.aheadDue = false;
+    if (!own) this.forgetEarly();
+    return !!this.early?.shown;
+  }
+  private forgetEarly() {
+    if (this.early?.shown) this.dropEarly(this.early.svc);
+    this.early = this.loadKey = null;
+  }
+
   /** The network arrived and is not the one the cached result shown ahead of it was for. */
   dropEarly(svc: Service) {
     this.h.packs.aheadHold.release();
@@ -460,6 +475,6 @@ export class DemandClientCache {
     this.cachedStandIn = false;
     this.cachedCoarse = [];
     this.cachedLocal = false;
-    this.h.pub.days = DEMAND_DAYS.map(() => ({ view: null, cities: new Map(), intercity: null }));
+    this.h.pub.days = noDays();
   }
 }

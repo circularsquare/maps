@@ -31,7 +31,6 @@ import { display, marketOff, selection, shownDay, tool } from "../game/ui";
 import {
   cityDemandViews,
   demandByDay,
-  figuresKept,
   intercityDemand,
   demandStep,
   demandUpdating,
@@ -57,7 +56,6 @@ import {
   endCardFull,
   gameLoadArmed,
   gameLoadSeq,
-  viewFiguresIn,
   gameWait,
   loadComplete,
   convertedAt,
@@ -235,6 +233,8 @@ export class DemandClient {
     if (!saved) this.cache.netAhead(key);
     else if (this.lastSnap) void this.cache.netSaved(key, this.lastSnap);
   }
+  /** A game's kept result shown before its lines were numbered is in the new numbers already. */
+  linesNumbered(repair: boolean) { if (!this.cache.numbered(repair)) this.pub.putAway(); }
   memory() { return this.memCtrl.memory(); }
   running = () => this.memCtrl.running();
   capped = () => this.memCtrl.capped();
@@ -331,19 +331,8 @@ export class DemandClient {
       for (const w of this.workers) w.postMessage(v);
       this.asides.fpool?.postAll(v);
     });
-    // T-1533: a game load's first figures for the zone in view show the map behind the card
-    effect(() => {
-      const seq = gameLoadSeq.value;
-      if (seq !== this.figSeq) { this.figSeq = seq; this.figDays = demandByDay.peek(); }
-      // (zoomed out, or over dead space, no zone is in view: any figures of the load)
-      const inView = !!viewedZone.value && zonesLoadForView.value;
-      const days = demandByDay.value;
-      if (days !== this.figDays && (inView ? cityDemandViews.value.has(activeCity.value) : !!days[0]?.view)) viewFiguresIn();
-    });
   }
 
-  private figSeq = -1;
-  private figDays: unknown = null;
   /** T-1904: the `view` message for the day and zones on screen now (read in an effect) */
   viewMsg(): ToDemand {
     // (none with the bubbles off: Tokyo's take a worker about 0.3 s a round)
@@ -643,6 +632,9 @@ export class DemandClient {
     // T-2658: the world as it is now is in this network (a world's state comes before the snapshot made after it)
     const wv = world.peek()?.version ?? -1;
     networkWorld.value = wv;
+    const shownAhead = early?.key === key && !!early.shown;
+    // (never emptied for the network they are of: it starts no solve, so nothing would replace them)
+    this.pub.judgeAway(key === this.lastKey);
     // T-2849: demand that failed will solve nothing, so no edit waits on it
     if (this.failed) { finalWorld.value = wv; return; }
     if (key === this.lastKey) {
@@ -656,7 +648,6 @@ export class DemandClient {
       if ((held && held !== svc && this.setAlone(held, svc.alone)) || gameLoad) this.packs.ensure();
       if (this.hold && !this.waiting) this.hold.version = this.cur?.version;
       this.pub.showSettled();
-      if (gameLoad) figuresKept.value++;
       this.checkHold();
       return;
     }
@@ -695,9 +686,7 @@ export class DemandClient {
     this.asides.focusSoon();
     // T-328: a whole game's network: its last final result may be kept beside the save (shown
     // already if it was found ahead of the network, T-1539)
-    const kept = !!early?.shown && svc === early.svc;
-    if (gameLoad && kept && this.cache.cacheShown()) figuresKept.value++; // (T-7914: nothing new is published for it, `map/gameDemand.ts`)
-    if (this.hold && this.cache.cacheOn && !kept) void this.cache.tryCache(svc);
+    if (this.hold && this.cache.cacheOn && !shownAhead) void this.cache.tryCache(svc);
     else if (this.hold && this.cache.cacheShown()) this.checkHold(); // (T-2560: shown ahead of the network)
   }
 
@@ -798,6 +787,11 @@ export function stationsAhead(xy: Float64Array, lines: number[][], fine: string[
 /** T-1539: a loading save's network key (clockClient's onNetAhead); T-5453: `saved`, the game just written's. */
 export function netAhead(key: string, saved = false) {
   client?.netAhead(key, saved);
+}
+
+/** The game's lines are about to be numbered again (clockClient's onLinesNumbered). */
+export function linesNumbered(repair: boolean) {
+  client?.linesNumbered(repair);
 }
 
 /** Hand the clock worker's NetworkSnapshot to the pool (from clockClient's onNetworkSnapshot). */

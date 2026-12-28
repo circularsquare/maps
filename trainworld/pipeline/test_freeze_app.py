@@ -18,6 +18,7 @@ TW = HERE.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import freeze  # noqa: E402
 import simbin  # noqa: E402
 import world_run  # noqa: E402
 
@@ -61,6 +62,33 @@ def make_tree(root):
 
 
 class FreezeAppTests(unittest.TestCase):
+    def test_failed_build_leaves_the_tree_as_it_was(self):
+        """T-8109: the tree's HEAD has one of the freeze's game files and lacks the other."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tree, path = Path(tmp) / "tree", Path(tmp) / "freeze"
+            app = tree / "trainworld/app"
+            held, lacked = app / "src/game/registry.json", app / "src/game/zone-shown.json"
+            for f, text in (
+                (held, "head\n"),
+                (app / "node_modules/vite/bin/vite.js", ""),
+                (tree / "trainworld/tools/snap_wasm.py", ""),
+                (path / "manifest.json", '{"files": {}}'),
+                (path / "game/registry.json", "frozen\n"),
+                (path / "game/zone-shown.json", "frozen\n"),
+            ):
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(text.encode())
+            for args in (["init", "-q"], ["config", "core.autocrlf", "false"], ["add", "-A"],
+                         ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed"]):
+                freeze.git(tree, *args, check=True)
+            # the freeze has no drives, so the build fails after its files are laid over the tree's
+            with self.assertRaises(SystemExit) as x:
+                freeze.build(path, tree, Path(tmp) / "out", for_check=True)
+            self.assertEqual(held.read_bytes(), b"head\n")
+            self.assertFalse(lacked.exists())
+            self.assertEqual(freeze.git(tree, "status", "--porcelain", check=True), "")
+            self.assertIn("market-drives.bin is missing", str(x.exception.code))
+
     def test_hand_step_keeps_its_runner_and_scratch_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             run = world_run.Run(world_run.parse_kind("build", ["T-1", "a", "--root", tmp]))
