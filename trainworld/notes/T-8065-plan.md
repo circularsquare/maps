@@ -16,11 +16,56 @@ Why it is worth it at about 40 lines: the copy still goes stale on master (73 wr
 **Both landings**
 5. `held-saves.mjs` against master: the same lines run, with the same stops and paths. A line that ran and no longer does: stop. A line that runs again because its list was stale: name it in the report, and give it a changelog item if it is in a current save.
 6. `edit-work.mjs`, typical and then big, since the route check runs at every edit. No step does more work than the tool allows.
-7. **Before the check, the planner adds:** each landing's own list of files with their functions, as full `trainworld/...` paths (landing 2 in `T-8065-plan-L2.md`); an estimate for each; "What the player will see"; which rule rows' code cells change (no wording does); the verdict line.
+7. The parts a launch needs are in the next section (landing 1) and in `notes/T-8065-plan-L2.md` (landing 2), added by the track lead 12-28 from a search of master.
 
 **Order:** after T-8055 and T-7783 landing A, which edit the same files. T-7229's plan doesn't wait for it.
 
 **T-7669 is a task of its own again: yes, as T-8165 (P4, no player has reported it).** It changes where trains stop on a loop, and this one must not. Section 5 is its starting point: first put the lap right in `edited_stops_in` (a loop drawn against a one-sided platform comes out several laps long), then see if `lap_stops` can stand in for `every_pass`. Which of the two answers is right in `t7554_a_loop_whose_laps_order_…` is mine to settle from R24 and D3 in its plan.
+
+## Landing 1, ready to build (track lead, 12-28)
+
+**Invariant: whether a way may run is asked of that way's own stops and its own path, never of the line's merged list.** `RoutedBack.stops` stays in this landing,
+unread by the functions below; landing 2 takes it out. This landing is right alone: the check stops depending on a copy that goes stale.
+
+**Plan check, 12-28: pass with fixes** (`notes/T-8065-check.md`), all taken in here:
+- `check_route_with` keeps its signature, so its other callers don't change: net/validate.rs, perdir.rs `keep_backs` (twice), save/migrate_runs.rs, wasm/mend.rs, wasm/onetrack.rs (twice), world/load.rs (seven).
+  Some of them ask before a way has stored stops. There `way_rows` answers from the line's list, as `run_nodes` does today.
+- `missed_stops` goes on returning the station of the line's list, which `stop_platforms_built` looks up. Only the comparison between the two ways changes.
+- The block in `keep_backs` that refreshes a stale list stays until landing 2, and so does `t7152_exact_toggle_…`: `rail_line` still reads the list and doesn't build a line whose list has the wrong length.
+
+**What the player will see:** nothing. Lines stopped by a stale list come back with landing 2.
+
+**Not asked for:** none. **Rule rows:** no wording changes, none added or dropped, no code cell changes. **Derived state:** none added; `way_rows` is worked out from the run's stored
+stops at each read. **Edit time:** the route check does the matching it does now, over each way's own stops, and one pass over the way back's stops. No scan of the whole world.
+
+**Order of the work:** changes 1, 2 and 3 at the top of this plan, in that order, the suite after each.
+
+**Tests:** the existing suite is the test. No new one: the stale-list cases go in landing 2, where the list goes. An expected result that changes stops the run, apart from what change 1 allows.
+**Done command:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, then `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` and
+`node trainworld/checks/edit-work.mjs <tree> --saves typical`, and once `--saves big`.
+`held-saves.mjs` against master is the orchestrator's, at the landing; the report asks for it and for the list in change 2.
+
+### Production files
+
+- `trainworld/sim/src/track/runs.rs#way_rows#own_rows` (`way_rows` is new)
+- `trainworld/sim/src/track/net/validate.rs#check_line_inner#check_route_with#missed_stops`
+- `trainworld/sim/src/track/net/paths.rs#stop_platforms_built`
+- `trainworld/sim/src/track/perdir.rs#keep_backs`
+- `trainworld/sim/src/track/wasm/detour.rs#snapshot_line_hops`
+- `trainworld/sim/src/track/wasm/polylines.rs#line_spines`
+- `trainworld/sim/src/track/wasm/lines.rs#tiers_in`
+- `trainworld/sim/src/track/wasm/route_search.rs#turn_offers#stop_spread#unturn_at`
+
+### Deletes
+
+- the second form inside `missed_stops`
+- the reads of the merged list and of `RoutedBack.stops` in the functions above
+
+Estimate: about 75 minutes (T-8054 and T-8050, the last two of this kind, changed 143 and 586 lines; this one about 60). Builder: Gemini Neon.
+
+VERDICT: simplest
+
+# What the count found (cloud builder 2)
 
 12-28, cloud builder 2, on 12c86678. Nothing is built. Sim readers were counted by the compiler (each list marked deprecated, tests left out);
 the app's by search. "Tried" means built in a scratch copy and run on the whole suite with demand (1,773 tests); that copy is not kept.
@@ -102,7 +147,7 @@ tried, only that a list left alone while a save is read is enough for the suite.
 
 No app file changes and no player text. I expect no change on screen. A line whose stale list broke it would run, so check held saves for lines that differ.
 
-**Production files**
+**Files both landings touch** (the lists that count are in the landing sections)
 ```
 sim/src/track/net.rs
 sim/src/track/runs.rs

@@ -1,0 +1,38 @@
+VERDICT: simplest
+
+1. **Model & rule:** `RoutedBack.stops` is a derived copy kept in sync by `sync_back`/`sync_kept` and is deleted; `LineData.stops` stays as the player's row list and `Circuit` holds each way's own stops. Old saves convert on load via `LoadTable` and drop it after load, leaving no second model beside the new one.
+   - `rule: a line's way back stops where its own run stops and lists its rows from the line's stops, with no separate stored stop list; exceptions: none.`
+
+2. **edit time ok**
+   - Removes `sync_back`/`sync_kept` refreshes after edits ([runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L1440-L1451), [ring.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ring.rs#L417), [lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L176), [onetrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L243), [perdir.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/perdir.rs#L718)), cuts `rail_line` from two `return_rows` calls to one ([build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L498-L499)), and removes a redundant `listed_stops` allocation in `via_row` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/vias.rs#L166-L170)). No whole-world scan or skipped gate; verified with `edit-work.mjs` on typical and big.
+
+3. **derived state: none**
+   - Deletes `RoutedBack.stops` ([net.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net.rs#L574-L577)) and adds no persistent derived state (the temporary `load_table.lines` field is decode-only and dropped on load).
+
+4. **visible: as asked**
+   - No UI or app changes (app only calls `line_back_run_stops` in [snapshot.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/snapshot.rs#L575-L578), which reads `LineSvc`). Only lines previously stopped by a stale copy run again.
+
+5. **limits: ok**
+   - No fixed speed/memory numbers (`edit-work.mjs` compares against master). One test assertion removed in `t7152_exact_toggle_unrouted_and_stop_passed` ([exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L1746-L1755)), named and explained as testing the deleted stale copy. R48 wording is unchanged (19 words, <= 30; only its code cell changes `sync_kept` to `sync_stops` in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L107)).
+
+6. **gaps: load-table drop order breaks `own_hop`, plus 4 smaller fixes**
+   - **Old-save load table lifetime (breaks item 1):** `migrate_runs()` empties `self.load_table.lines` via `std::mem::take(&mut self.load_table.lines)` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L401)) **before**:
+     1. `derive_legacy_runs` calls `self.with_saved(&d, vias.clone())` -> `self.own_hop(&d, v)` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L301)), and
+     2. `self.net.own_vias()` runs on the next line of `load.rs` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L161-L162)), which also calls `own_hop` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L44)).
+     Also `own_hop` takes no `l: u32` and is called during live edits by `asked_hop` ([wasm/vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L186)) when `load_table` is empty. Fix: keep `load_table.lines` populated until after `own_vias()` (clear it at [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L163) instead of `mem::take` inside `migrate_runs`), and pass the saved list (or line id) into `own_hop` while `asked_hop` uses `return_rows`.
+   - **Two other old-save/unmigrated edge cases:**
+     - `migrate_runs.rs:411-413` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L408-L416)): when `stored && cycle_lenient && line_exact && stops_off_path`, `saved` is a freshly built `own` instead of `table.get(i)`, so it would lose the saved return list unless copied from `table.get(i)`.
+     - Unmigrated `save::encode` (`convert_frame` / decode-then-encode tests like `vias_tests.rs:1687`): `line_circuit` is empty ([decode.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/decode.rs#L160)), so `write_lines` ([encode.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/encode.rs#L128-L135)) and `write_lpf2` ([late.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/blocks/late.rs#L114-L116)) should read `load_table.lines` when populated, matching `saved_stops` ([save.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save.rs#L583-L586)).
+   - **Missing from the plan's Readers list (all production callers of `back_run`, `sync_kept`, `listed_stops` are otherwise present):**
+     - `RoutedBack.stops` in `adjust_lines_for_platform_change` at [onetrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L194) (Readers lists only `:243`, though item 4 and Production files name the function).
+     - `sync_back` in `keep_backs` at [perdir.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/perdir.rs#L718) (covered by Deletes/Production files, omitted from Readers).
+     - `RoutedBack.stops` in `derive_legacy_runs_raw` at [migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L377): reads `&b.stops` from **both** `back_run` (`:369`) **and** `partner_offer` (`:371`). If `partner_offer` ([perdir.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/perdir.rs#L692-L702)) stops returning `own` stops (item 2), `derive_legacy_runs_raw` (and `keep_backs` at `:736, :741` if Landing 1 doesn't drop them) still needs `partner_back`'s `own` list.
+     - `turn_offers` at [route_search.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route_search.rs#L227) reads `b.stops.clone()`: Landing 1 item 3 allows leaving it untouched if it shifts a result, in which case Landing 2 must handle it.
+   - **`unrouted` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L642-L652)):** Item 5 says `unrouted` takes the way back's stops from `return_rows`, but it *already* calls `return_rows(net).0` only to fill `RoutedBack { stops, path: vec![] }`. Clarify whether `unrouted` now sets `ld.back = None` or keeps `Some(RoutedBack { path: vec![] })` (affects `save/encode.rs:128` and tests like `pick_removal_tests.rs:125`, `stop_edit_tests.rs:1347`).
+   - **Done command:** Both `agent_cargo.py test --full` and `edit-work.mjs` are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L279-L305) and fit the `Trip figures, sim` budget ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L120)), but add `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` before `edit-work.mjs` so the tree's WASM is rebuilt first ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L119)).
+
+## Goals
+- No goal id in T-8065's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L394-L396)).
+- `goals: none further away` (assuming the `load_table.lines` lifetime fix above is applied so Saves 1 is preserved; `held-saves.mjs --landing` verifies it).
+
+CHECK: PASS WITH FIXES
