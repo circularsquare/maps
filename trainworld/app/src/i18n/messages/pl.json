@@ -1516,7 +1516,6 @@
   "lineInspector.running": "Kursuje",
   "lineInspector.setAlightOnly": "Ustaw tylko wysiadanie",
   "lineInspector.setBoardBoth": "Zezwól na wsiadanie i wysiadanie",
-  "lineInspector.onlyAllLines": "Wszystkie linie zatrzymujące się tutaj",
   "lineInspector.setBoardOnly": "Ustaw tylko wsiadanie",
   "lineInspector.shiftEnd": "Shift+klik kończy linię tutaj",
   "lineInspector.showMarks": "Pokaż problemy z torami",

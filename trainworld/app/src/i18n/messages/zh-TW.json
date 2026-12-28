@@ -1429,7 +1429,6 @@
   "lineInspector.running": "行駛",
   "lineInspector.setAlightOnly": "設為只下車",
   "lineInspector.setBoardBoth": "允許上車和下車",
-  "lineInspector.onlyAllLines": "所有在此停靠的路線",
   "lineInspector.setBoardOnly": "設為只上車",
   "lineInspector.shiftEnd": "Shift+按一下，讓路線在這裡結束",
   "lineInspector.showMarks": "顯示軌道問題",

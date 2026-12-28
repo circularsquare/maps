@@ -1429,7 +1429,6 @@
   "lineInspector.running": "Seyir",
   "lineInspector.setAlightOnly": "Yalnızca inişe ayarla",
   "lineInspector.setBoardBoth": "Biniş ve inişe izin ver",
-  "lineInspector.onlyAllLines": "Burada duran tüm hatlar",
   "lineInspector.setBoardOnly": "Yalnızca biniş olarak ayarla",
   "lineInspector.shiftEnd": "Hattı burada bitirmek için Shift+tıkla",
   "lineInspector.showMarks": "Ray sorunlarını göster",

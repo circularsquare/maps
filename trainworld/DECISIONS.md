@@ -240,6 +240,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-12-28 (Anita, a-2026-12-28-23, T-8160): Boarding only or disembarking only, set in a line's panel, changes that line alone ("yeah boardong only should change juts that line."). Replaces her 12-02 answer (T-5274), where it changed every line stopping there.
 - 2026-12-25 (Anita, "lets take out trains come back by themselvves."): **no line gets trains because of an edit to another line.** One that full track cut stays cut until the player raises it or undoes, as in live (T-7517, first come first served, stays). Replaces her 12-24 yes to T-7739; taken out by T-7852.
 - 2026-12-21 (Anita, T-7404): When the game picks a platform or path for the player, choose "whatever makes it easier for players to create realistic sensible scheduling / pathing". Platform picks count lines that pass through.
 - 2026-12-20 (Anita, T-7243): The 90 s gap and Space trains evenly keep a train on its own local day, as a player's own move does; a pair that can't clear inside it stays under 90 s. notes/T-7243.md

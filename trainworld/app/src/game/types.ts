@@ -284,13 +284,8 @@ export type LineStatus =
 /** T-4013, T-4333: what riders may do at a stop in one direction, beside both: board only, or disembark only (sim `BOARD_ONLY`, `ALIGHT_ONLY`) */
 export const BOARD_ONLY = 1, ALIGHT_ONLY = 2;
 export type StopOnly = typeof BOARD_ONLY | typeof ALIGHT_ONLY;
-/** T-4333: pack run 0 (`k0`) and run 1 (`k1`) stop-only kinds into one byte, matching sim `pack_only`. */
-export const packOnly = (k0: 0 | StopOnly, k1: 0 | StopOnly): number => (k0 & 3) | ((k1 & 3) << 2);
 /** T-4333: read run `r`'s stop-only kind (0 both, 1 boarding only, 2 disembarking only) from a packed byte. */
 export const onlyFor = (packed: number | undefined, r: 0 | 1): 0 | StopOnly => (((packed ?? 0) >> (r ? 2 : 0)) & 3) as 0 | StopOnly;
-/** T-4333: replace run `r`'s stop-only kind in a packed byte. */
-export const withOnlyFor = (packed: number | undefined, r: 0 | 1, kind: 0 | StopOnly): number =>
-  r ? packOnly(onlyFor(packed, 0), kind) : packOnly(kind, onlyFor(packed, 1));
 /** T-3962: a stop the track chip shows: run 0's heading through it (radians, world frame; run 1 the other way), and per
  * run the station it stops at (null: it passes) and the stations it could stop at (`TrackApi::line_stop_picks`) */
 export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
@@ -367,7 +362,7 @@ export interface LineStats {
    * `slot` its track (0 for single track), `at` the share along the piece from its first end, `index` for `dropVia` */
   vias?: LineVia[];
   /** T-4013, T-4333: the stops where riders only board or only disembark, by stop id (`TrackApi::line_stop_only`),
-   * packed per direction (`packOnly(run0, run1)`, read with `onlyFor`); absent for none */
+   * packed per direction (sim `pack_only(run0, run1)`, read with `onlyFor`); absent for none */
   stopOnly?: Record<string, number>;
   /** T-5892: bitmask of runs whose trains stop at each stop where not both do (bit 0 run 0, bit 1 run 1,
    * `TrackApi::line_stop_runs`); absent means both */

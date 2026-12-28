@@ -229,11 +229,8 @@ export type EditOp =
    * search fits it best (`TrackApi::add_stop`, T-648), refused with "InsertStop" when no track joins it in. The worker reads the stops it holds, so a click is sent without waiting for the one before it. */
   | { op: "toggleStop"; line: number; station: NodeId; autoFast?: boolean }
   | { op: "toggleStops"; line: number; stations: NodeId[]; autoFast?: boolean }
-  /** T-4013, T-4333: riders at the line's stop `station` per-direction packed `packOnly(run0, run1)` (0 clears both) */
-  | { op: "stopOnly"; line: number; station: NodeId; kind: number }
-  /** T-5274: a rail line's stop `station` in direction `run` made `kind` (0 both, 1 boarding only, 2 disembarking only),
-   * and every other rail line stopping in the station's complex alike in the direction it runs the same way there */
-  | { op: "stationOnly"; line: number; station: NodeId; run: 0 | 1; kind: number }
+  /** T-4013, T-4333, T-8160: riders at the line's stop `station` in direction `run` made `kind` (0 both, 1 boarding only, 2 disembarking only) */
+  | { op: "stopOnly"; line: number; station: NodeId; run: 0 | 1; kind: number }
   /** T-3962, the track chip: the line's stop `station`, for its run heading `heading` (radians, world frame), stops at
    * station `at` (its own platform or one beside serving that way) */
   | { op: "stopPick"; line: number; station: NodeId; heading: number; at: NodeId }

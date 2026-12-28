@@ -1514,7 +1514,6 @@
   "lineInspector.running": "In servizio",
   "lineInspector.setAlightOnly": "Imposta solo discesa",
   "lineInspector.setBoardBoth": "Consenti salita e discesa",
-  "lineInspector.onlyAllLines": "Tutte le linee che fermano qui",
   "lineInspector.setBoardOnly": "Imposta solo salita",
   "lineInspector.shiftEnd": "Maiusc+clic per far terminare la linea qui",
   "lineInspector.showMarks": "Mostra problemi dei binari",

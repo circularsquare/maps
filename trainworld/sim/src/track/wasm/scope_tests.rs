@@ -431,7 +431,7 @@ fn a_line_set_otherwise_is_worked_out_again() {
         ("speed limit", beside, &|a, l| a.set_line_limit(l, 40)),
         ("boarding", local, &|a, l| {
             let stop = a.w.net.line_stops(l)[1];
-            a.set_stop_only(l, stop, crate::track::net::pack_only(crate::track::net::ALIGHT_ONLY, crate::track::net::ALIGHT_ONLY))
+            a.edit_stop_only(l, stop, |_| crate::track::net::pack_only(crate::track::net::ALIGHT_ONLY, crate::track::net::ALIGHT_ONLY))
         }),
         ("color", beside, &|a, l| a.set_line_look(l, "Beside".into(), 0x123456)),
     ];

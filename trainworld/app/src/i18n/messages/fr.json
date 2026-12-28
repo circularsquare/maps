@@ -1429,7 +1429,6 @@
   "lineInspector.running": "En marche",
   "lineInspector.setAlightOnly": "Réserver à la descente",
   "lineInspector.setBoardBoth": "Autoriser montée et descente",
-  "lineInspector.onlyAllLines": "Toutes les lignes s’arrêtant ici",
   "lineInspector.setBoardOnly": "Réserver à la montée",
   "lineInspector.shiftEnd": "Maj+clic pour terminer la ligne ici",
   "lineInspector.showMarks": "Afficher les problèmes de voie",

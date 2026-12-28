@@ -1514,7 +1514,6 @@
   "lineInspector.running": "Running",
   "lineInspector.setAlightOnly": "Set to disembarking only",
   "lineInspector.setBoardBoth": "Allow boarding and disembarking",
-  "lineInspector.onlyAllLines": "All lines stopping here",
   "lineInspector.setBoardOnly": "Set to boarding only",
   "lineInspector.shiftEnd": "Shift-click to end the line here",
   "lineInspector.showMarks": "Show track issues",

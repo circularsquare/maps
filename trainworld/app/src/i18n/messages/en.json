@@ -1482,7 +1482,6 @@
   "lineInspector.setBoardOnly": "Set to boarding only",
   "lineInspector.setAlightOnly": "Set to disembarking only",
   "lineInspector.setBoardBoth": "Allow boarding and disembarking",
-  "lineInspector.onlyAllLines": "All lines stopping here",
   "exactStops.toggle": "Use exact stops",
   "exactStops.toggleTip": "Specify each stop and platform in order; stops you click stay on their platform",
   "exactStops.autoTip": "Platform chosen automatically; it may move when the track changes",

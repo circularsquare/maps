@@ -1429,7 +1429,6 @@
   "lineInspector.running": "Fahrzeit",
   "lineInspector.setAlightOnly": "Nur Ausstieg festlegen",
   "lineInspector.setBoardBoth": "Einstieg und Ausstieg erlauben",
-  "lineInspector.onlyAllLines": "Alle hier haltenden Linien",
   "lineInspector.setBoardOnly": "Nur Einstieg festlegen",
   "lineInspector.shiftEnd": "Shift+Klick: Linie endet hier",
   "lineInspector.showMarks": "Gleisprobleme anzeigen",

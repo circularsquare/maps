@@ -1429,7 +1429,6 @@
   "lineInspector.running": "주행",
   "lineInspector.setAlightOnly": "하차 전용으로 설정",
   "lineInspector.setBoardBoth": "승차와 하차 허용",
-  "lineInspector.onlyAllLines": "여기에 정차하는 모든 노선",
   "lineInspector.setBoardOnly": "승차 전용으로 설정",
   "lineInspector.shiftEnd": "Shift+클릭해서 여기를 노선 종점으로",
   "lineInspector.showMarks": "선로 문제 표시",

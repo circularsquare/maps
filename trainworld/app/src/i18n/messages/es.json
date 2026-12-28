@@ -1429,7 +1429,6 @@
   "lineInspector.running": "En marcha",
   "lineInspector.setAlightOnly": "Permitir solo bajadas",
   "lineInspector.setBoardBoth": "Permitir subidas y bajadas",
-  "lineInspector.onlyAllLines": "Todas las líneas que paran aquí",
   "lineInspector.setBoardOnly": "Permitir solo subidas",
   "lineInspector.shiftEnd": "Shift+clic para terminar la línea aquí",
   "lineInspector.showMarks": "Mostrar problemas de vía",

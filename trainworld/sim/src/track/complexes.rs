@@ -221,6 +221,7 @@ impl Network {
 
     /// The stations of station `n`'s complex among every station (blueprints too), `n` first, then the rest in node
     /// order: one scan of every station, so a caller asking of many stations holds a `ComplexesOnce` instead.
+    #[cfg(test)]
     pub fn complex_of(&self, n: u32) -> Vec<u32> {
         if !self.is_station(n) {
             return vec![];

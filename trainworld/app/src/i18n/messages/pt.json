@@ -1429,7 +1429,6 @@
   "lineInspector.running": "Em operação",
   "lineInspector.setAlightOnly": "Permitir só desembarques",
   "lineInspector.setBoardBoth": "Permitir embarques e desembarques",
-  "lineInspector.onlyAllLines": "Todas as linhas que param aqui",
   "lineInspector.setBoardOnly": "Permitir só embarques",
   "lineInspector.shiftEnd": "Shift + clique para encerrar a linha aqui",
   "lineInspector.showMarks": "Mostrar problemas de via",

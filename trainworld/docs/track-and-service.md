@@ -1985,10 +1985,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
   `save-levels/T-5175.level`), both counted in the line's rows; a load puts them in the line's lists once (`own_vias`), those of a run still without stops when it gets them. The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").
-- **Boarding-only and disembarking-only stops** (T-4013, T-4333; `LineData::only`, `BusRoute::only`,
+- **Boarding-only and disembarking-only stops** (T-4013, T-4333, T-8160; `LineData::only`, `BusRoute::only`,
   `TrackApi::set_stop_only`, notes/T-4013.md, notes/T-4333.md): a stop of a rail line (train or tram) or a bus line can
   be kept to boarding only (riders board, never disembark) or disembarking only (disembark, never board), independently
-  per direction (`pack_only(run0, run1)`, 2 bits per run); vehicles still stop and stand the dwell there. A direction whose trains do not stop there (`LineSvc::runs_at`) has no setting in force, and a stored setting applies again once they do (T-5892). Keyed by
+  per direction (`pack_only(run0, run1)`, 2 bits per run); `set_stop_only(line, station, run, kind)` edits one line in
+  one direction and changes no other line; vehicles still stop and stand the dwell there. A direction whose trains do not stop there (`LineSvc::runs_at`) has no setting in force, and a stored setting applies again once they do (T-5892). Keyed by
   station node in `LineData::only` (rail and bus station stops) and by route point `[x, y]` in `BusRoute::only`
   (non-station bus stops, matched within `ONLY_MATCH_M` ground metres onto every matching plan stop so circles and
   looping-back routes restrict all visits alike), one undoable edit, free; stop edits, station builds, BRT toggles and

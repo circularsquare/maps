@@ -22,19 +22,6 @@ pub(super) fn tapped_stop<'a>(net: &Network, mut visits: impl Iterator<Item = &'
     visits.find(|s| s.serves == station || (s.node == station && net.stand_nodes(s.serves).contains(&station))).map(|s| s.serves)
 }
 
-/// T-5274: the way run 0 travels through stop `s` of a line with stops `stops` (from the stop before to the one
-/// after, a loop going on around its closing stop), not normalised; None where it has no length.
-fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[f64; 2]> {
-    let k = stops.iter().position(|&x| x == s)?;
-    let n = stops.len();
-    let looped = n >= 3 && stops[0] == stops[n - 1];
-    let prev = if k > 0 { stops[k - 1] } else if looped { stops[n - 2] } else { s };
-    let next = if k + 1 < n { stops[k + 1] } else if looped { stops[1] } else { s };
-    let (a, b) = (net.node_data(prev)?, net.node_data(next)?);
-    let h = [b.x - a.x, b.y - a.y];
-    (h[0] != 0.0 || h[1] != 0.0).then_some(h)
-}
-
 /// When closing a loop on existing track that only goes around one way, set `one_way = true` so the player isn't
 /// blocked without a direction toggle. Both ways is tried first.
 pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
@@ -454,110 +441,18 @@ impl TrackApi {
         }
         crate::track::runs::ones_of(&self.w.net, runs).into_iter().map(|x| x.0).collect()
     }
-    /// T-4013, T-4333: set per-direction boarding-only / disembarking-only on a rail or bus line's stop `station`
-    /// (`kind` is `pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`; 0 clears both),
-    /// one undoable edit, free; 1 when it is so already (no edit). Refused for a ferry line, a non-stop, or invalid `kind`.
-    pub fn set_stop_only(&mut self, id: u32, station: u32, kind: u8) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.ferry.is_some() || (kind != 0 && !crate::track::net::only_valid(kind)) {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        if let Some(r) = d.bus.as_mut() {
-            let plan = crate::track::bus::plan_route(&self.w.net, id, r, r.built);
-            let Some(stop) = plan.stops.iter().find(|s| s.id == station) else {
-                return self.refuse(Issue::LinePath { line: id });
-            };
-            let cur = crate::track::bus::resolve_only(&self.w.net, &plan, &d.only, &r.only).iter().find(|x| x.0 == station).map_or(0, |x| x.1);
-            if cur == kind {
-                self.money_short = None;
-                self.issues.clear();
-                return 1;
-            }
-            if stop.station.is_some() {
-                d.only.retain(|x| x.0 != station);
-                if kind != 0 {
-                    d.only.push((station, kind));
-                }
-            } else {
-                r.only.retain(|&(pt, _)| !crate::track::bus::matches_street_stop(&self.w.net, pt, stop));
-                if kind != 0 {
-                    r.only.push(([quant(stop.x), quant(stop.y)], kind));
-                }
-            }
-            return self.run(Op::Line { id, data: Some(d) });
-        }
-        if !d.stops.contains(&station) {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        if self.w.net.stop_only(id, station) == kind {
-            self.money_short = None;
-            self.issues.clear();
-            return 1;
-        }
-        d.only.retain(|x| x.0 != station);
-        if kind != 0 {
-            d.only.push((station, kind));
-        }
-        self.run(Op::Line { id, data: Some(d) })
-    }
-    /// T-5274: set direction `run` (0 or 1) of rail line `id`'s stop `station` to `kind` (0 both, `BOARD_ONLY`,
-    /// `ALIGHT_ONLY`), and the same on every other train or tram line stopping in the station's complex, in the
-    /// direction it travels most nearly the same way there (Anita 12-02: "applying to all lines that stop there").
-    /// One undoable edit, free; 1 when every line is so already. A line whose matching direction does not stop
-    /// there is left alone; hidden twins follow their line. Refused for a bus or ferry line or a non-stop.
-    pub fn set_station_only(&mut self, id: u32, station: u32, run: u8, kind: u8) -> u32 {
+    /// T-4013, T-4333, T-8160: set direction `run` (0 or 1) of rail or bus line `id`'s stop `station` to `kind`
+    /// (0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`), keeping the other direction's stored setting; one undoable edit,
+    /// free; 1 when it is so already (no edit). Refused for a ferry line, a non-stop, or invalid `run`/`kind`.
+    pub fn set_stop_only(&mut self, id: u32, station: u32, run: u8, kind: u8) -> u32 {
         use crate::track::net::{pack_only, unpack_only};
-        if self.dry.is_none() {
-            self.pay_owed();
-        }
-        let net = &self.w.net;
-        let Some(d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || run > 1 || kind > crate::track::net::ALIGHT_ONLY || !d.stops.contains(&station) {
+        if run > 1 || kind > crate::track::net::ALIGHT_ONLY {
             return self.refuse(Issue::LinePath { line: id });
         }
-        let Some(own) = stop_way(net, &d.stops, station) else { return self.refuse(Issue::LinePath { line: id }) };
-        let members = net.complex_of(station);
-        let mut ops = vec![];
-        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
-            let at: Vec<u32> = if l == id { vec![station] } else { members.iter().copied().filter(|m| net.line_stops(l).contains(m)).collect() };
-            if at.is_empty() {
-                continue;
-            }
-            let Some(mut ld) = net.line_data(l) else { continue };
-            if ld.bus.is_some() || ld.ferry.is_some() {
-                continue;
-            }
-            let mut changed = false;
-            for s in at {
-                let Some(h) = stop_way(net, &ld.stops, s) else { continue };
-                let r = if l == id || own[0] * h[0] + own[1] * h[1] >= 0.0 { run } else { 1 - run };
-                if self.svc_line(l).map_or(3, |ls| ls.runs_at(s)) & (1 << r) == 0 {
-                    continue;
-                }
-                let (k0, k1) = unpack_only(net.stop_only(l, s));
-                let packed = if r == 0 { pack_only(kind, k1) } else { pack_only(k0, kind) };
-                if packed == pack_only(k0, k1) {
-                    continue;
-                }
-                ld.only.retain(|x| x.0 != s);
-                if packed != 0 {
-                    ld.only.push((s, packed));
-                }
-                changed = true;
-            }
-            if changed {
-                ops.push(Op::Line { id: l, data: Some(ld) });
-            }
-        }
-        match ops.len() {
-            0 => {
-                self.money_short = None;
-                self.issues.clear();
-                1
-            }
-            1 => self.run(ops.pop().unwrap()),
-            _ => self.run(Op::Batch(ops)),
-        }
+        self.edit_stop_only(id, station, |cur| {
+            let (k0, k1) = unpack_only(cur);
+            if run == 0 { pack_only(kind, k1) } else { pack_only(k0, kind) }
+        })
     }
     /// `[station, runs]` for stops served by fewer than both runs (bit 0 outbound, bit 1 return).
     pub fn line_stop_runs(&self, line: u32) -> Vec<u32> {
@@ -1006,6 +901,59 @@ pub(super) fn tail_rows(v: &[f64], prefix: usize) -> &[f64] {
 }
 
 impl TrackApi {
+    pub(crate) fn edit_stop_only(&mut self, id: u32, station: u32, next: impl FnOnce(u8) -> u8) -> u32 {
+        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if d.ferry.is_some() {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        if let Some(r) = d.bus.as_mut() {
+            let plan = crate::track::bus::plan_route(&self.w.net, id, r, r.built);
+            let Some(stop) = plan.stops.iter().find(|s| s.id == station) else {
+                return self.refuse(Issue::LinePath { line: id });
+            };
+            let cur = crate::track::bus::resolve_only(&self.w.net, &plan, &d.only, &r.only).iter().find(|x| x.0 == station).map_or(0, |x| x.1);
+            let kind = next(cur);
+            if kind != 0 && !crate::track::net::only_valid(kind) {
+                return self.refuse(Issue::LinePath { line: id });
+            }
+            if cur == kind {
+                self.money_short = None;
+                self.issues.clear();
+                return 1;
+            }
+            if stop.station.is_some() {
+                d.only.retain(|x| x.0 != station);
+                if kind != 0 {
+                    d.only.push((station, kind));
+                }
+            } else {
+                r.only.retain(|&(pt, _)| !crate::track::bus::matches_street_stop(&self.w.net, pt, stop));
+                if kind != 0 {
+                    r.only.push(([quant(stop.x), quant(stop.y)], kind));
+                }
+            }
+            return self.run(Op::Line { id, data: Some(d) });
+        }
+        if !d.stops.contains(&station) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        let cur = self.w.net.stop_only(id, station);
+        let kind = next(cur);
+        if kind != 0 && !crate::track::net::only_valid(kind) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        if cur == kind {
+            self.money_short = None;
+            self.issues.clear();
+            return 1;
+        }
+        d.only.retain(|x| x.0 != station);
+        if kind != 0 {
+            d.only.push((station, kind));
+        }
+        self.run(Op::Line { id, data: Some(d) })
+    }
+
     pub(super) fn preview_rail_line(&self, line: u32) -> Option<LineData> {
         self.w.net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none())
     }

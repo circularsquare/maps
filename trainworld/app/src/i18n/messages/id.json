@@ -1429,7 +1429,6 @@
   "lineInspector.running": "Berjalan",
   "lineInspector.setAlightOnly": "Atur hanya turun",
   "lineInspector.setBoardBoth": "Izinkan naik dan turun",
-  "lineInspector.onlyAllLines": "Semua lini yang berhenti di sini",
   "lineInspector.setBoardOnly": "Atur hanya naik",
   "lineInspector.shiftEnd": "Shift-klik untuk mengakhiri lini di sini",
   "lineInspector.showMarks": "Tampilkan masalah rel",

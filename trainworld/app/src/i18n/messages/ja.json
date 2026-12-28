@@ -1429,7 +1429,6 @@
   "lineInspector.running": "走行",
   "lineInspector.setAlightOnly": "降車のみに設定",
   "lineInspector.setBoardBoth": "乗車と降車を許可",
-  "lineInspector.onlyAllLines": "ここに停車する全路線",
   "lineInspector.setBoardOnly": "乗車のみに設定",
   "lineInspector.shiftEnd": "Shiftクリックで路線の終点をここにする",
   "lineInspector.showMarks": "線路の問題を表示",

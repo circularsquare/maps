@@ -1562,7 +1562,6 @@
   "lineInspector.noRoomToExpand": "لا توجد مساحة لتوسيع {list}.",
   "lineInspector.oneWay": "اتجاه واحد",
   "lineInspector.oneWayTip": "الاتجاه الذي رُسم به المسار",
-  "lineInspector.onlyAllLines": "جميع الخطوط التي تتوقف هنا",
   "lineInspector.openLoop": "فتح الحلقة",
   "lineInspector.pairs": "تشغيل القطارات على كل السكك",
   "lineInspector.pairsHop": "تعمل القطارات على {n, plural, zero {0 سكة} one {سكة واحدة} two {سكتين} few {# سكك} many {# سكة} other {# سكة}} في كل اتجاه. لا توجد سكة أخرى تصل {from} و{to}.",

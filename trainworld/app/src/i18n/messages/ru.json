@@ -1429,7 +1429,6 @@
   "lineInspector.running": "В движении",
   "lineInspector.setAlightOnly": "Только выход",
   "lineInspector.setBoardBoth": "Разрешить посадку и выход",
-  "lineInspector.onlyAllLines": "Все линии, останавливающиеся здесь",
   "lineInspector.setBoardOnly": "Только посадка",
   "lineInspector.shiftEnd": "Щелчок с Shift: закончить линию здесь",
   "lineInspector.showMarks": "Показать проблемы путей",

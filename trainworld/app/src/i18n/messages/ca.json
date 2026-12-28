@@ -1429,7 +1429,6 @@
   "lineInspector.running": "En marxa",
   "lineInspector.setAlightOnly": "Només baixades",
   "lineInspector.setBoardBoth": "Permet pujades i baixades",
-  "lineInspector.onlyAllLines": "Totes les línies que paren aquí",
   "lineInspector.setBoardOnly": "Només pujades",
   "lineInspector.shiftEnd": "Maj+clic per acabar la línia aquí",
   "lineInspector.showMarks": "Mostra els problemes de via",

@@ -1429,7 +1429,6 @@
   "lineInspector.running": "行驶",
   "lineInspector.setAlightOnly": "设为只下车",
   "lineInspector.setBoardBoth": "允许上车和下车",
-  "lineInspector.onlyAllLines": "所有在此停靠的线路",
   "lineInspector.setBoardOnly": "设为只上车",
   "lineInspector.shiftEnd": "Shift点击，让线路在这里终止",
   "lineInspector.showMarks": "显示轨道问题",

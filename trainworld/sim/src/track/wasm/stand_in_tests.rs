@@ -149,7 +149,7 @@ fn t6669_sister_platform_moves_one_run_and_keeps_picks() {
     let stops = [term[0], both, term[1]];
     let l = line(&mut a, &stops);
     let k = pack_only(BOARD_ONLY, 0);
-    assert_eq!(a.set_stop_only(l, both, k), 0, "{}", a.issues());
+    assert_eq!(a.set_stop_only(l, both, 0, BOARD_ONLY), 0, "{}", a.issues());
     let mut runs = a.w.net.line_runs(l).clone();
     runs[1][1].pin = crate::track::runs::Pin::Pinned;
     assert_eq!(a.commit_runs(l, runs, vec![], super::crossovers::EditKind::Add, false), Ok(0));

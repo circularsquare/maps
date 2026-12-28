@@ -473,7 +473,7 @@ A block with no heading, only a rule above it:
   rail, so the dot-click remove and Shift-click end-line gestures stay intact while editing) and whenever a stop has a
   restriction set, the stop circle splits into half-size semicircles, right half for one direction and left for the other
   following the driving side (`rightHand`), showing a half only for a direction whose trains stop there
-  (`LineStats.stopRuns`). Clicking a half cycles that direction through both (semicircle) -> boarding only (arrow pointing in
+  (`LineStats.stopRuns`). Clicking a half cycles that direction for this line only through both (semicircle) -> boarding only (arrow pointing in
   toward the line) -> disembarking only (arrow pointing out from the line) -> both. Manual-stop buses list every stop on the
   same bar like trains with the same split control; auto/spaced buses have it on their listed stops. Bus lists keep the
   control while stops are edited. The schedule panel's timetable, departures board and station timetable
