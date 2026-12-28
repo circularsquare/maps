@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls (2026-12-28): closed without code: The guard stays as it is: a review of the written change found three ways a real AWS call could get past it, and a false alarm costs a minute. The change is kept in artifacts/trainworld/scratch/t8040/guard-change.patch.
+- T-7249 [P3] {L:edit-speed} Held station changes draw their new curve over real track (2026-12-28): Platform changes you have planned at a built station show the track's new curve in blue, as Construct will lay it. Close check (Astra): done.
+- T-3654 [P3] {L:map-look} Draw on the map for planning (2026-12-28): You can draw lines on the map with a pencil beside the search button: pick a color, erase, undo, clear, or hide them in Settings. They are kept in the save and left out of shared networks. Close check (Neon): done.
+- T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend (2026-12-28): A crossover goes in the nearest place where its own track may lie, so a line that ends by a bend that is too sharp gets one before or after it. Close check (Astra): done.
+- T-8057 [P2] {L:small-fixes} Blueprint edits survive a planned move beside them (2026-12-28): No blueprint edit moves or shortens a built station, and an elevation or type change on blueprint track is kept when the track beside it has a planned move. Close check (Neon): done.
+- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station (2026-12-28): No blueprint edit moves or shortens a built station, and an elevation or type change on blueprint track is kept when the track beside it has a planned move. Close check (Astra): done.
 - T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code (2026-12-28): One line drawing is left in the code; the ?places switch, the middle pull and shared_mid are gone.
 - T-8150 [P2] {L:checks} The board shows built work until it has landed (2026-12-28): The board keeps a finished piece of work under Waiting to land until it is on master, and shows it while it lands. Close check (Neon): done.
 - T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode (2026-12-28): A station length set on Auto goes for every kind of station, or the closest that kind allows. A kind's own length counts only when you pick that kind. Close check (Astra): done.
