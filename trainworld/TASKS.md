@@ -378,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8163 [P3] {L:track-simplify} Waypoint clicked on a one-way loop's other rail
   - Context: From T-8148's look at the landing build: on a one-way loop over double track, a waypoint put on the rail the line doesn't use is accepted, but goes between two other stops, with empty rows in the list. No player reported it. Steps and pictures: notes/T-8148.md.
   - Goal: A waypoint on the rail the loop does not use goes between the stops where the player clicked, or is refused there.
-- T-8167 [P3] {L:track-simplify} One way to number a piece's tracks
+- T-8167 [P3] {L:track-simplify} One way to number a piece's tracks (taking, 2026-12-28, agent t8167)
   - Context: Two functions, line_path_tracks and line_back_tracks, still number tracks the way T-8153 drops, and no app code reads them. checks/lib/edit-steps.mjs passes such a number where a slot is expected, so its waypoint steps can land on the wrong track. Kept apart because it shifts the edit counts between a tree and master.
   - Goal: Both functions are gone and the edit counts put waypoints on the track they name
   - Other: notes/T-8153-plan.md
@@ -443,7 +443,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} {waits:T-8175 on master (wasm.rs), then its first part starts, Opus, tree t8179b} Blueprint track pushed by a planned station shows once
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -451,6 +451,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
+- T-8184 [P3] {L:track-rework} {waits:the outside check of notes/T-8184-plan.md} Planned crossovers show over the line when zoomed out
+  - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
+  - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
+  - Other: the track lead's plan comes as notes/T-<id>-plan.md
+- T-8185 [P1] {L:track-rework} A line leaves its track at a wide station's mouth
+  - Context: Anita, 12-28 14:26, live 15382, new Hong Kong game: at a four track station a line swings out at the mouth with sharp corners, while bare gray rails cross it. The banner check says nothing is wrong. Her words: 'line still having weird issues again. thought we fixed these darn'.
+  - Goal: At that station the line lies on its rails, smooth, and a check would catch it if it came back
+  - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -467,7 +475,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
   - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
-- T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side (taking, 2026-12-28, agent t8146)
+- T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
   - Context: Landing 2 (2a to 2d): a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes, before 20:00 on 12-28. Plan: notes/T-8145-plan.md
   - Goal: Mumbai, Kuala Lumpur, Jakarta, Stockholm, Rome, Lisbon and Brussels can ship with true colors and sides
 
