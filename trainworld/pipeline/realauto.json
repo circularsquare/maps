@@ -1,5 +1,9 @@
 {
   "what": "T-3225: the real networks built with no hand work from noritetsu's OSM extract (pipeline/realauto.py). Cities picked by annual metro ridership, the biggest 30 with a city pack that are not hand-made, from Wikipedia's List of metro systems (fetched 2026-11-11; the figure for each city is the sum of its metro systems in that table, millions a year, the table's own year). Tehran (820M) was skipped: Iran has no city packs. 'ship': false keeps a built city off the new game sheet; 'left': true builds its network keeping left (realsave --left, T-3297: its metro runs on the left). 'tracks': true adds the lines OSM maps only as track (pipeline/realtracks.py, T-3935); `realauto.py tracklines` lists what it would add for any city.",
+  "tph": {
+    "what": "T-8101: trains an hour each way at peak, midday and in the first hour, by city and route ref; only for a route whose OSM tags come to far more trains than its timetable. Melbourne's two peak figures are rough (sources: notes/T-8101-plan.md).",
+    "mel": {"FKN": [10, 6, 3], "BEG": [6, 2, 1]}
+  },
   "cities": [
     {"id": "sha", "name": "Shanghai", "riders_m": 3774, "ship": true},
     {"id": "bei", "name": "Beijing", "riders_m": 3621, "ship": true},

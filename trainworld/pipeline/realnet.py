@@ -413,22 +413,26 @@ def load_gtfs(src, inside):
     return {k: v for k, v in stations.items() if k in keep}, out, dict(zip(r["route_id"], r[col]))
 
 
+def osm_minutes(v):
+    """A headway tag's minutes ("mm" or "hh:mm"), or None where it is not a time above 0."""
+    v = v.strip()
+    try:
+        if ":" in v:
+            h, m = v.split(":")[:2]
+            n = int(h) * 60 + int(m)
+        else:
+            n = float(v)
+    except ValueError:
+        return None
+    return n if n > 0 else None
+
+
 def osm_interval_tph(tags, kind, default=None):
     """Trains per hour each way, by hour of the day (24 values), from a route relation's
-    `interval` and `interval:conditional` tags (minutes, "mm" or "hh:mm"), else `default`
-    (peak, midday, first hour) or OSM_TPH."""
-    def minutes(v):
-        v = v.strip()
-        try:
-            if ":" in v:
-                h, m = v.split(":")[:2]
-                return int(h) * 60 + int(m)
-            return float(v)
-        except ValueError:
-            return None
+    `interval` and `interval:conditional` tags, else `default` (peak, midday, first hour) or OSM_TPH."""
     d = default or OSM_TPH[kind]
     peak, mid, first = d
-    base = minutes(tags["interval"]) if tags.get("interval") else None
+    base = osm_minutes(tags.get("interval", ""))
     if base:
         # `interval` is the usual (midday) headway; the peak keeps the default's peak-to-midday
         # ratio unless conditional intervals say otherwise
@@ -444,7 +448,7 @@ def osm_interval_tph(tags, kind, default=None):
         if "@" not in part:
             continue
         v, cond = part.split("@", 1)
-        m = minutes(v)
+        m = osm_minutes(v)
         if not m or (re.search(r"\b(Sa|Su|PH)\b", cond) and not re.search(r"\b(Mo|Tu|We|Th|Fr)\b", cond)):
             continue
         for a, b in re.findall(r"(\d{1,2}):\d{2}\s*-\s*(\d{1,2}):\d{2}", cond):
@@ -549,7 +553,9 @@ def load_osm(src, inside):
     stations = {k: (v[0][0], float(np.mean([p[1] for p in v])), float(np.mean([p[2] for p in v]))) for k, v in members.items()}
     keep = {k for k, (_, lon, lat) in stations.items() if inside(lon, lat)}
     xy = {k: to_xy(lon, lat, o) for k, (_, lon, lat) in stations.items()}
-    trips, names = [], {}
+    names = {}
+    made = []  # (route, direction, stop keys, seconds at each, trains an hour by hour)
+    longest = {}  # (route, direction) of a route with stated trains -> the run of `made` with most stops
     n_rel = Counter(f"m{masters[r['id']]['id']}" if r["id"] in masters else f"r{r['id']}" for r, _, _ in raw)
     for r, kind, pts in raw:
         t = r["tags"]
@@ -571,22 +577,34 @@ def load_osm(src, inside):
         runs = [(ks, np.concatenate([[0.0], np.cumsum(hop)]))]
         if n_rel[route] == 1:  # only one direction mapped: the trains run back the same way
             runs.append((ks[::-1], np.concatenate([[0.0], np.cumsum(hop[::-1])])))
-        # T-3225 (`split_tph`): a default rate is the route's, shared by its patterns each way, so a
-        # route master of six relations (three patterns) does not run three times the trains
-        share = 1.0 / max(1.0, n_rel[route] / 2) if src.get("split_tph") and not t.get("interval") else 1.0
+        # T-3225 (`split_tph`): a rate that isn't tagged is the route's, shared by its patterns each way, so a
+        # route master of six relations (three patterns) does not run three times the trains. A stated one is the
+        # route's timetable: its tags are not read, and it runs whole on the longest pattern each way only, as a
+        # share of it would leave the far end with a fraction
+        stated = src.get("split_tph") and ov.get("tph")
+        tph = osm_interval_tph({} if stated else t, kind, ov.get("tph"))
+        if src.get("split_tph") and not stated and not osm_minutes(t.get("interval", "")):
+            share = 1.0 / max(1.0, n_rel[route] / 2)
+            tph = [n * share for n in tph]
         for ks, at in runs:
             dr = "0" if ks[0] <= ks[-1] else "1"
-            acc = 0.0
-            for h, n in enumerate(osm_interval_tph(t, kind, ov.get("tph"))):
-                n *= share
-                acc += n
-                k = int(acc)
-                acc -= k
-                for j in range(k):
-                    dep = h * 3600 + (j + 0.5) * 3600 / k
-                    trips.append((route, dr, ks, [int(dep + v) for v in at]))
+            run = (route, dr, ks, at, tph)
+            if not stated:
+                made.append(run)
+            elif len(ks) > len(longest.get((route, dr), (0, 0, ()))[2]):
+                longest[route, dr] = run
         src.setdefault("route_kind", {})[route] = kind
         src.setdefault("train_m", {"_": OSM_TRAIN_M["metro"]}).setdefault(route, ov.get("train_m", OSM_TRAIN_M[kind]))
+    trips = []
+    for route, dr, ks, at, tph in made + list(longest.values()):
+        acc = 0.0
+        for h, n in enumerate(tph):
+            acc += n
+            k = int(acc)
+            acc -= k
+            for j in range(k):
+                dep = h * 3600 + (j + 0.5) * 3600 / k
+                trips.append((route, dr, ks, [int(dep + v) for v in at]))
     print(f"{src['name']}: {len(raw)} route relations, {len(trips)} trips made up, {len(keep)} of {len(stations)} stations inside")
     return {k: v for k, v in stations.items() if k in keep}, trips, names
 
