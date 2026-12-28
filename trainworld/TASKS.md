@@ -126,7 +126,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Left: a smaller landing 3, a place that is the same line is priced once (hover at 5515 about 161 to 114 G, by reading), after T-7751 landing 2; then close, the 2 seconds stay unmet there.
   - Goal: These answer in under about 2 seconds, with the same answer
-  - Other: notes/T-7778.md (counts). Needs a plan from the track lead
+  - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
