@@ -745,9 +745,10 @@ impl Network {
 /// A move or turn from a track end, as the piece end code and track id it leaves on.
 type MoveSeen = (u32, u32);
 
-/// One track end at a piece end: its track id, whether trains arrive and leave on it, its place across the node, and
-/// its moves and turns.
-type TrackSeen = (u32, bool, bool, f32, Vec<MoveSeen>, Vec<MoveSeen>);
+/// One track end at a piece end: its track id, whether trains arrive and leave on it, its place across the node, its
+/// moves and turns, and the other pieces' ends on its side that lie left and right of it (its own piece's go by place, and
+/// a node of two pieces orders none).
+type TrackSeen = (u32, bool, bool, f32, [Vec<MoveSeen>; 4]);
 
 /// T-4249: what a line through a node reads of one piece end there (the compile's `NodeTracks`): its end code, side
 /// and rank, and its track ends.
@@ -758,9 +759,13 @@ fn ends_seen(p: &Ports, nt: &NodeTracks) -> Vec<EndSeen> {
     let to = |list: &[(u16, u16)], a: usize| -> Vec<MoveSeen> {
         list.iter().filter(|m| m.0 as usize == a).filter_map(|m| nt.ends.get(m.1 as usize)).filter_map(|y| Some((p.end[y.port.real(p)?], y.track.0))).collect()
     };
+    let lie = |a: usize, side: i8| -> Vec<MoveSeen> {
+        nt.ends.iter().enumerate().filter(|&(b, y)| y.port != nt.ends[a].port && nt.beside(b, a) == side).filter_map(|(_, y)| Some((p.end[y.port.real(p)?], y.track.0))).collect()
+    };
     (0..p.n as usize)
         .map(|j| {
-            let tracks = nt.ends.iter().enumerate().filter(|(_, x)| x.port.real(p) == Some(j)).map(|(a, x)| (x.track.0, x.arrive, x.leave, x.pos, to(&nt.moves, a), to(&nt.turns, a))).collect();
+            let tracks = nt.ends.iter().enumerate().filter(|(_, x)| x.port.real(p) == Some(j))
+                .map(|(a, x)| (x.track.0, x.arrive, x.leave, x.pos, [to(&nt.moves, a), to(&nt.turns, a), lie(a, 1), lie(a, -1)])).collect();
             (p.end[j], p.side[j], p.rank[j], tracks)
         })
         .collect()
@@ -784,8 +789,7 @@ fn built_ends(net: &Network, n: u32, ends: &[EndSeen]) -> Vec<EndSeen> {
     ends.iter().filter(|a| built(a.0)).map(|a| {
         let rank = ends.iter().filter(|b| b.1 == a.1 && b.2 < a.2 && built(b.0)).count();
         let tracks = a.3.iter().filter(|x| laid(a.0, x.0)).cloned().map(|mut x| {
-            x.4.retain(|&(c, t)| laid(c, t));
-            x.5.retain(|&(c, t)| laid(c, t));
+            x.4.iter_mut().for_each(|v| v.retain(|&(c, t)| laid(c, t)));
             x
         }).collect();
         (a.0, a.1, rank as u16, tracks)
@@ -797,7 +801,7 @@ fn built_ends(net: &Network, n: u32, ends: &[EndSeen]) -> Vec<EndSeen> {
 fn same_end(b: &EndSeen, a: &EndSeen, before: &[EndSeen], after: &[EndSeen]) -> bool {
     let kept = |c: u32| before.iter().any(|x| x.0 == c) && after.iter().any(|x| x.0 == c);
     let both = |v: &[MoveSeen]| v.iter().filter(|m| kept(m.0)).copied().collect::<Vec<MoveSeen>>();
-    let same_track = |x: &TrackSeen, y: &TrackSeen| (x.0, x.1, x.2, x.3) == (y.0, y.1, y.2, y.3) && both(&x.4) == both(&y.4) && both(&x.5) == both(&y.5);
+    let same_track = |x: &TrackSeen, y: &TrackSeen| (x.0, x.1, x.2, x.3) == (y.0, y.1, y.2, y.3) && x.4.iter().zip(&y.4).all(|(v, w)| both(v) == both(w));
     b.0 == a.0 && (b.1, b.2) == (a.1, a.2) && b.3.len() == a.3.len() && b.3.iter().zip(&a.3).all(|(x, y)| same_track(x, y))
 }
 

@@ -1322,7 +1322,13 @@ node and their rails do not intersect within the first 200 m of each piece from 
 Ends sharing a place use their drawn offsets, including profiles and linked ends, before station pushes.
 A piece end alone keeps its stored offsets so tracks easing onto the same point stay in order.
 The next group starts 4 m beyond the previous group's outermost track. A crossover or tail merge
-takes no place in that order and lies on its linked track across the node. The node's **moves**, compiled on
+takes no place in that order and lies on its linked track across the node. These places join tracks and pick the
+straightest way on. **What crosses goes by the ends' order, worked out for each two pieces on a side by themselves**
+(`NodeTracks::beside`, nodes of 3 or more pieces). Where they start apart (no rail of one within 2 m of a rail of the
+other), each two tracks lie as they start, swapped once for each place their rails cross within 200 m. Where they share a
+start, the places above decide, except where one piece is shorter than 200 m and rails of the two that start 0.5 m or more
+apart cross: then the whole piece lies on the side it crosses to. Coming together at a node both pieces end at is no
+crossing, and rails lying on each other leave it to the places. A crossover's end lies on its linked track here too. The node's **moves**, compiled on
 every edit with its ports, say which track ends a train arriving on each track may leave by: any
 on the other side running the way the move needs. Routing, a line's check, the badge, junction
 capacity and the train guard all read them. Each track has a **partner**, the track a return run
@@ -1334,7 +1340,7 @@ path turns back (arrives and leaves on the same side) only by a turn move, and o
 at or at a track end, a station there or not (T-797, T-3595, 6.3); a turn crosses nothing and
 holds a turn place as before. In a **junction**, two moves conflict
 when their paths cross at the same level (their tracks' drawn order swaps between the two
-sides); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
+sides, `Network::moves_cross`); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
 crossing pair. Single track joined to the double's track beside it and running that track's way
 crosses nothing; one running both ways (a branch to a terminus) or joined to the far track crosses
 the other direction's track, as a real single-lead junction does. Running both ways, it reaches
