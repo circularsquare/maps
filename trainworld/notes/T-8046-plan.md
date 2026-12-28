@@ -1,7 +1,7 @@
 # T-8046 plan: the figure comparison charges the save's own fares
 
 Second landing of T-8043 (`notes/T-8043-plan.md`, "Left for a second landing"; on master as 86ddc4472). Written 12-28 by reading master (b9da8547c)
-and tree t8151. Nothing was run. App paths without a folder are in `trainworld/app/src/workers/`.
+and tree t8151. Nothing was run. Checked 12-28 (notes/T-8046-check.md, simplest, PASS WITH FIXES); its four fixes are folded in here. App paths without a folder are in `trainworld/app/src/workers/`.
 
 **Start after T-8151 is on master.** It is changing the same places: `netIn` and the `set_ferry` line inside `setUpPops` (demandWorkerTools.ts), the ferry list and the calls beside
 `set_fares` in demand_mem.rs, and `GameNet::from_json` with its test in network.rs. Nothing here is worth starting before it.
@@ -23,8 +23,9 @@ No fare is worked out in Rust or in the script. Nothing simpler works: the net's
 
 ## What the T-8043 plan left open, settled
 1. **Zone boundaries in Node: the game's own files, by its own loader.** `loadFootprints` (cityReach.ts) fetches `packs/<id>.boundary.geojson`, and figure-net.mjs already answers those requests
-   from `data/packs`. Before `buildSnapshot`, the script loads the boundaries of every zone that can hold a point of the save's track (`around`, game/zonePlace.ts, on `TrackApi.save_points`, which it reads already).
-   Then `serviceFromSnapshot` must not say `standInZone`; if it does, the script stops and names the stations. That flag is the game's own "a boundary was missing". The coarse outlines aren't needed: they only stand in for a missing boundary.
+   from `data/packs`. The script takes the steps of `submitNetwork` (demandClient.ts), in its order: `buildSnapshot`; `loadFootprints(missingStationFootprints(snapshot))`; `flushZonesIn`; `serviceFromSnapshot`.
+   `buildSnapshot` places no station in a zone, so loading after it is in time, and `missingStationFootprints` (demandClientCores.ts, exported) asks for exactly the used stations, bus stops included.
+   Then the service must not say `standInZone`; if it does, the script stops and names the stations (`zoneUnsettled`). That flag is the game's own "a boundary was missing". The coarse outlines aren't needed: they only stand in for a missing boundary.
 2. **Fares by line:** already in the packed net (`fareW`, `baseW` from `packService`: a line's own fare, high speed, bus, BRT, ferry). The one function turns them into the array the solver takes. Nothing new to carry.
 3. **File format:** the JSON gains `fares`, one entry a solved zone by its id and one called `market`: `weight`, `limit` (2 numbers), `base`, `perKm`, `mul`, `baseMul`, `baseAt`, `curve`, `zones` (its six lists), `transfer`,
    and for the market `factors` by country. `net` loses the nine fare keys these are made from: `fare`, `fz`, `fzDist`, `fzPassOff`, `fzPass`, `fareW`, `baseW`, `fareS`, `baseS`. `borders` stays "not used" (sandboxes only).
@@ -36,12 +37,12 @@ No fare is worked out in Rust or in the script. Nothing simpler works: the net's
 1. **New `popFares.ts`**: `popFares(net, city)` returns the plain record above (`city` null: the market). The arithmetic is moved out of `setUpPops` as it stands, with nothing tidied: every `Math.fround`, the "all the same" shortcuts and the order of multiplying decide the last bit.
    It imports only `game/` files and types, so Node can load it without the worker or its WASM.
 2. **`setUpPops`** keeps the network calls and applies the record. The weight (and the market's factors) still go in before `set_network`, the rest after it, in today's order.
-3. **`figure-net.mjs`**: boundaries first (point 1 above), then `popFares` for each zone and for the market. An optional third argument is a list of zones, for `--zones`.
+3. **`figure-net.mjs`**: the boundaries between `buildSnapshot` and `serviceFromSnapshot` (point 1 above), then `popFares` for each zone and for the market on the whole packed net, before `stXY` and the nine fare keys are taken out of it for the file. An optional third argument is a list of zones, for `--zones`.
 4. **`agent_cargo.py player_figures`** passes `--zones` on to the script when it is given beside `--player`, so those zones have fares.
 5. **network.rs**: `GameNet` takes `fares` by name into a struct `PopFares`. A key it doesn't know stops it, as for `net`. `PopFares::set_on` calls the solver's setters. The commute, everyday and market types have the same setter names but no shared trait, so a small macro writes it for the three; the market has no transfer fare, the others no factors.
    Each fare field gets its own `input` line and hash over all zones, so the network hash changes when a fare does and the line says which.
 6. **demand_mem.rs**: `set_on` in place of the three `set_fares(1.5, 0.1, ..)`. The header no longer says "but not its fares".
-7. **Docs**: landing.md (fares are now seen, borders aren't), code-map.md (the new file).
+7. **Docs**: landing.md (one short addition beside the figure commands: fares are compared, a sandbox's borders aren't), code-map.md (the new file).
 
 **The flat fare stays for `--net nyc|tyo`** only: a real city's track with no save, used for memory runs, has no fares to read.
 
@@ -58,11 +59,15 @@ The edit is a move of code. Where its result differs from the game's view of the
 - **The market differs slightly:** its own multiple is the commonest among its stops, a cluster's there and the whole network's here. It is divided out again, so only the last digits can differ. Runs without `--market` don't have it.
 
 ## Proof
-1. **The move changes nothing** (one time, scratch script, no browser). Load master's and the tree's demandWorkerTools.ts through Vite as `t3903-view-fields.mjs` does, give `setUpPops` stand-in populations that record each call, and compare every call: name, order, and every number to the bit.
+1. **The move changes nothing** (one time, scratch script, no browser). **Step 1 of the build, before any edit to demandWorkerTools.ts:** the script loads the tree's own copy through Vite as `t3903-view-fields.mjs` does, gives `setUpPops` stand-in populations that record each call,
+   and writes the calls to a JSON file in the scratch folder. After the edit the same script runs again and compares with that file: every call's name, order, and every number to the bit. The tree must already have T-8151, and a rebase that changes `setUpPops` in between means recording again from the rebased, unedited file.
    Cases: Tokyo, New York and the market on the typical save's net, then the same net with fares by city, two fare zones, a transfer fare and one line at its own fare, which neither save has. **Any difference: stop.**
 2. **The file is what the game charges** (the one game run, typical save). As T-8043's `net-probe.js` does, read the page's network, and run `popFares` in the page for its open zones. Every number equals the file's, to the bit. T-8043 found two stations whose fare city differed for want of boundaries; they must agree now.
-3. **The standing test** (network.rs, extending `every_input_is_taken_or_refused`): a file with a different number in every fare field, put on a small `DemandApi`, `EverydayApi` and `IntercityApi` by `set_on`; each number is found in its own field (`FareInputs`, and base, weight and transfer in `Params`); a made-up fare key and a zone with no fares are refused by name. This catches a swapped pair, the mistake that would look like a plausible result.
-   Its comment names docs/demand-kernel.md, as today's test does.
+3. **The standing test, in two halves**, both naming docs/demand-kernel.md as today's tests do. It catches a swapped pair, the mistake that would look like a plausible result.
+   - **File to `PopFares`** (network.rs, extending `every_input_is_taken_or_refused`): a different number in every fare field, each found in its own field; a made-up fare key and a zone with no fares are refused by name.
+   - **`PopFares` to the solver** (api/tests.rs, extending `every_network_input_reaches_its_field`): `set_on` on a small `DemandApi`, `EverydayApi` and `IntercityApi`; each number is found in its own field (`FareInputs`; base, weight and transfer in `Params`; the market's factors in `zone_fx`).
+     It goes there because the small commute and everyday populations (`small`, `small_everyday`) are private to that file; the market one is made with `IntercityApi::new`, from a header that names a country, or `zone_fx` stays empty.
+   - **Visibility this needs:** `engine` in `EverydayApi` (everyday.rs) is private, and `base`, `fares` and `zone_fx` in `IntercityApi` (intercity/api.rs) are `pub(super)`. All four become `pub(crate)`, as `DemandApi`'s `base` and `fares` already are. Nothing else in those two files changes.
 4. `test_agent_cargo.py`: `--player` with `--zones` passes the zones on.
 
 **At the landing:** typical and big, master and tree. All trip figures of the comparison change, which is the point: write the before and after in notes/T-8046.md. It isn't a pass or fail. 9,642,124 trips (typical, T-8043) can't be compared with later runs. The network hash differs because the list of inputs does ("the tool changed").
@@ -89,7 +94,7 @@ The fare arithmetic inside `setUpPops`; the nine fare names in `GameNet::UNUSED`
 - **Stays different on purpose:** whole network and fine zones, no market unless asked (T-8043).
 
 ## Overlap
-- **t8151** (running): demandWorkerTools.ts, demand_mem.rs, network.rs. This waits for it.
+- **t8151** (running): demandWorkerTools.ts, demand_mem.rs, network.rs, api/tests.rs. This waits for it.
 - **t7720** (T-7720, tree exists): other functions of demandWorkerTools.ts, but the import lines at the top touch. Whoever lands second rebases.
 - **t8111**: other functions of agent_cargo.py; it also changes test_agent_cargo.py.
 - t6187 and t8055 change demandPack.ts, which this doesn't.
@@ -99,6 +104,9 @@ The fare arithmetic inside `setUpPops`; the nine fare names in `GameNet::UNUSED`
 - trainworld/app/src/workers/demandWorkerTools.ts#setUpPops#top
 - trainworld/checks/figure-net.mjs
 - trainworld/sim/src/demand/network.rs#GameNet#PopFares#every_input_is_taken_or_refused
+- trainworld/sim/src/demand/api/tests.rs#every_network_input_reaches_its_field
+- trainworld/sim/src/demand/everyday.rs#EverydayApi
+- trainworld/sim/src/demand/intercity/api.rs#IntercityApi
 - trainworld/sim/src/bin/demand_mem.rs#main
 - trainworld/tools/agent_cargo.py#player_figures#figure_args
 - trainworld/tools/test_agent_cargo.py
@@ -106,7 +114,8 @@ The fare arithmetic inside `setUpPops`; the nine fare names in `GameNet::UNUSED`
 - trainworld/docs/code-map.md
 
 ## Commands
-`agent_cargo.py test network`, then `agent_cargo.py wasm` (sim/ changes, and `figures --player` refuses WASM of another sim/), the typecheck, proof 1, `t3903-view-fields.mjs` (passes on master at ef93347ce, all seven, by T-8151's note), the game run,
+Proof 1's recording first, before any edit. Then `agent_cargo.py test every_input_is_taken_or_refused` and `agent_cargo.py test every_network_input_reaches_its_field`, `venv/Scripts/python.exe -m unittest trainworld/tools/test_agent_cargo.py` (proof 4),
+`agent_cargo.py wasm` (sim/ changes, and `figures --player` refuses WASM of another sim/), the typecheck, proof 1's comparison, `t3903-view-fields.mjs` (passes on master at ef93347ce, all seven, by T-8151's note), the game run,
 then `agent_cargo.py figures --player typical --rounds 3` once to see it run. The big save is the landing's.
 
 ## Estimate
