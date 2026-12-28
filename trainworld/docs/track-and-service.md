@@ -1438,8 +1438,9 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   spot (`Network::leg_has_room`) reads as no room to fit a crossover, also where trains turn past the station because
   they reverse before they are back at it. A turning resource on one platform carries the reason its turns share. The
   turning dot, the **A** button, an open end in the exact stops list, the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`),
-  and the notice for building a Terminal adds the no-room sentence. The hover and the notice speak for the station, so
-  they are silent where a line ending there has no reason.
+  and the notice for building a Terminal adds the no-room sentence. Before the click, the Terminal hover gives the
+  same warning from a dry run of the build. **Build at ends** previews both ends together and names each affected
+  station. The hover and the notice stay silent where a line ending there has no reason.
   **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
   holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
   half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the

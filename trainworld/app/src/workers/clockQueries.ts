@@ -66,6 +66,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   // T-3982: Copy layout (`TrackApi.station_layout`)
   stationLayout: (a, q) => new Float64Array(a.station_layout(q.node)),
   upgradeCost: (a, q) => packStationUpgradeCost(q.node, (n, b) => a.station_upgrade_cost(n, b), (n) => a.station_passing_state(n)),
+  terminalWhys: (a, q) => a.terminal_whys(new Uint32Array(q.nodes), new Uint32Array(q.lines)),
   platformCost: (a, q) => new Float64Array(a.platform_cost(new Uint32Array(q.nodes), q.platform)),
   addTrack: (_a, q) => addTrackAnswer(q.edges, q.side, q.station),
   oneWays: (a, q) => new Float64Array(a.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs))),
