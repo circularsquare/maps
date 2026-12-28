@@ -302,10 +302,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8016 [P3] {L:other-modes} A game short of cars buys them when it opens
-  - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' An update that changes trains leaves some old games short, and the next edit is refused or billed for it. They are bought at opening at the usual price, below zero if need be, with the notice the game has.
-  - Goal: A game that opens short of cars buys them then, and no edit is refused for them
-  - Other: Plan: notes/T-8016-plan.md
 - T-8071 [P3] {L:other-modes} {after:T-7795} The wiki tells the 0.6 rules only
   - Context: The second, small landing of notes/T-7795-plan.md: the wiki's pages drop today's train types and prices once the switch between the two sets of rules is gone. Docs only.
   - Goal: No wiki page states a rule the game no longer has
@@ -519,6 +515,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback (taking, 2026-12-27, agent t8099)
   - Context: Same player, 12-27 (notes/T-8098.md): with three one-way tracks at Nagoya some platforms can be picked and others are refused as wrong way or not connected; one that worked couldn't be picked again after it was removed. Two-way tracks work. Being diagnosed.
   - Goal: What can be picked depends only on the track as it is now, and a refusal names what is in the way
+- T-8107 [P3] {L:track-rework} {after:T-8099} Trains turn where a two-way single meets two one-way tracks
+  - Context: From T-8099. A two-way single opens into a double whose tracks both point at the station. Trains get no turn there, so its platforms are refused as one-way, though a crossover in the same place gives one and stubturn.rs says a two-way single does too. First step in notes/T-8107.md. May be what the Nagoya player met
+  - Goal: Trains turn at such a station and run back to the single, or the note says why not
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -531,18 +530,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8094 [P2] {L:real-networks} One station per place when OSM names each platform
-  - Context: Found by T-8073's trial builds: Sydney gets 119 stations too many at 75 places and Melbourne 286 at 211 (Central is 15 stations), and 11 of 37 and 23 of 171 lines repeat another. With platforms joined, Melbourne's trains are one station off the real count. notes/T-8073.md in tree t8073.
-  - Goal: Sydney and Melbourne build within a few stations of the real count, and no shipped city changes for the worse
-- T-8101 [P2] {L:real-networks} {after:T-8094} Frankston and Belgrave trains run about as often as they really do
+- T-8101 [P2] {L:real-networks} Frankston and Belgrave trains run about as often as they really do
   - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
   - Goal: Frankston and Belgrave run within a third of their timetables' peak, and no other route changes
   - Other: Plan: notes/T-8101-plan.md; five looked-up routes showed that no general rule fits
-- T-8102 [P1] {L:real-networks} {after:T-8094} The network builder leaves room to turn at line ends
+- T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends
   - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
   - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
   - Other: Plan: notes/T-8102-plan.md; diagnosis notes/T-8105.md
-- T-8103 [P2] {L:real-networks} {after:T-8094} A refused turnback says why, and another one is tried
+- T-8103 [P2] {L:real-networks} A refused turnback says why, and another one is tried
   - Context: notes/T-7549-ends.md, fix 3: mend.rs cycle_line lays one crossover, throws the refusal away and drops the line. Leave that turn out, search again, return the reason. Look first at one RadiusTooSmall and one NodeHeading case. 7 trial lines, and about 35 of the shipped cities' on a rebuild. Opus.
   - Goal: No line is left out while its end has another place to turn, and each one left out has its reason in the report
   - Other: Plan: notes/T-8103-plan.md, after T-7751 landing 2 (same files)
@@ -562,7 +558,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide (step 1), demand-runtime (step 2), ui-panels with the new ui-windows (step 3), ui-inspectors (T-8063). Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-map, architecture, ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8064 [P3] {L:cleanup} Saves leave the repo (taking, 2026-12-27, agent t8064)
+- T-8064 [P3] {L:cleanup} Saves leave the repo
   - Context: Anita 12-27: 'would generally rather saves not be in the repo.' 13 .save files are tracked. Five are read by no code (T-125-northeast, on tools/opensource/export.py's list; T-6111-helsinki-day105, in docs/test-scenes.md; three in notes/T-3444-design/saves). Eight are read by checks or sim tests, so agent trees need another place to read them from.
   - Goal: No save is tracked, checks and tests still find theirs, and docs name the new place
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
