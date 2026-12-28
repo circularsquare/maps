@@ -267,3 +267,25 @@ Laid with the player's tools in a temporary test (`l3_scene_a` to `_c`, taken ou
 - **b, c:** the line got its crossover just before East when it was made, and still turns over it. In c that is now 225 m from the platform (5 m before); the 9.9 s are the longer way, and a nearer crossover isn't offered.
 - **c was first tried the other way**, 350 m back towards Mid. The game doesn't take a station past the crossover: it stopped 4 m on (2,700 to 2,696 m), the line at 472.8 s and nothing to lay.
 - The same row between the drawing and Construct is no different: nothing to lay in any.
+
+## Why T4B keeps its crossover
+
+`spares` is right: the line neither uses the crossover (single 7967) nor waits for it. `lay_used` puts it back because laying again gives the same crossover, or in the detour offer's case can't lay with none at all.
+
+| | Print |
+|---|---|
+| `line_crossovers` | [2499, 2746, 2751, 2758, 2772]: not 7967, and no entry of the stored path runs over it |
+| `waits_for` | empty (`waited_ends` none) |
+| `singles`, `specs` in `lay_used` | 1 and 1 |
+| `spares` | [7967] |
+| Round trip with it | 7,888.651691 s |
+| Round trip without it | 7,888.652908 s, 0.0012 s more |
+
+Two ways in, both on a sketch, with the line's stops as they are. The numbers above are the same in both:
+
+- **A line edit (`lay_edit`):** `lay_used` takes the crossover off and calls `lay_line` again. That searches from the start, gets the same promise (7,824.0 s) and lays 7967 again. `spares` isn't empty the second time either, so the first laying goes back. `lay_edit` leaves [7967].
+- **The detour offer (what the count copies):** the second time `sketch_pending` answers false, because there is no crossover left to sketch the line over. The first laying goes back. No player gets this one: `check_detour_offer` offers only what saves over 1 s.
+
+So a click that edits this line would leave the crossover. By reading, nothing later in that edit takes it off: `run_line_turnbacks_core` cleans up only the crossovers the line had before (`old_xos`). I didn't run a real click with a changed stop.
+
+**Why it is laid at all** (by reading, with the two round trips above): `lay_input` keeps a laid crossover when the trip gets over 0.001 s quicker (`must_save`). Cutting piece 1791 in three changes the sum by 0.0012 s, though the trains run the same way.
