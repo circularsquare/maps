@@ -120,6 +120,7 @@ export async function prepareJob(rawJob: SolveJob) {
   const keepSpare = !job.barrier && !job.fresh && !newBorders && !job.refresh && !only;
   const prevByKey = regional ? assignParts(regional, split, keepSpare) : new Map<string, IntercityApi>();
   const partOf = (c: Cluster) => (c.market && regional ? [marketParts.get(c.marketKey)!] : []);
+  const order = job.looks ? [...new Set([...(job.first ? [job.first] : []), ...(job.next ?? []), ...cities.keys()])] : [...cities.keys()];
   const jClusters: JobCluster[] = split.map((c) => ({ ...c, part: partOf(c)[0] ?? null, pops: [
     ...c.cities.filter((id) => jc.has(id)).map((id) => cities.get(id)!),
     ...jobEveryday.filter(([id]) => c.cities.includes(id)).map(([, e]) => e),
@@ -129,7 +130,7 @@ export async function prepareJob(rawJob: SolveJob) {
     // first solve on each worker is ~1 s slower in WASM, T-405), each zone's everyday layer right
     // after its commutes: they share a graph, so the everyday searches only what the commutes'
     // table lacks even when the skim cache keeps neither (`with_skims`' spare, T-4057)
-    ...[...cities.keys()].filter((id) => c.cities.includes(id) && jc.has(id)).flatMap((id) => [cities.get(id)!, ...(everyday.has(id) ? [everyday.get(id)!] : [])]),
+    ...order.filter((id) => c.cities.includes(id) && jc.has(id)).flatMap((id) => [cities.get(id)!, ...(everyday.has(id) ? [everyday.get(id)!] : [])]),
     ...partOf(c),
   ], reuse: 0, views: new Map<Population, PopView>() }));
   state.jobClusters = jClusters;

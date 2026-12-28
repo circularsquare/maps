@@ -155,12 +155,15 @@ export function query(msg: Query) {
   // (T-1533: and the bubbles' sums read from the live state: a weekend's, one purpose's)
   // (T-3373 B: and the squares of a selection of a zone this worker solves, `bareSquares` from a solving worker)
   const byRound = BY_ROUND.has(msg.kind) || msg.kind === "purposeModes" || (msg.kind === "subSums" && ((msg as { day?: number }).day ?? 0) !== 0) || (msg.kind === "bareSquares" && !bare.has(msg.city));
-  if ((msg as { wait?: boolean }).wait && msg.kind !== "cells" && byRound && !state.aux) {
+  // A morning look has round -1, also the sentinel for a period with no result yet.
+  const realRound = msg.kind !== "cells" && msg.round >= 0;
+  const holdsRound = realRound && msg.version === state.current && state.units.length > 0 && state.units.every(q => roundsHeld[q] === msg.round);
+  if ((msg as { wait?: boolean }).wait && realRound && byRound && !state.aux) {
     const { version, round } = msg;
     // T-402: a zone in a later group of the solve in hand waits for that group's round
     const g = version === state.current ? cityGroup(msg.city) ?? state.stageGroup : state.stageGroup;
     // (a newer version waits only while a job is in hand or that version is pending: one dropped before it was set up never arrives)
-    const behind = (version > state.current && (state.busy || state.pending?.version === version)) || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !state.units.every((q) => roundsHeld[q] === round))))));
+    const behind = (version > state.current && (state.busy || state.pending?.version === version)) || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !holdsRound)))));
     if (behind) return void waiting.push(msg);
   }
   // A city the network in hand was not set on (opened since, T-149) answers as if not opened.
@@ -181,7 +184,7 @@ export function query(msg: Query) {
   // an empty answer is out of date, not "nothing to give". The aux worker holds no rounds: it answers from what it is
   // sent, so its answers are never out of date
   const sendMessage = (reply: WithoutCity<FromDemand>, transfer: Transferable[] = []) => {
-    const stale = !state.aux && (selection ? !answered(reply) : !(live || netLive || marketLive || sameNet));
+    const stale = !state.aux && (selection ? !answered(reply) : !(live || netLive || marketLive || (!byRound && sameNet)));
     postMessage({ ...reply, city: msg.city, stale, qStart, qMs: performance.timeOrigin + performance.now() - qStart, ...(split ? { pops: popsOf(reply), ...(reply.kind === "transfers" ? { of: [...covers.of], popMasks: Object.fromEntries(covers.masks) } : {}) } : {}) }, { transfer });
   };
   // T-3373 B: about a split solve, the populations the answer covers (demandProtocol `MARKET_POP`): the zone asked
@@ -197,7 +200,7 @@ export function query(msg: Query) {
     return cities.has(msg.city) ? [msg.city] : [];
   };
   // T-402: the rounds this worker holds are its group's; a cluster of another group has none of them
-  const atRound = (c: JobCluster | undefined) => msg.kind !== "cells" && msg.version === state.current && (!c || (groupOf.get(c) ?? state.stageGroup) === state.stageGroup) && state.units.every(q => roundsHeld[q] === msg.round);
+  const atRound = (c: JobCluster | undefined) => holdsRound && (!c || (groupOf.get(c) ?? state.stageGroup) === state.stageGroup);
   const live = !!a && msg.kind !== "cells" && (atRound(cl) || (kept && msg.round === at!.rounds));
   const selection = isKeptSelection(msg);
   const final = selection && !state.aux && msg.round === at?.rounds;
@@ -210,7 +213,7 @@ export function query(msg: Query) {
   // (T-3373 B: under the split, for a worker that may hold nothing of the zone asked about's cluster, the market's
   // holder or a worker adding its own populations' transfers: the version's last round, or the round in hand; each
   // cluster then answers only if it holds that round, `transfersAt`, `clusterLive`)
-  const netLive = !!at?.split && msg.kind !== "cells" && (msg.round === at.rounds || (msg.version === state.current && state.units.every((q) => roundsHeld[q] === msg.round)));
+  const netLive = !!at?.split && msg.kind !== "cells" && (msg.round === at.rounds || holdsRound);
   // the network's subzones, whatever round (cellModes, flows)
   const sameNet = msg.kind !== "cells" && ((msg.version === state.current && (!cl || !groupOf.has(cl) || ready.has(cl))) || kept || zoneSource === "held");
   // the regional market's state at the round asked about (its clusters may not be the city's):
@@ -323,10 +326,10 @@ export function query(msg: Query) {
     } else if (msg.kind === "transfers") {
       if (split) {
         // T-3373 B: every population this worker holds, whether or not it holds the zone asked about
-        const pairs = netLive ? transfersAt(at!, msg.version === state.current && state.units.every(q => roundsHeld[q] === msg.round), msg.nodes, day, covers) : null;
+        const pairs = netLive ? transfersAt(at!, holdsRound, msg.nodes, day, covers) : null;
         sendMessage({ kind: "transfers", id: msg.id, version: msg.version, mask: pairs ? covers.mask : 0, pairs }, pairs ? [pairs.buffer] : []);
       } else {
-        const pairs = live ? transfersAt(at!, msg.version === state.current && state.units.every(q => roundsHeld[q] === msg.round), msg.nodes, day) : null;
+        const pairs = live ? transfersAt(at!, holdsRound, msg.nodes, day) : null;
         sendMessage({ kind: "transfers", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, pairs }, pairs ? [pairs.buffer] : []);
       }
     } else if (msg.kind === "trip") {

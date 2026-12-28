@@ -278,6 +278,7 @@ export type ToDemand =
   | { kind: "close"; ids: CityId[]; markets?: CityId[]; bare?: boolean }
   /** solve every period of this worker on `net`: free flow, then `rounds` crowding rounds */
   | { kind: "solve"; version: number; net: DemandNetwork; rounds: number;
+      looks?: boolean;
       /** T-327: start each crowding round only once `go` allows it */
       barrier?: boolean;
       /** T-409: the market's zones as one, so its clusters merge through it */
@@ -449,6 +450,7 @@ export type Heap = [live: number, peak: number];
 export interface BareFigures { summary: number[][]; parts: number[][]; keys: string[] }
 
 export type FromDemand =
+  | { kind: "look"; version: number; city: CityId; figures: BareFigures; days: { day: number; mask: number; sums: Float32Array; everyday: Float32Array | null }[] }
   | {
       kind: "ready";
       cityInfo: Record<CityId, number[]>;

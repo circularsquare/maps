@@ -559,6 +559,68 @@ const clockAt = await import("../game/clock");
     return { ...p, passes, edit, ran, cardGoes: () => real.holdDone.call(h) };
   };
   {
+    const { h, solves, passes, cardGoes, edit, result } = running();
+    const look = (city = zone, version = h.version) => h.solver.receive(0, {
+      kind: "look", version, city, figures: { summary: DAY.map(() => row(0)), parts: DAY.map(() => [10, 5, 1, 0]), keys: ["work"] },
+      days: [{ day: 0, mask: ALL, sums: new Float32Array(1), everyday: null }],
+    });
+    assert(solves[0].looks, "the load asks for mornings");
+    look();
+    await settled();
+    const day = () => h.pub.days[0];
+    assert(day().cities.get(zone)?.railTripsPerDay === 25 && day().view?.round === -1 && !day().view?.lines.size && !cardGoes(), "only a city's trips, with the card still up");
+    const { query } = await import("./demandWorkerQuery");
+    const { cities, roundsHeld, state, versions } = await import("./demandWorkerState");
+    const { version, round } = day().view!;
+    const { current, units } = state, post = globalThis.postMessage;
+    const transfers = (round: number) => {
+      let answer: { stale: boolean; pairs: Float32Array | null } | undefined;
+      globalThis.postMessage = reply => { answer = reply; };
+      query({ kind: "transfers", version, round, city: zone, id: 1, nodes: new Uint32Array() });
+      return answer;
+    };
+    try {
+      state.current = version;
+      state.jobCities.add(zone);
+      cities.set(zone, pop(DemandApi, 1) as InstanceType<typeof DemandApi>);
+      for (const split of [undefined, { market: false }]) {
+        versions.set(version, { clusters: [], stations: 0, railed: true, nodes: 0, rounds: ROUNDS, markets: [], split });
+        state.units = [0];
+        roundsHeld[0] = -1;
+        const early = transfers(round);
+        assert(early?.stale && early.pairs === null, "a morning look cannot read transfers during a yield");
+        roundsHeld[0] = 0;
+        assert(transfers(0)?.pairs instanceof Float32Array, "a held round answers transfers");
+        state.units = [];
+        assert(transfers(0)?.stale, "a worker with no periods holds no round");
+      }
+    } finally {
+      globalThis.postMessage = post;
+      versions.delete(version);
+      cities.delete(zone);
+      state.jobCities.delete(zone);
+      Object.assign(state, { current, units });
+      roundsHeld.length = 0;
+    }
+    edit();
+    look(zone, solves[0].version);
+    look();
+    await settled();
+    assert(day().cities.get(zone)?.version === h.version && h.version !== solves[0].version, "the edit's morning replaces the previous one");
+    const other = CITIES[1].id;
+    look(other);
+    await settled();
+    Object.assign(h.asides, { refineOver: (days: unknown) => days });
+    for (const q of DAY) result(q, { ...sums(0), cluster: { cities: [zone], market: false, lines: new Uint32Array() } });
+    await settled();
+    assert(day().cities.get(zone)?.round === 0 && day().cities.get(other)?.round === -1 && h.pub.pushed.size === 1, "a cluster replaces only its own morning");
+    passes(0);
+    await settled();
+    assert(day().view?.round === 0 && !h.cur!.got.looks && !h.pub.pushed.size, "the whole round releases all looks and sums");
+    const solved = running(true);
+    assert(!solved.solves[0].looks, "a solve after the game has figures skips mornings");
+  }
+  {
     const { h, solves, asked, passes, edit, ran, cardGoes } = running();
     passes(0, 1);
     ran(0.5);

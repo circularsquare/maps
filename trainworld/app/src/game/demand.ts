@@ -74,7 +74,7 @@ export interface DemandView {
   version: number;
   /** the day it is for (T-260, T-464): a Saturday, a Sunday and the average are worked out from the weekday's solve */
   day: DemandDay;
-  /** crowding rounds every period has had: 0 = the free-flow first estimate */
+  /** -1 for a city estimated from its morning, 0 for all periods at free flow, then crowding rounds */
   round: number;
   /** the solve's last round: its figures are final. Earlier rounds are shown only as estimates,
    * where nothing final is shown yet (T-232); a re-solve after an edit keeps the last final

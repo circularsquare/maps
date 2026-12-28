@@ -474,7 +474,10 @@ export class DemandClientPacks {
     if (this.h.asides.fshown.has(id)) return true;
     if (this.h.pub.cityVersion.has(id)) return true;
     const v = demandView.peek()?.version;
-    return !!this.h.log.find((s) => s.version === v)?.cities.includes(id);
+    const s = this.h.log.find((s) => s.version === v);
+    if (this.h.pub.lookVersion(id) !== undefined) return true;
+    if (s?.showEstimates && !s.rough && s.published < 0) return !!s.ahead?.cities.includes(id) && (s.got.clusterRes?.get(s.ahead.key)?.published ?? -1) >= 0;
+    return !!s?.cities.includes(id);
   }
 
   allOpen(need: Set<CityId>): boolean {

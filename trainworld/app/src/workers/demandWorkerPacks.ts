@@ -184,22 +184,28 @@ export function purposeRows(commutes: ArrayLike<number>, kinds: ArrayLike<number
   return Array.from({ length: 4 * n }, (_, i) => rows[i] ?? 0);
 }
 
+export function cityRows(a: DemandApi, e: EverydayApi | null | undefined, q: number, n: number) {
+  const summary = Array.from(a.summary(q));
+  const parts = purposeRows(summary, e?.kind_totals(q), n);
+  if (e) addSummary(summary, e.summary(q));
+  return { summary, parts };
+}
+
+export function cityFigures(a: DemandApi, e?: EverydayApi | null): BareFigures {
+  const keys = ["work", ...EVERYDAY_KEYS.slice(0, e?.purpose_count() ?? 0)];
+  const rows = PERIODS.map((_, q) => cityRows(a, e, q, keys.length));
+  return { summary: rows.map(r => r.summary), parts: rows.map(r => r.parts), keys };
+}
+
 function solveBare(a: DemandApi, e: EverydayApi | null) {
   const f0 = new Float32Array(0), u0 = new Uint32Array(0);
   a.set_network(f0, u0, u0, f0, f0, f0, NetIn.none());
   e?.set_network(f0, u0, u0, f0, f0, f0, NetIn.none());
-  const keys = ["work", ...EVERYDAY_KEYS.slice(0, Math.min(EVERYDAY_KEYS.length, e?.purpose_count() ?? 0))];
-  const figures: BareFigures = { summary: [], parts: [], keys };
   for (let q = 0; q < PERIODS.length; q++) {
     a.solve(q);
     e?.solve(q);
-    const own = Array.from(a.summary(q)), s = own.slice();
-    const v = e?.summary(q);
-    if (v) addSummary(s, v);
-    figures.summary.push(s);
-    figures.parts.push(purposeRows(own, e?.kind_totals(q), keys.length));
   }
-  return { a, e, figures };
+  return { a, e, figures: cityFigures(a, e) };
 }
 
 /** T-301: closes of packs the solve in hand covers, applied once it has ended */

@@ -6,12 +6,12 @@ import { PERIODS } from "../game/periods";
 import { comeMax, EARLY_ROUND, MARKET_POP } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
 import { capRatio, disturbed, keepCapRatio, lastNet, localOrder, marketOn, netBefore, NONE, sharedMkt, sharedTrail, WINDOW_FLOOR, WINDOW_SHARE } from "./demandWorkerNet";
-import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWorkerPacks";
+import { cityFigures, closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWorkerPacks";
 import { answerWaiting } from "./demandWorkerQuery";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
 import { layoutKeep } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, type RefusalInfo } from "./crowdRefusal";
-import { addPass, asF32, boardsOf, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepSums, keepTrail, keepTrails, LOCAL, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedParts, state, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepSums, keepTrail, keepTrails, LOCAL, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedParts, state, sumsDays, sumsNow, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -153,11 +153,56 @@ async function tellRests(r: RunState, due: Set<{ c: JobCluster; q: number }>, ro
   }
 }
 
+function sendLook(r: RunState, c: JobCluster, id: CityId, a: DemandApi, e?: EverydayApi) {
+  const estimated: [DemandApi | EverydayApi, number][] = [];
+  // Queries may run at any yield. Only the morning and genuinely kept periods may survive one.
+  try {
+    for (const p of e ? [a, e] : [a]) for (let q = 1; q < PERIODS.length; q++) {
+      if (c.reuse & (1 << q) && r.solvesQ(p, q)) continue;
+      if (!p.estimate(0, q)) return;
+      estimated.push([p, q]);
+    }
+    const figures = cityFigures(a, e), days = sumsDays(id).map(day => ({ day, ...sumsNow(id, a, day) }));
+    const transfer = days.flatMap(d => d.everyday ? [d.sums.buffer, d.everyday.buffer] : [d.sums.buffer]);
+    sendMessage({ kind: "look", version: r.job.version, city: id, figures, days }, transfer);
+  } finally {
+    for (const [p, q] of estimated) p.forget_period(q);
+  }
+}
+
+function pass(r: RunState, c: JobCluster, a: Population, round: number, q: number, crowded?: () => void) {
+  const start = performance.now();
+  if (crowded) crowded();
+  else a.solve(q);
+  const ms = performance.now() - start;
+  addPass(a, q, round, ms);
+  if (r.tells) sendMessage({ kind: "pass", version: r.job.version, round, piece: r.pieceOf(c, a, q), ms });
+}
+
+async function morning(r: RunState, group: JobCluster[], done: Set<Population>) {
+  if (!state.units.includes(0)) return;
+  for (const c of group) {
+    if (c.reuse & 1 || !r.sideOf(c, 0)) continue;
+    const { here } = clusterLoads(r, c, 0);
+    for (const a of c.solveOrder) {
+      if (!(a instanceof DemandApi) || !here(a)) continue;
+      const id = r.pieceOf(c, a, 0).id!, e = everyday.get(id);
+      for (const p of e ? [a, e] : [a]) {
+        pass(r, c, p, 0, 0);
+        done.add(p);
+        if (p === (e ?? a)) sendLook(r, c, id, a, e);
+        await yieldNow();
+        if (state.pending) return;
+      }
+    }
+  }
+}
+
 // One round of period q for the cluster. Periods are independent. Every population of a
 // cluster advances from one frozen load vector of the whole cluster, never from whichever
 // population happened to run first. False if a newer network came meanwhile.
 async function step(r: RunState, c: JobCluster, round: number, q: number, skip?: Set<Population>): Promise<boolean> {
-  const { job, sp, othersOf, tells, pieceOf, tools: { ownOfIn, comeRaw, comeOf } } = r;
+  const { job, sp, othersOf, tools: { ownOfIn, comeRaw, comeOf } } = r;
   const N = state.jobNodes, { side, here, ownLoads, loads } = clusterLoads(r, c, q);
   const ownOf = (a: Population, total: Float32Array) => ownOfIn(c, a, total);
   const sourceOf = (rd: number, a: Population, k: number): string => {
@@ -187,18 +232,12 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
     if (import.meta.env.DEV && state.panicInSolve && a instanceof DemandApi) { state.panicInSolve = false; if (state.oomPanic) { oomNow(); return false; } a.debug_panic(); }
     if (import.meta.env.DEV && state.stallInSolve) { state.stallInSolve = false; await new Promise<never>(() => {}); }
     if (!here(a) || (total === null && skip?.has(a))) continue;
-    const t1 = performance.now();
-    if (total === null) a.solve(q);
-    else {
+    pass(r, c, a, round, q, total === null ? undefined : () => {
       let info: RefusalInfo | undefined;
       const rec = crowdOr(a, q, ownOf(a, total), "whole", (k) => sourceOf(round - 1, a, k), (d) => { info = d; });
       if (rec) noteRecovered(rec, { ...info, version: job.version, period: q, round });
-    }
-    const ms = performance.now() - t1;
-    addPass(a, q, round, ms);
-    if (tells) sendMessage({ kind: "pass", version: job.version, round, piece: pieceOf(c, a, q), ms });
-    // a population's pass is up to a second of one call: let a waiting query or a newer
-    // network in between
+    });
+    // A single between-city pass can block queries and edits for a minute.
     await yieldNow();
     if (state.pending) return false;
   }
@@ -768,6 +807,8 @@ async function runBarrier(r: RunState) {
     if (!(await agreeKeep(r, late))) { r.stale = true; break; }
     if (state.work) for (const c of late) for (const q of state.units) if (c.reuse & (1 << q) || !sideOf(c, q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); state.work.plan(1, -1, x === null ? null : -x, groupView(g), q, roundSize(c, round)); }
     if (tells) for (const c of late) for (const q of state.units) if (c.reuse & (1 << q)) sendMessage({ kind: "rests", version: job.version, round: -1, cluster: numberOf.get(c)!, period: q, pieces: piecesOf(c, q, c.solveOrder) });
+    const mornings = job.looks ? new Set<Population>() : undefined;
+    if (mornings) await morning(r, late, mornings);
     const due = new Set<{ c: JobCluster; q: number }>();
     for (let round = 0; round <= job.rounds && !r.stale; round++) {
       // T-327: a worker ahead holds its last round until every worker has finished it
@@ -800,7 +841,7 @@ async function runBarrier(r: RunState) {
           if (c.reuse & (1 << q) || !sideOf(c, q)) continue;
           if (est && estimate(c, from, q, new Set())) { r.estimated = true; state.work?.begin(1, roundExp(c, q, round), groupView(g), q, roundSize(c, round)); state.work?.end(false); continue; }
           state.work?.begin(1, roundExp(c, q, round), groupView(g), q, roundSize(c, round));
-          if (!(await step(r, c, round, q))) { r.stale = true; break; }
+          if (!(await step(r, c, round, q, round === 0 && q === 0 ? mornings : undefined))) { r.stale = true; break; }
           state.work?.end();
           if (tells && round < job.rounds) { due.add({ c, q }); await tellRests(r, due, round); }
         }

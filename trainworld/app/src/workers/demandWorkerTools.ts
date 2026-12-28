@@ -14,7 +14,7 @@ import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum
 import { clusterView } from "./demandClusters";
 import { applyWindow } from "./marketWindow";
 import { capRatio, disturbed, NONE, sharedTrail } from "./demandWorkerNet";
-import { addSummary, purposeRows } from "./demandWorkerPacks";
+import { cityRows } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
@@ -285,8 +285,13 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   }
   for (let k = 0; k < jobNodes; k++) arriveSum[k] += board[k];
   const board32 = asF32(board), arrive = asF32(arriveSum);
-  const citySummary = Object.fromEntries(ids.map((id) => [id, Array.from(zp.get(id)!.a!.summary(q))])) as Record<CityId, number[]>;
-  for (const id of ids) { const e = zp.get(id)!.e; if (e) addSummary(citySummary[id], e.summary(q)); }
+  const citySummary = {} as Record<CityId, number[]>, cityParts = {} as Record<CityId, number[]>;
+  for (const id of ids) {
+    const { a, e } = zp.get(id)!;
+    const rows = cityRows(a!, e, q, parts.keys.length - Number(hasMarket));
+    citySummary[id] = rows.summary;
+    cityParts[id] = rows.parts;
+  }
   const intercitySummary = market ? market.summary : [];
   const summary = [round, 0, 0, 0, ms, 0, 0, 0, 0, 0];
   for (const v of inOrder([...ids.map((id) => citySummary[id]), intercitySummary])) for (const k of [1, 2, 3, 5]) summary[k] += termOf(v[k] ?? 0);
@@ -302,9 +307,6 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   }, [0, 0, 0, 0]);
   const im = intercitySummary;
   const fareSense: [number, number, number, number] = [ls[0], (im[10] ?? 0) * marketFareWeight(n.fare.scales), reach(ls[0], ls[1], ls[2], ls[3]), reach(im[10] ?? 0, im[11] ?? 0, im[2] ?? 0, im[12] ?? 0)];
-  // T-260: by purpose, `parts.keys` order less the market, so the main thread can work out a weekend's mode split
-  const local = parts.keys.length - (hasMarket ? 1 : 0);
-  const cityParts = Object.fromEntries(ids.map((id) => [id, purposeRows(zp.get(id)!.a!.summary(q), zp.get(id)!.e?.kind_totals(q), local)])) as Record<CityId, number[]>;
   // T-3373 B stage 2: a part (added to the others' on the page) carries its sums unrounded as well
   const exact: ExactParts | undefined = part && seg instanceof Float64Array ? {
     seg, board: board as Float64Array, alight: alight as Float64Array, loadOfCrush: loadOfCrush as Float64Array, fareX: fareX as Float64Array, baseX: baseX as Float64Array, xferIn: xferIn as Float64Array, arrive: arriveSum as Float64Array,

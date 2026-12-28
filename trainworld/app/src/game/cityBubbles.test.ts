@@ -136,6 +136,26 @@ function map() {
   return { host, first, shown: () => shown };
 }
 
+{
+  const { h, packs, view, unanswered } = client(VIEW, STATES["estimates only"]);
+  packs.auxOpen.add(VIEW);
+  const show = (round: number) => {
+    const v = { ...view, round };
+    demandByDay.value = demandByDay.peek().map(d => ({ ...d, view: v, cities: new Map([[VIEW, v]]) }));
+    h.pub.pushed.set(`${v.version}:${round}:${VIEW}:${v.day}`,
+      [{ mask: ALL_PERIODS, sums: new Float32Array(CELLS), everyday: new Float32Array(CELLS * 8).fill(round + 1) }]);
+    return v;
+  };
+  const b = map(), bubbles = new CityBubbles(VIEW, b.host);
+  bubbles.want({ dv: show(-1), purpose: "all" });
+  const key = h.pub.legsKey(VIEW);
+  if ((await within(b.first, 1500))?.homeRail[0] !== 2) fail("Morning colors should use the city's own sums");
+  bubbles.want({ dv: show(0), purpose: "all" });
+  await new Promise(resolve => realTimeout(resolve, 0));
+  if (key === h.pub.legsKey(VIEW) || b.shown()?.homeRail[0] !== 3 || unanswered.length) fail("Round zero must replace morning colors");
+  bubbles.stop();
+}
+
 for (const clusterFirst of [false, true]) {
   const { h, packs, view, unanswered } = client(VIEW, STATES["estimates only"]), m = map();
   const b = new CityBubbles(VIEW, m.host);

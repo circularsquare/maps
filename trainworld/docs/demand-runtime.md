@@ -741,6 +741,12 @@ group's zone after its final is answered at once. Otherwise all clusters step th
 adds cities up in the registry's order, never the order their packs opened in, so a network's figures are the same to
 the bit however it was loaded. notes/T-326.md.
 
+When a whole load shows estimates, each worker starts each group with the cities whose morning it owns, after the
+holders agree which periods to keep. As soon as a city's commutes and outings have their morning, it estimates
+the remaining periods from it, leaving kept periods alone. It sends the city's figures and bubble sums to the
+page and drops the temporary periods before answering questions. If any estimate fails, the city waits for the
+ordinary round. The morning itself counts as that city's first pass, so the worker skips it in round 0.
+
 ### Figures with a hole never replace finished ones
 
 (notes/T-7606.md) They are never cached either. A worker reading out a period says so when a population it counts
@@ -756,6 +762,13 @@ pool ends the pool. Each solve with a hole sends twstats one line (`figuresHole`
 is not a number is a miss.
 
 ## The zone in view first
+
+For a load showing estimates, the city in view at dispatch and then the other requested cities go first within
+their cluster. The page collects the cities' morning estimates as they arrive, so panning to one already calculated
+can show its trips and local bubble colors even while its worker calculates trips between cities. These estimates
+have round -1 and no line or station figures. They never release the clock or the loading card. Each group's
+first round replaces its own estimates, including their bubble sums. A newer load or edit supersedes any
+pending estimates from an older solve.
 
 (notes/T-1533.md) Every queue the zone in view passes through takes it first. Its pack downloads at high fetch
 priority, ahead of the markets and the other zones (`ensure`, `stationsAhead`); each worker opens it ahead of the

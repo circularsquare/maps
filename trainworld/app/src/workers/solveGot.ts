@@ -2,6 +2,8 @@
 // `DemandClient.log` for its layout, cities and times, and neither its typed arrays, tens of MB, nor its network, about
 // 3 MB on a big save, may stay with it.
 
+import type { CityId } from "../game/cities";
+import type { BareFigures } from "./demandProtocol";
 import { PERIODS } from "../game/periods";
 import type { Result, Step } from "./demandClientCores";
 
@@ -9,6 +11,7 @@ import type { Result, Step } from "./demandClientCores";
 export type ByRound = (Result | null)[][];
 
 export interface SolveGot {
+  looks?: { rows: Map<CityId, BareFigures>; queued: boolean };
   /** the newest round every period has reached */
   results: (Result | null)[];
   byRound: ByRound;

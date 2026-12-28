@@ -149,7 +149,7 @@ function busRows(ov: Overlay, w: WorldView, line: number, px: number, py: number
   const dv = demandView.peek();
   if (view === "profit") {
     const sm = stretchMoney.peek(), s = k >= 0 ? sm?.buses.get(line)?.stretches[k] : undefined;
-    if (!sm) { if (!dv) out.push(t("trackHover.calculating")); }
+    if (!sm) out.push(...missingProfit(dv));
     else if (s?.bare) out.push(t("trackHover.noVehicles", { vehicles }));
     else if (s) out.push(...stretchMoneyRows(s, vehicles));
   }
@@ -277,12 +277,16 @@ function countIcon(w: WorldView | null, edge: number, at: [number, number] | nul
   return trackCountIcon(trackLook(e), count);
 }
 
+function missingProfit(dv: DemandView | null): TipLine[] {
+  return !dv || dv.round < 0 ? [t("trackHover.calculating")] : [];
+}
+
 /** T-2420: the Profit view's rows for the track stretch under the pointer (CSS px in the map) on an edge: the share of
  * its costs the fares cover on its colour, its profit, per km, then fares, running trains and upkeep; bare track its
  * upkeep. None for blueprint track. */
 function profitRows(ov: Overlay, edge: number, px: number, py: number, vehicles: string): TipLine[] {
   const sm = stretchMoney.peek();
-  if (!sm) return demandView.peek() ? [] : [t("trackHover.calculating")];
+  if (!sm) return missingProfit(demandView.peek());
   const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
   // (T-6169: an edge may hold more than one stretch, a station inside it)
   const s = sm.stretchAt(edge, e && pts && at ? fractionAlong(pts, at[0], at[1]) * e.lengthM : 0);

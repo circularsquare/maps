@@ -804,7 +804,8 @@ export class DemandQueries {
     const day = shownDay.peek();
     // T-2045: a zone shown from the focus pool is asked about there, at the round shown
     const f = this.h.asides.focusSource(other ?? activeCity.peek());
-    const round = f ? f.round : demandView.peek()?.round ?? 0;
+    const look = f ? undefined : this.h.pub.lookVersion(other ?? activeCity.peek());
+    const round = look !== undefined ? -1 : f ? f.round : demandView.peek()?.round ?? 0;
     // T-392: a zone shown from a cluster solved ahead of its solve's final is asked about there
     const src = f ? f.s.version : this.h.pub.cityVersion.get(other ?? activeCity.peek());
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
@@ -815,7 +816,7 @@ export class DemandQueries {
     if (version === CACHE_VERSION && everydayToo && other === undefined && day === (kept?.day ?? 0) && kept?.city === activeCity.peek()) {
       return Promise.resolve(cellModesOf(version, day, kept.data, true));
     }
-    const localOnly = this.h.pub.localBubbles();
+    const localOnly = look !== undefined || this.h.pub.localBubbles();
     const solvedLegs = async (at: Target, city: CityId): Promise<Float32Array | null> => {
       const tg = this.liveAt(at, city);
       let mask = 0;
@@ -829,6 +830,7 @@ export class DemandQueries {
       // (whole when they hold every period once)
       const full = (k: string) => { const l = (f ? this.h.asides.fpushed : this.h.pub.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
       const sent = full(`${at.version}:${at.round}:${city}:${day}`) ?? full(`${at.version}:${at.round}:${city}:${day}:local`);
+      if (at.round < 0 && !sent) return null;
       const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? tg : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
       // in worker (period) order, not arrival order, so the same result gives the same bubbles to
       // the bit (T-328: the cached bubbles are compared with the fresh ones)
@@ -867,7 +869,8 @@ export class DemandQueries {
       const result = cellModesOf(version, day, modes);
       return bare ? { ...result, ...this.shareless(city) } : result;
     };
-    const p = f ? this.tracked((late) => run({ ...shownTarget(f.s.version, f.round, version), late })) : this.fromShown(src, version, round, run);
+    const direct = look ?? f?.s.version;
+    const p = direct !== undefined ? this.tracked((late) => run({ ...shownTarget(direct, round, version), late })) : this.fromShown(src, version, round, run);
     if (!everydayToo || other !== undefined) return p; // cached by purposeModes, or a nearby zone's
     this.modesP = { version, round, day, legs, bare, p };
     p.then((v) => {

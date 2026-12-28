@@ -35,9 +35,9 @@ import { linesSettled } from "../game/lineFigures";
 import { noteEditSolve } from "../game/editLeft";
 import { takesMarketless } from "../game/fareInEffect";
 import type { Fares } from "../game/fareCurve";
-import type { ToDemand } from "./demandProtocol";
+import type { BareFigures, ToDemand } from "./demandProtocol";
 import type { ModelPurpose } from "../game/purposes";
-import { foldedLayout, dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
+import { foldedLayout, dayFactor, dayResultOf, dayViews, lookResults, type DayResult, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
 import { EARLY_ROUND, ROUNDS } from "./demandLoadModel";
@@ -166,8 +166,11 @@ export class DemandClientPublish {
   }
 
   /** The bubble sums of `s`'s rounds before `round` are never read again (T-2485: 20 MB a load) */
-  private dropSums(s: Solve, round: number) {
-    for (const k of [...this.pushed.keys()]) { const [v, r] = k.split(":"); if (Number(v) === s.version && Number(r) < round) this.pushed.delete(k); }
+  private dropSums(s: Solve, round: number, cities?: CityId[]) {
+    for (const key of this.pushed.keys()) {
+      const [v, r, id] = key.split(":");
+      if (+v === s.version && +r < round && (!cities || cities.includes(id))) this.pushed.delete(key);
+    }
   }
 
   /** T-7552: the solves whose figures are on screen: the view's, and those of the clusters and the market put in it since */
@@ -197,6 +200,8 @@ export class DemandClientPublish {
   legsKey(zone: CityId = activeCity.peek()): string {
     const f = this.h.asides.focusSource(zone), view = demandView.peek(), market = this.localBubbles() ? "none" : this.marketVersion ?? "";
     if (f) return `f${f.s.version}${f.round >= ROUNDS ? "F" : ""}:${market}`;
+    const look = this.lookVersion(zone);
+    if (look !== undefined) return `look${look}`;
     const src = this.cityVersion.get(zone);
     return `${src !== undefined ? `c${src}` : `v${view?.version}`}:${market}`;
   }
@@ -218,7 +223,7 @@ export class DemandClientPublish {
 
   /** T-1208: a solve's views of every kind of day for the lines of `layout`, worked out in the sums
    * worker (here where it fails), with the zones open bare among the cities and the corridors' table. */
-  async daysOf(s: Pick<Solve, "version" | "svc">, layout: Solve["layout"], round: number, final: boolean, res: Result[], noCorridors = false): Promise<DayDemand[]> {
+  async daysOf(s: Pick<Solve, "version" | "svc">, layout: Solve["layout"], round: number, final: boolean, res: DayResult[], noCorridors = false): Promise<DayDemand[]> {
     // T-1373: the going-out and coming-back days only while one is near; meanwhile each is the
     // ordinary day's it stands in for (`PLAIN_KIND`). The away day is always made (T-1372).
     const made = madeDays();
@@ -227,12 +232,12 @@ export class DemandClientPublish {
       version: s.version, round, final, layout, res: res.map(dayResultOf), dayTable: this.h.solver.dayTable,
       peakHourFactor: PERIODS.map((_, q) => this.h.solver.periodTable[q * PERIOD_STRIDE + 5] ?? 1),
       // only the cities this solve covered (T-149: a city not loaded has no view, and its controls wait)
-      solved: CITIES.filter(({ id }) => res.every((r) => r.citySummary[id])).map(({ id }) => id),
+      solved: round < 0 ? Object.keys(res[0].citySummary) : CITIES.filter(({ id }) => res.every((r) => r.citySummary[id])).map(({ id }) => id),
       days: made, noCorridors,
     };
     // packed in the worker (`packDays`), worked out whole here where it fails
     const got = (await this.h.queries.inSums<PackedDays | DayViews[]>({ kind: "days", input }, [], () => dayViews(input)))!;
-    const service = new Map(s.svc.lines.map((l) => [l.id, l]));
+    const service = new Map(layout.length ? s.svc.lines.map((l) => [l.id, l] as const) : []);
     // T-2266, T-2286: the riders pay the fares this solve priced them at
     const fares = s.svc.fare.nodes ? s.svc.fare as Fares : undefined;
     const madeOut: DayDemand[] = [];
@@ -296,11 +301,45 @@ export class DemandClientPublish {
     return { book, ...rail };
   }
 
+  lookVersion(id: CityId): number | undefined {
+    const v = cityDemandViews.peek().get(id);
+    return v && v.round < 0 ? v.version : undefined;
+  }
+
+  publishLooks(s: Solve, id: CityId, figures: BareFigures) {
+    const looks = s.got.looks ??= { rows: new Map(), queued: false };
+    looks.rows.set(id, figures);
+    if (looks.queued) return;
+    looks.queued = true;
+    const current = () => s === this.h.cur && s.showEstimates && s.published < 0;
+    this.inOrder(s, async () => {
+      looks.queued = false;
+      if (!current() || !looks.rows.size) return;
+      const rows = new Map(looks.rows);
+      const days = await this.daysOf(s, [], -1, false, lookResults(rows), true);
+      if (!current()) return;
+      const shown = this.days[0].view;
+      if (!shown || shown.round < 0 || this.outdated(shown)) this.days = days;
+      else {
+        // Keep a cluster already shown, including its lines. A restarted load may replace older looks.
+        this.days = this.days.map((d, k) => {
+          const cities = new Map(d.cities);
+          for (const id of rows.keys()) {
+            const old = cities.get(id), v = days[k].cities.get(id);
+            if (v && (!old || old.round < 0 || !this.h.packs.solvedShown(id))) cities.set(id, v);
+          }
+          return { ...d, view: d.view && { ...d.view }, cities };
+        });
+      }
+    });
+  }
+
   /** Every period has reached `round`: build the view the UI reads. */
   publish(s: Solve, round: number) {
     if (round === 0) s.firstAt = performance.now();
     if (s === this.h.cur && s.barrier) demandStep.value = { done: round + 1, of: ROUNDS + 1 };
-    this.dropSums(s, round - 1);
+    if (round === 0) s.got.looks = undefined;
+    this.dropSums(s, Math.max(0, round - 1));
     // T-232: a round before the final one is shown only when nothing final would be held instead
     const final = round >= ROUNDS && !s.rough;
     const res = s.got.results as Result[];
@@ -697,6 +736,10 @@ export class DemandClientPublish {
    */
   publishCluster(s: Solve, res: Result[], c: { cities: CityId[]; market: boolean; lines: Uint32Array; local?: boolean }, round: number) {
     if (s !== this.h.cur) return;
+    if (round === 0 && s.got.looks) {
+      for (const id of c.cities) s.got.looks.rows.delete(id);
+      this.dropSums(s, 0, c.cities);
+    }
     const final = round >= ROUNDS;
     // T-2879: two crowding rounds shown early after an edit, refined to three at `final`
     const early = !final && round === EARLY_ROUND && s.barrier === false && !s.rough && !s.refresh && (c.local ? !s.wholeSent : s.localShownAt === undefined);
@@ -720,8 +763,15 @@ export class DemandClientPublish {
       // (a final's zones are its version's before the figures go out: the bubbles' effect asks at once where they
       // come from, T-2508)
       const settle = () => { if (!final) return; for (const id of c.cities) this.cityVersion.set(id, s.version); if (c.market) this.marketVersion = s.version; };
-      if (alone) { const days = await this.daysOf(s, fresh, round, false, res); settle(); this.days = this.h.asides.refineOver(days, s); this.h.asides.refineShown(); }
-      else {
+      if (alone) {
+        const days = await this.daysOf(s, fresh, round, false, res);
+        if (s.got.looks) days.forEach((d, k) => {
+          for (const [id, v] of this.days[k].cities) if (v.round < 0 && !c.cities.includes(id)) d.cities.set(id, v);
+        });
+        settle();
+        this.days = this.h.asides.refineOver(days, s);
+        this.h.asides.refineShown();
+      } else {
         const ests = await this.daysOf(s, fresh, round, final, res, !c.market);
         if (s !== this.h.cur || (early && (c.local ? s.wholeSent : s.localShownAt !== undefined))) return;
         const ids = new Set(s.layout.map((l) => l.id));
@@ -811,7 +861,8 @@ export class DemandClientPublish {
       trips += t; rail += ra; walk += wa; none += s[13] ?? 0;
       return [period.name, t > 0 ? 100 * ra / t : 0];
     });
-    return { ...network, tripsPerDay: trips, railTripsPerDay: rail, trainShareByPeriod, split: splitOf(trips, rail, walk, none) };
+    // A bare copy solves every period. It must never inherit a morning's bubble key.
+    return { ...network, round: Math.max(0, network.round), tripsPerDay: trips, railTripsPerDay: rail, trainShareByPeriod, split: splitOf(trips, rail, walk, none) };
   }
 
   /** Zones with bare figures: open bare, or closed since (T-301). */

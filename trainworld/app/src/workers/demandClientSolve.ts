@@ -316,7 +316,7 @@ export class DemandClientSolve {
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}), ...(refused ? { fresh: true } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, looks: showEstimates, first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}), ...(refused ? { fresh: true } : {}) };
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();
     this.h.bars.progress(); // T-243: a held game's solve shows its progress even with nothing to load
@@ -458,6 +458,12 @@ export class DemandClientSolve {
       const to = msg.side === "cities" ? this.h.memCtrl.marketsOf.findIndex((qs) => qs.includes(msg.period)) : this.h.memCtrl.periodsOf.findIndex((qs, j) => j < this.h.computeN && qs.includes(msg.period));
       if (to >= 0 && to !== i) this.h.workers[to].postMessage(msg, [msg.loads.buffer]);
       return;
+    }
+    if (msg.kind === "look") {
+      const s = this.h.cur;
+      if (s?.version !== msg.version || !s.showEstimates || s.published >= 0) return;
+      for (const day of msg.days) this.h.pub.pushed.set(`${s.version}:-1:${msg.city}:${day.day}`, [day]);
+      return this.h.pub.publishLooks(s, msg.city, msg.figures);
     }
     if (msg.kind === "sums") {
       // (T-2532: an edit's local result's apart, `cellModes` taking them until its whole solve's are all in)

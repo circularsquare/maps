@@ -11,7 +11,7 @@ import { splitOf } from "../game/types";
 import { DEMAND_DAYS, type DemandDay } from "../game/days";
 import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, PurposeLine, StationDemand, ZoneTrips } from "../game/demand";
 import type { DealtCells } from "../game/farChunks";
-import { type ExactParts, type FromDemand } from "./demandProtocol";
+import { type BareFigures, type ExactParts, type FromDemand } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
 import { mergeEveryday } from "./selectionMerge";
 
@@ -406,6 +406,22 @@ export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<Cit
     setupMs: most((r) => r.setupMs),
     memBytes: most((r) => r.memBytes),
   };
+}
+
+export function lookResults(looks: Map<CityId, BareFigures>): DayResult[] {
+  const empty = new Float32Array(0);
+  const keys = [...looks.values()].reduce<string[]>((keys, f) => f.keys.length > keys.length ? f.keys : keys, []);
+  return PERIODS.map((_, q) => {
+    const citySummary: Record<CityId, number[]> = {}, cityParts: Record<CityId, number[]> = {};
+    const summary = [-1, 0, 0, 0];
+    for (const [id, f] of looks) {
+      citySummary[id] = f.summary[q];
+      cityParts[id] = f.parts[q];
+      for (const k of [1, 2, 3]) summary[k] += f.summary[q][k];
+    }
+    return { summary, citySummary, cityParts, intercitySummary: [], seg: empty, board: empty, alight: empty, loadOfCrush: empty,
+      parts: { keys, seg: empty, board: empty, alight: empty } };
+  });
 }
 
 /** A result's fields `DayResult` names, without the rest (the corridor table and modes are large and
