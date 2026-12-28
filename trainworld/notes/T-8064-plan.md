@@ -111,7 +111,7 @@ Nothing. No strings, no changelog item.
 - The orchestrator runs `incremental-state-rows.mjs` on master before launch and puts its figures in the brief; the brief gives the page address for `t3302`.
 - That nothing was skipped here is shown by one fixture test run with `-- --nocapture`; a full run hides the line.
 - Before launch the orchestrator copies the saves to `artifacts/trainworld/saves/` and compares hashes, the three of T-3444-design with `perfbench/saves/ref-*` too. Nothing lands before that.
-- `tools/nightly_backup.py` takes `artifacts/trainworld/saves/` in: later test saves exist nowhere else.
+- `tools/ops/nightly_backup.py` takes `artifacts/trainworld/saves/` in: later test saves exist nowhere else.
 - The public copy loses both saves at its next sync (Anita, 12-27: "would generally rather saves not be in the repo").
 - The builder doesn't run ruff or py_compile on tools/aws/bench.py (refused there).
 
@@ -136,7 +136,7 @@ Nothing. No strings, no changelog item.
 - trainworld/checks/INDEX.md
 - trainworld/tools/gemini_agent.py
 - trainworld/tools/convert_legacy_saves.mjs
-- trainworld/tools/nightly_backup.py
+- trainworld/tools/ops/nightly_backup.py
 - trainworld/sim/src/track/wasm/tests/save_size_tests.rs
 - trainworld/tools/checks_index.py
 - trainworld/tools/aws/bench.py
