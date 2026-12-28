@@ -365,7 +365,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
+- T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle (taking, 2026-12-28, agent stack20)
   - Context: Landing 1 built in the cloud (b1e630a66 on tw/t8050, notes/T-8054.md on its branch), suites passed; review, the count on the held saves, t6205, edit-work and a game look here. Its landings 2 and 3 aren't needed (T-8106's plan).
   - Goal: No edit asks how a line's end is stored
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
-- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
+- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks (taking, 2026-12-28, agent t8073look)
   - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
   - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
 - T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped
@@ -522,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text
   - Context: checks/agent-tree.mjs windowsProcesses got broken JSON on 12-28 and refused a landing; the next read was fine. Probably PowerShell's old console character set turning curly quotes in some command line into plain ones (not proven). Setting its output to UTF-8 should cure it.
   - Goal: A landing is never refused because some program's command line has odd characters
-- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open (taking, 2026-12-28, agent t8139)
+- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open
   - Context: On 12-28 t8131's Astra wrote its report at 07:52, but codex.exe stayed alive until the orchestrator stopped it at 08:11, so nothing was reported. The likely cause, not proven: a game it had started itself on a second port was still open. codex_agent.py could act on turn.completed with a final message.
   - Goal: A builder's report arrives when it is written, whatever it left running
 
