@@ -466,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York. From T-7410: if the line-order test stays, it reads the save given with --save and its scale is checked. From T-7424: the seven tests reading the missing nyc_real_track.json are deleted or moved to a player's save; if deleted, say what still checks the trip explorer and ferries on a big network
-- T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save (taking, 2026-12-27, agent t8080)
+- T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save
   - Context: Landing B of notes/T-7592-plan.md, split from T-7592: AWS runs and perf_compare's normal ranges use the typical player save, the fuzz run goes. tools/aws/guard.py is a safety hook and stays as it is without Anita's word (T-8040).
   - Goal: No timing run or range is measured on New York's network
 - T-8081 [P2] {L:releases} {waits:T-8034, which changes the same test files; then cloud builder 2} Rust tests that only read New York's network go
