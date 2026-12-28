@@ -1,5 +1,7 @@
 # T-7249 plan (12-28, from reading the code)
 
+**Call made mid-build, 12-28 10:49 (orchestrator, to t7249):** Opus reviewed it: artifacts/trainworld/review/t7249-T-7249-code-written-opus.md. The model is right. All four findings are accepted; check 1 and 2 against the code first and say if one is wrong. (1) Take the comparison out of moves_built_tracks (sorted, 1 mm) into one shared function and use it for the held rows, stored against planned, in place of ops.is_empty(). (2) Work the rows out from the members that are switched on, the same way held_price does, through one shared choice of members. (3) Keep the 2-track setup too, asserting empty rows, and use > 1.0 for the shift. (4) The changelog item. Each of 1 and 2 gets its case inside a test that exists; run them once without your fix to see them fail. Then agent_cargo.py check, typecheck, gates, edit-work.mjs typical after the tree's WASM build, and the plan's screenshots in one scratch script that starts its own Vite (startVite in trainworld/checks/lib.mjs on a free port). The full Rust run is GitHub's. Fate: done if only that is left.
+
 **Checked 12-28:** The check (notes/T-7249-check.md) passes the plan; its section 6 is part of the plan: one assertion in `t6566_island_on_built_double_holds_until_construct` compares edge states without the held bits, and the held bits on their own. Approved.
 
 **Her yes:** a-2026-12-20-14, "yeah this would be nice. we probably should continue to draw the existing structure too since that is what is real."; and -15, "sure."
