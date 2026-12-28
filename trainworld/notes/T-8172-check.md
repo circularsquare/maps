@@ -1,0 +1,29 @@
+VERDICT: simplest
+1. **Model & rule:** Deleting the parallel `F_TURNBACK` / `leadStrokes` / `turnStrokes` / `rnd.turnback` pipeline and drawing leads as ordinary track strokes inside `networkEdges.ts#piece`, while cutting only the bare stroke of a closed track end (keeping `Rail`, `edgeDraw`, and `RAIL_STRIDE = 11` unchanged), is the simplest model that fixes both causes at all zooms without violating R4 or `check_i5`.
+   - rule: Where tracks merge, the connecting diagonal is drawn as ordinary track, and any track end reached only through diagonals stops where they meet it; exceptions: (1) a built track keeps its full end when only unbuilt leads reach it — keep (avoids cutting built track before Construct); (2) busways draw no leads — keep (a busway is one road over both lanes, and falls out automatically because `railsGiven` is already `undefined` for `e.kind === 4` at [networkEdges.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkEdges.ts#L563)).
+
+edit time ok
+2. **Edit time:** `rail_polylines_in` ([polylines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L122-L145)) runs only on dirty `pieces` and checks one node's `reached` list per existing lead. On the app side, deleting `leadStrokes` / `sameCalls` in [networkStations.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkStations.ts#L390-L399) removes a whole-world `s.edges` loop on every build; leads now rebuild only for dirty pieces in `buildEdges`.
+
+derived state: none
+3. **Derived state:** No new cache or mirrored state is added, and one cache (`turnStrokes` in [network.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/network.ts#L110) / [networkStations.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkStations.ts#L258)) is deleted. `rail_polylines_in` is the single owner of which track and end each lead closes.
+
+visible: as asked
+4. **Visible changes:** Matches T-8172's goal in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L124-L126) ("A merge with a line on it shows the line over its rails and no leftover stub"); tram/high-speed lead styling and picking the piece on hover follow directly from drawing leads as track.
+
+limits: ok
+5. **Limits:** The stop rule uses no fixed speed or memory numbers. Zero track rules are added, removed, or reworded (R4, R9, R37, R38 enforced). The only removed test assertion is the deleted `F_TURNBACK` width case in [strokeWidth.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/strokeWidth.test.ts#L814-L815), which the plan names.
+
+gaps: three small implementation details to pin down in the plan before launch
+6. **Gaps & verification:**
+   - **Readers & deletes verified:** All callers of `Lead`, `RAIL_LEAD`, `EdgeRails`/`PlaneRails`, `F_TURNBACK`, `turnbacks`, `turnStrokes`, `leadStrokes`, `StrokeLog`, `sameCalls`, `StrokeAdd`, and `worldStrokes` match the plan; `worldRails` ([clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L482)) spreads `...r`, so new `PlaneRails` fields pass through. All cited files, `artifacts/trainworld/scratch/t8019/` references, `--area schematic --fix` ([changelog-style.md](file:///C:/Users/anita/projects/maps/trainworld/docs/changelog-style.md#L12)), worker allowlist commands ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L207-L290)), budget row (App logic: typecheck + 1 game run, no benchmarks), and extending `single_track_with_loops_joins_and_stands_on_its_rails` (0 new unnamed track tests) check out.
+   - **Fix 1 — `segsOn` direction & `src === null` in [networkEdges.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkEdges.ts#L120-L135), [L614](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkEdges.ts#L614):** `lead_into` ([polylines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L88-L99)) emits `end === 1` (`b`-end) leads running **b to a**, whereas `segsOn(given, pts)` walks `k` only forward assuming **a to b** (so `b`-end leads on curves or multi-segment pieces get wrong speed segments unless reversed for `segsOn`). Also, on a single track whose rail lies on `ownPts`, `lp.src` is `null` and line 614 leaves `src` `null` when `!lp.more`; when leads are present (e.g. Boston's 2-into-1 single merge), `src` must be initialized as an array before pushing lead `src` entries.
+   - **Fix 2 — `railLook` on a closed plain double in [networkEdges.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkEdges.ts#L600-L605):** Keeping `lp.more` undefined while drawing strokes track-by-track for a closed plain double means `railLook(t)` must branch on whether strokes are drawn track-by-track (not `!lp.more?.length`) so Direction view still gets per-rail `railFlags(slot + 1)`.
+   - **Fix 3 — Clarify column 2 value & ordinary-merge lookup:** State explicitly that `rail_polylines_in` column 2 stores the closed track's `tr.key` (matching `PlaneRails.keys` at [railPolylines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/railPolylines.ts#L119)), not `TrackId.0`. Also note that [check_ordinary_merge.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8019/check_ordinary_merge.mjs#L72-L90) has no hardcoded coordinates (it queries `net.turnbacks`); after deleting `turnbacks`, the game run can find that merge via `state.render.edgeRails` (edges with `leads.length > 0` and a line on them) or record its coordinates from master.
+
+## Goals
+
+- T-8172 has no `{goal:...}` head tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L124).
+- goals: none further away (checked all goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L58); Lines 4 comes nearer).
+
+CHECK: PASS WITH FIXES

@@ -1,5 +1,10 @@
 # T-8172 plan: a lead is drawn as track, and a track that only leads reach ends where they do
 
+**Checked 12-28 (notes/T-8172-check.md, simplest, pass with fixes); its item 6 counts as part of this plan:** (1) a lead at a
+piece's b end runs b to a, so reverse it for `segsOn`, and make `src` an array before pushing a lead's entries; (2) `railLook`
+asks whether strokes are drawn track by track, not `!lp.more?.length`; (3) column 2 of `rail_polylines_in` holds the closed
+track's `tr.key`, and the game run finds the merge through `state.render.edgeRails`.
+
 Written 2026-12-28 against master 210d47670, with T-8019's tree (`.tw-trees/t8019`) read beside it. Nothing was run. Each cause is marked read (in the code) or inferred.
 T-8170 is a different fault (a pretend second track at a station) with its own plan. One rule doesn't cover both.
 
