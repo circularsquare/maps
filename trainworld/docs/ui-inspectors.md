@@ -372,8 +372,7 @@ or no headway) grades the level on the kind of day the clock is on; grey while i
 
 **Trains and speed**
 
-- A **Trains** row with a Normal / High speed switch, each option's hover giving its top speed and, on a running line, what
-  switching buys, nothing else. Under the next rules the row has coloured icon buttons instead, Metro, Train, Intercity and
+- A **Trains** row of coloured icon buttons, Metro, Train, Intercity and
   High speed (`picksFor` in game/trainPicks.ts; High speed goes while its mode is hidden, unless the line runs it), each
   hover the name, its top speed, dwell and riders per car, then what switching buys where the type draws on other cars.
 - **Average speed**: the sum of the distances actually run over the round trip less the turnaround time at ends where the
@@ -722,7 +721,7 @@ counts parts (`LineTitle.tsx`, `schedule.tsx`) in buses:
 - Its counts block is the bus line's: Changing to trains between this boat and any rail line at its ports' complexes, Boats leaving
   full, and Riders left at platform too (a port keeps a waiting crowd); then the round trip block.
 - A boat's panel is a train's, named "boat", its On board against two cars (88 seats, 320 at the rated load, 480 at crush).
-- **A port's panel** is a station's: "Port" under its name, no platform length, upkeep of US$10k a game day, Construct port with
+- **A port's panel** is a station's: "Port" under its name, no platform length, upkeep of US$2k a game day and its riders', Construct port with
   its price and Remove port. The upgrade row offers Waiting room (waits for a boat count 0.8, as at a station) and Passage.
   Opening a complex from a port shows the same upgrade row as opening it from a train station.
 - The Money tab has a Vehicles row per boat size owned (named by size, "Small boats", but "Boats" while Medium is the only one),

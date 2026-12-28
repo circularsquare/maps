@@ -12,7 +12,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
 
 - **Tools**: draw track (key 1), station (2), delete (3), select (4, [below](#the-select-tool)), in a
   2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
-- **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`], under the next rules only:
+- **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`]:
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
   type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Streets (Bus) and one
   for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail and Rubber-tired metro are ticked by
@@ -113,10 +113,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   are `levelTip` in `ui/trackPrice.ts`; the price's chip hover in the track bar ends with the same
   upkeep line). The Money tab's Upkeep hover gives a viaduct's dollars a km a day and the other levels
   as these multiples (`upkeepLines`); the blueprint's and the track inspector's upkeep hovers list only what
-  applies to their track (`trackUpkeepLines` in `ui/trackPrice.ts`, T-7972): each level's dollars a km a day, then
-  the kind's and the track count's multiple where it isn't 1 (under the next rules each kind's own dollars per level in
-  place of its multiple), and on the blueprint total the station prices. The track inspector's adds how the lines share it,
-  and under the next rules what their trains pay per km, where a line runs on the track (`lineUpkeepLines`).
+  applies to their track (`trackUpkeepLines` in `ui/trackPrice.ts`, T-7972): each kind's own dollars a km a day
+  per level, then the track count's multiple where it isn't 1, and on the blueprint total the station prices. The track inspector's adds how the lines share it,
+  and what their trains pay per km, where a line runs on the track (`lineUpkeepLines`).
   Totals stay in dollars. Shift+1 to Shift+7 pick the drawing level (+3 to -3; the outer levels
   -5, -4, +4 and +5 have no key, T-3691) from
   any tab, by key code, 4 being 0 [T-1701, T-1834], and Shift+= / Shift+- raise or lower it by 1 within Settings' Track levels [T-5279], except that while the selection bar shows a blueprint pick
@@ -146,7 +145,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count
   (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type, High speed and Tram too [T-3352]
   (0.6x of the type's price); More can be high speed [T-3126];
-  under the next rules, while Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and no level below its
+  while Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and no level below its
   lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
   retype: picking it raises a lower drawing level, and the next type puts that level back [T-7979]; picking single clears More. While Rubber-tired metro is offered, **Rubber-tired metro** stands after Monorail, with no
   real-network snap, at every level. More of tram is off-street tram track, so
@@ -200,7 +199,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
-  **Train station** (the default), **Tram stop**, **Monorail station** (next rules, while Monorail is offered), **Rubber-tired metro station** (likewise), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
+  **Train station** (the default), **Tram stop**, **Monorail station** (while Monorail is offered), **Rubber-tired metro station** (likewise), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens them above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
   **Island platform**, **Single platform** and **Side platforms on outer tracks** (T-3963, T-3979, T-5166, T-6316, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** between two tracks, joined in a Y or separate, of the same family and level auto-snaps a tapering
@@ -823,7 +822,7 @@ switch on, the track tool follows the real network the layer draws.
 
 - **A station kind is one row of `STATION_KINDS`** (`game/modes.ts`), which names the track it stands on; its platform
   range is that track's in the simulation, in 20 m steps, and each kind remembers its own length. A monorail station
-  (next rules) goes on monorail track only, or lays its own on open ground, at ground level or higher.
+  goes on monorail track only, or lays its own on open ground, at ground level or higher.
 - **A click draws the station at once** [T-2763, T-4146; `map/stationAhead.ts`, `game/pending.ts`]: the ghost's box
   is drawn as the placed station (bus and open-ground stations too, an open-ground one with its piece of track) until
   the network holding it is drawn, kept while other spots near are tried; a refusal takes it away with the notice.

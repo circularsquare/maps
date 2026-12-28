@@ -3,7 +3,7 @@
 // shared with the main game.
 // Imported first by main.ts, before any module reads storage.
 
-import { BETA_BUILD, BETA_CHANNEL, nextRules } from "./trackBuild";
+import { BETA_BUILD, BETA_CHANNEL } from "./trackBuild";
 
 const BETA_PREFIX = `${BETA_CHANNEL}:`;
 const BETA_SCOPED_KEYS = new Set([
@@ -12,22 +12,6 @@ const BETA_SCOPED_KEYS = new Set([
   "trainworld-update-dismissed",
   "trainworld.score-games.v1",
 ]);
-
-function prefixed(s: Storage, prefix: string): Storage {
-  const own = (): string[] => {
-    const keys: string[] = [];
-    for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k?.startsWith(prefix)) keys.push(k.slice(prefix.length)); }
-    return keys;
-  };
-  return {
-    get length() { return own().length; },
-    key: (i: number) => own()[i] ?? null,
-    getItem: (k: string) => s.getItem(prefix + k),
-    setItem: (k: string, v: string) => s.setItem(prefix + k, v),
-    removeItem: (k: string) => s.removeItem(prefix + k),
-    clear: () => { for (const k of own()) s.removeItem(prefix + k); },
-  };
-}
 
 function betaScoped(s: Storage): Storage {
   const mapKey = (k: string) => (BETA_SCOPED_KEYS.has(k) ? BETA_PREFIX + k : k);
@@ -50,20 +34,10 @@ function betaScoped(s: Storage): Storage {
   };
 }
 
-if (typeof window !== "undefined") {
-  if (nextRules()) {
-    for (const name of ["localStorage", "sessionStorage"] as const) {
-      try {
-        const real = window[name];
-        Object.defineProperty(window, name, { value: prefixed(real, "next:"), configurable: true });
-      } catch { /* storage blocked: the page runs without it either way */ }
-    }
-    document.title = "next: " + document.title; // i18n-ignore: 8800 only
-  } else if (BETA_BUILD) {
-    try {
-      const real = window.localStorage;
-      Object.defineProperty(window, "localStorage", { value: betaScoped(real), configurable: true });
-    } catch { /* storage blocked: the page runs without it either way */ }
-    document.title = document.title + " (beta)"; // i18n-ignore: tab title
-  }
+if (typeof window !== "undefined" && BETA_BUILD) {
+  try {
+    const real = window.localStorage;
+    Object.defineProperty(window, "localStorage", { value: betaScoped(real), configurable: true });
+  } catch { /* storage blocked: the page runs without it either way */ }
+  document.title = document.title + " (beta)"; // i18n-ignore: tab title
 }

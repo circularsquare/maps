@@ -247,10 +247,10 @@ mod circle_tests {
 
     #[test]
     fn a_stale_saved_weekend_rate_is_settled_at_load() {
-        let _live = crate::track::params::live_rules_for_test();
         use crate::track::save::{decode, encode};
         let reload = |w: &TrackWorld| TrackWorld::new(decode(&encode(&w.net)).unwrap());
         let (mut w, local, express) = weekend_express();
+        w.apply(Op::AutoTrains { id: express, auto: None, trains: Some([16; 3]) }).unwrap();
         let back = reload(&w);
         assert!(back.svc_rest.is_none());
         assert!(back.stale_weekend_lines().is_empty());
@@ -264,7 +264,7 @@ mod circle_tests {
         // the local shares the track the express now overfills
         assert_eq!(w.stale_weekend_lines(), [local, express]);
         let back = reload(&w);
-        back.assert_weekend_fleet(l, back.svc.ref_day_row(l, WEEKEND), 12);
+        back.assert_weekend_fleet(l, back.svc.ref_day_row(l, WEEKEND), 16);
         assert!(reload(&back).svc_rest.is_none(), "a repaired save settles only once");
         // a headway line whose weekends run a count set by hand, off full track, its saved rate worked out on a
         // longer round trip: checked by its trains

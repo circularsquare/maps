@@ -125,8 +125,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     }
 
     // four train lines, one of each pick
-    // the save's hash holds today's High speed figures, and these lines' rates are settled under them
-    let live = crate::track::params::live_rules_for_test();
+    // (the save holds the lines' settled rates, so its hash moves with a train type's figures)
     let (mut a, st) = tram_between_rail();
     assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
     let ends = [station_at(&a, 1500.0, 0.0), st[2]];
@@ -137,7 +136,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     });
     assert_eq!(a.set_line_type(lines[1], TrainType::HighSpeed as u8), 0, "{}", a.issues());
     let hash = a.save().iter().fold(0xcbf29ce484222325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3));
-    assert_eq!(hash, 14784849539533753848);
+    assert_eq!(hash, 17197394539786562401);
 
     let picks = [TrainType::Train, TrainType::HighSpeed, TrainType::Metro, TrainType::Intercity];
     for (l, pick) in lines.into_iter().zip(picks).skip(2) {
@@ -148,7 +147,6 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert!(b.load(&bytes));
     assert_eq!(lines.map(|l| b.line_type(l)), picks.map(|t| t as u8));
     assert_eq!(b.save(), bytes);
-    drop(live);
 
     let metro = lines[2];
     assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
@@ -2917,16 +2915,11 @@ fn t7339_single_track_bypass_is_no_crossover() {
 }
 
 #[test]
-fn t7694_next_rules_take_a_15_m_tram_curve() {
-    use crate::track::params::{live_rules_for_test, use_next_rules};
-
-    let _reset = live_rules_for_test();
+fn t7694_a_tram_curve_goes_down_to_15_m() {
     let mut a = api();
     a.set_route_kind(3);
-    let ends = [free(-15.0, 0.0), free(0.0, 100.0)].concat();
-    let corner = [0.0, 0.0, 0.0, 0.0];
-    assert_ne!(a.add_route(&ends, &corner, 1, false), 0);
+    let (corner, corner_from) = ([0.0, 0.0, 0.0, 0.0], |leg: f64| [free(-leg, 0.0), free(0.0, 100.0)].concat());
+    assert_ne!(a.add_route(&corner_from(14.0), &corner, 1, false), 0);
     assert_eq!(a.issue_kinds(), "Geom:RadiusTooSmall");
-    use_next_rules();
-    assert_eq!(a.add_route(&ends, &corner, 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&corner_from(15.0), &corner, 1, false), 0, "{}", a.issues());
 }

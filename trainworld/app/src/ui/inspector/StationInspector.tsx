@@ -478,14 +478,9 @@ function roomOf(corners: number[], k: number, members: StationInput[]): number {
   return roomKept.room;
 }
 
-/** The upkeep hover's first line: the prices for this kind of station, with what each rider costs where riders cost. */
+/** The upkeep hover's first line: the prices for this kind of station and what each rider costs. */
 function upkeepRule(m: MoneyState, s: StationInput): string {
   const day = (v: number) => money(v * m.economy), rider = (v: number) => smallMoney(v * m.economy);
-  if (!(m.upkeepRider > 0)) {
-    return s.brt ? tr("stationInspector.brtUpkeep", { price: day(m.upkeepBusStation) })
-      : s.port ? tr("stationInspector.portUpkeep", { price: day(m.upkeepPort) })
-      : tr("stationInspector.stationUpkeep", { under: day(m.upkeepStationUnder), other: day(m.upkeepStation) });
-  }
   return s.brt ? tr("stationInspector.brtUpkeepRiders", { price: day(m.upkeepBusStation), rider: rider(m.upkeepRiderBus) })
     : s.port ? tr("stationInspector.portUpkeepRiders", { price: day(m.upkeepPort), rider: rider(m.upkeepRider) })
     : s.tram ? tr("stationInspector.tramUpkeepRiders", { price: day(m.upkeepStop), rider: rider(m.upkeepRiderStop) })

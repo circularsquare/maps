@@ -130,7 +130,6 @@ fn riders(l: u32, per_hour: [f32; PERIODS]) -> Vec<f32> {
 
 #[test]
 fn a_weekend_hour_reads_the_weekend_account() {
-    let _live = crate::track::params::live_rules_for_test();
     // T-260, T-262: game day 1 is a Monday, days 6 and 7 Saturday and Sunday
     assert_eq!(day_kind_at(86400.0 + 7.0 * 3600.0), 0);
     assert_eq!(day_kind_at(5.0 * 86400.0 + 23.0 * 3600.0), 0);
@@ -199,7 +198,7 @@ fn a_weekend_hour_reads_the_weekend_account() {
     }
 
     // a night's first trains leave some minutes before midnight, on the next day's timetable: its riders, before midnight and after
-    let (mut w, l) = setup_apart(40.0, 30_000.0);
+    let (mut w, l) = setup_apart(40.0, 45_000.0);
     w.apply(Op::Weekend { id: l, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
     let mut b = Boarding::default();
     b.set_riders_day(&riders(l, [500.0, 200.0, 500.0, 200.0, 50.0]), 0);
@@ -721,13 +720,13 @@ fn period_totals_match_demand_with_the_busiest_hour_shapes() {
 
 /// docs/track-and-service.md "Trains and lines": two sections and two ordinary cars.
 fn t7595_a_tram_section_boards_180() {
-    use crate::track::params::{live_rules_for_test, next_rules_for_test, TrackKind};
+    use crate::track::params::TrackKind;
     use crate::track::tests::{edit_line, line_data, piece_data};
     use crate::track::tracks::Tracks;
     use crate::track::wasm::test_util::lay_piece;
 
-    // `room`: what the line's two cars take; None where its own rules' row says
-    let check = |kind, room: Option<f64>, left| {
+    // `room`: what the line's two cars take
+    let check = |kind, room: f64, left| {
         let mut w = world();
         let a = node(&mut w, 0.0, 0.0, 0);
         let b = node(&mut w, 3000.0, 0.0, 0);
@@ -743,8 +742,7 @@ fn t7595_a_tram_section_boards_180() {
         edit_line(&mut w, id, data).unwrap();
         let l = id as usize;
         let ls = &w.svc.lines[l];
-        let crush = room.unwrap_or(ls.crush());
-        assert_eq!((ls.cars, ls.crush(), ls.rated()), (2, crush, crush * 2.0 / 3.0));
+        assert_eq!((ls.cars, ls.crush(), ls.rated()), (2, room, room * 2.0 / 3.0));
 
         // A single group arrives together, so the next departure sees exactly 400 waiting.
         let empty = vec![0.0; 4 * PERIODS];
@@ -754,24 +752,18 @@ fn t7595_a_tram_section_boards_180() {
         let i = run.load.iter().position(|&load| load > 0.0).unwrap();
         assert_eq!((run.load[i], run.queues.q_after(i)), (400.0 - left, left));
     };
-    let _live = live_rules_for_test();
-    check(TrackKind::Tram, Some(480.0), 0.0);
-    check(TrackKind::Regular, Some(480.0), 0.0);
-    let _next = next_rules_for_test();
-    check(TrackKind::Tram, Some(360.0), 40.0);
-    check(TrackKind::Regular, None, 0.0);
+    check(TrackKind::Tram, 360.0, 40.0);
+    check(TrackKind::Regular, 450.0, 0.0);
 }
 
 #[test]
 fn an_overloaded_line_leaves_people_behind_and_the_queue_clears() {
     t7595_a_tram_section_boards_180();
-    // the arrivals and the queue below are sized for today's cars
-    let _live = crate::track::params::live_rules_for_test();
-    // 10 trains an hour of crush 2,400 (10 cars) = 24,000 an hour; 30,000 an hour arrive in
+    // 10 trains an hour of crush 2,250 (10 cars) = 22,500 an hour; 30,000 an hour arrive in
     // the morning peak
     let (w, l) = setup(10.0);
     let cap = w.svc.lines[l as usize].crush();
-    assert_eq!(cap, 2400.0);
+    assert_eq!(cap, 2250.0);
     let mut b = Boarding::default();
     b.set_riders(&riders(l, [20000.0 * X, 2000.0 * X, 2000.0 * X, 2000.0 * X, 100.0 * X]));
     b.ensure(&w.net, &w.svc);
@@ -781,16 +773,16 @@ fn an_overloaded_line_leaves_people_behind_and_the_queue_clears() {
     let q: Vec<(f64, f32, f32)> = (0..m).map(|j| (ra.stop_times(0).at(j), ra.queues.q_after(ra.trains.order.get(j) * 3), ra.load[ra.trains.order.get(j) * 3])).collect();
     let at = |h: f64| q.iter().filter(|e| e.0 < h * 3600.0).next_back().unwrap().1;
     assert!(at(7.0) > 0.0 && at(9.0) >= at(7.0), "{} {}", at(7.0), at(9.0));
-    // T-1067: 600 more a train than it takes, until the platform holds WAITING_CAP as a train
-    // comes (3,000 arriving a headway): 2,600 left as each leaves, from about 07:00 to 10:00
+    // T-1067: 750 more a train than it takes, until the platform holds WAITING_CAP as a train
+    // comes (3,000 arriving a headway): 2,750 left as each leaves, from about 07:00 to 10:00
     assert!(q.iter().filter(|e| e.0 > 7.2 * 3600.0 && e.0 < 10.0 * 3600.0).all(|e| (e.1 as f64 - (WAITING_CAP - cap)).abs() < 1e-3), "{}", at(9.0));
     // every train in the peak leaves full
     assert!(q.iter().filter(|e| e.0 > 6.5 * 3600.0 && e.0 < 10.0 * 3600.0).all(|e| (e.2 as f64 - cap).abs() < 1e-3));
-    // midday trains (10 an hour, 24,000 of room against 3,000 arriving) clear it within the hour
+    // midday trains (10 an hour, 22,500 of room against 3,000 arriving) clear it within the hour
     assert!(at(10.0) > 0.0 && at(11.0) < 1.0, "{} {}", at(10.0), at(11.0));
     // nobody is lost: in = on + turned away (the day ends with nobody waiting): the peak's
-    // 24,000 too many less the 2,600 still waiting at its end, who board at midday
-    assert!((ra.gave_up - (24000.0 - (WAITING_CAP - cap))).abs() < 1000.0, "{}", ra.gave_up);
+    // 30,000 too many less the 2,750 still waiting at its end, who board at midday
+    assert!((ra.gave_up - (30000.0 - (WAITING_CAP - cap))).abs() < 1000.0, "{}", ra.gave_up);
     assert!((ra.arrived - ra.boarded - ra.gave_up).abs() < 1e-6 * ra.arrived);
     // riders left behind and long waits are reported for the peak's hours
     assert!(ra.left_h[8] > 1000.0);

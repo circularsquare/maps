@@ -24,7 +24,8 @@ pub const BUS_RIDE_WEIGHT: f32 = 1.1;
 /// The least a bus line's expected wait counts, however often it runs (Anita 2026-11-24, T-4224: "waits at least 2
 /// minutes"). A line's headway counts as at least twice this, which is also what its boarding share is worked from.
 pub const BUS_MIN_WAIT_MIN: f32 = 2.0;
-/// Route choice uses this share under both sets of rules. Boarding matches it only under the next rules.
+/// The share of a train car's riders a tram section takes, in route choice. Boarding has its own copy, the tram's
+/// `TrainSpec::riders_scale`.
 pub const TRAM_CARS: f32 = 0.75;
 /// T-4079: a bus stop's walks to change reach this far, m, against `Params::xfer_walk_m` (300) between
 /// stations: at 300 m a dense bus network's stops all joined (notes/T-4079.md).

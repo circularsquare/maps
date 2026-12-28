@@ -4,7 +4,7 @@ A train goes as fast as the slowest thing in front of it. That is its own top sp
 
 **Bends.** A curve of radius R can be taken at a speed that grows with the square root of R: top speed in m/s is the root of 1.1 times the radius in metres. A tight 25 m bend, the tightest the game lets you build on rail, tops out at 19 km/h. High-speed track needs at least 50 m. A bend a kilometre in radius allows 119 km/h. Reaching the speed of an ordinary train takes a radius of about 1,796 m, and a high-speed train about 7,183 m.
 
-**Two kinds of train.** An ordinary train tops out at 160 km/h. A high-speed train reaches 320 km/h, and only on track built for it. On other track it goes as fast as an ordinary one. You pick the kind per line.
+**Two kinds of train.** An ordinary train tops out at 140 km/h. A high-speed train reaches 320 km/h, and only on track built for it. On other track it goes as fast as an ordinary one. You pick the kind per line.
 
 **Trams.** A line that stops at a tram stop runs trams. Trams run on tram track and on regular and high-speed track too, never faster than 75 km/h. They brake at 0.9 m/s² and wait at a stop as long as a train does, so a tram loses as much time at each stop as a train going as fast. A line with no tram stop runs trains, and trains can't run on tram track.
 
@@ -16,7 +16,7 @@ So stations close together mean slow lines, because the train spends its time sp
 
 **Joins.** The whole train has to be under a limit before it may speed up again, so a train brakes before the joint where fast track meets slower track, just as it does before a bend.
 
-**Ramps.** A ramp from one level to the next is good for 0.8 km/h for every metre of it. A 200 m ramp holds trains to 160 km/h, and one twice as long to twice that. The track tool makes ramps long enough for the target max speed where there's room, and shorter, slower ones where there isn't, down to 120 m (80 m on tram track). Ramps on track from older saves don't slow trains. The ground itself doesn't count, only the ramps you build.
+**Ramps.** A ramp from one level to the next is good for 0.8 km/h for every metre of it. A 200 m ramp holds trains to 160 km/h, and one twice as long to twice that. The track tool makes ramps long enough for the target max speed where there's room, and shorter, slower ones where there isn't, down to 120 m (75 m on tram track). Ramps on track from older saves don't slow trains. The ground itself doesn't count, only the ramps you build.
 
 The line panel's hover on a stop's time says what limited the speed on that stretch. How long a trip takes feeds into the cost of a ride in [perceived minutes](perceived-minutes.md).
 

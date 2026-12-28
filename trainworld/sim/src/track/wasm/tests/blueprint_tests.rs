@@ -279,18 +279,17 @@ fn blueprint_construct_run() {
     let train_km = a.lines_info()[5] * 2.0 * len_km;
     let train = TrainType::Train.spec();
     assert_eq!((train.run_train_km, train.run_car_km), (4.0, 2.0));
-    // (the station rates are the rules' own: `upkeep_is_cheaper_for_track_that_stays_on_the_ground` has their figures)
+    // (`upkeep_is_cheaper_for_track_that_stays_on_the_ground` has the station rates' figures)
     let r = crate::track::params::upkeep_rates();
     assert_eq!(a.money_params(), vec![CAR_PRICE, 2.0, ECONOMY, 4.0, 3.75, 3.0, 5.0, 350.0, r.station, 0.6, 1.5, 0.6, 6.0, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, r.port, 10.0, r.station_under, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, 0.9, 8.0, r.stop, r.bus_station, r.rider, r.rider_stop, r.rider_bus]);
     assert!((run_hour(&a, 0) - (4.0 * train_km + 2.0 * train_km * cars) * ECONOMY / 1e6).abs() < 1e-9);
-    // Upkeep (T-867, T-1931, T-2619): $35k a km of double track on the ground and a station's rate at
+    // Upkeep (T-867, T-1931, T-7997): $15k a km of double track on the ground and a station's rate at
     // grade a game day, all on the one line; built track no line uses goes to the rest.
     let up = a.upkeep();
     // (and the turnbacks' 116.26 m of crossover at 0.6 of that; the line turns over the west crossover, not the 58.13 m
     // double stub beside it, which goes to the rest with the east crossover no train runs)
     assert!((up[3] - 3.11626).abs() < 1e-9 && up[4] == 3.0, "{up:?}");
-    // (T-7997: $15k under the next rules)
-    let km = 0.035 - TrackKind::Regular.spec().upkeep_cut * ECONOMY / 1e6;
+    let km = 0.015;
     assert!((up[1] - km * (3.0 + 0.11626 * 0.6)).abs() < 1e-9 && (up[2] - 3.0 * r.station * ECONOMY / 1e6).abs() < 1e-9);
     let shares = a.line_upkeep(&[8.0, 10.0, 6.0]);
     assert_eq!(shares.len(), 4, "{shares:?}");

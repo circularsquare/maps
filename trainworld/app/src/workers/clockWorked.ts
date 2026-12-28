@@ -12,7 +12,6 @@ import { forgetShareLines, lineSharesFor, placesUsed, upkeepSharesFor, type Line
 import { assemble, coverFor, covered, dayPoints, forgetPointLines, type CoverLine, type LinePoints } from "../game/pointsRules";
 import { goalsDue } from "../game/goalRules";
 import { inactiveCities } from "../game/inactiveCities";
-import { nextRules } from "../game/trackBuild";
 import { onZonesIn, zonesIn } from "../game/zonePlace";
 import { dropEmpty } from "./clockInactive";
 import { sameBuilt } from "../game/worldDiff";
@@ -91,10 +90,9 @@ export function workedInputs(): number {
   }
   return st.inputs;
 }
-/** The sums follow a new state or outline: all of them once a feed came, and under the next rules the upkeep before that,
- * whose countries are charged from the start. */
-const follows = () => st.on || nextRules();
-onZonesIn(() => { if (follows()) soon(); });
+/** The sums follow a new state or outline: all of them once a feed came, and the upkeep before that, whose countries are
+ * charged from the start. */
+onZonesIn(soon);
 
 /** A state posted to the page (`postState`), with the edges and nodes it changed (null: any): the page builds its world from
  * it, and so does this thread before its next sums. */
@@ -105,7 +103,7 @@ export function workedState(s: ClockState, ids: { edges: number[]; nodes: number
     for (const id of ids.edges) st.ids.edges.add(id);
     for (const id of ids.nodes) st.ids.nodes.add(id);
   }
-  if (follows()) soon();
+  soon();
 }
 
 export function takeFeed(msg: DemandFeed) {
@@ -189,7 +187,6 @@ function work(fed: boolean) {
  * countries' prices (T-7983) from the start, and an inactive city with nothing left in it leaves the list. */
 export function upkeepAtLoad() {
   const ids = inactiveCities(), buildings = st.state?.buildings ?? [];
-  if (!ids.length && !nextRules()) return;
   const w = worldNow();
   if (!w) return;
   if (ids.length) dropEmpty(ids, placesUsed(w, buildings.map((b) => packLngLat(b.corners[0], b.corners[1]))));

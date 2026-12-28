@@ -68,7 +68,7 @@ export interface MoneyState {
   /** a tram stop's and a bus station's */
   upkeepStop: number;
   upkeepBusStation: number;
-  /** real US$ each time a rider boards or disembarks at a station or port, a tram stop and a bus station; 0 but for the next rules */
+  /** real US$ each time a rider boards or disembarks at a station or port, a tram stop and a bus station */
   upkeepRider: number;
   upkeepRiderStop: number;
   upkeepRiderBus: number;
