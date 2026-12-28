@@ -201,12 +201,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8078 [P1] {L:small-fixes} {after:T-8074} {waits:T-8017 and T-8074, whose code it changes; its second part Anita's answer (a-2026-12-27-44, with the track lead)} A running line stops when a drawn crossover is constructed
   - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
-- T-8079 [P1] {L:small-fixes} {after:T-7775} Status shows how long builds take and wait
+- T-8079 [P1] {L:small-fixes} {after:T-7775} {waits:cloud builder 2 is building it} Status shows how long builds take and wait
   - Context: Anita 12-27: 'after the fixes are in, lets keep measuring and if it's still longer than expected, keep investigating.' Later builds took 8 min instead of 3 for a day unnoticed. The run records already hold each build's time (notes/T-7775-builds-2026-12-27.md).
   - Goal: handoff.py status gives the last 6 hours' median for first and later builds and the wait for cores, and flags later builds over 4 minutes
-- T-8086 [P1] {L:small-fixes} Domestic long trips get their last step
-  - Context: Anita 12-27, to the Domestic session: 'oh yes, want', in 0.6; 'also dont want the 1.2x to be applied twice for abroad.' Pipeline only: a domestic_multiplier in longhaul.json on the registry's domestic and each row's fh; FAR_W is shared with trips abroad and stays. Plan: notes/T-7600-plan.md, 'The last step'.
-  - Goal: Domestic long trips carry her factor once, trips abroad are equal to the digit, rows are frozen and synced
+- T-8086 [P1] {L:small-fixes} Domestic long trips get their last step (taking, 2026-12-27, agent t8086)
+  - Context: Anita 12-27, to the Domestic session: 'oh yes, want', in 0.6; 'also dont want the 1.2x to be applied twice for abroad.' Pipeline only: a domestic_multiplier in longhaul.json on the registry's domestic and each row's fh; FAR_W is shared with trips abroad and stays. Plan: notes/T-8086-plan.md (design in notes/T-7600-plan.md). World data sets 1.2 itself.
+  - Goal: The key is in at 1 with its test, so world data can set it to 1.2 in its night run
+- T-8087 [P2] {L:small-fixes} {after:T-7775} No compile check just before a filtered test
+  - Context: T-7775's plan, next step: the test build finds the same errors, and each check costs 4 to 6 minutes on a busy evening. Builders run one check, before they report.
+  - Goal: A builder's edit is tested with one build
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -459,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
+- T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go (taking, 2026-12-27, agent t7592)
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York. From T-7410: if the line-order test stays, it reads the save given with --save and its scale is checked. From T-7424: the seven tests reading the missing nyc_real_track.json are deleted or moved to a player's save; if deleted, say what still checks the trip explorer and ferries on a big network
@@ -569,7 +572,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station (taking, 2026-12-27, agent t8000)
+- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
@@ -617,14 +620,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7696 [P2] {L:code-health} Correct the last four reviewed docs
-  - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
-  - Goal: No statement the reviews marked wrong is left in those four
-  - Other: notes/docs-review/*.md
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-6581 [P2] {L:checks} A line keeps its fares and history through a reload
+- T-6581 [P2] {L:checks} {waits:cloud builder 1 is building it} A line keeps its fares and history through a reload
   - Context: Anita 12-14 asked for a small long run, since past fare bugs showed only after long play. Today fares depend on edits and reloads, not on days; four of six old bugs are caught nightly. Left: a deleted line shifts the numbers in a save, and multiples and money history must follow (0.4.7).
   - Goal: A one-second test, run nightly, fails when a multiple or money history lands on another line after a reload
   - Other: notes/T-6581-plan.md
@@ -653,8 +652,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that. Also (from T-6608): gates.mjs --deletes should pass a plan that deletes nothing, both as "none" and as an empty list.
   - Goal: A job that says it touches no code starts at once, and gates.mjs --deletes passes a plan that deletes nothing (both "none" and empty list)
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7775 [P1] {L:landings} Builders wait far less for Rust builds (taking, 2026-12-27, agent t7775b)
-  - Context: Landing A is in: one Rust test build a run, and an unchanged WASM isn't rebuilt. Left: judge the wait on a normal evening once T-7947's shared build folders are in; if the wait is still long, consider putting the tests in their own crate (from T-6521).
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
+  - Context: Each tree keeps its own build folder (landed 12-27). Left: judge the wait on a normal evening from the run records; builds meet the target, queueing for cores (7-14 min) still delays tests.
   - Goal: A Rust change's tests start within about 3 minutes on a normal evening, and a one-function edit's test build takes at most half of what it did
   - Other: notes/build-waits-2026-12-24.md (being written)
 - T-7779 [P3] {L:checks} No false moved rail alarm after a delete
@@ -782,7 +781,7 @@ Short fields; the full context is in each task's notes file.
 - T-7248 [P4] {L:small-fixes} Street and real-route ghosts don't wait on trip calculating
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
-- T-8069 [P4] {L:small-fixes} Four outdated statements about demand in docs and comments
+- T-8069 [P4] {L:small-fixes} {waits:cloud builder 2 is building it} Four outdated statements about demand in docs and comments
   - Context: From shortening demand-worldwide.md, listed with the right values in notes/T-7697.md: zones.md:525 (weekend commutes), network.rs:80 (island change), enrich_medical.py:26 (decay), upgrades.ts:20 (station building change). Nothing a player sees.
   - Goal: Each says what the code does
 - T-8077 [P4] {L:small-fixes} {after:T-7795} Unused testing options leave the page address

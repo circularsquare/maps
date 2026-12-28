@@ -156,7 +156,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   while it is on and the track tool is in hand, the real network is drawn at full strength
   ([ui-map.md](ui-map.md) "Real network"); what it does to drawing is [below](#snapping-to-the-real-network);
   with Tram picked it is tram track's own switch, off by default, and excludes Snap to streets [T-3069];
-  the **roads switch** (hover "Snap to roads", then "Hold Ctrl to draw by hand"; rail only, off by default; excludes
+  the **roads switch** (hover "Snap to roads", then "Hold Ctrl to draw manually"; rail only, off by default; excludes
   the other two snaps) [T-3129]: [track-and-service.md](track-and-service.md) "Snap to roads", with Tram in its
   place **Snap to streets** (on by default) [T-2927];
   and the **beside switch** (two curving tracks; hover "Snap beside track", then "Hover over the blue
@@ -195,7 +195,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   a stepper through 4, 5, 6, 8, 10, 12, 16 and 20 m (any value from 4 to 20 m typed in the shown unit),
   4 m by default (`build.spacing`, `TrackApi::set_track_spacing`, stored per track in `TrackRec::off`) [T-4865]. The Tracks
   row is as tall as its arrows need and its stepper stays put as the count changes.
-  There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
+  There is no crossover tool. The game lays the crossovers lines need (R33) unless Auto-build crossovers is off; the player draws any other crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
@@ -303,7 +303,7 @@ the map: the handle calls `suppressTap` and the map's click asks `consumeHandled
   out (Shift+click's rule, since a finger has no Shift); a press held 450 ms without moving more than
   8 px then dragged draws a box that adds to the pick. Lifting the hold without dragging counts as
   Shift+click. A press on the pick drags it, as with the
-  mouse. Clear in the selection bar empties the pick.
+  mouse.
 
 ## Drawing track
 
@@ -342,7 +342,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   on the centre line. Carrying on from a wider loose end with fewer tracks, the ghost shows the wider count
   running the whole stretch and narrowing over the last 80 m at the open-ground end. Elsewhere a single can join the track beside the route (track-and-service.md
   "Single track meeting double track"). The ghost's ends are drawn on the joined tracks as built track's
-  are (`joinedGhost`, from the answer's `route_joins`), with
+  are, with
   chevrons where every piece it lays would run one way, and the flat badge only where a move through the
   junction would cross. The real-network snap's ghost and a placed segment's stand-in stay on the centre
   line. At a multi-track end, each track single track may join there gets a yellow bubble with its direction
@@ -369,7 +369,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   start; if that segment is refused meanwhile, nothing is undone and the run draws on from there all the same. Any other
   undo or redo while drawing (Ctrl+Z, the blueprint panel's buttons) ends the run [T-4311]. A segment may turn
   up to 350 degrees, so a loop or hairpin is one click [T-442]. A click whose segment cannot be
-  built (a curve under 100 m, a click straight behind the start, water, too little room for a
+  built (a curve too tight for the track kind, a click straight behind the start, water, too little room for a
   ramp) is refused by the edit, its reason at the bottom left; the ghost was red already. No click
   waits for the segment before it to be answered: a refused segment takes the segments clicked on from it with it,
   and the run draws on from its start [T-4214]. A
@@ -388,7 +388,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   click joins at it; within 8 px of a piece of track it branches off it (the station tool reaches
   15 px for track); further out it is open ground.
 - **From a station** [T-1155]: a click on a through station, its node or its platform, starts
-  the track 20 m past the platform's end on the side the pointer is, as a junction there
+  the track 5 m past the platform's end on the side the pointer is, as a junction there
   (stations take no junction; [track-and-service.md](track-and-service.md) 6.1); a segment ending
   on a station joins the same way. Before the click the ghost starts there, with the start
   square and its junction mark. A station at the end of its track is extended.
@@ -408,7 +408,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   and active blueprints, not a switched-off blueprint, and not a piece under 4 px long on screen at
   the current zoom (a screen with no hovering pointer shows them all). None show while the pointer is off
   the map, which includes over the view tabs or any other control laid on it. A track click on one starts or continues the route from it; with the
-  station tool a spot within half a platform of one puts the station at the line's end, its platform running
+  station tool a spot whose platform would reach one, or up to 30 m past it (E14), puts the station at the line's end, its platform running
   back along the track through the joints of a drawn route as a platform on a piece does [T-860, T-1870].
   The markers take no presses, and show from zoom 9. The track tool also shows
   squares at every draggable blueprint point ([below](#reshaping-blueprint)); a blueprint loose end
@@ -578,11 +578,11 @@ lighter; at most 16 of each.
   A press that does not move and is lifted sooner is a tap, as in Building by touch. A finger within 12 px of the route's path drags a new point out of it, as the mouse does (T-3370).
 - **Loop** (T-2899): with three points or more, a right click on the other end joins the active end to it by road,
   adds a copy of the first point at the end, and makes the line or saves the route as a click on the active end does;
-  the tag over that point says "Right click to close the loop". A road that does not reach is refused as a click's
+  the tag over that point says "Right click to close loop". A road that does not reach is refused as a click's
   is. A closed route has no active end and no leg follows the pointer: a click on empty ground says "The loop is
   closed. Right click any point to open it."; a click on the first point (also the last) finishes; dragging it moves
   both and searches the legs into and out of it; deleting it or Backspace takes the closing point off and opens the
-  route. A right click on any point opens the loop there (T-3118; tag "Right click to open the loop"): the leg leaving
+  route. A right click on any point opens the loop there (T-3118; tag "Right click to open loop"): the leg leaving
   that point goes, so the route runs on round from the next point and ends at the one clicked, its active end.
   Taking out a point of a ring of three leaves an open route of two. The tag's stop count leaves the closing stop out. A closed
   route is a loop line (track-and-service.md 6.7); Edit route on one reopens it closed.
@@ -602,7 +602,7 @@ lighter; at most 16 of each.
 - **Finishing** makes the line (selects it and asks its name) or saves the edited route: a click on
   the active end, a double click on empty ground (its first click places the last point), Enter, or the button in
   the tool's bar at the map's bottom left ("Make line", "Save route"; beside it Cancel, as Escape).
-  **Escape** drops a new route's points (a second Escape leaves the tool); in an edit it leaves the extend mode
+  **Escape** saves a new route of two or more points and drops a single one (a second Escape leaves the tool); in an edit it leaves the extend mode
   first (below), then leaves the edit with the route as it was. A click on the active end of a single point does nothing.
 - **Edit route** in the bus panel reopens the tool on the line's route with its clicked points and
   the road stretches between them as they were (a straight one from an older save is searched again,
@@ -701,11 +701,11 @@ them the route is found over the basemap's water (track-and-service.md 6.8), nev
   end, a right click on a lone port, or Backspace takes that one out. A finger held 500 ms on a port does a right
   click's work, as in the bus tool. No dragging: a port is moved by taking it out and placing another.
 - **Loop** (T-2899): with three ports or more, a right click on the other end puts the first port again at the end
-  and makes the line, as for a bus line; the tag says "Right click to close the loop". A new port closing the loop is
+  and makes the line, as for a bus line; the tag says "Right click to close loop". A new port closing the loop is
   sent as `again`, the one placed first (`FerryPortIn`), so it is added once. A closed line takes no new port (a click
   says "The loop is closed. Right click any port to open it."), a click on the first port finishes, and deleting it or
   Backspace takes the closing port off; a right click on any port opens the loop there, the leg leaving it going so
-  the line ends at that port ("Right click to open the loop"); taking out a port of a ring of three leaves an open
+  the line ends at that port ("Right click to open loop"); taking out a port of a ring of three leaves an open
   line of two. The tag's port count and the price count the first port once.
 - **Loop back** (T-3118): a right click on a port partway along, two ports or more from the active end, joins the
   active end back to it and makes the line ("Right click to loop back here"): the boats run out, around the loop and
@@ -736,12 +736,11 @@ them the route is found over the basemap's water (track-and-service.md 6.8), nev
   Each waypoint is a dot in the line's colour, as a bus route's points: a click takes it out, a drag moves it
   (dropped on land it goes back), a right click does nothing. Waypoints are free, saved as the route's kind 2
   points and read back by Edit route; a line that loops back passes its way out's waypoints again on the way
-  home. The panel's port list keeps a leg's waypoints while its two ports stay side by side. No touch gesture
-  adds one; a tap on one takes it out.
+  home. The panel's port list keeps a leg's waypoints while its two ports stay side by side. A tap on one takes it out.
 - **Finishing** as the bus tool: a click on the active end, a double click, Enter, or Make line (Save
   route) in the tool's bar; fewer than two ports is refused, and so is a leg with no route ("No water
-  path found between A and B."). New ports are added with the line as blueprint ports. Escape drops a
-  new line's ports, a second leaves.
+  path found between A and B."). New ports are added with the line as blueprint ports. Escape saves a
+  new line of two or more ports and drops a single one, a second leaves.
 - **Edit route** in the ferry panel reopens the tool on the line's ports and its saved route, which is
   searched again only once a port changes. Redrawing is free; a constructed line pays for its new
   ports at once.
@@ -857,7 +856,7 @@ switch on, the track tool follows the real network the layer draws.
 - **What is under the pointer** [T-469, T-671, T-1870]: the ghost and the click take the first spot the
   track model would accept (the same trial edit as above), each at the point on its track nearest
   the pointer, tried in this order: the tracks within 4 px of the nearest, then the rest within
-  15 px (at most 5 tracks) [T-1820: 1.5 times the earlier 10; `SNAP_EDGE_PX` in `map/tools.ts`].
+  15 px (at most 5 tracks) [T-1820: 1.5 times the earlier 10; `SNAP_EDGE_PX` in `map/toolParts.ts`].
   The station tool never snaps to mid-track nodes: the track tool's node radius (18 px then; 12 px since T-1895, `TRACK_NODE_PX`) covered
   a long stretch of track zoomed out, pulling stations onto joints [T-1870]. When no track is within 15 px and Ctrl is not held,
   a pointer up to 30 m ahead of a dangling track end (`STATION_END_SNAP_M`, within 8 m past its outer track width, `STATION_END_SIDE_M`)
@@ -926,7 +925,7 @@ switch on, the track tool follows the real network the layer draws.
 
 ## Crossovers
 
-[T-338, T-733, T-1688, T-3974, T-5121; rules in [track-and-service.md](track-and-service.md) 6.1] There is no crossover tool: the player draws crossing track between two pairs where
+[T-338, T-733, T-1688, T-3974, T-5121; rules in [track-and-service.md](track-and-service.md) 6.1] There is no crossover tool. The game lays the crossovers lines need unless Auto-build crossovers is off; the player draws any other crossing track between two pairs where
 lines should change over, or draws single track between any two tracks of a 2–16 track bundle (adjacent or non-adjacent, spanning plain joints or existing crossover nodes, including scissors / double crossovers), bounded by the track kind's minimum curve radius [T-3974, T-5121]. A crossover that crosses intermediate tracks of its bundle or another crossover (scissors) creates per-track flat-crossing conflicts only on the crossed tracks (leaving uncrossed tracks unaffected) and shows the flat-crossing X mark at each diamond intersection [T-5121]. A crossover an old save holds loads as two plain pieces of track limited to 50 km/h (T-3974), selected, constructed and
 removed like other track. Tram track takes crossing track as rail does [T-3575].
 
@@ -1034,7 +1033,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   two-way track one way (taking the way its one-way neighbours agree on, R65 [T-6135]); Shift-click toggles one-way and
   two-way; Alt-click (Option-click on Mac) makes a set track automatic again. With one track of a double picked, Remove
   takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps its surviving platforms by key; its lines take
-  another way through their stops, or show broken when they have none. The bar's 1, 2 and 4 hide while one track is picked. Changing direction on a picked
+  another way through their stops, or show broken when they have none. Changing direction on a picked
   stroke acts on the picked tracks with single track's question, notice and spread (T-4038,
   `setTrackWays` in `game/oneWay.ts`). A double click picks the
   runs of all the tracks there; on track that was already the pick there (whole, or one track of it) it **traces the
@@ -1159,7 +1158,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (above) or takes a built station; constructed asks first, as for one piece ("Remove 3.1 km of
   built track and 2 built stations? Nothing is refunded."), and one undo brings blueprint back.
 - **Copy** [T-1447, Anita's design; `game/clips.ts`, `TrackApi::clip` and `paste` in `sim/src/track/wasm/copy.rs`;
-  notes/T-1447.md]: an icon and word before Remove, for either kind (hover "Copy selection into another save as a
+  notes/T-1447.md]: an icon and word in the bar's top row, for either kind (hover "Copy selection into another save as a
   blueprint"), opens the saved games panel as Copy to another game ([ui-panels.md](ui-panels.md) "Card actions"). The
   picked track and stations, with the lines wholly on them, are added as blueprint the next time the game picked there
   opens in this browser: one undoable edit, where they were on the map, then made the pick with the map moved to them
@@ -1223,7 +1222,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   for 4 tracks picked whole, whose cost, upkeep, speed limit and lines are all of them [T-3950] (its hover,
   not on touch: "Shift+click to add to selection.", since the gesture has no control); under it the
   length, kind and level, "Blueprint" and "Disabled" while they hold. A **Top speed** row gives the track's cap,
-  160 km/h or 320 on high-speed track (the tram kinds' 60 and 80), its hover saying which trains run up to what while
+  160 km/h or 320 on high-speed track (the tram kinds' 60 and 75), its hover saying which trains run up to what while
   no limit is set [T-817]; with a limit set, a **Speed limit** row gives it [T-3405; `ui/inspector/PieceLimit.tsx`];
   then **Curve speed limit** or **Ramp speed limit**, whichever holds trains under the kind's top speed, and no
   row where neither does [T-7972; `SlowestRow`] (one track picked has no Top speed row above, so it says Top speed
@@ -1232,11 +1231,11 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   each opening its line, and with none a **+** for a new line from the
   stations on it [T-1669]. On a busway **+** opens the bus tool. It stays for what the bar cannot hold: the lines through the piece, its speed limit, its
   cost and upkeep. It has no corner list and no curve radius: corners are dragged on the map.
-- **One piece in the selection bar** [T-3746, T-2283; `PickOnePiece`, `PickOneWay`, `PickLimit` in
-  `ui/Blueprint.tsx`]: the bar's controls work on a pick of one piece as on many: the levels, track type and count,
+- **One piece in the selection bar** [T-3746, T-2283; `BlueprintBar`, `PickLimit` in
+  `ui/Blueprint.tsx`, `TrackPicture` in `ui/TrackPicture.tsx`]: the bar's controls work on a pick of one piece as on many: the levels, track type,
   Rebuild for built track (its choices dropped when a click picks other track; one grown or cut by Shift+click keeps
-  them), Disable and Enable for blueprint, **4 tracks** [T-708, T-1680, T-3950] for double track, the **Speed limit**
-  ([below](#the-select-tool) "Speed limit"), Remove and Clear. On single rail track the track picture's
+  them), Disable and Enable for blueprint, the **Speed limit**
+  ([below](#the-select-tool) "Speed limit") and Remove. On single rail track the track picture's
   direction actions apply to the picked single-track pieces. Each spreads along the track to the nearest
   junctions (T-3957, [track-and-service.md](track-and-service.md) 6.1). When it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
@@ -1248,7 +1247,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   the pick. Down to one track piece its inspector opens again; more than one selects nothing and the bar alone
   holds it, the inspector listing only the lines on any of its pieces under "Lines here", each opening its line, no
   **+** [T-5693; `PickedTracksInspector`]. A Shift press on track or a station then is a click, so MapLibre's Shift+drag zoom starts only off them.
-  A plain click on anything drops the pick (track clicked becomes the new one); Esc and the bar's Clear drop it and
+  A plain click on anything drops the pick (track clicked becomes the new one); Esc drops it and
   close the panel; Delete removes selected track as the bar's Remove does. The
   pick carries over when the Select tool is picked or left, either way (one track piece then opens its inspector, more
   their lines); any building tool clears it. A finger has no Shift: a tap selects one piece as before.
@@ -1474,15 +1473,15 @@ running line's trains stop at then wins over one they do; then the nearest.
   side straight ahead (≤ 50 m, within 20° past 4 m, meeting ≤ 45°, within 0.5 level).
   Hover shows the gap text plus "Trains use a crossover to get around this" or "Trains reverse to get
   around this". Not shown in the line panel or Issues list.
-- **Loops** (T-798): the first stop's marker says "Right click to close the loop" (tier 5, under "Click
+- **Loops** (T-798): the first stop's marker says "Right click to close loop" (tier 5, under "Click
   to remove the stop") while the line has two or more stops and track leads round from the last stop back to it
   without the train going back the way it came or back over the line's own track (a ring, a circle; T-3021); the
-  right click appends the first stop (`setStops`). On a loop every stop says "Right click to open the loop" (the
+  right click appends the first stop (`setStops`). On a loop every stop says "Right click to open loop" (the
   first stop's tier 6, and any stop of it with no other loop offer, T-3118) and the right click opens it there: a
   circle that calls at each station once ends at the stop clicked (the stretch leaving it goes, `setStops` with the
   stops rotated: `[A, B, C, D, A]` opened at C is `[D, A, B, C]`); any other loop, a turned line, loses its way
   back (`openLoop`). The closing stop's cross
-  in the stop list also opens it ("Open the loop"). New stops on a loop go between its first stop and the
+  in the stop list also opens it ("Open loop"). New stops on a loop go between its first stop and the
   closing one (`slot_orders`); on a turned line's stem, on both passes.
 - **Loops at an end** (T-3021; track-and-service.md 6.3 "Turning around a loop at an end"): the stop
   before a loop of track at an end of the line (the last stop at or before where the loop rejoins

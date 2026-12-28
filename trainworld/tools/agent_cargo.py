@@ -57,8 +57,8 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
 Run from anywhere; it works on the tree this file is in (or `.tw-trees/<name>` when `--tree <name>` is passed).
 Never ships: 8800 and deploy use release/wasm.
 
-Trees under .tw-trees/ take turns in the build folders .tw-trees/_build/1 to 6 (build_folder); `cargo`, whose programs are run
-later, and the main tree build in their own sim/target. Logs and stamps are always in the tree's own sim/target.
+Each tree under .tw-trees/ keeps one of the build folders .tw-trees/_build/1 to 10 until it closes (build_folder); `cargo`, whose
+programs are run later, and the main tree build in their own sim/target. Logs and stamps are always in the tree's own sim/target.
 """
 
 import contextlib
@@ -91,7 +91,8 @@ SIM = os.path.join(TREE, "trainworld", "sim")
 APP = os.path.join(TREE, "trainworld", "app")
 WANT = 3
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-BUILD_FOLDERS = 6   # more Rust commands than this ran at once 2% of the time; each folder is 8-10 GB
+BUILD_FOLDERS = 10   # as many trees as usually build at once, so each keeps its own
+FOLDER_GB, KEEP_FREE_GB = 7.5, 60   # no new folder that would leave the disk under KEEP_FREE_GB free
 # What `check` compiles: the track module's features with every target (lib, tests, bins), then the demand module's, then the
 # demand-only build (lib and pipeline bins, proving no pipeline binary reaches into track).
 CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--bins", "--no-default-features", "--features", "demand"])
@@ -202,28 +203,55 @@ def lock_build(folder):
     return None
 
 
-def _built_last(folder, name):
+def _owner(folder):
+    """The tree a build folder last built, or "" when there is none to read."""
     try:
         with open(os.path.join(folder, "last"), encoding="utf-8") as f:
-            return f.read() == name + "\n"
+            return f.read().removesuffix("\n")
     except OSError:   # none yet, or Windows won't share it just now: a switch is always safe
-        return False
+        return ""
 
 
-def _take_folder(root, name):
-    """(folder, its held lock): the free build folder this tree used last, else the one unused longest; None when all are taken."""
-    def rank(folder):
-        try:
-            used = os.stat(os.path.join(folder, "lock")).st_mtime
-        except FileNotFoundError:
-            used = 0
-        return not _built_last(folder, name), used
+def _used(folder):
+    """When a build folder was last taken; 0 when it has not been made."""
+    try:
+        return os.stat(os.path.join(folder, "lock")).st_mtime
+    except FileNotFoundError:
+        return 0
 
-    for folder in sorted((os.path.join(root, str(n + 1)) for n in range(BUILD_FOLDERS)), key=rank):
-        os.makedirs(folder, exist_ok=True)
-        lock = lock_build(folder)
-        if lock:
-            os.utime(lock.name)
+
+def _take_folder(root, tree):
+    """(folder, its held lock), switched to `tree`; None to try again shortly. A build folder belongs to one tree until that
+    tree closes: a tree with one uses no other, and one without takes a closed tree's, else a new one while the disk has room,
+    else a living tree's, each the longest unused first."""
+    trees, name = os.path.split(tree)
+    os.makedirs(root, exist_ok=True)
+    choosing = lock_build(root)   # choosing a folder and naming its owner is one step, one process at a time
+    if not choosing:
+        return None
+    with choosing:
+        used = {f: _used(f) for f in (os.path.join(root, str(n + 1)) for n in range(BUILD_FOLDERS))}
+        # a tree named by several folders owns the one it used last
+        owned = {_owner(f): f for f in sorted(used, key=used.get) if used[f]}
+        owned.pop("", None)
+        if name in owned:
+            choices = [owned[name]]
+        else:
+            living = {f for owner, f in owned.items() if os.path.exists(os.path.join(trees, owner, ".git"))}
+            room = not any(used.values()) or shutil.disk_usage(root).free >= (KEEP_FREE_GB + FOLDER_GB) * 1e9
+            choices = sorted((f for f in used if used[f] or room), key=lambda f: (f in living, not used[f], used[f]))
+        for folder in choices:
+            os.makedirs(folder, exist_ok=True)
+            lock = lock_build(folder)
+            if not lock:
+                continue
+            try:
+                os.utime(lock.name)
+                if _owner(folder) != name:
+                    _switch(folder, tree)
+            except BaseException:
+                lock.close()
+                raise
             return folder, lock
     return None
 
@@ -234,7 +262,7 @@ def _switch(folder, tree):
     content, stays. `last` is emptied first and written last, so a switch cut short anywhere is done again."""
     import _winapi
     last, link = os.path.join(folder, "last"), os.path.join(folder, "tree")
-    open(last, "w").close()   # not deleted: Windows refuses that while another tree's _take_folder reads it
+    open(last, "w").close()   # not deleted: Windows refuses that while an older copy of this file reads it
     with contextlib.suppress(FileNotFoundError):
         os.rmdir(link)   # the junction only, also when its tree is gone; never a recursive delete here
     _winapi.CreateJunction(tree, link)
@@ -255,26 +283,24 @@ _INTERRUPTED = []   # locks to keep open until this process ends
 @contextlib.contextmanager
 def build_folder(shared=True):
     """The Place to build in, with every process started inside tied to this one. rustc puts the folder it runs in into the
-    key of its saved work, so a tree under .tw-trees/ builds through a junction in one of a few folders whose paths never
-    change, alone in it until the block ends: a program run from it must also be run inside. shared=False, or the main tree:
+    key of its saved work, so a tree under .tw-trees/ builds through a junction in its own folder (_take_folder), whose path
+    never changes, alone in it until the block ends: a program run from it must also be run inside. shared=False, or the main tree:
     the tree's own sim/target."""
     win_pin.tie()   # before the lock: a killed build must not leave cargo writing in a folder another tree has taken
     lock, ended = None, True
     try:
-        trees, name = os.path.split(TREE)
+        trees = os.path.dirname(TREE)
         if not shared or os.path.basename(trees) != ".tw-trees":
             ended = False
             yield Place(TREE, SIM, APP, None)
             ended = True
             return
         with progress.Progress("waiting for a build folder") as status:
-            while not (taken := _take_folder(os.path.join(trees, "_build"), name)):
+            while not (taken := _take_folder(os.path.join(trees, "_build"), TREE)):
                 if not status.label:
-                    status.note(f"all {BUILD_FOLDERS} are in use")
+                    status.note("another build is in this tree's folder, or in every folder")
                 time.sleep(1)
         folder, lock = taken
-        if not _built_last(folder, name):
-            _switch(folder, TREE)
         tree = os.path.join(folder, "tree")
         ended = False
         yield Place(tree, os.path.join(tree, "trainworld", "sim"), os.path.join(tree, "trainworld", "app"),
