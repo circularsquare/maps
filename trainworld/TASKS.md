@@ -45,7 +45,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
-- T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders (taking, 2026-12-28, agent t8187)
+- T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders
   - Context: A player's shared Boston game: Green Line A and the Orange Line run, but going out their trains stand at a planned station joined to the listed one. Construct and the built check cover only the way back, and packService then drops the whole line from the riders. Plan: notes/T-8187-plan.md
   - Goal: A line whose trains run gets its riders, and its trains pass a station that isn't built
 
@@ -92,7 +92,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
-- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game (taking, 2026-12-28, agent t8142)
+- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game
   - Context: Counted in T-8115, on master too: on the big save a waypoint on a blueprint way round takes 573-610 G on line 227 (110-165 s) and 600-773 G on line 35. With only its middle built, line 227 wasn't done after 20 minutes. notes/T-8115.md.
   - Goal: Such a waypoint takes about as long as one on built track
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -522,8 +522,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
-- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted (taking, 2026-12-28, agent t7524)
-  - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
+- T-7524 [P3] {L:checks} {goal:T7} {waits:the track lead's rule for how such a stored join opens} Drawn crossovers that are not real track are counted
+  - Context: Counted 12-28: 9 of 41 held saves, all old, draw a grey diagonal from single track onto double track that carries on: 343 at 125 places, most in one save. About half carry a line's route, so they can't simply go. Table: artifacts/trainworld/scratch/t7524/T-7524.md. The check lands once those saves open clean.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
