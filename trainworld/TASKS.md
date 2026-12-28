@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} A train is drawn twice at a big Terminal
+- T-8188 [P2] {L:small-fixes} {waits:its numbers (notes/T-8188.md), the track lead's word, and part 1 of T-7911 on master} A train is drawn twice at a big Terminal
   - Context: At a 6 platform Terminal one train is drawn twice; the second stands 25 game seconds and vanishes. Same on master, so older than T-7911. Cause unknown: measure first.
   - Goal: Every train at a Terminal is drawn once. Fixed before T-7911's landing 6 is published.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
