@@ -271,7 +271,7 @@ player is looking.
   rides and points settle at that kind's rates, each line's by its own local time and country.
   Each line's running costs follow the trains it runs that day in its own country (weekday or weekend ones). The demand views' Today follows the view
   centre's country, the line inspector its line's. Saturday, Sunday and a superholiday's days are
-  worked out from the weekday's solve ([demand-timing.md](demand-timing.md)); the going-out and
+  worked out from the weekday's solve ([demand-runtime.md](demand-runtime.md) "Kinds of day"); the going-out and
   coming-back days need the market's one more column, the longer trips' lean. A superholiday's
   days have their own boarding account only while one is within 8 days in a country the player
   has built in, and their fares and points only within 21; until then the account, fares and points

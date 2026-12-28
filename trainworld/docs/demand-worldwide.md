@@ -409,7 +409,7 @@ notes/T-420.md has the tables.
   the packs' rail falls short of the counts where habit carries it. Check: Tokyo's and Sendai's
   station entries against the model's level.
 
-## Homes ([demand-sources.md](demand-sources.md) 4.1)
+## Homes ([demand-rules.md](demand-rules.md) M2 to M5)
 
 - **People in institutions are not homes** (T-234). Why it may not carry over: censuses differ in
   where they count these people. Some count prisoners at their home address, not the prison
@@ -697,7 +697,7 @@ notes/T-420.md has the tables.
   exercise, business left out. A country with no survey in that file takes the median,
   0.497 / 0.291 / 0.044 (errands / social / medical). Every country's total is held to 0.4-1.2 outings a day, all
   purposes scaled alike (T-7217). The distance scales are one worldwide set (T-637;
-  [demand-sources.md](demand-sources.md) 4.1), set for the share of trips
+  [demand-rules.md](demand-rules.md) M20), set for the share of trips
   under 2 km, not the mean, since surveys agree on that share (about half of everyday trips in New
   York and London alike). Why the rates may not carry over: surveys
   differ in what they count (short walks, trip chains, ages 5 or 6 and up, a weekday or the whole
@@ -708,12 +708,12 @@ notes/T-420.md has the tables.
   New York or London. Check: a new country's national survey by purpose and its share of
   everyday trips under 2 km, and its rail share by purpose against the game's everyday rail
   share.
-- **Central destinations** (T-1092, demand-sources.md 4.1). Why it may not carry over: the density weight
+- **Central destinations** (T-1092, demand-rules.md M21). Why it may not carry over: the density weight
   squares the attraction, so an error in the attraction proxy (tier 0's blend of jobs and OSM
   places, an estimated jobs lump) is amplified in where long trips end; and a polycentric city
   with weak centres gets its tail spread over many small ones. Check: a country's survey share of
   everyday trips over 5 km, and which zones take the most central trips (notes/T-1092.md) for a lump that is not a real centre.
-- **Everyday samples** (T-397, T-1874, T-5953, demand-sources.md 4.1). A method with no data of its own, so it carries over as
+- **Everyday samples** (T-397, T-1874, T-5953, demand-runtime.md "Which packs a worker holds"). A method with no data of its own, so it carries over as
   it is. Why it may not: a site far bigger than New York's largest campuses still has 100 homes,
   each standing for a wider area.
 - **Social destinations** are population, leisure jobs and parks (46 / 46 / 8%, T-196). ATUS 2023
@@ -742,7 +742,7 @@ notes/T-420.md has the tables.
     wholesale or head offices into retail (the check catches the big cases); the fallback's base
     is the jobs proxy where a country has no workplace counts, and its OSM half follows mapping
     effort. Check: a household travel survey's shopping destinations by zone (Sao Paulo's OD 2017).
-- **Parks** (T-196, demand-sources.md 4.1). Why it may not carry over: the outdoor share depends on
+- **Parks** (T-196, demand-rules.md M18, M19). Why it may not carry over: the outdoor share depends on
   climate and culture (Nordic and Australian cities likely more, hot or very dense ones less, and
   ATUS is a year's average with no season); the reserve rule reads English names ("Park",
   "Recreation Area"), so other languages need their own words or the quarter for every reserve;
@@ -824,7 +824,7 @@ notes/T-420.md has the tables.
   some countries' latest World Bank year is old (Nigeria 2004, 0.5); and a national rate
   undercounts a city that holds its region's referral hospitals. Check: a national register of
   beds by hospital where one is open (Brazil's CNES, T-506).
-- **Attractions** (T-263, `pipeline/attractions_json.py`, demand-sources.md 4.1). Global
+- **Attractions** (T-263, `pipeline/attractions_json.py`, demand-rules.md M31 to M38). Global
   constants, except where a country's people hardly read Wikipedia: residents' outings and tourists'
   views in mainland China times 5 (blocked there) and South Korea times 2.5 (Namuwiki), observation
   towers excepted (T-1935; Anita: per-country attraction factors are fine). Why it may not
@@ -840,7 +840,7 @@ notes/T-420.md has the tables.
   visitors stay. Check: a national tourism board's visitor table for a country's top places,
   against the file's figures.
 
-### Timing, weekends and superholidays ([demand-timing.md](demand-timing.md) 4.2)
+### Timing, weekends and superholidays ([demand-rules.md](demand-rules.md) "Calendar")
 
 - **Trip timing.** Period shares and departure profiles come from US data (ACS B08302, NHTS).
   Work hours, siesta patterns, school hours and late evenings differ by country.

@@ -1,4 +1,4 @@
-[Back to the spec](../SPEC.md) | [Demand index](demand.md)
+[Back to the spec](../SPEC.md) | [Demand rules](demand-rules.md)
 
 # Demand: mode choice and catchment (4.3)
 

@@ -344,8 +344,8 @@ the clock line. One edit that would cap among quiet ones caps for them all; ever
 **Demand shown for** (`ui/DemandSelector.tsx`, display setting `dayShown`): the
 "Day" choice in Settings: Average (the default), Weekday, Sat or Sun, and while a superholiday is within 21 days its days as icons
 named on hover: a right arrow for a going-out day, the calendar for a day away and a left arrow for a coming-back day; each reads as
-the average once it has passed. The average is 5 weekdays, a Saturday and a Sunday over 7 ([demand-timing.md](demand-timing.md)
-4.2). It sets the day every demand view shows, the split included, and does not follow the clock,
+the average once it has passed. The average is 5 weekdays, a Saturday and a Sunday over 7 ([demand-rules.md](demand-rules.md)
+M54). It sets the day every demand view shows, the split included, and does not follow the clock,
 so nothing jumps when the clock enters a weekend. Hovers state the day beside every demand figure
 (`shownDayPhrase` in `game/ui.ts`). A switch of day shows at
 once. The trains, platforms, the

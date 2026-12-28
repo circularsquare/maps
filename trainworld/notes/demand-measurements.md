@@ -106,6 +106,13 @@ short), whose catchments reach past the 80 km cut.
 medical and dental legs a person a day (4.02% of 2.27 trips). Two destination samples a home cell
 against sixteen move the walk share at most 0.3 points and the mean length 0.1 km.
 
+**Attractions** (T-263, T-2667; moved from docs/demand-sources.md, T-6852). Visits are 0.1-0.5% of a city's trips. OSM's own places
+kept from 100,000 visits a year: about 16,800, mostly China, India, Southeast Asia, Brazil and Africa. With them the built people
+in a pack with no attraction within reach went from 31% to 13%. The 21 visits a resident limit was set on Rome, whose city trips
+panel read 25% attractions at 54.
+
+**Parks' 8%** (T-196). 7.6% of leisure outings in the American Time Use Survey 2023 end outdoors away from home.
+
 ## Worldwide rules, moved from docs/demand-worldwide.md (T-940)
 
 **Canada** (T-277). The curve fitted on Canada's municipality flows, d^-1.2 exp(-d/20 km): mean

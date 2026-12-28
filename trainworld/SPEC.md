@@ -15,7 +15,7 @@ questions in `notes/asks.json`. Everything here is decided unless Anita changes 
 | Performance ideas, technology, saves (2, 7, 11) | [docs/architecture.md](docs/architecture.md) |
 | One world: frames, coordinates, local time (3) | [docs/world.md](docs/world.md) |
 | Zones and how demand is split between them (3, 5) | [docs/zones.md](docs/zones.md) |
-| Local demand (4) | [docs/demand.md](docs/demand.md); abroad: [docs/demand-worldwide.md](docs/demand-worldwide.md) |
+| Local demand (4) | [docs/demand-rules.md](docs/demand-rules.md); abroad: [docs/demand-worldwide.md](docs/demand-worldwide.md) |
 | The regional layer (5) | [docs/regional.md](docs/regional.md) |
 | Track, trains, capacity, money, boarding (6) | [docs/track-and-service.md](docs/track-and-service.md) |
 | Interface (8) | [panels](docs/ui-panels.md), [inspectors](docs/ui-inspectors.md), [trip explorer](docs/ui-trip-explorer.md), [network on the map](docs/ui-map.md), [demand views](docs/ui-demand-views.md), [building](docs/ui-building.md) |
@@ -96,7 +96,7 @@ lines; an edit re-solves only the clusters it touched, the others keep their fig
   1,250 each merge, a cell under 1,250 left alone joins a touching merged cell of its zone
   across its parent's edge, and any cell still under 50 joins the nearest busier one [T-850b]; in
   very rural packs 2x2 blocks of 2 km demand zones under 1,000 trip ends each become one 4 km zone
-  [T-852] ([docs/demand-sources.md](docs/demand-sources.md) 4.1).
+  [T-852] ([docs/demand-runtime.md](docs/demand-runtime.md) "The cells").
 
 ## 4. Demand: local trips
 
@@ -174,7 +174,7 @@ line** is counted inside a pack, commute or outing [T-5980].
   the day of rest running as a Sunday; a one-day weekend a Sunday) and its public holidays run as
   Sundays [T-872, docs/world.md "Calendar"]; Saturday and Sunday demand is worked out from the
   weekday's solve per purpose and period (NHTS 2017 rates), the longer trips also leaning towards
-  touristy zones, up to 1.5 times per touristy end [T-5958, docs/demand-timing.md 4.2]. The demand views show the average day
+  touristy zones, up to 1.5 times per touristy end [T-5958, docs/demand-rules.md M51]. The demand views show the average day
   (5 weekdays, a Saturday and a Sunday over 7) unless a weekday, a Saturday or a Sunday is chosen
   [T-464]. **Weekends** [T-3521]: each line runs its weekends (and public holidays) at a percent of
   its weekday trains, 100% at first, or at counts set by hand; weekend riders are the weekday solve's,
@@ -188,7 +188,7 @@ line** is counted inside a pack, commute or outing [T-5980].
 - **Demand rules must hold up worldwide**: every demand rule has an entry in
   [docs/demand-worldwide.md](docs/demand-worldwide.md).
 
-Detail: [docs/demand.md](docs/demand.md).
+Detail: [docs/demand-rules.md](docs/demand-rules.md).
 
 ## 5. Demand: the regional layer
 

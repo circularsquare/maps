@@ -603,7 +603,7 @@ export function summaryOnDay(s0: number[], rows: number[], keys: readonly string
  * One period's result as it is on another kind of day (T-260): each purpose's riders times its
  * load factor, the totals their sum, the mode split from each city's purposes the same way, the
  * market's trips and corridors by its own factor. The busiest-hour load of crush follows the
- * segment's riders. Route and mode choices are the weekday's (docs/demand.md 4.2).
+ * segment's riders. Route and mode choices are the weekday's (docs/demand-runtime.md "Kinds of day").
  */
 function dayResult(dayTable: ArrayLike<number>, r: DayResult, q: number, day: DemandDay): DayResult {
   const p = r.parts;

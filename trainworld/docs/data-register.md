@@ -14,8 +14,8 @@ then the source and its grain:
 - **-** none found
 
 Sources' URLs and the measurements behind each choice live in the country's note (last column of
-the first table); the rules themselves are in demand-worldwide.md (per country) and
-demand-sources.md (the US). **Updating it**: a city task that uses, finds or rules out a source changes that cell, filing a
+the first table); the rules themselves are in demand-rules.md, and their basis
+per country in demand-worldwide.md. **Updating it**: a city task that uses, finds or rules out a source changes that cell, filing a
 P3 task for anything marked N. A new country gets a row in every table before its first build.
 Countries on global sources only (archetype D, no country module) share one row each in the
 Population, Jobs, Commuting, Travel surveys and Destinations tables where every cell would read
@@ -32,7 +32,7 @@ travel surveys, commuting counts, ridership and visitor figures from 2020-2022 a
 
 | Country | Packs | Archetype | Notes |
 |---|---|---|---|
-| United States | hand-built nyc phl bos wdc bal pvd nhv spf and the zone wor; the rest of the country and Puerto Rico built (T-1004, 2026-10-24: the metro rows, Hartford's grown by Windham, New London and Litchfield in T-1113, and the county zones, regrouped by the merge rule in T-1189's replan 2026-11-04: 182 US and 5 Puerto Rican zones, on the tier 0 runner with the `usa` module, `pipeline/usa.py` (T-1016): TIGER county outlines, blocks less institutions, LODES jobs and sectors, ACS work from home by county, the US reach with no state cut (T-6814: the nine hand metros and Kauai built again, the rest solved, water of the nine from OSM); Puerto Rico its own country, outline, people and work from home from the module, jobs and region tier 0) | A | docs/demand-sources.md, notes/T-142.md, notes/T-1004.md |
+| United States | hand-built nyc phl bos wdc bal pvd nhv spf and the zone wor; the rest of the country and Puerto Rico built (T-1004, 2026-10-24: the metro rows, Hartford's grown by Windham, New London and Litchfield in T-1113, and the county zones, regrouped by the merge rule in T-1189's replan 2026-11-04: 182 US and 5 Puerto Rican zones, on the tier 0 runner with the `usa` module, `pipeline/usa.py` (T-1016): TIGER county outlines, blocks less institutions, LODES jobs and sectors, ACS work from home by county, the US reach with no state cut (T-6814: the nine hand metros and Kauai built again, the rest solved, water of the nine from OSM); Puerto Rico its own country, outline, people and work from home from the module, jobs and region tier 0) | A | "The United States' sources" below, notes/T-142.md, notes/T-1004.md |
 | Canada | tor; mon van cag edm shipped (metro rows with their remnants, tier 0 with the `canada` module's population by dissemination area and everyday destinations by census tract of work, T-564) and 44 zones of census subdivisions within reach of cities (T-1191's rule; the zones take global sources, no module; the north dead space), redrawn in T-6995 (49 shipped in all: 33 new, 3 rebuilt (`cag`, `van`, `edm`), 13 unchanged; 37 retired including parked lel; vct and abf with `drive_factor_median` relaxed, carried from six and chw; msj with `school_rate` relaxed) | A (tor); D in effect for the plan rows | notes/T-277.md, notes/T-1191.md, notes/T-1239.md, notes/T-6995.md; OSM extracts of 2026-10-26 (Geofabrik's Canadian provinces, British Columbia by its admin-region sub-extracts); loose check: UBC Transportation Status Report 2024, person trips across the campus line (notes/T-3213.md) |
 | England (UK) | lon man lee bir not new she liv por; the rest of England as zones with Wales, Scotland and Northern Ireland, 50 in all (T-788: ITL3 units; replanned by T-1140's merge rule, T-2302, 2026-11-05; Leicester inside Leicestershire's zone; wil's extracts by hand) | A | notes/T-288.md (T-360 part); loose checks (gathered for T-509): U TfL NUMBAT 2024 station entries and line boarders, U ORR Table 1410 station usage 2024-25, U Census 2011 QS701EW travel to work by MSOA (2021 TS061 skip: lockdown), U GB-wide GTFS (aubin.app, Transitous) for National Rail; G Network Rail and RDG timetable feeds (login); the eight plan packs (man lee bir not new she liv por, all shipped) use the sources of the other tables here, without a Heathrow share; OSM extracts of 2026-10-17 (notes/T-726.md) |
 | France | par; lil mar lyo bor tou nic (plan rows, shipped; nic rebuilt with Monaco's extract and its drive factor relaxed, T-2302); the rest of metropolitan France as 46 zones (T-779, replanned by T-1140's merge rule, T-2302, 2026-11-05: rural départements joined; Creuse and Lozère dead space, overseas départements not zoned). The zones take global sources only, not the France module (OSM extracts 2026-11-05); the module's sources (MOBPRO flows, Filosofi squares) are usable for them later (T-785) | A, by commune (par and the plan metros); D for the zones | notes/T-289.md; loose checks (gathered for T-509): U IDFM GTFS, U IDFM validations per ZdC per day, U INSEE RP 2022 transit share to work by commune (no rail split); G EGT 2018-20 result tables (omnil.fr 403 to scripts); the six plan packs use the other tables' sources without a Charles de Gaulle share; OSM extracts of 2026-10-19 (notes/T-726.md) |
@@ -206,6 +206,17 @@ capped at 1 (errands / leisure). It decides how far the everyday fallback trusts
 | Belarus | U GHSL alone; ? 2019 census by raion in Belstat PDF bulletins (T-2075, not taken: GHSL is sound in Belarus and a PDF table is past the playbook's hour) | U OSM relations matched to geoBoundaries ADM2 raions; ? COD-AB BLR (raion) | - |
 
 ## Jobs
+
+Jobs are real counts at the place of work, not a proxy, where a country has them. Full list with grain and access:
+`research/demand-data.md`.
+
+**Tiers** say how good a place's inputs are:
+
+| Tier | Inputs | Used by |
+|---|---|---|
+| 0 | GHSL population grid scaled to district totals + a jobs proxy (GHSL non-residential volume weighted by height, OSM job places, population) + OSM, Wikidata and OurAirports for the other purposes (`pipeline/tier0.py`) | every place not in tier 1, with a country's own inputs in place of its proxies where the tables below have them |
+| 1 | population + real jobs counts by small area | the countries with job counts of their own (the US's LODES) |
+| 2 | a real home-to-work OD matrix | not an input; a **check** on the fit where it exists (LODES OD for the US) |
 
 | Country | Jobs at work | Jobs by industry (everyday destinations) | Residents by industry |
 |---|---|---|---|
@@ -486,6 +497,19 @@ N UN Tourism's domestic trips by country, not used (the budget takes one a resid
 (Brazil, China, India, Nigeria), T-508. Tier 0 alone covers any input marked tier 0 above; its rules are in
 demand-worldwide.md "Tier 0".
 
+**Which places are attractions** (one world file, `app/src/game/attractions.json`; `pipeline/attractions_json.py` and
+`attractions_osm.py` hold the kinds, the constants and each one's reason; the rules are M31 to M36 of [demand-rules.md](demand-rules.md)).
+Museums, zoos, aquariums, amusement and water parks, botanical gardens, planetariums, places of worship, castles, palaces, forts,
+observation towers, monuments, archaeological sites, waterfalls, caves, hot springs, opera houses, Ferris wheels, casinos and what Wikidata
+calls a tourist attraction outright, with a visitor figure or 5 Wikipedia editions. A tower, skyscraper, presidential palace or headquarters
+counts only with a figure. A park or lake counts only when it is also one of these. A visitor figure is the latest one, 2020 and
+2021 only where there is no other; one above 25M is a whole institution's or a slip, and the place is estimated. Mecca's and Medina's
+mosques are set by hand from their authority's monthly worshipper counts, halved since each prayer is counted. A place demolished or closed is left out
+(T-6986), as is the smaller of two within 100 m, or within 500 m where one is part of the other. The estimate's factors for China and South
+Korea leave out observation towers, Ferris wheels and opera houses. Hong Kong and Macau have tourists of their own; San Marino shares
+Italy's and Monaco France's. An OSM place Wikidata lacks (none within 300 m) stands for 4,000 page views a year for each language it is named
+in, up to 4, and shares the residents' visits only. The Japan packs and a few hand-built ones have no extract in the world plan and add no OSM places.
+
 ## Every country: the world plan
 
 Which metros get a pack and which units each holds (`pipeline/world_plan.py`, T-536; the rule in
@@ -547,3 +571,46 @@ airports each take the national source if it is U-grade elsewhere, else tier 0. 
 worked example's paragraph in adding-a-city-by-hand.md "Outside the US" for the chain of commands.
 A gated source does not change the archetype until it is in hand; it goes in its cell with the
 task that would use it.
+
+## The United States' sources
+
+National sources only, the same for every US city (Anita, 2026-10-12, T-181): `pipeline/build_city.py` for homes and jobs,
+`pipeline/enrich_all.py <city>` for the rest. The rules they feed are rows of [demand-rules.md](demand-rules.md) "Who travels and where to". Per
+city: notes/T-142.md, T-196.md, T-234.md.
+
+- **Homes.** 2020 decennial census by block, less the institutional group quarters (redistricting file PL 94-171, table P5;
+  `pipeline/group_quarters.py`, T-234): prisons and jails, juvenile facilities, nursing homes, psychiatric hospitals and hospices. The
+  non-institutional types stay: college dorms (their students travel, and feed university trips from their own block), military quarters,
+  shelters and group homes. The park draw's nearby residents still count institutions until parks are next fetched from OSM (T-235).
+- **Job holders at home.** LODES RAC, the jobs WAC counts at work, by home block, so a neighbourhood of students, retirees or
+  children sends fewer commuters (T-054). LODES also puts job holders on blocks with an institution, where they are capped at the
+  residents left.
+- **Jobs.** LODES WAC, jobs per census block by sector and earnings: wage and salary jobs under unemployment insurance plus federal
+  civilian, without the self-employed, military and informal work. Block figures carry deliberate noise, and some employers' jobs are
+  placed by a model among their sites, so aggregate a little before trusting one block. Jobs reported at an office but worked elsewhere are moved
+  for the commute, not for customers: New York's home care aides over where people live (T-014, `job_adjustments`).
+- **Work from home.** LODES places a remote worker at the employer's office, so commutes are scaled down by the ACS's "worked from home", by tract
+  at the home end and by industry at the work end.
+- **Jobs by trade.** Shop jobs are LODES CNS07 and CNS19, leisure jobs CNS17 and CNS18, on their original blocks, spread by land area as people are.
+- **Schools** (T-140, T-181). NCES EDGE/CCD 2023-24 public schools in the pack's counties, charter schools included: operational, physical, with a
+  known enrolment. Distinct school IDs at one point each keep their own pupils. Private schools are not modelled (NCES's Private School
+  Survey would be the source). Homes: 2020 block residents by the ACS 2023 tract's ages 5-17 plus two fifths of under-fives, for ages 3-4;
+  a missing share takes the state's counties', or the pack's for Connecticut.
+- **Universities** (T-152). IPEDS 2023, active degree-granting institutions: degree and certificate undergraduates plus graduate students, less those
+  only taught at a distance. A blank online count is zero only where IPEDS marks it not applicable and reports the whole cohort as
+  in person; an unknown one leaves the institution out. Each reporting UNITID sits at its directory point, so a multi-campus institution with one
+  UNITID (Northern Virginia, Montgomery and Rhode Island's community colleges) is at one place. One that absorbed others in the data
+  year (`ACT` "C", `NEWID`) is split over their points by the year before's enrolment: Connecticut State. Homes: block population by the
+  tract's share aged 18 and over. Staff are in the commutes.
+- **Airports** (T-142). OurAirports' airports with scheduled service in the pack's counties, or the nearest zone of the country within 1 km (T-6245).
+  Boardings are the FAA's for 2024 (Wikidata's passengers halved where it has none), times the share starting there (BTS DB1B, 2024 Q2, domestic),
+  times the pack's share of the airport's people: every county within 300 km by its people, halving every 14 km. Trips sit on the passenger terminals
+  (OSM `aeroway=terminal` within 4 km, by footprint; cargo, private and military ones left out by name), or the airport's point. Staff are in LODES already: the jobs of the blocks holding an
+  airport's point or terminals, at most 800 a million passengers, go to its terminal cells (T-1933, `pipeline/airport_jobs.py`).
+- **Medical** (T-142). OSM hospitals, clinics, doctors and dentists in the pack's counties, a hospital mapped twice counted once; sizes as
+  everywhere ([demand-worldwide.md](demand-worldwide.md) "School, airport, medical and attractions"). Doctors and dentists are mapped
+  unevenly; where they are missing, their visits go to the nearest mapped places.
+- **Parks** (T-196). OSM, as everywhere (`pipeline/enrich_parks.py`): parks, commons, recreation grounds, beach resorts, botanical
+  gardens, named beaches and named nature reserves; playgrounds, dog parks, pitches, golf courses, cemeteries, private and unnamed places left out.
+
+Education sources considered: [education data](../research/education-data.md).

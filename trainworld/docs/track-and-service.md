@@ -3195,7 +3195,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
 
 - **Input**: per line, direction, stop and period, demand's boardings and alightings (transfers
   included), each run on its own stops (T-6957), sent by the main thread with each demand result, and each period's busiest-hour
-  factor (docs/demand-timing.md). One set per kind of day (T-260): a weekday's and a weekend's riders
+  factor (docs/demand-rules.md M42). One set per kind of day (T-260): a weekday's and a weekend's riders
   make two accounts of the same trains. A train reads the day whose timetable it runs, to its last
   stop (`Trip::day`: a night's first trains leave before its midnight), a platform the hour's (`day_kind_at`; a kind with no riders yet reads the
   weekday's). A line's panel shows the day chosen in the top bar.

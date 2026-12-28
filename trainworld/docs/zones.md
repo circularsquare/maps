@@ -335,7 +335,7 @@ place ids are never renumbered.
 
 **Data.** The same national sources as the country's city zones, at the same grain: in the US 2020
 census blocks less institutions (T-234), LODES WAC and RAC, NCES, IPEDS, FAA, OSM. Where a country
-has no small-area jobs (tier 0, docs/demand-sources.md 4.1), population from Kontur (H3 resolution 8,
+has no small-area jobs (tier 0, docs/data-register.md "Jobs"), population from Kontur (H3 resolution 8,
 global, each hexagon spread over its seven resolution 9 children) or the national census, and jobs
 from the GHSL non-residential built-up layer (T-012). A country's non-city zones are built by that
 country's city adapter (Toronto's for Canada, T-277) with `kind: "zone"`.
