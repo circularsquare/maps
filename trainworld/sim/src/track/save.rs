@@ -21,6 +21,7 @@ pub use encode::{encode, encode_with_auto};
 #[cfg(test)]
 pub(crate) use encode::{encode_at_level, encode_old};
 pub use frame::convert_frame;
+pub use migrate_runs::SavedVia;
 
 #[cfg(test)]
 use decode::decode_read_at;

@@ -704,7 +704,7 @@ impl TrackApi {
         let from = self.w.net.edit_from(id);
         let view = from.see(&self.w.net, &d);
         if d.circuit.runs()[0].is_empty() {
-            d.circuit.set_runs(crate::track::runs::autofill(&self.w.net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
+            d.circuit.set_runs(&self.w.net, crate::track::runs::autofill(&self.w.net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
         }
         if CycleInput::on_track(&self.w.net, id, &mut d, view) {
             Op::Line { id, data: Some(d) }
@@ -1015,7 +1015,7 @@ pub(super) enum PendingLineEdit {
     Via {
         id: u32,
         data: LineData,
-        via: crate::track::vias::Via,
+        via: crate::track::vias::TrackSpot,
         /// World coordinates of `via` before crossovers split its piece, so `build_pending_line` relocates it.
         xy: (f64, f64),
     },
@@ -1188,14 +1188,15 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
             if let Some((_, e, s)) = best {
                 relocated.piece = e;
                 relocated.s = s;
-                d.circuit.update_vias(|vias| vias.iter_mut().filter(|v| **v == *via).for_each(|v| *v = relocated));
+                d.circuit.each_spot(|v| if *v == *via { *v = relocated });
             }
             // (a search leaves out a waypoint whose piece is gone)
             if !net.via_live(&relocated) {
                 return None;
             }
+            let run = d.circuit.all_vias().find(|x| x.2 == relocated)?.0;
             let runs = super::vias::route_via_cand(net, *id, &d, true, f64::INFINITY, laid.see(net, &d))?.runs;
-            if runs[relocated.run as usize].is_empty() {
+            if runs[run].is_empty() {
                 return None;
             }
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
@@ -1203,13 +1204,14 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
         }
         PendingLineEdit::Detour { id, data, via_xys } => {
             let mut d = data.clone();
-            d.circuit.update_vias(|vias| for (v, xy_opt) in vias.iter_mut().zip(via_xys.iter()) {
-                let Some((x, y)) = *xy_opt else { continue };
-                if net.edge_ok(v.piece) && net.edge_recs[v.piece as usize].slot_of(v.key).is_some() {
+            let mut xys = via_xys.iter();
+            d.circuit.each_spot(|v| {
+                let Some(&Some((x, y))) = xys.next() else { return };
+                if net.via_live(v) {
                     let (s, dist) = net.project(v.piece, x, y);
                     if dist < 2.0 {
                         v.s = s as f32;
-                        continue;
+                        return;
                     }
                 }
                 let mut best: Option<(f64, u32, f32)> = None;

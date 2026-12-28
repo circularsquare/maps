@@ -85,7 +85,7 @@ impl<'a> StopPlaces<'a> {
             Some(r) => insert_one_way(self.d, &self.orders[i], self.new.station, r),
             None => self.fill(&self.orders[i])?,
         };
-        Some(self.filled[i].get_or_init(|| with_runs(self.d, runs)))
+        Some(self.filled[i].get_or_init(|| with_runs(self.net, self.d, runs)))
     }
 
     fn fill(&self, order: &[u32]) -> Option<Runs> {
@@ -198,7 +198,7 @@ pub(super) fn slot_cands(net: &Network, id: u32, d: &LineData, station: u32, cx:
 /// `search`, `order` is known to have no route.
 fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce, search: bool) -> Runs {
     let from = net.edit_from(id);
-    let hint = if search { PathHint::Search(from.see_stops(net, &Runs::default(), order, d.circuit.vias())) } else { PathHint::NoRoute };
+    let hint = if search { PathHint::Search(from.see_stops(net, &Runs::default(), order, &d.circuit)) } else { PathHint::NoRoute };
     let mut runs = crate::track::runs::autofill_in(net, d.circuit.runs(), order, d.one_way, hint, cx);
     if d.exact {
         for (run, old) in runs.iter_mut().zip(d.circuit.runs()) {
@@ -271,7 +271,7 @@ fn loop_lap_insert(net: &Network, d: &LineData, station: u32) -> Option<Runs> {
         let own: Vec<u32> = runs[r].iter().map(|s| s.node).collect();
         let sn = net.stop_nodes_for(p, &own);
         let turns = net.stop_turns(&sn, p);
-        let rules = crate::track::net::StopRules { vias: d.circuit.vias(), run: r as u8, ..crate::track::net::StopRules::NONE };
+        let rules = crate::track::net::StopRules { vias: Some(&d.circuit), run: r as u8, ..crate::track::net::StopRules::NONE };
         let Some((at, _)) = net.match_rows(&sn.nodes, &own, &stands, &turns, rules, &sn.arr) else {
             continue;
         };
@@ -310,16 +310,16 @@ impl TrackApi {
         }
         if net.one_way_station(station) {
             if let Some(runs) = crate::track::runs::stand_in_to_stop(d.circuit.runs(), station) {
-                return Ok((with_runs(d, runs), false));
+                return Ok((with_runs(net, d, runs), false));
             }
         }
         if let Some(runs) = loop_lap_insert(net, d, station) {
-            return Ok((with_runs(d, runs), false));
+            return Ok((with_runs(net, d, runs), false));
         }
         if d.stops.is_empty() {
             let from = net.edit_from(id);
             let runs = crate::track::runs::autofill_in(net, d.circuit.runs(), &[station], d.one_way, PathHint::Search(from.see(net, d)), cx);
-            return Ok((with_runs(d, runs), false));
+            return Ok((with_runs(net, d, runs), false));
         }
         self.stop_pick(id, d, station, cx, left_out, false).ok_or(None)?.map(|p| (p.line, p.retried)).map_err(|all| self.nearest_runs(id, &all, false))
     }
@@ -506,7 +506,7 @@ impl TrackApi {
                 }
                 self.issues.clear();
                 let Some(runs) = p.runs(&self.w.net, id, &before, station, cx) else { return HOVER_PAUSED };
-                let line = with_runs(&before, runs);
+                let line = with_runs(&self.w.net, &before, runs);
                 if self.w.net.hover.waits_before_trial() {
                     return HOVER_PAUSED;
                 }

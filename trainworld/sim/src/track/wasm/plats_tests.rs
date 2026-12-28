@@ -102,8 +102,10 @@ fn ring_compares_against_arrival() {
     let old = d.circuit.runs()[0][1];
     let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
     let new = RunStop::pinned(t, old.side, Some(to));
-    d.circuit.set_runs([vec![old, d.circuit.runs()[1][1]], vec![]]);
-    d.circuit.update_runs(|runs| reclose_exact_loop(&mut runs[0], true));
+    d.circuit.update_runs(&a.w.net, |runs| {
+        *runs = [vec![old, runs[1][1]], vec![]];
+        reclose_exact_loop(&mut runs[0], true);
+    });
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));
     assert!(!super::platforms::slot_fits(&d, 0, 1, &old));
@@ -125,18 +127,18 @@ fn real_auto_beats_departing_copy() {
     let old = d.circuit.runs()[1][1];
     assert_eq!(old.node, t);
     let others: Vec<_> = a.w.net.side_places(t, old.side).into_iter().filter(|&p| Some(p) != old.place).collect();
-    d.circuit.update_runs(|runs| runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
+    d.circuit.update_runs(&a.w.net, |runs| runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32);
     assert_eq!(at, Some((1, 1)));
-    d.circuit.update_runs(|runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[1]), false));
+    d.circuit.update_runs(&a.w.net, |runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[1]), false));
     assert_eq!(d.circuit.runs()[1][2], old);
     assert_eq!(d.circuit.runs()[1][1], RunStop::pinned(t, old.side, Some(others[1])));
 
     let chosen = d.circuit.runs()[1][1];
-    d.circuit.update_runs(|runs| runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
+    d.circuit.update_runs(&a.w.net, |runs| runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32);
     assert_eq!(at, Some((1, 2)));
-    d.circuit.update_runs(|runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[2]), false));
+    d.circuit.update_runs(&a.w.net, |runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[2]), false));
     assert_eq!(d.circuit.runs()[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
 }
 
@@ -1036,7 +1038,7 @@ fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
     let l = s.a.new_line_id();
     let mut d = s.a.w.net.line_data(s.line).expect("base line");
     d.stops.clear();
-    d.circuit.set_runs([vec![], vec![]]);
+    d.circuit.set_runs(&s.a.w.net, [vec![], vec![]]);
     d.path.clear();
     d.back = None;
     d.exact = true;

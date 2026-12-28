@@ -219,7 +219,7 @@ fn t7190_circle_loop_reroutes_partway_when_piece_deleted() {
     d.exact = true;
     d.one_way = true;
     d.loop_kind = LoopKind::Circle;
-    d.circuit.update_runs(|runs| runs[1].clear());
+    d.circuit.update_runs(&a.w.net, |runs| runs[1].clear());
     d.back = None;
     a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     assert!(!a.line_broken(l));

@@ -183,7 +183,7 @@ fn i2_catches_a_stop_where_no_train_stands() {
     let (mut t, l, st) = scene_line(2, true);
     t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
-    d.circuit.update_runs(|runs| runs[0].swap(1, 2));
+    d.circuit.update_runs(&t.w.net, |runs| runs[0].swap(1, 2));
     t.w.net.set_line(l, Some(d)).unwrap();
     let b = t.w.net.line_breaks(l);
     let i2: Vec<_> = b.iter().filter(|b| b.inv == "I2").collect();
@@ -195,10 +195,12 @@ fn i2_catches_a_stop_where_no_train_stands() {
     let (mut t, l, _) = scene_line(2, true);
     t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
-    let s = &mut d.circuit.run_mut(0)[1];
-    assert!(s.side < 2, "{s:?}");
-    s.side = 1 - s.side;
-    s.pin = super::runs::Pin::Pinned;
+    d.circuit.restand(|runs| {
+        let s = &mut runs[0][1];
+        assert!(s.side < 2, "{s:?}");
+        s.side = 1 - s.side;
+        s.pin = super::runs::Pin::Pinned;
+    });
     t.w.net.set_line(l, Some(d)).unwrap();
     assert!(t.w.net.line_breaks(l).iter().any(|b| b.inv == "I2"), "{:?}", t.w.net.line_breaks(l));
 }
@@ -627,11 +629,11 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
     // Run 1 pinned back via S; with its kept return dropped below, `back_run` routes it by those stops
     let mut d = t.w.net.line_data(l).unwrap();
-    d.circuit.update_runs(|runs| runs[1] = [sb, ss, sa].into_iter().map(super::runs::RunStop::auto).collect());
+    d.circuit.update_runs(&t.w.net, |runs| runs[1] = [sb, ss, sa].into_iter().map(super::runs::RunStop::auto).collect());
     assert!(super::net::CycleInput::on_track(&t.w.net, l, &mut d, super::net::View::Planned), "precondition: asymmetric cycle routes");
-    for rs in d.circuit.run_mut(1) {
+    d.circuit.restand(|runs| for rs in &mut runs[1] {
         rs.pin = super::runs::Pin::Pinned;
-    }
+    });
     assert_eq!(t.run(Op::Line { id: l, data: Some(d) }), 0, "{}", t.issue_text());
     // (the line's own turnbacks are laid as blueprints: built, it runs A to B rather than its built stretch)
     assert_eq!(t.construct_all(), 0, "{}", t.issue_text());

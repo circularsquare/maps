@@ -236,7 +236,7 @@ impl TrackApi {
                 let hint = crate::track::runs::PathHint::Run0(&d.path, (!back_path.is_empty() && net.path_runs(&back_path)).then_some(&back_path));
                 let next_runs = crate::track::runs::autofill_in(net, d.circuit.runs(), &d.stops, d.one_way, hint, &cx);
                 if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
-                    d.circuit.set_runs(next_runs);
+                    d.circuit.set_runs(net, next_runs);
                     d.sync_stops(net);
                     let balloon = d.balloon();
                     d.circuit.settle_auto(net, &[d.path.clone(), back_path.clone()], balloon, d.exact);
