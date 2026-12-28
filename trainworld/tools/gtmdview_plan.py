@@ -2,7 +2,7 @@
 
     venv/Scripts/python.exe trainworld/tools/gtmdview_plan.py     (from the tree root; about 10 min, two cores)
 
-After is the game: every trip comes from `longtrip_fit.Market.legs`, on the market rows and the registry's rule.
+After is the game as compared with real: every trip comes from `longtrip_fit.Market.legs`, on the market rows and the registry's rule.
 border_factors.json (border_fit.py) says what each country pair's number is and what set it; GTMD's figures come from
 border_fit's inputs and flights from FR24 (flights/routes_fr24.json).
 Before is the market ahead of the long trips switch (T-7790), whose rule is gone from the code. Its figures live only in

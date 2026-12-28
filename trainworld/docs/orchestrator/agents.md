@@ -69,7 +69,7 @@ second run, consider whether it was sized wrong, and tell her which.
 - **Message files** (`app/src/i18n` messages, sources and `context.json`) clash by key: `path#key`, the file alone (only the keys the
   tree has changed) or `path#*`. A rebase merges two trees' keys by itself and stops on one key changed both ways.
 - **A tree holds what it declared plus what it changed** while its agent writes; once a report of its run says "Code written" or
-  `Fate: done`, only what it changed.
+  `Fate: done`, only what it changed. A file whose text is master's (line ends aside) isn't changed.
 - **A watch `clash:` line** means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing,
   and tell both agents. When a tree that shared a file by functions lands while the other is still running, tell the running tree to
   `agent-tree.mjs rebase` itself. Changing a file or function a launch didn't declare is allowed. The worker explains why in the report.

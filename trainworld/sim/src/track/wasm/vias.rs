@@ -104,6 +104,9 @@ impl TrackApi {
                 _ => None,
             },
         );
+        if self.w.net.hover.called_off() {
+            return HOVER_PAUSED;
+        }
         match res {
             Ok(0) => 0,
             _ => self.finish_line_edit(id, with_via(&d, pick.place), false, false, Add, res),

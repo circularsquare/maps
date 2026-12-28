@@ -72,14 +72,14 @@ unfinished features players don't get.
 - **The first edit on a save with many cities** (goal P1, checked at releases): open the new build and the version before it at the same
   moment on the big save, place one piece of blueprint track, and time until trips are final. Do it as soon as the release copy exists, before the
   long session (notes/T-7589.md; scripts: artifacts/trainworld/scratch/session051, pair-*). `edit-work.mjs` counts its cause in 2 minutes: lines whose times that edit changes.
-- **How to read it**: the table's verdict says slower or faster only outside the normal range (one build against itself, notes/T-7306.md) and when no run
+- **How to read it**: the table's verdict says slower or faster only outside the normal range (one build against itself on the typical save, on this PC, notes/T-8080.md) and when no run
   of one build reaches the other's. "Can't tell": more pairs (`--pairs 6`). "NOT TIMED" says what differs and what to do; never time around it.
   It compares code and data together, as a player gets them. Against the live address, track shown, lines shown and trips calculated get no verdict: its files are downloaded. The trips are also given from the last city file on, without a verdict.
 - **Never judge against a record from another day**: one build read 74% more CPU the day after.
 - **Edits too**: edits take about as long as in 0.5.0.6, timed on the same saves with
   `edit_bench.mjs` (notes/T-4139.md), both builds in turns. Edit speed is fine as it is, so this only catches a slowdown.
 - **She gets the verdict only**, once the pair is in: "same as <version>, within the normal range", or what is slower, by how much, and the range.
-- **Background**: notes/T-4025.md, notes/T-7306.md (one build differs from itself by up to 62%). Her Asia save is a stress test only.
+- **Background**: notes/T-4025.md, notes/T-8080.md (one build differs from itself by up to 55%). Her Asia save is a stress test only.
 
 ## Publishing and servers
 

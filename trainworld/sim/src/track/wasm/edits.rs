@@ -1284,6 +1284,15 @@ impl TrackApi {
         v.join("\n")
     }
 
+    /// A question that changes nothing begins: until `end_question` the page may call it off (`Hover::called_off`).
+    pub fn begin_question(&self) {
+        self.w.net.hover.begin_question();
+    }
+
+    /// Whether the question was called off, so its answer is no answer.
+    pub fn end_question(&self) -> bool {
+        self.w.net.hover.end_question()
+    }
 }
 
 /// A preview segment's `Strokes.lane` for a track count: 0 single, 255 for anything more (a refused preview with no

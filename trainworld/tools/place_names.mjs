@@ -101,8 +101,8 @@ function short(s, latin) {
   const t = s.replace(/(広域市|广域市|廣域市|特別市|特别市)$/, "");
   if (t !== s) return t;
   if (/\bCity$/.test(latin)) return s;
-  const m = /^(.{2,})[市都]$/u.exec(s);
-  return m ? m[1] : s;
+  const m = /^(.{2,})市$|^(东京|東京)都$/u.exec(s); // 都 elsewhere is part of the name: 加德满都, 斯卡都
+  return m ? m[1] ?? m[2] : s;
 }
 
 function names(L, CC, latin) {
@@ -111,6 +111,8 @@ function names(L, CC, latin) {
   if (!hans && L.zh) hans = CC ? CC.toCN(bare(L.zh)) : bare(L.zh);
   let tw = bare(L["zh-tw"] ?? L["zh-hant"]);
   if (!tw && hans && CC) tw = CC.toTW(hans);
+  // place names are mostly spelt by sound: OpenCC (and a few Wikidata zh-tw labels) writes these as the everyday word's form
+  tw = tw?.replace(/[裡裏]/g, "里").replace(/佈/g, "布").replace(/誇/g, "夸").replace(/幹/g, "干");
   return { ja: short(ja, latin), "zh-Hans": short(hans, latin), "zh-TW": short(tw, latin) };
 }
 

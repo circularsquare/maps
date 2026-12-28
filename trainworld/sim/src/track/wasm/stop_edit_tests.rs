@@ -1012,6 +1012,65 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(line(&a), before);
     });
+
+    // T-8006: a question called off at any moment leaves the game as it was and no answer for the next question or the
+    // click, and a click is never called off.
+    use crate::track::hover::with_looks;
+    type Click<'a> = &'a dyn Fn(&mut TrackApi) -> u32;
+    // (the first place is the one refused: a question that got past it has kept a later one, which can be built)
+    fn refused_once<T>(a: &mut TrackApi, f: impl FnOnce(&mut TrackApi) -> T) -> T {
+        let past_it = matches!(&a.w.stop_memo.pick, Some((_, Ok(p))) if p.retried);
+        stop_places::REFUSE_PLACES.set(usize::from(!past_it));
+        let out = f(a);
+        stop_places::REFUSE_PLACES.set(0);
+        out
+    }
+    let clicks: [Click; 5] = [
+        &|a| a.toggle_stop(l, st),
+        &|a| a.platform_stop(l, st, p.0 as u32, p.1),
+        &|a| a.platform_stop(l, st, q.0 as u32, q.1),
+        &|a| a.add_line_via(l, s.trunk_piece, 0, 0.5),
+        &|a| a.add_line_via(l, s.branch_piece, 0, 0.5),
+    ];
+    let refused: (Ask, Click) = (("station, its first place refused", &|a| refused_once(a, |a| a.click_path(l, st))), &|a| refused_once(a, |a| a.toggle_stop(l, st)));
+    with_bound(Bound::On, || {
+        for ((tag, ask), click) in asks.into_iter().zip(clicks).chain([refused]) {
+            let whole = ask(&mut scene().a);
+            let snap = |a: &mut TrackApi| (a.save(), a.can_undo(), a.can_redo(), a.issue_text(), a.crossover_offer.is_some(), a.kept_gen(), a.w.net.line_broken.clone());
+            let clicked = |a: &mut TrackApi| {
+                let line = |a: &TrackApi| (a.w.net.line_data(l).unwrap(), a.cash(), a.line_broken(l));
+                let before = line(a);
+                let code = with_looks(0, || click(a));
+                let after = line(a);
+                assert_eq!((code, a.undo()), (0, 0), "{tag}: {}", a.issues());
+                assert_eq!(line(a), before, "{tag}: the click taken back");
+                after
+            };
+            let cold = clicked(&mut scene().a);
+            let mut looks = 0;
+            loop {
+                let called_off = || {
+                    let mut a = scene().a;
+                    a.kept_gen();
+                    let before = snap(&mut a);
+                    a.begin_question();
+                    let out = with_looks(looks, || ask(&mut a));
+                    let off = a.end_question();
+                    assert_eq!(snap(&mut a), before, "{tag}, called off after {looks} looks");
+                    (a, off, out)
+                };
+                let (mut a, off, out) = called_off();
+                if !off {
+                    assert_eq!(out, whole, "{tag}: not called off");
+                    break;
+                }
+                assert_eq!(ask(&mut a), whole, "{tag}: asked again after {looks} looks");
+                assert_eq!(clicked(&mut called_off().0), cold, "{tag}: the click after {looks} looks");
+                looks += 1 + looks / 4;
+            }
+            assert!(looks > 1, "{tag}: nothing looked");
+        }
+    });
 }
 
 /// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its edges and tier agree with the real click

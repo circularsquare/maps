@@ -307,7 +307,7 @@ def numbers(cc, doc, scope, card, target, population, model, ids):
     if sorted(p["id"] for p in doc["packs"]) != ids:
         raise ValueError(f"{cc}: trip bands cover a different area")
     edges = survey.edges_of(doc["bands"])
-    game = survey.counts(doc, cc)[scope or "both"]["per_resident"]["total"]
+    game = survey.game_bands(survey.counts(doc, cc), scope or "both")
     data = survey.load()
 
     def figures(scope, region=None):

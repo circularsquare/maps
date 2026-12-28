@@ -34,8 +34,8 @@ export function lineLimitMessage(bad) {
     + `or ${LIMIT} lines (--skip-checks lands anyway, for a check already failing on master).`;
 }
 
-// Git frames each blob by byte length. A missing path is a new file.
-function blobs(dir, ref, files) {
+// Git frames each blob by byte length. A path `ref` lacks reads as null.
+export function blobs(dir, ref, files, encoding = 'utf8') {
   if (!files.length) return [];
   const data = execFileSync('git', ['-C', dir, 'cat-file', '--batch'], {
     input: files.map(f => ref + ':' + f + '\n').join(''), maxBuffer: 1 << 28, windowsHide: true,
@@ -45,10 +45,10 @@ function blobs(dir, ref, files) {
     const end = data.indexOf(10, pos);
     const header = data.toString('utf8', pos, end);
     pos = end + 1;
-    if (header.endsWith(' missing')) return '';
+    if (header.endsWith(' missing')) return null;
     const size = Number(header.split(' ').at(-1));
     if (!Number.isInteger(size) || data[pos + size] !== 10) throw Error('Bad git cat-file response: ' + header);
-    const text = data.toString('utf8', pos, pos + size);
+    const text = data.toString(encoding, pos, pos + size);
     pos += size + 1;
     return text;
   });
@@ -127,7 +127,7 @@ export function sourcePairs(dir, files, into = 'master', keep = gated) {
   for (let i = 0; i + 2 < renames.length; i += 3) from.set(renames[i + 2], renames[i + 1]);
   const selected = files.filter(keep);
   const before = blobs(dir, base, selected.map(file => from.get(file) ?? file));
-  return selected.map((file, i) => ({ file, before: before[i], after: now(file), moved: from.has(file) }));
+  return selected.map((file, i) => ({ file, before: before[i] ?? '', after: now(file), moved: from.has(file) }));
 }
 
 // Of the mentioned paths (as written in a task: full, or ending in a tracked path), the gated tracked files over the limit

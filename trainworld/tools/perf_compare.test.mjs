@@ -43,22 +43,23 @@ describe('two sides are alike', () => {
 
 describe('the verdict', () => {
   const [track, , trips] = FIGURES, of = (a) => a.map((x) => ({ wall: { trackShown: x, trips: x } }));
-  it('one build against itself is the same in every figure', () => assert.ok(FIGURES.every((f) => judge([run(), run(1.01), run(0.99)], [run(1.01), run(), run()], f, 'laptop').say === 'same')));
-  it('slower only outside the normal range of the computer it ran on', () => {
-    const [a, b] = [of([7.3, 7.6, 7.6]), of([10.2, 11.6, 10.7])];
-    assert.equal(judge(a, b, track, 'laptop').say, 'slower');
-    assert.notEqual(judge(a, b, track, 'pc').say, 'slower');
-    assert.equal(judge(b, a, track, 'laptop').say, 'faster');
+  it('one build against itself is the same in every figure', () => assert.ok(FIGURES.every((f) => judge([run(), run(1.01), run(0.99)], [run(1.01), run(), run()], f).say === 'same')));
+  it('slower only outside the normal range', () => {
+    const a = of([7.3, 7.6, 7.6]), b = of([12.2, 13.6, 12.7]);
+    assert.equal(judge(a, b, track).say, 'slower');
+    assert.equal(judge(b, of([6, 6.2, 6.1]), track).say, 'can\'t tell');
+    assert.notEqual(judge(a, of([10.2, 11.6, 10.7]), track).say, 'slower');
+    assert.equal(judge(of([20, 22, 21]), a, track).say, 'faster');
   });
-  it('can\'t tell when one build\'s runs reach the other\'s', () => assert.equal(judge(of([87, 88, 87]), of([109, 67, 119]), trips, 'laptop').say, 'can\'t tell'));
-  it('a missing reading is never a number', () => assert.deepEqual(judge(of([1]), [{ wall: {} }], track, 'pc'), { say: 'not comparable', change: null }));
+  it('can\'t tell when one build\'s runs reach the other\'s', () => assert.equal(judge(of([87, 88, 87]), of([109, 67, 190]), trips).say, 'can\'t tell'));
+  it('a missing reading is never a number', () => assert.deepEqual(judge(of([1]), [{ wall: {} }], track), { say: 'not comparable', change: null }));
   it('gives no verdict when the timing was spoiled', () => {
-    const text = report({ title: 't', oldName: 'a', newName: 'b', base: [run()], head: [run(2)], machine: 'pc', unfair: 'too many cores' });
+    const text = report({ title: 't', oldName: 'a', newName: 'b', base: [run()], head: [run(2)], unfair: 'too many cores' });
     assert.match(text, /NOT FAIR, so no verdict: too many cores/);
     assert.equal(text.match(/\| not fair \|/g).length, FIGURES.length);
     assert.doesNotMatch(text, /Slower|slower|\+100%/);
   });
-  it('the report says what kind of comparison it is', () => assert.match(report({ title: 't', oldName: 'a', newName: 'b', base: [run()], head: [run(2)], machine: 'pc' }), /code and data together[\s\S]*Slower or more: track shown \+100%/));
+  it('the report says what kind of comparison it is', () => assert.match(report({ title: 't', oldName: 'a', newName: 'b', base: [run()], head: [run(2)] }), /code and data together[\s\S]*Slower or more: track shown \+100%/));
 });
 
 it('refuses --first-open with --setup, and options that let the sides differ', () => {
@@ -67,7 +68,7 @@ it('refuses --first-open with --setup, and options that let the sides differ', (
   assert.equal(badOptions(['--first-open', '--pairs', '3']), null);
 });
 it('gives no verdict on what waits for files when a side is the live game', () => {
-  const text = (live) => report({ title: 't', oldName: 'v1 live', newName: 'b', base: [{ ...run(), filesIn: 9 }], head: [{ ...run(2), filesIn: 2 }], machine: 'pc', live });
+  const text = (live) => report({ title: 't', oldName: 'v1 live', newName: 'b', base: [{ ...run(), filesIn: 9 }], head: [{ ...run(2), filesIn: 2 }], live });
   const one = text(['v1 live']), both = text(['v1 live', 'b']);
   for (const t of [one, both]) {
     for (const name of ['track shown', 'lines shown', 'trips calculated']) assert.match(t, new RegExp('\\| ' + name + ' \\|.*\\| - \\|.*\\| not fair: downloads \\|'));

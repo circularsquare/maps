@@ -541,7 +541,8 @@ impl Service {
             for _ in 0..num!(u32) {
                 s.push((num!(u8), num!(f64), num!(f64)));
             }
-            if l < lines {
+            // A line that is not running keeps no eras or shifts (same rule as `note_line_era`).
+            if l < lines && self.lines[l].running {
                 eras[l] = v;
                 shifts[l] = s;
             }

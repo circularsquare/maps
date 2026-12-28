@@ -3,6 +3,78 @@
   "line": "",
   "items": [
     {
+      "id": "c056",
+      "text": "resetting a line's moved trains also puts back the trains timed with them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6613",
+      "by": "t6613",
+      "at": "2026-12-28T03:32:13Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c055",
+      "text": "a new line past a crossover you drew but didn't build could stop running, or block Construct, once it was built",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8074",
+      "by": "t8074",
+      "at": "2026-12-28T03:32:13Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c054",
+      "text": "the page reloads itself once if the game's files fail to load, then tells you",
+      "edited": null,
+      "hidden": false,
+      "task": null,
+      "by": "agent",
+      "at": "2026-12-28T02:41:41Z",
+      "rev": 1,
+      "area": "bug",
+      "fix": true
+    },
+    {
+      "id": "c053",
+      "text": "undoing a change to a line's weekend timetable now puts its departures back where they were",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8059",
+      "by": "orch15",
+      "at": "2026-12-28T02:34:18Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c052",
+      "text": "the time left while a save loads no longer jumps between seconds and minutes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7916",
+      "by": "t7916",
+      "at": "2026-12-28T01:15:21Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
+      "id": "c051",
+      "text": "fixed island platforms on a Y not joining the blueprint station beside them, and blueprint stations sometimes taking the name of a built station nearby",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8041",
+      "by": "t8041",
+      "at": "2026-12-27T22:59:40Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c050",
       "text": "fixed lines built together at the same headway getting slightly different ones on full track",
       "edited": null,
@@ -268,10 +340,12 @@
       "task": "T-7977",
       "by": "t7977",
       "at": "2026-12-27T13:40:43Z",
-      "rev": 1,
+      "rev": 3,
       "area": "performance",
       "fix": false,
-      "note": "a few very slow single searches on big saves still hold a click for some seconds"
+      "note": "T-7977 and T-8006: also covers the right-click loop question",
+      "reworded": "a click no longer waits for what the game was working out for the pointer",
+      "changed": "2026-12-28T03:35:12Z"
     },
     {
       "id": "c028",

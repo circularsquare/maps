@@ -24,17 +24,13 @@ const HAN_COUNTRIES = new Set(["JP", "CN", "TW", "HK", "MO", "KR"]);
 
 /** Matches set by hand, where the rule picks a bigger unit of the same name over the city: Puebla's state (the city's
  * label is "Heroica Puebla de Zaragoza"), Puducherry's union territory, Siwan's district. */
-export const PINNED = { pue: "Q125293", pud: "Q639421", maj: "Q2234098", xxx: "Q1363262" };
+// seo is the city (ソウル): the zone's own name, Seoul Capital Area, gives 首都圏, which a Japanese reader takes for Tokyo's
+export const PINNED = { pue: "Q125293", pud: "Q639421", maj: "Q2234098", xxx: "Q1363262", paj: "Q14613", ssm: "Q463165", cfm: "Q191651", bah: "Q336966", buh: "Q670226", seo: "Q8684" };
 
 /** Names set by hand where the metro's name is a region, not the city its centre lies in (the registry's "Osaka" is
  * Keihanshin, four prefectures, shown as Kansai; Hyogo's players read 大阪 as another prefecture). Wins over Wikidata. */
 export const HAND_LABELS = {
   osa: { ja: "関西", "zh-Hans": "关西", "zh-TW": "關西" },
-  // T-3688: Hokkaido's four regions, which Wikidata's search for the romanised names does not reliably find
-  spk: { ja: "道央", "zh-Hans": "道央", "zh-TW": "道央" },
-  kmk: { ja: "道北", "zh-Hans": "道北", "zh-TW": "道北" },
-  tkc: { ja: "道東", "zh-Hans": "道东", "zh-TW": "道東" },
-  osh: { ja: "道南", "zh-Hans": "道南", "zh-TW": "道南" },
   dor: { ja: "ルール地方", "zh-Hans": "鲁尔区", "zh-TW": "魯爾區" },
   luo: { ja: "漯河", "zh-Hans": "漯河", "zh-TW": "漯河" }, // place_names_check.py cannot read 漯 (Luo), T-3324
   ram: { ja: "東エルサレム" }, // Wikidata's ja label came out as エルサレム, which reads as all of Jerusalem, T-3450
@@ -45,6 +41,15 @@ export const HAND_LABELS = {
   pca: { ja: "プカラニ" },
   anj: { ja: "ソコポ" },
   pcc: { ja: "ポコシ" },
+  // T-8027: labels Wikidata has wrong. undefined leaves the key out, so the Latin name shows: no Wikipedia title or other label gives a right one
+  irg: { "zh-Hans": undefined, "zh-TW": undefined }, // the only Chinese label is Arica (阿里卡)
+  tlb: { "zh-Hans": undefined, "zh-TW": undefined }, // the Chinese labels name the diocese
+  ghh: { ja: undefined }, // the ja label and article use the old name, Tribhuvannagar
+  rxs: { "zh-Hans": "罗哈斯" }, // the item's zh label; its zh-hans one is the province, Capiz
+  mpn: { "zh-Hans": "马蓬", "zh-TW": "馬蓬" }, // zh.wikipedia's title; the label is the old name, Cagayan de Sulu
+  tvr: { "zh-Hans": "塔夫里切斯科耶", "zh-TW": "塔夫里切斯科耶" }, // zh.wikipedia's title; the label has a stray "_"
+  // Wikidata's zh-hant label is left simplified
+  rdd: { "zh-TW": "紅鹿" }, // zh.wikipedia's title, less 市
 };
 
 const UA = "trainworld-l10n/1.0 (rail game city names; batch label fetch)";

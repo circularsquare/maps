@@ -42,7 +42,8 @@ class FitBoard(unittest.TestCase):
 
     def test_cities_leave_the_range_in_charge(self):
         doc = dict(day="average", bands=["0-10", "10+"],
-                   packs=[dict(id="a", country="PH", both=dict(per_resident=dict(total=[3, 1])))])
+                   packs=[dict(id="a", country="PH", both=dict(per_resident=dict(total=[3, 1])),
+                               domestic=dict(per_resident=dict(long=[0, 0])))])
         row = record(4)
         row["live"] = board.numbers("PH", doc, None, {}, None, 100, 0, ["a"])
         trips = row["live"]["trips"]
@@ -56,7 +57,7 @@ class FitBoard(unittest.TestCase):
         for cc, key, kind in [("ZA", "trips", "at least"), ("ID", "between", "at most")]:
             ids, target, scope, card, _ = board.geography(cc, window=True, ids=["a", "b"])
             doc = dict(day="average", bands=["0-10", "10+"], packs=[dict(id=p, country=cc) for p in ids],
-                       combined={scope or "both": dict(per_resident=dict(total=[3, 1]))})
+                       combined={v: dict(per_resident=dict(total=[3, 1], long=[0, 0])) for v in ("domestic", "both")})
             row = dict(record(4), country=cc, approved=dict(models=dict(trips=2)),
                        live=board.numbers(cc, doc, scope, card, target, 100, 0, ids))
             self.assertEqual(row["live"][key]["kind"], kind)
@@ -175,8 +176,8 @@ class FitBoard(unittest.TestCase):
             self.assertEqual(board.settle(root, before)["fit_measured"], ["IT"])
 
     def test_new_country_without_bank_data_is_measured_only_when_changed(self):
-        doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[4, 1])))],
-                   bands=["0-10", "10+"])
+        doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[4, 1])),
+                               domestic=dict(per_resident=dict(long=[0, 0])))], bands=["0-10", "10+"])
         with tempfile.TemporaryDirectory() as directory, patch.object(board.census, "RAW", Path(directory)), \
                 patch.object(board, "trip_bands", return_value=doc) as bands, \
                 patch.object(board.borders, "commute_reach", return_value=10):
@@ -329,8 +330,8 @@ class FitBoard(unittest.TestCase):
         self.assertEqual(board.ratio(row, "between"), 1)
 
     def test_unsurveyed_single_zone_switch_skips_cross_zone_check(self):
-        doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[3, 1])))],
-                   bands=["0-10", "10+"])
+        doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[3, 1])),
+                               domestic=dict(per_resident=dict(long=[0, 0])))], bands=["0-10", "10+"])
         live = board.numbers("XX", doc, None, {}, None, 100, 0, ["a"])
         self.assertEqual(live["far"]["model"], .25)
         rows = []

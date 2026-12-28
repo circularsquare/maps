@@ -252,6 +252,21 @@ fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
     let tiers = a.loop_tiers(l);
     let close_offered = tiers.chunks_exact(2).any(|c| c[0] as u32 == n[0] && c[1] as u32 == 5);
     assert!(close_offered, "loop_tiers offers close at A (tier 5): {tiers:?}");
+    // T-8006: called off at any moment the question leaves the game as it was, and asked again it gives the same.
+    crate::track::net::with_bound(crate::track::net::Bound::On, || {
+        let before = a.save();
+        for looks in 0.. {
+            a.begin_question();
+            let out = crate::track::hover::with_looks(looks, || a.loop_tiers(l));
+            let off = a.end_question();
+            assert_eq!(a.save(), before, "called off after {looks} looks");
+            if !off {
+                assert_eq!((out, looks > 0), (tiers.clone(), true));
+                break;
+            }
+            assert_eq!(a.loop_tiers(l), tiers, "asked again after {looks} looks");
+        }
+    });
     assert_eq!(a.set_stops(l, &[n[0], n[1], n[2], n[0]]), 0, "{}", a.issues());
     a.settle_owed();
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);

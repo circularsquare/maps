@@ -1345,11 +1345,12 @@ export class StopMarkers {
 
   /** A claimed pointer suppresses crossover hover, even when there is no path to draw. */
   hover(px: number, py: number, shift = false): boolean | PathTarget {
-    pointerRead.drop("map");
+    const h = this.hit(px, py), id = h?.id ?? null;
+    const over = h && this.line ? this.overName(this.line.num, h) : undefined;
+    pointerRead.drop("map", over);
     this.endRest();
     this.hoverPlat = null;
     this.pointer = { px, py };
-    const h = this.hit(px, py), id = h?.id ?? null;
     const hitKey = h ? (h.side !== null ? `${h.id}/${h.side}/${h.place}` : h.id) : null;
     if (hitKey !== this.clicked) this.clicked = null;
     let target: PathTarget | null = null;
@@ -1423,7 +1424,7 @@ export class StopMarkers {
       this.askPlatReach(id);
     }
     // A click just made here says nothing about loops, and the next click must not wait behind the question.
-    if (!shift && !refusedHere && this.clicked !== hitKey && isStop(this.tierOf(id))) this.startRest(id);
+    if (!shift && !refusedHere && this.clicked !== hitKey && isStop(this.tierOf(id))) this.startRest(id, over);
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
     return target ?? true;
   }
@@ -1498,12 +1499,18 @@ export class StopMarkers {
     return this.loopOffers()?.get(id) ?? this.tierOf(id);
   }
 
-  /** Ask the loop offers, once per network and line. The worker skips the question when an edit waits behind it. */
-  private askLoops(): Promise<LoopRead> {
+  /** What `pointerRead` calls the station's mark or the platform button at `h`. */
+  private overName(line: number, h: { id: string; side: number | null; place: number }): string {
+    return pointerAt(h.side === null ? { what: "clickPath", line, station: Number(h.id) } : this.platTarget(line, h.id, { side: h.side, place: h.place }));
+  }
+
+  /** Ask the loop offers, once per network and line, for a right click (`clicked`) or a tag. An edit calls the question off,
+   * and a pointer gone to something else the tag's (`workers/stopSign.ts`). */
+  private askLoops(clicked: boolean): Promise<LoopRead> {
     const stamp = this.stamp();
     if (this.loops?.stamp === stamp) return this.loops.read;
     if (!this.line) return Promise.resolve("none");
-    const read = queryClock({ what: "loopTiers", line: this.line.num }).then((d): LoopRead => {
+    const read = queryClock({ what: "loopTiers", line: this.line.num, clicked }).then((d): LoopRead => {
       if (this.loops !== mine) return "skipped";
       if (!d || d === SKIPPED_QUERY) {
         this.loops = null;
@@ -1517,13 +1524,13 @@ export class StopMarkers {
     return read;
   }
 
-  private startRest(id: string) {
+  private startRest(id: string, over?: string) {
     const rest = (this.rest = { id, timer: 0 });
     if (this.loopOffers()) return;
     const due = () => {
       // The question goes only into an idle worker slot: it is the least urgent read, and the longest.
       if (pointerRead.busy || stopsQueued.peek()) rest.timer = window.setTimeout(due, LOOP_REST_MS);
-      else pointerRead.ask(() => this.askLoops(), "map");
+      else pointerRead.ask(() => this.askLoops(false), "map", over);
     };
     rest.timer = window.setTimeout(due, LOOP_REST_MS);
   }
@@ -1543,7 +1550,7 @@ export class StopMarkers {
       if (stopsQueued.peek()) await afterStopEdits();
       if (!live()) return;
       if (this.loopOffers()) break;
-      const got = await this.askLoops();
+      const got = await this.askLoops(true);
       if (!live()) return;
       if (got === "none") return void (this.loopWait = null);
       // A turn for the edit that waits behind the question, before it is asked again.

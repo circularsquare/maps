@@ -1,9 +1,1 @@
-[
-  {
-    "id": "a-2026-12-27-44",
-    "title": "Construct asks first when a line would lose its route",
-    "text": "Today Construct can stop a running line without a word, and it can't be undone (T-8078). Proposed: it asks first and names the lines, as removing track does. Rule R34 old: 'An edit lists the lines it affects; a removal or direction change that changes a line asks first.' New: 'An edit lists the lines it affects; a removal or direction change that changes a line, or a Construct that leaves one with no route, asks first.' New strings: 'Construct anyway?' and '{line} won't run until you fix its route.' Reused: '{line} will stop running until you fix its route.', 'Construct', 'Cancel'.",
-    "since": "2026-12-27",
-    "by": "track-lead"
-  }
-]
+[]

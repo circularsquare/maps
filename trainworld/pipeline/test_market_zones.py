@@ -160,6 +160,32 @@ class DomesticRates(unittest.TestCase):
                             names={"a": "Alpha"})
         self.assertNotIn("fx", row)
 
+    def test_domestic_multiplier_is_on_domestic_trips_only(self):
+        field = shared_cell_field()
+
+        def built():
+            rows = [dict(zone=z, country="BB", lon=x, lat=0., ta=1000., pop=1000., inc=1.)
+                    for z, x in (("a", 0.), ("b", 8.))]
+            MZ.domestic_rates(field, rows, table={"a": {"makes": 1., "income": .5}, "b": {"makes": 1., "income": 2.}})
+            MZ.abroad_rates(field, rows, places([]), {z: {"makes_abroad": 1.} for z in "ab"})
+            return MZ.registry_rule(), rows, MZ.near_open(field, 0., 0., field.country("BB"), .5)
+
+        # outside rich_draw too: income_draw only rewrites the rows of the countries in it
+        for rich in (["BB"], []):
+            with patch.dict(MZ.RULE, rich_draw=rich), patch.object(MZ, "g7", lambda x: x):
+                rule, rows, near = built()
+                with patch.dict(MZ.RULE, domestic_multiplier=2 * MZ.RULE["domestic_multiplier"]):
+                    rule2, rows2, near2 = built()
+            self.assertNotIn("domestic_multiplier", rule2)
+            self.assertEqual(rule2["domestic"], 2 * rule["domestic"])
+            self.assertEqual(rule2["border_table"], rule["border_table"])
+            self.assertEqual(near2, near)
+            for row, doubled in zip(rows, rows2):
+                self.assertGreater(row["fh"], 0)
+                self.assertGreater(row["fx"], 0)
+                self.assertAlmostEqual(doubled["fh"] / row["fh"], 2., delta=1e-12)
+                self.assertEqual((doubled["fx"], doubled["tx"]), (row["fx"], row["tx"]))
+
     def test_only_packer_inputs_enter_the_registry_hash(self):
         def key(**changes):
             with patch.dict(MZ.RULE, changes):

@@ -446,14 +446,14 @@ impl TrackApi {
         next: impl Fn(&mut Self, &[K]) -> Option<T>,
     ) -> (T, Result<u32, PlatReach>) {
         let res = attempt(self, &first);
-        if more && !self.place_stands(&res) {
+        if more && !self.w.net.hover.called_off() && !self.place_stands(&res) {
             let (issues, memo) = (std::mem::take(&mut self.issues), self.w.stop_memo.clone());
             let mut left_out = vec![key(&first)];
-            while left_out.len() < crate::track::params::STOP_PLACES_MAX {
+            while left_out.len() < crate::track::params::STOP_PLACES_MAX && !self.w.net.hover.called_off() {
                 let Some(place) = next(self, &left_out) else { break };
                 self.issues.clear();
                 let res = attempt(self, &place);
-                if self.place_stands(&res) {
+                if self.place_stands(&res) && !self.w.net.hover.called_off() {
                     return (place, res);
                 }
                 left_out.push(key(&place));
@@ -470,6 +470,9 @@ impl TrackApi {
         }
         let more = more && !self.w.net.line_path(id).is_empty();
         let (line, res) = self.try_places(first, more, |d| d.circuit.runs().clone(), |a, d| a.try_place(id, d, after), next);
+        if self.w.net.hover.called_off() {
+            return HOVER_PAUSED;
+        }
         if more && !self.place_stands(&res) {
             if let Some((_, Ok(pick))) = &mut self.w.stop_memo.pick {
                 pick.retried |= pick.line == line;

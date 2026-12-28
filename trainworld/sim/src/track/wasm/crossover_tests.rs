@@ -1155,6 +1155,35 @@ fn t7401_line_through_a_one_way_join_gets_its_crossover() {
         assert_eq!(f.a.w.net.line_data(l).unwrap().stops, stops, "{what}");
         assert!(f.crossovers().is_empty(), "{what}: not laid again");
     }
+
+    // T-8074: and with a crossover the player drew on the built double but hasn't built: between the join and the stop the
+    // line cannot turn back past it once it is built, so it gets its own at the join; past the stop it needs none.
+    for (y, slots, join_built, drawn, needed) in [-400.0, 400.0].into_iter().flat_map(|y| [[0, 1], [1, 0]].map(|s| (y, s))).flat_map(|(y, s)| {
+        [(y, s, false, 2200.0, true), (y, s, true, 2200.0, true), (y, s, false, 2700.0, false), (y, s, true, 2700.0, false)]
+    }) {
+        let what = format!("branch {y}, join built {join_built}, crossover drawn at {drawn} from track {}", slots[0]);
+        let mut a = double_road(true, &[]);
+        a.set_auto_crossovers(true);
+        let e1 = stop_on(&mut a, [2500.0, 0.0]);
+        let mut f = Fork::new(a, [2000.0, 0.0], y);
+        if join_built {
+            assert_eq!(f.a.construct_all(), 0, "{what}: {}", f.a.issues());
+        }
+        let e = piece_on(&f.a, [drawn, 0.0]);
+        let clicks = [drawn, drawn + 150.0].map(|x| f.a.w.net.project(e, x, 0.0).0);
+        super::answer_tests::draw_crossover(&mut f.a, e, clicks, slots);
+        let l = f.a.new_line_id();
+        assert_eq!(run_line(&mut f.a, l, &[f.b, e1]), 0, "{what}: {}", f.a.issues());
+        for built in [false, true] {
+            if built {
+                assert_eq!(f.a.construct_all(), 0, "{what}: {}", f.a.issues());
+                f.a.settle_owed();
+            }
+            assert!(!f.a.line_broken(l) && !f.a.issue_kinds().contains("LinePath"), "{what}, built {built}: {}", f.a.issues());
+            let xo = f.crossovers();
+            assert!(xo.len() == usize::from(needed) && xo.iter().all(|&x| runs_over(&f.a, l, x, f.branch)), "{what}, built {built}: crossovers {xo:?}");
+        }
+    }
 }
 
 /// T-7401 (D1): the same crossover is offered where automatic ones are off, and none is laid where there is no room, no

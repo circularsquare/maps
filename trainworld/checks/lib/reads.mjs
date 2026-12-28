@@ -596,29 +596,6 @@ export const STATE = {
     }
     return out;
   },
-  /** T-5901: per line by name, the panel's riders over the past 24 hours (game/today.ts `today`), demand's riders a day,
-   * and the riders demand's hold turned away at its stops over the day (`arrive` less `board`, every period).
-   * T-5910: demand is read for the kind of day the panel counted (`kinds`: yesterday's and today's at the line, as
-   * `dayNote` works it out), not the day shown in the top bar; null when the 24 hours span two kinds of day */
-  ridersVsDemand: () => {
-    const d = window.twDemand, w = window.tw.world.value;
-    if (!d?.days || !w) return null;
-    const { today, kindIn, lineCountry, lineSeconds } = window.tw;
-    const shown = today.value, days = d.days();
-    const out = {};
-    for (const l of w.save.lines) {
-      const c = lineCountry(l.stops), day = Math.floor(lineSeconds(w.lineStats[l.id]) / 86400);
-      const kinds = [kindIn(c, day - 1), kindIn(c, day)];
-      const dl = kinds[0] === kinds[1] ? days[kinds[1]]?.view?.lines?.get(l.id) : null;
-      let turned = 0;
-      for (let q = 0; q < (dl?.board?.length ?? 0); q++) {
-        const b = dl.board[q], a = dl.arrive?.[q];
-        if (a) for (let k = 0; k < b.length; k++) turned += Math.max(0, a[k] - b[k]);
-      }
-      out[l.name ?? String(l.id)] = { panel: Math.round(shown.get(String(l.id))?.riders ?? 0), demand: dl ? Math.round(dl.ridersPerDay) : null, turned: dl ? Math.round(turned) : null, kinds };
-    }
-    return out;
-  },
   /** the clock: game time (s), running, held, speed step, rate (game s per real s) */
   clock: () => { const c = window.tw.clock; return { now: c.now(), running: c.running.peek(), held: c.held.peek(), speed: c.speed.peek(), rate: c.rate() }; },
   /** demand bubbles a click would select, scanned over the map every `step` px: one per bubble (its middle), the

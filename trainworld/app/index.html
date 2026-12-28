@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- page-start.js, inline: it must stay ahead of the content policy, which would refuse it -->
+    <!--page-start-->
+    <!-- here, not in the stylesheet: the map sizes its canvases from #map, so #map must never take its size from
+         them. Without this a page whose stylesheet failed grows the map without end. -->
+    <style>#map { contain: size; }</style>
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; worker-src 'self' blob:" />
     <title>trainsworld</title>
     <meta name="description" content="Build trains around the world! A free web train building game." />

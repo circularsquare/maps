@@ -1,4 +1,5 @@
-import { postPointerMoved, SKIPPED_QUERY } from "./clockClient";
+import { SKIPPED_QUERY } from "./clockClient";
+import { callOffPointer } from "./stopSign";
 
 type Job = { start: () => Promise<unknown> | void; owner?: string; at?: string };
 
@@ -6,7 +7,7 @@ type Job = { start: () => Promise<unknown> | void; owner?: string; at?: string }
  * Invariant: at most one read asked by pointer movement is in the clock worker at a time, and at
  * most one waits on the page (the newest one asked). Callers record any read state (game/edit
  * stamp, "asked" mark) inside `start`, when the read is actually posted rather than when asked.
- * `at` names what the pointer is over. When that changes under a running read, `onMoved` is called once for it.
+ * `at` names what the pointer is over, asking or not. When that changes under a running read, `onMoved` is called once for it.
  */
 export class OneRead {
   private readonly onIdle?: () => void;
@@ -18,6 +19,7 @@ export class OneRead {
   get busy() { return this.running !== null; }
   private latest: Job | null = null;
   private left: Job | null = null;
+  private over: string | undefined;
 
   ask(start: () => Promise<unknown> | void, owner?: string, at?: string) {
     this.latest = { start, owner, at };
@@ -25,7 +27,8 @@ export class OneRead {
     else this.run();
   }
 
-  drop(owner?: string) {
+  drop(owner?: string, at?: string) {
+    this.over = at;
     if (!owner || this.latest?.owner === owner) this.latest = null;
     if (this.busy) this.lookAgain();
   }
@@ -34,8 +37,8 @@ export class OneRead {
   private lookAgain() {
     if (!this.onMoved) return;
     queueMicrotask(() => {
-      const job = this.running, now = this.latest;
-      if (!job || job === this.left || now === job || (now?.at !== undefined && now.at === job.at)) return;
+      const job = this.running, now = this.latest, at = now ? now.at : this.over;
+      if (!job || job === this.left || now === job || (at !== undefined && at === job.at)) return;
       this.left = job;
       this.onMoved!();
     });
@@ -79,4 +82,4 @@ export class OneRead {
 }
 
 /** Shared slot for pointer-driven worker reads (`clickPath`, `viaPath`, `platformReach`). */
-export const pointerRead = new OneRead(undefined, undefined, postPointerMoved);
+export const pointerRead = new OneRead(undefined, undefined, callOffPointer);

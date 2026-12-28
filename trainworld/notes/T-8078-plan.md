@@ -4,19 +4,17 @@ Cloud builder, 2026-12-28, on the branch at 5bd5aae9 (T-8074 in). Step 1 only: n
 followed with temporary prints. The rule was then tried once in throwaway code, which is taken out again. Paths are under
 `trainworld/sim/src/track/`.
 
-## First, a trial: does a junction have to stop a train running back? (track lead, after Anita's question)
+## The trial is done: the limit stays, build landing 1 (track lead, 12-28)
 
-Anita, about the question below: "how can constructing stop a line? ... didnt u just add track, how would adding track take track away?" She is right that it shouldn't, and goal Track 2 says so: "Laying or deleting a track only affects that track." Nothing is taken away. **It is a limit of our own: `stub_walk` ends where any single joins the track.**
+Anita asked "how would adding track take track away?" It doesn't: a train running back against the track's direction never goes past a junction, by a limit of our own. The cloud builder tried without it (`notes/T-8078-trial.md`).
 
-- **Why it is there** (`notes/T-5424.md`, second deviation, 12-04): without it, runs against the track's direction "chain into a whole-line wrong-way run paying nothing". A week later (T-6124, R73) such a run got its price: at most 40 km/h past 450 m. So the reason may be gone, or half gone: runs under 450 m are still free, and several could follow one another.
-- **If the limit can go, the line simply keeps its turn when track is built across it.** Landing 1 is then not needed, nor the question for track; only a station in the way is left. T-8074's mark could go too.
-
-**The trial, in throwaway code, 40 minutes at most, before landing 1:** in `stub_walk` only, not in placement, let the walk go on along its own track past a single that joins it, built or not, with the price of the whole length it runs. A run against the direction must not lead into another one. Keep stopping at stations. Then:
-1. The table below, for track: does every running line keep running, on the same way?
-2. The tests that found the chain, `t5415_stub_turn_facing_manual` and `t5169` case 1, and the full suite once: list every changed result, old and new.
-3. How many running lines on the held saves take another way, and the three biggest changes.
-
-Report that to me and build nothing yet. **If lines run long stretches against the direction, or many routes move, the limit stays** and the rest of this plan stands as written. Until I have answered, landing 1 waits and nobody asks Anita about landing 2.
+- **Without any limit** trains run back up to 7.7 km, and in 14 tests one such run leads into another and the line ends up with no route. That is what was to settle it, so the limit stays.
+- **"Past the nearer single only, at most 600 m" isn't built, now or as a later step.** It is a fixed length limit, which Anita turned down for these runs (12-03, `DECISIONS.md`), plus a rule for which of two singles counts. Nine tests change, a crossover can still stop a line without a word, and landing 1 gets no smaller. What it gives is a shorter way for three lines on 13 saves.
+- **Landing 1 can start now.** Do `draw.rs` last, on a master that has T-8017.
+- Its table test also gets the trial's last row: a crossover the other way round, with a station 150 m behind the join.
+- The trial's patch comes off the branch before landing. The note stays.
+- **Landing 2 (Construct asks) waits until landing 1 is in.** Only lines with no room for the crossover, or with automatic crossovers off, are left then. I put it to Anita at that time, in plainer words than before; until then nobody asks her.
+- Warsaw line 4 goes 36 km round where 20 would do, for want of a turn. I take it into T-7751 landing 3's plan as a case: why is no crossover laid or offered there?
 
 ## Settled by the track lead, 12-28 (where the text below differs, this holds)
 

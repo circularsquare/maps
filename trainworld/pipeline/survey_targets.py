@@ -12,7 +12,9 @@ import json
 import sys
 from pathlib import Path
 
-FILE = Path(__file__).with_name("survey_targets.json")
+import borders
+
+FILE =Path(__file__).with_name("survey_targets.json")
 SCOPES = ("domestic", "international", "both")
 
 
@@ -167,6 +169,21 @@ def counts(doc, country):
     return doc["combined"] if len(doc["packs"]) > 1 else doc["packs"][0]
 
 
+def domestic_share():
+    """What of the game's domestic long trips a comparison with real counts: longhaul.json's `domestic_multiplier`
+    goes on after every fit."""
+    return 1 / borders.load_longhaul()["domestic_multiplier"]
+
+
+def game_bands(counted, scope):
+    """A trip_bands count's trips per resident by band in `scope`, as compared with real."""
+    total = counted[scope]["per_resident"]["total"]
+    if scope == "international":
+        return total
+    off = 1 - domestic_share()
+    return [t - off * x for t, x in zip(total, counted["domestic"]["per_resident"]["long"])]
+
+
 def built_share(country):
     import market_rows
     import world_field
@@ -181,8 +198,7 @@ def built_share(country):
 def compare(doc, country, scope, data=None, out=print):
     """Game against survey per row; True when every floor holds."""
     edges = edges_of(doc["bands"])
-    pk = counts(doc, country)
-    game = pk[scope]["per_resident"]["total"]
+    game = game_bands(counts(doc, country), scope)
     ok = True
     for r in rows(country, scope, edges=edges, day=doc["day"], data=data):
         lo, hi = r["band"]

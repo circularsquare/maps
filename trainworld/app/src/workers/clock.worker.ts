@@ -220,7 +220,6 @@ function enqueue(msg: ToClock, keptGame?: number, previewAtEdit?: number) {
   cs.queued++;
   cs.messages = cs.messages.then(async () => {
     cs.queued--;
-    if (msg.kind === "pointerMoved") return;
     if (msg.kind === "edit") cs.editsQueued--;
     if (clicks && clicks === cs.waitingStop) cs.waitingStop = undefined;
     if (clicks && clicks.length > 1) return processStops(clicks);

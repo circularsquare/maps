@@ -99,8 +99,9 @@ def far_curve(d, rule):
 
 def registry_rule():
     omit = {"task", "date", "form", "notes", "far_w", "rich_draw", "list_strength",
-            "border", "border_eps", "open_area", "open_area_border"}
+            "border", "border_eps", "open_area", "open_area_border", "domestic_multiplier"}
     rule = {k: v for k, v in RULE.items() if k not in omit}
+    rule["domestic"] *= RULE["domestic_multiplier"]
     factors = json.loads(BORDER_FACTORS.read_text(encoding="utf8"))["factors"]
     codes = sorted({c for pair in factors for c in pair.split(">")})
     table = {a: " ".join("0" if a == b else str(factors[f"{a}>{b}"]) for b in codes) for a in codes}
@@ -733,7 +734,8 @@ def domestic_rates(F, rows, table=None):
         if row["country"] in extras:
             lon, lat, draw = extras[row["country"]]
             holiday = W.km(row["lon"], row["lat"], lon, lat), draw
-        row["fh"] = g7(far_rate(F, [(0, cells, km)], row["inc"], country, makes, holiday))
+        # not inside far_rate: it makes `fx` too, and trips abroad have their own multiplier (border_fit.py)
+        row["fh"] = g7(far_rate(F, [(0, cells, km)], row["inc"], country, makes, holiday) * RULE["domestic_multiplier"])
         if time.monotonic() - started >= 30:
             print(f"market rows: domestic rates for {n} places", flush=True)
             started = time.monotonic()

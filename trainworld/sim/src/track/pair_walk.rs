@@ -9,15 +9,18 @@ pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, target
 pub(super) fn turn_step_clear_with(
     net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize), skip_bp_xo: bool,
 ) -> bool {
-    let ours = [(e << 1 | w, slot), (o << 1 | which as u32, s)];
-    let ports = &net.node_ports[net.end_node(e, w) as usize];
-    !ports.ends().iter().any(|&c| {
+    let skip = |single: u32| skip_bp_xo && single != o && !net.edge_built[single as usize] && net.edge_built[e as usize] && net.is_crossover_single(single);
+    !single_links(net, net.end_node(e, w), [(e << 1 | w, slot), (o << 1 | which as u32, s)], skip)
+}
+
+/// Whether single track ending at node `n`, bar what `skip` names, links to either of `ours`: the ends there, as
+/// (`edge << 1 | end`, slot), of the track a walk comes in on and of the one it goes on along.
+pub(super) fn single_links(net: &Network, n: u32, ours: [(u32, usize); 2], skip: impl Fn(u32) -> bool) -> bool {
+    let [e, o] = ours.map(|(c, _)| c >> 1);
+    net.node_ports[n as usize].ends().iter().any(|&c| {
         let single = c >> 1;
-        if skip_bp_xo && single != o && !net.edge_built[single as usize] && net.edge_built[e as usize] && net.is_crossover_single(single) {
-            return false;
-        }
         let mut slots = net.line_slots(single, false);
-        single != e && slots.len() == 1 && slots.any(|i| {
+        single != e && !skip(single) && slots.len() == 1 && slots.any(|i| {
             let w = c & 1;
             let links = if net.edge_recs[single as usize].recs()[i].join[w as usize].is_link() {
                 net.linked_ends(c, i)

@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -80,6 +81,33 @@ class Domestic(unittest.TestCase):
             self.assertAlmostEqual(t1 / t0, 3.0, delta=1e-12)
             self.assertGreater(base[c]["km"], 0)
             self.assertGreater(base[c]["km_300"], 0)
+
+
+class DomesticMultiplier(unittest.TestCase):
+    def test_comparisons_take_it_off_domestic_trips_only(self):
+        # AA's p, n (near p) and q; BB's b (near q) and c
+        places = {"p": (0.0, "AA"), "n": (1.5, "AA"), "q": (4.5, "AA"), "b": (6.0, "BB"), "c": (13.5, "BB")}
+
+        def figures(held):
+            """What a comparison reads off rows and a rule holding the multiplier `held`, as packed."""
+            rows = {z: {"place": k, "country": cc, "lon": lon, "lat": 0.0, "g": 100.0, "a": 1e6, "ta": 5e6,
+                        "inc": 0.4, "fh": 1e-5 * held, "fx": 1e-5, "tx": 1.0, "near_open": 1.0, "pop": 1e6, "near": []}
+                    for k, (z, (lon, cc)) in enumerate(places.items())}
+            rows["p"]["near"], rows["n"]["near"] = [[1, 500.0 * held]], [[0, 500.0 * held]]
+            rows["q"]["near"], rows["b"]["near"] = [[3, 70.0]], [[2, 70.0]]
+            # both copies of the file: other tests clear borders' cache, so it may no longer be MZ.RULE
+            read = LF.survey_targets.borders.load_longhaul()
+            with patch.dict(MZ.RULE, domestic_multiplier=held), patch.dict(read, domestic_multiplier=held):
+                m =LF.Market(rows=rows, rule=dict(MZ.registry_rule(), border_table={"AA": "0 5", "BB": "2 0"}))
+            pairs = {"domestic far": ("p", "q"), "domestic near": ("p", "n"), "across near": ("q", "b"),
+                     "across far": ("p", "c")}
+            return {k: m.both_ways(m.at[a], m.at[b])[0] for k, (a, b) in pairs.items()}
+
+        base, doubled = figures(1), figures(2)
+        self.assertTrue(all(x > 0 for x in base["domestic far"]))
+        for k, v in base.items():
+            self.assertGreater(v.sum(), 0, k)
+            np.testing.assert_allclose(doubled[k], v, rtol=1e-12, err_msg=k)
 
 
 if __name__ == "__main__":

@@ -49,7 +49,6 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
 
   // Pass: neither reads what a waiting follow-up sends
   chargeShares: "pass",
-  pointerMoved: "pass",
 
   // Preview: read the model and change nothing
   preview: "preview",
