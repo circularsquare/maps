@@ -277,7 +277,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 - **A cable** (T-7883; no button draws one yet) is a kind of track, always double, one track each way (R115, R116,
   `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, crosses at most 1 km of open water (`water_span_m`), joins
-  only cable, never branches and carries one line. Its platforms are 20 m, and its price is US$7M a km on any ground.
+  only cable, never branches and carries one line, however many pieces it is drawn in. Its platforms are 20 m, and its price is US$7M a km on any ground.
   Its stations take no Terminal.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually

@@ -204,8 +204,8 @@ const { wearShare } = await import("./runningCost");
 const rates = { economy: 100, upkeepTrackKm: 350, upkeepViaductKm: 500, upkeepCutKm: 1000, upkeepBoredKm: 1300, upkeepSingle: 0.6 };
 const rail = [35, 50, 100, 130], less = [15, 30, 80, 110];
 const kindRates = {
-  live: { regular: rail, highSpeed: [52.5, 75, 150, 195], streetTram: [21, 30, 60, 78], tram: rail, busway: rail, monorail: rail, rubberTyred: rail },
-  next: { regular: less, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: rail, monorail: less, rubberTyred: less },
+  live: { regular: rail, highSpeed: [52.5, 75, 150, 195], streetTram: [21, 30, 60, 78], tram: rail, busway: rail, monorail: rail, rubberTyred: rail, cable: rail },
+  next: { regular: less, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: rail, monorail: less, rubberTyred: less, cable: rail },
 };
 function trackUpkeep(channel: "live" | "next") {
   for (const [name, want] of Object.entries(kindRates[channel])) [0, 1, -1, -2].forEach((level, k) => {

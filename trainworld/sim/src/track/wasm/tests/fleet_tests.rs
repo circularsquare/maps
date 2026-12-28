@@ -471,7 +471,10 @@ fn t7883_cabins_go_round_at_both_ends() {
         assert_eq!((runs(&b), b.w.svc.lines[id as usize].trains, b.line_type(id)), ([out, back], cabins, TrainType::Cabin as u8), "{shape}");
         assert_eq!((a.fleets()[10], b.fleet_needed()[10]), (cabins[0], cabins[0]), "{shape}");
 
-        assert_eq!(a.set_train_counts(id, 500, 500, 500), 0, "{shape}: {}", a.issues());
+        // (the switch to counts keeps the cabins it has too)
+        for n in [cabins[0], 500] {
+            assert_eq!(a.set_train_counts(id, n, n, n), 0, "{shape}: {}", a.issues());
+        }
         let (ls, tph) = (&a.w.svc.lines[id as usize], a.w.net.line_tph[id as usize]);
         let (n, fit) = (ls.trains[0], ls.round_trip[0] / 12.0);
         assert!(tph.iter().all(|&t| t <= 300.0) && tph[0] > 299.0, "{shape}: {tph:?}");
@@ -518,8 +521,8 @@ fn t7691_type_rows_hold_todays_values() {
     assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
     let trains = [TrainType::Train, TrainType::HighSpeed].map(TrainType::spec);
     assert_eq!(trains.map(|s| (s.top_kmh, s.accel, s.dwell_s, s.riders_scale)), [(140.0, 1.0, 30.0, 0.9375), (320.0, 0.8, 60.0, 0.875)]);
-    // T-7997: what each pays the track per train-km under the next rules, nothing by water
-    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5]);
+    // T-7997: what each pays the track per train-km under the next rules, nothing by water or cable
+    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }

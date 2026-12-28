@@ -599,14 +599,14 @@ fn t7883_what_a_cable_refuses() {
     let last = node_near(&a, 2000.0, 0.0);
     assert_eq!(draw(&mut a, TrackKind::Regular, at(0.0, -3000.0, 1.0), at(1000.0, -3000.0, 1.0), 2), 0, "{}", a.issue_kinds());
     let stops = [tool_station(&mut a, first, 20, "West"), tool_station(&mut a, last, 20, "East")];
-    // the same cable goes on with two more stations, and another one starts 800 m past its end
+    // the same cable goes on with two more stations, and another one starts 400 m past its end
     let from = at_node(&a, last);
     assert_eq!(draw(&mut a, TrackKind::Cable, from, at(3200.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
     let (on, end) = (piece_near(&a, 2600.0, 0.0), node_near(&a, 3200.0, 0.0));
     assert_eq!(a.add_station_as(2, on, 2600.0, 0.0, 20, "Mid".into(), TEMPLATE_SIDE, 2, 2600.0, 0.0), 0, "{}", a.issue_kinds());
     let further = [a.last_stations()[0], tool_station(&mut a, end, 20, "End")];
-    assert_eq!(draw(&mut a, TrackKind::Cable, at(4000.0, 0.0, 1.0), at(4800.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
-    let apart = [node_near(&a, 4000.0, 0.0), node_near(&a, 4800.0, 0.0)];
+    assert_eq!(draw(&mut a, TrackKind::Cable, at(3600.0, 0.0, 1.0), at(4200.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let apart = [node_near(&a, 3600.0, 0.0), node_near(&a, 4200.0, 0.0)];
     let other = [tool_station(&mut a, apart[0], 20, "Other West"), tool_station(&mut a, apart[1], 20, "Other East")];
     let line = |a: &mut TrackApi, stops: [u32; 2]| {
         let id = a.new_line_id();
