@@ -1,5 +1,7 @@
 # T-8141 plan: a real network's end track keeps its bends
 
+**Call made mid-build, 12-28 08:42 (orchestrator, answering t8141's question 1):** Drop item 4, the unit test: the count over the built cities is the proof, and the rule stays one small function in realsave.rs, trace.rs untouched. Instead let realsave print, per city, the longest shortening of a traced stretch against the real one (metres and percent), so a cut-off bend shows in every build's report from now on; keep it to one number on the line it already prints about traces. Question: "Plan item 1 says one small function in realsave.rs and trace.rs stays as it is, while item 4 asks for a unit test of the Milan stretch keeping its length within 5 percent. However, agent_cargo.py check refuses any #[test] or #[cfg(test)] under sim/src/bin/ and agent_cargo.py test runs --lib only, so code only in bin/realsave.rs cannot be unit-tested. Options: (A) Add a small pub fn trace_within (and fallback helper for inner points) in trace.rs without touching trace::trace or Tracer (player tracing in wasm/draw.rs stays untouched), call it from both sites in realsave.rs, and put the unit test"
+
 Cause and probe: notes/T-8138.md. `realsave.rs` traces the track between two stops with `trace::trace`. Its `ease` drops a point it can't round
 to the smallest radius and never asks how far the track then strays, so the end of San Francisco's L (line 20) is 22 m short and Milan's 3
 (line 18) shrinks from 164 to 33 m. No crossover fits there, and the line can't turn.
