@@ -1,6 +1,6 @@
 # T-7302, landing 3: no line is pulled toward the middle of a double
 
-Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, base bf61581c1; nothing run). Takes over from "Changes, landing 3" and "Files, landing 3" in `T-7302-plan.md`; its Step 0 still holds and is named below. **Start after landing 2 is on master.** One landing, about 70 min, Claude Opus. Paths are under `trainworld/`.
+Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, base bf61581c1; nothing run). The check's three fixes (`T-7302-L3-check.md`) are in. Takes over from "Changes, landing 3" and "Files, landing 3" in `T-7302-plan.md`; its Step 0 still holds and is named below. **Start after landing 2 is on master.** One landing, about 70 min, Claude Opus. Paths are under `trainworld/`.
 
 ## The rule
 
@@ -22,7 +22,7 @@ R38, one row reworded, none added. It drops the clause that stops being true and
 - Old (30 words): "Each track draws at its true offset, one width per view, zoom and kind; a line on or off a double shifts toward its middle, still covering its own track."
 - New (14 words): "Each track draws at its true offset, one width per view, zoom and kind."
 
-It is with Anita (asked by the track lead 12-28). **The build doesn't wait for it, the landing does.** The row's code cell loses `lineShiftPx`; its test cell loses the seven tests below. Goals: none gets less true. Lines 3 ("A line leaves its track only to run beside lines it would otherwise overlap") gets truer.
+It is with Anita (asked by the track lead 12-28). **The build doesn't wait for it, the landing does.** The row's code cell loses `lineShiftPx`; its test cell loses the four tests it names that go (`t7025_...`, `t7087_...`, `t7147_station_single_...`, `t7156_...`); `t7147_off_centre_double_draws_on_its_middle` stays in it. Goals: none gets less true. Lines 3 ("A line leaves its track only to run beside lines it would otherwise overlap") gets truer.
 
 ## The change
 
@@ -33,7 +33,7 @@ It is with Anita (asked by the track lead 12-28). **The build doesn't wait for i
 **App**
 3. `railPolylines.ts`: `LINE_PT_STRIDE` is 6, in the same landing (the two are compared at start). `mid` goes from `DrawnLineRow` (`protocolState.ts`), the unpacking, the kept rows and the cut rows; from `networkLines.ts` `windowPoints` and `addAlong` and its callers; from `LanePoints` and `StrokeBuilder.add`.
 4. `bandConstants.ts`: the record's two rail offsets go (10 words to 8, 20 bytes to 16), with `a_rail_off`, `RAIL_OFF_RANGE_M`, `writeRailOff`, `readRailOff`, `lineShiftPx` and `LINE_SHIFT_GLSL`. **`across` stays:** wide joints and picks use it, places or not.
-5. Readers: `strokeEnd` in `rendererShaders.ts` (`shift` keeps only a drawn double's own two sides), the loop chevrons in `oneWayMarks.ts` (their `a_along`; the track marks use the same attribute for something else, so the attribute stays), `pick.ts` (`o0`, `o1` and their part of `maxShift`), `drawnJoins.ts` (its `shift`), `strokeLod.ts` `runBreak` (its last line).
+5. Readers: `strokeEnd` in `rendererShaders.ts` (`shift` keeps only a drawn double's own two sides), the loop chevrons in `oneWayMarks.ts` (their `a_along`; the track marks use the same attribute for something else, so the attribute stays; `loneW`, `extra`, `u_sel_line`, `u_ease` and `u_place_closed` have no other use in that shader and go, with what sets them), `pick.ts` (`o0`, `o1` and their part of `maxShift`), `drawnJoins.ts` (its `shift`), `strokeLod.ts` `runBreak` (its last line).
    `runBreak`: with the offsets gone, a banded line without places needs no break of its own, so the function ends at the check of its places. That also merges more segments in those first seconds.
 6. Dead since landings 1 and 2, no caller left: `railProfile`, `railProfiles`, `railOffAt`, `railFractions` (`networkEdges.ts`) and `railOffsetsM` (`trackStrokes.ts`).
 7. `lineSpreadPx`'s fourth argument is 0 at every call: it goes, in the shader too. `lineGrowth` in `strokeWidth.ts` is called by tests only; the shader's own is live for bare track. If the tests can run the shader's text for it, as they do for other functions there, the TypeScript copy goes. If not, it stays, and the report says so.
@@ -44,19 +44,19 @@ Sim writes it at `wasm/polylines.rs:43-60` and in `sample_mid`; read by `wasm/po
 
 ## Deletes
 
-All names in steps 1 to 7. Tests that check only the pull: `t7025_rows_send_shared_middle`, `t7087_crossover_row_sends_host_middle`, `t7147_station_single_pulls_to_the_double_it_meets`, `t7156_double_fades_to_zero_at_multi_track_joint`, the three `t7183_*`, the T-7025 block of `strokeWidth.test.ts` and the rail offset lines of `bandConstants.test.ts`. **Read each before it goes:** what it says about anything but the pull (where rows start and end, which rows make a pair) moves to the test that owns that. Kept, without their pull asserts: `t7147_off_centre_double_draws_on_its_middle`, `t6565_blueprint_crossover_reads_as_its_split_twin`, `drawnJoins.test.ts`. No fallback stays.
+All names in steps 1 to 7. Tests that check only the pull: `t7025_rows_send_shared_middle`, `t7087_crossover_row_sends_host_middle`, `t7147_station_single_pulls_to_the_double_it_meets`, `t7156_double_fades_to_zero_at_multi_track_joint`, the three `t7183_*`, the T-7025 block of `strokeWidth.test.ts` and in `bandConstants.test.ts` the rail offset lines and the block that looks for the `lineShiftPx` and `loneW` text in `oneWayMarks.ts` (121-136); its `BAND_STRIDE === 10` becomes 8. **Read each before it goes:** what it says about anything but the pull (where rows start and end, which rows make a pair) moves to the test that owns that. Kept, without their pull asserts: `t7147_off_centre_double_draws_on_its_middle`, `t7147_pushed_apart_double_pairs_only_where_one_stroke_covers` (only its `p[6]` assert goes), `t6565_blueprint_crossover_reads_as_its_split_twin`, `drawnJoins.test.ts`. No fallback stays.
 
 About 900 lines out, 60 in.
 
 ## Edit time and worked-out state
 
-Less work: each drawn line point loses a tangent, a middle and an eased sum, and a message about lines is a seventh smaller. No new scan. State: none.
+Less work: each drawn line point loses a middle and an eased sum, and a message about lines is a seventh smaller. No new scan. State: none.
 
 ## Production files
 
 - trainworld/sim/src/track/drawn.rs#SHARED_MID_FADE_M#SharedMidBase#SharedMid#Rail#at_piece_end#line_chainages#end_double#double_mid_from#is_double_crossover#end_meets_multi#has_end_fade#base_shared_mid#shared_mid_ctx#shared_mid_with
 - trainworld/sim/src/track/wasm/polylines.rs#LINE_PT_STRIDE#sample_into#mid_chainages#sample_mid#frame_chainages#pair_end_mid#row_pair_targets#line_polylines_by
-- trainworld/sim/src/track/wasm/polylines_tests.rs#t7025_rows_send_shared_middle#t7087_crossover_row_sends_host_middle#t7147_off_centre_double_draws_on_its_middle#t7147_station_single_pulls_to_the_double_it_meets#t7156_double_fades_to_zero_at_multi_track_joint#t7183_row_meeting_pair_with_converged_rails_fades_to_zero#t7183_stop_near_joint_rows_meet_on_one_value#t7183_four_track_row_cut_from_pair_pulls_to_pair_at_cut
+- trainworld/sim/src/track/wasm/polylines_tests.rs#t7025_rows_send_shared_middle#t7087_crossover_row_sends_host_middle#t7147_off_centre_double_draws_on_its_middle#t7147_pushed_apart_double_pairs_only_where_one_stroke_covers#t7147_station_single_pulls_to_the_double_it_meets#t7156_double_fades_to_zero_at_multi_track_joint#t7183_row_meeting_pair_with_converged_rails_fades_to_zero#t7183_stop_near_joint_rows_meet_on_one_value#t7183_four_track_row_cut_from_pair_pulls_to_pair_at_cut
 - trainworld/sim/src/track/wasm/tests/answer_tests.rs#t6565_blueprint_crossover_reads_as_its_split_twin
 - trainworld/app/src/workers/railPolylines.ts#*
 - trainworld/app/src/workers/protocolState.ts#DrawnLineRow
