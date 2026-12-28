@@ -397,22 +397,15 @@ class CloseCheck(unittest.TestCase):
         box.write(rec)
         return rec
 
-    def review(self, answer="VERDICT: PASS", resume_error=None, busy=None, together=None, **options):
+    def review(self, answer="VERDICT: PASS", resume_error=None, busy=None, **options):
         def run(script, args):
             self.log.append((script, args))
             if script.endswith("_agent.py"):
                 return resume_error
-            if together:
-                together.wait(timeout=10)
             dest = Path(args[args.index("--out") + 1])
-            if "helium" in args:
-                if "readers" in dest.name and not together:
-                    return "quota"
-                dest.write_text("Finding")
-            elif answer is None:
+            if answer is None:
                 return "no quota"
-            else:
-                dest.write_text(answer, encoding="utf-8")
+            dest.write_text(answer, encoding="utf-8")
 
         self.log.clear()
         with mock.patch.object(close_check.run_history, "busy_trees", return_value=busy or {}), \
@@ -460,19 +453,6 @@ class CloseCheck(unittest.TestCase):
         self.review(hold=True, reviewer="astra")
         self.assertEqual(self.log[0][0], "codex_audit.py")
 
-    def test_independent_reads_join_a_pass_before_one_resume(self):
-        from threading import Barrier
-        sim = self.tree / "trainworld/sim"
-        sim.mkdir()
-        (sim / "new.rs").write_text("fn new() {}")
-        self.report()
-        code, msg = self.review(together=Barrier(3))
-        self.assertEqual(code, 0, msg)
-        self.assertEqual(len(self.log), 4)
-        note = self.log[-1][1][-1]
-        for path in ("helium-leftovers.md", "helium-readers.md", msg.split("Review: ")[-1]):
-            self.assertIn(path, note)
-
     def test_code_written_diff_and_suite_permission(self):
         self.git("checkout", "-q", "-b", "tw/t7")
         game = self.tree / "trainworld/app/src/game"
@@ -491,11 +471,9 @@ class CloseCheck(unittest.TestCase):
         self.assertTrue(pending())
         code, msg = self.review("1. Missed reader\nVERDICT: FIX 1\nEND OF ANSWER")
         self.assertEqual(code, 0)
-        self.assertIn("Helium readers failed", msg)
         self.assertIn("1. Missed reader", msg)
-        self.assertCountEqual([s for s, _ in self.log[:-1]], ["gemini_audit.py"] * 2 + ["claude_audit.py"])
+        self.assertEqual([s for s, _ in self.log[:-1]], ["claude_audit.py"])
         self.assertEqual(self.log[-1][0], "gemini_agent.py")
-        self.assertIn("helium-leftovers.md", self.log[-1][1][-1])
         args = dict(self.log)["claude_audit.py"]
         patch = args[args.index("--diff") + 1]
         diff = patch.read_text(encoding="utf-8")
@@ -503,7 +481,6 @@ class CloseCheck(unittest.TestCase):
         self.assertIn("edited", diff)
         self.assertNotIn("registry.json", diff)
         brief = args[args.index("--brief") + 1].read_text(encoding="utf-8")
-        self.assertNotIn("helium-leftovers.md", brief)
         for want in ("new.rs", str(patch), "readers list"):
             self.assertIn(want, brief)
         self.assertEqual(close_check.code_written_info(self.r, "T-7", self.tree, self.maps), ("gemini", None, str(patch)))
