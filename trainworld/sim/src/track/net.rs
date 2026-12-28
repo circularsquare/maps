@@ -954,10 +954,8 @@ pub enum Issue {
     /// A viaduct or cut and cover tunnel over more than `WATER_SPAN_MAX` of unbroken water (T-1930).
     WaterTooLong { edge: u32 },
     Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool },
-    /// T-5439: a rebuild of track (level, type or track count) that would make a flat crossing of `e1` and `e2` not
-    /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross. Also any crossing of a cable
-    /// less than a level apart (`TrackSpec::ring`).
-    FlatCrossing { e1: u32, e2: u32, cable: bool },
+    /// A crossing of a cable less than a level apart (`TrackSpec::ring`, `crossing_issue`).
+    FlatCrossing { e1: u32, e2: u32 },
     NoSuchNode { node: u32 },
     NoSuchEdge { edge: u32 },
     /// T-4080: no such kept bus stop, or one placed outside the world.

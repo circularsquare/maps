@@ -108,6 +108,6 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **What no gate catches**: a country rebuild updates `docs/data-register.md`.
 - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
 - **The landing's figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours: before and after,
-  `agent_cargo.py figures --player typical --gaps --rounds 3 --lines <csv>`, then the same with `--player big`, from Bash (`--own-rows` reads a tree's own `app/src/game`; the figure diff stays on master's rows). Workers are refused `perf_bench.mjs build`: build both dists yourself
+  `agent_cargo.py figures --player typical --rounds 3 --lines <csv>`, then the same with `--player big`, from Bash (`--own-rows` reads a tree's own `app/src/game`; the figure diff stays on master's rows). Workers are refused `perf_bench.mjs build`: build both dists yourself
   and brief the bench worker with `compare <base dist> <tree dist>` only.
 - **Complexity**: note landings whose complexity line went up as one line in the day's summary.

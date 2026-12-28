@@ -1,5 +1,5 @@
 // The two players' saves that speed, memory, edits and trip figures are measured on (T-7590; why these: notes/T-7590.md).
-// player-saves.json names them, for this and for tools/agent_cargo.py. Each is kept in perfbench/saves/.
+// player-saves.json names them. Each is kept in perfbench/saves/.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
