@@ -598,17 +598,15 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `builder.py`, `worker_allowlist.py`: Claude builders run as subagents, and the commands a code worker may run
 - `goals.py`, `tell.py`: Anita's goals, and orchestrator messages for the board
 - `../board/`: Anita's board page (`build.py` writes its data) and the watch over its inbox (`watch.py`)
-- `../mcp/`: local MCP server for an outside agent to play the game through the pointer and UI
 - `startlist.py`: what can start now (agents still working, Up next tasks to launch, tasks to plan), for the board watch's lines.
 - `recurring.py` files the watchdog's rule-file prune and code health review when due and deduplicates nightly failure tasks by key.
 - `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, or Astra on Neon's reviewed builds; Opus when that one fails) that `agent-tree.mjs finish` runs before archiving. Worker runners also ask the other model once per task on the run's first `Fate: done` draft.
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
 - `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner (a tree keeps one build folder under `.tw-trees/_build/` until it closes), full WASM builder sharing shipped builds in `.tw-snap-target/wasm-store` and marking `app/src/wasm/full.json`, Windows spawn-time core/IO pinning (sessions, detached runs, and tools) and the tie that ends a build with its process
-- `gemini_agent.py`, `worker_messages.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_agent.py`, `codex_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude/Astra agents, messages and questions between workers and the orchestrator, cross-model audits, and MCP playtest runner
+- `gemini_agent.py`, `worker_messages.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_agent.py`, `codex_audit.py`, `agy_session.py`: unattended Gemini/Claude/Astra agents, messages and questions between workers and the orchestrator, and cross-model audits
 - `rebuildq.py`, `inbox.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, orchestrator pipe inbox, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)
 - `twpaths.py` (`checks/twpaths.mjs` its twin), `testroot.py`: the maps root, main tree, shared data and own tree, asked at each use (refused to a test without its own root, and the main tree to a worker run); a test's own root
-- `mcp_server.mjs`: local stdio MCP server for `window.trainsworld.bridge`
 
 ### Benches, deploy and tables
 

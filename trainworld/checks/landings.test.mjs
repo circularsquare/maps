@@ -63,7 +63,7 @@ test('the first relevant path depends on the landing and its gates', () => {
     check(borders, area === 'pipeline');
     check(registry, area === 'app/src' || area === 'pipeline');
     check('trainworld/docs/track-rules.md', source);
-    for (const file of ['tools/a.py', 'board/a.js', 'mcp/a.mjs', 'research/a.ts', 'pipeline/a.py']) {
+    for (const file of ['tools/a.py', 'board/a.js', 'research/a.ts', 'pipeline/a.py']) {
       check('trainworld/' + file, !source);
       check('trainworld/' + file, true, true);
     }

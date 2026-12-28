@@ -115,7 +115,7 @@ def command(cmd, out, dur):
         test_s, what = rust_result(out) if kind == "rust" else (0, "")
         done = "timed out" not in out and "moved to the background" not in out
         return kind, "waited on %s%s" % (words, (": " + what) if done and what else " (still going)"), test_s
-    if re.search(r"play\.mjs|claude_play|dev-nowatch|perf_bench|edit_bench|screenshot|playwright", c):
+    if re.search(r"play\.mjs|dev-nowatch|perf_bench|edit_bench|screenshot|playwright", c):
         return "game", "game: " + c[:70], 0
     if re.search(r"\bcores\.py\b|^sleep\b|Start-Sleep", c):
         return "wait", c[:70], 0

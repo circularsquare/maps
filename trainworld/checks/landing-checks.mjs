@@ -49,7 +49,7 @@ export function restarts(paths, own, tables, deletes = false) {
     if (file.endsWith('.md') || /^trainworld\/(notes|docs|wiki|changelog)\//.test(file)) return false;
     if (!file.startsWith('trainworld/')) return !file.includes('/');
     if (tables.has(file)) return pipeline || (app && appFile(file));
-    if (/^trainworld\/(tools|board|mcp|research)\//.test(file) || (pipelineFile(file) && /\.(py|ps1)$/.test(file))) return tooling;
+    if (/^trainworld\/(tools|board|research)\//.test(file) || (pipelineFile(file) && /\.(py|ps1)$/.test(file))) return tooling;
     return true;
   });
 }
