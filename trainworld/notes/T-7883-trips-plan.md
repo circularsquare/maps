@@ -1,6 +1,7 @@
 # Cable cars stage 5: trips (plan, 12-28)
 
-T-8151, stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session.
+T-8151, stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session. Checked 12-28
+(notes/T-7883-trips-check.md, simplest, PASS WITH FIXES; the fixes are folded in here).
 
 ## What is wrong today
 
@@ -44,20 +45,21 @@ each way; even with a sixth of them in the busiest hour that is about 920, below
    test both go (a bus-only stop is only ever served by buses, and their lines are now marked). `stairs_line(l)` is "kind is Train
    or Tram": what pays the boarding cost, and what can share a track's even spacing (`build_graph`), which a cable's single line
    never needs.
-2. **sim, `api/service.rs`**: `NetIn.kind: Vec<u8>` replaces `tram` and `ferry`. `check` refuses a wrong length and an unknown code.
+2. **sim, `api/service.rs`**: `NetIn.kind: Vec<u8>` replaces `tram` and `ferry`. `check` refuses a wrong length, an unknown
+   code, and a stop with a stretch of bus route on a line that isn't marked a bus (without the mark it would quietly count as a train).
    `Service.kind` replaces `pier` and is compared where `pier` was; `tram_stops` reads kind Tram. `api/pass.rs` passes it on.
-3. **sim, the tools**: T-8043 deletes `pack_save_net` and has `demand_mem` read a net the game packed, through `GameNet` in network.rs, so the
-   kind comes from the app's own packing: `GameNet` reads `kind` in place of the tram and ferry keys. `bin/frontier.rs` sets the kind where it
-   sets `tram` now, a bus included. `bin/calib.rs` has only trains: check, no change expected.
-4. **App**: `SnapshotLine.cable?: true` (protocolDemand.ts), set in `clockDemand.ts` from the line's type beside `tram`, carried in
+3. **sim, the tools** (as T-8043 leaves them): `GameNet::from_json` in network.rs takes `kind` in place of `tram` and `ferry`, and its test
+   `every_input_is_taken_or_refused` follows. In `bin/demand_mem.rs` the ferry list for `set_ferry` is worked out from the kinds (empty with no
+   ferry). `bin/frontier.rs` passes Bus for a bus, which it left to the size, and Tram where it sets `tram`. `bin/calib.rs` has only trains.
+   `checks/figure-net.mjs` passes on whatever the game packs: no change.
+4. **App**: `SnapshotLine.cable?: true` (protocolDemand.ts), set in `clockDemand.ts` beside `tram` where the line's type is `"cabin"`, carried in
    `demandClientCores.ts`, and in `demandCache.ts`'s key only when set, so **no stored day of an existing game goes stale**. In
    `demandPack.ts` one function gives a line's kind (ferry, else bus by its `catches`, else tram, else cable, else train) and the
    net gets `kind: Uint8Array` when any is not a train. `demandProtocol.ts`, `SLICED` and `optParts` in `demandClusters.ts`, and `netIn` in
    `demandWorkerTools.ts` follow. `set_ferry` gets 1 where the kind is ferry.
-5. **`checks/t3903-view-fields.mjs`**: `kind` in place of `ferry` and `tram`. **The figures tool** (T-8043, lands first) packs a net the game's own way and
-   `demand_mem` stops on a key it doesn't know: its reader in `network.rs` and `checks/figure-net.mjs` take `kind` in place of the two keys they
-   read by name. A net file packed before this has the old keys: pack it again, keep no reader for both.
-6. **Docs**: demand-kernel.md ("A bus line", Ferries), demand-mode.md (boarding cost: "never on a bus, ferry or cable car"). The wiki is
+5. **`checks/t3903-view-fields.mjs`**: `kind` in place of `ferry` and `tram`. Run it on master first and give both results.
+6. **Docs**: demand-kernel.md ("A bus line", Ferries), demand-mode.md (boarding cost: "never on a bus, ferry or cable car"),
+   track-and-service.md ("Demand tells a bus line by its vehicle holding no more than the largest bus") and the comment saying so in `sim/src/track/bus.rs`. The wiki is
    stage 6's.
 
 Sim and app change together: `NetIn`'s fields are read by name, so build the WASM before the app's typecheck.
@@ -74,13 +76,17 @@ None. No changelog item of its own: it comes with cable cars.
 - One new kernel test: a line of 10-rider cabins every 12 s. It isn't a bus line; its trip costs the same with the boarding
   cost on and off; its wait is 0.1 minutes; its ride weighs 1; 920 riders an hour each way leave its crowding factor at 1 and
   leave nobody behind. The same line marked Train pays 4 more minutes.
-- Unknown code and wrong length are refused.
+- Other setups that move to the kind: `api/tram_tests.rs` (its bus case needs Bus; the wrong-length error's words change from "tram lines" to the new
+  name, the one expected text that does), `api/bus_tests.rs` (without the kind it would quietly become a train), `api/tests.rs` (also reads
+  `svc.pier`), `intercity/tests.rs`.
+- Unknown code, wrong length and a bus stretch on a line that is no bus are refused.
+- The new test's comment cites demand-kernel.md "Access and station-to-station times" and "Loading and crowding", and demand-mode.md "The boarding cost".
 
 ## Budget and size
 
 Trip figures, sim: Rust tests, no figure diff (the landing runs it: expect zero on the player saves, which have no cable). App
 logic: typecheck and one game run with a cable of 3 stations in a dense place, its line's riders above zero and the trip explorer
-showing no "boarding" on its trips. About 200 lines, half of them test setups; 60 to 90 minutes, Sonnet. After stage 4 (T-7883), which has to
+showing no "boarding" on its trips. Stop after two runs that don't show it and report. About 200 lines, half of them test setups; 60 to 90 minutes, Sonnet. After stage 4 (T-7883), which has to
 let a player build one, and after T-8043. It must not run beside another task in sim/src/demand.
 
 ## Done when
@@ -105,6 +111,7 @@ code tells a line's kind from its vehicle's size.
 - `trainworld/app/src/workers/demandClusters.ts#SLICED#optParts`
 - `trainworld/app/src/workers/demandWorkerTools.ts#*`
 - `trainworld/checks/t3903-view-fields.mjs`
-- `trainworld/checks/figure-net.mjs`
+- `trainworld/sim/src/track/bus.rs#*`
 - `trainworld/docs/demand-kernel.md`
 - `trainworld/docs/demand-mode.md`
+- `trainworld/docs/track-and-service.md`
