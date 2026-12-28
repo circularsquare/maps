@@ -19,7 +19,7 @@ def ring(radius):
 
 def metro_runs(graph, hops):
     cmap, _ = map_chains(graph, {"lines": [{"kind": "metro"}]}, [hops])
-    return line_items(hops, cmap, {0: graph.len[0]})
+    return line_items(hops, cmap, graph)
 
 
 class ClosedCorridorTests(unittest.TestCase):
@@ -52,6 +52,34 @@ class ClosedCorridorTests(unittest.TestCase):
         runs = metro_runs(graph, hops)
         self.assertEqual(len(runs), 1)
         self.assertEqual(runs[0][3][1], [40, 150])
+
+
+def sampled(length, master, along):
+    """A chain's mapping as map_chains gives it: samples every 10 m, each at `along(d)` of `master(d)`."""
+    a = np.arange(0.0, length + 1, 10.0)
+    return a, np.array([master(d) for d in a]), np.array([float(along(d)) for d in a]), np.ones(len(a))
+
+
+class JumpTests(unittest.TestCase):
+    """A run ends where the line goes between two places the master joins only the long way."""
+
+    def spans(self, hops, cmap, master):
+        graph = _fake_graph([(master, 0, 1, 1, 4)])
+        return [(al[0], al[-1], sorted(st)) for _, m, al, st, _ in line_items(hops, cmap, graph) if m == 0]
+
+    def test_a_loop_whose_far_end_lies_beside_its_start(self):
+        # Seoul Line 6 at Eungam: the track into the loop lies beside the loop's last metres first
+        loop = [[0, 0], [1500, 0], [1500, 1500], [0, 1500], [0, 20]]
+        cmap = {0: sampled(5980, lambda d: 0, lambda d: d),
+                1: sampled(160, lambda d: 1 if d < 120 else 0, lambda d: d if d < 120 else 5980 if d < 150 else 0)}
+        hops = [{"legs": [(1, 120, 160), (0, 0, 1000)]}, {"legs": [(0, 1000, 5980)]}]
+        self.assertEqual(self.spans(hops, cmap, loop), [(5980, 5980, [0]), (0, 5980, [1, 2])])
+
+    def test_places_as_far_apart_as_their_alongs_stay_one_run(self):
+        # a snap between hops, or a crossover dropped, further along one stretch of track
+        cmap = {0: sampled(2000, lambda d: 0, lambda d: d), 1: sampled(20, lambda d: 1, lambda d: d)}
+        hops = [{"legs": [(0, 0, 500), (1, 0, 20), (0, 600, 1400)]}]
+        self.assertEqual(self.spans(hops, cmap, [[0, 0], [2000, 0]]), [(0, 1400, [0, 1])])
 
 
 class OneStopPerTrackTests(unittest.TestCase):
