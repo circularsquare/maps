@@ -67,7 +67,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
-- T-8127 [P2] {L:loading} The city you look at shows figures while loading
+- T-8127 [P2] {L:loading} The city you look at shows figures while loading (taking, 2026-12-28, agent t8127)
   - Context: Lost on 12-21 with T-7305: while a big save loads, the city in view waits about 190 s for its trips. Second plan (notes/T-8127-plan.md): the load's workers solve every city's morning first and send each city's figures at once: about 20 s after the lines, a pan at once. Astra, 85 min, after its check.
   - Goal: While a save loads, the city on screen gets an estimate within seconds, marked as calculating, and the save isn't ready later
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
@@ -461,6 +461,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped (taking, 2026-12-28, agent t8128)
   - Context: From T-7549: Melbourne, Berlin, Osaka, Moscow, Saint Petersburg, Hong Kong, Madrid and Fukuoka built again 12-28 with the curve fix (scratch/t7549/out). Five run every line; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways. Compare each with its shipped file and open it in the game before shipping. Toronto is still to build.
   - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
+- T-8131 [P2] {L:real-networks} New games on a real network keep its running side (taking, 2026-12-28, agent t8131)
+  - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
+  - Goal: A new game on any real network runs on the side its save was built with, from one source
 
 ## Held features
 
