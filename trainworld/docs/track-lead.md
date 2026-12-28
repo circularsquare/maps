@@ -27,7 +27,7 @@ the orchestrator for it.
 2. **Cause:** read the code until the cause is known, and ask which other complaints it explains. For a repeat, say first why the last fix
    didn't reach her. One cause under several tasks becomes one plan, and the others are folded into it.
 3. **Plan:** `notes/T-###-plan.md`, after `artifacts/trainworld/scratch/orchestrator/planner-brief.md`. The lead writes it or briefs a helper and
-   owns the result. Then the plan check and the three Helium reads (`docs/orchestrator/agents.md` "Plan before launch"), started by the lead.
+   owns the result. Then the plan check (`docs/orchestrator/agents.md` "Plan before launch"), started by the lead.
 4. **Hand over:** one message to the orchestrator: the task, the plan's path, the check's verdict, her calls, what it waits for. The
    orchestrator starts it when files, cores and slots allow, and keeps the lead's order among track tasks unless something blocks it.
 5. **While it builds:** a question about the design, or a stop on a settled part of the plan, comes to the lead, who answers at the top of
