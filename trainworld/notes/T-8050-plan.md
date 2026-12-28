@@ -234,3 +234,9 @@ Goes: `leave_copy`, `reclose_exact_loop`, the rest of `share_ends`, `share_run_e
 **Estimate:** 20 min for the first step, 90 more if built. Opus.
 
 VERDICT: simplest
+
+## To settle before it starts (12-27, from the fix study)
+
+Two lists of a line's stops outlive this plan: `LineData.stops`, which `sync_stops` keeps filled (section 7; behind 4 of the 5 stop faults of
+12-20 to 12-27), and `RoutedBack.stops` (`sim/src/track/net.rs`, the way back's stored stations, behind T-7902), which no plan names. Say for
+each whether it goes here, in T-8054, or why it has to stay. Source: artifacts/trainworld/review/fix-study-2026-12-27/summary-fixes.md.
