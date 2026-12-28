@@ -613,7 +613,8 @@ notes/T-3817.md]
   timetable, or on its line in the chart, picks it: its column is tinted in its line's ink, its chart line drawn lit as on a
   hover, and a band opens over the hour marks (the table steps down) with a stepper over its column (1 min a
   click, Shift 15 s, Ctrl 10 min, or click the value to type in seconds, `m:ss`, or `1m30s`; the arrows' hovers say how far it can still
-  go, and with no room left, what stops it). This is the tightest range of the train and those timed with it (`move_room`). Another line's
+  go, and with no room left, what stops it). The value of a train that has left is what its departure is moved from the next day;
+  its column and bullet stay as it ran. This is the tightest range of the train and those timed with it (`move_room`). Another line's
   train can stop it sooner. A click elsewhere in the table or
   chart, a switch of direction or day, or Esc lets it go (Esc closes the window on the second press). A press on the arrows
   neither drags the table nor lets it go. The pick is kept by its line, run and departure in the line's pattern (`lineTrips`' `at`),

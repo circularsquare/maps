@@ -133,14 +133,9 @@ impl TrackWorld {
         let trips = self.svc.line_trips_on(net, l, row, dep - dur - hcap - earlier - 120.0, dep + 2.0 * hcap + later + 120.0);
         let Some(me) = trips.iter().find(|t| t.run == run && (t.dep - dep).abs() < 0.5) else { return Err(none(Why::NoTrain)) };
         let base = me.draw - me.moved as f64;
-        // the game's own moves (the gap's, auto-space's) are not the player's: a step starts from the player's
-        let cur = match self.svc.moves_of(l).iter().any(|m| m.kind.derived()).then(|| self.svc.lattice(net, l)).flatten() {
-            Some(lat) => {
-                let ng = moves::player(&self.svc.moves_of(l));
-                moves::secs(&ng, run as usize, me.dep, me.hw, lat.shift + lat.lead, row.unwrap_or_else(|| lat.row_at(me.dep)))
-            }
-            None => me.moved as f64,
-        };
+        // a step starts from the player's stored move: not the game's own (the gap's, auto-space's), and not what a train that
+        // has left ran
+        let cur = self.svc.lattice(net, l).map_or(me.moved as f64, |lat| lat.secs_now(&moves::player(&self.svc.moves_of(l)), me, row));
         let stand = |r: u8| ls.close_stand(r as usize).min(TURN_MIN_S);
         let stops = net.line_stops(line);
         let (first, last) = if run == 0 { (stops.first(), stops.last()) } else { (stops.last(), stops.first()) };

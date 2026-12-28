@@ -13,25 +13,25 @@ fn api_on(w: TrackWorld) -> TrackApi {
 }
 
 /// `line_trips`' rows: profile, departure as drawn, end, next, departure in the pattern, seconds moved, who moved it,
-/// other line (NaN for none), other departure time of day (NaN for none).
-fn rows(a: &TrackApi, l: u32, t0: f64, t1: f64) -> Vec<[f64; 9]> {
+/// other line (NaN for none), other departure time of day (NaN for none), seconds moved now.
+fn rows(a: &TrackApi, l: u32, t0: f64, t1: f64) -> Vec<[f64; 10]> {
     let v = a.line_trips(l, t0, t1);
-    assert_eq!(a.line_trip_stride(), 9);
-    assert_eq!(v.len() % 9, 0);
-    v.chunks(9).map(|c| c.try_into().unwrap()).collect()
+    assert_eq!(a.line_trip_stride(), 10);
+    assert_eq!(v.len() % 10, 0);
+    v.chunks(10).map(|c| c.try_into().unwrap()).collect()
 }
 
-fn bits(v: &[[f64; 9]]) -> Vec<[u64; 9]> {
+fn bits(v: &[[f64; 10]]) -> Vec<[u64; 10]> {
     v.iter().map(|r| r.map(f64::to_bits)).collect()
 }
 
-fn run_of(a: &TrackApi, r: &[f64; 9]) -> u32 {
+fn run_of(a: &TrackApi, r: &[f64; 10]) -> u32 {
     (r[0] as u32 / (a.profile_slots() * a.profile_vars())) % 2
 }
 
 /// A mid-morning departure of run 0 of day 2 with neighbours both sides.
-fn pick(a: &TrackApi, l: u32) -> [f64; 9] {
-    let v: Vec<[f64; 9]> = rows(a, l, 2.0 * DAY + 8.0 * 3600.0, 2.0 * DAY + 11.0 * 3600.0).into_iter().filter(|r| run_of(a, r) == 0).collect();
+fn pick(a: &TrackApi, l: u32) -> [f64; 10] {
+    let v: Vec<[f64; 10]> = rows(a, l, 2.0 * DAY + 8.0 * 3600.0, 2.0 * DAY + 11.0 * 3600.0).into_iter().filter(|r| run_of(a, r) == 0).collect();
     assert!(v.len() >= 3, "{} departures", v.len());
     v[v.len() / 2]
 }
@@ -58,8 +58,8 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
     assert!(me[1] == t[1] + 60.0 && me[5] == 60.0 && me[6] == 1.0, "{me:?}");
     // only it and the trip of the train that runs it (its next departure) change; rows found by run and pattern departure, since
     // the moved one may change places in the order drawn
-    let same = |b: &[f64; 9]| now.iter().any(|n| n.map(f64::to_bits) == b.map(f64::to_bits));
-    let changed: Vec<[f64; 9]> = base.iter().filter(|b| !same(b)).copied().collect();
+    let same = |b: &[f64; 10]| now.iter().any(|n| n.map(f64::to_bits) == b.map(f64::to_bits));
+    let changed: Vec<[f64; 10]> = base.iter().filter(|b| !same(b)).copied().collect();
     assert!(changed.len() <= 2 && changed.iter().all(|r| r[4] == t[4] || r[3] == t[1]), "{changed:?}");
     let mut steps = 1;
     while a.move_train(c, 0, t[4], 60.0) == 0 {
@@ -116,7 +116,7 @@ fn a_train_timed_with_a_moved_one_reads_as_moved_with_it() {
     let mine = rows(&a, local, t0, t1);
     assert!(mine.iter().any(|r| r[4] == t[4] && r[5] == 30.0 && r[6] == 1.0), "the local, by the player");
     assert_eq!(mine.iter().filter(|r| r[6] != 0.0).count(), 1);
-    let theirs: Vec<[f64; 9]> = rows(&a, express, t0 - 7200.0, t1 + 7200.0).into_iter().filter(|r| r[6] != 0.0).collect();
+    let theirs: Vec<[f64; 10]> = rows(&a, express, t0 - 7200.0, t1 + 7200.0).into_iter().filter(|r| r[6] != 0.0).collect();
     assert!(theirs.len() == ps.len() && theirs.iter().all(|r| r[6] == 2.0 && r[5] == 30.0), "{theirs:?} for {ps:?}");
 }
 
@@ -134,7 +134,7 @@ fn a_train_that_ran_moved_reads_the_move_it_ran() {
     assert!(a.w.svc.moves_of(c as usize).is_empty() && a.w.svc.eras_of(c as usize).len() == 1);
     let all = rows(&a, c, t[1] - 3600.0, now + 3600.0);
     let me = all.iter().find(|r| r[4] == t[4] && run_of(&a, r) == 0).unwrap();
-    assert!(me[5] == 60.0 && me[6] == 1.0, "{me:?}");
+    assert!(me[5] == 60.0 && me[6] == 1.0 && me[9] == 0.0, "{me:?}");
     assert!(all.iter().filter(|r| r[4] >= now).all(|r| r[5] == 0.0 && r[6] == 0.0), "the trains after it run unmoved");
 }
 
@@ -166,7 +166,7 @@ fn moved_trains_reset_in_one_edit_and_a_weekend_move_is_the_weekends_only() {
     let rest = (2..14i64).find(|&d| row_of_day(d) == 1).unwrap();
     let (t0, t1) = at(wk);
     let base = rows(&a, c, t0, t1);
-    let v: Vec<[f64; 9]> = base.iter().filter(|r| run_of(&a, r) == 0).copied().collect();
+    let v: Vec<[f64; 10]> = base.iter().filter(|r| run_of(&a, r) == 0).copied().collect();
     assert!(v.len() >= 5, "{} departures", v.len());
     let picked = [v[0], v[2], v[4]];
     for t in picked {
@@ -185,7 +185,7 @@ fn moved_trains_reset_in_one_edit_and_a_weekend_move_is_the_weekends_only() {
     // a weekend day's train
     let (r0, r1) = at(rest);
     let rbase = rows(&a, c, r0, r1);
-    let rv: Vec<[f64; 9]> = rbase.iter().filter(|r| run_of(&a, r) == 0).copied().collect();
+    let rv: Vec<[f64; 10]> = rbase.iter().filter(|r| run_of(&a, r) == 0).copied().collect();
     assert!(rv.len() >= 3, "{} weekend departures", rv.len());
     let t = rv[rv.len() / 2];
     assert_eq!(a.move_train(c, 0, t[4], 60.0), 0, "{}", a.issues());
@@ -215,13 +215,13 @@ fn gap_moved_trip_names_the_other_line_and_time() {
     let a = api_on(w);
     let (t0, t1) = (2.0 * DAY, 3.0 * DAY);
     let slow_rows = rows(&a, slow, t0, t1);
-    let gap: Vec<[f64; 9]> = slow_rows.iter().copied().filter(|r| r[6] == 3.0).collect();
+    let gap: Vec<[f64; 10]> = slow_rows.iter().copied().filter(|r| r[6] == 3.0).collect();
     assert!(!gap.is_empty(), "some trains of the slower line were moved by the 90 s gap");
     for r in &gap {
         assert_eq!(r[7], fast as f64, "other line is the faster line: {r:?}");
         assert!(r[8].is_finite() && (0.0..DAY).contains(&r[8]), "other departure time of day: {r:?}");
     }
-    let plain: Vec<[f64; 9]> = slow_rows.iter().copied().filter(|r| r[6] == 0.0).collect();
+    let plain: Vec<[f64; 10]> = slow_rows.iter().copied().filter(|r| r[6] == 0.0).collect();
     assert!(plain.iter().all(|r| r[7].is_nan() && r[8].is_nan()), "unmoved trips have no other train");
 }
 
@@ -249,7 +249,7 @@ fn close_refusal_names_partner_line_only_for_other_line() {
         })
         .expect("a local with a train timed behind it");
     // Move the express train after our partner earlier so the partner's neighbour is the tightest upper limit.
-    let exp_rows: Vec<[f64; 9]> = rows(&a, express, t[1] - 3600.0, t[1] + 3600.0)
+    let exp_rows: Vec<[f64; 10]> = rows(&a, express, t[1] - 3600.0, t[1] + 3600.0)
         .into_iter()
         .filter(|r| run_of(&a, r) == 0)
         .collect();
