@@ -763,8 +763,8 @@ fn missed_trips(w: &mut TrackWorld, local: u32) -> std::collections::BTreeSet<(u
 /// no local leaves a station well before the one ahead of it.
 fn late_locals_at_a_merge_leave_right_behind() {
     let (mut w, n, local, express) = shinkansen_joined(true);
-    for (id, k) in [(local, 10), (express, 9)] {
-        w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
+    for id in [local, express] {
+        w.apply(Op::AutoTrains { id, auto: None, trains: Some([10, 10, 0]) }).unwrap();
     }
     set_passing(&mut w, &n[1..6], true);
     let h = 3600.0 / w.net.line_tph[express as usize][0] as f64;
