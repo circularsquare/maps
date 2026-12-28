@@ -36,7 +36,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7783** (one message adds, drops or moves a stop or waypoint), then **T-8147** (a stop added after a station goes right after it, waypoint or not) | plan decided 12-28 (its top); A waits only for T-8055 now, then B. Her word for it: "all hidden from the player" | none unless it stops. I read its section 5: only quick clicks get better, fine. T-8147 makes D4 true as written, so no row changes |
 | **T-7229** (takes in T-7244): a planned crossover is a real junction from the start. Her 12-27 "ok yes lets do neat" (so the handoff's "held on her word" is out of date) | option 2 of `notes/T-7229-design2.md`, 4 or 5 landings; all it waited for is on master | **write a fresh plan**, after T-7911's proposal; stop if the code gets no simpler. The biggest thing I owe |
 | **T-6334** (goal Track 8, fewer rules), **T-6606** (goal Track 1, new layouts in the edit check) | all they waited for is on master (T-7302, T-8106, T-8017, T-8050, T-7781) | T-6334: every row that changes goes to her once, old and new text, wording checked first (below). T-6606: the orchestrator's to start |
-| **T-7911** (P2 since 12-28) terminals as players expect. Her 12-26: not urgent, "for future updates" | `notes/T-7911.md`, players' words and what the code does; not designed. Her 12-24 stands: "yes using both platforms at end of line needs terminal." | **first thing I do**: design it, then a proposal to her before any build |
+| **T-7911** (P2) terminals as players expect; about 12 players, the top complaint in the 12-28 sweep | designed, last section of `notes/T-7911.md`: one rule, every platform trains can reach at a Terminal left on A, and tail turns stop on both sides (takes in T-8157). Row E30 changes | waiting for her yes to design and row. Then ask the orchestrator for the count named there, then two plans |
 | **T-7961** (crossovers where trains must turn away from a stop) | causes in `notes/T-7960.md` | needs R80 changed, so her word. Not before T-7229 |
 | **T-7469** (newer saves also list lines that stopped while loading) | `notes/T-7570-plan.md` | its wording and two questions go to her when she has room |
 | **T-8132** landing 1 (a crossover finds a place before or after a bend) | built, checked (798025629), in the next round | read its report for two things it leaves: `spot_between`, and a Terminal's second crossover beside the first in a bend |
@@ -55,7 +55,7 @@ Seoul line 6 "1/1 trains an hour"; fanassymic's bypass on a running line; javer'
 
 ## Waiting on her
 
-Nothing of mine is open (12-28 11:30). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
+One ask filed 12-28: the terminals design with row E30 (T-7911). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
 
 ## Settled, don't ask again
 
