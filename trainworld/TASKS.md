@@ -511,7 +511,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners (taking, 2026-12-28, agent t7182)
+- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners
   - Context: The walk (checks/walk.mjs) has not run since 12-15: its guard against newer commits stops it on nearly every build. Fix that, and let it read the drawing banners on three held saves. Simpler form from notes/T-7182-check.md, about 40 lines. Would not have caught T-8185. Plan: notes/T-7182-plan.md
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
@@ -528,7 +528,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
+- T-8046 [P3] {L:checks} {waits:T-8151 on master (same demand files), plan written} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
