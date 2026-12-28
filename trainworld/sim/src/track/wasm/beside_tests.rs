@@ -51,6 +51,64 @@ fn beside_start_stays_put() {
     let pv = s.preview_route(&[0.0, 0.0, 800.0, 10.0, 0.0, 0.0, 0.0, 3000.0, 10.0, 0.0], &[], 1, false);
     assert_eq!(pv[0], 1.0, "single beside single: {}", s.issues());
     assert!((first(&pv).1 - 4.0).abs() < 0.01, "single beside single at {:?}", first(&pv));
+
+    // T-6906: with a passing track on one side of a station, each side is measured from its own outermost track, and
+    // only along the stretch beside; whichever way the track was drawn
+    for (x0, x1) in [(0.0, 6000.0), (6000.0, 0.0)] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_route_tangent(true);
+        a.set_track_spacing(4.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, x0, 0.0, 0.0, 0.0, 0.0, x1, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e = live(&a)[0];
+        assert_eq!(a.add_station(2, e, 1000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+        let m = a.last_stations()[0];
+        assert_eq!(a.add_passing_tracks(&[m]), 0, "{}", a.issues());
+        // passing tracks lie both sides: take off the one on the -y side
+        let at = |a: &TrackApi, x: f64| super::test_util::scenes::piece_near(a, x, 0.0);
+        let st = at(&a, 1000.0);
+        let low = (0..4).find(|&s| a.w.net.track_pos_at(st, a.w.net.edge_recs[st as usize].recs()[s].key, a.w.net.project(st, 1000.0, 0.0).0).1 < -5.0);
+        assert_eq!(a.delete_station_track(&[st], &[low.expect("a track 6 m out") as u8], &[], m), 0, "{}", a.issues());
+        let (st, far) = (at(&a, 1000.0), at(&a, 4000.0));
+        assert!(st != far && a.w.net.edge_recs[st as usize].n() == 3 && a.w.net.edge_recs[far as usize].n() == 2, "{:?}", live(&a).iter().map(|&p| (p, a.w.net.node_x[a.w.net.edge_a[p as usize] as usize], a.w.net.node_x[a.w.net.edge_b[p as usize] as usize], a.w.net.edge_recs[p as usize].n())).collect::<Vec<_>>());
+        for (piece, x, plus, minus) in [(st, 1000.0, 10.0, 6.0), (far, 4000.0, 6.0, 6.0)] {
+            for y in [1.0, -1.0] {
+                let side = a.start_side_on(piece, &[0.0, 0.0, x, 20.0 * y, 0.0]);
+                let want = if y > 0.0 { plus } else { minus };
+                let gap = a.beside_gap(piece, piece, side, 1);
+                assert!((gap - want).abs() < 1e-6, "drawn from {x0}, at {x}, y side {y}: {gap} m, not {want}");
+            }
+        }
+        // from a node short of the station, the passing track between it and the end's piece counts
+        let near = at(&a, 400.0);
+        let node = [a.w.net.edge_a[near as usize], a.w.net.edge_b[near as usize]].into_iter().find(|&n| a.w.net.node_x[n as usize] > 1.0 && a.w.net.node_x[n as usize] < 5999.0).unwrap();
+        a.set_route_beside(u32::MAX, far);
+        let pv = a.preview_route(&[1.0, node as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 20.0, 0.0], &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{}", a.issues());
+        let end = pv[5 + (pv[3] as usize - 1) * 4 + 1];
+        // a start on the middle line takes the side the end is dragged to
+        a.set_route_beside(st, st);
+        let pv = a.preview_route(&[0.0, 0.0, 1000.0, 0.0, 0.0, 0.0, 0.0, 1060.0, -20.0, 0.0], &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{}", a.issues());
+        let start = first(&pv).1;
+        assert!((end - 10.0).abs() < 0.01 && (start + 6.0).abs() < 0.01, "drawn from {x0}: from a node the end is {end} m out (10), from the middle line the start {start} (-6)");
+        // from track that doesn't connect, the whole run's widest
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 2000.0, 0.0, 0.0, 0.0, 6000.0, 2000.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let apart = super::test_util::scenes::piece_near(&a, 3000.0, 2000.0);
+        assert!((a.beside_gap(apart, at(&a, 4000.0), 1.0, 1) - 10.0).abs() < 1e-6);
+        // from the joint of a wide and a narrow piece, only the side toward the end's piece counts
+        let far = at(&a, 4000.0);
+        let joint = [a.w.net.edge_a[far as usize], a.w.net.edge_b[far as usize]].into_iter().find(|&n| a.w.net.node_x[n as usize] > 1.0 && a.w.net.node_x[n as usize] < 5999.0).unwrap();
+        a.set_route_beside(u32::MAX, far);
+        let pv = a.preview_route(&[1.0, joint as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 20.0, 0.0], &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{}", a.issues());
+        let end = pv[5 + (pv[3] as usize - 1) * 4 + 1];
+        // a placed start stays by its own piece while the end is over track that doesn't connect
+        a.set_route_beside(far, apart);
+        let pv = a.preview_route(&[0.0, 0.0, 4000.0, 20.0, 0.0, 0.0, 0.0, 3000.0, 2010.0, 0.0], &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{}", a.issues());
+        let start = first(&pv).1;
+        assert!((end - 6.0).abs() < 0.01 && (start - 6.0).abs() < 0.01, "drawn from {x0}: from the joint the end is {end} m out (6), with the end over other track the start {start} (6)");
+    }
 }
 
 /// The one piece there is, a curve that ramps up and down on it, split by the player's split edit 50 m before the ramp up
@@ -115,7 +173,7 @@ fn beside_ends_inside_a_curve() {
     ] {
         let straight = [Pi::new(req[2], req[3], 0.0, Lv::GROUND), Pi::new(req[7], req[8], 0.0, Lv::GROUND)];
         assert!(!beside::route_crosses(&straight, f.w.net.edge_pieces(hairpin), false, 0.0), "{label}: plain route should clear track");
-        assert!(matches!(f.beside_ends(&req, hairpin, hg, 4), beside::BesideEnds::Folds), "{label}: expected BesideEnds::Folds");
+        assert!(matches!(f.beside_ends(&req, f.beside_lie(&req, None, hairpin, 4).unwrap(), 4), beside::BesideEnds::Folds), "{label}: expected BesideEnds::Folds");
         f.set_route_beside(u32::MAX, hairpin);
         let pv = f.preview_route(&req, &[], 4, false);
         assert_eq!(pv[0], 0.0, "{label}: preview should be refused");
@@ -213,7 +271,7 @@ fn beside_ends_inside_a_curve() {
         ("outside", -1.0, -gap_c, 2000.0 + gap_c, 1950.0),
     ] {
         let req = [0.0, 0.0, 50.0, sy, 0.0, 0.0, 0.0, ex, ey, 0.0];
-        let beside::BesideEnds::Line(_, pis, _, _, _) = c.beside_ends(&req, e_last, gap_c, 2) else {
+        let beside::BesideEnds::Line(_, pis, _, _, _) = c.beside_ends(&req, c.beside_lie(&req, None, e_last, 2).unwrap(), 2) else {
             panic!("{label}: expected BesideEnds::Line");
         };
         assert_eq!(pis.len() / 4, 1, "{label}: expected 1 corner, got {}", pis.len() / 4);
@@ -253,7 +311,7 @@ fn beside_ends_inside_a_curve() {
         let (e0, e1) = (pcs[0], *pcs.last().unwrap());
         let gap_d = d.beside_gap(e0, e1, 0.0, 2);
         let req = [0.0, 0.0, 100.0, -gap_d, 0.0, 0.0, 0.0, 1250.0 + gap_d * 0.8660254, 2165.0635 + gap_d * 0.5, 0.0];
-        let beside::BesideEnds::Line(b_ends, pis, _, _, _) = d.beside_ends(&req, e1, gap_d, 2) else {
+        let beside::BesideEnds::Line(b_ends, pis, _, _, _) = d.beside_ends(&req, d.beside_lie(&req, None, e1, 2).unwrap(), 2) else {
             panic!("{label}: expected BesideEnds::Line");
         };
         assert_eq!(pis.len() / 4, want_corners, "{label}: expected {want_corners} corner(s), got {}", pis.len() / 4);
@@ -313,7 +371,7 @@ fn beside_ends_inside_a_curve() {
     let (e0, e1) = (pcs[0], *pcs.last().unwrap());
     let gap_s = s.beside_gap(e0, e1, 0.0, 2);
     let req = [0.0, 0.0, 100.0 * ux - uy * gap_s, 100.0 * uy + ux * gap_s, 0.0, 0.0, 0.0, 1400.0 * ux - uy * gap_s, 1400.0 * uy + ux * gap_s, 0.0];
-    let beside::BesideEnds::Line(_, pis, _, _, _) = s.beside_ends(&req, e1, gap_s, 2) else {
+    let beside::BesideEnds::Line(_, pis, _, _, _) = s.beside_ends(&req, s.beside_lie(&req, None, e1, 2).unwrap(), 2) else {
         panic!("diag straight: expected BesideEnds::Line");
     };
     assert!(pis.is_empty(), "diagonal straight with joints 400 m apart should give 0 corners, got {}", pis.len() / 4);
