@@ -1,5 +1,7 @@
 # T-8157 plan: riders board where trains stand again after turning past the station
 
+**Call made mid-build, 12-28 12:18 (orchestrator, to t8157):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8157-T-8157-code-written-20261228121753655911-opus.md). Finish the tests, notes and changelog.
+
 Written 2026-12-28 by the track lead against master d6f93d919, read only. The player's save was read with the built simulation (no
 build, no trip calculation). Paths are under `trainworld/sim/src/track/` unless they start otherwise. One landing.
 
