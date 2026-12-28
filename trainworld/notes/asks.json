@@ -14,10 +14,10 @@
     "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-40",
-    "title": "Pick platforms without a switch, and other lines' platforms shown",
-    "text": "Her 12-28: 'we should communicate which platforms are being used for which lines ... how to design that / how to adjust our existing designs'. Design: notes/platforms-per-line-design.md. (1) The Pick platforms button goes away: in Edit stops, zoomed in, each station the line stops at shows its platforms; click another to move the stop there; A shows at the ends. Other stations keep one circle. (2) Edit stops shows other lines' gray symbols on those platforms for every line, not only with Exact stops. (3) The station panel's Platforms picture also shows for joined stations. (4) Hint: 'Click a circle to add or remove a stop. Zoom in to pick its platform. Right click one to loop back there. Press Enter when done.' Worse: zoomed in, taking off a stop served both ways is two clicks. OK to plan and build?",
+    "id": "a-2026-12-28-42",
+    "title": "Click several platforms at a line's last station",
+    "text": "Go ahead with this? At a line's last station the lit platforms are the ones its trains use. Click a platform to add it, click a lit one to take it off. It stays one stop. The A and the Pick platforms switch go. A new stop takes two platforms no other line uses, not every platform (this replaces her yes of 12-28 morning). More than one still needs a Terminal, and clicking a second one plans it with its price. Design: notes/platforms-per-line-design.md.",
     "since": "2026-12-28",
-    "by": "track-lead"
+    "by": "track lead"
   }
 ]
