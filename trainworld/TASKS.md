@@ -316,7 +316,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track (taking, 2026-12-28, agent t6187)
+- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track
   - Context: Her 12-11 playtest. By reading, ordinary two-track curves can't disagree any more (notes/T-6187.md). What's left: with 3 or more tracks, or tracks further apart, ghost_tangent in stroke.rs uses the plain smallest radius and the worker route_min_radius. One line, then one look at a tight U-turn, two tracks and four. After T-7999.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
@@ -367,7 +367,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
+- T-8055 [P3] {L:track-simplify} A loop's first stop is stored once (taking, 2026-12-28, agent t8055n)
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
 - T-8065 [P3] {L:track-simplify} A line's way back keeps no second stop list
@@ -441,7 +441,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped
   - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
-- T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend
+- T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend (taking, 2026-12-28, agent t8132)
   - Context: Landing 1 of notes/T-8132-plan.md {after:T-8116}, checked, track lead agrees. 22 lines are left out of 11 rebuilt and trial cities. On about 8 the nearest place for the crossover at the line's end lies in a sharp bend and the game gives up there. San Francisco's L and one of Milan's 3s aren't explained: settled first, with a stop rule.
   - Goal: A line that ends just before a sharp bend gets its crossover before or after it, for players and for the city builder
 - T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing
