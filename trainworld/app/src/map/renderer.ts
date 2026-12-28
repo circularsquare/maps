@@ -238,9 +238,8 @@ export class NetworkRenderer {
    * tracks (picking); the same in metres for trains */
   bandPx = 0;
   bandShiftM = 0;
-  /** how far lines are side by side at the last draw (0-1); and that times the CSS px a metre is drawn (picking) */
+  /** how far lines are side by side at the last draw (0-1) */
   bandOn = 0;
-  bandMPx = 0;
   /** Line width easing state at the last draw (CSS px), so picking's `lineWidthEased` matches `STROKE_VS`. */
   pickEase = { lt: 0, extra: 0, t: 0, muteW: 1, selLine: -1, selLines: null as readonly number[] | null };
   /** T-1799: the bands picked against (`Strokes.band`'s layout) and CSS px a unit of their shift is

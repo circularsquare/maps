@@ -1,64 +1,31 @@
 [
   {
-    "id": "a-2026-12-28-1",
-    "title": "Rules for tests on GitHub",
-    "text": "OK to change these lines in docs/orchestrator/landing.md, so the full tests can run on GitHub's machines? Nothing changes for players. What changes: the landing agent may push a task's branch to GitHub for a test run (today it pushes nothing), the landing command pushes the main version there after a change to the simulation, and the limit of 10 runs a day is written down. The work is built and waits for this. Old and new wording in full:\n\n## 1. The landing agent's commands\n\nOld:\n\n    - Its only command that may commit is `agent-tree.mjs finish`: no other commit, no push, publish, 8800 rebuild or code edits.\n\nNew:\n\n    - Its only command that may commit is `agent-tree.mjs finish`: no other commit, no publish, 8800 rebuild or code edits, and no push\n      but a `tw/` branch's for the full Rust tests (\"Land and archive a tree\").\n\n## 2. Full tests before the merge\n\nOld:\n\n    - **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: \"can run all the tests before merging changes to those\";\n      twice that night the full run failed after a merge and held up every other landing): `agent_cargo.py test --full` in the rebased tree, after\n      the review. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.\n\nNew:\n\n    - **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: \"can run all the tests before merging changes to those\";\n      twice that night the full run failed after a merge and held up every other landing), after the review. Once the tree has had its\n      last rebase, push its branch once (`git push origin tw/<name>`), then run `agent_cargo.py test --full` in it: that waits for GitHub's run of the\n      same sim/ and uses cores here only when GitHub gives no pass. After another rebase push under a new name\n      (`git push origin tw/<name>:refs/heads/tw/<name>-2`), never forced. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.\n\n## 3. Full tests after the landing\n\nOld:\n\n    - **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them. Tasks, reports and the board\n      are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.\n\nNew:\n\n    - **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them, here or on\n      GitHub: `finish` pushes master to `tw/master-tests` and waits for GitHub's run first. Tasks, reports and the board are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.\n\n## 4. The daily limit (new, after block 3's item)\n\n    - **GitHub runs the full Rust tests at most 10 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and\n      cancelled runs too. The limit is `MAX_RUNS_A_DAY` in `.github/workflows/sim-tests.yml` and changes only on Anita's word.",
+    "id": "a-2026-12-28-16",
+    "title": "Test: does the money feel right in one of your own games?",
+    "text": "New modes. http://localhost:8800/ has had the new building prices, running costs, upkeep and train types since this morning (12-28, 05:55), and your existing games use them too when you open them. Please open one of your own games there and see whether the money feels right. In our counts, the new train numbers alone took about 2% off riders and 3% off profit in the typical save, and about 4% and 9% in the big one.",
     "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
+    "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-4",
-    "title": "Two file names in CLAUDE.md, for the demand rules page",
-    "text": "The demand rules you asked for on 12-17 now stand on one page, for the first part: who travels and where to, and the calendar (54 rows). Three docs go: demand.md, demand-sources.md and demand-timing.md. trainworld/CLAUDE.md names demand.md twice, and that file changes only with your yes. Only the file name changes, no other word:\n1. In the Files table. Old: \"one file per area (indexes: `interface.md`, `demand.md`)\". New: \"one file per area (indexes: `interface.md`, `demand-rules.md`)\".\n2. Under Game principles, \"Demand is simple on purpose\". Old: \"Before demand work read \"Principles\" at the top of `docs/demand.md`\". New: \"Before demand work read \"Principles\" at the top of `docs/demand-rules.md`\". The Principles moved over word for word, but for one line that says which doc a rule change updates.\nThe page lands right after your yes. Nothing in the game changes.",
+    "id": "a-2026-12-28-20",
+    "title": "Wording of the message an old game shows under 0.6",
+    "text": "New modes. The texts of the message an old game shows once, the first time it opens under 0.6 (T-7985). It isn't built yet, so nothing waits on this today.\nTop line: \"Your save was updated for v0.6.\"\nFor High speed lines so close-stopped that Intercity would be faster, with the lines listed under it: \"High speed train acceleration has been lowered, and stops take longer. Consider having these lines skip more stops.\"\nFor Train lines a Metro would run faster, listed the same way: \"12 lines have stations close together. Switch them to Metro? Metro trains speed up faster and stop for less time, but cost about 20% more to run.\" If the switch needs more cars, it adds \"Buys 24 cars for $60M\". Buttons: \"Switch to Metro\" and \"Keep as is\", or only \"Close\" when there are no Train lines to offer.\nAfter a yes: \"Switched 12 lines to Metro\".\nQuestion: are these fine? I'd keep them.",
     "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
+    "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-5",
-    "title": "R17's wording when a station has only one platform",
-    "text": "Three tracks with one platform, on the two-way middle track: only one direction stops there today, though R17 says both. Making it serve both can add up to two crossovers to a line, or leave it with no route, so I'd keep it as it is and have the rule say so (T-7134). Old: 'A platform serves one direction only when every track it touches runs one way.' New: 'A platform serves one direction only when every track it touches runs one way, or when it is the station's only one and touches just one of several tracks.'",
+    "id": "a-2026-12-28-21",
+    "title": "Maglev on 8800: look at it in the game",
+    "text": "New modes. You said \"idk we can keep maglev for now i'd like to see it in game first.\" It's on http://localhost:8800/ since 09:49 today (12-28). It starts turned off: tick Maglev in the Modes window, which opens with the gray plus in the track bar. From zoom 16 in, its two tracks have a pale gray fill between them; farther out it looks like regular track. With a line on it and zoomed in very close (18), the gray shows between the line's two halves. On 12-15 you had a light fill there taken out for other lines. Question: keep the look, and should the gray go where a line runs on it? I'd take it out there and keep the rest.",
     "since": "2026-12-28",
-    "by": "track-lead"
+    "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-6",
-    "title": "New stations on blueprint track with a waiting move",
-    "text": "You can construct a station while the track under it is still a blueprint. If you then drag that track so it no longer runs through the station, today the game carries the built station along, for free. The fix leaves the station where it is: the drag becomes a move that waits in the Build tab with its price, the same as when you drag constructed track. While that move waits, you can't place a new station on that piece of track. The game says \"Construct or discard the pending move first.\" Constructed track with a waiting move already does this today, and your goal about station refusals doesn't list it.\nQuestion: OK to refuse a new station there until the move is constructed or discarded? I'd say yes: it's rare, the message says what to do, and it matches constructed track. Then your list of allowed refusals (goals, \"A station you place is refused only in these cases\") gets one line. Old: no line for this. New: \"- the track there has a move that isn't constructed or discarded yet\".\nIf no, the game would have to place stations on track that is about to move. That is more work and gets its own plan; the fix waits for it.\nWhat waits: this fix and a fix for a blueprint branch ending at another level than the track it joins.",
+    "id": "a-2026-12-28-25",
+    "title": "Fill Malaysia's empty land with six new zones?",
+    "text": "Fill Malaysia's and Brunei's empty land with six new zones, and may I download the map file for it (256 MB)?\nMap: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\orchestrator\\mys-gaps\\malaysia-gaps.png\nAbout 1.4 million people there are in no zone today, because districts with under 20 people per square km were skipped. The new zones: Jerantut and Gerik (center of the peninsula), Limbang (beside Brunei), Marudi and Kapit (Sarawak), Nabawan (Sabah), 128,000 to 352,000 people each. Two zones we have would grow and lose nothing: Kuching gets Lundu and Simunjan, Bandar Seri Begawan gets Temburong. Riders on existing Malaysian networks can shift a little, because the whole country's trips are worked out again; I haven't measured how much.\nThe file: OpenStreetMap's Malaysia, Singapore and Brunei extract from Geofabrik, 256 MB, https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf . We had it in November and deleted it after that build.\nMy pick: yes to both. It takes about 1.5 hours and goes in after tonight's Europe rebuild, the 1.2 and the airport counts, so 12-29 at the earliest.",
     "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-28-7",
-    "title": "Track rule R38 without its second half",
-    "text": "Rule R38 would lose its second half.\nOld: \"Each track draws at its true offset, one width per view, zoom and kind; a line on or off a double shifts toward its middle, still covering its own track.\"\nNew: \"Each track draws at its true offset, one width per view, zoom and kind.\"\nWhat a player sees: only the first seconds after a save opens or a line is made (about 9 s and 8.5 s on the big save, one run each). Until the game has worked out where the line goes, it sits on one track of the double instead of near the middle, about 2 px to the side at zoom 15 and about 4 px at an island station, with a small step there. Then it moves to its place, as now. The settled map stays the same.\nWhy: the code for that shift is only used in those seconds, and without it only one thing moves lines sideways.\nPicture, first seconds on the left, settled on the right: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t7302c\\island-sheet.png\nIs the new wording OK?",
-    "since": "2026-12-28",
-    "by": "track-lead"
-  },
-  {
-    "id": "a-2026-12-28-8",
-    "title": "Terminal hover: say when no crossover fits",
-    "text": "When you build a Terminal and there is no room for a crossover near it, the game will now say so right after you build: \"No room to fit a crossover, so trains turn back on one platform.\" Should the Terminal button's hover say the same before you click? It is paid at once and not refunded, so you'd know before paying. I'd say yes; it is a small addition. (Same sentence, only at stations where nothing fits.)",
-    "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-28-9",
-    "title": "Drop the trial of quick extra reads",
-    "text": "On December 20 you said yes to a trial: beside the check of each simulation plan, three quick extra reads by a small model. We agreed to keep them only if fewer than 20% of first code reviews then changed the plan (it was 30%). After 39 plans it is 28%, and the two extra reads after a build found no bug the main review missed in the last nine. They did find 24 small real things over 39 plans. I'd delete both. The rule text that goes, in docs/orchestrator/agents.md: \"Three Helium reads of each simulation plan (a trial on 20 plans, T-7323): beside the plan check, run gemini_audit.py ... all three at once. The planner (or you, for a plan already checked) takes the findings that hold up against the code and ignores the rest. Add the plan to the tally in notes/T-7323.md, and fill in its last column after its first review.\" New: nothing. In docs/orchestrator/landing.md, old: \"At Code written for simulation work the two Helium reads run alongside the main review. The builder gets all completed reads together, even when the main review passes. Add the row to notes/T-7323.md.\" New: nothing. OK to delete both?",
-    "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-28-10",
-    "title": "New cities with a real network",
-    "text": "The trial build of about 40 new real world networks is done. 23 came out with every line running and no big gaps in the source: Mumbai, Bengaluru, Busan, Kaohsiung, Kunming, Ningbo, Kuala Lumpur, Jakarta, Dubai, Riyadh, Tashkent, Hamburg, Rome, Lisbon, Stockholm, Brussels, Barcelona, Washington, Montreal, Rio, Buenos Aires, Sydney and Chicago (Melbourne is coming back anyway). Should these go into 0.6 as cities you can start with a real network? I'd say yes, after a look at each on the map. The others (Munich, Manchester, Milan, Amsterdam, Boston, San Francisco, Prague, Vienna and a few more) wait for a fix or for better source data.",
-    "since": "2026-12-28",
-    "by": "orch15",
-    "role": "main"
+    "by": "world",
+    "role": "world"
   }
 ]

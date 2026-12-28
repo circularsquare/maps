@@ -24,10 +24,6 @@ programs closed without her word.
 - For existing game checks the worker will run, run `standing.mjs run --only <names> --state <folder> --no-file` once on master. `--only` takes checks in the nightly list (`standing.mjs plan`); run any other with `node`. Record each result at the top of the plan, including any failures.
 - **The plan check** is a read-only review by Neon (`gemini_audit.py`) on a Claude plan or Opus (`claude_audit.py`) on a Gemini plan. Return findings to the planner before launch.
   Give either script `--brief trainworld/docs/orchestrator/plan-check.md --out trainworld/notes/T-x-check.md "<task and plan>"`.
-- **Three Helium reads of each simulation plan** (a trial on 20 plans, T-7323): beside the plan check, run
-  `gemini_audit.py --model helium --effort xhigh --brief artifacts/trainworld/gemini/helium-read-<undo|saves|readers>.md --out trainworld/notes/<id>-read-<kind>.md "<task and plan>"`,
-  all three at once. The planner (or you, for a plan already checked) takes the findings that hold up against the code and ignores
-  the rest. Add the plan to the tally in notes/T-7323.md, and fill in its last column after its first review.
 - **A call made mid-build** goes at the top of the task's plan on master, where the close check reads it without a
   rebase. Check the printed commit result and add calls made outside the worker commands by hand.
 

@@ -123,6 +123,7 @@ class DemandTouchedTests(unittest.TestCase):
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/demand/sub/new.rs"]))
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/shared/mod.rs"]))
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/shared/frame.rs"]))
+        self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/fixtures/market/world.json"]))
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/Cargo.toml"]))
         self.assertTrue(agent_cargo.demand_files_touched([r"trainworld\sim\src\demand\api.rs"]))
         self.assertTrue(agent_cargo.demand_files_touched([r"trainworld\sim\src\shared\mod.rs"]))
@@ -199,7 +200,7 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--lib", "--bins", "--no-default-features", "--features", "demand"], agent_cargo.CHECKS)
 
     def _run_main(self, argv, changed=(), stamped=False, checks=0, worker="", passed=False, check_rc=0, after="abc123", code=None,
-                  claim=lambda *_, **__: 2):
+                  claim=lambda *_, **__: 2, github=False):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
@@ -208,14 +209,13 @@ class TestPlanTests(unittest.TestCase):
             try:
                 with mock.patch.object(agent_cargo, "claim", claim), \
                      own_target(), \
-                     mock.patch.object(agent_cargo.win_pin, "pin_self"), \
-                     mock.patch.object(agent_cargo.win_pin, "tie"), \
-                     mock.patch.object(agent_cargo.win_pin, "untie"), \
+                     mock.patch.multiple(agent_cargo.win_pin, pin_self=mock.DEFAULT, tie=mock.DEFAULT, untie=mock.DEFAULT), \
                      mock.patch.object(agent_cargo, "sim_tree", side_effect=lambda: after if m_run.called or m_check.called and check_rc else "abc123"), \
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=list(changed)), \
                      mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
                      mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=worker), \
                      mock.patch.object(agent_cargo.master_tests, "passed", return_value=passed), \
+                     mock.patch.object(agent_cargo.master_tests, "from_github", return_value=github) as self.m_github, \
                      mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                      mock.patch.object(agent_cargo.subprocess, "call", return_value=check_rc) as m_check, \
                      mock.patch.object(agent_cargo, "write_stamp") as m_write, \
@@ -282,10 +282,11 @@ class TestPlanTests(unittest.TestCase):
         self.assertEqual(self._run_main(["test", "--full"], checks=3, worker="run-a")[1], plain)
         self.assertEqual(self._run_main(["test", "--full"], stamped=True, checks=0)[1], full)
         # T-5781: --full on a sim/ the full suite already passed on runs nothing, the check included
-        for done in ({"passed": True}, {"stamped": True, "worker": "run-a"}):
+        for done in ({"passed": True}, {"github": True}, {"stamped": True, "worker": "run-a"}):
             m_write, cmds = self._run_main(["test", "--full"], checks=0, **done)
             m_write.assert_not_called()
             self.assertEqual(cmds, [])
+            self.assertEqual(self.m_github.called, "github" in done)
         self._run_main(["test", "--full"], checks=1, check_rc=101)
         self.m_record.assert_called_once_with("abc123", ["it does not compile"])
 
@@ -374,6 +375,7 @@ class TestPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
                 mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=""), \
                 mock.patch.object(agent_cargo.master_tests, "record"), \
+                mock.patch.object(agent_cargo.master_tests, "from_github", return_value=False), \
                 mock.patch.object(agent_cargo, "claim") as claim, own_target(), \
                 mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \

@@ -48,7 +48,7 @@ fn pack_rows(rows: &[(u32, u32, &[(f64, f64, f64)])]) -> Vec<f64> {
     }
     for &(_, _, pts) in rows {
         for &(x, y, lane) in pts {
-            out.extend([x, y, 0.0, lane, 0.0, 1.0, 0.0]);
+            out.extend([x, y, 0.0, lane, 0.0, 1.0]);
         }
     }
     out

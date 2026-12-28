@@ -2,7 +2,7 @@
 // packs, the regional market) and the stations and lines they can reach, joined by lines, station
 // complexes and stations close enough to walk between. A cluster's figures depend only on its own
 // lines and populations, so each is solved on its own sub-network, and one whose sub-network has
-// not changed keeps its result (docs/demand.md "Clusters"). Reach is judged generously: joining two
+// not changed keeps its result (docs/demand-runtime.md "Clusters"). Reach is judged generously: joining two
 // clusters that share nothing costs only time, splitting two that share riders would change figures.
 
 import { CITIES, worldToCity, worldToLonLat, zoneBox, zonesNearBox, type CityId } from "../game/cities";

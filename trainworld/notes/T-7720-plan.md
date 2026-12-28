@@ -1,0 +1,75 @@
+# T-7720 plan (12-28, from reading the code)
+
+**Call made mid-build, 12-28 10:34 (orchestrator, answering t7720's question 1):** Yes, the latter: one run of the typical save on your tree, every number it gives, no claim of parity. Write its full command and record path in notes/T-7720.md; the same run on the master commit your tree starts from is the orchestrator's, before the landing. Meanwhile show from the code that nothing changes: the periods and holding each worker gets with your change against master's defaults, for a desktop pool and for a phone's single worker. The phone path stays unrun; say so in the report. Question: "T-7720: perfbench/baseline.json is absent and the approved single perf_bench run uses last published instead. Is there a specific matching master record to use for bytes, memory and riders, or should I give the typical result without claiming parity and leave the master comparison to landing? I favor the latter to stay within one run. No hosted game per launch so phone start unavailable."
+
+**Checked 12-28:** The check (notes/T-7720-check.md) passes the plan; its section 6 is part of the plan: the dead T-1607 parts in demandWorkerNet.ts and the re-export of marketsOfWorkers go too, and the doc lines it lists.
+
+**Worth doing.** T-6260 is closed (12-24), so nothing needs `?split=0` or `?split=all` any more.
+
+**Rule:** the solving workers hold what the holding plan gives them, and calculate every period of it. A phone's single worker holds everything.
+
+**The trap:** `holding = null` is not only the switch. `demandClient.ts` also sets it for a phone's pool of one solving worker (`n === 1 && phoneLoad()`), which goes with `auxShared`. Keep `Holding | null` with only that meaning. Moving phones to `Holding(1)` would change how questions are routed, so it isn't part of this.
+
+**Changes, main thread**
+- `exactSum.ts`: `SPLIT` and `SUM_FLAGS` go. Exact sums are already always on for players. `?exactSum=1` and `?sumOrder=reverse` go too: no check or tool uses `sumOrder`, and `checks/t3373-sums.mjs` covers order.
+- `demandClientCores.ts`: `SOLVING_SHARE` (0.175) and its branches in `poolBytes` and `solvingShare` go; 0.25 stays. `marketsOfWorkers` stays, private to `busiestShare`, because Settings' "a load takes about" figures read it.
+- `demandClientMemory.ts`: `marketsOf` and `marketsMsg` go. `dealPeriods` gives every worker all periods, and `auxGroups` is one group. A `holding ?` formula goes only where both sides agree for one worker. Leave the `auxShared` ones.
+- `demandClientSolve.ts`: `postSolve`'s whole-pool `part: [i, n]`, and `receive` forwarding "cities"/"market" loads.
+- `demandLoadModel.ts#wholeLeft`: the `marketsOf` fallback.
+- `demandClientCache.ts#keyBase`: flags become `perfOff` only. A player's key doesn't change, so kept results still match.
+- `game/memoryCheck.ts#memoryNeed`: its split branch.
+
+**Changes, messages and workers**
+- `demandProtocol.ts`: `markets`, `share`, `exactSum`, `reverseSums`; `Loads.side` keeps only "held".
+- `demandWorkerState.ts`: `mkt`, `shareMarkets`, `exactSums`, `reverseSums`, `sharedParts` and the branches in `newSum`, `termOf`, `inOrder`.
+- Their readers in `demand.worker.ts`, `demandWorkerPlan.ts` (`sharing`, `marketQs`, `shared`, `apartKept`), `demandWorkerSolve.ts`, `demandWorkerMarket.ts#sendsTable`, `demandWorkerTools.ts`, `demandWorkerQuery.ts`, `demandQueries.ts`, and `demandFocus.ts`'s init message.
+
+**Stays:** `periodsOfWorker` (the focus pool, and re-dealing); `part` for the focus pool; the merging of `msg.part` results, since split solves send parts too.
+
+## Deletes
+Both switches, the unsplit layout, the separate market set and the non-exact sums. Also the "Unsplit fallback and a market set apart" paragraph in `docs/demand-runtime.md`; move its sentence on parts to the focus pool. Also `?split` in `docs/code-map.md`, `docs/memory-breakdown.md`, `tools/perf_bench.mjs` and `checks/t5382-aux-invariants.mjs`, and stale "?split=1" comments.
+
+**Player sees:** nothing. Trips are the same to the bit. No strings, no changelog item, no added edit time, no new derived state. Not asked for: none.
+
+**Tests**
+- Typecheck and unit tests. In Node the split was "off" until now, so `demandKept`, `demandWorkerQuery`, `cityBubbles` and `fetchLine` start running the exact sums. `demandKept.test.ts` has two lines on the key.
+- `checks/t3373-plan.mjs`, `t3373-sums.mjs`, `t5453-split-balance.mjs`, `t5382-aux-invariants.mjs`.
+- One game run on the typical save, one start with the phone setup (one shared worker), one `perf_bench` against master on bytes and memory.
+
+**Stop rule:** any trip figure that differs from master in the same run.
+
+**Possible follow-up:** the Settings estimate still models the old deal. An even share would move it a few percent.
+
+**Estimate:** 75 min, Astra.
+
+VERDICT: simplest
+
+## Production files
+- `trainworld/app/src/workers/demandWorkerNet.ts#*`
+- `trainworld/app/src/workers/exactSum.ts#SPLIT`
+- `trainworld/app/src/workers/exactSum.ts#SUM_FLAGS`
+- `trainworld/app/src/workers/demandClient.ts#constructor`
+- `trainworld/app/src/workers/demandClientCores.ts#poolBytes`
+- `trainworld/app/src/workers/demandClientCores.ts#solvingShare`
+- `trainworld/app/src/workers/demandClientCores.ts#marketsOfWorkers`
+- `trainworld/app/src/workers/demandClientMemory.ts#marketsOf`
+- `trainworld/app/src/workers/demandClientMemory.ts#marketsMsg`
+- `trainworld/app/src/workers/demandClientMemory.ts#dealPeriods`
+- `trainworld/app/src/workers/demandClientMemory.ts#auxGroups`
+- `trainworld/app/src/workers/demandClientSolve.ts#postSolve`
+- `trainworld/app/src/workers/demandClientSolve.ts#receive`
+- `trainworld/app/src/workers/demandClientCache.ts#keyBase`
+- `trainworld/app/src/workers/demandLoadModel.ts#wholeLeft`
+- `trainworld/app/src/workers/demandProtocol.ts#*`
+- `trainworld/app/src/workers/demandFocus.ts#*`
+- `trainworld/app/src/workers/demand.worker.ts#*`
+- `trainworld/app/src/workers/demandWorkerState.ts#newSum`
+- `trainworld/app/src/workers/demandWorkerState.ts#termOf`
+- `trainworld/app/src/workers/demandWorkerState.ts#inOrder`
+- `trainworld/app/src/workers/demandWorkerPlan.ts#*`
+- `trainworld/app/src/workers/demandWorkerSolve.ts#*`
+- `trainworld/app/src/workers/demandWorkerMarket.ts#sendsTable`
+- `trainworld/app/src/workers/demandWorkerTools.ts#*`
+- `trainworld/app/src/workers/demandWorkerQuery.ts#*`
+- `trainworld/app/src/workers/demandQueries.ts#*`
+- `trainworld/app/src/game/memoryCheck.ts#memoryNeed`

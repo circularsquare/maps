@@ -1,6 +1,19 @@
-# T-6730 planning session: where it stands (12-24, 22:00; the older sections below are 12-23)
+# T-6730 planning session: where it stands (12-28, 10:00; everything below the first section is history)
 
-## Now (12-25): decided, the hold is off
+## Now (12-28): finished, it is in the game's code
+The new trips abroad are on master with the rest of the long trips switch (b9808a32b; T-6730, T-7796 and T-7797 closed in `ARCHIVE.md`). This session has no question open with Anita, nothing running and nothing uncommitted.
+- **The rule as built:** `T-6730-plan.md`, "What it gives" and above; the build, `T-7796-plan.md`. Her decisions in her words: the table in `T-6730.md`.
+- **Pairs far over their real figure** (India - Bangladesh 5.5 times): read 12-27, the rule works as meant, no change (`T-6730-lift-check.md`, with the smallest change if she ever wants them lower).
+- **Her page of border numbers before and after:** `artifacts/trainworld/review/border-ratios.html` (in artifacts only, not in git).
+- **Known and accepted:** nearby trips take most of a country pair's total, so big cities further in come out low (Paris - Barcelona); she wants no more work on single pairs.
+- **Her standing words for any new round:** the last factor (1.2) is never an input and isn't brought up with her; no new factors put to her; one plain point at a time.
+
+**Left, none of it blocking:**
+- Visitor figures for four holiday places are from memory or part guess: Okinawa, Sapporo, Las Vegas, Marrakesh (`T-6730-plan.md`, "To look up"). Worth it only if one of them looks wrong in the game.
+- Border commutes in Europe (7% to 10%, published worker counts) are T-7559's: `T-7559-plan.md`, world data's run, night of 12-28.
+- Files made from UN Tourism's workbook stay private: `r7_similar_all.csv`, `r7_region.json` and the `target_now` column of `r7_similar_gtmd.csv` in `artifacts/trainworld/scratch/t6730-plan/`. Keep that folder: the figures' scripts are only there.
+
+## Earlier (12-25): decided, the hold is off
 Hers, to this session: "yeah this seems fine. lets do it." and "and yeah things are no longer on hold. i dont see any issues with current plan". Passed to the orchestrator word for word. The plan holds everything decided; final figures in `scratch/t6730-plan/r16/`. Plan check running on it; A3 and F wait for that. The section below is what came before.
 
 ## Before (12-24, late night, to 12-25): not decided, everything stopped

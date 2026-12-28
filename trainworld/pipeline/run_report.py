@@ -39,11 +39,14 @@ def stop_message(who):
 
 def kill_tree(pid, since, job=None):
     """A reused PID must never let a stale record stop an unrelated tree."""
-    query = (f'Get-CimInstance Win32_Process -Filter "ProcessId={int(pid)}" | '
+    # Without UTF-8 (no BOM), IBM437 turns curly quotes in a command line into plain " and breaks json.loads.
+    query = ('[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; '
+             f'Get-CimInstance Win32_Process -Filter "ProcessId={int(pid)}" | '
              'Select-Object Name,CommandLine,@{n="started";e={$_.CreationDate.ToString("yyyy-MM-ddTHH:mm:ss")}} '
              '| ConvertTo-Json -Compress')
     result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", query],
-                            capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+                            capture_output=True, text=True, encoding="utf-8",
+                            creationflags=subprocess.CREATE_NO_WINDOW, check=True)
     proc = json.loads(result.stdout.strip() or "{}")
     args = [a.strip('"') for a in shlex.split(proc.get("CommandLine") or "", posix=False)][1:]
     while args and re.fullmatch("-[IuB]+", args[0]):

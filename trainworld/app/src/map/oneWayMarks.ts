@@ -8,9 +8,8 @@
 
 import type { LineStrokes, Strokes } from "./networkTypes";
 import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
-import { BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, placeRefs, readRailOff } from "./bandConstants";
+import { BAND_SHARE, BAND_WIDTH_GLSL, placeRefs } from "./bandConstants";
 import { PLACE_GLSL } from "./linePlace";
-import { LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL } from "./strokeWidth";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_M, LEVEL_MAX } from "../game/types";
 import { setTrackPaint, STROKE_STATION_UNITS, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
@@ -43,7 +42,7 @@ export function oneWayEvery(mPx: number, dpr: number, spread = 1, gapPx = ONE_WA
  * its place in the line's marks, the ground metres to the line's nearest stop, its width share
  * (a tram's line is narrower), and a track chevron's Direction-view look (low 2 bits: 1 one-way along its direction,
  * 3 two-way; bit 2: player-set); a track chevron's local units along its piece from its end a (T-6169: the Profit
- * view's part of the piece it is on), or a loop chevron's shared-middle offset in metres (`a_rail_off`). */
+ * view's part of the piece it is on), 0 for a loop's. */
 export const CHEVRON_SEP = 4, CHEVRON_PEER = 5, CHEVRON_LOOK = 11;
 const SEGMENT = 13;
 export const CHEVRON_STRIDE = SEGMENT + 1;
@@ -82,9 +81,8 @@ export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMa
       const x = x0 + t * dx, y = y0 + t * dy;
       let near = Infinity;
       for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
-      const railOff = s.band ? readRailOff(s.band, i, 0) + (readRailOff(s.band, i, 1) - readRailOff(s.band, i, 0)) * t : 0;
       const ux = dx / len, uy = dy / len;
-      out.push(x, y, ux, uy, 0, 0, t, line, m, near / k, width, 0, railOff, base + i);
+      out.push(x, y, ux, uy, 0, 0, t, line, m, near / k, width, 0, 0, base + i);
     }
   }
 }
@@ -396,8 +394,6 @@ uniform float u_clear;       // device px from a stop a mark keeps clear of
 uniform float u_min;         // device px a line must be wide to carry one
 uniform float u_dpr;
 uniform int u_sel;           // the line kept at full strength while others are muted, -1 none
-uniform int u_sel_line;      // selected line id for selection extra width, -1 none
-uniform vec3 u_ease;         // (lt_rail, wSel, lanes.t) for lineWidthEased matching STROKE_VS
 uniform vec3 u_rgb;          // loop chevrons' colour
 uniform int u_paint;         // track colour mode: 0 bare/blueprint, 1 level, 2 speed, 3 profit, 4 direction
 uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];
@@ -415,16 +411,13 @@ in vec4 a_mark;              // x, y, direction
 in vec3 a_place;             // loop: its segment's places (bandConstants.ts placeRefs)
 in vec4 a_band;              // loop: 0, 0, segment fraction, line; track: sepM, peerM, level, -(bpCode + 1)
 in vec4 a_more;              // loop: index, nearStopM, widthShare, 0; track: edgeId, nearStopM, speedKmh, look
-in float a_along;            // loop: shared-middle offset m; track: local units along its piece from its end a
+in float a_along;            // track: local units along its piece from its end a
 out vec2 v_p;
 flat out float v_h;
 flat out float v_t;
 flat out vec3 v_rgb;
 flat out float v_alpha;
 flat out float v_both;
-${LINE_WIDTH_GLSL}
-${LINE_SPREAD_GLSL}
-${LINE_SHIFT_GLSL}
 ${BAND_WIDTH_GLSL}
 ${PLACE_GLSL}
 ${TRACK_PAINT_GLSL}
@@ -472,9 +465,7 @@ void main() {
   vec2 nrm = vec2(-dir.y, dir.x);
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec2 p = corner * vec2((both ? 1.4 * h : h) + t + 1.0, h + t + 1.0);
-  float extra = u_sel_line >= 0 && int(a_band.w + 0.5) == u_sel_line ? u_ease.y : 0.0;
-  float loneW = lineWidthEased(u_line * a_more.z * ${LINE_K.toFixed(4)}, u_ease.x * a_more.z, 1.0, extra, u_ease.z, 0.0);
-  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(a_along * u_band_m, 1.0 - u_place_closed, loneW)) + dir * p.x + nrm * p.y;
+  vec2 off = dir * p.x + nrm * p.y;
   if (placed) off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_band * u_line);
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
@@ -549,15 +540,10 @@ export interface ChevronStyle {
   places: WebGLTexture;
   /** the scale the lines' stored places are read at (`placeScale`), absent while they are not drawn at them */
   placeScale?: number;
-  /** the stroke shader's `u_place_closed` */
-  closed?: number;
   /** device px per ground metre (`u_band_m`) */
   mPx: number;
   /** the line kept at full strength while the others are muted (stop editing), -1 none */
   sel: number;
-  /** selected line id for selection extra width (-1 none) and (lt_rail, wSel, lanes.t) in device px */
-  selLine?: number;
-  ease?: readonly [number, number, number];
   /** the chevrons' colour, white where absent */
   rgb?: Float32List;
   /** T-5264: per-track colouring and bundle separation for one-way track chevrons */
@@ -581,8 +567,8 @@ export class OneWayChevrons {
     this.prog = compileOptional(gl, VS, FS, "one-way chevrons"); // i18n-ignore: diagnostics, not shown to players
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [
-      ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_sel_line", "u_ease", "u_rgb",
-      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_scale", "u_place_closed",
+      ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_rgb",
+      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_scale",
     ]);
     gl.useProgram(this.prog);
     gl.uniform1i(this.u.u_line_places, STROKE_STATION_UNITS.places);
@@ -649,7 +635,6 @@ export class OneWayChevrons {
     gl.bindTexture(gl.TEXTURE_2D, s.places);
     gl.uniform1i(u.u_places, s.placeScale === undefined ? 0 : 1);
     gl.uniform1f(u.u_place_scale, s.placeScale ?? 0);
-    gl.uniform1f(u.u_place_closed, s.closed ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.u_band_m, s.mPx);
     gl.uniform1f(u.u_every, 1);
@@ -658,8 +643,6 @@ export class OneWayChevrons {
     gl.uniform1f(u.u_min, CHEVRON_MIN_PX * dpr);
     gl.uniform1f(u.u_dpr, dpr);
     gl.uniform1i(u.u_sel, s.sel);
-    gl.uniform1i(u.u_sel_line, s.selLine ?? -1);
-    gl.uniform3f(u.u_ease, s.ease?.[0] ?? 0, s.ease?.[1] ?? 0, s.ease?.[2] ?? 0);
     gl.uniform3fv(u.u_rgb, s.rgb ?? [1, 1, 1]);
     const tr = s.track;
     if (tr) {

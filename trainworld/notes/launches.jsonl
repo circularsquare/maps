@@ -2621,3 +2621,117 @@
 {"t": "2026-12-27T22:25:14Z", "name": "t7302", "tasks": ["T-7302"], "tree": "t7302"}
 {"t": "2026-12-27T22:31:07Z", "name": "t8000", "tasks": ["T-8000"], "tree": "t8000"}
 {"t": "2026-12-27T22:36:48Z", "name": "t8017", "tasks": ["T-8017"], "tree": "t8017"}
+{"t": "2026-12-27T23:20:28Z", "name": "t8056", "tasks": ["T-8056"], "tree": "t8056", "trivial": "Tooling of about 40 minutes with a written design and its check; tests prove it"}
+{"t": "2026-12-27T23:37:51Z", "name": "t8022", "tasks": ["T-8022"], "tree": "t8022"}
+{"t": "2026-12-27T23:39:31Z", "name": "t8049", "tasks": ["T-8049"], "tree": "t8049"}
+{"t": "2026-12-27T23:51:37Z", "name": "t8056", "tasks": ["T-8056"], "tree": "t8056", "trivial": "Review fixes on a built task"}
+{"t": "2026-12-28T00:20:06Z", "name": "t8004", "tasks": ["T-8004"], "tree": "t8004", "trivial": "Measuring only, no game code; the plan is notes/T-7581-plan.md 'Judged on the new long trips', checked in notes/T-8004-check.md"}
+{"t": "2026-12-28T00:21:59Z", "name": "t7697", "tasks": ["T-7697"], "tree": "t7697"}
+{"t": "2026-12-28T00:22:39Z", "name": "t8063", "tasks": ["T-8063"], "tree": "t8063", "trivial": "Rows 5 to 7 of a written cut plan, docs only"}
+{"t": "2026-12-28T00:57:07Z", "name": "t8067", "tasks": ["T-8067"], "tree": "t8067", "trivial": "One color table the track bar already uses, in one file"}
+{"t": "2026-12-28T01:05:31Z", "name": "t7775b", "tasks": ["T-7775"], "tree": "t7775b", "trivial": "One function changes who gets a build folder; the design and its evidence are written in notes/T-7775-builds-2026-12-27.md"}
+{"t": "2026-12-28T01:07:35Z", "name": "t8060", "tasks": ["T-8060"], "tree": "t8060", "trivial": "Text in hovers and the tutorial, each string written in the checked plan"}
+{"t": "2026-12-28T01:17:17Z", "name": "t7696", "tasks": ["T-7696"], "tree": "t7696", "trivial": "Docs only: finds already listed line by line in notes/docs-review/track-1.md and track-2.md, each checked against the code"}
+{"t": "2026-12-28T01:50:04Z", "name": "t8086", "tasks": ["T-8086"], "tree": "t8086"}
+{"t": "2026-12-28T01:52:14Z", "name": "t7592", "tasks": ["T-7592"], "tree": "t7592"}
+{"t": "2026-12-28T01:54:48Z", "name": "t8080", "tasks": ["T-8080"], "tree": "t8080"}
+{"t": "2026-12-28T02:04:07Z", "name": "t8080", "tasks": ["T-8080"], "tree": "t8080"}
+{"t": "2026-12-28T02:06:58Z", "name": "t8058", "tasks": ["T-8058"], "tree": "t8058", "trivial": "a count of worker waits, no change to the game"}
+{"t": "2026-12-28T02:20:29Z", "name": "t8073", "tasks": ["T-8073"], "tree": "t8073", "trivial": "a trial run that writes only to its own artifacts folder; no code changes"}
+{"t": "2026-12-28T02:26:20Z", "name": "t8062", "tasks": ["T-8062"], "tree": "t8062", "trivial": "a small fix whose files and change stand in the plan"}
+{"t": "2026-12-28T02:27:50Z", "name": "t8042", "tasks": ["T-8042"], "tree": "t8042"}
+{"t": "2026-12-28T02:28:46Z", "name": "t7919", "tasks": ["T-7919"], "tree": "t7919", "trivial": "a measurement first; code only if its numbers call for step 2, and then after a word from main"}
+{"t": "2026-12-28T02:37:20Z", "name": "t8091", "tasks": ["T-8091"], "tree": "t8091", "trivial": "one rule in one function, with a test"}
+{"t": "2026-12-28T03:00:44Z", "name": "t8073", "tasks": ["T-8073"], "tree": "t8073", "trivial": "resumed for the follow-up on its own work"}
+{"t": "2026-12-28T03:00:56Z", "name": "t7592", "tasks": ["T-7592"], "tree": "t7592", "trivial": "resumed for one fix from its review"}
+{"t": "2026-12-28T03:01:05Z", "name": "t8028", "tasks": ["T-8028"], "tree": "t8028", "trivial": "resumed for the plan's narrow form"}
+{"t": "2026-12-28T03:09:13Z", "name": "t8093", "tasks": ["T-8093"], "tree": "t8093"}
+{"t": "2026-12-28T03:12:02Z", "name": "t5887", "tasks": ["T-5887"], "tree": "t5887"}
+{"t": "2026-12-28T03:25:15Z", "name": "t7715", "tasks": ["T-7715"], "tree": "t7715"}
+{"t": "2026-12-28T03:25:49Z", "name": "t7719", "tasks": ["T-7719"], "tree": "t7719"}
+{"t": "2026-12-28T03:37:52Z", "name": "t8068", "tasks": ["T-8068"], "tree": "t8068"}
+{"t": "2026-12-28T03:43:25Z", "name": "t8016", "tasks": ["T-8016"], "tree": "t8016"}
+{"t": "2026-12-28T03:48:28Z", "name": "t8094", "tasks": ["T-8094"], "tree": "t8094"}
+{"t": "2026-12-28T03:53:35Z", "name": "t8098", "tasks": ["T-8098"], "tree": "t8098"}
+{"t": "2026-12-28T04:03:04Z", "name": "t7302", "tasks": ["T-7302"], "tree": "t7302"}
+{"t": "2026-12-28T04:11:27Z", "name": "t8070", "tasks": ["T-8070"], "tree": "t8070"}
+{"t": "2026-12-28T04:17:08Z", "name": "t8099", "tasks": ["T-8099"], "tree": "t8099"}
+{"t": "2026-12-28T04:35:02Z", "name": "t7920", "tasks": ["T-7920"], "tree": "t7920"}
+{"t": "2026-12-28T04:48:57Z", "name": "t8089", "tasks": ["T-8089"], "tree": "t8089"}
+{"t": "2026-12-28T04:57:00Z", "name": "t8023", "tasks": ["T-8023"], "tree": "t8023"}
+{"t": "2026-12-28T04:59:51Z", "name": "t8064", "tasks": ["T-8064"], "tree": "t8064"}
+{"t": "2026-12-28T05:06:43Z", "name": "t7521", "tasks": ["T-7521"], "tree": "t7521"}
+{"t": "2026-12-28T05:32:42Z", "name": "t7795", "tasks": ["T-7795"], "tree": "t7795"}
+{"t": "2026-12-28T05:34:06Z", "name": "t8102", "tasks": ["T-8102"], "tree": "t8102"}
+{"t": "2026-12-28T05:51:35Z", "name": "t8101", "tasks": ["T-8101"], "tree": "t8101"}
+{"t": "2026-12-28T05:54:48Z", "name": "t7781", "tasks": ["T-7781"], "tree": "t7781"}
+{"t": "2026-12-28T05:56:01Z", "name": "t6852", "tasks": ["T-6852"], "tree": "t6852"}
+{"t": "2026-12-28T06:01:58Z", "name": "t8092", "tasks": ["T-8092"], "tree": "t8092"}
+{"t": "2026-12-28T06:07:18Z", "name": "t8104", "tasks": ["T-8104"], "tree": "t8104", "trivial": "one more source for the count of working builders"}
+{"t": "2026-12-28T06:07:55Z", "name": "t6923", "tasks": ["T-6923"], "tree": "t6923", "trivial": "one check fixture that fails on master"}
+{"t": "2026-12-28T06:11:38Z", "name": "t8109", "tasks": ["T-8109"], "tree": "t8109", "diagnosis": "pipeline/freeze.py build(): the finally's one git checkout over all rels fails whole when HEAD lacks one of them", "trivial": "one restore step in one function"}
+{"t": "2026-12-28T06:12:39Z", "name": "t8088", "tasks": ["T-8088"], "tree": "t8088", "trivial": "a few lines in index.html"}
+{"t": "2026-12-28T06:29:41Z", "name": "t7302c", "tasks": ["T-7302"], "tree": "t7302c"}
+{"t": "2026-12-28T06:33:01Z", "name": "t7647", "tasks": ["T-7647"], "tree": "t7647", "trivial": "about 6 lines in one function, plan written by reading"}
+{"t": "2026-12-28T06:40:02Z", "name": "t5885", "tasks": ["T-5885"], "tree": "t5885", "trivial": "design settled by an Opus review: one dev server middleware instead of a proxy"}
+{"t": "2026-12-28T07:13:08Z", "name": "t7751c", "tasks": ["T-7751"], "tree": "t7751c", "trivial": "a count, no production code: a throwaway tree and one result note"}
+{"t": "2026-12-28T07:33:33Z", "name": "t6906", "tasks": ["T-6906"], "tree": "t6906"}
+{"t": "2026-12-28T08:09:27Z", "name": "t7883", "tasks": ["T-7883"], "tree": "t7883"}
+{"t": "2026-12-28T08:29:39Z", "name": "t8113", "tasks": ["T-8113"], "tree": "t8113"}
+{"t": "2026-12-28T08:32:29Z", "name": "t7678", "tasks": ["T-7678"], "tree": "t7678"}
+{"t": "2026-12-28T08:33:23Z", "name": "t8100", "tasks": ["T-8100"], "tree": "t8100"}
+{"t": "2026-12-28T08:42:58Z", "name": "t8111", "tasks": ["T-8111"], "tree": "t8111"}
+{"t": "2026-12-28T08:54:45Z", "name": "t7973", "tasks": ["T-7973"], "tree": "t7973"}
+{"t": "2026-12-28T09:02:03Z", "name": "t8116", "tasks": ["T-8116"], "tree": "t8116"}
+{"t": "2026-12-28T09:11:51Z", "name": "t5640", "tasks": ["T-5640"], "tree": "t5640", "trivial": "no code or data change: a staged build of one network in scratch and a comparison"}
+{"t": "2026-12-28T09:31:53Z", "name": "t7966", "tasks": ["T-7966"], "tree": "t7966"}
+{"t": "2026-12-28T09:33:41Z", "name": "t8050", "tasks": ["T-8050"], "tree": "t8050"}
+{"t": "2026-12-28T09:40:53Z", "name": "t8118", "tasks": ["T-8118"], "tree": "t8118", "trivial": "one helper for two header lines; the check's rule is read from saveFile.ts"}
+{"t": "2026-12-28T09:42:38Z", "name": "t8115", "tasks": ["T-8115"], "tree": "t8115"}
+{"t": "2026-12-28T09:48:12Z", "name": "t8119", "tasks": ["T-8119"], "tree": "t8119", "trivial": "one condition; cause and fix are in notes/T-8119.md"}
+{"t": "2026-12-28T10:06:33Z", "name": "t8120", "tasks": ["T-8120"], "tree": "t8120", "trivial": "one rule in one function, from the checked plan notes/T-7549-plan.md"}
+{"t": "2026-12-28T10:23:25Z", "name": "t8072", "tasks": ["T-8072"], "tree": "t8072"}
+{"t": "2026-12-28T10:25:19Z", "name": "t8071", "tasks": ["T-8071"], "tree": "t8071", "trivial": "text only: rules master no longer has go, by the wiki's own rules"}
+{"t": "2026-12-28T10:43:59Z", "name": "t8061", "tasks": ["T-8061"], "tree": "t8061", "trivial": "notes/T-8061.md names the one line in svc_any and the self-test's rule"}
+{"t": "2026-12-28T11:03:47Z", "name": "t7999", "tasks": ["T-7999"], "tree": "t7999"}
+{"t": "2026-12-28T11:04:16Z", "name": "t8122", "tasks": ["T-8122"], "tree": "t8122", "trivial": "one measured fact on one wiki page, found by notes/T-8071.md"}
+{"t": "2026-12-28T11:27:42Z", "name": "t7794", "tasks": ["T-7794"], "tree": "t7794", "trivial": "step 1 only: record our own arrays apart, as checks/memory-breakdown.mjs reads them"}
+{"t": "2026-12-28T11:28:15Z", "name": "t6944", "tasks": ["T-6944"], "tree": "t6944", "trivial": "first only a look whether it still breaks"}
+{"t": "2026-12-28T11:36:56Z", "name": "t7241", "tasks": ["T-7241"], "tree": "t7241", "trivial": "the measurement step only, no code change"}
+{"t": "2026-12-28T11:41:25Z", "name": "t6944b", "tasks": ["T-6944"], "tree": "t6944b", "trivial": "one fault on one city, cause proven first, two files"}
+{"t": "2026-12-28T11:51:21Z", "name": "t7794b", "tasks": ["T-7794"], "tree": "t7794b", "trivial": "a measurement with the tool that just landed, no code change"}
+{"t": "2026-12-28T12:01:41Z", "name": "t8128", "tasks": ["T-8128"], "tree": "t8128", "trivial": "a check of eight built networks, no code change"}
+{"t": "2026-12-28T12:12:26Z", "name": "t7256", "tasks": ["T-7256"], "tree": "t7256"}
+{"t": "2026-12-28T12:13:24Z", "name": "t8002", "tasks": ["T-8002"], "tree": "t8002"}
+{"t": "2026-12-28T12:26:28Z", "name": "t8127", "tasks": ["T-8127"], "tree": "t8127"}
+{"t": "2026-12-28T12:35:26Z", "name": "t8131", "tasks": ["T-8131"], "tree": "t8131", "trivial": "one list and one flip go; the save already holds the answer"}
+{"t": "2026-12-28T12:52:49Z", "name": "t8134", "tasks": ["T-8134"], "tree": "t8134", "trivial": "one line sets PowerShell's output to UTF-8"}
+{"t": "2026-12-28T12:56:46Z", "name": "t8136", "tasks": ["T-8136"], "tree": "t8136", "trivial": "the server drops its module cache on request; play.mjs start requests it"}
+{"t": "2026-12-28T13:09:10Z", "name": "t8132p", "tasks": ["T-8138"], "tree": "t8132p", "trivial": "a probe that answers one question, no code lands"}
+{"t": "2026-12-28T13:15:17Z", "name": "t3654", "tasks": ["T-3654"], "tree": "t3654"}
+{"t": "2026-12-28T13:16:38Z", "name": "t8139", "tasks": ["T-8139"], "tree": "t8139", "trivial": "the runner acts on the finished turn and stops waiting for the pipe"}
+{"t": "2026-12-28T13:23:03Z", "name": "t8073look", "tasks": ["T-8073"], "tree": "t8073look", "trivial": "a look at built saves, no code"}
+{"t": "2026-12-28T13:23:48Z", "name": "stack20", "tasks": ["T-8054"], "tree": "stack20", "trivial": "a game look only, no code"}
+{"t": "2026-12-28T13:34:04Z", "name": "t7323", "tasks": ["T-7323"], "tree": "t7323", "trivial": "takes out one function, its calls and its test cases"}
+{"t": "2026-12-28T13:39:36Z", "name": "t8141", "tasks": ["T-8141"], "tree": "t8141", "trivial": "one bound on one tool's trace, cause proven by a probe; the plan is short"}
+{"t": "2026-12-28T13:42:34Z", "name": "t6187", "tasks": ["T-6187"], "tree": "t6187", "trivial": "one function takes the worker's own radius rule"}
+{"t": "2026-12-28T13:44:35Z", "name": "t8043", "tasks": ["T-8043"], "tree": "t8043"}
+{"t": "2026-12-28T13:59:02Z", "name": "t8057", "tasks": ["T-8057"], "tree": "t8057", "trivial": "game look at a finished, reviewed tree; no code is written"}
+{"t": "2026-12-28T14:05:49Z", "name": "t8142c", "tasks": ["T-8143"], "tree": "t8142c", "trivial": "a counting run only; no code is written"}
+{"t": "2026-12-28T14:27:35Z", "name": "t7805", "tasks": ["T-7805"], "tree": "t7805"}
+{"t": "2026-12-28T14:35:52Z", "name": "t8055n", "tasks": ["T-8055"], "tree": "t8055n", "trivial": "a counting run, no code"}
+{"t": "2026-12-28T14:36:51Z", "name": "t8132", "tasks": ["T-8132"], "tree": "t8132", "trivial": "checks before landing, no code"}
+{"t": "2026-12-28T14:47:47Z", "name": "stack21", "tasks": ["T-8148"], "tree": "stack21", "trivial": "a look in the game, no code"}
+{"t": "2026-12-28T14:50:16Z", "name": "t7763", "tasks": ["T-7763"], "tree": "t7763"}
+{"t": "2026-12-28T14:53:35Z", "name": "stack21", "tasks": ["T-8148"], "tree": "stack21", "trivial": "a look in the game, no code"}
+{"t": "2026-12-28T14:59:00Z", "name": "t8149", "tasks": ["T-8149"], "tree": "t8149", "trivial": "one page look, no sim, the drawing exists already"}
+{"t": "2026-12-28T15:13:17Z", "name": "t7758", "tasks": ["T-7758"], "tree": "t7758"}
+{"t": "2026-12-28T15:13:28Z", "name": "t7249", "tasks": ["T-7249"], "tree": "t7249"}
+{"t": "2026-12-28T15:22:46Z", "name": "t7720", "tasks": ["T-7720"], "tree": "t7720"}
+{"t": "2026-12-28T15:29:47Z", "name": "t8164", "tasks": ["T-8164"], "tree": "t8164"}
+{"t": "2026-12-28T15:32:22Z", "name": "t8160", "tasks": ["T-8160"], "tree": "t8160"}
+{"t": "2026-12-28T15:45:32Z", "name": "t8158", "tasks": ["T-8158"], "tree": "t8158"}
+{"t": "2026-12-28T15:46:41Z", "name": "t8161", "tasks": ["T-8161"], "tree": "t8161"}
+{"t": "2026-12-28T15:53:40Z", "name": "t8145", "tasks": ["T-8145"], "tree": "t8145"}
+{"t": "2026-12-28T15:56:12Z", "name": "t7805", "tasks": ["T-7805"], "tree": "t7805"}
+{"t": "2026-12-28T16:04:19Z", "name": "t8150", "tasks": ["T-8150"], "tree": "t8150", "trivial": "a display list on the board; reads what the landing queue and the ledger already hold"}

@@ -55,6 +55,12 @@ no other station and a bare end sees one-way track and gets one platform, so a l
 A test's empty world comes from the same file's start helpers (`api_bare`, `api_rich`, `api_rich_side`,
 `api_no_auto`), never a private copy.
 
+## Real places' trips
+
+The Rust tests on real demand (`demand/intercity/tests.rs` `fixture_world`, and `t4720.rs`) read `trainworld/sim/fixtures/market/`: the market packs of tyo, gnm, osa, suo and mtn with
+the market rule and the 29 rows they need, copied from data/packs and the game json of one day. The copy doesn't follow world runs. A change to what a market pack,
+its row or the rule holds copies it again in the same tree, with `tools/market_fixture.py`.
+
 ## Her saves
 
 - `artifacts/trainworld/scratch/her-pics-1222-places/helsinki-day-305.save` (hers, 12-22, copy of Downloads `trainsworld-helsinki-day-305.save`; T-7453): Helsinki and Tallinn. Red and blue jump sides on one track at Astangu, brown and gray break off at Betooni põik; the banner's 34 gaps are in `helsinki-banner.json` beside it.

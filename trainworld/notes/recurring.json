@@ -66,5 +66,9 @@
   "standing:t5382-aux-invariants.mjs": {
     "id": "T-7988",
     "filed": "2026-12-27"
+  },
+  "standing:app-tests.mjs": {
+    "id": "T-8114",
+    "filed": "2026-12-28"
   }
 }

@@ -1,4 +1,4 @@
-// Attractions (T-263, docs/demand-sources.md 4.5): museums, zoos, theme parks, temples, castles and
+// Attractions (T-263, docs/demand-rules.md M31): museums, zoos, theme parks, temples, castles and
 // the like from Wikidata, each with its visitors a year (attractions.json, pipeline/attractions_json.py),
 // fetched as a JSON asset and held as typed arrays (T-3160: no JS chunk source resident, no ~32k JS objects).
 // The demand workers hand each pack's to its everyday layer (`EverydayApi.beside_with`); the map marks them

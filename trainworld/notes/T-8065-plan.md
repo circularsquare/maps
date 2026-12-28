@@ -1,5 +1,27 @@
 # T-8065 plan: a line's way back keeps no second stop list
 
+**Track lead, 12-28 (wins over the text below).** Accepted: `RoutedBack.stops` goes, `LineData.stops` stays, two landings in the plan's order. Read against master's `check_route_with`, `missed_stops`, `sync_back` and `return_rows`; nothing run. It replaces what `T-8050-plan.md` section 7 says about doing both lists together: the count shows the line's list is the player's rows, plus the only record of the order when a line has no route.
+
+Why it is worth it at about 40 lines: the copy still goes stale on master (73 writes in the suite), every edit that keeps its paths has to remember `sync_kept`, and T-7902 came from that.
+
+**Changes, landing 1 (the route check and the one-way readers)**
+1. **The second rule in 3.3 needs a better question.** "Every stop of the way back has a row in the list, except where the two ways have no common order" is a check on a worked-out list, with an exception. First print the 28 refusals in the suite. If they are all a loop's second lap that closes at another station than its first, ask that of the stops themselves, with no list and no exception.
+   If they are something else as well, leave the check on the way back's rows, worked out by `return_rows` where they are needed, say so in the report, and go on with landing 2. That form was tried and fails only the two tests named in section 2.
+2. **`missed_stops`, one form:** compare by the station a stop serves, never by where it stands, or a line that stops at two stations beside each other reads as missing one. Today's row form compares one visit with the visit across from it, the new form with any visit of that station. So a line that stops twice at a station could now be let through: list any such line on the held saves.
+3. The five readers not tried (`tiers_in`, `turn_offers`, `stop_spread`, `unturn_at`, `keep_backs`) go one at a time, the suite after each. One that changes a result stays as it is and goes in the report.
+
+**Changes, landing 2 (the field)**
+4. **Old saves first:** the list goes to the load table and `derive_legacy_runs_raw`, `own_hop` and `read_lrw` read it there, before anything else is taken out. If a reader needs it after the table is dropped, stop and tell the track lead.
+
+**Both landings**
+5. `held-saves.mjs` against master: the same lines run, with the same stops and paths. A line that ran and no longer does: stop. A line that runs again because its list was stale: name it in the report, and give it a changelog item if it is in a current save.
+6. `edit-work.mjs`, typical and then big, since the route check runs at every edit. No step does more work than the tool allows.
+7. **Before the check, the planner adds:** each landing's own list of files with their functions, as full `trainworld/...` paths (landing 2 in `T-8065-plan-L2.md`); an estimate for each; "What the player will see"; which rule rows' code cells change (no wording does); the verdict line.
+
+**Order:** after T-8055 and T-7783 landing A, which edit the same files. T-7229's plan doesn't wait for it.
+
+**T-7669 is a task of its own again: yes, as T-8165 (P4, no player has reported it).** It changes where trains stop on a loop, and this one must not. Section 5 is its starting point: first put the lap right in `edited_stops_in` (a loop drawn against a one-sided platform comes out several laps long), then see if `lap_stops` can stand in for `every_pass`. Which of the two answers is right in `t7554_a_loop_whose_laps_order_…` is mine to settle from R24 and D3 in its plan.
+
 12-28, cloud builder 2, on 12c86678. Nothing is built. Sim readers were counted by the compiler (each list marked deprecated, tests left out);
 the app's by search. "Tried" means built in a scratch copy and run on the whole suite with demand (1,773 tests); that copy is not kept.
 

@@ -141,12 +141,13 @@ def run_codex(cmd, prompt, cwd, events_path, stderr_path, timeout_sec):
 
 
 def read_events(path):
-    """Parse Codex --json JSONL events for thread_id, turn token usage, and error messages."""
+    """Parse Codex --json JSONL events for thread_id, turn token usage, error messages, and turn completion."""
     thread_id = ""
     usage = {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
     errors = []
+    completed = False
     if not Path(path).is_file():
-        return {"thread_id": thread_id, "usage": usage, "errors": errors}
+        return {"thread_id": thread_id, "usage": usage, "errors": errors, "completed": completed}
     for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
         if not line or not line.startswith("{"):
@@ -160,16 +161,22 @@ def read_events(path):
         etype = ev.get("type")
         if etype == "thread.started" and ev.get("thread_id"):
             thread_id = str(ev["thread_id"])
-        elif etype == "turn.completed" and isinstance(ev.get("usage"), dict):
-            u = ev["usage"]
-            for k in usage:
-                if isinstance(u.get(k), (int, float)):
-                    usage[k] += int(u[k])
+        elif etype == "turn.started":
+            completed = False
+        elif etype == "turn.completed":
+            completed = True
+            u = ev.get("usage")
+            if isinstance(u, dict):
+                for k in usage:
+                    if isinstance(u.get(k), (int, float)):
+                        usage[k] += int(u[k])
         elif etype in ("error", "turn.failed"):
+            if etype == "turn.failed":
+                completed = False
             msg = ev.get("message") or (ev.get("error") or {}).get("message") or ""
             if msg:
                 errors.append(str(msg))
-    return {"thread_id": thread_id, "usage": usage, "errors": errors}
+    return {"thread_id": thread_id, "usage": usage, "errors": errors, "completed": completed}
 
 
 def _token_count_event(ev):

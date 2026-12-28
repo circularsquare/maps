@@ -1,4 +1,4 @@
-[Back to the spec](../SPEC.md) | [Demand index](demand.md)
+[Back to the spec](../SPEC.md) | [Demand rules](demand-rules.md)
 
 # Demand: the world market in the sim (4.4)
 
@@ -87,7 +87,7 @@ weekend rates (a known approximation: the commuters in them follow those too, T-
 
 ## A superholiday's lean and the zone pairs
 
-**A superholiday's lean** (T-1373, [demand-timing.md](demand-timing.md) "Kinds of day"). On a
+**A superholiday's lean** (T-1373, [demand-runtime.md](demand-runtime.md) "Kinds of day"). On a
 going-out day a pair of places' longer trips lean towards the smaller: those from place i to j are
 times `1 + lean(i, j)`, `lean(i, j) = 0.4 (s_i - s_j) / (s_i + s_j)` (`LEAN`, `Market::lean`), and
 j to i's times `1 - lean(i, j)`; a coming-back day takes the opposite sign. A place's size `s` is

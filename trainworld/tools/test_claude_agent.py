@@ -147,6 +147,79 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
                                creationflags=subprocess.CREATE_NO_WINDOW).stdout
         self.assertNotIn(str(pid), alive)
 
+    def test_run_until_ends_hung_completed_turn_after_grace_only(self):
+        """T-8139: once done_check is true, run_until waits grace then ends the tree and returns (0, None);
+        before_end_job runs while a detached grandchild is still alive inside the job object."""
+        import subprocess
+        import time
+        run_dir = Path(tempfile.mkdtemp(dir=testroot.make(self)))
+        pid_file = run_dir / "grandchild.pid"
+        sleeper = (
+            "import subprocess, sys, time; "
+            "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'], creationflags=0x08000008); "
+            "open(sys.argv[1], 'w').write(str(p.pid)); "
+            "time.sleep(120)"
+        )
+        events = []
+
+        def before_kill():
+            pid = int(pid_file.read_text())
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                                 creationflags=subprocess.CREATE_NO_WINDOW).stdout
+            events.append(("before_end_job", str(pid) in out))
+
+        rc, why = claude_agent.run_until(
+            [sys.executable, "-c", sleeper, str(pid_file)], "", run_dir, None, run_dir, time.time() + 120,
+            done_check=lambda: pid_file.is_file(),
+            grace=0.3,
+            on_grace_end=lambda waited: events.append(("grace_end", waited >= 0.3)),
+            before_end_job=before_kill,
+        )
+        self.assertEqual((rc, why), (0, None))
+        self.assertEqual(events, [("before_end_job", True), ("grace_end", True)])
+        pid = int(pid_file.read_text())
+        alive = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                               creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        self.assertNotIn(str(pid), alive)
+
+    def test_run_until_never_cuts_incomplete_turn_and_keeps_normal_exit_during_grace(self):
+        import time
+        run_dir = Path(tempfile.mkdtemp(dir=testroot.make(self)))
+        grace_ends = []
+        rc, why = claude_agent.run_until(
+            [sys.executable, "-c", "import time; time.sleep(0.3); raise SystemExit(7)"],
+            "", run_dir, None, run_dir, time.time() + 30,
+            done_check=lambda: True,
+            grace=10,
+            on_grace_end=grace_ends.append,
+        )
+        self.assertEqual((rc, why), (7, None))
+        self.assertEqual(grace_ends, [])
+
+        rc2, why2 = claude_agent.run_until(
+            [sys.executable, "-c", "import time; time.sleep(30)"],
+            "", run_dir, None, run_dir, time.time() + 0.3,
+            done_check=lambda: False,
+            grace=0.1,
+            on_grace_end=grace_ends.append,
+        )
+        self.assertEqual((rc2, why2), (None, True))
+        self.assertEqual(grace_ends, [])
+
+    def test_run_until_prefers_completed_turn_over_deadline_during_grace(self):
+        import time
+        run_dir = Path(tempfile.mkdtemp(dir=testroot.make(self)))
+        grace_ends = []
+        rc, why = claude_agent.run_until(
+            [sys.executable, "-c", "import time; time.sleep(30)"],
+            "", run_dir, None, run_dir, time.time() + 0.5,
+            done_check=lambda: True,
+            grace=30,
+            on_grace_end=grace_ends.append,
+        )
+        self.assertEqual((rc, why), (0, None))
+        self.assertEqual(len(grace_ends), 1)
+
     def test_a_held_report_is_a_message_and_only_time_ends_the_session(self):
         """T-5754/T-5755: agent_cargo.py checked exiting 1 holds the report with its text; any other failure of the
         gate is logged and lets the report through."""

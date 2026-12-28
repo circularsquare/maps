@@ -1,0 +1,55 @@
+### First check ([T-8145-check.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8145-check.md)) — status in the rewritten plan
+
+1. **Empirical audit & hand-made cities:** **Settled.** The planner ran read-only scripts on all 74 automatic cities, tabulated the 10 asked cities, named all 10 hand-made lines that would fold, checked [realnet_ends.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet_ends.json#L7-L8) (Toronto 512), and isolated hand-made cities by putting the 250 m setting on `auto_city` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L1506-L1512)) only.
+2. **1a stop-matching, `assign`, and "more stops stays":** **Settled.** Nearness (same key or `<= 250 m`) is now defined for both folding and `assign` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L684-L707)), and a longer folded pattern replaces the kept one in place without changing visit order or `weight`.
+3. **1b order, `SUBURBAN_INTERVAL`, keep lists, and kept key:** **Mostly settled; one implementation fix needed** (see focus audit and Gaps below on synthetic `route_master` keys for two bare routes).
+4. **1d & 1e (no-track routes, 150 km, `UNOPENED`, airport 3.3 km):** **Settled** (with one small note: unifying `UNOPENED` must retain `out of service|disused|abandoned` from [realauto.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto.py#L350) alongside [realauto.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto.py#L482)).
+5. **Done command & worker allowlist:** **Settled.** `venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline -p "test_realauto_*.py"` is allowed by `PY_MODULES` / `py_runs` ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L67), [L278](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L278), [L489](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L489), [L658](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L658)), and the 74-city `realauto.py extract` dry run is assigned to the orchestrator.
+6. **Landing 2 (`T-8146`, 2b & 2d):** **Settled.** `cfg.get("region", "jp")` before the adapter branch keeps hand-made cities on `"jp"` (only `auto_city` at [realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L1509) sets `"region"`). 2d now orients shapes to stop order before measuring side, confirms all 74 cities have a majority, and documents the `realauto.json` override path when `--left` is removed.
+
+### Focus audit
+
+- **Folding by nearness and `assign`'s trips ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L684-L754)):** Sound. Counting `ov` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L705)) by nearness guarantees that any pattern folded at `>= 0.8` shared/union has nearness overlap `>= 0.8 >= 0.5` with its kept host, so no folded pattern drops to `None` and loses trips. Replacing a shorter kept pattern with a longer folded one leaves `hop` times valid because `hop` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L709-L751)) is built over all trips of the route and mirrors one-way hops via `(a, b), (b, a)` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L733)).
+- **Kept key when two routes join in 1b (`shapes`, `cmd_geom`, keep lists):** **Needs one explicit fix for bare routes.**
+  - `load_osm` derives each relation's route key as `f"m{m['id']}"` if it belongs to a `route_master`, else `f"r{r['id']}"` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L562-L563)), and `cmd_geom` looks up `shapes` by that exact route key ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L1142-L1148), [L1172](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L1172)).
+  - When 1b joins **two bare `route` relations** (neither has a `route_master`, e.g. Moscow elektrichki), there is no existing master to hold both: 1b must create a synthetic `route_master` relation with a non-colliding ID (e.g. negative; `realtracks` uses large positive IDs at [realtracks.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realtracks.py#L573-L575)), copy `name`/`ref`/`colour` tags onto it for `load_osm` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L564)) and `osm_colours` ([realcolour.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realcolour.py#L132-L136)), and move **both** routes' `shapes` under the new `m<id>` key (not the old `r<id>` key, or `cmd_geom` falls back to straight lines).
+  - When 1b joins **two `route_master`s**, the dropped master must be removed from `el` so `load_osm`'s loop ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L475-L477)) doesn't overwrite `masters[r]`.
+  - Keep lists: all three named rows exist in [mos.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto_keep/mos.json#L104-L105) and [sai.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto_keep/sai.json#L121). `kept()` ([realauto.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto.py#L806)) matches exact line names, so the builder should ensure the kept-route tie-break in 1b produces the flipped names those three rows expect.
+- **Hand-made cities unchanged without the distance setting:** Verified. None of the hand-made cities use `auto_city` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L1506-L1512)); without the setting, `build_lines` falls back to equal-key matching, keeping [realnet_ends.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet_ends.json#L1-L21) (including Toronto 512) and all hand-made lines untouched.
+- **Airport rule's 3.3 km:** Acceptable with its stated guard. Restricting `airports_near` to `large_airport`/`medium_airport` + `scheduled_service == "yes"` + `iata_code` matches [market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py#L137). The 0.5 km margin between Hong Kong SkyPier (3.1 km) and Stockholm 31 (3.6 km, near Bromma) is thin, but 1d only affects `light_rail`/`monorail` where *every* stop is within 3.3 km, 1e requires *all* stops inside the pack (excluding intercity trains passing in-town airports), and the plan explicitly relies on reviewing the drop list for new cities.
+
+---
+
+### Plan check
+
+1. Simplicity:
+VERDICT: simplest
+   - Landing 1 (`T-8145`) is the simplest model: one optional distance parameter on `auto_city` avoids a second path for hand-made cities, and 1a–1d act directly in `build_lines` and `cut`. Landing 2 (`T-8146`) is on the edge only for 2d keeping `realauto.json`'s `left` override beside measured sides (needed for mixed metros like Cairo).
+   - rule: Each real transit service in an automatic city appears once with its real name, color, and metro running side, omitting unopened lines, non-transit railways, internal airport shuttles, and long-distance stubs; exceptions: branches/expresses/short runs stay separate lines under one name and color (`keep`, line variants are P4 T-5456); pure `#0000ff` is dropped only in Japan (`keep`, mapper default there vs real blue elsewhere); airport rail links bypass the stop-spacing filter (`keep`, pending Anita's yes for 1e); `left` in `realauto.json` overrides measured side (`keep` in Landing 2 for mixed/ambiguous metros like Cairo).
+
+2. `edit time ok`
+   - Offline pipeline only ([realauto.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto.py), [realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py), [realcolour.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realcolour.py), [realsave.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/realsave.rs)); nothing runs in the game or on edits.
+
+3. `derived state: none`
+   - No runtime cache, table, or save state to keep in sync after edits.
+
+4. `visible: 1e adds airport express lines (KLIA Ekspres, Leonardo Express, Arlanda, Daxing, Maglev, μSKY, Haruka, Aeroexpress) that were previously dropped, which Anita's words did not ask for.`
+   - Plan ([T-8145-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8145-plan.md#L6), [L89](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8145-plan.md#L89), [L148](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8145-plan.md#L148)) already holds 1e for Anita's yes and confirms it is separable; the measured side in the build report is not player-visible.
+
+5. `limits: ok`
+   - No fixed speed/memory stop rules, no track rule rows added or removed, no penalties or test limits removed.
+
+6. `gaps: 1b bare-route synthetic route_master key & dropped master cleanup; unified UNOPENED terms; line_name 2-arg signature.`
+   - **1b key when joining two bare routes:** must create a synthetic `route_master` (non-colliding ID, tags copied for [realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L564)) and move both routes' `shapes` under `m<id>` so `cmd_geom` ([realnet.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realnet.py#L1172)) finds them; when joining two masters, delete the dropped master from `el`.
+   - **Unified `UNOPENED`:** keep `out of service|disused|abandoned` from [realauto.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto.py#L350) alongside [realauto.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realauto.py#L482) and `\bu/c\b`.
+   - **`line_name` caller:** keep its 2-arg signature `(t, cc)` (any new args optional) for [realtracks.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/realtracks.py#L656).
+   - **Other readers, tests & allowlist verified:** `pick_ref`, `build_lines`, `load_osm`, `osm_colours`, `line_colours`, `GUESS_BLUE`, `realsave.rs` palette ([realsave.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/realsave.rs#L341), [L462](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/realsave.rs#L462)), [test_realauto_rates.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_realauto_rates.py#L1) and [test_realauto_places.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_realauto_places.py#L1) (both cite `docs/architecture.md "Real networks"`, [architecture.md](file:///C:/Users/anita/projects/maps/trainworld/docs/architecture.md#L1056)), and the worker unittest command in [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L67).
+
+---
+
+### Goals
+
+- `T-8145` ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L491)) has no goal id in its head tag.
+- `goals: none further away` (checked all goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md)).
+
+CHECK: PASS WITH FIXES

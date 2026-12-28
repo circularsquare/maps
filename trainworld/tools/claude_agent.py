@@ -262,8 +262,11 @@ def wrapup_settings(note_path):
 
 
 def run_until(cmd, prompt, tree, env, run_dir, until, tick=None,
-              out_name="claude.json", err_name="claude-stderr.txt"):
-    """Run the working session; end its whole process tree early once `until` passes.
+              out_name="claude.json", err_name="claude-stderr.txt",
+              done_check=None, grace=30, on_grace_end=None, before_end_job=None):
+    """Run the working session; end its whole process tree early once `until` passes, or after `grace` seconds
+    once `done_check()` reports a completed turn with its final message written (returning 0, None like a normal exit).
+    `before_end_job` runs once right before `end_tree` or the job kill stops children (e.g. to stop play.mjs cleanly).
     Returns (exit code or None, timed out bool or None). Output goes to out_name and err_name in run_dir."""
     with open(run_dir / out_name, "w", encoding="utf-8") as out, \
             open(run_dir / err_name, "w", encoding="utf-8") as err:
@@ -272,6 +275,15 @@ def run_until(cmd, prompt, tree, env, run_dir, until, tick=None,
         # as agy's: what the worker started (a Vite, play.mjs serve, Chrome) ends with the session, also when a
         # detached grandchild has lost its parent link, which end_tree's taskkill /T walks
         job = gemini_agent.agy_session._job_for(proc)
+        done_at = None
+        ended_extra = False
+
+        def stop_extra():
+            nonlocal ended_extra
+            if not ended_extra and before_end_job is not None:
+                ended_extra = True
+                before_end_job()
+
         try:
             try:
                 proc.stdin.write(prompt)
@@ -279,17 +291,42 @@ def run_until(cmd, prompt, tree, env, run_dir, until, tick=None,
             except OSError:
                 pass
             while True:
+                wait_s = 5
+                if done_at is not None:
+                    left = grace - (time.time() - done_at)
+                    if until is not None:
+                        left = min(left, until - time.time())
+                    wait_s = max(0.1, min(5, left))
                 try:
-                    return proc.wait(timeout=5), None
+                    return proc.wait(timeout=wait_s), None
                 except subprocess.TimeoutExpired:
                     if tick is not None:
                         tick()
-                    if until is not None and time.time() >= until:
+                    now = time.time()
+                    if done_check is not None:
+                        if done_at is None and done_check():
+                            done_at = now
+                        if done_at is not None:
+                            if now - done_at >= grace or (until is not None and now >= until):
+                                if proc.poll() is not None:
+                                    return proc.returncode, None
+                                stop_extra()
+                                gemini_agent.end_tree(proc.pid)
+                                proc.wait(timeout=60)
+                                if on_grace_end is not None:
+                                    on_grace_end(now - done_at)
+                                return 0, None
+                            continue
+                    if until is not None and now >= until:
+                        stop_extra()
                         gemini_agent.end_tree(proc.pid)
                         proc.wait(timeout=60)
                         return None, True
         finally:
-            gemini_agent.agy_session._end_job(job)
+            try:
+                stop_extra()
+            finally:
+                gemini_agent.agy_session._end_job(job)
 
 
 def _payload(stdout):

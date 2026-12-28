@@ -62,7 +62,7 @@ function packedLine(id: number, y: number, xs: number[]): Float64Array {
   for (let k = 0; k + 1 < xs.length; k++) {
     const n = Math.round(Math.abs(xs[k + 1] - xs[k]) / 500) + 1;
     rows.push(id, 0, k, id * 10 + k, 0, east ? 0 : 1, 0, Math.abs(xs[k + 1] - xs[k]), 0, k, k, k, k + 1, -1, -1, pts.length / LINE_PT_STRIDE, n);
-    for (let i = 0; i < n; i++) pts.push(xs[k] + (xs[k + 1] - xs[k]) * i / (n - 1), y, 0, 0, east ? 1 : -1, 0, 0);
+    for (let i = 0; i < n; i++) pts.push(xs[k] + (xs[k + 1] - xs[k]) * i / (n - 1), y, 0, 0, east ? 1 : -1, 0);
   }
   assert(rows.length === (xs.length - 1) * LINE_STRIDE, "a line row's columns");
   return Float64Array.from([xs.length - 1, ...rows, ...pts]);

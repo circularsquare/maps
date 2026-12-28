@@ -327,27 +327,16 @@ impl CycleInput {
             let strict = inp.clone();
             inp.no_partway = false;
             let cr = inp.runs();
-            let cy = if !limit.is_finite() {
-                net.route_cycle(&cr)
-            } else {
-                let ub = cr.search_ub(limit);
-                let (cy, pruned) = net.route_cycle_bounded(&cr, ub.next_up());
-                *cut = pruned;
-                cy
-            };
+            let cy;
+            (cy, *cut) = net.route_cycle_bounded(&cr, cr.search_ub(limit).next_up());
             return (cy, Some((strict, None)));
         } else if let Some(cy) = first {
             return (cy.clone(), Some((inp, cy)));
         }
         let cr = inp.runs();
-        if !limit.is_finite() {
-            let cy = net.route_cycle(&cr);
-            return (cy.clone(), Some((inp, cy)));
-        }
-        let ub = cr.search_ub(limit);
-        let (cy, pruned) = net.route_cycle_bounded(&cr, ub.next_up());
-        *cut = pruned;
-        let searched = (!pruned).then(|| (inp, cy.clone()));
+        let cy;
+        (cy, *cut) = net.route_cycle_bounded(&cr, cr.search_ub(limit).next_up());
+        let searched = (!*cut).then(|| (inp, cy.clone()));
         (cy, searched)
     }
 
@@ -563,6 +552,12 @@ impl RouteCost {
     /// Upper bound in seconds for a search: a `past` bound cannot prune a search because any non-past route beats it.
     pub fn search_limit(self) -> f64 {
         if self.past { f64::INFINITY } else { self.secs }
+    }
+
+    /// Whether a trip found under a limit of `limit` s may hide a slower one that goes before it: it waits on something
+    /// unbuilt (`past`), and the search saw nothing over the limit. One under `near_limit` is then searched for without it.
+    pub fn may_hide(past: bool, limit: f64) -> bool {
+        past && limit.is_finite()
     }
 
     pub fn is_finite(self) -> bool {
@@ -1479,7 +1474,7 @@ impl Network {
     }
 
     /// `route_cycle` bounded to cycles with `cost_s < ub` (router seconds, tie-breaks included): returns the same cycle
-    /// as `route_cycle` when it beats `ub`, and `None` otherwise.
+    /// as `route_cycle` when it beats `ub`, and otherwise `None` or one it `may_hide`.
     pub fn route_cycle_under(&self, c: &CycleRuns, ub: f64) -> Option<Cycle> {
         self.route_cycle_bounded(c, ub).0
     }
@@ -1489,7 +1484,13 @@ impl Network {
         SEARCH_COUNTS.with(|counts| counts.take())
     }
 
-    fn route_cycle_bounded(&self, c: &CycleRuns, ub: f64) -> (Option<Cycle>, bool) {
+    /// The seconds a trip past a waypoint must stay under to be taken before any over new crossovers: its least, twice.
+    pub fn near_limit(&self, c: &CycleRuns) -> f64 {
+        let least = (!c.no_partway && c.vias.iter().any(|v| !v.is_empty())).then(|| self.cycle_floor(c)).flatten();
+        least.map_or(f64::INFINITY, |s| 2.0 * s)
+    }
+
+    pub(in crate::track) fn route_cycle_bounded(&self, c: &CycleRuns, ub: f64) -> (Option<Cycle>, bool) {
         #[cfg(test)]
         let ub = if bound_mode() == Bound::Off { f64::INFINITY } else { ub };
         let mut cut = false;

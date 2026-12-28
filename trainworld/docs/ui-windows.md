@@ -307,11 +307,10 @@ then removed from the address bar; other URL parameters are untouched.
   start in any other way blanks the list again. The game starts from that network, built and
   running.
 - **No running side control** (`game/runningSide.ts`): the sheet never asks. The game's running side, for
-  trains, trams and buses alike (world.md "Running side"), follows the start: the side its country's railways keep
-  to, a real network's its metro's; on the world map (and a location outside every zone) the player's own country
-  from the browser's time zone, else its language's region (`homeCountry`, no permission prompt), else Right. Settings'
-  "Trains run on" changes it later. A real network started on the
-  other side than its save is switched as it opens.
+  trains, trams and buses alike (world.md "Running side"), comes from the shipped save for a real network. An empty start uses the
+  side the start country's railways keep to. On the world map (and at a location outside every zone), the sheet
+  uses the player's own country from the browser's time zone, then its language's region (`homeCountry`, no
+  permission prompt), else Right. Settings' "Trains run on" changes it later.
 - **Start**, naming the zone picked or located, bigger than the other buttons and centred in the sheet's last row, with Back at its
   left. If a real network cannot be downloaded, a
   line says so and the sheet stays.

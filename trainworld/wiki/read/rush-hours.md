@@ -20,5 +20,5 @@ Weekends and holidays have their own demand: see [weekends and holidays](weekend
 
 The trips themselves are in [who travels](who-travels.md).
 
-Exact rule: `docs/demand-timing.md` "Time of day". The commute shares here are commutes only. Everyday trips have a table for each purpose.
+Exact rule: `docs/demand-rules.md` "Calendar". The commute shares here are commutes only. Everyday trips have a table for each purpose.
 In the code: **main** `sim/src/shared/mod.rs` `PERIOD_HOURS`, also `PERIOD_ROW`, `PEAK_HOUR_FACTOR` `sim/src/demand/purpose.rs` `TABLE`, `OUTWARD` `sim/src/demand/days.rs` `day_rate`

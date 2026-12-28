@@ -1,0 +1,28 @@
+1.
+VERDICT: simplest
+- Reuses existing `floor_mm` ([params.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/params.rs#L1344-L1346)) in `design_radii` ([geom.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/geom.rs#L545)), unifies the outer-offset minimum-radius formula (`min_centre_radius`) across `route_min_radius` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L1684-L1687)), `trace_start` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L622-L623)) and `design_corners` ([stroke.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stroke.rs#L36), using `d.tracks.outer_off_m()` from [tracks.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tracks.rs#L453-L455)), and handles both 1 mm PI quantisation and Mercator scale drift in `tangent_arc` ([stroke.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stroke.rs#L750-L793)) with a bounded 4-round shortfall loop. No old path kept beside a new one.
+- rule: When the game chooses a curve's radius itself (drawing a tangent curve or reshaping a piece), it lays a curve at least as wide as that track's smallest allowed radius; exceptions: none (a click that itself requires a tighter circle, or sits within a few mm of the limit where no wider circle fits, is still refused under R108).
+
+2. edit time ok
+- `tangent_arc` is called once per ghost/stroke (`ghost_tangent` at [stroke.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stroke.rs#L816), `fit_stroke` at [stroke_fit.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stroke_fit.rs#L45)), never inside a loop over stops, pairs or lines. Because `TANGENT_MAX_OFF = 175°`, `n <= 4` (at most 6 vertices), so at most 4 fits of <= 6 vertices when `r > rc` and a corner is short. `floor_mm` and `min_centre_radius` add O(1) work.
+
+3. derived state: none
+- No cache, table or copy added. It removes duplicate radius-floor logic (`route.rs`, `draw.rs`, `stroke.rs`) and checks the rounded corners with `geom::fit_shape` (the same fitter used by `design_radii` and `check_edge`).
+
+4. visible: as asked
+- Removes false `RadiusTooSmall` refusals on low-speed tangent arcs and wide-piece reshapes; curves shift by millimetres at most. No unasked UI or strings.
+
+5. limits: ok
+- Stop rules ([T-8144-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8144-plan.md#L36)) use no fixed speed or memory numbers. `at_least` ([geom.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/geom.rs#L513-L525)) and `tight_track` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L314-L345)) keep their `1e-6` tolerance. No track rule row added or rewritten.
+
+6. gaps: three plan fixes needed before launch
+- **T-6187 is not on master yet:** [T-8144-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8144-plan.md#L3) and [L32](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8144-plan.md#L32) assume T-6187 has landed, but on master T-6187 is still open ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L321)), `ghost_tangent` still uses `kind.spec().min_radius` ([stroke.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stroke.rs#L813)), and `t6187_ghost_tangent_uses_route_min_radius` does not exist anywhere in `trainworld/sim/src/`. Land T-6187 first (and state that dependency), or fold its 1-line `route_min_radius` call into T-8144.
+- **R108 is already at the 5-test cap:** [T-8144-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8144-plan.md#L27) says "add the test to R108's row", but R108 in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L53) already names 5 tests, which is `MAX_TESTS` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L11) / [L105-L106](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L105-L106). Adding a 6th test to R108 will fail `track-rules.mjs`. Instead, only extend existing tests (T-6187's test once landed, plus a named existing reshape test, e.g. in `wasm/lane_preview_tests.rs` or `wasm/move_plan_tests.rs`, using `scenes::four_track` from [test-scenes.md](file:///C:/Users/anita/projects/maps/trainworld/docs/test-scenes.md#L34) if needed) so zero new unnamed track tests are added and R108 needs no edit.
+- **Redundant lines in `route_op_ramped`:** [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L977-L978) recomputes the exact same `route_min_radius` already computed at [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L925) with unchanged `tracks`, `quad` and `self.route_pitch`. Delete lines 977-978 outright rather than replacing them with a second call.
+- Readers verified: `tangent_arc` (`ghost_tangent`, `fit_stroke`), `design_radii` (`ghost_tangent`, `fit_stroke`, `design_corners`, `trace.rs:246`), `design_corners` (`edits.rs:587`, `edits.rs:1132`), `route_min_radius` (`beside.rs:139`, `draw.rs:634,645`, `route.rs:925`). Commands (`agent_cargo.py test --full`, `play.mjs`, `changelog.py add`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L84-L89) and fit the budget row.
+
+## Goals
+- No goal id in T-8144's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L333)).
+- goals: none further away (removing false `RadiusTooSmall` refusals moves Track 4 closer).
+
+CHECK: PASS WITH FIXES

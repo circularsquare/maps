@@ -15,6 +15,8 @@
    - it goes more than 30 levels up or down, or within 5 degrees of a pole
    - passing tracks have no room to join the line, because a branch or another station is too close
    - it would connect kinds of track that don't connect: train, high-speed and tram track connect to each other, and any other kind only to its own
+   - a cable car's cable would cross other track on the same level
+   - a cable would branch, or join two cables that each have a line
    - curve too tight, slope too steep, ground track over water, not enough money
    - a viaduct or cut and cover over more than 30 km of open water
 5. Drawing or extending track starts and ends on the track you actually clicked.
@@ -26,6 +28,7 @@
    - its platforms need the tracks pushed apart, and another track or platform is in the way
    - it sits where more than two tracks meet, or where tram track meets rail
    - there is already a station there
+   - the track there has a move that isn't constructed or discarded yet
    - the track is the wrong kind for it: train stations go on train and high-speed track, tram stops on tram track, bus stations on busways
    - an island platform on single track, or a platform where every track already has one
    - platform on a slope or across another track, track curves too tightly, platform shorter or longer than its kind allows, ground station over water, not enough money

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { runDo } from './play.mjs';
+import { refreshDevServer, runDo } from './play.mjs';
+import { freshMiddleware } from './dev-nowatch.mjs';
 import { ARTIFACTS } from './lib.mjs';
 import { actions } from './lib/actions.mjs';
 import { shotPath } from './lib/play.mjs';
@@ -265,4 +266,46 @@ test('shot moves the camera before settling when given at, skips camera without 
   await assert.rejects(run('shot("w", { zoom: 15 })'), /zoom needs at/);
   await assert.rejects(run('shot("w", { at: null, zoom: 15 })'), /zoom needs at/);
   assert.deepEqual(events, []);
+});
+
+test('refreshDevServer skips 8800, ignores older servers, and reports conflicts or failures', async () => {
+  let called = 0;
+  assert.deepEqual(await refreshDevServer(8800, async () => { called++; throw new Error('must not fetch 8800'); }), { ok: true, skipped: true });
+  assert.equal(called, 0);
+  const reply = (status, body) => async (url, init) => {
+    assert.equal(url, 'http://localhost:6136/__fresh');
+    assert.equal(init.method, 'POST');
+    return { status, ok: status >= 200 && status < 300, json: async () => body };
+  };
+  assert.deepEqual(await refreshDevServer(6136, reply(200, { ok: true })), { ok: true });
+  assert.deepEqual(await refreshDevServer(6136, reply(404, {})), { ok: true, skipped: true });
+  assert.deepEqual(await refreshDevServer(6136, reply(409, { error: 'game open' })), { ok: false, error: 'game open' });
+  assert.deepEqual(await refreshDevServer(6136, reply(500, {})), { ok: false, error: 'dev server refresh on :6136 failed: HTTP 500' });
+  assert.deepEqual(await refreshDevServer(6136, async () => { throw new Error('reset'); }), { ok: false, error: 'dev server refresh on :6136 failed: reset' });
+});
+
+test('freshMiddleware invalidates each environment only on POST /__fresh with no game on that port', () => {
+  const calls = [];
+  const server = {
+    environments: {
+      client: { moduleGraph: { invalidateAll: () => calls.push('client:invalidateAll') } },
+      ssr: { moduleGraph: { invalidateAll: () => calls.push('ssr:invalidateAll') } },
+    },
+  };
+  let running = { what: 'nyc', owner: 'game' };
+  const mw = freshMiddleware(server, 6136, { game: (p) => (p === 6136 ? running : null) });
+  const hit = (method, url = '/') => {
+    let status, body, nexted = false;
+    mw({ method, url }, {
+      writeHead: (s) => { status = s; },
+      end: (raw) => { body = JSON.parse(raw); },
+    }, () => { nexted = true; });
+    return { status, body, nexted };
+  };
+  assert.equal(hit('POST', '/other').nexted, true);
+  assert.equal(hit('POST', '/').status, 409);
+  assert.deepEqual(calls, []);
+  running = null;
+  assert.deepEqual(hit('POST', '?a=1'), { status: 200, body: { ok: true }, nexted: false });
+  assert.deepEqual(calls, ['client:invalidateAll', 'ssr:invalidateAll']);
 });

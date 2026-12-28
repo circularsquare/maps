@@ -980,6 +980,41 @@ class ReusedPidTests(unittest.TestCase):
         cmds = [c.args[0] for c in sh.call_args_list]
         self.assertIn(["taskkill", "/F", "/T", "/PID", str(self.pid)], cmds)
 
+    def test_close_other_games_stops_only_own_tree_and_skips_hosted_port(self):
+        pdir = self.root / "tw-play"
+        pdir.mkdir()
+        said = []
+        with mock.patch.object(gemini_agent, "play_dir", return_value=pdir), \
+                mock.patch.object(gemini_agent, "sh") as sh:
+            self.assertEqual(gemini_agent.close_other_games(self.root, 6104, said.append), [])
+            sh.assert_not_called()
+
+        (pdir / "6161.json").write_text("{}", encoding="utf-8")
+        tree = self.root / "tree, a"
+        other_tree = self.root / "other"
+        status_out = "\n".join([
+            f":6104 nyc ready, pid 10, 3 cores, since 7:35:56 AM, tree {tree}",
+            f":6161 nyc waiting-core, pid 11, 2 cores, since 7:46:41 AM, tree {tree}",
+            f":6162 my, save.save ready, pid 12, 2 cores, since 7:47:00 AM, tree {str(tree).upper()}",
+            f":6178 nyc ready, pid 13, 3 cores, since 7:26:58 AM, tree {other_tree}",
+        ])
+
+        def fake_sh(cmd, cwd=None, timeout=600):
+            if cmd[-1] == "status":
+                return 0, status_out
+            if cmd[-1] == "6161":
+                return 0, '{"ok":true}'
+            if cmd[-1] == "6162":
+                return 1, "cannot verify"
+            raise AssertionError(f"unexpected cmd {cmd}")
+
+        with mock.patch.object(gemini_agent, "play_dir", return_value=pdir), \
+                mock.patch.object(gemini_agent, "sh", side_effect=fake_sh) as sh:
+            res = gemini_agent.close_other_games(tree, 6104, said.append)
+        self.assertEqual(res, [(6161, True), (6162, False)])
+        stopped = [c.args[0][-1] for c in sh.call_args_list if "stop" in c.args[0]]
+        self.assertEqual(stopped, ["6161", "6162"])
+
 
 class InterruptTests(unittest.TestCase):
     """T-6194: unread messages interrupt a running worker at the first quiet moment, in the same conversation."""

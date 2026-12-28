@@ -385,9 +385,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   if (import.meta.env.DEV && panicState.panicOnLoad) { panicState.panicOnLoad = false; panicNow(); }
   // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
   await openNetwork(net, decoded.header.level ?? 0);
-  // T-3297: a real network started on the other side than its save keeps to
   const a = cs.api!;
-  if (fresh?.rightHand !== undefined && fresh.rightHand !== a.right_hand()) a.flip_right_hand();
   a.set_fleets(Uint32Array.from(FLEET_FIELDS, key => h[key] ?? 0));
   cs.fares = fresh ? startFares(fresh) : loadFares(h.fares);
   goneLineFares.clear();

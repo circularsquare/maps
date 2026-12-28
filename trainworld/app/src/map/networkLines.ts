@@ -35,6 +35,7 @@ import {
   F_PAIR_XO,
   F_SPLIT,
   F_TRAM,
+  F_WAY_BACK,
   MIN_SEG_M,
   railOf,
   SPEED_LEVEL,
@@ -423,20 +424,19 @@ function samplePairLane(dst: Float64Array, src: Float64Array, lane: number | Uin
  * stretch from `w0` to `w1` of the way along (`ClockLine.windows`): a line that ends or turns at a station placed on the
  * piece runs only to it. As given where that is all of it.
  */
-function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: number, w1: number, across?: Float32Array, mid?: Float32Array): { pts: Float64Array; across?: Float32Array; mid?: Float32Array; lane: number | Uint8Array } {
+function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: number, w1: number, across?: Float32Array): { pts: Float64Array; across?: Float32Array; lane: number | Uint8Array } {
   const n = pts.length / 3;
-  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, across, mid };
+  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, across };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
-  const out: number[] = [], ln: number[] = [], axes: number[] = [], mids: number[] = [];
+  const out: number[] = [], ln: number[] = [], axes: number[] = [];
   /** the point `f` of the way along segment `k` */
   const put = (k: number, f: number) => {
     const j = k + 1;
     for (let c = 0; c < 3; c++) out.push(pts[k * 3 + c] + (pts[j * 3 + c] - pts[k * 3 + c]) * f);
     if (typeof lane !== "number") ln.push(Math.round(lane[k] + (lane[j] - lane[k]) * f));
     if (across) axes.push(mixAxis(across[k], across[j], f));
-    if (mid) mids.push(mid[k] + (mid[j] - mid[k]) * f);
   };
   const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
   let k = 0;
@@ -444,7 +444,7 @@ function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: number, 
   put(k, fOn(k, s0));
   for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1);
   put(k, fOn(k, s1));
-  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), across: across && Float32Array.from(axes), mid: mid && Float32Array.from(mids) };
+  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), across: across && Float32Array.from(axes) };
 }
 
 /** T-4153: per drawn points of a piece of track whose lanes change along it, the points' distances along (`laneAlong`) */
@@ -888,9 +888,9 @@ export function buildLines(
   /** one stroke of line `id` along `dr` on piece `e`: the window `w0`..`w1` of the piece (`whole`: `dr` is that window, else
    * it is cut to it); the next distance along */
   const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints<Float64Array>, rev: boolean, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false, row?: DrawnLineRow): number => {
-    const wp = whole ? { pts: dr.lpts, lane: dr.lane, across: dr.across, mid: dr.mid } : windowPoints(dr.lpts, dr.lane, w0, w1, dr.across, dr.mid);
+    const wp = whole ? { pts: dr.lpts, lane: dr.lane, across: dr.across } : windowPoints(dr.lpts, dr.lane, w0, w1, dr.across);
     const places = row?.places && (whole ? row.places : sampleAlong(wp.pts, row.pts, row.places, 0, 1, placeLooks(row.places, row.pts.length / 3) * PLACE_STRIDE));
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, undefined, wp.across, places ? undefined : wp.mid, places);
+    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, undefined, wp.across, places);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
@@ -941,18 +941,23 @@ export function buildLines(
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
     const rowSegs = new Int32Array(2 * lr.rows.length).fill(-1);
     let d = 0, chain = NaN, next = 0;
+    // (the way back on the other track of a piece, flagged `F_WAY_BACK` until the line has its places)
+    const unplaced = (q: DrawnLineRow) => !q.places && !(q.flags & LINE_FADED);
+    const wayOut = new Map<number, DrawnLineRow[]>();
+    for (const q of lr.rows) if (q.run === 0 && q.drawnBy < 0 && unplaced(q)) (wayOut.get(q.piece) ?? wayOut.set(q.piece, []).get(q.piece)!).push(q);
     const draw = (q: DrawnLineRow, k: number): EntryStroke => {
       const e = q.piece, ec = edgesSeen.get(e), s = plan[k];
       if (s === NO_STROKE || !ec) return null;
       // (one chain of rows, a run's spine or a branch, measured along from its start)
       if (q.run * 4096 + q.branch !== chain) (chain = q.run * 4096 + q.branch), (d = 0);
-      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0), first = lines.count;
+      // (only where the way out covers all of it: past a line's end a piece may hold the way back alone)
+      const beside = q.run === 1 && q.drawnBy < 0 && unplaced(q) && !!wayOut.get(q.piece)?.some((o) => o.key !== q.key && o.from <= q.from + 0.5 && o.to >= q.to - 0.5);
+      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0), first = lines.count;
       // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
       if (ec.rails.length === 1 && typeof ec.lane !== "number") {
-        const dr = q.mid && !q.places ? { ...ec, mid: sampleAlong(ec.lpts, q.pts, q.mid, s.w0, s.w1) } : ec;
-        d = addAlong(lines, l.id, e, dr, s.rev, s.w0, s.w1, flags, d, s.stretch, false, q);
+        d = addAlong(lines, l.id, e, ec, s.rev, s.w0, s.w1, flags, d, s.stretch, false, q);
       } else {
-        d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, mid: q.mid, src: null }, s.rev, s.w0, s.w1, flags, d, s.stretch, true, q);
+        d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, src: null }, s.rev, s.w0, s.w1, flags, d, s.stretch, true, q);
       }
       return { first, end: lines.count, from: s.w0, to: s.w1, rev: s.rev };
     };
@@ -983,7 +988,7 @@ export function buildLines(
         const flags = strokeFlags(l, e, (row.flags & LINE_FADED) !== 0, (row.flags & LINE_BLUEPRINT) !== 0) | F_PAIR_XO;
         // Carry the pair's lane pitch in `a_lane` so widened pairs open the crossover in step with their middle.
         const pairLane = samplePairLane(row.pts, pair.pts, pair.lane, flip);
-        addAlong(lines, l.id, e, { lpts: row.pts, lane: pairLane, across: row.across, mid: row.mid, src: null }, s.rev !== flip, 0, 1, flags, 0, s.stretch, true, row);
+        addAlong(lines, l.id, e, { lpts: row.pts, lane: pairLane, across: row.across, src: null }, s.rev !== flip, 0, 1, flags, 0, s.stretch, true, row);
       }
     });
     /** a matched entry's rows: its window of its piece (from `rrWins` whenever the run has rows), its first row's track,

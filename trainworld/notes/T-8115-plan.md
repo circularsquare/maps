@@ -1,5 +1,7 @@
 # T-8115 plan: a waypoint one row off its place no longer runs the route search to its limit
 
+**Call made mid-build, 12-28 08:45 (orchestrator, accepting t8115's last report):** The rule that lands: a trip found under a time limit that waits on something unbuilt may hide a slower built one (`may_hide`), so the search runs once more without the near limit; the built-only test I had approved is not built, since it leaves waypoints out. Accepted with it: where every trip waits, an edit costs 1.65 to 1.7 times master's work (1 to 2 s on the typical save), over the 10% I had set, and a running line with a near waiting trip gets no speedup. The waypoint on or behind blueprint track that freezes the big save is on master too and is its own task.
+
 Built on T-7781's tree (`t7781`), which lands first. Paths below are under `trainworld/sim/src/track/` unless whole.
 
 **Read this first: it removes the runaway, not all of the wait.** Expected click in plain WASM: line 227 about 33 s -> 5 s, line 35

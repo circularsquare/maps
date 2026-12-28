@@ -1,6 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+export const PLAY_DIR = join(tmpdir(), 'tw-play');
 
 // A sandbox can deny even the signal-zero probe. Only ESRCH establishes absence.
 function probe(pid) {

@@ -2,6 +2,7 @@
 
     venv/Scripts/python.exe -m unittest trainworld/tools/test_master_tests.py
 """
+import json
 import os
 import subprocess
 import sys
@@ -91,6 +92,49 @@ class MasterTests(unittest.TestCase):
         with mock.patch.object(master_tests.twpaths, "worker_run", return_value="run-a"):
             master_tests.record(self.first)
         self.assertEqual(self.state(), "untested")
+
+    def test_only_a_success_on_github_on_the_same_sim_and_workflow_counts(self):
+        workflow = self.maps / ".github" / "workflows" / master_tests.WORKFLOW
+
+        def commit(text):
+            workflow.parent.mkdir(parents=True, exist_ok=True)
+            workflow.write_text(text, encoding="utf-8")
+            self.git("add", ".github")
+            self.git("commit", "-qm", text)
+            return self.git("rev-parse", "HEAD")
+
+        self.git("checkout", "-qb", "weak")
+        weak = commit("no tests")
+        self.git("checkout", "-q", "master")
+        same = commit("all tests")
+        self.land("two")
+        other = self.git("rev-parse", "HEAD")
+        self.land("one")
+
+        def run(sha=same, status="completed", conclusion="success"):
+            return dict(headSha=sha, status=status, conclusion=conclusion, url="https://github.example/run")
+
+        going = run(status="in_progress", conclusion="")
+        with mock.patch.object(master_tests, "_gh") as gh, mock.patch.object(master_tests.time, "sleep") as sleep, \
+                mock.patch.object(master_tests, "GITHUB_WAIT_MIN", 3):
+            for runs in ([], [run(other)], [run(weak)], [run("0" * 40)], [run(conclusion="failure")], [run(conclusion="cancelled")],
+                         [going], [run(status="in_progress")], ["odd"]):
+                with self.subTest(runs=runs):
+                    gh.side_effect = lambda *_: json.dumps(runs)
+                    self.assertFalse(master_tests.from_github(self.first))
+                    self.assertEqual(self.state(), "untested")
+            for problem in (OSError("no gh"), subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 60)):
+                gh.side_effect = problem
+                self.assertFalse(master_tests.from_github(self.first))
+            gh.side_effect = ["half an ans"]
+            self.assertFalse(master_tests.from_github(self.first))
+            self.assertEqual(self.state(), "untested")
+
+            sleep.reset_mock()
+            gh.side_effect = [json.dumps(r) for r in ([], [going], [going], [run(conclusion="failure"), run()])]
+            self.assertTrue(master_tests.from_github(self.first))
+            self.assertEqual(sleep.call_count, 3)
+        self.assertEqual(self.state(), "green")
 
     def test_builds_need_a_passing_run(self):
         with mock.patch.object(snap8800, "MAPS", self.maps), mock.patch.object(snap8800.win_pin, "pin_self"), \

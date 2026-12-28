@@ -4,6 +4,24 @@ For a session picking this up without the chat. Read, in this order: this file; 
 notes/T-7581.md (every decision in her words, with dates); notes/T-7581-plan.md (the plan). The rest of
 notes/T-7581.md is the working-out behind the numbers. The old chat is not needed.
 
+## Now (12-28, before the switch to her other login at about 11:45)
+**Open with Anita** (each also filed with `tools/asks.py`, by newmodes; close it there when she answers, with her words):
+- a-2026-12-28-16: does the money feel right in one of her own games on 8800.
+- (closed) a-2026-12-28-19, the Modes window. Anita, 12-28: "modes window looks fine. maybe instead of "follows the countrys prices" we say "scales with country's income"". The builder changes the text in all languages.
+- a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985).
+- a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
+
+**Waiting to start**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra. Not started as of 12-28 about 10:00: starts once T-7302, T-8106 landing A and T-8115 are on master (they share files), first with a picture of towers at clicks. notes/handoff.md says whether it has. Its questions about the plan come to this session through the orchestrator.
+
+**Next, in this order**
+1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
+2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It is T-8151, after T-7883 and T-8043. Checked (PASS WITH FIXES), fixes folded in 12-28: ready to build. Stage 6's plan is written too (T-8152, notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
+3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (she has seen the picture and it's fine, ask 19 is closed); when T-7985 is built, look at its two screenshots.
+4. The modes' wiki pages: in stage 6's plan (point 2).
+5. Her two maglev finds of 12-28 (ramps at 160 km/h, T-8158; "A platform blocks this track.", T-8159): causes and fixes in notes/T-7581-maglev-ramps.md. The second is settled on her save: it is the water, as she said (the piece before is raised into Fitler Square's +1 platform). Plan written 12-28, both as one landing: notes/T-8158-plan.md (each ramp uses the room it has; a lifted piece counts only if it passes the checks; high speed track too). Checked (PASS WITH FIXES), fixes folded in 12-28: ready to build, the orchestrator queues it.
+
+**Report to**: "trainworld orchestrator 15", local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3, or whoever has taken over (notes/handoff.md).
+
 ## What this is
 Anita's 12-23 ask: a long-term planning session for new modes (monorail, cable car, metro and commuter rail as
 variants of the train, later rubber-tyred metro, intercity and maglev), a table of every mode's stats for us and for
@@ -16,7 +34,7 @@ players, and how a mode is picked. This session owns the design and the plan and
 - Filed so far: landing 1 = T-7691 (landed 12-24), landing 3 = T-7692, the rules switch (S) = T-7694, the rest in the
   table below. The income floor is T-7690 (the world data session's). The orchestrator files the rest in the plan's
   order.
-- Everything that changes a number is behind a rules switch (plan, "Hidden until 0.6"). **The switch goes early**, hers 12-27 19:26: "also i think we maybe dont need to hold 0.6 stuff behind a flag. since we dont plan on publishing another minor update before 0.6 i think." Plan: notes/T-7795-plan.md, after T-7883 and before T-7999; then the new rules are the only ones on master and 8800.
+- The rules switch is gone (T-7795, on master 12-28): the new rules are the only ones on master and 8800, and players get them with 0.6. "Hidden until 0.6" in the plan is history.
 - 12-25: 0.6 also carries the long trips changes (notes/T-7600-joint.md), and upkeep by use is judged on trips after
   that switch: plan, "Judged on the new long trips", new landing 19. Rewritten 12-27 as T-8004; checked, fixes in.
 
@@ -24,11 +42,11 @@ players, and how a mode is picked. This session owns the design and the plan and
 1. Answered 12-27: with Modes and Advanced both gears in the track bar, hers: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."
    Modes becomes a gray plus, Advanced keeps its gear. With T-8001's builder.
 2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
-3. (asked 12-28) Goal Track 4, the list of when drawn track is refused, needs lines for a cable before stage 4 is built. My draft: "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The 1 km water line is gone: a cable takes the 30 km rule.
+3. Answered 12-28, "yes of course!": goal Track 4 gets two lines, "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The orchestrator puts them in GOALS.md.
 4. (her idea, 12-27; "we can leave it as is for now i think": no task, don't ask again) Cars, and walking, slower on hills, so that cable cars get riders: notes/T-7581-hills.md.
-5. (asked 12-27, again 12-28 with T-8004's figures) High speed lines with close stops in the load question of T-7985: my pick is yes. Boarding 1 + 1 isn't needed.
-6. (asked 12-28) The upkeep numbers stay as they are, $10 a rider included: my pick is yes. Plan, "All six saves, and the proposal".
-7. (asked 12-28) A cable car's towers are part of its price a km (US$10M), so towers clicked closer together cost nothing more: my pick. She said 12-26 "yeah charging for towers would make sense". Needed before stage 4.
+5. Answered 12-28 (to the orchestrator): no. High speed lines are never converted or offered a change; old games get a notice for those whose stops are so close that an Intercity would be faster. Her words are in notes/T-7581.md and in T-7985's plan. Boarding 1 + 1 isn't needed.
+6. Answered 12-28 (to the orchestrator): "new modes: yes upkeep seems fine." Every upkeep number stays, $10 a rider included.
+7. Answered 12-28, "yes of course!": a cable costs US$10M a km, towers included.
 
 One more thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
 player wanted loops of about 14 m, which 15 does not quite allow (plan, under the ramp table).
@@ -77,14 +95,15 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | on master 12-28 (a9364c9d2) | T-7883 cable cars drawn (notes/T-7883-draw-plan.md) | T-7302 landing 2 | T-7795; not T-7999 (same map files, cable first) |
 | on master 12-27 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | landed (d0cdb6ddb) | |
 | on master 12-28 (7627d1571) | T-7795 the switch is gone: the new rules are the only ones, and ?channel=next means nothing any more (notes/T-7795-plan.md) | nothing (her "no" 12-27: no games at the "next" address to keep) | T-7883 drawing, T-8004; not T-7999, T-8002 |
-| written 12-28, last review | T-7999 maglev (landing 12; notes/T-7999-plan.md). Its look settled 12-28: a 35% fill between its two tracks, scratch/t7999/maglev3.png, shown to Anita | nothing | T-7995 |
+| on master 12-28 (e62a8a77d) | T-7999 maglev (landing 12; notes/T-7999-plan.md). Look: a 35% gray fill between its two tracks, artifacts/trainworld/scratch/t7999/maglev3.png. On 8800 since 09:49 (6ef0f805b) | landed; she looks at it in the game | |
 | written 12-28, last review | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md). Picture scratch/t8002/sheet-light.png, sent to Anita 12-28 with what differs from the sketch | T-7999 to land first | anything but T-7998 and T-7999 (generated file) |
-| to build | Monorail holds 130 (195) riders a car, not a metro's 160 (240): plan A4 and its table, hers 12-24 ("monorail seems fine, should be higher than tram"). No landing had it; found 12-28 on T-8002's picture. `MONORAIL.riders_scale` 0.8125 in track/params.rs, the row in fleet_tests.rs, the generated table and wiki. Asked of the orchestrator 12-28 | nothing | - |
+| after T-8002 | T-8137 monorail holds 130 (195) riders a car, not a metro's 160 (240): plan A4 and its table, hers 12-24 ("monorail seems fine, should be higher than tram"). No landing had it; found 12-28 on T-8002's picture. `MONORAIL.riders_scale` 0.8125 in track/params.rs, the row in fleet_tests.rs, the generated table and wiki. notes/T-8137-plan.md | T-8002 | not T-7985 |
 | dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The rule is T-8016 | | |
-| any time before 0.6 | T-8016 a game that opens short of cars buys them then, below zero if it must (notes/T-8016-plan.md, written 12-27) | T-7964 and T-7996, by the overlap tool; checked, fixes in | all but T-7985 |
+| on master | T-8016 a game that opens short of cars buys them then, below zero if it must (notes/T-8016-plan.md) | landed | |
 | free to start 12-27 | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"): runs B to E from one commit, D and E by an edit a line without T-7985. Its domestic long trips are a sixth low until T-8086: read counts against A as the plan says | nothing: all it waited for is on master, run A was made before the switch | |
-| later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
-| 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | **held until Anita answers on High speed lines (question 5) and I tell the orchestrator the plan is settled**; T-7964 and T-7996, by the overlap tool's count (no line shared); checked, fixes in; seen only with 0.6 | T-8014, T-7998, T-8009 |
+| next for cable | stage 4: button, stations, prices, words (notes/T-7883-bar-plan.md, checked three times, ready; her yes 12-28 to goal Track 4's two lines and US$10M a km) | T-8002, T-8115 and the files its launch names | |
+| later | cable stages 5 and 6 (no plan yet), T-8117 cable car texts (the orchestrator's, after stage 4), real starts rebuilt (16), a level at 6 m (8, last before 0.6) | as in the plan's own table | |
+| 6 | T-7985 an old game hears once what the train types mean for its lines: Train lines are offered Metro, High speed lines get a notice (landing 5's last part; notes/T-7985-plan.md, rewritten 12-28 on her answer) | T-8002 (stop-to-stop times) and t3654 (files); checked 12-28, fixes in; texts through Neon, sent to her 12-28 | not T-8137 (generated file) |
 
 One builder at a time fits on the upkeep pair; the measurement runs beside it.
 Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
@@ -94,7 +113,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Left to plan: cable stages 5 (trip model) and 6 (docs, wiki), and "cabins" for "trains" in the texts of a cable car line (T-8117, before 0.6). Waited for: question 3 before cable stage 4, question 5 before T-7985, question 7 for the price per km. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+What is left is under "Now" at the top. All seven questions above are answered (12-28). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
@@ -110,11 +129,13 @@ numbers go in; that yes is hers and goes through the orchestrator.
 - The orchestrator's own check: notes/T-7581-check3.md.
 
 ## Working with her
+12-28: no question cards; questions in plain text under "For you", each once. Track is "track", never "street". No em dashes to her. Pictures as a real file with its full path, and sent. Messages stand on their own.
 She was sick on 12-24 with little attention to spare: short messages. Never end a turn on "next I'll do X": do it in
 the same turn; a turn ends when what is left waits on her. Every number told to her is in the sheet; a guess is called
 a guess; her leaning is not a decision; nothing is asked twice; rail facts are never put to her to confirm.
 
 ## Limits this session works under
+Since 12-27 also: the plan notes of its own tasks (T-7883, T-7985, T-7999, T-8002 and the like; `-check.md` files are the orchestrator's), and asks through `tools/asks.py add` and `answer` with `--by newmodes`. A commit goes through `node trainworld/checks/agent-tree.mjs commit -m "..." -- <paths>` from the maps root. `asks.json` and its log are the orchestrator's to commit. Before a plan is handed over: one `## Production files` block, strings listed for her, tests, budget row, done when.
 Edits and commits only trainworld/notes/T-7581*.md, by explicit path, one plain sentence a commit, no push. Scripts on
 one core in the scratch folder. No code, data, TASKS.md, handoff or .claude edits, no messages to players, no heavy
 runs. Demand questions go to the world data session ("world data orch 22" on 12-24), not to her. Web requests never

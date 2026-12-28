@@ -1,9 +1,64 @@
-[Back to the spec](../SPEC.md) | [Demand index](demand.md)
+[Back to the spec](../SPEC.md) | [Demand rules](demand-rules.md)
 
 # Demand: workers, zones and clusters (4.4)
 
-How the zones are shared out over the workers, which packs a worker holds, bare zones, levels of detail, warm-up,
+The cells, kinds of day, how the zones are shared out over the workers, which packs a worker holds, bare zones, levels of detail, warm-up,
 clusters, and the order in which everything is solved.
+
+## The cells
+
+**Cells** are the unit of local demand: H3 resolution 9 (about 0.1 km², 170 m edge), only cells with people or jobs. Resolution 8
+(about 0.74 km²) is too coarse for walking to a station: half a cell is about 4 minutes. Each census block is spread over the cells
+its polygon covers, by land area (T-013). Grain matters most in city centres (Anita), so cells are res 9 where it is dense and
+**res 8 where it is sparse** (T-044, `pipeline/merge_cells.py`, the last pipeline step). Trip ends are commutes and everyday outings a
+weekday, both ends, on the res-9 pack:
+
+- A res-8 parent under 2,500 trip ends becomes one cell, sitting at its cells' trip-end-weighted centre with the parent's index and
+  every weight summed.
+- In a busier parent, the children under 1,250 that touch each other merge into one cell with their busiest child's index;
+  the busy children stay at res 9 (T-466).
+- A cell under 1,250 that neither rule merged joins, across its parent's edge, the touching merged cell with the fewest trip
+  ends; such cells that touch only each other merge among themselves (T-510). It is one pass (no cell joins a joiner), and no group a
+  lone cell joins reaches more than 700 m from its centre: past that it gives up its farthest joiners.
+- A group stays unmerged if its centre falls on water or outside its zone square.
+- Last, any cell still under 50 trip ends joins the nearest cell of its zone at or over 50, which keeps its index and its
+  place; a zone with none becomes one cell at its busiest (T-850b).
+
+Cells merge only inside one 2 km zone square, so every zone's sums, the gravity and the routes are those of the res-9 pack, and a parent
+cut by a zone edge gives two cells with one index. A walk part (`walk_part`, a zone's cells split by river bank, T-700) and a land part
+(`part`, T-2213) each count as a zone in all of this: no merged cell spans two, every zone keeps all its parts, which the walk
+table's layout needs, and a parent merged in two parts of one zone gives each its busiest child's index (T-725). The pack carries each
+zone's res-9 cell count (`zone_cells9`), which the sim takes as the zone's land. Enrichments and routes run on the res-9 pack, kept in
+`data/built/res9/`.
+
+## Kinds of day
+
+The rules and their figures are in [demand-rules.md](demand-rules.md) "Calendar"; this is how the days are worked out.
+
+**Only a weekday is solved.** Each period is solved on its own schedule level's trains, with its own shares and busiest-hour factor, so the
+three periods of high demand are three solves on the same trains. The solve has no clock: demand's period q is every region's own
+period q. Without crowding a trip's mode and route depend on its period's service only, and the solve keeps each period's loads, boardings and
+alightings and each city's trips, rail and walking by purpose (T-158). So any other day's riders of a purpose in period q are the weekday's times
+`rate x (the day's outward + return share) / (weekday outward + return share)` (`sim/src/demand/days.rs` `load_factor`). The views
+are built from those on the main thread, and every query (bubbles, catchments, selections, longer trips, transfers) weighs its
+periods the same way in the workers, by direction where it reads directions.
+
+**Which trains a day's riders meet.** The boarding account works out each kind of day's crowding from its scaled riders on that kind's trains
+(`Boarding::kind_row`), and running cost follows them. The solve stays on the weekday trains.
+
+**Lean and touristy pairs.** A superholiday's going-out and coming-back days and the weekend's trips to touristy places change place pairs
+unequally, so the market's loading pass fills columns for them: the longer trips' loads times their pair's lean, and times its
+touristiness (both ends' added), on the same routes and modes (`IntercityApi::lean_loads`, whose third column, the holidays', no day
+reads). A going-out day's longer trips are the weekday's plus the lean's, a coming-back day's those less it, and a
+weekend's those plus the day's tilt times the touristiness column, before the day's factor. Queries (selections, a station's far zones,
+the trip explorer, the trip counter's long trips) weigh each pair by the same weight (`Market::day_weight`; the counter by the tilt
+alone, as the lean cancels over a pair's two ways). The rules for a pair's lean and touristiness: [demand-market.md](demand-market.md)
+"A superholiday's lean and the zone pairs". A city's and the market's day totals keep the plain rate.
+
+**The average day** (T-464) is taken on each purpose's rate and period shares (`days.rs` `AVERAGE`), so every figure linear in them is the
+same blend; it takes the weekend's share of the touristy tilt, so its daily total is exact and its timing is the average's. It is the demand
+views' default; the clock, the money and the boarding account know only the six kinds of day (`DAY_KINDS`). Demand days are
+weekday 0, Saturday 1, Sunday 2, away 3, going out 4, coming back 5 and the average 6. Saturday and Sunday bubbles are asked for only while shown.
 
 ## Split zones and the holding plan
 
@@ -109,7 +164,8 @@ the zone it starts in, bare. A save with construction in several cities pays eac
 holders.
 
 **What an open pack holds.** Only the cells with a budget for a purpose hold its destination samples and their pair
-indices, and a cell holds one sample per 8 of its trips, a school or university one per 30, at most 100. A zone opened
+indices: one per 8 of the cell's trips a day, 2 to 16 (T-397); a school's or university's homes one per 30, 2 to 100 (T-1874);
+airports, medical visits and attractions 2, being a handful of places. A zone opened
 coarse (`DemandApi::at_level`, notes/T-1206.md) holds one per 64, 1 to 8 (airports, medical and attractions 1), and
 deals its commute pairs under 1 trip a period in chunks; the same model at a lower sample density, each cell's
 expected trips to each destination, and so its rail, on average its fine figure's. Which zones are fine is "Levels of
@@ -119,6 +175,28 @@ built on those weights (not the commute weights), so each network sets up the tw
 long loops of the opening and of `set_network` run in functions called once per zone or per 16k samples, because a
 browser optimises a WebAssembly function only between calls (a single long call stays in the baseline compiler
 throughout).
+
+**How the samples stand for the draw** (the rules: [demand-rules.md](demand-rules.md) "Who travels and where to"). A cell's samples are
+stratified over the zones by draw, the dense centres' part last, then each picks a cell in its zone by attraction; same-zone distance is 1.04 km.
+A sample's share is not equal: it takes a factor uniform in 0.5-1.5, seeded from the cell's H3 index, the purpose and the
+sample's place, scaled so the cell's total holds (T-1874). It is then weighed by its own cells' distance over the zone pair's
+(T-5953) and divided by its part's mean weight over 8 draws of its own (T-5984, T-6007), so trips end nearer home and the cell sends as
+many on average. Draws under 500 m count in that mean, then drop, so the kept ones gain nothing (T-6031). The mean never comes from
+the cell's own samples, so a zone opened coarse only adds noise. Airports and attractions are not weighed: each site keeps its
+own total exactly. The samples are the same across networks and reloads. The draw runs over the home's own pack, and each zone's budget is multiplied by the
+share it keeps (`everyday_kept_<purpose>`, [zones.md](zones.md) 4a). Trips from 25 to 80 km are in both this layer and
+the longer trips; the local draws leave under 0.3% of errand, social, school and medical outings past 20 km, and the market
+places no trips at airports (T-276).
+
+**From samples to subzones.** After station access is rebuilt, eligible cell edges aggregate into purpose-specific subzone pairs, keeping weighted
+length and walking shares. Each period's outward and return choices run on its own directed graph with the fares, access, road costs and
+frozen combined crowding of all other demand. Bubbles count **trip legs** (a commuter is two); commute station catchments count commuters.
+
+**A pack without a purpose's sites.** The layer runs for any pack that carries the arrays (`errand_jobs` and the rest); one without them opens
+commute-only. A purpose whose arrays hold no sites (a school or university pair with either side zero) is an empty slot with no trips;
+with no leisure sites, social uses residents (and parks) alone. Residents must be positive, and a pair with only one of its two
+arrays is an error. Attractions are not in the pack: at opening the demand worker hands the everyday layer those in its box
+(`EverydayApi.beside_with`), and each goes to its nearest cell.
 
 ## Bare zones
 

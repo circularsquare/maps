@@ -33,6 +33,11 @@ JOBS = [
      "context": "The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md "
                 "(Anita 11-28: every two weeks).",
      "goal": "notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health."},
+    {"name": "player-sweep", "every": 1, "since": "2026-12-28", "line": "checks", "priority": "P2",
+     "title": "Read what players wrote since the last sweep",
+     "context": "Daily (Anita 12-28: a subagent, a standardized process). One Opus agent follows notes/player-sweep.md: Discord and "
+                "the in-game reports. Twitter has no reader; Anita pastes those.",
+     "goal": "notes/player-sweep-<date>.md written, its message with Anita, its tasks filed."},
 ]
 
 

@@ -1757,7 +1757,7 @@ fn real_far_lines_share_rail_with_air() {
         ("tyo", "osa", (139.7671, 35.6812), (135.5003, 34.7334), 553., &[2.5]),
     ];
     for (a, b, sa, sb, km, hours) in pairs {
-        let mut api = IntercityApi::new(&real_world(root, Some(&[a, b]))).unwrap();
+        let mut api = IntercityApi::new(&real_world(root, &[a, b])).unwrap();
         let (pa, pb) = (api.m.places.iter().position(|p| p.zone == a).unwrap(), api.m.places.iter().position(|p| p.zone == b).unwrap());
         let c = api.m.corridor(pa, pb);
         let (air, car) = (api.corridor_modes()[2 * c], api.corridor_modes()[2 * c + 1]);
@@ -1787,12 +1787,8 @@ fn real_far_lines_share_rail_with_air() {
 /// Tokyo station, so the commutes between zones and the transfers are in it.
 #[test]
 fn a_streamed_pass_is_the_pass_to_the_bit() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
     // the commutes between zones here are Tokyo's to Gunma's
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
     let mut times = vec![];
     for len in [4, 5] {
@@ -1853,11 +1849,7 @@ fn a_streamed_pass_is_the_pass_to_the_bit() {
 /// the pairs' own figures give and each other.
 #[test]
 fn the_window_keeps_every_trip() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
     let mut times = vec![];
     for len in [4, 5] {
@@ -1889,11 +1881,7 @@ fn the_window_keeps_every_trip() {
 /// trip of its pairs, the legs turned round included, and is the pass's where its pairs are.
 #[test]
 fn a_window_keeps_its_pairs_trips() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
     let mut times = vec![];
     for len in [4, 5] {
@@ -1989,11 +1977,7 @@ fn a_window_keeps_its_pairs_trips() {
 /// window selection respects the station budget, and crowding rounds equilibrate a new express.
 #[test]
 fn t1760_window_express_estimate() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
     // Line 0: local Tokyo(0)-5-6-Gunma(7) (20 tph, 900s/hop = 2700s); Line 1: express Tokyo(0)-Gunma(7) (4 tph, 1200s)
     let make_times = |hops: &[(&[f32], usize)]| -> Vec<f32> {
@@ -2061,11 +2045,7 @@ fn same_joins_reads_the_zones_joined() {
 /// a factor of 2 where the trips start costs rail riders, the same streamed or not.
 #[test]
 fn fare_factors_weigh_trips_by_their_origin() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
     let mut times = vec![];
     for len in [4, 5] {
@@ -2131,11 +2111,7 @@ fn fare_factors_weigh_trips_by_their_origin() {
 /// bubbles do: a selection of every Tokyo site against Gunma, legs and rail legs a day, each way.
 #[test]
 fn the_explorer_counts_commutes_as_the_selection() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let ll = [139.7671, 35.6812, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
     let mut t = vec![0f32; 6 * 5];
     for lev in 0..3 {
@@ -2175,60 +2151,48 @@ fn the_explorer_counts_commutes_as_the_selection() {
         assert!((e_rail - rail).abs() < 1e-6 * rail.max(1.), "dir {dir}: explorer rail {e_rail}, selection {rail}");
     }
 }
-/// The world composition as the app opens it: the market rows of the registry's zones (T-776:
-/// market-rows.json, in registry order) and the packs of `ids` (all that exist with None).
-/// The tests that read real places' packs return early when a pack is missing: `data/packs` is not in
-/// the open-source copy.
-pub(crate) fn have_packs(root: &str, ids: &[&str]) -> bool {
-    match ids.iter().find(|id| !std::path::Path::new(&format!("{root}/data/packs/{id}.market.json")).exists()) {
-        Some(id) => {
-            eprintln!("skipping: data/packs/{id}.market.json is missing (packs are not in the open-source copy)");
-            false
-        }
-        None => true,
-    }
+/// The packs of `ids` and the world they belong to, as `IntercityApi::new` takes them: real places, copied into the crate by
+/// tools/market_fixture.py so that a pass is of the same data on every computer.
+pub(crate) fn fixture_world(ids: &[&str]) -> String {
+    let read = |f: &str| std::fs::read_to_string(format!("{}/fixtures/market/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap_or_else(|e| panic!("fixtures/market/{f}: {e}"));
+    let packs: Vec<String> = ids.iter().map(|id| read(&format!("{id}.market.json"))).collect();
+    format!("{{\"world\":{},\"zones\":[{}]}}", read("world.json"), packs.join(","))
 }
-pub(crate) fn real_world(root: &str, ids: Option<&[&str]>) -> String {
-    // T-780: a copy of the registry and rows (`TW_REGISTRY`, `TW_ROWS`) while a batch is adding zones.
-    // Cache the parsed & serialized world header across tests when using the default files (17 MB JSON).
-    fn build_world(reg_path: &str, rows_path: &str) -> (String, Vec<String>) {
-        let reg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(reg_path).unwrap()).unwrap();
-        let by_id: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(rows_path).unwrap()).unwrap();
-        let m = &reg["market"];
-        let city_ids: Vec<String> = reg["cities"].as_array().unwrap().iter().filter_map(|c| c["id"].as_str().map(str::to_string)).collect();
-        let rows: Vec<&serde_json::Value> = city_ids.iter().filter_map(|id| by_id.get(id)).collect();
-        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows});
-        (world.to_string(), city_ids)
+/// A field missing from the copy reads as its default, so what it switches on would go untested. Names only: a world run changes
+/// values. Over all the rows at once, since a row leaves out what is zero. docs/test-scenes.md "Real places' trips".
+#[test]
+fn the_fixture_has_the_fields_of_todays_rule_and_rows() {
+    use std::collections::BTreeSet;
+    let read = |f: &str| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(format!("{}/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap() };
+    let (copy, reg, today) = (read("fixtures/market/world.json"), read("../app/src/game/registry.json"), read("../app/src/game/market-rows.json"));
+    fn names<'a>(of: impl Iterator<Item = &'a serde_json::Value>) -> BTreeSet<&'a str> {
+        of.flat_map(|v| v.as_object().unwrap().keys().map(String::as_str)).collect()
     }
-    let env_reg = std::env::var("TW_REGISTRY").ok();
-    let env_rows = std::env::var("TW_ROWS").ok();
-    static CACHED: std::sync::OnceLock<(String, String, Vec<String>)> = std::sync::OnceLock::new();
-    let owned;
-    let (world_str, city_ids): (&str, &[String]) = if env_reg.is_none() && env_rows.is_none() {
-        let (r, w, c) = CACHED.get_or_init(|| {
-            let (w, c) = build_world(&format!("{root}/app/src/game/registry.json"), &format!("{root}/app/src/game/market-rows.json"));
-            (root.to_string(), w, c)
-        });
-        if r == root {
-            (w.as_str(), c.as_slice())
-        } else {
-            owned = build_world(&format!("{root}/app/src/game/registry.json"), &format!("{root}/app/src/game/market-rows.json"));
-            (&owned.0, &owned.1)
-        }
-    } else {
-        owned = build_world(
-            &env_reg.unwrap_or_else(|| format!("{root}/app/src/game/registry.json")),
-            &env_rows.unwrap_or_else(|| format!("{root}/app/src/game/market-rows.json")),
-        );
-        (&owned.0, &owned.1)
+    let rows = copy["rows"].as_array().unwrap();
+    let same = rows.iter().filter_map(|r| today.get(r["zone"].as_str().unwrap()));
+    let fix = "sim/fixtures/market is behind the game's data: run tools/market_fixture.py and add its files to this change";
+    assert_eq!(names([&copy["rule"]].into_iter()), names([&reg["market"]["rule"]].into_iter()), "market rule: {fix}");
+    assert_eq!(names(rows.iter()), names(same), "market rows: {fix}");
+}
+/// The world composition as the app opens it, for the ignored test on current data: the market rows of the registry's zones
+/// (T-776: market-rows.json, in registry order) and the packs of `ids`.
+fn real_world(root: &str, ids: &[&str]) -> String {
+    // T-780: a copy of the registry and rows (`TW_REGISTRY`, `TW_ROWS`) while a batch is adding zones.
+    let read = |var: &str, file: &str| -> serde_json::Value {
+        let path = std::env::var(var).unwrap_or_else(|_| format!("{root}/app/src/game/{file}"));
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     };
+    let (reg, by_id) = (read("TW_REGISTRY", "registry.json"), read("TW_ROWS", "market-rows.json"));
+    let m = &reg["market"];
+    let city_ids: Vec<&str> = reg["cities"].as_array().unwrap().iter().filter_map(|c| c["id"].as_str()).collect();
+    let rows: Vec<&serde_json::Value> = city_ids.iter().filter_map(|id| by_id.get(id)).collect();
+    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows});
     let packs: Vec<String> = city_ids
         .iter()
-        .map(String::as_str)
-        .filter(|id| ids.map_or(true, |l| l.contains(id)))
+        .filter(|id| ids.contains(id))
         .filter_map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).ok())
         .collect();
-    format!("{{\"world\":{world_str},\"zones\":[{}]}}", packs.join(","))
+    format!("{{\"world\":{world},\"zones\":[{}]}}", packs.join(","))
 }
 /// T-718: the regional layer shares a trip's riders over station pairs at the local layers' scale
 /// for its band (T-710), and rail's cost is their logsum at that scale.
@@ -2255,11 +2219,7 @@ fn regional_station_pairs_take_the_local_scale() {
 /// T-780: each curve worked out once gives every zone pair's trips to the bit.
 #[test]
 fn eachway_with_its_curves_is_eachway() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let m = &api.m;
     for a in m.zones.iter().step_by(7) {
         for b in &m.zones {
@@ -2272,11 +2232,7 @@ fn eachway_with_its_curves_is_eachway() {
 /// pair's own trips, and are the same every time.
 #[test]
 fn sampled_pairs_keep_each_zones_trips_with_each_place() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     let m = &api.m;
     let served: Vec<usize> = (0..m.zones.len()).collect();
     let joined = |_: usize, _: usize| true;
@@ -2316,11 +2272,7 @@ fn sampled_pairs_keep_each_zones_trips_with_each_place() {
 /// not one, the same every time, and each carries a whole number of its chunk.
 #[test]
 fn far_chunk_pairs_keep_each_place_pairs_trips() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm", "osa"]) {
-        return;
-    }
-    let api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm", "osa"]))).unwrap();
+    let api = IntercityApi::new(&fixture_world(&["tyo", "gnm", "osa"])).unwrap();
     let m = &api.m;
     let served: Vec<usize> = (0..m.zones.len()).collect();
     let joined = |_: usize, _: usize| true;
@@ -2379,11 +2331,7 @@ fn far_chunk_pairs_keep_each_place_pairs_trips() {
 /// place is the zones' added up.
 #[test]
 fn sampled_selection_rail_stays_within_trips() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["tyo", "gnm"]) {
-        return;
-    }
-    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let mut api = IntercityApi::new(&fixture_world(&["tyo", "gnm"])).unwrap();
     api.set_chunk(1.);
     // the streamed pass's two lines across Tokyo, changing at Tokyo station
     let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
