@@ -45,7 +45,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
-- T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit (taking, 2026-12-28, agent t8155)
+- T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
   - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
 - T-8187 [P2] {L:solve-speed} A running line with an unbuilt stop gets no riders
