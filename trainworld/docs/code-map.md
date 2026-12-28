@@ -628,7 +628,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
 - `ops/nightly_backup.py`, `ops/pack_integrity.py`: nightly world data backup, and whether a registry and market rows fit a packs folder
 - `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
-- `aws/bench.py`, `aws/guard.py`, `aws/daily_fuzz.py`, `aws/daily_task.ps1`: AWS timing runs (Anita's account), hook guard, daily fuzz
+- `aws/bench.py`, `aws/guard.py`: AWS timing runs (Anita's account), hook guard
 - `aws/awslib.py`, `aws/launch.py`, `aws/bucket.py`, `aws/bundle.py`, `aws/seed.py`, `aws/wavepack.py`, `aws/land.py`, `aws/status.py`, `aws/teardown.py`, `aws/userdata/`: retired spot-build flow (refuses calls)
 - `country/backup.py`, `country/restore.py`, `country/setbuilt.py`, `country/stale.py`, `country/setup_sim.py`, `country/start_hidden.ps1`, `country/waitany.ps1`: country-run helpers
 - `country/*_census.py`, `country/nz_employees.py`, `country/turkey_airports.py`, `country/citypop_units.py`, `country/himalaya_units.py`: per-country census/airport builders

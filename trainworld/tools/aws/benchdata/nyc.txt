@@ -1,6 +1,6 @@
-# T-4166: what the game asks for on the real NYC save (perf_bench run --saves nyc with PERF_REQLOG, 2026-11-23), plus
-# what edit_bench's track, station and naming edits may read. bench.py ships these to the AWS machine. A run lists any
-# /packs/ path the game asked for and did not find in missing-packs.txt of its results: add those here.
+# What the smoke check asks for on the save it opens (T-007-real-nyc.save). bench.py ships these to the AWS machine for
+# a --smoke run. A run lists any /packs/ path the game asked for and did not find in missing-packs.txt of its results:
+# add those here.
 packs/abn.boundary.geojson
 packs/abn.market.json
 packs/ata.boundary.geojson

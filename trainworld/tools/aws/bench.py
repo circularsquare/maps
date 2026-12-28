@@ -1,8 +1,8 @@
 """T-4166: timing runs on Anita's own AWS account, for when this PC's cores are busy. docs/aws.md "Her own account".
 
     bench.py setup                 once: the bucket (private, tagged, objects expire) and a security group with no inbound rules
-    bench.py run [--commit REV] [--base REV] [--perf SAVES] [--edit SAVES] [--smoke] [--runs N] [--hours H] [--dry]
-    bench.py run --fuzz SAVE [--hours H] [--type T] [--ondemand]   single-core work: edit_fuzz on a save until the timer is nearly up
+    bench.py run [--commit REV] [--base REV] [--perf SAVES] [--edit SAVES] [--smoke] [--runs N] [--hours H] [--type T]
+                 [--ondemand] [--dry]
     bench.py status                anything up or stored in the account
     bench.py teardown <run>        terminate the run's machine if it is still up and delete the run's objects
 
@@ -41,8 +41,7 @@ SG_NAME = "twbench-runner"                 # no inbound rules: the machine talks
 TYPE = "m8a.xlarge"                        # 4 vCPUs (one physical core each), 16 GB
 # on-demand $/h, Ohio, 2026-11-23 (the public price list); the .large ones (2 vCPUs) only while the account's quota is
 # under 4 vCPUs: their numbers are a check that the flow works, not a bench (perf_bench wants 3 cores)
-TYPES = {"m8a.xlarge": 0.24344, "m7a.xlarge": 0.23184, "c8a.xlarge": 0.21554, "m8a.large": 0.12172, "c8a.large": 0.10777, "m7a.large": 0.11592,
-         "r7a.medium": 0.07607}  # 1 vCPU, 8 GB: usage-history runs while the account allows only 1 vCPU (timings not comparable)
+TYPES = {"m8a.xlarge": 0.24344, "m7a.xlarge": 0.23184, "c8a.xlarge": 0.21554, "m8a.large": 0.12172, "c8a.large": 0.10777, "m7a.large": 0.11592}
 PRICE_CAP = 0.25                           # $/h: no machine above it, spot or on-demand
 MAX_HOURS = 3                              # the hard timer at most
 DISK_GB = 30                               # gp3, deleted with the machine
@@ -58,11 +57,9 @@ STATE = MAPS / "artifacts" / "trainworld" / "awsbench"
 LIVE = ["pending", "running", "stopping", "stopped", "shutting-down"]
 GAME_PATHS = ["trainworld/app", "trainworld/sim"]   # from the commit
 TOOL_PATHS = ["cores.py", "trainworld/tools", "trainworld/checks", "trainworld/T-007-real-nyc.save"]  # from the main tree
-SAVES = ("nyc",)                           # saves with a data list (benchdata/<save>.txt)
-FUZZ_SAVES = {"nyc": "trainworld/T-007-real-nyc.save"}   # saves edit_fuzz can run on (inside TOOL_PATHS, so they are on the machine)
-ONE_VCPU = "r7a.medium"                    # what a fuzz-only run uses while the account allows 1 vCPU
-FUZZ_TAIL_MIN = 8                          # minutes before the timer that the fuzz stops, to send its results
-VCPUS = {"medium": 1, "large": 2, "xlarge": 4}
+SAVES = ("typical",)                       # player saves with a data list (benchdata/<save>.txt); the benches fetch the save itself
+SMOKE_DATA = "nyc"                         # the data list of the save checks/smoke.mjs opens (T-007-real-nyc.save)
+VCPUS = {"large": 2, "xlarge": 4}
 
 
 class Refused(SystemExit):
@@ -387,38 +384,26 @@ def blocked(e):
 # ---------------------------------------------------------------------------------------------- run
 
 def opts(argv):
-    o = {"commit": "HEAD", "base": None, "perf": None, "edit": None, "fuzz": None, "smoke": False, "runs": 1, "hours": None, "dry": False, "type": None, "ondemand": False}
+    o = {"commit": "HEAD", "base": None, "perf": None, "edit": None, "smoke": False, "runs": 1, "hours": 2.0, "dry": False, "type": TYPE, "ondemand": False}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a in ("--smoke", "--dry", "--ondemand"):
             o[a[2:]] = True
-        elif a in ("--commit", "--base", "--perf", "--edit", "--fuzz", "--runs", "--hours", "--type"):
+        elif a in ("--commit", "--base", "--perf", "--edit", "--runs", "--hours", "--type"):
             o[a[2:]] = argv[i + 1]
             i += 1
         else:
             raise SystemExit(f"unknown argument {a}\n{__doc__}")
         i += 1
-    if not (o["perf"] or o["edit"] or o["smoke"] or o["fuzz"]):
-        o["perf"] = "nyc"
-    o["fuzz"] = [s for s in (o["fuzz"] or "").split(",") if s]
-    bad = [s for s in o["fuzz"] if s not in FUZZ_SAVES]
-    if bad:
-        raise SystemExit(f"--fuzz {','.join(bad)}: saves edit_fuzz can run on are {', '.join(FUZZ_SAVES)}")
-    fuzz_only = bool(o["fuzz"]) and not (o["perf"] or o["edit"] or o["smoke"])
-    if fuzz_only:  # single-core work: the 1-vCPU machine, on-demand (the usage history wants on-demand hours)
-        o["type"] = o["type"] or ONE_VCPU
-        o["ondemand"] = True
-    o["type"] = o["type"] or TYPE
-    o["hours"] = o["hours"] if o["hours"] is not None else (MAX_HOURS if fuzz_only else 2.0)
+    if not (o["perf"] or o["edit"] or o["smoke"]):
+        o["perf"] = "typical"
     for k in ("perf", "edit"):
         o[k] = [s for s in (o[k] or "").split(",") if s]
         bad = [s for s in o[k] if s not in SAVES]
         if bad:
             raise SystemExit(f"--{k} {','.join(bad)}: saves with a data list are {', '.join(SAVES)}")
     o["runs"], o["hours"] = int(o["runs"]), float(o["hours"])
-    if fuzz_only and not 0.3 <= o["hours"]:
-        raise Refused(f"--hours {o['hours']}: a fuzz run needs at least 0.3 (setup and build come first)")
     if not 0 < o["hours"] <= MAX_HOURS:
         raise Refused(f"--hours {o['hours']}: above 0, at most {MAX_HOURS}")
     if o["type"] not in TYPES:
@@ -439,13 +424,13 @@ def run(argv):
     STATE.mkdir(parents=True, exist_ok=True)
     tmp = STATE / (name + ".tmp")
     tmp.mkdir(parents=True, exist_ok=True)
-    saves = sorted(set(o["perf"]) | set(o["edit"]) | ({"nyc"} if o["smoke"] else set()))  # saves whose data the machine needs
+    saves = sorted(set(o["perf"]) | set(o["edit"]) | ({SMOKE_DATA} if o["smoke"] else set()))  # data lists the machine needs
     head_sha, head_json, edited = code_bundle(o["commit"], tmp / "head.tgz")
     base_sha = code_bundle(o["base"], tmp / "base.tgz")[0] if o["base"] else None
     say(f"run {name}: head {head_sha[:10]}" + (f" (with the main tree's {', '.join(head_json)})" if head_json else "")
         + (f"; tools with the main tree's edits to {', '.join(edited)}" if edited else "")
         + (f", base {base_sha[:10]}" if base_sha else "") + f"; perf {o['perf'] or '-'}, edit {o['edit'] or '-'}, smoke {'yes' if o['smoke'] else 'no'}")
-    jobs = " ".join([*(f"perf:{s}" for s in o["perf"]), *(f"edit:{s}" for s in o["edit"]), *(["smoke"] if o["smoke"] else []), *(f"fuzz:{s}" for s in o["fuzz"])])
+    jobs = " ".join([*(f"perf:{s}" for s in o["perf"]), *(f"edit:{s}" for s in o["edit"]), *(["smoke"] if o["smoke"] else [])])
     minutes = int(o["hours"] * 60)
     if o["dry"]:
         files = data_files(saves)
@@ -468,10 +453,6 @@ def run(argv):
     urls["JOBS"] = jobs
     urls["RUNS"] = str(o["runs"])
     deadline = time.time() + minutes * 60
-    if o["fuzz"]:
-        urls["FUZZ_UNTIL"] = str(int(deadline - FUZZ_TAIL_MIN * 60))
-        urls["FUZZ_SEED"] = now().strftime("%Y%m%d")   # a different walk each day
-        urls["FUZZ_SAVES"] = " ".join(f"{s}={FUZZ_SAVES[s]}" for s in o["fuzz"])
     text, red = render(name, urls, minutes, deadline)
     try:
         inst, market, price = launch(name, o["type"], text, o["ondemand"])
@@ -521,22 +502,13 @@ def wait(name, iid, deadline):
     return "timer passed without a done"
 
 
-_seen_panics = set()
-
-
 def log_tail(name, shown):
-    """Prints the log's step lines (== ...), PASS/FAIL lines and the bench's result lines after line number shown; a fuzz's
-    PANIC or HANG line only the first time its message (numbers blanked) comes up, the count is in fuzz-summary.txt."""
+    """Prints the log's step lines (== ...), PASS/FAIL lines and the bench's result lines after line number shown."""
     if not s3_has(f"runs/{name}/log"):
         return shown
     lines = s3_get(f"runs/{name}/log").decode(errors="replace").splitlines()
     for l in lines[shown:]:
-        if l.startswith(("PANIC", "HANG")):
-            key = re.sub(r"\d+", "#", l.split(" | ", 1)[-1])[:100]
-            if key not in _seen_panics:
-                _seen_panics.add(key)
-                say("  machine: " + l[:260] + "  (more like it are not printed)")
-        elif l.startswith(("== ", "!! ", "PASS", "FAIL", "nyc ", "base ", "head ", "bench ", "ok ep", "done:", "fuzz ")):
+        if l.startswith(("== ", "!! ", "PASS", "FAIL", "typical ", "base ", "head ", "bench ")):
             say("  machine: " + l[:260])
     return len(lines)
 
@@ -555,8 +527,6 @@ def fetch(name, out_dir):
         say(f"results in {out_dir}")
     else:
         say(f"no results came back; the machine's log is in {out_dir / 'log.txt'}")
-    if (out_dir / "fuzz-summary.txt").exists():
-        say((out_dir / "fuzz-summary.txt").read_text(encoding="utf-8").strip())
 
 
 def end(name, rec, iid):
@@ -589,7 +559,7 @@ def usage_line(rec):
     """One row in notes/aws-usage.md per machine (the usage history AWS wants before it raises the quota)."""
     kinds = []
     for j in rec["jobs"].split():
-        kinds.append({"fuzz": "edit_fuzz", "smoke": "smoke", "perf": "perf_bench", "edit": "edit_bench"}[j.split(":")[0]] + (" " + j.split(":")[1] if ":" in j else ""))
+        kinds.append({"smoke": "smoke", "perf": "perf_bench", "edit": "edit_bench"}[j.split(":")[0]] + (" " + j.split(":")[1] if ":" in j else ""))
     status = rec.get("machine_status", "?")
     row = (f"| {rec['launched'][:10]} | {', '.join(kinds)} at {rec['head'][:10]} (run {rec['run']}, machine said: {status}) "
            f"| {rec['type']} ({rec['market']}, ${rec['price_per_hour']:.4f}/h) | {VCPUS[rec['type'].split('.')[1]]} | {round(rec['minutes'])} | ${rec['cost_usd']:.3f} |")
