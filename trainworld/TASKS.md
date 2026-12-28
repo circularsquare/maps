@@ -88,9 +88,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint pointed at unreachable track is answered at once
-  - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether trains can get there at all answers it, as stops do since T-7777. New plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
-  - Goal: Pointing at track the line can't reach takes no longer than pointing at its own
+- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint on unjoined track gets its answer at once
+  - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
+  - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
 - T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
@@ -267,7 +267,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
-- T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds (taking, 2026-12-28, agent t8122)
+- T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds
   - Context: wiki/fares.md says 16 cars every ten minutes from Tokyo to Osaka lose money and 5 to 8 cars profit. Written before the 0.6 upkeep and train prices, so a player following it may lose money. Before 0.6. notes/T-8071.md.
   - Goal: The advice matches the 0.6 figures, or goes
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
