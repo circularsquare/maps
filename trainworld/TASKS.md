@@ -27,7 +27,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
+- T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table (taking, 2026-12-28, agent t6852)
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md. No landing is in yet (T-7700 and T-7697 shortened some of the docs). Next, one after another: who travels and calendar, mode choice and capacity, long trips and borders, then counting it like track's. Not beside T-7697's row C. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
@@ -486,7 +486,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 6 of 1,838 lines stop when a new game opens (12-26; 30 on 12-23): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9. Built again from today's sources more stop, since the builder adds a turnback and then refuses it for a curve too tight. After T-7751, which may fix part.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
-- T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
+- T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path (taking, 2026-12-28, agent t7781)
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. What the pointer is on is worked out twice, once for the hover and once for the click, and waypoints have their own questions and senders. New plan 12-28, needs its check, then can start now. Opus, 150 min.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md. Two cases for its new plan (from T-7556): an unreachable station says so on a broken line; with Shift the hover says only what the click does (T-7793)
@@ -512,7 +512,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8098 [P2] {L:track-rework} Junction card counts tracks that never meet
   - Context: A player on 12-27 (Nagoya, notes/T-8098.md): the card at a station throat says five tracks meet and lists waits between two groups of lines that share no track and no crossing; the up and down track of one group are apart too. Being diagnosed.
   - Goal: A junction holds only tracks that cross or join, and its waits are only between trains that can meet
-- T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback (taking, 2026-12-27, agent t8099)
+- T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback
   - Context: Same player, 12-27 (notes/T-8098.md): with three one-way tracks at Nagoya some platforms can be picked and others are refused as wrong way or not connected; one that worked couldn't be picked again after it was removed. Two-way tracks work. Being diagnosed.
   - Goal: What can be picked depends only on the track as it is now, and a refusal names what is in the way
 - T-8107 [P3] {L:track-rework} {after:T-8099} {waits:cloud builder 1, step 1} Trains turn where a two-way single meets two one-way tracks
