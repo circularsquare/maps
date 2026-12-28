@@ -8,8 +8,8 @@ import { kindOf, specOf, TRACK_SPECS, type TrackSpec } from "../game/trackKinds"
 import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { writePlace, acrossDirection, axisAngle, writeAcross, writeRailOff, BAND_STRIDE, newBand, writeTrackTangent } from "./bandConstants";
-import { kAtY, WORLD_ANCHOR, type Pts } from "./geo";
+import { writePlace, acrossDirection, axisAngle, writeAcross, BAND_STRIDE, newBand, writeTrackTangent } from "./bandConstants";
+import { kAtY, type Pts } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
 import {
@@ -87,14 +87,14 @@ export class StrokeBuilder {
   }
   /** pts: x, y, z triples; `stretch` as `Strokes.stretch`, for every segment added; `lane`: per point of
    * `pts`, 0 single track to LANE_ONE double (`Strokes.lane`), or one value for all; `from`, if given, gets each
-   * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `across`, `mid`
-   * and `places`: per point, its across axis, the metres to its double's middle and its rows of places */
-  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, from?: number[], across?: Float32Array, mid?: Float32Array, places?: Int16Array): number {
+   * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `across` and
+   * `places`: per point, its across axis and its rows of places */
+  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, from?: number[], across?: Float32Array, places?: Int16Array): number {
     const n = pts.length / 3;
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
     // (the segments added before the first band have none, 0)
-    if ((across || mid) && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
+    if (across && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
     const first = this.count, ms = this.minSeg;
     // i: the point the next segment starts from; s: where the last one added started
@@ -130,11 +130,6 @@ export class StrokeBuilder {
       if (across) {
         writeAcross(this.band, c, 0, across[i]);
         writeAcross(this.band, c, 1, across[j]);
-      }
-      if (mid) {
-        const sgn = reverse ? -1 : 1;
-        writeRailOff(this.band, c, 0, sgn * mid[i]);
-        writeRailOff(this.band, c, 1, sgn * mid[j]);
       }
       if (places) {
         const table = this.places ??= [], looks = placeLooks(places, n), words = looks * PLACE_STRIDE;
@@ -464,7 +459,7 @@ export function setDrawParams(p: ArrayLike<number>) {
 /** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
  * segment, the edge's own segment it lies on. `more`: a piece of more than two tracks' further tracks, each its own
  * single-track points (T-3955). */
-export interface LanePoints<P extends Pts = Float32Array> { across?: Float32Array; mid?: Float32Array; lpts: P; lane: number | Uint8Array; src: number[] | null; more?: { pts: P; src: number[] }[] }
+export interface LanePoints<P extends Pts = Float32Array> { across?: Float32Array; lpts: P; lane: number | Uint8Array; src: number[] | null; more?: { pts: P; src: number[] }[] }
 
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
@@ -491,60 +486,6 @@ export function drawnLenM(pts: ArrayLike<number>): number {
   let at = 0;
   for (let k = 3; k + 2 < pts.length; k += 3) at += Math.hypot(pts[k] - pts[k - 3], pts[k + 1] - pts[k - 2]);
   return at / kAtY(pts[1]);
-}
-
-const centreLens = new WeakMap<Pts, Float64Array>();
-/** cumulative local arc-length at each vertex of polyline `pts`, cached per array */
-function arcLens(pts: Pts): Float64Array {
-  let at = centreLens.get(pts);
-  if (!at) {
-    const n = pts.length / 3;
-    at = new Float64Array(n);
-    for (let i = 1; i < n; i++) at[i] = at[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
-    centreLens.set(pts, at);
-  }
-  return at;
-}
-
-/** Signed lateral offset (ground m, left looking a to b) of local point (x, y) from centre line `pts` at `s` m along it.
- * Stateful monotonic walker: O(1) amortized as `s` increases across calls (resets if `s` steps back). */
-export function centreOffsetWalker(pts: Pts): (s: number, x: number, y: number) => number {
-  const n = pts.length / 3;
-  if (n < 2) return () => 0;
-  const at = arcLens(pts), k0 = kAtY(pts[1], WORLD_ANCHOR), last = n - 2;
-  let segK = 0;
-  return (s: number, x: number, y: number) => {
-    const target = Math.max(0, s * k0);
-    if (target < at[segK]) segK = 0;
-    while (segK < last && at[segK + 1] < target) segK++;
-    const seg = at[segK + 1] - at[segK];
-    const f = seg > 1e-9 ? Math.max(0, Math.min(1, (target - at[segK]) / seg)) : 0;
-    const ax = pts[segK * 3], ay = pts[segK * 3 + 1];
-    const dx = pts[(segK + 1) * 3] - ax, dy = pts[(segK + 1) * 3 + 1] - ay;
-    const d = seg || 1;
-    // (local y runs south, so left of (dx, dy) on the ground is (+dy / d, -dx / d))
-    return ((x - ax - dx * f) * (dy / d) - (y - ay - dy * f) * (dx / d)) / kAtY(y, WORLD_ANCHOR);
-  };
-}
-
-/** each point's share of the way along polyline `pts`, then (last) its length in m */
-export function drawnLenFrac(pts: Pts): Float64Array {
-  const n = pts.length / 3, out = new Float64Array(n + 1);
-  for (let k = 1; k < n; k++) out[k] = out[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
-  const len = n > 1 ? out[n - 1] : 0;
-  for (let k = 0; k < n; k++) out[k] = len > 0 ? out[k] / len : 0;
-  out[n] = len / kAtY(pts[1], WORLD_ANCHOR);
-  return out;
-}
-
-/** T-5473: per point of `rail`, one track of a piece, how far it lies off the piece's centre line `centre` (m, left
- * looking a to b), each point matched to the centre line by its share of the way along */
-export function railOffsetsM(rail: Pts, centre: Pts, rf = drawnLenFrac(rail)): Float64Array {
-  const n = rail.length / 3, out = new Float64Array(n);
-  if (rail === centre) return out;
-  const cl = drawnLenFrac(centre), centreOff = centreOffsetWalker(centre), len = cl[cl.length - 1];
-  for (let i = 0; i < n; i++) out[i] = centreOff(rf[i] * len, rail[i * 3], rail[i * 3 + 1]);
-  return out;
 }
 
 /** Whether the track in `slot` of piece `e` connects to nothing at its end b (`atB`) or a (`ClockEdge.loose`, which is

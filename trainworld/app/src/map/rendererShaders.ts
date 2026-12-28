@@ -3,10 +3,10 @@ import { PLACE_GLSL } from "./linePlace";
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, CABIN_BELOW, F_CABLE, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_MAGLEV, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, CABIN_BELOW, F_CABLE, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_MAGLEV, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL, F_WAY_BACK } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { ACROSS_GLSL, BAND_RECORD_GLSL, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M } from "./bandConstants";
+import { ACROSS_GLSL, BAND_RECORD_GLSL, BAND_SHARE, BAND_WIDTH_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, strokeModeGlsl } from "./visibility";
@@ -288,7 +288,6 @@ ${BAND_WIDTH_GLSL}
 ${LINE_WIDTH_GLSL}
 ${TRAFFIC_WIDTH_GLSL}
 ${LINE_SPREAD_GLSL}
-${LINE_SHIFT_GLSL}
 ${PAIR_LOOK_GLSL}
 ${RAIL_GLSL}
 ${TRACK_PAINT_GLSL}
@@ -309,11 +308,11 @@ float lineK, lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look,
 struct StrokeEnd { float w, cw, lineWidth, pairW, innerGap, midCw, faint, shift, trackW; };
 // Per-end width, gap and shift chain (T-7027); called for both ends and at one track pitch for HSR's plain middle (T-7028).
 // \`narrowed\`: how far its place narrows the line, 0 to ${(1 - BAND_SHARE).toFixed(1)}.
-StrokeEnd strokeEnd(float lv, float narrowed, float railOff) {
+StrokeEnd strokeEnd(float lv, float narrowed) {
   float bandOut = tBand ? 0.0 : bandOn * narrowed; // view: ridersRibbon
   float bandW = (1.0 - bandOut) * muteW;
   float bandShare = bandOn * clamp(narrowed / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0);
-  float loneSpread = lineSpreadPx(lv * G, growth, loneW, 0.0);
+  float loneSpread = lineSpreadPx(lv * G, growth, loneW);
   float pairW = bpLine ? lv * G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
   float lineWidth = lineWidthEased(u_width.x * bandWidth(lineK, bandOut), lt, muteW, extra, builtLine ? t * (1.0 - bandShare) : 0.0, u_cap);
   float w, bareSpacing = 0.0, trackW = wl;
@@ -360,8 +359,6 @@ StrokeEnd strokeEnd(float lv, float narrowed, float railOff) {
   float midCw = trafficBand ? max(strokeW, 1.0) : cw; // view: paleBand
   float shift = 0.0;
   if (lm > 1) shift -= (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
-  float shiftGrowth = builtLine && lm == 0 ? growth : 1.0;
-  shift += lineShiftPx(railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, loneW);
   return StrokeEnd(w, cw, lineWidth, pairW, innerGap, midCw, faint, shift, trackW);
 }
 // The cap and width must turn with the shifted segment or a steep swap pinches the stroke.
@@ -512,6 +509,7 @@ void main() {
   loneW = lineWidthEased(u_width.x * lineK, lt, muteW, extra, t, 0.0);
   // with places a double parts as bundles open, at the rate a single's move onto the double's middle fades
   growth = u_kind == 1 ? 1.0 - u_place_closed : lineGrowth(G, loneW);
+  if ((flags & ${F_WAY_BACK}) != 0 && growth < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
@@ -533,8 +531,8 @@ void main() {
   } else if (lm > 1) {
     if ((casing && !bareOpen) || (lm == 3 && lfm <= 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
-  StrokeEnd e0 = strokeEnd(lane0, narrowed0, a_rail_off.x);
-  StrokeEnd e1 = strokeEnd(lane1, narrowed1, a_rail_off.y);
+  StrokeEnd e0 = strokeEnd(lane0, narrowed0);
+  StrokeEnd e1 = strokeEnd(lane1, narrowed1);
   float q0 = e0.w, q1 = e1.w;
   if (late) {
     q0 += u_full_px + ${FULL_WIDTH_SHARE} * e0.cw + u_full_out;
@@ -605,8 +603,8 @@ void main() {
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
     float casHalf = casing ? 0.0 : 0.14 * u_width.x;
-    float g0 = strokeEnd(pairLane0, narrowed0, 0.0).innerGap - casHalf;
-    float g1 = strokeEnd(pairLane1, narrowed1, 0.0).innerGap - casHalf;
+    float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf;
+    float g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
     float xo0 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g0);
     float xo1 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g1);
     if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -706,8 +704,8 @@ void main() {
   if (u_kind == 1 && hsr && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
     bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
     if (lm != 1 || hsrFill) {
-      float pMid0 = lane0 > 1.0 ? strokeEnd(1.0, narrowed0, 0.0).midCw : e0.midCw;
-      float pMid1 = lane1 > 1.0 ? strokeEnd(1.0, narrowed1, 0.0).midCw : e1.midCw;
+      float pMid0 = lane0 > 1.0 ? strokeEnd(1.0, narrowed0).midCw : e0.midCw;
+      float pMid1 = lane1 > 1.0 ? strokeEnd(1.0, narrowed1).midCw : e1.midCw;
       float solid = min(1.0, t / ${HSR_SOLID_BY});
       float hsrK = ${HSR_WHITE_SHARE / 2} * (lfm > 0.0 ? 1.0 : 1.0 - solid);
       v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : u_wire, 0.0);

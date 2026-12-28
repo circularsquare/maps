@@ -1,7 +1,7 @@
 import { F_BLUEPRINT, LANE_ONE, lookWidth } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, isPairCrossover, LINE_PAIR, type I5Break } from "../workers/railPolylines";
-import { acrossAt, BAND_SHARE, bandWidth, lineShiftPx, placeRow, readRailOff } from "./bandConstants";
+import { acrossAt, BAND_SHARE, bandWidth, placeRow } from "./bandConstants";
 import { PLACE_KEYS, placeAt, placeScale } from "./linePlace";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
 import { bandFold, LANE_M, placesClosed } from "./rendererParts";
@@ -14,7 +14,6 @@ export interface BandView {
   px: number;
   line: number;
   closed: number;
-  perM: number;
   G: number;
 }
 
@@ -24,13 +23,13 @@ export interface DrawnEnd {
   axis: { x: number; y: number };
   /** Which of the stroke's two rails the line runs on here, along `axis`; unset where it runs on neither (a crossover). */
   railSide?: -1 | 1;
-  at: (view: BandView) => { shift: number; dx?: number; dy?: number; spread: number; width: number };
+  at: (view: BandView) => { dx?: number; dy?: number; spread: number; width: number };
 }
 
 export function bandView(k: number, zoom: number, scale = 1): BandView {
   const px = pxPerUnitAt(zoom), line = lineRampPx(zoom, 1, scale);
   const G = LANE_M * k * px;
-  return { zoom, placeScale: placeScale(zoom, scale), px, line, closed: placesClosed(line, G), perM: px * k, G };
+  return { zoom, placeScale: placeScale(zoom, scale), px, line, closed: placesClosed(line, G), G };
 }
 
 function bandViews(k: number, extra?: Set<number>): BandView[] {
@@ -79,15 +78,15 @@ export function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, 
   const blueprint = (flags & F_BLUEPRINT) !== 0;
   const lineK = LINE_K * lookWidth(flags);
   const place = s.places && s.band ? placeRow(s.band, seg, side) : -1;
-  const at = ({ placeScale, line, closed, perM, G }: BandView) => {
+  const at = ({ placeScale, line, closed, G }: BandView) => {
     const loneW = line * lineK;
     const growth = !s.places && blueprint ? 1 : 1 - closed;
-    const spread = lineSpreadPx(laneVal * G, growth, loneW, 0);
+    const spread = lineSpreadPx(laneVal * G, growth, loneW);
     if (s.places) {
       const [mx, my, share] = placeAt(s.places, place, placeScale).map((v) => v * closed);
-      return { shift: 0, dx: mx * line, dy: my * line, spread: spread * (1 - share), width: line * bandWidth(lineK, share * (1 - BAND_SHARE)) };
+      return { dx: mx * line, dy: my * line, spread: spread * (1 - share), width: line * bandWidth(lineK, share * (1 - BAND_SHARE)) };
     }
-    return { shift: s.band ? lineShiftPx(readRailOff(s.band, seg, side) * perM, growth, loneW) : 0, spread, width: loneW };
+    return { spread, width: loneW };
   };
   return { x, y, axis, railSide, at, miss };
 }
@@ -99,7 +98,7 @@ export function joinGapPx(a: DrawnEnd, b: DrawnEnd, view: BandView) {
   const onRails = a.railSide !== undefined && b.railSide !== undefined;
   const drawn = (end: DrawnEnd, e: typeof ea) => {
     const out = onRails ? 0.5 * end.railSide! * e.spread : 0;
-    return [(e.dx ?? end.axis.x * e.shift) + end.axis.x * out, (e.dy ?? end.axis.y * e.shift) + end.axis.y * out];
+    return [(e.dx ?? 0) + end.axis.x * out, (e.dy ?? 0) + end.axis.y * out];
   };
   const [ax, ay] = drawn(a, ea), [bx, by] = drawn(b, eb);
   const dist = Math.hypot((a.x - b.x) * view.px + ax - bx, (a.y - b.y) * view.px + ay - by);
