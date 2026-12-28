@@ -1,6 +1,5 @@
 //! What the last edit changed, and the network for the main thread's snapshot.
 
-use crate::track::net::PathEntry;
 use super::*;
 use super::touched::Ahead;
 
@@ -562,24 +561,6 @@ impl TrackApi {
     pub fn planned_tracks_of(&self, ids: &[u32]) -> Vec<u32> {
         self.planned_tracks_from(ids.iter().copied())
     }
-    /// T-4034: per entry of `line_path`, the track it runs on as its index among its piece's tracks (`track_rows`'
-    /// order); empty where no piece on it is drawn track by track (`Network::drawn_by_track`: a train there keeps to its
-    /// side of its piece).
-    pub fn line_path_tracks(&self, id: u32) -> Vec<u8> {
-        if !self.w.net.line_ok(id) {
-            return vec![];
-        }
-        entry_tracks(&self.w.net, self.w.net.line_path(id))
-    }
-    /// T-4034: per entry of the return run's path, last stop to first (`line_back_path` where that is not empty,
-    /// else the run path backward), its track as `line_path_tracks` gives it.
-    /// Empty where `line_back_path` has no return of its own to give (a line run one way round, a bus or a ferry).
-    pub fn line_back_tracks(&self, id: u32) -> Vec<u8> {
-        let n = &self.w.net;
-        let rail = n.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && n.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
-        let Some(l) = self.svc_line(id).filter(|l| rail && n.line_ok(id) && !l.one_way && !n.line_runs_once(id)) else { return vec![] };
-        entry_tracks(n, &l.runs[1].piece_path(n))
-    }
     /// T-3348: the stations the return run stops at, first stop to last (the order of `line_stops`),
     /// where one is not the line's own stop (a platform on its own track beside it); else empty.
     pub fn line_back_stops(&self, id: u32) -> Vec<u32> {
@@ -672,15 +653,6 @@ impl TrackApi {
             if best.is_finite() { best } else { 0.0 }
         })
     }
-}
-
-/// T-4034: `line_path_tracks` for a path of entries (`net::entry`), one per `app_path` entry.
-fn entry_tracks(n: &Network, path: &[PathEntry]) -> Vec<u8> {
-    if !path.iter().any(|&p| n.drawn_by_track(path_edge(p))) {
-        return vec![];
-    }
-    let key = crate::track::net::path_key;
-    crate::track::net::app_groups(path).into_iter().map(|r| path[r.start]).map(|p| n.piece_tracks(path_edge(p)).position(|t| n.track(t).key == key(p)).unwrap_or(0) as u8).collect()
 }
 
 #[cfg(test)]
