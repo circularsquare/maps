@@ -1,8 +1,9 @@
 // The one stack at the map's bottom left, above any bar docked there: toasts, the startup notes, then the tool
 // hints/messages; confirmations in a centered modal.
 
+import { batch, signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, type AskRow, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
+import { ask, type AskRow, dismissAsk, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
@@ -12,7 +13,8 @@ import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
 import { answer, reachOn, pinned, calculating, hoverM } from "../map/trackReach";
 import { REACH_END_M, REACH_GRADIENT, reachPercent } from "../map/reachColour";
-import { bigDistance, metresFromShown, shortDistance } from "../game/format";
+import { bigDistance, metresFromShown, money, shortDistance } from "../game/format";
+import { TRAIN_TYPES } from "../game/trackSpecs";
 import { clickColour, clickMode, type ClickMode } from "./ToolBar";
 import { busDraft } from "../map/busDraw";
 import { ferryDraft } from "../map/ferryDraw";
@@ -25,7 +27,7 @@ import { AchievementToasts } from "./Achievements";
 import { BasemapNote } from "./BasemapNote";
 import { InstallBanner, installBannerApplies } from "./InstallBanner";
 import { RetryNote } from "./RetryNote";
-import { markLegacyAsked, purchaseText } from "../workers/clockClient";
+import { gameStamp, markLegacyAsked, markTypesAsked, purchaseText, queryClock, saveSlotsState } from "../workers/clockClient";
 import { displayedStopCount } from "../game/exactRows";
 import { t } from "../i18n";
 
@@ -67,14 +69,13 @@ function Ask() {
   const cancel = useRef<HTMLButtonElement>(null);
   useModalDialog(dialog, !!q, q);
   useLayoutEffect(() => { if (q) cancel.current?.focus(); }, [q]);
-  const dismiss = () => { if (!q) return; ask.value = null; q.stay?.(); };
-  const outsideClose = useOutsideClose(dismiss);
+  const outsideClose = useOutsideClose(() => dismissAsk());
   if (!q) return null;
   return (
-    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.update?.redraw ? "confirmation-redraw" : q.plain ? undefined : "confirmation-text"} onCancel={e => q.update ? e.preventDefault() : dismiss()} {...(q.update ? {} : outsideClose)} onKeyDown={e => {
+    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.update?.redraw ? "confirmation-redraw" : q.plain ? undefined : "confirmation-text"} onCancel={e => { if (q.locked) e.preventDefault(); else dismissAsk(); }} {...(q.locked ? {} : outsideClose)} onKeyDown={e => {
       e.stopPropagation();
       // Chrome can make a repeated Escape's cancel event non-cancelable.
-      if (e.key === "Escape" && q.update) e.preventDefault();
+      if (e.key === "Escape" && q.locked) e.preventDefault();
       if (e.key !== "Tab") return;
       const buttons = [...e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), [tabindex='0']")];
       const first = buttons[0], last = buttons[buttons.length - 1];
@@ -86,20 +87,20 @@ function Ask() {
       <p id="confirmation-text">{q.text}</p>
       {q.lines?.length ? <ConfirmationLines lines={q.lines} limit={MAX_REMOVAL_LINES} /> : null}
       {!!q.update?.rows.length && <div class="confirmation-rows" tabIndex={0}>
-        {q.update.rows.map(({ icon, text, lines, stations }, index) => {
+        {q.update.rows.map(({ icon, text, lines, stations, limit }, index) => {
           const Glyph = Icon[icon];
           return <div key={index} class={"confirmation-row" + (icon === "alert" ? " stopped" : "")}>
             <Glyph />
             <div>
               <strong>{text}</strong>
-              {lines.length || stations?.length ? <ConfirmationLines lines={lines} stations={stations} /> : null}
+              {lines.length || stations?.length ? <ConfirmationLines lines={lines} stations={stations} limit={limit} /> : null}
             </div>
           </div>;
         })}
       </div>}
       {q.update?.redraw && <div id="confirmation-redraw" class="confirmation-row"><Icon.station /><strong>{q.update.redraw}</strong></div>}
       <div class="confirmation-actions">
-        <button class="btn text" ref={cancel} onClick={dismiss}>
+        <button class="btn text" ref={cancel} onClick={() => dismissAsk(true)}>
           {q.no}
         </button>
         {q.alt && (
@@ -254,12 +255,14 @@ function Notice() {
 }
 
 const legacyCount = () => world.peek()?.save.stations.filter((s) => s.legacy).length ?? 0;
+const legacyRedrawing = signal(false);
 
 /** T-6239: the load question's Redraw all and Settings' Redraw v0.4 stations: every legacy station with room, free,
  * one undo step. Marks the save asked, so a game redrawn from Settings is not asked again on its next load. */
 export function redrawLegacyStations() {
   const before = legacyCount();
   markLegacyAsked();
+  legacyRedrawing.value = true;
   void edit({ op: "upgradeAllLegacyStations" }, true).then((a) => {
     const after = legacyCount();
     const upgraded = Math.max(0, before - after);
@@ -267,7 +270,7 @@ export function redrawLegacyStations() {
     if (upgraded > 0 && failed === 0) say(t("stationInspector.legacyLoadDone", { count: upgraded }));
     else if (upgraded > 0 && failed > 0) say(t("stationInspector.legacyLoadPartial", { upgraded, failed }));
     else say(t("stationInspector.legacyLoadNone"), true);
-  });
+  }).finally(() => { legacyRedrawing.value = false; });
 }
 
 function changeRows(changes: number[]): AskRow[] {
@@ -295,8 +298,13 @@ function changeRows(changes: number[]): AskRow[] {
 export function ToolNotes() {
   const pending = legacyPromptPending.value;
   const changes = loadChanges.value;
+  const typesPending = typesPromptPending.value;
+  const writable = saveSlotsState.value.writable;
+  const redrawing = legacyRedrawing.value;
+  const cardShown = loadingCardShown();
   const ready = startup.value === "ready" && !choosing.value && !savesOpen.value && !ask.value;
   const w = world.value;
+  const typesQueryGame = useRef<number | null>(null);
   useEffect(() => {
     if (VIDEO || !ready || !w || (!pending && !changes.length)) return;
     const count = pending ? w.save.stations.filter((s) => s.legacy).length : 0;
@@ -309,15 +317,86 @@ export function ToolNotes() {
       text: rows.length ? t("toolNotes.changesLead") : stationText,
       update: { rows, redraw: rows.length ? stationText : undefined },
       plain: true,
+      locked: true,
       ...(count
         ? { no: t("stationInspector.legacyLoadNo"), yes: t("stationInspector.legacyLoadYes"), safe: true, stay: markLegacyAsked, run: redrawLegacyStations }
         : { no: t("modal.close") }),
     };
   }, [pending, changes, ready, w]);
+  useEffect(() => {
+    if (!typesPending) { typesQueryGame.current = null; return; }
+    if (VIDEO || !ready || cardShown || !w || pending || changes.length || redrawing || !writable) return;
+    const stamp = gameStamp.peek();
+    if (typesQueryGame.current === stamp) return;
+    typesQueryGame.current = stamp;
+    const askedWorld = w;
+    const stillReady = () =>
+      !VIDEO
+      && startup.peek() === "ready"
+      && !choosing.peek()
+      && !savesOpen.peek()
+      && !ask.peek()
+      && !loadingCardShown()
+      && !legacyPromptPending.peek()
+      && !loadChanges.peek().length
+      && !legacyRedrawing.peek()
+      && saveSlotsState.peek().writable
+      && typesPromptPending.peek()
+      && world.peek() === askedWorld;
+    void (async () => {
+      const [hsrRes, metroRes] = await Promise.all([
+        queryClock({ what: "fasterLines", from: "highSpeed", to: "intercity" }),
+        queryClock({ what: "fasterLines", from: "train", to: "metro" }),
+      ]);
+      if (gameStamp.peek() !== stamp) return;
+      if (!stillReady()) { typesQueryGame.current = null; return; }
+      const hsr = hsrRes ? [...hsrRes] : [];
+      const metro = metroRes ? [...metroRes] : [];
+      const carsRes = metro.length ? await queryClock({ what: "lineTypesCars", lines: metro, type: "metro" }) : null;
+      if (gameStamp.peek() !== stamp) return;
+      if (!stillReady()) { typesQueryGame.current = null; return; }
+      if (!hsr.length && !metro.length) {
+        typesPromptPending.value = false;
+        return;
+      }
+      const rows: AskRow[] = [];
+      if (hsr.length) {
+        rows.push({ icon: "highSpeed", text: t("toolNotes.typesHsr", { count: hsr.length }), lines: hsr, limit: MAX_REMOVAL_LINES });
+      }
+      if (metro.length) {
+        const cars = carsRes ? (carsRes[TRAIN_TYPES.metro.fleet] ?? 0) : 0;
+        const buys = cars > 0 ? " " + t("schedule.buys", { unit: t("inspector.cars", { count: cars }), price: money(cars * TRAIN_TYPES.metro.carPrice * 1e6) }) : "";
+        rows.push({ icon: "metro", text: t("toolNotes.typesMetro", { count: metro.length }) + buys, lines: metro, limit: MAX_REMOVAL_LINES });
+      }
+      batch(() => {
+        typesPromptPending.value = false;
+        ask.value = {
+          text: t("toolNotes.typesLead"),
+          update: { rows },
+          plain: true,
+          ...(metro.length
+            ? {
+                no: t("stationInspector.legacyLoadNo"),
+                yes: t("toolNotes.typesYes"),
+                safe: true,
+                stay: markTypesAsked,
+                run: () => {
+                  void edit({ op: "lineTypes", lines: metro, type: "metro" }).then((a) => {
+                    if (!a.ok) return;
+                    markTypesAsked();
+                    say(t("toolNotes.typesDone", { count: metro.length }));
+                  });
+                },
+              }
+            : { no: t("modal.close"), stay: markTypesAsked }),
+        };
+      });
+    })();
+  }, [typesPending, ready, cardShown, w, pending, changes, redrawing, writable]);
   // T-8016: the notice of cars bought at opening waits until it can be seen: no loading card or menu over it, and no
   // question of the load's own open or coming (which takes the notice's place)
   const bought = loadBought.value;
-  const seen = !loadingCardShown() && !choosing.value && !savesOpen.value && !ask.value && !pending && !changes.length;
+  const seen = !cardShown && !choosing.value && !savesOpen.value && !ask.value && !pending && !changes.length && !redrawing && !(typesPending && writable);
   useEffect(() => {
     if (VIDEO || !bought || !seen) return;
     loadBought.value = null;

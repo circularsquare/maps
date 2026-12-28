@@ -885,9 +885,10 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   const changes = ran ? [...cs.api!.load_changes(Uint32Array.from(ran))] : [];
   // Someone only looking (a view loads into no slot) isn't asked to redraw stations.
   const skipLegacy = cs.legacyAsked || source !== "v0.4" || saves.loadingInto === "";
+  const skipTypes = cs.typesAsked || saves.loadingInto === "" || saves.testPage;
   // what the open bought (`buy_missing`) is in the ledger before the first state, and said once the player can see it
   const bought = reason ? undefined : bookTrains(cs.api!.take_trains_bought(), true);
-  send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(sameNumbers ? { sameNumbers } : {}), ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes, bought });
+  send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(sameNumbers ? { sameNumbers } : {}), ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), ...(skipTypes ? { skipTypesPrompt: true as const } : {}), changes, bought });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;

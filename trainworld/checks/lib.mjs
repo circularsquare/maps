@@ -136,10 +136,10 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const state = await page.evaluate(() => {
-      const { startup, legacyPromptPending, loadChanges } = window.tw;
+      const { startup, legacyPromptPending, typesPromptPending, loadChanges } = window.tw;
       if (startup.value === 'failed') throw new Error('startup failed while waiting for load dialogs');
       if (document.querySelector('dialog.confirmation[open]')) return 'open';
-      if (startup.value !== 'ready' || legacyPromptPending.value || loadChanges.value.length > 0) return 'pending';
+      if (startup.value !== 'ready' || legacyPromptPending.value || typesPromptPending?.value || loadChanges.value.length > 0) return 'pending';
       return 'clear';
     });
     if (state === 'clear') return;

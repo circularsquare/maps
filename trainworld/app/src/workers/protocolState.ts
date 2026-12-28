@@ -942,7 +942,7 @@ export type FromClock =
   // redraw is not offered, as this save was offered it already (T-5258), is a network viewed from Community (T-5325) or
   // isn't from v0.4; `changes`: `TrackApi::load_changes` of any save, a viewed one's too; `bought`: the cars the
   // game opened short of, already paid for)
-  | { kind: "loaded"; from: "autosave" | "file" | "new"; clock: number; error?: string; why?: string; converted?: boolean; game: number; slot?: string; reason?: "rebuilt"; sameNumbers?: true; skipLegacyPrompt?: true; changes?: number[]; bought?: VehiclePurchase }
+  | { kind: "loaded"; from: "autosave" | "file" | "new"; clock: number; error?: string; why?: string; converted?: boolean; game: number; slot?: string; reason?: "rebuilt"; sameNumbers?: true; skipLegacyPrompt?: true; skipTypesPrompt?: true; changes?: number[]; bought?: VehiclePurchase }
   /** T-3773: the game the page started with did not open (`error` a message key or text, `why` a panic's): the worker
    * holds no slot and the page goes to the start menu. `slot`: the saved game's slot, `from` what was opened, `name` it */
   | { kind: "openFailed"; from: "slot" | "file" | "restore" | "view" | "new"; slot?: string; name: string; error: string; why?: string }

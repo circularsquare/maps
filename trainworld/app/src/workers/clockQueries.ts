@@ -1,5 +1,6 @@
 // Inspector query dispatch extracted from workers/clock.worker.ts (T-5109).
 import type { TrackApi } from "../wasm/track/sim";
+import { trainTypeCode } from "../game/trainTypes";
 import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { HoverEdit, ToClock } from "./protocol";
@@ -86,6 +87,8 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineNudges: (a, q) => a.line_nudges(q.line, !!q.weekend),
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),
   lineAutospace: (a, q) => Float64Array.of(a.line_autospace(q.line) ? 1 : 0),
+  fasterLines: (a, q) => new Float64Array(a.faster_lines(trainTypeCode(q.from), trainTypeCode(q.to))),
+  lineTypesCars: (a, q) => new Float64Array(a.line_types_cars(new Uint32Array(q.lines), trainTypeCode(q.type))),
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
   lineMarks: (a, q) => a.line_marks(q.line),

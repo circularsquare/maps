@@ -13,19 +13,11 @@ fn averages(seconds: impl Fn(f64) -> f64) -> String {
 }
 
 fn train_figures(kind: TrainType) -> String {
-    use TrainType::*;
-    let track = match kind {
-        Train | Metro | Intercity => Some(TrackKind::Regular),
-        HighSpeed => Some(TrackKind::HighSpeed),
-        Tram => Some(TrackKind::Tram),
-        SmallBoat | MediumBoat | LargeBoat => None,
-        // Dedicated track families already say which train runs on them.
-        own => Some(TrackKind::ALL.into_iter().find(|k| TrainType::of_line(k.spec().family, Train) == own).unwrap()),
-    };
+    let track = profile::own_track(kind);
     let s = kind.spec();
     let v = s.top_kmh / 3.6;
     let limit = track.map_or(v, |k| v.min(k.v_cap()));
-    let seconds = |m| profile::run(&[[0.0, limit]], &[0.0, m], &[], &[0.0; 2], &[], s.motion()).duration + f64::from(s.dwell_s);
+    let seconds = |m| profile::stop_to_stop_s(kind, m);
     // Even the fastest train must reach cruising speed before braking.
     let adds = seconds(100_000.0) - 100_000.0 / limit;
     let hourly = s.max_tph().or_else(|| track.map(|k| 3600.0 / (k.spec().section_s + limit / SIGNAL_BRAKE)))

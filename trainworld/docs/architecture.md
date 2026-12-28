@@ -945,7 +945,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   between T-684 and T-694) is ignored. Ledger entries after the header's clock are dropped on load
   and their net returned to the cash ([track-and-service.md](track-and-service.md) 6.4, T-715).
   `borders` (T-4617: a sandbox's border multipliers, `{"DE|FR": 0.7}`, written and read only in a sandbox; an older build
-  refuses a save that has them as newer). `mode` (`normal` or `sandbox`), `start` (the start zone's id, absent for a start on the world map)
+  refuses a save that has them as newer), `typesAsked` (T-7985: v0.6 train-type notice/offer done; set on new games, kept by `copyFromShare`). `mode` (`normal` or `sandbox`), `start` (the start zone's id, absent for a start on the world map)
   and `opened` (the zones opened in this game, in order: the start zone at first, then each zone
   reached by a station or crossed by built track; T-729, T-1047, read only for the zoomed-out dots,
   T-976, docs/zones.md 6) come from T-728; a

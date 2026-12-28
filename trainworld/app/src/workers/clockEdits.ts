@@ -595,6 +595,8 @@ function applyInner(op: EditOp): Applied {
     }
     case "lineType":
       return { r: a.set_line_type(op.line, trainTypeCode(op.type)) };
+    case "lineTypes":
+      return { r: a.set_line_types(new Uint32Array(op.lines), trainTypeCode(op.type)) };
     case "lineOneWay":
       return { r: a.set_line_one_way(op.line, op.oneWay) };
     case "lineLimit":
