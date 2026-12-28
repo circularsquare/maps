@@ -272,7 +272,7 @@ fn click_visit(net: &Network, id: u32, d: &LineData, station: u32, side: u8, pla
         }).map(|(visit, _)| visit);
     }
     // Only a running line identifies the opposite side as the same turn.
-    if target.is_none() && d.exact && !d.path.is_empty() && side < 2 && !d.circuit.runs()[0].is_empty() {
+    if target.is_none() && !d.path.is_empty() && side < 2 && !d.circuit.runs()[0].is_empty() {
         let was_closed = exact_closed(&d.circuit.runs()[0]);
         let opp = 1 - side;
         let last0 = d.circuit.runs()[0].len() - 1;
