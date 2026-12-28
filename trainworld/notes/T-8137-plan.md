@@ -1,4 +1,4 @@
-# T-8138 plan: monorail cars hold 130 riders
+# T-8137 plan: monorail cars hold 130 riders
 
 New modes' plan (A4, agreed with Anita 12-24: "monorail seems fine, should be higher than tram") gives a monorail car 130 riders, 195 at
 crush. No landing carried it, so it has a metro's 160 / 240. Found by the Modes window (T-8002) on 12-28.
