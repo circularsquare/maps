@@ -1034,11 +1034,10 @@ impl TrackApi {
                 }
             }
             if !visits.is_empty() {
-                let balloon = d.balloon();
                 let mut next = d;
-                next.circuit.update_runs(&self.w.net, |runs| for (at, side) in visits {
-                    super::platforms::move_visit(runs, at, station, side, None, balloon);
-                });
+                for (at, side) in visits {
+                    super::platforms::move_visit(&self.w.net, &mut next, at, station, side, None);
+                }
                 return self.commit_line_edit(id, next, crossovers::EditKind::Add, false);
             }
         }
