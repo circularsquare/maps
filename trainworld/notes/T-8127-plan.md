@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-28 08:25 (orchestrator, to t8127):** Review by Neon: everything holds but one finding, please check it against the code and fix it (artifacts/trainworld/review/t8127-T-8127-code-written-neon.md, section 5). A published look has round -1, and roundsHeld starts at -1, meaning no round held; so a query with a look's round can match the empty start value in demandWorkerQuery.ts (atRound, netLive near line 213, transfers near 326 and 329) while morning yields. The rule to hold: a query never counts as live for a round no unit holds. Better one place that says 'holds this round' than three guards, if that is simpler. Extend the named test for it. Then the typecheck, both named tests, held saves, one short game look on the big save (a server: your own dev-nowatch in this tree, play.mjs start now always reads the present code once you are rebased; I rebase after your report). Your picture and changelog line are good. Fate: done.
 
+**Call made mid-build, 12-28 08:26 (orchestrator, to t8127):** Another builder stopped your game on port 6173 by mistake (same port in its brief); your Vite is still up. Start the game again with play.mjs start; it has moved to 6187.
+
 Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
 **From the check (12-28, notes/T-8127-check.md, passed with these fixes; they win over the text below):**
