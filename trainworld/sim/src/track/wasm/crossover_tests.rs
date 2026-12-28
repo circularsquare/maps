@@ -1238,7 +1238,6 @@ fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
                 (vec![f.a.route_pieces[0]], vec![])
             }
         };
-        relay_drawn(&mut f.a, &edges);
         assert!(!f.a.line_broken(l), "{what}: drawing it breaks nothing");
         let laid = f.crossovers();
         // (the line turns back along the double's south track, slot 1)
@@ -1248,6 +1247,10 @@ fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
             assert!(metres(&f) == was && f.a.w.net.line_constructed(l), "{what}: it runs on as before");
         }
         let saved = f.a.save();
+        assert_eq!(f.a.undo(), 0, "{what}: {}", f.a.issues());
+        assert!(singles(&f.a) == before && !f.a.line_broken(l), "{what}: one undo takes both");
+        assert_eq!(f.a.redo(), 0, "{what}: {}", f.a.issues());
+        assert_eq!(f.crossovers(), laid, "{what}: and redo brings both back");
         if runs {
             // (a planned line has moved onto the crossover, and keeps it)
             assert_eq!(f.a.delete_pieces(&edges, &stations), 0, "{what}: {}", f.a.issues());
@@ -1273,12 +1276,28 @@ fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
     }
 }
 
-/// What `add_route` is to do for the single track `edges` it drew, once it can (T-8078, part 2), as an edit of its own.
-fn relay_drawn(a: &mut TrackApi, edges: &[u32]) {
-    let hosts: Vec<u32> = edges.iter().flat_map(|&e| a.single_hosts(e)).collect();
-    if a.turnbacks_enabled() && !hosts.is_empty() {
-        assert_eq!(a.commit_station_relay(vec![], &hosts, &[], |a, op| a.run_answered(op)), 0, "{}", a.issues());
-    }
+/// T-8078 (R33): a planned branch across a running line's turn takes nothing away when a later edit lays crossovers on the
+/// same piece, which makes the branch's junction real before the branch is built.
+#[test]
+fn t8078_a_planned_branch_takes_no_turn_once_its_junction_is_real() {
+    let mut a = double_road(true, &[]);
+    crate::track::wasm::test_util::auto_off(&mut a);
+    let end = stop_on(&mut a, [2500.0, 0.0]);
+    let mut f = Fork::new(a, [2000.0, 0.0], -400.0);
+    let l = f.a.new_line_id();
+    assert_eq!(run_line(&mut f.a, l, &[f.b, end]), 0, "{}", f.a.issues());
+    assert_eq!(f.a.construct_all(), 0, "{}", f.a.issues());
+    f.a.settle_owed();
+    branch_off(&mut f.a, [2250.0, 0.0], -900.0, 1);
+    assert!(f.crossovers().is_empty() && f.a.w.net.line_constructed(l), "drawn with automatic crossovers off");
+
+    f.a.set_auto_crossovers(true);
+    let second = stop_on(&mut f.a, [2150.0, 0.0]);
+    assert_eq!(f.crossovers().len(), 1, "the station lays one at the join");
+    assert!(!f.a.line_broken(l) && f.a.w.net.line_constructed(l), "the line stays on its built track");
+    assert_eq!(f.a.construct(&[], &[second]), 0, "{}", f.a.issues());
+    f.a.settle_owed();
+    assert!(!f.a.line_broken(l) && f.a.w.net.line_constructed(l) && runs_over(&f.a, l, f.crossovers()[0], f.branch), "and turns at the join once it is built");
 }
 
 /// T-7401 (D1): the same crossover is offered where automatic ones are off, and none is laid where there is no room, no

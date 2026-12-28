@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c057",
+      "text": "fixed lines stopping when you construct a crossover or branch across the track their trains turn back on. the crossover they need instead is now planned when you draw it, and constructed with it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8078",
+      "by": "agent",
+      "at": "2026-12-28T04:23:28Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "t8017-1",
       "text": "a stop can go between the two stops of a loop that has a waypoint on one-way track",
       "edited": null,

@@ -1117,10 +1117,11 @@ impl TrackApi {
 
     /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
     /// that stops joining or rests on an unbuilt station with no other round trip better than last choice, also
-    /// dropping any `old_xos` made pointless by the edit.
+    /// dropping any `old_xos` made pointless by the edit. So for the lines of `cut_off` (`cut_off_lines` before the edit) that
+    /// it connects, where they have no route without one.
     /// Planned lines move onto the new crossover; constructed lines keep their current route until Construct.
     /// Unsketches before returning so the caller can commit or fall back.
-    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32]) -> Laid {
+    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32], cut_off: &[u32]) -> Laid {
         let mut laid = Laid::default();
         let mut cands = self.w.net.lines_over(touched);
         cands.sort_unstable();
@@ -1136,7 +1137,7 @@ impl TrackApi {
             })
             .map(|l| (l, self.w.net.line_constructed(l)))
             .collect();
-        if cands.is_empty() && old_xos.is_empty() {
+        if cands.is_empty() && old_xos.is_empty() && cut_off.is_empty() {
             return laid;
         }
         if let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) {
@@ -1148,6 +1149,17 @@ impl TrackApi {
                 .collect();
             if !broken.is_empty() {
                 self.relay_broken(broken, &mut laid);
+            }
+            let still = if cut_off.is_empty() { vec![] } else { self.cut_off_lines() };
+            for &l in cut_off.iter().filter(|l| !still.contains(l)) {
+                let mark = laid.mark();
+                if !self.line_cycle_closes(l) {
+                    self.relay_broken([(l, Relay::default())], &mut laid);
+                }
+                // `relay_broken` ends by clearing crossovers its lines no longer use, and a line still broken keeps its own.
+                if !self.runs_join(l) {
+                    self.unlay_to(&mut laid, mark);
+                }
             }
             if !old_xos.is_empty() {
                 self.sketch_cleanup_turnbacks(old_xos, &mut laid.sketched, &mut laid.ops);

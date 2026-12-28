@@ -7,7 +7,6 @@ use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
 use crate::track::net::rail_end::move_seen;
 
-use super::crossovers::{Laid, Relay};
 use super::move_draw::Drawing;
 
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
@@ -783,16 +782,30 @@ impl TrackApi {
                 return self.refuse_all(i);
             }
         };
-        let cut_off = if self.turnbacks_enabled() && self.dry.is_none() { self.cut_off_lines() } else { vec![] };
-        self.w.drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
+        let relays = self.turnbacks_enabled() && self.dry.is_none();
+        let cut_off = if relays { self.cut_off_lines() } else { vec![] };
+        let drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
+        let commit = |a: &mut Self, op: Op| {
+            a.w.drawn_xos.clone_from(&drawn_xos);
+            let r = a.run_answered(op);
+            a.w.drawn_xos.clear();
+            r
+        };
         let r = match op {
-            Ok(op) => self.run_answered(op),
+            Ok(op) if relays => {
+                let mut touched = vec![];
+                // T-8078: single track can take away the turn of a line whose track it ends on, as a station does
+                if tracks == 1 {
+                    ends_on(&self.w.net, &op, &mut touched);
+                }
+                self.commit_station_relay(vec![op], &touched, &[], &cut_off, commit)
+            }
+            Ok(op) => commit(self, op),
             Err(i) => {
                 self.impact.clear();
                 self.refuse_all(i)
             }
         };
-        self.w.drawn_xos.clear();
         let net = &self.w.net;
         self.route_ways = if r == 0 { self.route_pieces.iter().map(|&e| net.edge_way(e)).collect() } else { vec![] };
         if r != 0 {
@@ -800,8 +813,6 @@ impl TrackApi {
             if self.bridge_refused && self.money_short.is_none() {
                 self.issues = bridge_refusal(std::mem::take(&mut self.issues), &self.bridge_short);
             }
-        } else if !cut_off.is_empty() {
-            self.relay_connected(cut_off);
         }
         r
     }
@@ -817,7 +828,7 @@ impl TrackApi {
     }
 
     /// The broken rail and tram lines whose stops and waypoints are not all in one part of the track.
-    fn cut_off_lines(&self) -> Vec<u32> {
+    pub(super) fn cut_off_lines(&self) -> Vec<u32> {
         let net = &self.w.net;
         let mut parts: Vec<Vec<u32>> = vec![];
         self.rail_lines().filter(|&l| net.line_broken[l as usize]).filter(|&l| {
@@ -837,49 +848,20 @@ impl TrackApi {
         net.line_run_stops(l).into_iter().flatten().all(within)
             && net.circuit(l).all_vias().all(|(_, _, v)| net.edge_ok(v.piece) && within(net.edge_a[v.piece as usize]))
     }
+}
 
-    /// Lay the crossovers that the lines of `cut_off` connected by the route just drawn need to run, undone with it. The
-    /// answer stays the drawing's, which stands whether or not they go in.
-    fn relay_connected(&mut self, cut_off: Vec<u32>) {
-        let net = &self.w.net;
-        // (a two-pair quad's express pair can lie in another part)
-        let express = self.route_express_first.map(|(e, _)| e).filter(|&e| net.edge_ok(e)).map(|e| net.edge_a[e as usize]);
-        let part = net.track_part([self.route_end].into_iter().chain(express));
-        let lines: Vec<u32> = cut_off.into_iter().filter(|&l| net.line_broken[l as usize] && self.line_within(l, &part)).collect();
-        let mut laid = Laid::default();
-        for l in lines {
-            let mark = laid.mark();
-            self.relay_broken([(l, Relay { built: false, running: false })], &mut laid);
-            // `relay_broken` ends by clearing crossovers its lines no longer use, and a line still broken keeps its own.
-            if !self.runs_join(l) {
-                self.unlay_to(&mut laid, mark);
+/// Adds to `out` the pieces there now that `op`, drawing a route, has its new pieces end on.
+fn ends_on(net: &Network, op: &Op, out: &mut Vec<u32>) {
+    match op {
+        Op::Batch(v) => v.iter().for_each(|o| ends_on(net, o, out)),
+        Op::Edge { id, .. } | Op::Split { edge: id, .. } if net.edge_ok(*id) => out.push(*id),
+        Op::Edge { data: Some(d), .. } => {
+            for n in [d.a, d.b].into_iter().filter(|&n| net.node_ok(n)) {
+                out.extend(net.blueprint_host(n).map(|h| h.0));
+                out.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
             }
         }
-        self.unsketch_laid(&mut laid);
-        if laid.ops.is_empty() {
-            return;
-        }
-        let answer = (std::mem::take(&mut self.issues), self.money_short.take(), self.crossover_offer.take());
-        let (mut rows, drawn, trains) = (std::mem::take(&mut self.impact), self.last.take(), self.last_trains);
-        let was = std::mem::replace(&mut self.join, true);
-        let r = self.commit(Op::Batch(laid.ops), EditMode::free(false));
-        self.join = was;
-        (self.issues, self.money_short, self.crossover_offer) = answer;
-        rows.append(&mut self.impact);
-        self.impact = rows;
-        self.last_trains += trains;
-        match (&mut self.last, drawn) {
-            (Some(last), Some(drawn)) => {
-                last.charge += drawn.charge;
-                crate::track::world::merge_dirty(&mut last.dirty, drawn.dirty);
-            }
-            (last, drawn) => *last = drawn,
-        }
-        if r == 0 {
-            self.note_placed_turnbacks(laid.placed);
-        } else {
-            self.release(&laid.nodes, &laid.edges);
-        }
+        _ => {}
     }
 }
 

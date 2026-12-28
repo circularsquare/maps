@@ -749,7 +749,7 @@ impl TrackApi {
         }
         waited.sort_unstable();
         waited.dedup();
-        self.commit_station_relay(vec![op], &touched, &waited, |a, o| a.run(o))
+        self.commit_station_relay(vec![op], &touched, &waited, &[], |a, o| a.run(o))
     }
 
     /// What `move_node` would do, without doing it: `[ok (1/0), cost change US$M, edges, then
