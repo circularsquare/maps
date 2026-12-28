@@ -12,7 +12,6 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import type { PiInput, RouteAsk } from "../workers/protocol";
-import { channel } from "../game/trackBuild";
 import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { metresBetween } from "../game/frame";
@@ -154,7 +153,6 @@ export class StreetSnap {
   private router(): Worker {
     if (!this.worker) {
       this.worker = new Worker(new URL("../workers/realRoute.worker.ts", import.meta.url), { type: "module" });
-      this.worker.postMessage({ kind: "channel", channel } satisfies ToRouter);
       this.worker.onmessage = (e: MessageEvent<FromRouter>) => this.answer(e.data);
     }
     return this.worker;

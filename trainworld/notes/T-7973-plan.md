@@ -1,5 +1,7 @@
 # T-7973, landing 3: a place that is the same line is priced once
 
+**Call made mid-build, 12-28 04:11 (orchestrator, to t7973):** Diff read, go on: the rule is right and small. Now the WASM build and the click count first, since the stop rule decides: if 1:0's click saves under 30 G, take the change out, report the counts and end with 'Fate: done' for a no. If it stays: does (slots.line)(b.0) build that line anew for every candidate? Keep the best one's LineData beside best if that is no more code. Then edit-work typical and big, one after another, and the report with the counts before and after (9506 and 5515). Leave the full suites to the cloud. An Opus review follows.
+
 12-28, by reading tw/stack9 (e7823172b: T-7751 landing 2 on master); nothing was built or run. It replaces part B, "the trip that priced a place is the trip that gets laid". Landing 1 and part A are in
 (`notes/T-7973.md`); their plan is in git (c36c332b5 and before). One landing, Sonnet or Opus, under an hour. It starts when T-7751 landing 2 is in. G = 1e9 WASM instructions, Boston save, line 60, platform 1:0 of 5515.
 

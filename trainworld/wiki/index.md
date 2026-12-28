@@ -30,10 +30,10 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 
 - [[scheduling]]: How do train counts and headways turn into a timetable?
 - [[stop-times]]: How are the line panel's stop times, stretch speeds and round trip worked out?
-- [[train-speed]]: What limits how fast a train goes, and how does it speed up?
+- [[train-speed]]: What are the train types, and what limits how fast they go?
 - [[line-capacity]]: How many trains can a line run, and what happens when track or a platform is full?
 - [[slower-trains]]: What happens when a fast line shares track with a slow one?
-- [[train-length-and-cars]]: How long are trains, what do cars cost to buy and to run?
+- [[train-length-and-cars]]: What does each train type hold, and what do its cars cost?
 - [[ferries]]: What do the three boat sizes carry, cost and charge?
 - [[buses]]: Who takes a bus, how fast is it, and how many fit?
 - [[brt]]: What do bus lanes and busways do and cost, and how do BRT lines share them?

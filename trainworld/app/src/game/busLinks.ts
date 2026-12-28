@@ -365,8 +365,6 @@ export function placeRowKey(places: BusPlaces, stationKey: (id: string) => strin
   };
 }
 
-/** `bus::STATION_REACH_M`: a train station this near a route is a stop of it. */
-const STATION_REACH_M = 200;
 /** A route passing this near one of a new route's crossing stops is the route it crosses there, m. */
 const CROSS_PASS_M = 10;
 
@@ -383,21 +381,16 @@ function toRoute(p: LL, ll: readonly number[]): number {
 }
 
 /** T-2993: what a route will connect with, from its stops as the sim plans them (`busQuote`; kind 1
- * a station's, 3 a crossing): the train stations it stops at (the nearest station within
- * `STATION_REACH_M` of each station stop), and the other bus lines it will change with: one with a
+ * a station's, 3 a crossing; `station` its node): the train stations it stops at, and the other bus lines it will change with: one with a
  * stop within `BUS_XFER_M` of one of its stops, or whose route passes one of its crossing stops; and
  * `links`, the transfer lines a built line would have: each station stop to its station and each
  * stop to another line's stop near it (not on one spot), lng, lat, lng, lat flat. */
-export function routeMeets(stops: readonly { kind: number; lng: number; lat: number }[], stations: readonly { id: string; lng: number; lat: number }[], lines: readonly { line: number; stops: readonly Stop[]; routeLL: readonly number[] }[]): { stations: string[]; buses: number[]; links: number[] } {
+export function routeMeets(stops: readonly { kind: number; station: number; lng: number; lat: number }[], stations: readonly { id: string; num: number; lng: number; lat: number }[], lines: readonly { line: number; stops: readonly Stop[]; routeLL: readonly number[] }[]): { stations: string[]; buses: number[]; links: number[] } {
   const st = new Set<string>(), buses = new Set<number>(), links: number[] = [];
   for (const s of stops) {
     if (s.kind !== 1) continue;
-    let best: { id: string; lng: number; lat: number } | null = null, d = STATION_REACH_M;
-    for (const x of stations) {
-      const m = metresBetween(s.lng, s.lat, x.lng, x.lat);
-      if (m <= d) (d = m), (best = x);
-    }
-    if (best) st.add(best.id), links.push(s.lng, s.lat, best.lng, best.lat);
+    const x = stations.find((o) => o.num === s.station);
+    if (x) st.add(x.id), links.push(s.lng, s.lat, x.lng, x.lat);
   }
   for (const l of lines) {
     let meets = false;

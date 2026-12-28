@@ -44,6 +44,9 @@ const LEAD_IN_CLEAR_S: f64 = 10.0;
 /// T-3931: how late at an end a train may be before its line stands a headway more there (s): under
 /// the 1 s a train ready after a departure still takes it (`service::HANDOVER_TOL_S`).
 const END_TOL_S: f64 = 0.5;
+/// T-8089: how long after a faster train passes a slower one leaves where its line is short of time (s). Above the half
+/// second `step` rounds down to no wait, so the slower one always leaves behind it.
+const LATE_LEAD_S: f64 = 1.0;
 /// Waits and losses are rounded up to whole steps of this (s) before variants are told apart.
 pub(crate) const STEP_S: f64 = 2.0;
 const DAY: f64 = 86400.0;
@@ -536,6 +539,12 @@ fn own_end_slot(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
     ls.running && !ls.is_loop() && !ls.one_way && l < net.line_count() && net.auto_at(l, lev).is_some_and(|a| a > 0)
 }
 
+/// T-3931/T-4369/T-7192: whether line `l`'s trains in slot `lev` keep their full waits and stand whole headways more at the
+/// end instead: headway own-end slots, and count slots with a stored `line_end_k`.
+fn has_end_wait(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
+    own_end_slot(net, svc, l, lev) || net.end_k_of(l)[lev].is_some()
+}
+
 /// The stand run `r`'s trains have at its far end before their next departure on slot `lev`'s
 /// timetable (s), without stored overtake waits: the line's close stand and `share` (the share at
 /// the last stop) of a headway line's spare time (`Service::lattice`).
@@ -751,7 +760,7 @@ fn count_end_wait_k(
             }
             let moved = moved_places(&lat_k, &mv, r);
             let times: Vec<(f64, f64)> = deps.iter().map(|d| (d.0, d.1.min(setup.hcap))).collect();
-            let (_, reps, which) = cluster_waits(&times, &setup.stations);
+            let (reps, which) = cluster_waits(&times, &overtake::train_waits(&times, &setup.stations), &setup.stations);
             let mut next: Vec<Dep> = vec![];
             lattice_deps_local(&lat_k, 1 - r, DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 2) as f64 * DAY, &mut next);
             next.iter_mut().for_each(|x| x.0 -= lat_k.shift);
@@ -858,7 +867,7 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
 /// T-4546, T-7214, T-8028: and a train a move touches (itself or its next departure moved, or timed with one the player moved:
 /// `beside_moved`) whose own timetable leaves it short of that at its far end before the departure it really takes next
 /// (`LineSvc::stand_left`, the same test as `move_range`) runs the slot's timetable alone; the rest of the run keeps
-/// its variants. A train no move touches keeps its own waits, so it is never put closer behind a faster one. A
+/// its variants. A train no move touches keeps its own waits, so no faster one runs through it. A
 /// neighbor of a moved train is also left alone where it is sure to raise its headway line's stored end wait when
 /// `search_headway_end_k` reads it next (the line is in `found`): the raised wait has the line timed once more, and
 /// dropping the train first would hide it.
@@ -867,9 +876,7 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
     for l in (0..svc.lines.len()).filter(|&l| redo[l]) {
         let need = svc.lines[l].close_stands().map(|s| TURN_MIN_S.min(s) - 1.0);
         for lev in net.slots() {
-            // T-3931/T-4369/T-7192: headway own-end slots and count slots with a stored `line_end_k`
-            // keep their own waits and stand whole headways more at the end instead.
-            if own_end_slot(net, svc, l, lev) || net.end_k_of(l)[lev].is_some() {
+            if has_end_wait(net, svc, l, lev) {
                 continue;
             }
             for r in 0..2 {
@@ -1205,7 +1212,7 @@ struct WaitSetup {
     base: std::sync::Arc<Profile>,
     base_holds: Vec<f64>,
     hcap: f64,
-    stations: Vec<(usize, f64, Vec<Pass>)>,
+    stations: Vec<Station>,
     who: Vec<Vec<Train>>,
 }
 
@@ -1286,21 +1293,27 @@ fn stations_of(
     Some(WaitSetup { base: b, base_holds, hcap, stations, who })
 }
 
-/// Passing-station waits and conflict-free variant clustering (`passing_waits` and `count_end_wait_k`).
-fn cluster_waits(times: &[(f64, f64)], stations: &[(usize, f64, Vec<Pass>)]) -> (Vec<Vec<f64>>, Vec<Vec<i64>>, Vec<usize>) {
-    let waits = overtake::train_waits(times, stations);
+/// A passing station on a slower run: the stop, when a train with no waits leaves it after its departure (s), and the
+/// faster trains there (`overtake::train_waits`).
+type Station = (usize, f64, Vec<Pass>);
+
+/// Conflict-free clustering (`passing_waits` and `count_end_wait_k`) of trains that leave at `times` and wait `waits`
+/// at `stations`.
+fn cluster_waits(times: &[(f64, f64)], waits: &[Vec<f64>], stations: &[Station]) -> (Vec<Vec<i64>>, Vec<usize>) {
     let each: Vec<Vec<i64>> = waits.iter().map(|w| w.iter().map(|&x| step(x)).collect()).collect();
     // a train runs a merged timetable only where it meets no faster train at a station its own does not
     let secs = |k: &[i64]| k.iter().map(|&x| x as f64 * STEP_S).collect::<Vec<f64>>();
     let own: Vec<u64> = each.iter().zip(times).map(|(k, t)| overtake::conflicts(t.0, stations, &secs(k))).collect();
-    let (reps, which) = cluster(&each, |k, is| {
+    cluster(&each, |k, is| {
         let k = secs(k);
         is.iter().all(|&i| overtake::conflicts(times[i].0, stations, &k) & !own[i] == 0)
-    });
-    (waits, reps, which)
+    })
 }
 
-/// Slower runs at passing stations: each train waits for the faster trains that would catch it.
+/// Slower runs at passing stations: each train waits for the faster trains that would catch it. T-8089: where no longer
+/// stand at the end mends it (`has_end_wait`) and the waits would lose one train its next departure
+/// (`Service::hand_over`), every train of the run and slot gives up the gap behind each faster train, though never the
+/// pass (`LATE_LEAD_S`). Were it only the late ones, they would leave stations before the trains ahead on their own line.
 fn passing_waits(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut Built, res: &[usize]) -> Vec<Timed> {
     let by = wait_resources_of(&svc.cap, res.iter().copied());
     let mut out = vec![];
@@ -1315,13 +1328,27 @@ fn passing_waits(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: 
             }
             let Some(setup) = stations_of(net, svc, lats, built, l, r as usize, lev, ws, None) else { continue };
             let times: Vec<(f64, f64)> = deps.iter().map(|d| (d.0, d.1.min(setup.hcap))).collect();
-            let (waits, reps, which) = cluster_waits(&times, &setup.stations);
-            note_waits(&mut built.pairs, (l, r, lev as u8), &deps, &waits, &setup.stations, &setup.who);
+            let mut stations = setup.stations;
+            let mut waits = overtake::train_waits(&times, &stations);
+            if !ls.is_loop() && !ls.one_way && !has_end_wait(net, svc, l as usize, lev) {
+                let lost = built.lost(svc, lat, l, r as usize);
+                let room = run.prof[lev].duration + loss_slack(net, svc, l as usize, r as usize, lev) + ls.early_s(net, l)[r as usize];
+                let own = |w: &[f64]| setup.base.duration + w.iter().map(|&x| step(x)).sum::<i64>() as f64 * STEP_S;
+                if waits.iter().enumerate().any(|(i, w)| own(w) > room - lost_at(&lost, lev, i)) {
+                    for p in stations.iter_mut().flat_map(|s| s.2.iter_mut()) {
+                        p.most += LATE_LEAD_S - p.lead;
+                        p.lead = LATE_LEAD_S;
+                    }
+                    waits = overtake::train_waits(&times, &stations);
+                }
+            }
+            let (reps, which) = cluster_waits(&times, &waits, &stations);
+            note_waits(&mut built.pairs, (l, r, lev as u8), &deps, &waits, &stations, &setup.who);
             let vars = reps
                 .iter()
                 .map(|rep| {
                     let mut sh = setup.base_holds.clone();
-                    for ((j, ..), &w) in setup.stations.iter().zip(rep) {
+                    for ((j, ..), &w) in stations.iter().zip(rep) {
                         sh[*j] += w as f64 * STEP_S;
                     }
                     let prof = built.prof(ls, l, r as usize, &sh, &run.holds[lev]);
@@ -1758,7 +1785,7 @@ fn note_follow(out: &mut Vec<(u32, Pair)>, (f, fr, lev): (u32, u8, u8), deps: &[
 
 /// T-4548: the pairs of slower trains with the faster train each waits for (the pass that set the time it leaves a station at,
 /// `overtake::train_waits`), `who` being the trains of `stations`' passes.
-fn note_waits(out: &mut Vec<(u32, Pair)>, (l, r, lev): (u32, u8, u8), deps: &[(f64, f64, u32)], waits: &[Vec<f64>], stations: &[(usize, f64, Vec<Pass>)], who: &[Vec<Train>]) {
+fn note_waits(out: &mut Vec<(u32, Pair)>, (l, r, lev): (u32, u8, u8), deps: &[(f64, f64, u32)], waits: &[Vec<f64>], stations: &[Station], who: &[Vec<Train>]) {
     for (&(d, _, place), ws) in deps.iter().zip(waits) {
         let mut acc = 0.0;
         for (((_, off, passes), ids), &w) in stations.iter().zip(who).zip(ws) {

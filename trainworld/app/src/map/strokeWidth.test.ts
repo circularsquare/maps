@@ -5,11 +5,11 @@
 // track lies at its true offset at every zoom, a double's two 2 m either side of its middle, drawn exactly as two single
 // tracks there would be. The rule is run from the shader's own source, not a copy.
 // Run with: npx vite-node src/map/strokeWidth.test.ts
-import { F_PAIR_XO, LANE_ONE } from "./networkTypes";
+import { BUSWAY_LOOK, F_BLUEPRINT, F_CABLE, F_HSR, F_MONORAIL, F_PAIR_XO, F_RUBBER, F_TRAM, LANE_ONE, lineLook, lookWidth } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, placesClosed, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
-import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { CABLE_K, CABLE_WIDTH, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, pxPerUnitAt } from "./geo";
 import { StrokeBuilder } from "./trackStrokes";
 import { BAND_SHARE, acrossAt, bandGapPx, bandWidth, lineShiftPx, readRailOff } from "./bandConstants";
@@ -108,7 +108,7 @@ const glsl = {
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
-  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, rubber: false, u_pillar: 0,
+  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, rubber: false, cable: false, u_pillar: 0,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_places: false, u_place_scale: 0, vec3: () => ({ x: 0, y: 0, z: 0 }), placeAt: () => ({ z: 0 }), bandRow: (along: number) => along,
@@ -661,8 +661,20 @@ for (let i = 180; i <= 400; i++) {
     const plain = drawnOf({ ...base, monorail: true, u_casing: 0 })!;
     assert(near(selected.wire, plain.wire) && near(mono.wire, plain.wire) && near(selected.e0.trackW, plain.e0.trackW),
       `pillar layout changed with selection or casing at zoom ${zoom}, lane ${lane}, mode ${mode}`);
+    const cable = drawnOf({ ...base, cable: true })!;
+    assert((cable.flags & quiet.BEAM) && near(cable.w, rail!.w) && near(cable.shift, rail!.shift) && near(cable.e0.trackW - 2 * cable.wire, CABLE_K * cable.e0.trackW) && cable.period === 0,
+      `a cable at zoom ${zoom}, lane ${lane}, mode ${mode}, casing ${casing}`);
+  }
+  for (const lane of [0, 1]) {
+    const line = env({ kind: 1, traffic: 0, z, flags: 0, lane, mode: 0, t, G, lt: share * G, width: lineRampPx(zoom, 1, 1) });
+    const cable = drawnOf({ ...line, cable: true })!, rail = drawnOf(line)!;
+    assert(near(cable.lineK, CABLE_WIDTH * rail.lineK) && near(cable.loneW, CABLE_WIDTH * rail.loneW), `a line on a cable at zoom ${zoom}, lane ${lane}`);
   }
 }
+// The page's readers of a line's width take it by its whole look: the cable's holds the tram's bit.
+for (const [look, width, line] of [
+  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, 0], [F_RUBBER, 1, 0], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
+]) assert(lookWidth(look | F_BLUEPRINT) === width && lineLook(look | F_BLUEPRINT) === line, `look ${look}: width ${lookWidth(look)}, on its lines ${lineLook(look)}`);
 // T-6968: bare track (built, any kind) draws the same in Line and Traffic view at every zoom and lane mode.
 for (const k of kinds) for (let zi = 18; zi <= 40; zi++) {
   const zoom = zi / 2, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;

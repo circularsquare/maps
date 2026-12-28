@@ -13,6 +13,8 @@ Rough ground adds to the [[levels-and-tunnels|level's price multiplier]]:
 
 The stretch's price is its length, times the base price, times the level's multiplier plus that surcharge.
 
+High-speed track adds {{sim/src/track/params.rs:HIGH_SPEED_TRACK.terrain_mult}} times as much, monorail track {{sim/src/track/params.rs:MONORAIL_TRACK.terrain_mult*100|0}}% of it, and tram and busway track {{sim/src/track/params.rs:TRAM_TERRAIN*100|0}}%.
+
 A bored tunnel doesn't care. It costs the same under flat fields and under mountains. So in the mountains a tunnel is the cheapest way through, then ground track, then a viaduct.
 
 Stations, junctions and crossings pay nothing extra for the ground, and [[upkeep]] doesn't change. Steep ground never refuses track, and trains don't slow for it.

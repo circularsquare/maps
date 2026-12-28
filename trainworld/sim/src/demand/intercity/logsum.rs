@@ -8,15 +8,15 @@ use std::sync::Arc;
 /// sum of the weights (0: no route).
 ///
 /// The route costs and fare km towards `b`'s stations are columns: `cols[j]` for `b[j]`, each by the
-/// place of the station the trip starts from (`at`, `Places`; T-1545), then the log of `b[j]`'s weight
-/// (`EndCol`). `x`: the fares weighed at `1 + x.1` (`FareX`).
+/// station the trip starts from (T-1545), then the log of `b[j]`'s weight (`EndCol`). `x`: the fares
+/// weighed at `1 + x.1` (`FareX`).
 #[allow(clippy::too_many_arguments)]
-pub(super) fn rail_logsum_cols(cols: &[EndCol], at: &[u32], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, x: Option<(&FareX, f32)>, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
-    rail_logsum_by(a, b, at, beta, th, terms, |j| cols[j].2, |i, j| {
+pub(super) fn rail_logsum_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, x: Option<(&FareX, f32)>, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
+    rail_logsum_by(a, b, beta, th, terms, |j| cols[j].2, |sa, j| {
         let (r, km, _) = cols[j];
         match x {
-            None => r[i] + fare,
-            Some((fx, d)) => r[i] + fare + d * fx.fare_of(km[i]),
+            None => r[sa] + fare,
+            Some((fx, d)) => r[sa] + fare + d * fx.fare_of(km[sa]),
         }
     })
 }
@@ -33,7 +33,7 @@ impl FareX {
         self.base + d
     }
 }
-/// A destination station's route costs and fare km, each by the place of the station a trip starts from, and the
+/// A destination station's route costs and fare km, each by the station a trip starts from, and the
 /// log of its access weight (`-inf` at 0): what every pair ending at it reads.
 pub(super) type EndCol<'a> = (&'a [f32], &'a [f32], f64);
 /// T-1520: rail between two zones for riders of every income group from one logsum, taken at the
@@ -63,16 +63,16 @@ impl RailMix {
 /// `rail_logsum_cols` as a `RailMix` at fare factor `1 + d` (none weighed with no `fx`); `fares`:
 /// scratch.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn rail_mix_cols(cols: &[EndCol], at: &[u32], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, fx: Option<&FareX>, d: f32, terms: &mut Vec<(u32, u32, f64)>, fares: &mut Vec<f32>) -> RailMix {
-    rail_mix_by(a, b, at, beta, th, d, terms, fares, |j| cols[j].2, |i, j| {
+pub(super) fn rail_mix_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, fx: Option<&FareX>, d: f32, terms: &mut Vec<(u32, u32, f64)>, fares: &mut Vec<f32>) -> RailMix {
+    rail_mix_by(a, b, beta, th, d, terms, fares, |j| cols[j].2, |sa, j| {
         let (r, km, _) = cols[j];
-        let f = fx.map_or(0., |fx| fx.fare_of(km[i]));
-        (r[i] + fare + d * f, f)
+        let f = fx.map_or(0., |fx| fx.fare_of(km[sa]));
+        (r[sa] + fare + d * f, f)
     })
 }
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
-pub(super) fn rail_mix_by(a: &[(usize, f32)], b: &[(usize, f32)], at: &[u32], beta: f32, th: f32, d: f32, terms: &mut Vec<(u32, u32, f64)>, fares: &mut Vec<f32>, ln_b: impl Fn(usize) -> f64, cost: impl Fn(usize, usize) -> (f32, f32)) -> RailMix {
+pub(super) fn rail_mix_by(a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, d: f32, terms: &mut Vec<(u32, u32, f64)>, fares: &mut Vec<f32>, ln_b: impl Fn(usize) -> f64, cost: impl Fn(usize, usize) -> (f32, f32)) -> RailMix {
     terms.clear();
     fares.clear();
     let k = (th / beta) as f64;
@@ -86,9 +86,8 @@ pub(super) fn rail_mix_by(a: &[(usize, f32)], b: &[(usize, f32)], at: &[u32], be
             continue;
         }
         let la = k * (wa as f64).ln();
-        let i = at[sa] as usize;
         for (j, &(sb, wb)) in b.iter().enumerate() {
-            let (cost, f) = cost(i, j);
+            let (cost, f) = cost(sa, j);
             if sa == sb || wb <= 0. || !cost.is_finite() {
                 continue;
             }
@@ -115,9 +114,9 @@ pub(super) fn rail_mix_by(a: &[(usize, f32)], b: &[(usize, f32)], at: &[u32], be
     RailMix { c: c as f32, sum, fare: (sf / sum) as f32, spread: spread as f32, d, th }
 }
 /// The logsum of `rail_logsum_cols` with each station pair's rail cost, the base fare included, from
-/// `cost(i, j)` for the station at place `i` to `b[j]`.
+/// `cost(sa, j)` for `b[j]`.
 #[inline(always)]
-pub(super) fn rail_logsum_by(a: &[(usize, f32)], b: &[(usize, f32)], at: &[u32], beta: f32, th: f32, terms: &mut Vec<(u32, u32, f64)>, ln_b: impl Fn(usize) -> f64, cost: impl Fn(usize, usize) -> f32) -> (f32, f64) {
+pub(super) fn rail_logsum_by(a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, terms: &mut Vec<(u32, u32, f64)>, ln_b: impl Fn(usize) -> f64, cost: impl Fn(usize, usize) -> f32) -> (f32, f64) {
     terms.clear();
     let k = (th / beta) as f64;
     let mut top = f64::NEG_INFINITY;
@@ -131,10 +130,9 @@ pub(super) fn rail_logsum_by(a: &[(usize, f32)], b: &[(usize, f32)], at: &[u32],
             continue;
         }
         let la = k * (wa as f64).ln();
-        let i = at[sa] as usize;
         for (j, &(sb, wb)) in b.iter().enumerate() {
             // a rail journey must actually board a train
-            let cost = cost(i, j);
+            let cost = cost(sa, j);
             if sa == sb || wb <= 0. || !cost.is_finite() {
                 continue;
             }
@@ -226,15 +224,13 @@ impl<'a> Columns<'a> {
     /// Destination `dst`'s route costs from each station into `r`, the same with the planned first
     /// wait into `re` where any differs (`has_re`, T-1430; only when `entries` is set), and its
     /// strategy (none if not searched).
-    pub(super) fn fill(&mut self, pl: &Places, dst: usize, r: &mut [f32], re: &mut [f32], has_re: &mut bool, entries: bool) -> Option<Held<'a>> {
+    pub(super) fn fill(&mut self, dst: usize, r: &mut [f32], re: &mut [f32], has_re: &mut bool, entries: bool) -> Option<Held<'a>> {
         let put = |r: &[f32], re: &mut [f32], has_re: &mut bool, entry: &[(u32, f32)]| {
             *has_re = entries && !entry.is_empty();
             if *has_re {
                 re.copy_from_slice(r);
                 for &(src, c) in entry {
-                    if let Some(v) = re.get_mut(pl.at[src as usize] as usize) {
-                        *v = c;
-                    }
+                    re[src as usize] = c;
                 }
             }
         };
@@ -242,8 +238,8 @@ impl<'a> Columns<'a> {
             Columns::Skims(sk) => {
                 let sk: &'a Skims = sk;
                 let slot = sk.slot[dst];
-                for (v, &src) in r.iter_mut().zip(pl.st.iter()) {
-                    *v = sk.cost_at(src as usize, slot);
+                for (src, v) in r.iter_mut().enumerate() {
+                    *v = sk.cost_at(src, slot);
                 }
                 if slot == u32::MAX {
                     *has_re = false;
@@ -254,18 +250,13 @@ impl<'a> Columns<'a> {
             }
             #[cfg(test)]
             Columns::Lent(costs, sk) => {
-                Columns::Skims(costs).fill(pl, dst, r, re, has_re, entries);
+                Columns::Skims(costs).fill(dst, r, re, has_re, entries);
                 let held = Columns::Skims(sk).strategy(dst, entries);
                 *has_re &= held.is_some();
                 held
             }
             Columns::Search(q) => {
-                let write = |src: usize, v: f32| {
-                    if let Some(r) = r.get_mut(pl.at[src] as usize) {
-                        *r = v;
-                    }
-                };
-                let mut d = q.run_col_for(dst, write, entries);
+                let mut d = q.run_col_for(dst, r, entries);
                 // T-3256: `pass_window` never reads `Shares::wait` (only `walk_column` and the trip explorer do)
                 d.share = d.share.without_waits();
                 put(r, re, has_re, &std::mem::take(&mut d.entry));

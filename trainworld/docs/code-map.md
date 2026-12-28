@@ -118,6 +118,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `buildings.rs`: station building edits
 - `bundles.rs`: `line_places`, packed rows with their place table
 - `bus.rs`: bus line exports
+- `click_path.rs`: what a click on the map would do to a rail line, as a dry run for the hover
 - `copy.rs`: copy/paste network clips
 - `crossings.rs`: grade crossing and junction queries
 - `crossovers.rs`: crossover geometry, turnbacks, crossover offer (where one fits: `net/xo_room.rs`)
@@ -157,6 +158,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `stations.rs`: station placement, templates, naming, removal
 - `station_hover.rs`: the station hover's boxes and island
 - `slot_price.rs`: what a stop costs in each place it can go, and which wins
+- `hop_way.rs`: whether trains can get from one station to another the ways the tracks run, and the one-way track that stops them
 - `stop_places.rs`: where a clicked stop goes on a rail line, and the next places when that can't be built
 - `stopchip.rs`: stop-list track chip data
 - `stroke.rs`: stroke cutting, tram splits, quad offsets
@@ -351,7 +353,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `guide.ts`, `crossings.ts`, `worldTotals.ts`: the tutorial cards, named crossings, and the world as one place
 - `fleets.ts`: the kinds of vehicle owned, which one a line draws on, and each one's stock
 - `trainPicks.ts`: the train types the line panel offers, with their names, icons and colours (test: `trainPicks.test.ts`)
-- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS`, `TRAIN_TYPES` and their `NEXT_` variants. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
+- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS` and `TRAIN_TYPES`. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text
@@ -539,8 +541,8 @@ Network diagram (docs/ui-diagram.md).
 
 ### URL switches
 
-- On localhost, 127.0.0.1 or a dev server, `?channel=beta` (also `?beta`) previews the beta. `?channel=next` selects the 0.6 rules in the same build. Published pages ignore these switches.
-- The page sends its channel to the clock, cache writer and route workers. Only next applies `NEXT_CHANGES` to the generated rows and calls `use_next_rules` in the track model. Compare with `agent_cargo.py figures --next` or run `agent_cargo.py test --full --next`.
+- On localhost, 127.0.0.1 or a dev server, `?channel=beta` (also `?beta`) previews the beta. Published pages ignore the switch.
+- The page sends its channel to the clock and the cache writer.
 
 - `?debug=1`: debug panel and `window.tw` / `window.twDemand` / `window.twViews`
 - `?new=1`, `?continue=1`, `?slot=<k>`, `?city=<id>`, `?mode=sandbox`, `?load=file|restore|new&p=<pending id>&trips=off`: skip start menu (`?new=1` never writes a slot)

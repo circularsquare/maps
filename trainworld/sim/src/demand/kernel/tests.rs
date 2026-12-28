@@ -1539,8 +1539,8 @@ fn an_inter_city_start_waits_the_planned_wait() {
     let g = build_graph(&common_test_net(&[&[0, 1], &[0, 1]], &[1.0, 1.0], &[2.0, 20.0]), &p);
     let sk = skims(&g, &p);
     let (plain_slow, planned_slow) = (first_two(2.0, 18.0, 60.0).1, first_two(2.0, 18.0, 30.0).1);
-    let (mut a, all) = (DestAssign::new(&g, 0, false), &Places::all(sk.s).st[..]);
-    assert!(a.take(1, all, |x| [if x == 0 { 100.0 } else { 0.0 }]) && a.take_entry(1, all, |x| [if x == 0 { 100.0 } else { 0.0 }]));
+    let mut a = DestAssign::new(&g, 0, false);
+    assert!(a.take(1, |x| [if x == 0 { 100.0 } else { 0.0 }]) && a.take_entry(1, |x| [if x == 0 { 100.0 } else { 0.0 }]));
     a.walk(&g, 1, sk.strategy(sk.slot[1] as usize), None);
     let want = 100.0 * (plain_slow + planned_slow);
     let [l] = &a.l;
@@ -1567,15 +1567,14 @@ fn two_lanes_in_one_walk_equal_two_walks() {
     let planned = |x: usize, dst: usize| [if x == 1 { 0.0 } else { 7.3 + x as f32 }, if dst == 2 { 0.0 } else { x as f32 * 0.37 - 0.5 }];
     let mut both = DestAssign::<2>::new(&g, 0, false);
     let mut apart = [DestAssign::<1>::new(&g, 0, false), DestAssign::<1>::new(&g, 0, false)];
-    let all = &Places::all(sk.s).st[..];
     for dst in 0..sk.s {
         let st = sk.strategy(sk.slot[dst] as usize);
         let on = |f: [f32; 2], x: usize| if x == dst { [0.0; 2] } else { f };
-        assert!(both.take(dst, all, |x| on(plain(x, dst), x)) | both.take_entry(dst, all, |x| on(planned(x, dst), x)));
+        assert!(both.take(dst, |x| on(plain(x, dst), x)) | both.take_entry(dst, |x| on(planned(x, dst), x)));
         both.walk(&g, dst, st, None);
         for (i, a) in apart.iter_mut().enumerate() {
-            a.take(dst, all, |x| [on(plain(x, dst), x)[i]]);
-            a.take_entry(dst, all, |x| [on(planned(x, dst), x)[i]]);
+            a.take(dst, |x| [on(plain(x, dst), x)[i]]);
+            a.take_entry(dst, |x| [on(planned(x, dst), x)[i]]);
             a.walk(&g, dst, st, None);
         }
     }

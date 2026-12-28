@@ -62,8 +62,6 @@ Rates: a reached zone is a median 3.0 MB in a solving worker (Shanghai 30, T-116
 heap at the peak. WASM never shrinks (T-3472): 400-470 MB of Asia's sits empty once zones go coarse, and returning it
 costs a whole re-solve (T-3492). Under the split pool (`?split`, on by default) each solving worker holds only its
 zones and the market's holder (T-3373 B), so this is per worker, not per pool.
-Its highest moment is a calculation, and WASM memory never shrinks. The tables of a calculation are sized by the stations its
-trips can start or end at, never by the network (`Places` in `kernel/places.rs`).
 
 **Aux worker.** It opens the zones on or near screen or selected (`auxWanted`), fine, with no everyday layer and no market (`demandWorkerPacks.ts`
 `aux`), plus the zones open bare. It is never busy, so it answers the questions that need no period's result.
@@ -321,7 +319,6 @@ Newest last; MB are what the task recorded, not re-measured here. Where a row ha
 | 2026-12-05 | T-5382 stage 1 | Dedicated aux worker holds only zones on or near screen (swept like bare zones, lazy `cellModes` subzone setup) | `1a55d995e`, `04c0301b6` | NYC `memory-breakdown.mjs` (vs `nyc-alone`): aux WASM 65 MB settled (was 65; live 21 -> 15 MB), 65 MB after pan (was 97, -32 MB; live 35 -> 27 MB); combined with Stage 2 + 6a, after-pan GPU 693 -> 573 MB (-120 MB), renderer 2,508 -> 2,335 MB (-173 MB, renderer `malloc` 301 -> 81 MB), all processes 3,289 -> 2,996 MB (-293 MB) |
 | 2026-12-21 | T-7397 | what an edit replaces is let go: replaced solves, the click grids' older networks, the marks' older results, the clock worker's edge maps | see `notes/T-7397.md` | page buffers over 12 minutes of play on a 5,884-station save: +158 -> +62 MB; the clock worker's share not measured |
 | 2026-12-22 | T-7423 | older trip results and replaced solves' networks: the money, achievement and station figures' keys, the lines list's kept rows, the zoomed-out station layer | see `notes/T-7423.md` | New York save, two edits with the panels opened: 1 of 26 results' figures still held, and only the current network; MB not measured |
-| 2026-12-28 | T-8083, T-8084 | a trip calculation's tables hold only the stations its trips use: a city's (T-8083) and the long trips' (T-8084) | see `notes/T-8083.md`, `notes/T-8084.md` | peak of one calculation on the New York save's network with made-up cities: 26.5 -> 12.6 MB for a small city, 50.1 -> 43.2 for 40 places' long trips; a big save not measured |
 
 Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves typical --pan asia` records settled and
 after-pan MB by bucket (GPU, page, clock, solving, aux, native) in `notes/perf-ledger.jsonl`; `perf_bench.mjs trend`

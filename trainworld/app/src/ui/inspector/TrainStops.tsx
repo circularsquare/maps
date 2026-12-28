@@ -15,7 +15,7 @@ import { periodAt } from "../../game/periods";
 import type { LineInput } from "../../game/types";
 import { linesAtMap, stationNames, world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
-import { profileS } from "../../map/networkEval";
+import { goneS } from "../../map/networkEval";
 import { complexes } from "../../game/complexView";
 import { membersOf } from "../../game/complexes";
 import { Chip } from "../widgets";
@@ -29,10 +29,10 @@ function reachAt(profile: number, s: number, from: number, to: number): number {
   const net = live.overlay?.renderer.net;
   if (!net) return NaN;
   let lo = from, hi = to;
-  if (profileS(net, profile, hi) < s) return NaN;
+  if (goneS(net, profile, hi) < s) return NaN;
   for (let k = 0; k < 40 && hi - lo > 0.5; k++) {
     const mid = (lo + hi) / 2;
-    if (profileS(net, profile, mid) >= s) hi = mid;
+    if (goneS(net, profile, mid) >= s) hi = mid;
     else lo = mid;
   }
   return hi;

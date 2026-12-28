@@ -312,10 +312,10 @@ Web first, so it can be shared as a link.
   switched off station is drawn from its flags changed. A guess sent waits for its
   answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
   path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
-  (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
-  of `toggle_stop` asked while the pointer is over a station and again behind each click, since the worker answers in
-  message order [T-4147, T-4097]) feeds the hover tag's insert tier and reversal station and the ghost band over
-  the path. Shift over track uses `viaPath` for the band. The line panel's Delete
+  (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `editPath` (a dry run
+  of the very edit a click under the pointer would send, asked while the pointer is there [T-7781], and for a station again
+  behind each click, since the worker answers in message order [T-4147, T-4097]) feeds the hover tag's reversal, refusal and
+  warning and the ghost band over the path. The line panel's Delete
   line still hides the line at the click (`edges: null`). For a stop click the network follows in pieces, ahead of train work that can
   move running trains. A click arriving between pieces goes ahead and shares the final state and trips [T-4463, T-6462].
   While a stop click is unanswered, the client holds reads other than the line tool's
@@ -573,7 +573,7 @@ Web first, so it can be shared as a link.
   a time, and after each answer the next waits twice the worker's own time for it (at most 3 s), so repeats take at
   most a third of the worker. A panel's first ask since it opened or changed target (`fresh`, `useFirstAsk`, T-5631)
   goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. Reads asked as the
-  pointer moves (`clickPath`, `viaPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
+  pointer moves (`editPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
   the worker, the newest waiting on the page. One works for half a second at a time and stops between two places
   (sim `track/hover.rs`); if any message waits in the queue then, it is answered `skipped`, and the page asks it again
   behind that message if the pointer is still there. It goes on from the places done, which an edit drops. An edit, a
@@ -688,6 +688,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   shows the same without stopping the download. The next load that gets in counts it (`game/crashCount.ts`).
   The unstyled game runs on behind that message, so index.html itself holds `#map { contain: size }`: the map
   sizes its canvases from `#map`, and a `#map` sized by its canvases grows them without end.
+  Until the map is made, an empty `#map` draws the favicon in the middle of the window (index.html, T-8088).
   A download the game waits on gives up after 45 s with no headers or no byte of its body (the
   account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`, T-3313), so a
   connection that died without an error fails like any other instead of holding every solve or sync
@@ -1067,7 +1068,10 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
   real track [T-1303]: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
-  pairs, as many as their trains need [T-1305]; a hop with no real track near (trams, monorails, people
+  pairs, as many as their trains need [T-1305]; a station has one stop on a track, midway between the places
+  its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
+  next node or platform runs on past its stop by what is missing, half a platform at most, so trains have
+  room to turn [T-8102]; a hop with no real track near (trams, monorails, people
   movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Track lies on its
   real level [T-1773, `pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a
   bridge, clamped to -3..3, with bridges and cuts under 400 m dropped where no other line crosses, and
@@ -1283,7 +1287,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   arrives is compared with it: the same one takes its place with no second look, a different one
   takes the result down and is looked up as on any load.
 - **Old saves convert on load** and their lines keep running (goal Saves 1 in `GOALS.md`).
-- **The 0.6 preview** [T-7694] uses `anitabuilder-next` and prefixes local and session storage keys with `next:`. It has no account or sharing. Open a downloaded game there to play a separate copy. Only the preview writes `rules: "next"` in the header. Live and beta treat it as newer, and shared copies refuse it before dropping unknown fields. Earlier builds see an unknown field.
+- **Saves from the 0.6 preview** [T-7694, T-7795] have `rules: "next"` in the header. They open like any other; nothing writes the field now, and builds before 0.6 refuse it as a newer save.
 - **The beta's saves** [T-5215, T-7482; `game/trackBuild.ts`, `workers/saveFile.ts` `betaSavesMoved`]: a beta series keeps its
   games under a name of its own (`BETA_CHANNEL`: its database, its localStorage prefix and the mark on its account games), so
   the main game never lists them. Once the series is released, `MERGED_BETA` names it and the main game takes its games in: the page moves each slot,

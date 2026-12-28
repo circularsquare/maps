@@ -1,8 +1,8 @@
 // T-2145: the train share of trips within a city (the city view's Within bar) that its real network
 // gets in this game's own demand, for the cities with a real network save (data/packs/real/<id>.save),
 // marked on that bar. Precomputed: each save loaded into a new game with every zone opened, read at
-// the demand final (artifacts/trainworld/t2143/realshare-<id>.json, 2026-11-03). Rerun after a
-// demand change moves them: notes/T-2145.md.
+// the demand final. A city's row is measured again when its save or the demand changes:
+// notes/T-5640.md.
 
 import type { CityId } from "./cities";
 import { AVERAGE_DAY, PLAIN_KIND, type DemandDay } from "./days";
@@ -13,7 +13,7 @@ const REAL_SHARE: Partial<Record<CityId, [number, number, number, number]>> = {
   lon: [21.7, 20, 20, 21.3],
   par: [24.5, 23.8, 23.9, 24.3],
   tyo: [23.1, 21.4, 21.3, 22.7],
-  seo: [24.2, 22, 21.7, 23.7],
+  seo: [24, 21.3, 21.1, 23.4],
   tor: [7.7, 7.5, 7.4, 7.6],
   sdj: [9.6, 9.7, 9.8, 9.7],
 };

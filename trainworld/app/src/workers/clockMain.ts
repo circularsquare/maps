@@ -797,6 +797,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     periods: a.game_periods(),
     hours: Array.from(a.game_hours()),
     crossings,
+    towers: markPoints(a.cable_towers(), 5),
     conflicts,
     singles,
     ...(platforms ? { platforms } : {}),

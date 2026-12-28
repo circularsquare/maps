@@ -12,7 +12,7 @@
 // monorail under All, and its tram rail too under Passenger. A region's source is added when the view first touches it, from zoom 6 up.
 //
 // Where the files are: beside the game at `../noritetsu/` when that answers with noritetsu's
-// regions.json (8800 serves it; the dev server proxies the path, vite.config.ts), else Cloudflare R2,
+// regions.json (8800 and the dev server serve it, the latter by vite.config.ts), else Cloudflare R2,
 // the way noritetsu's own page decides; the published page tries R2 first (T-941).
 //
 // Freight, abandoned and under-construction rail (T-3464, T-4853) are in a second archive per region, `<cc>_extra.pmtiles`,

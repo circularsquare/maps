@@ -113,7 +113,7 @@ fn a_slower_end_loop_is_not_offered() {
     assert_ne!(a.turn_end(id, m), 0);
 }
 
-/// T-6017 (R22, R48): turning an exact open line into a loop keeps run 1's (side, place) pins on the return visits
+/// T-6017 (R48): turning an exact open line into a loop keeps run 1's (side, place) pins on the return visits
 /// (or refuses leaving runs unchanged).
 #[test]
 fn t6017_exact_loop_turn_keeps_return_pins() {

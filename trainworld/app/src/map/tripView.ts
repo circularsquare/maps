@@ -24,11 +24,10 @@ import { shadeColours } from "../game/shades";
 import { lineSetUp } from "../game/startDifficulty";
 import { periodAt } from "../game/periods";
 import { isLong, type LongKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
-import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
+import { askMarketTrip, askTrip, averageTrips, endsApartM, ownRoad, workedOut, busiestPeriod, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
 import { marketRidden, tripRidden, withRiders } from "../game/ridden";
 import { nobodyRides } from "../game/tripText";
 import { purposeFilter, selection, shownDay } from "../game/ui";
-import { metresBetween } from "../game/frame";
 import { lineVehicle, stationNames, stopsById, world } from "../game/world";
 import { placeAt, zoneAt } from "../game/zones";
 import { demandPending } from "../ui/Spinner";
@@ -317,13 +316,10 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     const answered = !!v && (!!v.trip || !!v.market || !!v.failed);
     if (answered && marks?.to && !drawn?.parts.length) {
       const anyRoute = (v.trip ?? v.market)?.periods.some((p) => p?.routes.length);
-      const d = metresBetween(...packToLngLat(marks.from[0], marks.from[1]), ...packToLngLat(marks.to[0], marks.to[1]));
-      // T-4752: with the car's road km (the shown period's, else another's; none where no car goes) beside it.
-      // T-4753: a market answer averaged over whole places (or a place and an area) knows no road between these two
-      // points, so it gives none: Ise - Hamamatsu read 127 km as the places' mean, 178 km as its two 6 km areas'
+      const d = endsApartM(marks.from, marks.to);
+      // T-4752: with the car's road km (the shown period's, else another's; none where no car goes) beside it
       const mk = v.market;
-      const areas = !!mk && !mk.fromRows && !mk.fars && mk.far.gid >= 0 && (!mk.near || mk.near.gid >= 0);
-      const km = (v.trip ? [t, ...v.trip.periods].map((p) => (p && !p.apart ? p.driveRoadKm : NaN)) : areas ? [mt, ...(mk?.periods ?? [])].map((p) => p?.roadKm ?? NaN) : []).find((x) => x > 0);
+      const km = (v.trip ? [t, ...v.trip.periods].map((p) => (p && !p.apart ? p.driveRoadKm : NaN)) : mk ? [mt, ...mk.periods].map((p) => (p && ownRoad(mk, p) ? p.roadKm : NaN)) : []).find((x) => x > 0);
       straight = [tr(anyRoute ? "tripView.noRoutePeriod" : "tripView.noRoute"), km ? tr("tripView.straightRoad", { distance: distance(d), road: roughDistance(1000 * km) }) : tr("tripView.straight", { distance: distance(d) })];
     } else straight = null;
     redraw();
@@ -542,16 +538,17 @@ async function exploreMarket(end: "home" | "work", cells: Uint32Array, fars: Mar
 
 /** How far a trip tool's end may be from a far 6 km zone's centre and still be read as in it, m. */
 const FAR_ZONE_M = 6000;
-/** The same for a far place's mean trip end, m. */
+/** How far a trip tool's end outside every zone may be from a city's centre and still be read as in it, m. */
 const FAR_PLACE_M = 60000;
 
 /**
- * T-866, T-885: a trip tool trip with an end outside the focused zone's cells. One end in them: its
- * own cell (as homes for the start, destinations for the end) and the far 6 km zone with longer
- * trips with it nearest the other end, else the nearest such place, else (T-1902) the two places
- * whole. Neither: the places of the zones the ends are in (else whose centres are nearest), as the
- * ends' own 6 km areas where both have one within FAR_ZONE_M and the pair has a road answer (T-4753). Null
- * when nothing fits; undefined while the workers move on.
+ * T-866, T-885: a trip tool trip with an end outside the focused zone's cells. Each end belongs to the
+ * place clicked (that of the zone it is in, else the one whose centre is nearest); the trips worked out
+ * so far only decide how closely it is answered. One end in the cells: its own cell (as homes for the
+ * start, destinations for the end) and the other place's 6 km zone with longer trips with it nearest
+ * that end, else that place whole, else (T-1902) the two places whole. Neither: the two places, as the
+ * ends' own 6 km areas where both have one within FAR_ZONE_M and the pair has a road answer (T-4753).
+ * Null when nothing fits; undefined while the workers move on.
  */
 async function farEnd(from: [number, number], to: [number, number], long: LongKey | null = null): Promise<{ end: "home" | "work"; cells: Uint32Array; far: MarketEnd; near?: MarketEnd } | null | undefined> {
   const cells = await cityCells();
@@ -577,15 +574,14 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
     return best;
   };
   // A nearby flow may belong to a different city from the one clicked.
-  const pair = long ? [placeOf(from), placeOf(to)] : null;
-  if (pair && pair[0] === pair[1]) return null;
+  const pair = [placeOf(from), placeOf(to)];
+  if (pair[0] < 0 || pair[1] < 0 || pair[0] === pair[1]) return null;
   // T-1902: the two places whole, when the points' own cells and areas give no far end (a city
   // centre where few people live has no longer trips of its own to a far area). T-4753: but first the two points' own
   // 6 km areas, so the answer (its trips, its road km) is the one between these points whichever zone is focused;
   // whole places where an end has no area within FAR_ZONE_M or the pair has no road answer
   const places = async () => {
-    const [pa, pb] = pair ?? [placeOf(from), placeOf(to)];
-    if (!(pa >= 0 && pb >= 0 && pa !== pb)) return null;
+    const [pa, pb] = pair;
     const [ga, gb] = await Promise.all([askZoneNear(pa, from[0], from[1], FAR_ZONE_M), askZoneNear(pb, to[0], to[1], FAR_ZONE_M)]);
     if (ga === null || gb === null) return undefined;
     const cells = new Uint32Array(0);
@@ -604,11 +600,11 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
   if (!selected) return places();
   const flowsOf = end === "home" ? selected.starts : selected.ends;
   const dist = (p: { x: number; y: number }) => Math.hypot(p.x - other[0], p.y - other[1]);
-  const matches = (z: { all: number; place: number }) => z.all > 0 && (!pair || z.place === pair[a >= 0 ? 1 : 0]);
+  const theirs = pair[a >= 0 ? 1 : 0];
+  const matches = (z: { all: number; place: number }) => z.all > 0 && z.place === theirs;
   const zone = flowsOf.zones.filter(matches).sort((p, q) => dist(p) - dist(q))[0];
-  if (zone && dist(zone) <= FAR_ZONE_M) return { end, cells: near, far: { place: zone.place, gid: zone.gid } };
-  const place = flowsOf.places.filter((p) => matches(p) && Number.isFinite(p.x)).sort((p, q) => dist(p) - dist(q))[0];
-  return place && dist(place) <= FAR_PLACE_M ? { end, cells: near, far: { place: place.place, gid: -1 } } : places();
+  if (zone && dist(zone) <= FAR_ZONE_M) return { end, cells: near, far: { place: theirs, gid: zone.gid } };
+  return flowsOf.places.some(matches) ? { end, cells: near, far: { place: theirs, gid: -1 } } : places();
 }
 
 function segDist(x: number, y: number, a: [number, number], b: [number, number]): number {

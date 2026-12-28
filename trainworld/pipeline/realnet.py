@@ -1440,6 +1440,17 @@ def cmd_colours():
     print(f"{city}: {sum(1 for c in cols if c)} of {len(cols)} lines have a real colour ({len(set(c for c in cols if c))} different) -> {p}")
 
 
+def world_stamp(root=ROOT):
+    """Legacy city and world id for a save header, from saveFile.ts (`LEGACY_SAVE_CITY`) and registry.json (`world`).
+    `isThisWorld` checks `region` and older builds read `city`."""
+    with open(os.path.join(root, "app", "src", "workers", "saveFile.ts"), encoding="utf-8") as f:
+        src = f.read()
+    city, _ = json.JSONDecoder().raw_decode(src.split("export const LEGACY_SAVE_CITY = ", 1)[1])
+    with open(os.path.join(root, "app", "src", "game", "registry.json"), encoding="utf-8") as f:
+        world = json.load(f)["world"]
+    return {"city": city, "region": world}
+
+
 def _game_bytes(header, track, level):
     import struct
     # The encoder may be a different build from the tree wrapping its output.
@@ -1456,10 +1467,7 @@ def cmd_gamesave():
     city = sys.argv[2] if len(sys.argv) > 2 else "nyc"
     track = open(out_or_work(f"{city}_real.twt2"), "rb").read()
     tj = json.load(open(out_or_work(f"{city}_real_track.json"), encoding="utf-8"))
-    # a save's "city" is the world's first registry city whatever city it shows (saveFile.ts
-    # isNortheastSave refuses anything else)
-    reg = json.load(open(os.path.join(ROOT, "app", "src", "game", "registry.json"), encoding="utf-8"))
-    header = {"game": "anitabuilder", "format": 1, "city": reg["cities"][0]["id"], "clock": 86400 + 7 * 3600, "cash": 6000.0,
+    header = {"game": "anitabuilder", "format": 1, "clock": 86400 + 7 * 3600, "cash": 6000.0,
               "fleet": int(tj["fleet"]), "fares": {"base": 1.5, "perKm": 0.1}, "ledger": []}
     if int(tj.get("fleet_fast", 0)):
         header["fleetFast"] = int(tj["fleet_fast"])
@@ -1467,6 +1475,8 @@ def cmd_gamesave():
         header["fleetTram"] = int(tj["fleet_tram"])
     cfg = CITIES.get(city, {})
     header.update(cfg.get("save_header", {}))
+    # Stamp after save_header so per-city overrides cannot replace the world key (`isThisWorld` and older builds).
+    header.update(world_stamp())
     # lines with their whole trains set (T-1625): the cars they need, ordinary, high-speed and tram apart
     net = json.load(open(cfg["out"], encoding="utf-8")) if cfg.get("out") and os.path.exists(cfg["out"]) else {"lines": []}
     if any("trains" in l for l in net["lines"]):
@@ -1523,12 +1533,11 @@ _register_auto()
 
 def cmd_ship():
     """Copy each shipped city's game file to data/packs/real/<id>.save, beside the packs the build
-    copies. Its header's "city" is set to the registry's first id (an older gamesave wrote the whole
-    registry entry there, which the app refuses)."""
+    copies, stamped with `world_stamp()` so this build (`isThisWorld`) and older builds both open it."""
     import gzip
     import struct
     import shared_lock
-    reg = json.load(open(os.path.join(ROOT, "app", "src", "game", "registry.json"), encoding="utf-8"))
+    stamp = world_stamp()
     out = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(out, exist_ok=True)
     # T-1773: only the cities named, so one held back keeps its shipped file
@@ -1538,7 +1547,7 @@ def cmd_ship():
         n = struct.unpack("<I", raw[4:8])[0]
         header = json.loads(raw[8:8 + n])
         assert header.pop("lineEnds", []) == line_ends(city), f"{city}'s save was built with other rows of {LINE_ENDS} than it has now: build it again"
-        header["city"] = reg["cities"][0]["id"]
+        header.update(stamp)
         hj = json.dumps(header).encode()
         p = os.path.join(out, f"{city}.save")
         # a new file, not a rewrite: data/frozen/ holds hard links to the old one (T-1751)

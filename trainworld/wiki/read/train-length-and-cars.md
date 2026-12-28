@@ -1,14 +1,36 @@
 # Train length and cars
 
-Each line has a train length in cars. A new line starts at the length you set last, or 5 cars before you have set one. A crowded line is the cue to lengthen it.
+Each line has a train length in cars. A new line starts at the length you set last, or 5 cars before you have set one. A new tram line always starts short. A crowded line is the cue to lengthen it.
 
-**What a car holds.** A car is 20 m long and has 44 seats. At its rated load it carries 160 people, and squeezed to the limit 240 ([full trains](full-trains.md)). A longer train holds that many more.
+**What a car holds.** A car is 20 m long. What it holds depends on the train type, at its rated load and squeezed to the limit ([full trains](full-trains.md)):
 
-**The platform sets the most.** The longest setting runs as many cars as the shortest platform on the line fits. If a platform is shortened below the length you set, the trains shorten with it, and lengthening the platform brings your length back.
+| Type | Seats a car | Rated load | Packed | Longest train |
+|---|---|---|---|---|
+| Train | 41 | 150 | 225 | 20 cars |
+| Metro | 44 | 160 | 240 | 12 cars |
+| Intercity | 38 | 140 | 210 | 20 cars |
+| High speed | 38 | 140 | 210 | 20 cars |
+| Tram | 33 | 120 | 180 | 4 cars |
+| Monorail | 44 | 160 | 240 | 6 cars |
+| Rubber-tired metro | 44 | 160 | 240 | 10 cars |
 
-**Cars cost money once.** A car costs US$2.5M, a high-speed car US$3.75M. The network owns what its busiest timetable needs: trains times cars. A change that needs more cars, such as longer trains or a shorter headway, buys the difference and is refused if the cash won't cover it. Placing a station, deleting track, or editing a rail line's stops or route is never refused: the cars it needs are bought right after, even if that takes the cash below zero. Cars are never sold. Those a line stops needing wait in the depot for the next line that grows. High-speed cars and ordinary cars are kept apart, so spares of one kind don't serve the other.
+**The platform sets the most.** The longest setting runs as many cars as the shortest platform on the line fits, up to the type's longest train. If a platform is shortened below the length you set, the trains shorten with it, and lengthening the platform brings your length back.
 
-**Cars cost money every kilometre.** A train costs US$4 a km plus US$2 a km for each car, so a four-car train runs at US$12 a km. High-speed trains cost US$5 plus US$3 a car. Running costs are mostly wages, so a poorer country pays less: the US figure times the square root of the country's income per head over the US's ([upkeep](upkeep.md) is the cost of the track itself).
+**Cars cost money once, and every kilometre.** A train costs an amount a km to run, plus an amount for each car:
+
+| Type | A car | A train a km | Each car a km |
+|---|---|---|---|
+| Train | US$2.5M | US$4 | US$2 |
+| Metro | US$2.5M | US$4 | US$2.5 |
+| Intercity | US$2.5M | US$4 | US$2 |
+| High speed | US$3.75M | US$5 | US$3 |
+| Tram | US$2M | US$4 | US$2 |
+| Monorail | US$3M | US$4 | US$2 |
+| Rubber-tired metro | US$2.5M | US$4 | US$3.5 |
+
+So a four-car train of the Train type runs at US$12 a km. The network owns what its busiest timetable needs: trains times cars. A change that needs more cars, such as longer trains or a shorter headway, buys the difference and is refused if the cash won't cover it. Placing a station, deleting track, or editing a rail line's stops or route is never refused: the cars it needs are bought right after, even if that takes the cash below zero. Cars are never sold. Those a line stops needing wait in the depot for the next line that grows. Train, Metro and Intercity share their cars. High speed, tram, monorail and rubber-tired metro cars are each kept apart.
+
+Running costs are mostly wages, so a poorer country pays less: the US figure times the square root of the country's income per head over the US's. Each km a train runs also adds to [upkeep](upkeep.md).
 
 Exact rule: `docs/track-and-service.md` "Train length" and "Trains" under money.
-In the code: **main** `sim/src/track/wasm/lines.rs` `set_line_cars`, `sim/src/shared/mod.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR`, `SEATS_PER_CAR`, also `sim/src/track/params.rs` `CAR_LEN`, `CAR_PRICE`, `HS_CAR_PRICE`, `TRAIN`, `HIGH_SPEED` `app/src/workers/saveFile.ts` `NEW_LINE_CARS` `app/src/game/income.ts` `runScale`
+In the code: **main** `sim/src/track/wasm/lines.rs` `set_line_cars`, `sim/src/shared/mod.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR`, `SEATS_PER_CAR`, also `sim/src/track/params.rs` `CAR_LEN`, `CAR_PRICE`, `HS_CAR_PRICE`, `TRAM_CAR_PRICE`, `MONORAIL_CAR_PRICE`, `RUBBER_CAR_PRICE`, `TRAIN`, `METRO`, `INTERCITY`, `HIGH_SPEED`, `TRAM`, `MONORAIL`, `RUBBER_TYRED` `app/src/workers/saveFile.ts` `NEW_LINE_CARS` `app/src/game/income.ts` `runScale`

@@ -2,7 +2,6 @@
 // load bar, the map's on-board tag (`capacity` of `BUSES` cars), against the sim's (`BUS_CRUSH`, Articulated 120).
 // Run with: npx vite-node src/game/buses.test.ts
 import { BUSES } from "./buses";
-import { setChannel } from "./trackBuild";
 import { accountCars, capacity } from "./boarding";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -16,11 +15,8 @@ for (const [i, w] of want.entries()) {
   assert(Math.round(c.rated) === w.rated, `size ${i}: ${c.rated} at the rated load, want ${w.rated}`);
 }
 const tram = { cars: 2, type: "tram" } as const;
-for (const channel of ["live", "next"] as const) {
-  setChannel(channel);
-  assert(accountCars(tram) === (channel === "live" ? 2 : 1.5), channel + " tram");
-  const line = { cars: 1, type: undefined };
-  assert(accountCars({ ...line, bus: { size: 1 } }) === 0.5, channel + " articulated bus");
-  assert(accountCars({ ...line, bus: { ferry: { boat: 2 } } }) === 8, channel + " large boat");
-}
+assert(accountCars(tram) === 1.5, "tram");
+const line = { cars: 1, type: undefined };
+assert(accountCars({ ...line, bus: { size: 1 } }) === 0.5, "articulated bus");
+assert(accountCars({ ...line, bus: { ferry: { boat: 2 } } }) === 8, "large boat");
 console.log("buses.test: ok");

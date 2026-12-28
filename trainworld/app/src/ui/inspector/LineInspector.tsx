@@ -18,7 +18,6 @@ import { specOf } from "../../game/trackKinds";
 import { pickable } from "../../game/trainTypes";
 import { carsAs, carsCap, picksFor, TRAIN_PICKS, type TrainPick } from "../../game/trainPicks";
 import { fleetKind, trainFleet } from "../../game/fleets";
-import { nextRules } from "../../game/trackBuild";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
@@ -554,11 +553,8 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
       {pickable(st.type) && (
         <li>
           <span class="grow">{label}</span>
-          {nextRules()
-            ? <ModeIcons label={label} isOn={(type) => type === now} onPick={pick}
-                options={picks.map((type) => ({ value: type, label: tr(TRAIN_PICKS[type].name), icon: Icon[TRAIN_PICKS[type].icon], colour: TRAIN_PICKS[type].colour, tip: trainPickTip(type) + buys(type) }))} />
-            : <Segmented<LineStats["type"]> value={now} onChange={pick}
-                options={picks.map((type) => { const fast = type === "highSpeed"; return [type, <span data-tip={(fast ? tr("lineInspector.fastTip", { fast: speed(TRAIN_TYPES.highSpeed.topKmh), speed: speed(TRACK_SPECS.regular.vCapKmh) }) : tr("lineInspector.normalTip", { speed: speed(TRAIN_TYPES.train.topKmh) })) + buys(type)}>{tr(fast ? "lineInspector.highSpeed" : "lineInspector.normal")}</span>]; })} />}
+          <ModeIcons label={label} isOn={(type) => type === now} onPick={pick}
+            options={picks.map((type) => ({ value: type, label: tr(TRAIN_PICKS[type].name), icon: Icon[TRAIN_PICKS[type].icon], colour: TRAIN_PICKS[type].colour, tip: trainPickTip(type) + buys(type) }))} />
         </li>
       )}
       {l.stops.length >= 2 && <AverageSpeed st={st} lev={lev} />}

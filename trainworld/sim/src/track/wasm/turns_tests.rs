@@ -613,7 +613,7 @@ fn check_saved_detours(mut a: TrackApi) {
         let mut d = a.w.net.line_data(l).unwrap();
         d.circuit.retain_vias(|_, _| false);
         if l == 1 {
-            d.circuit.restand(|runs| runs[0][1].pin = crate::track::runs::Pin::Pinned);
+            d.circuit.change_stop(0, 1, |s| s.pin = crate::track::runs::Pin::Pinned);
         }
         a.w.net.set_line(l, Some(d)).unwrap();
     }
@@ -1279,8 +1279,9 @@ fn t7112_two_way_legs_turn_at_the_end() {
 
 #[test]
 fn t7112_arrival_turn_over_a_two_way_single() {
-    use crate::track::net::path_edge;
+    use crate::track::net::{path_edge, path_key};
     use crate::track::wasm::stubturn_tests::wrong_way;
+    use crate::track::wasm::test_util::{at_node, ends};
     // Upper leg (into W's westbound arrival track) both ways; lower leg one-way eastbound, so only arrival flavour
     // can turn at W.
     let (mut a, w, es) = split_singles_scene([3, 1]);
@@ -1309,6 +1310,40 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert!(net.stubs_use_single(fwd.iter().copied().rev()), "stubs_use_single accepts the outbound arrival-flavour path");
     assert!(net.stubs_use_single(back.iter().copied().rev()), "stubs_use_single accepts the return path");
     assert!(net.stubs_use_single(back.iter().chain(fwd).copied().rev()), "stubs_use_single accepts the turn at W across back -> fwd");
+
+    // T-8107: the single joins the north track of a double alone, both tracks pointing at the station. The loose track
+    // beside it doesn't take the turn away.
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let lay = |a: &mut TrackApi, from: [f64; 5], to: [f64; 5], ways: &[u8]| {
+        a.set_route_ways(ways);
+        assert_eq!(a.add_route(&ends(from, to), &[], ways.len() as u8, false), 0, "{}", a.issues());
+        a.set_route_ways(&[]);
+    };
+    lay(&mut a, free(0.0, 0.0), free(600.0, 0.0), &[3]);
+    lay(&mut a, free(2000.0, 0.0), free(5115.0, 0.0), &[1, 1]);
+    let (from, to) = (at_node(&a, node_near(&a, 600.0)), at_node(&a, node_near(&a, 2000.0)));
+    a.set_route_join(&[f64::NAN, f64::NAN, 2000.0, 2.0]);
+    lay(&mut a, from, to, &[3]);
+    a.set_route_join(&[]);
+    let (single, double) = (scenes::piece_near(&a, 1300.0, 0.0), scenes::piece_near(&a, 3000.0, 0.0));
+    let near = scenes::piece_near(&a, 300.0, 0.0);
+    assert_eq!(a.add_station(2, near, 300.0, 0.0, 200, "W".into()), 0, "{}", a.issues());
+    let w = a.last_stations()[0];
+    let es = crate::track::wasm::stubturn_tests::station(&mut a, 5000.0, "E");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!((a.w.net.slot_ways(single), a.w.net.slot_ways(double)), (vec![3], vec![1, 1]), "premise: a two-way single, both tracks towards E");
+    assert_eq!(a.w.net.line_slots(double, false).collect::<Vec<_>>(), [0], "premise: only the north track is joined");
+    let l = a.new_line_id();
+    add_line(&mut a, l, w, es);
+    let net = &a.w.net;
+    assert!(!a.line_broken(l) && net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+    let (fwd, back) = (net.line_path(l), net.back_path(l).unwrap());
+    let (arrive, leave) = (*fwd.last().unwrap(), back[0]);
+    let north = net.edge_recs[double as usize].recs()[0].key;
+    assert!([arrive, leave].iter().all(|&p| path_edge(p) == double && path_key(p) == north), "turns at E on the north track: {fwd:?} {back:?}");
+    assert!(!wrong_way(net, arrive) && wrong_way(net, leave), "arrives its own way, leaves the wrong way: {fwd:?} {back:?}");
+    assert_eq!(path_edge(back[1]), single, "leaves the double straight onto the single: {back:?}");
 }
 
 fn t7219_branches_on_single_keep_existing_ways() {

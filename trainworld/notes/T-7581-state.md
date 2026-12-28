@@ -24,8 +24,7 @@ players, and how a mode is picked. This session owns the design and the plan and
 1. Answered 12-27: with Modes and Advanced both gears in the track bar, hers: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."
    Modes becomes a gray plus, Advanced keeps its gear. With T-8001's builder.
 2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
-3. (before cable stage 4, not now) Goal Track 4, the list of when drawn track is refused, needs a line for each of: crossing
-   a cable on its level, a branch off a cable, a cable over more than 1 km of water.
+3. (asked 12-28) Goal Track 4, the list of when drawn track is refused, needs lines for a cable before stage 4 is built. My draft: "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The 1 km water line is gone: a cable takes the 30 km rule.
 4. (her idea, 12-27; "we can leave it as is for now i think": no task, don't ask again) Cars, and walking, slower on hills, so that cable cars get riders: notes/T-7581-hills.md.
 5. (asked 12-27, again 12-28 with T-8004's figures) High speed lines with close stops in the load question of T-7985: my pick is yes. Boarding 1 + 1 isn't needed.
 6. (asked 12-28) The upkeep numbers stay as they are, $10 a rider included: my pick is yes. Plan, "All six saves, and the proposal".
@@ -57,7 +56,7 @@ brings each next landing with its plan, its check and its files.
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
-| T-7883 | cable cars as track, stage 1 of 6 | stage 1 on master 12-27 (a2c502f43). Next: the drawing, notes/T-7883-draw-plan.md (12-28), which takes stage 2 with it: towers are drawn, slow turns are dropped, the price waits for stage 4 |
+| T-7883 | cable cars as track, 6 stages | stage 1 on master 12-27 (a2c502f43), the drawing 12-28 (a9364c9d2, notes/T-7883-draw-plan.md), which took stage 2 with it: towers are drawn, slow turns are dropped, the price waits for stage 4. Stage 4, the button, stations, prices and words: notes/T-7883-bar-plan.md (12-28, checked twice, ready), waits for question 3 alone |
 | T-7930 | boats in the type table | on master 12-27 |
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
@@ -75,10 +74,10 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | on master 12-27 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | landed (ec22f8201) | |
 | on master 12-27 | T-8001 monorail as a mode of its own, with its box and the gray plus (landing 15 part 2, first half; notes/T-8001-plan.md) | | |
 | on master 12-27 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | landed (68319932f) | |
-| 4 | T-7883 cable cars drawn (notes/T-7883-draw-plan.md, checked 12-28, fixes in); stage 1 is on master | T-7302 landing 2 | T-7795; not T-7999 (same map files, cable first) |
+| on master 12-28 (a9364c9d2) | T-7883 cable cars drawn (notes/T-7883-draw-plan.md) | T-7302 landing 2 | T-7795; not T-7999 (same map files, cable first) |
 | on master 12-27 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | landed (d0cdb6ddb) | |
-| 5 | T-7795 the switch goes: the new rules are the only ones (notes/T-7795-plan.md, read again 12-28) | nothing (her "no" 12-27: no games at the "next" address to keep) | T-7883 drawing, T-8004; not T-7999, T-8002 |
-| 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md, read again 12-28) | T-7795, T-7883 drawing | T-7995 |
+| on master 12-28 (7627d1571) | T-7795 the switch is gone: the new rules are the only ones, and ?channel=next means nothing any more (notes/T-7795-plan.md) | nothing (her "no" 12-27: no games at the "next" address to keep) | T-7883 drawing, T-8004; not T-7999, T-8002 |
+| next | T-7999 maglev (landing 12; notes/T-7999-plan.md, read again 12-28 on a9364c9d2) | T-8050 and T-8115 to land (they hold platforms.rs), then first in line; before cable stage 4 or after it, never beside | T-7995 |
 | 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997, T-7795; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
 | dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The rule is T-8016 | | |
 | any time before 0.6 | T-8016 a game that opens short of cars buys them then, below zero if it must (notes/T-8016-plan.md, written 12-27) | T-7964 and T-7996, by the overlap tool; checked, fixes in | all but T-7985 |
@@ -94,7 +93,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Nothing is left to plan now and no yes of hers is waited for (question 3 comes before cable stage 4). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Left to plan: cable stages 5 (trip model) and 6 (docs, wiki), and "cabins" for "trains" in the texts of a cable car line (T-8117, before 0.6). Waited for: question 3 before cable stage 4, question 5 before T-7985, question 7 for the price per km. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.

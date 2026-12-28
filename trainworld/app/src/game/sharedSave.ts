@@ -108,7 +108,7 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
   const limits = withinLimits(parsed, own ? Infinity : MAX_NODES);
   if (limits !== "ok") throw new CopyRefused(limits);
   if (parsed.game !== "anitabuilder") throw new CopyRefused("bad");
-  if (parsed.rules === "next" || !num(parsed.format) || (parsed.format as number) > SAVE_FORMAT) throw new CopyRefused("version");
+  if (!num(parsed.format) || (parsed.format as number) > SAVE_FORMAT) throw new CopyRefused("version");
   // T-4014: a newer build's level; its unknown fields are dropped below, which a copy may do
   if (parsed.level !== undefined && !((parsed.level as number) <= SAVE_LEVEL)) throw new CopyRefused("version");
   const header: Record<string, unknown> = {};

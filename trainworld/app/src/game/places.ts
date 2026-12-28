@@ -1,6 +1,7 @@
 // Words for places on the network, for the inspectors (T-031): the station a stretch of track
 // leads to, a compass direction, the station nearest a point. Pack metres, y north.
 
+import { t } from "../i18n";
 import { stationsByNum, world } from "./world";
 import { groundDist } from "./coords";
 import { spotName } from "./capacityKinds";
@@ -19,6 +20,9 @@ export function compass(dx: number, dy: number): string {
   const a = Math.atan2(dy, dx);
   return COMPASS[(Math.round(a / (Math.PI / 4)) + 8) % 8];
 }
+
+/** `compass` as the player reads it; `compass` itself is for saved (English) names. */
+export const compassWord = (dx: number, dy: number): string => t("places.compass", { way: compass(dx, dy) });
 
 /** The station nearest a point, or null. */
 export function nearestStation(x: number, y: number): { id: string; name: string; d: number; lng: number; lat: number } | null {

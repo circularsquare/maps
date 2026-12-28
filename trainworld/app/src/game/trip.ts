@@ -11,6 +11,7 @@ import { t as tr } from "../i18n";
 import { signal } from "@preact/signals";
 import { cityById, cityWithin } from "./cities";
 import { lngLatToPack, packToLngLat } from "./coords";
+import { metresBetween } from "./frame";
 import { fareWeight } from "./income";
 import { stationNameNear } from "./places";
 import type { Flows } from "./demand";
@@ -790,6 +791,20 @@ export interface MarketShown {
    * the workers having none (T-4720) */
   fromRows?: boolean;
 }
+
+/** The length of the line the map draws between a trip's two ends (pack metres), m: the distance shown. */
+export const endsApartM = (from: [number, number], to: [number, number]): number =>
+  metresBetween(...packToLngLat(from[0], from[1]), ...packToLngLat(to[0], to[1]));
+
+/** Whether period `p`'s distance and car are the two places' centre to centre: the map's rows, or the sim
+ * with no zones to work from at an end (`head_from_rows`). */
+export const fromCentres = (m: MarketShown, p: MarketPeriod): boolean =>
+  !!m.fromRows || p.why === "farClosed" || p.why === "unmatched";
+
+/** Whether period `p`'s road km is the drive between the two ends drawn: the answer is their own areas',
+ * not whole places', a group's, or the places' centre to centre. */
+export const ownRoad = (m: MarketShown, p: MarketPeriod): boolean =>
+  !m.fars && m.far.gid >= 0 && (!m.near || m.near.gid >= 0) && !fromCentres(m, p);
 
 /** The trip shown (asked for by map/tripView.ts when the selection, the purpose filter or the
  * demand result changes). */

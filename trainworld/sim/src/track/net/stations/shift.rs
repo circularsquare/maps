@@ -1,6 +1,7 @@
 //! Platform span obstacles and shift calculation when resizing a station (E31).
 
 use super::*;
+use crate::track::compile::MoveEnds;
 
 pub(crate) const END_PAD: f64 = 3.0;
 
@@ -34,8 +35,8 @@ impl Network {
             return false;
         }
         let nt = self.node_compiled(bp_node);
-        let mut mine: Vec<(f64, f64)> = Vec::with_capacity(keys.len());
-        let mut branches: Vec<(f64, f64)> = Vec::new();
+        let mut mine: Vec<MoveEnds> = Vec::with_capacity(keys.len());
+        let mut branches: Vec<MoveEnds> = Vec::new();
         for (a, b) in self.junction_moves(bp_node) {
             let (x, y) = (&nt.ends[a], &nt.ends[b]);
             let (ta, tb) = (self.track(x.track), self.track(y.track));
@@ -47,8 +48,7 @@ impl Network {
                 return true;
             }
             if !self.node_flying[bp_node as usize] {
-                let i = self.end_at(bp_node, x).port as usize;
-                let mv = if p.side[i] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
+                let mv = self.move_ends(bp_node, (a, b));
                 if a_branch || b_branch {
                     branches.push(mv);
                 } else if ta.piece == piece && keys.contains(&ta.key) {
@@ -56,7 +56,7 @@ impl Network {
                 }
             }
         }
-        mine.iter().any(|&m| branches.iter().any(|&o| (m.0 - o.0) * (m.1 - o.1) < 0.0))
+        mine.iter().any(|&m| branches.iter().any(|&o| self.moves_cross(bp_node, m, o)))
     }
 
     /// Every ramp, flat crossing, blueprint crossover/branch and overlapping anchor station on `piece` touching

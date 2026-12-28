@@ -245,8 +245,6 @@ pub struct IntercityApi {
     pub(super) access_ew: Vec<Vec<(usize, f32)>>,
     pub(super) epairs: Vec<EPairOn>,
     pub(super) want: Vec<bool>,
-    /// The stations in any of the access lists: what the pass's columns are sized by (T-8084).
-    pub(super) stations: Places<'static>,
     pub(super) per: Vec<Option<Period>>,
     pub(super) shown: Option<selection::Shown>,
     pub(super) fares: FareInputs,

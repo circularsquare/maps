@@ -13,7 +13,7 @@ import { lineDemand, stationDemand } from "./demand";
 import { displayPlaceName, type Place } from "./placeList";
 import type { PlaceFound } from "./placeSearch";
 import { matchScore, normalise, PLACE_WEIGHT } from "./nameMatch";
-import { compass } from "./places";
+import { compassWord } from "./places";
 import type { LineInput, StationId } from "./types";
 import { linesAtMap, world } from "./world";
 
@@ -189,7 +189,7 @@ export function tagTwins(hits: SearchHit[]) {
     const near = twins.filter((o) => o.city === hit.city);
     const way = near.length ? direction(hit, near) : undefined;
     // "New York, northeast" when other cities have one too, so the direction is not read as theirs
-    hit.tag = !way ? hit.city : near.length < twins.length ? `${hit.city}, ${way}` : way;
+    hit.tag = !way ? hit.city : near.length < twins.length ? tSeries([hit.city, way]) : way;
   }
 }
 
@@ -210,5 +210,5 @@ export function lineList(names: string[]): string {
 function direction(hit: { lng: number; lat: number }, others: { lng: number; lat: number }[]): string | undefined {
   const lng = others.reduce((t, o) => t + o.lng, 0) / others.length, lat = others.reduce((t, o) => t + o.lat, 0) / others.length;
   const dx = (hit.lng - lng) * Math.cos((lat * Math.PI) / 180), dy = hit.lat - lat;
-  return Math.hypot(dx, dy) > 1e-6 ? compass(dx, dy) : undefined;
+  return Math.hypot(dx, dy) > 1e-6 ? compassWord(dx, dy) : undefined;
 }

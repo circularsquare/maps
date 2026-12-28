@@ -8,7 +8,7 @@
 import { BAND_STRIDE, copyBands } from "./bandConstants";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
-import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, lineLook, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
@@ -94,7 +94,7 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
     out.edge[k] = T.edge[j];
     out.level[k] = T.level[j];
     // as network.ts flags a line's own segment there
-    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.type === "highSpeed" ? f & F_HSR : 0) | (look.type === "tram" ? f & F_TRAM : 0) | (f & F_SPLIT);
+    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.type === "highSpeed" ? f & F_HSR : 0) | (look.type === "tram" || look.type === "cabin" ? lineLook(f) : 0) | (f & F_SPLIT);
     if (T.lane) lane.set(T.lane.subarray(2 * j, 2 * j + 2), 2 * k);
     k++;
   }
@@ -145,9 +145,9 @@ function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: nu
   if (look.built) f &= ~(F_BLUEPRINT | F_OFF | (line ? F_FADED : 0));
   if (look.off === true && f & F_BLUEPRINT) f |= F_OFF;
   if (look.off === false) f &= ~F_OFF;
-  // (a line over the edge takes a tram's look but not high speed's, which is the line's own setting)
   if (look.kind !== undefined) {
-    f = (f & ~F_LOOK) | (strokeLook(look.kind) & (line ? F_TRAM : F_LOOK));
+    const track = strokeLook(look.kind);
+    f = (f & ~F_LOOK) | (line ? lineLook(track) : track);
   }
   out.flags[k] = f;
   if (look.level) {

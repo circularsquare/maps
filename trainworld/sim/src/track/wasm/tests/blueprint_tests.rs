@@ -597,18 +597,17 @@ fn blueprint_construct_run() {
     let train_km = a.lines_info()[5] * 2.0 * len_km;
     let train = TrainType::Train.spec();
     assert_eq!((train.run_train_km, train.run_car_km), (4.0, 2.0));
-    // (the station rates are the rules' own: `upkeep_is_cheaper_for_track_that_stays_on_the_ground` has their figures)
+    // (`upkeep_is_cheaper_for_track_that_stays_on_the_ground` has the station rates' figures)
     let r = crate::track::params::upkeep_rates();
     assert_eq!(a.money_params(), vec![CAR_PRICE, 2.0, ECONOMY, 4.0, 3.75, 3.0, 5.0, 350.0, r.station, 0.6, 1.5, 0.6, 6.0, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, r.port, 10.0, r.station_under, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, 0.9, 8.0, r.stop, r.bus_station, r.rider, r.rider_stop, r.rider_bus]);
     assert!((run_hour(&a, 0) - (4.0 * train_km + 2.0 * train_km * cars) * ECONOMY / 1e6).abs() < 1e-9);
-    // Upkeep (T-867, T-1931, T-2619): $35k a km of double track on the ground and a station's rate at
+    // Upkeep (T-867, T-1931, T-7997): $15k a km of double track on the ground and a station's rate at
     // grade a game day, all on the one line; built track no line uses goes to the rest.
     let up = a.upkeep();
     // (and the turnbacks' 116.26 m of crossover at 0.6 of that; the line turns over the west crossover, not the 58.13 m
     // double stub beside it, which goes to the rest with the east crossover no train runs)
     assert!((up[3] - 3.11626).abs() < 1e-9 && up[4] == 3.0, "{up:?}");
-    // (T-7997: $15k under the next rules)
-    let km = 0.035 - TrackKind::Regular.spec().upkeep_cut * ECONOMY / 1e6;
+    let km = 0.015;
     assert!((up[1] - km * (3.0 + 0.11626 * 0.6)).abs() < 1e-9 && (up[2] - 3.0 * r.station * ECONOMY / 1e6).abs() < 1e-9);
     let shares = a.line_upkeep(&[8.0, 10.0, 6.0]);
     assert_eq!(shares.len(), 4, "{shares:?}");
@@ -778,6 +777,52 @@ fn junction_inspector_and_delay_split() {
     assert_eq!(m.len(), 7, "{m:?}");
     assert_eq!((m[0], m[1], m[5], m[6]), (4.0, 0.0, 1.0, l2 as f64));
     assert!(m[2] > 0.0 && m[2] < 1.0);
+
+    // T-8100: a line on other tracks of the main line's way through, crossing nothing, has a row of its own
+    let mut a = api();
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0);
+    let e = a.edges_info()[0];
+    let ends = [2.0, e, 3000.0, 5.0, 0.0, 0.0, 0.0, 5000.0, 2500.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let (w, east, branch) = (node_at(&a, 0.0, 0.0), node_at(&a, 6000.0, 0.0), node_at(&a, 5000.0, 2500.0));
+    let j = a.nodes_info().chunks(10).find(|c| c[4] == 3.0).unwrap()[0] as u32;
+    let [w, east, branch] = [w, east, branch].map(|s| tool_station(&mut a, s, 200, "S"));
+    let line = |a: &mut TrackApi, to: u32, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, to], 2, 2, 2, 30.0, 180.0, 0, 0xff0000, name.into()), 0, "{}", a.issues());
+        // 4 an hour each: the three together stay under the 15 their shared terminus takes
+        assert_eq!(a.set_auto_headway(l, 900, 900, 900), 0, "{}", a.issues());
+        l
+    };
+    let main = line(&mut a, east, "Main");
+    line(&mut a, branch, "Branch");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // (way through, [trains an hour, delay, utilisation] by row, lines, crossing count)
+    let rows = |a: &TrackApi| {
+        let v = a.junction_info(j);
+        let mut i = 2 + v[0] as usize * 4;
+        (0..v[i - 1] as usize)
+            .map(|_| {
+                let nl = v[i + 11] as usize;
+                let nc = v[i + 12 + nl] as usize;
+                let row = ((v[i] as u32, v[i + 1] as u32), v[i + 2..i + 11].to_vec(), v[i + 12..i + 12 + nl].to_vec(), nc);
+                i += 13 + nl + nc;
+                row
+            })
+            .collect::<Vec<_>>()
+    };
+    let before = rows(&a).into_iter().find(|r| r.2 == [main as f64] && r.3 > 0).expect("the main line crosses one way");
+    assert!(before.1[3] > 0.0, "and waits for it");
+    let beside = line(&mut a, east, "Beside");
+    let piece = crate::track::wasm::test_util::edge_at(&a, 1500.0);
+    assert_eq!(a.add_line_via(beside, piece, 2, 0.5), 0, "{}", a.issues());
+    a.construct_all();
+    let after = rows(&a);
+    let own = after.iter().find(|r| r.0 == before.0 && r.2 == [beside as f64]).expect("a row of its own");
+    assert!(own.1[3..].iter().all(|&x| x == 0.0) && own.3 == 0, "{own:?}");
+    let kept = after.iter().find(|r| r.0 == before.0 && r.2 == [main as f64]).expect("the main line's row");
+    assert!(kept.3 == before.3 && kept.1.iter().zip(&before.1).all(|(x, y)| (x - y).abs() < 1e-3), "{before:?} -> {kept:?}");
 }
 
 #[test]

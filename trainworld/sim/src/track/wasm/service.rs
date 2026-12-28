@@ -282,7 +282,7 @@ impl TrackApi {
         counts.to_vec()
     }
     /// The junction inspector (T-031): a junction's edge ends and the moves running lines make
-    /// through it. Flat: `[ports, then per port: edge, end (0 a, 1 b), dx, dy (unit vector from the
+    /// through it, a move per way through and per junction wait its lines own (or own none of). Flat:`[ports, then per port: edge, end (0 a, 1 b), dx, dy (unit vector from the
     /// node to the track 1 km out, or its far end), moves, then per move: in port, out port, trains an hour x3
     /// (high, medium, low), delay per train s x3, utilisation x3, line count, lines..., crossing
     /// count, indices of the moves it crosses...]`. Delay and utilisation are the conflict
@@ -306,8 +306,12 @@ impl TrackApi {
             out.extend([e as f64, end as f64, (x - nx) / d, (y - ny) / d]);
         }
         out[0] = ports.len() as f64;
-        // moves: (in port, out port) -> line directions through it
-        let mut moves: Vec<((usize, usize), Vec<(u32, u8)>)> = vec![];
+        let cap = &svc.cap;
+        let waits: Vec<usize> = (0..cap.res.len())
+            .filter(|&r| cap.res[r].kind == crate::track::capacity::ResKind::Junction && cap.res[r].node == node)
+            .collect();
+        // moves: (in port, out port, wait) -> line directions through it
+        let mut moves: Vec<((usize, usize, Option<usize>), Vec<(u32, u8)>)> = vec![];
         for (l, ls) in svc.lines.iter().enumerate() {
             if !self.svc_live(l as u32, ls) || !ls.running {
                 continue;
@@ -321,22 +325,17 @@ impl TrackApi {
                     let pin = (crate::track::net::path_edge(p), if crate::track::net::path_dir(p) == 0 { 1 } else { 0 });
                     let pout = (crate::track::net::path_edge(q), if crate::track::net::path_dir(q) == 0 { 0 } else { 1 });
                     let (Some(i), Some(o)) = (ports.iter().position(|&x| x == pin), ports.iter().position(|&x| x == pout)) else { continue };
-                    match moves.iter_mut().find(|m| m.0 == (i, o)) {
-                        Some(m) => m.1.push((l as u32, r as u8)),
-                        None => moves.push(((i, o), vec![(l as u32, r as u8)])),
+                    let user = (l as u32, r as u8);
+                    let wait = waits.iter().copied().find(|&w| cap.users_of(w).iter().any(|u| u.owner && (u.line, u.run) == user));
+                    match moves.iter_mut().find(|m| m.0 == (i, o, wait)) {
+                        Some(m) => m.1.push(user),
+                        None => moves.push(((i, o, wait), vec![user])),
                     }
                 }
             }
         }
-        // each move's conflict resource: the junction resource it owns
-        let cap = &svc.cap;
-        let res_of = |m: &Vec<(u32, u8)>| {
-            (0..cap.res.len()).find(|&r| {
-                cap.res[r].kind == crate::track::capacity::ResKind::Junction && cap.res[r].node == node && cap.users_of(r).iter().any(|u| u.owner && m.contains(&(u.line, u.run)))
-            })
-        };
         out.push(moves.len() as f64);
-        for (k, ((i, o), users)) in moves.iter().enumerate() {
+        for (k, &((i, o, r), ref users)) in moves.iter().enumerate() {
             let mut tph = [0.0f64; ROWS];
             let mut lines: Vec<u32> = vec![];
             for &(l, _) in users {
@@ -347,8 +346,7 @@ impl TrackApi {
                     lines.push(l);
                 }
             }
-            let r = res_of(users);
-            out.extend([*i as f64, *o as f64]);
+            out.extend([i as f64, o as f64]);
             out.extend(tph);
             out.extend(r.map_or([0.0; ROWS], |r| slots_to_rows(cap.delay[r])));
             out.extend(r.map_or([0.0; ROWS], |r| slots_to_rows(cap.rho[r])));
@@ -765,13 +763,14 @@ impl TrackApi {
     }
     fn push_phases(&self, line: usize, out: &mut Vec<f32>) {
         let Some(l) = self.svc_geom(line as u32) else { return };
+        let mut push = |r: usize, p| out.extend(l.drawn_phases(r, p).iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
         for r in 0..2 {
             for k in 0..SLOTS {
-                out.extend(l.runs[r].prof[k].phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
+                push(r, &l.runs[r].prof[k]);
                 // T-3346 stage 2: its variants after it, as `profile_meta` counts them
                 if self.w.net.slot_worked(k) {
                     for x in l.runs[r].vars[k].iter() {
-                        out.extend(x.prof.phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
+                        push(r, &x.prof);
                     }
                 }
             }

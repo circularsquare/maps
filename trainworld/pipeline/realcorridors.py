@@ -12,8 +12,9 @@ else per kind), both in tunnel or both not, and joined by track within CONNECT_M
 corridor, laid on the first of them in order of how many lines use it. The geom file needs each line's shapes (its stops on its own track): built from
 station centroids, a line at a big complex snaps to another line's track. A line's run along a
 corridor is one way: where it turns back at a station (the GWR's Gatwick trains at Redhill) it is
-two runs. On a closed chain the line continues around the ring across its closing point.
-Each corridor is cut at stations and wherever its set of lines changes; cuts that change
+two runs, as it is where it goes on from one end of a loop to the other (a ring's closing point).
+Each corridor is cut at stations, each at one place whatever its lines' own stops
+(`station_places`, `join_stops`), and wherever its set of lines changes; cuts that change
 nothing are joined again, so a piece runs between stations or junctions.
 
 A piece's lines are packed into double tracks (pairs) by load (docs 6.2), at most PACK_LOAD each
@@ -46,6 +47,7 @@ import os
 import sys
 import time
 from collections import Counter, defaultdict
+from functools import partial
 
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 import numpy as np
@@ -54,8 +56,8 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import realnet  # noqa: E402
 from realroute import length, far_from  # noqa: E402
-from realshared import track_model  # noqa: E402
-from reallevels import assign as assign_levels  # noqa: E402
+from realshared import along_dir, track_model  # noqa: E402
+from reallevels import assign as assign_levels, edge_line  # noqa: E402
 
 STEP = 10.0
 NEAR = 15.0
@@ -381,16 +383,19 @@ def turns(a):
     return out
 
 
-def run_bounds(al, ring_length):
-    """Inclusive sample ranges. Turns share a sample, crossings of the ring's closing point do not."""
+def run_bounds(al, place):
+    """Inclusive sample ranges. Turns share a sample, jumps along the master do not. `place(along)`:
+    the point there."""
     start = 0
-    wraps = []
-    if ring_length is not None:
-        # A snap between hops can jump over half a short loop far from its closing point.
-        for i, (a, b) in enumerate(zip(al, al[1:]), 1):
-            if abs(a - b) > ring_length / 2 and min(a, b) + (ring_length - max(a, b)) <= SNAP:
-                wraps.append(i)
-    for end in wraps + [len(al)]:
+    jumps = []
+    for i, (a, b) in enumerate(zip(al, al[1:]), 1):
+        d = abs(a - b)
+        # A jump: two places lying together that the master takes far longer to join (a ring's closing
+        # point; Seoul Line 6's loop, both ends beside one junction at Eungam). Places as far apart as
+        # their alongs are a snap between hops on the same stretch of track.
+        if d > SNAP and (gap := float(np.hypot(*(place(a) - place(b))))) <= SNAP and d - gap > SNAP:
+            jumps.append(i)
+    for end in jumps + [len(al)]:
         prev = start
         for turn in turns(al[start:end]):
             yield prev, start + turn
@@ -399,7 +404,7 @@ def run_bounds(al, ring_length):
         start = end
 
 
-def line_items(hops, cmap, closed):
+def line_items(hops, cmap, graph):
     """A line as items in order: ("run", master, [alongs], {stop k: along}, [chain per along]) and
     ("free", k, poly). A run is one way along its master: a line turning back at a station (the
     GWR's Gatwick trains at Redhill) is two runs."""
@@ -454,10 +459,107 @@ def line_items(hops, cmap, closed):
             res.append(it)
             continue
         _, m, al, st, ch = it
-        for s, e in run_bounds(al, closed.get(m)):
+        for s, e in run_bounds(al, partial(graph.point_at, m)):
             part = {k: [al[j] for j in v if s <= j <= e] for k, v in st.items()}
             res.append(("run", m, al[s:e + 1], {k: v for k, v in part.items() if v}, ch[s:e + 1]))
     return res
+
+
+def station_places(items, stations, closed):
+    """A station has one stop on a track: the mean of its lines' stops there. `stations`: each line's
+    station per stop. Returns {(line, run, stop): along}, {(line, run): (start, end)} and the
+    [(line, run)] whose stops the places put over MIN_RUN out of order. A run that starts or ends at a stop, or
+    whose first or last stop's place lies beyond its own end, starts or ends at that place; one that
+    passes a stop near its end keeps that end, or a short track would fold into the stop."""
+    own, at = {}, defaultdict(list)
+    for li, its in enumerate(items):
+        for r, it in enumerate(its):
+            if it[0] == "run":
+                for k, v in it[3].items():
+                    own[(li, r, k)] = float(np.mean(v))
+                    at[(it[1], stations[li][k])].append(own[(li, r, k)])
+    mean = {}
+    for (m, s), v in at.items():
+        off = np.array(v) - v[0]
+        if m in closed:
+            L = closed[m]
+            off = (off + L / 2) % L - L / 2  # the short way round
+        mean[(m, s)] = v[0] + float(off.mean())
+    places, ends, turned = {}, {}, []
+    for li, its in enumerate(items):
+        for r, it in enumerate(its):
+            if it[0] != "run":
+                continue
+            _, m, al, st, _ = it
+            a, b = al[0], al[-1]
+            ks = sorted(st)
+            ps = []
+            for k in ks:
+                p = mean[(m, stations[li][k])]
+                if m in closed:
+                    # the copy on the run's own side of the ring's closing point, or that point
+                    L = closed[m]
+                    p = min(max(p + L * round((own[(li, r, k)] - p) / L), 0.0), L)
+                places[(li, r, k)] = p
+                ps.append(p)
+            if ks:
+                d = 1 if b >= a else -1
+                if any((q - p) * d < -MIN_RUN for p, q in zip(ps, ps[1:])):
+                    turned.append((li, r))
+                # no track before the stop, or the track before has the stop too
+                first, last = (not 0 <= q < len(its) or its[q][0] != "run" or k in its[q][3] for q, k in ((r - 1, ks[0]), (r + 1, ks[-1])))
+                if first and abs(own[(li, r, ks[0])] - a) <= SNAP or (ps[0] - a) * d < 0:
+                    a = ps[0]
+                if last and abs(own[(li, r, ks[-1])] - b) <= SNAP or (b - ps[-1]) * d < 0:
+                    b = ps[-1]
+            ends[(li, r)] = (a, b)
+    return places, ends, turned
+
+
+def join_stops(pieces, stops, nodes):
+    """Where one corridor runs on as another, a station can still have a stop on each, one piece
+    apart: they are joined in `nodes` (a Union) at the piece's middle, and the pieces either side
+    take half its track each. Only where every track there runs the piece's way: at a corner two
+    tram routes stop on two tracks, and one stop would pull a route off its own. `stops`: per
+    line, {node: station}."""
+    at = defaultdict(set)
+    for sn in stops:
+        for n, s in sn.items():
+            at[n].add(s)
+    for P in pieces:
+        a, b = P["ends"]
+        if a == b or not at[a] & at[b]:
+            continue
+        way = {a: along_dir(P["poly"], False), b: along_dir(P["poly"], True)}
+        meet = [way[a] @ way[b]] + [along_dir(Q["poly"], i == 1) @ way[x] for Q in pieces if Q is not P for i, x in enumerate(Q["ends"]) if x in way]
+        if any(abs(c) < math.cos(PARALLEL) for c in meet):
+            continue
+        nodes.join(a, b)
+        n = nodes.find(a)
+        at[n] = at[a] | at[b]
+        half = {a: cut_line(P["poly"], 0.0, 0.5), b: cut_line(P["poly"], 0.5, 1.0)[::-1]}  # each from its end to the middle
+        for Q in pieces:
+            e = Q["ends"]
+            Q["ends"] = tuple(n if x in half else x for x in e)
+            if Q["ends"][0] == Q["ends"][1]:
+                continue
+            for i, x in enumerate(e):
+                if x not in half:
+                    continue
+                q = Q["poly"][::-1] if i else Q["poly"]  # from x
+                if along_dir(q, False) @ way[x] < 0:
+                    q = np.concatenate([half[x][::-1], q])
+                else:
+                    # it leaves beside this one, so it passes the middle: it starts there
+                    q = cut_line(q, min(length(half[x]) / max(length(q), 1e-9), 0.5), 1.0)
+                Q["poly"] = q[::-1] if i else q
+
+
+def cut_line(p, f0, f1):
+    """The polyline between two fractions of its length."""
+    cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    ds = np.concatenate([[f0 * cum[-1]], cum[(cum > f0 * cum[-1]) & (cum < f1 * cum[-1])], [f1 * cum[-1]]])
+    return np.stack([np.interp(ds, cum, p[:, 0]), np.interp(ds, cum, p[:, 1])], 1)
 
 
 def cluster(values):
@@ -497,19 +599,19 @@ def build(city, out_dir, avoid=None):
     cmap, users = map_chains(graph, net, hops)
     lines = net["lines"]
     closed = {m: graph.len[m] for m in cmap if graph.ja[m] == graph.jb[m]}
-    items = [line_items(h, cmap, closed) for h in hops]
+    items = [line_items(h, cmap, graph) for h in hops]
 
     # cut points per master: run ends and stops
+    places, run_ends, turned = station_places(items, [l["stops"] for l in lines], closed)
+    for li, r in turned:
+        print(f"stops out of order on one track: {lines[li]['name']} (line {li}) run {r}")
     cuts = defaultdict(list)
-    for li, its in enumerate(items):
-        for r, it in enumerate(its):
-            if it[0] != "run":
-                continue
-            _, m, al, st, _ = it
-            cuts[m].append((al[0], False, (li, r, "a")))
-            cuts[m].append((al[-1], False, (li, r, "b")))
-            for s, v in st.items():
-                cuts[m].append((float(np.mean(v)), True, (li, r, s)))
+    for (li, r), (a, b) in run_ends.items():
+        _, m, _, st, _ = items[li][r]
+        cuts[m].append((a, False, (li, r, "a")))
+        cuts[m].append((b, False, (li, r, "b")))
+        for s in st:
+            cuts[m].append((places[(li, r, s)], True, (li, r, s)))
     cut_pos, cut_of = {}, {}
     for m, vals in cuts.items():
         cut_pos[m], cut_of[m] = cluster(vals)
@@ -539,7 +641,8 @@ def build(city, out_dir, avoid=None):
         for k in range(len(lines[li]["stops"])):
             if k not in stop_node[li]:
                 stop_node[li][k] = ("s", lines[li]["stops"][k])
-    # one station's stops by different lines on one corridor are one node
+    # one station's stops on one corridor (either side of a ring's closing point), or near each other
+    # on two, are one node
     by_station = defaultdict(list)
     for li, sn in enumerate(stop_node):
         for k, n in sn.items():
@@ -548,7 +651,7 @@ def build(city, out_dir, avoid=None):
     for ns in by_station.values():
         for i in range(len(ns)):
             for j in range(i + 1, len(ns)):
-                if np.hypot(*(ns[i][1] - ns[j][1])) <= 1.5 * SNAP:
+                if ns[i][0][1] == ns[j][0][1] or np.hypot(*(ns[i][1] - ns[j][1])) <= 1.5 * SNAP:
                     U.join(ns[i][0], ns[j][0])
     stop_node = [{k: U.find(n) for k, n in sn.items()} for sn in stop_node]
 
@@ -561,7 +664,12 @@ def build(city, out_dir, avoid=None):
         for i in range(lo, hi):
             seg_lines[(m, i)].add(li)
             a0, a1 = cut_pos[m][i], cut_pos[m][i + 1]
-            seg_chains[(m, i)][li].update(int(c) for c in chs[(al >= a0) & (al <= a1)])
+            on_seg = chs[(al >= a0) & (al <= a1)]
+            if not len(on_seg):
+                # track a run gained on the way to its stop's place has none of its samples: without
+                # a chain `apart` would give the line a pair of its own there
+                on_seg = chs[[np.argmin(np.abs(al - (a0 + a1) / 2))]]
+            seg_chains[(m, i)][li].update(int(c) for c in on_seg)
     segs = {}
     for (m, i), ls in seg_lines.items():
         a0, a1 = cut_pos[m][i], cut_pos[m][i + 1]
@@ -637,6 +745,9 @@ def build(city, out_dir, avoid=None):
     for fi, f in enumerate(free):
         piece_of[("f", fi)] = (len(pieces), 1)
         pieces.append({"ends": f["ends"], "lines": f["lines"], "poly": f["poly"], "kind": f["kind"], "off": True})
+    join_stops(pieces, [{n: lines[li]["stops"][k] for k, n in sn.items()} for li, sn in enumerate(stop_node)], U)
+    stop_node = [{k: U.find(n) for k, n in sn.items()} for sn in stop_node]
+    station = set(n for sn in stop_node for n in sn.values())
 
     # each line's path over pieces, and its stops as nodes
     paths = []
@@ -1066,6 +1177,7 @@ def build(city, out_dir, avoid=None):
         for v in ml["path"]:
             dst.add(v >> 1)
     stats["levels"] = assign_levels(doc["model"], graph, tram_edges=frozenset(on_tram - on_other))
+    print_moved_ends(doc["model"])
     os.makedirs(out_dir, exist_ok=True)
     p = os.path.join(out_dir, f"{city}_real_corridors.json")
     with open(p, "w") as f:
@@ -1075,6 +1187,22 @@ def build(city, out_dir, avoid=None):
         print(t)
     print(f"-> {p}")
     picture(city, o, pieces, lines, os.path.join(out_dir, f"{city}_corridors.png"))
+
+
+def print_moved_ends(model):
+    """Each line end `track_model` ran on past its stop, to look at: on the surface it may stand in
+    water, which the pipeline doesn't know."""
+    from shapely.geometry import LineString
+    from shapely.strtree import STRtree
+    nodes, edges = model["nodes"], model["edges"]
+    geoms = [LineString(edge_line(model, e)) for e in edges]
+    tree = STRtree(geoms)
+    for end in model["moved_ends"]:
+        crossed = any(not {edges[j]["a"], edges[j]["b"]} & set(end["nodes"]) and geoms[j].intersects(new)
+                      for new in [LineString([end["from"], nodes[end["nodes"][0]]["xy"]])] for j in tree.query(new))
+        n = nodes[end["nodes"][0]]
+        print(f"  end moved out: {n['station']['name']} {end['m']:.0f} m, {len(end['nodes'])} platform tracks, "
+              f"{'on the surface' if n['level'] == 0 else 'level %d' % n['level']}{', across other track' if crossed else ''}")
 
 
 # Pieces the graph cannot tell apart, split by hand (T-1305 stage 2): stacked lines both in tunnel

@@ -277,11 +277,21 @@ fn one_way_marks_against_track() {
 
     let fs = faults(&a, &[id], &[u32::MAX]);
     assert_eq!(fs.len(), 1, "{fs:?}");
-    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 2, sa, sb));
+    // Trains get from A to B by turning at both, but pass through B.
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 2, sb, sc));
     assert_eq!(fs[0].metres, 0.0);
     assert!(near(fs[0].a, fs[0].b, 1e-3), "{:?}", fs[0]);
-    let ea = edge_at(&a, 1000.0);
-    assert!(near(fs[0].a, [0.5 * a.w.net.edge_len[ea as usize], 0.0], 15.0), "{:?}", fs[0]);
+    assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
+
+    // No crossover to turn at, both tracks running into A.
+    let mut a = tracks(&[(4000.0, &[W, W])]);
+    let [sa, sb] = [(1000.0, "A"), (3000.0, "B")].map(|(x, name)| station(&mut a, x, 0.0, name));
+    let id = line(&mut a, &[sa]);
+    assert_ne!(a.add_stop(id, sb), 0, "one-way track refuses the stop");
+    assert_eq!(a.issue_kinds(), "OneWayReach");
+    let fs = faults(&a, &[id], &[sb]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, sa, sb), "{:?}", fs[0]);
 }
 
 #[test]
@@ -328,6 +338,33 @@ fn t6139_one_way_single_refusal_marks_track() {
     assert_eq!(fs.len(), 1, "{fs:?}");
     assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, sb, sc));
     assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
+
+    // All three tracks run into N, where trains turn and run back to the singles: T's circle on the track trains don't come in
+    // on applies, and the reason given is that one.
+    let mut a = tracks(&[(600.0, &[W, E, E])]);
+    assert_eq!(a.add_route(&ends(free(1100.0, 0.0), free(850.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    for (y, x) in [(4.0, 850.0), (0.0, 850.0), (-4.0, 1100.0)] {
+        a.set_route_join(&[600.0, y, f64::NAN, f64::NAN]);
+        let e = ends(at_node(&a, node_near(&a, 600.0, 0.0)), at_node(&a, node_near(&a, x, 0.0)));
+        assert_eq!(a.add_route(&e, &[], 1, false), 0, "{}", a.issues());
+    }
+    lay(&mut a, [1100.0, 0.0], [5115.0, 0.0], &[W, E]);
+    let (sn, st) = (island(&mut a, 300.0, 3, "N"), station(&mut a, 5000.0, 0.0, "T"));
+    let edge_at = crate::track::wasm::test_util::edge_at;
+    let (main, east) = (edge_at(&a, 300.0), edge_at(&a, 5000.0));
+    assert_eq!(a.set_tracks_way(&[main; 3], &[0, 1, 2], &[W; 3]), 0, "{}", a.issues());
+    let north = a.w.net.edge_recs[east as usize].recs()[0].key as f64;
+    let id = line(&mut a, &[]);
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+    for (node, side, place) in [(sn, None, None), (st, Some(1.0), Some(north))] {
+        let rows = a.line_platforms(id);
+        let row = rows.chunks_exact(7).find(|r| r[0] as u32 == node && side.is_none_or(|s| r[1] == s) && place.is_none_or(|p| r[4] == p)).expect("a circle");
+        assert_eq!(a.platform_stop(id, node, row[1] as u32, row[4] as u32), 0, "{}", a.issues());
+    }
+    assert!(a.line_broken(id) && a.line_stops(id).contains(&st));
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (6, sn, st), "{:?}", fs[0]);
 }
 
 #[test]
@@ -437,7 +474,8 @@ fn one_way_before_gap_reports_one_way() {
 
     let fs = faults(&b, &[lid], &[u32::MAX]);
     assert_eq!(fs.len(), 1, "{fs:?}");
-    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (lid, 2, s1, s2));
+    // Trains get from A to B by turning at both, so only the gap stops the line.
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (lid, 1, s2, s3));
 }
 
 #[test]
@@ -869,7 +907,7 @@ fn stops_on_two_tracks() -> Shape {
     let east = crate::track::wasm::test_util::edge_at(&a, 5000.0);
     let north = a.w.net.edge_recs[east as usize].recs()[0].key as u32;
     let (w_side, w_place) = plats(&a, sw)[0];
-    let (e_side, e_place) = plats(&a, se).into_iter().find(|p| p.1 == north).expect("a platform on the north track");
+    let (e_side, e_place) = plats(&a, se).into_iter().find(|&p| p == (1, north)).expect("a platform on the north track");
     assert_eq!(a.platform_stop(id, sw, w_side, w_place), 0, "{}", a.issues());
     assert_eq!(a.add_exact_stop_after(id, 0, 0, se, e_side, e_place, None), 0, "{}", a.issues());
     (a, id, vec![sw, se])

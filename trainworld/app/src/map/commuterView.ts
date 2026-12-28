@@ -27,7 +27,7 @@ import { count, wholeDistance } from "../game/format";
 import { BUBBLE_ALPHA, bubbleSchemeKey, purposeColour3, purposeSchemeOn, setBubbleColours, setBubbleShade, shareUnknown } from "../game/palette";
 import { dealFlows } from "../game/farChunks";
 import { GROUP_SAMPLE_SIDE, openFarTrip, tripOpenedFrom, type TripPlaces } from "../game/trip";
-import { compass, stationNameNear } from "../game/places";
+import { compassWord, stationNameNear } from "../game/places";
 import { PURPOSE_CLASS, PURPOSES, type PurposeFilter } from "../game/purposes";
 import { tripWords } from "../game/tripText";
 import type { BubbleEnd, CommutersOneWay, Selection } from "../game/types";
@@ -1158,7 +1158,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
         if (dd < best) (best = dd), (name = s.name);
       }
       const k = kAtY(a.y[i], A);
-      if (best > 3000 * k) name = `${wholeDistance(Math.hypot(a.x[i] - cx, a.y[i] - cy) / k)} ${compass(a.x[i] - cx, -(a.y[i] - cy))}`;
+      if (best > 3000 * k) name = t("commuterView.farPlace", { distance: wholeDistance(Math.hypot(a.x[i] - cx, a.y[i] - cy) / k), way: compassWord(a.x[i] - cx, -(a.y[i] - cy)) });
       byName.set(name, (byName.get(name) ?? 0) + tot);
     }
     return [...byName].map(([name, riders]) => ({ name, riders })).sort((p, q) => q.riders - p.riders);

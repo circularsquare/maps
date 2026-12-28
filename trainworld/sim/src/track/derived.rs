@@ -16,7 +16,7 @@
 //! **Paths in parts** (T-4037): a line path's entry names a part of its track (`net::path_part`), so each entry is one
 //! derived entry (`d_entry`, `d_path_entry` back) and every station a path passes, an anchor too, is a node of it.
 
-use super::compile::{TrackId, WAY_AB, WAY_BA};
+use super::compile::{MoveEnds, TrackId, WAY_AB, WAY_BA};
 use super::net::{entry_part, part_field, path_dir, path_edge, path_part, path_span, with_field, with_span, Network, PathEntry};
 use super::service::Run;
 
@@ -623,9 +623,9 @@ impl Network {
         self.turns_back(self.d_path_entry(x), self.d_path_entry(y))
     }
 
-    /// The crossing rule's positions of the move from `x` into `y` at node `n` (`move_at` on their pieces).
-    pub fn d_move_at(&self, n: u32, x: DEntry, y: DEntry) -> (f64, f64) {
-        self.move_at(n, self.d_path_entry(x), self.d_path_entry(y))
+    /// `path_move` from `x` into `y`.
+    pub fn d_move(&self, n: u32, x: DEntry, y: DEntry) -> Option<MoveEnds> {
+        self.path_move(n, self.d_path_entry(x), self.d_path_entry(y))
     }
 
     /// The piece end side `x` arrives by at its node (`port_side`); None at a cut.

@@ -35,6 +35,8 @@ export const BUSWAY_FADE_PX = [3, 6] as const;
 export const BARE_PILLAR_TINT = 0.75, PILLAR_RIM_TINT = 0.6;
 /** Tram lines' width in Line view (and the diagram) as a share of a train line's width at every zoom (Anita 12-18, T-7024). */
 export const TRAM_WIDTH = 0.75;
+/** A cable car line's, as `TRAM_WIDTH`, and the cable itself as a share of its track's width. */
+export const CABLE_WIDTH = 0.5, CABLE_K = 0.3;
 
 /** The ramp a built track's stroke is scaled from, device px: Level/Speed/Profit (`overlay`) draw track on the line's */
 export const trackRampPx = (zoom: number, dpr: number, k: number, overlay: boolean) => interp(zoom, overlay ? LINE_PX : TRACK_PX) * dpr * k;

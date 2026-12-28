@@ -12,8 +12,23 @@ import { edgesInStretches, edgesWithoutEnd, LINE_PATH_AHEAD } from "./lineAhead"
 import { live } from "./live";
 
 export type PathTarget =
-  | Extract<Parameters<typeof queryClock>[0], { what: "clickPath" | "viaPath" }>
+  | Extract<Parameters<typeof queryClock>[0], { what: "editPath" }>
   | (Extract<Parameters<typeof queryClock>[0], { what: "platformReach" }> & { path: true });
+
+/** The question whose answer is the line after the click that sends `op`; null where only the click works that out. A click
+ * after a row of a stop list is one: with the place given, the line can have to double back, which takes far longer to work
+ * out than a hover may. */
+export function targetOf(op: EditOp): PathTarget | null {
+  switch (op.op) {
+    case "lineVia": return op.after === undefined ? { what: "editPath", op } : null;
+    case "toggleStop":
+    case "dropVia":
+    case "dropExactStop": return { what: "editPath", op };
+    case "platformStop": return { what: "platformReach", line: op.line, station: op.station, side: op.side, place: op.place, path: true };
+    default: return null;
+  }
+}
+
 type PathRead = { game: number; after: number; target: PathTarget; data: Float64Array | null };
 let read: PathRead | null = null;
 let current: PathTarget | null = null;
@@ -22,26 +37,18 @@ let drawn: { data: Float64Array; net: NetworkBuffers } | null = null;
 const identity = (p: Float64Array) => p;
 const prefixOf = (target: PathTarget) => (target.what === "platformReach" ? 6 : 3);
 
-// The worker reads in message order. Within a track slot, keep the first spot so movement along it costs one read.
+/** What the pointer is over, as `pointerRead` and the held read name it. A track has one name however far along it the
+ * pointer is, so moving along it costs one read. */
+export const pointerAt = (t: PathTarget) =>
+  Object.entries({ ...(t.what === "editPath" ? t.op : t), at: undefined, autoFast: undefined }).filter(([, v]) => v !== undefined).sort().join();
+
+// The worker reads in message order.
 function readFor(target: PathTarget) {
   if (!read || read.game !== gameStamp.peek() || read.after !== editsSentCount()) return null;
-  const t = read.target;
-  if (t.line !== target.line) return null;
-  const same = t.what === "clickPath" && target.what === "clickPath"
-    ? t.station === target.station
-    : t.what === "viaPath" && target.what === "viaPath"
-      ? t.edge === target.edge && t.slot === target.slot
-      : t.what === "platformReach" && target.what === "platformReach"
-        ? t.station === target.station && t.side === target.side && t.place === target.place && t.drop?.join() === target.drop?.join()
-        : false;
-  return same ? read : null;
+  return pointerAt(read.target) === pointerAt(target) ? read : null;
 }
 
-/** What the pointer is over for `pointerRead`, one name for all reads of a platform button. */
-export const pointerAt = (t: PathTarget) =>
-  t.what === "clickPath" ? `stop/${t.line}/${t.station}` : t.what === "viaPath" ? `track/${t.line}/${t.edge}/${t.slot}` : `platform/${t.line}/${t.station}/${t.side}/${t.place}`;
-
-function askPath(target: PathTarget, landed?: (data: Float64Array | null) => void) {
+export function askPath(target: PathTarget, landed?: (data: Float64Array | null) => void) {
   pointerRead.ask(() => {
     if (readFor(target)) return;
     const request: PathRead = { game: gameStamp.peek(), after: editsSentCount(), target, data: null };
@@ -58,48 +65,28 @@ function askPath(target: PathTarget, landed?: (data: Float64Array | null) => voi
       return data;
     });
   }, "map", pointerAt(target));
-  return target;
 }
 
-export function hoverStop(line: number, station: number, landed?: () => void) {
-  return askPath({ what: "clickPath", line, station }, landed);
-}
-
-export function hoverVia(line: number, spot: { edge: number; slot: number; at: number }, landed: () => void) {
-  return askPath({ what: "viaPath", line, ...spot }, landed);
-}
-
-export function currentVia() {
-  return current?.what === "viaPath" ? current : null;
-}
-
-export function hoverPlatform(target: PathTarget, landed?: (data: Float64Array | null) => void) {
-  return askPath(target, landed);
-}
-
-export function hasHoverPlatform(target: PathTarget): boolean {
+export function isAsked(target: PathTarget): boolean {
   return readFor(target) !== null;
 }
 
-/** The line's rows after a dry click, or null when there are none to draw. */
-function routeRows(data: Float64Array, target: PathTarget) {
-  const rows = pathTail(data, prefixOf(target))?.rows;
-  return rows && rows.length > 1 ? rows : null;
-}
-
-/** Whether the read held for `target` is of a click that goes through and leaves the line no route: its rows are only
- * their header. A refused click, the crossover offer and missing money send no rows at all. */
-export function leavesNoRoute(target: PathTarget): boolean {
+/** The dry click held for `target`: `code` and `at` its tier and reversal node or its refusal, `unjoined` as `DryClick`
+ * has it (an `editPath`'s three), and whether the line has a route after it. `routed` is null for a click that doesn't go
+ * through: a refused one, the crossover offer and missing money send no rows, a line without a route sends their header. */
+export function hoverAnswer(target: PathTarget): { code: number; at: number; unjoined: boolean; routed: boolean | null } | null {
   const data = readFor(target)?.data;
-  return !!data && pathTail(data, prefixOf(target))?.rows.length === 1;
+  if (!data || data.length < 3) return null;
+  const rows = pathTail(data, prefixOf(target))?.rows;
+  return { code: data[0], at: data[1], unjoined: data[2] === 1, routed: rows ? rows.length > 1 : null };
 }
 
 export function hoverPath(target: PathTarget | null = current) {
   current = target;
   const overlay = live.overlay, net = overlay?.renderer.net;
   const data = target && readFor(target)?.data;
-  const rows = target && data ? routeRows(data, target) : null;
-  if (overlay && net && data && rows) {
+  const rows = target && data ? pathTail(data, prefixOf(target))?.rows : null;
+  if (overlay && net && data && rows && rows.length > 1) {
     if (drawn?.data === data && drawn.net === net) return;
     const parts = drawnRows(lineRailsOf(rows, identity))
       .filter((r) => r.pts.length >= 6)
@@ -117,18 +104,11 @@ export function hoverPath(target: PathTarget | null = current) {
   overlay?.invalidate();
 }
 
-/** The dry click on the hovered station: its tier, the reversal node for tier 4, and whether the line has a route after
- * it (a refused click has none). Null when unavailable or unused (-1). */
-export function hoverTier(line: number, station: number): { tier: number; reversal: number; routed: boolean } | null {
-  const target: PathTarget = { what: "clickPath", line, station }, data = readFor(target)?.data;
-  return data && data.length >= 3 && data[0] >= 0 ? { tier: data[0], reversal: data[1], routed: routeRows(data, target) !== null } : null;
-}
-
 /** T-4114: a plain stop click's path at the click: the path the pointer read over the station since the last edit sent
  * (added or taken out; T-4097: so a click in a burst has its own), else an end stop taken out cuts the strokes back, only
  * with no other click out and the network drawn from the world's stops */
 function stopPath(lineNum: number, station: number): Iterable<number> | null {
-  const data = readFor({ what: "clickPath", line: lineNum, station })?.data;
+  const data = readFor({ what: "editPath", op: { op: "toggleStop", line: lineNum, station } })?.data;
   const edges = data ? pathTail(data, 3)?.edges : null;
   if (edges && edges.length) return edges;
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();

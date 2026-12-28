@@ -1,4 +1,4 @@
-// Leaf CPU/GPU train-evaluation twins (`phaseAt`, `profileS`, `lineAt`, `bendAt`, `trainFrame`, `TRAIN_EVAL_GLSL`).
+// Leaf CPU/GPU train-evaluation twins (`phaseAt`, `profileS`, `turnAt`, `lineAt`, `bendAt`, `trainFrame`, `TRAIN_EVAL_GLSL`).
 // Imports only `profiles.ts` at runtime so `rendererShaders.ts` and `networkEval.ts` can both import it without a cycle.
 import type { NetworkBuffers } from "./networkTypes";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, PROFILE_VARS, SLOTS, TRAIN_TIME_EPS_S, metaAt, metaLines, pathLength, phaseCount, phaseFirst, profileLine, profileRun, type ProfileMeta } from "./profiles";
@@ -14,15 +14,46 @@ export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: nu
   return lo;
 }
 
-/** Offset along a profile's run at trip time `tau`: the shader's arithmetic in float64. */
-export function profileS(n: NetworkBuffers, profile: number, tau: number): number {
-  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
-  if (!count) return 0;
+/** How far before a run's end a cabin starts to go round to the other cable, m: half a circle between cables 4 m apart
+ * takes this much either side at an even speed. */
+const TURN_M = 3.14;
+
+/** A cabin's run goes on past its end, where it comes back on the other cable (the sim's `LineSvc::drawn_phases`); no
+ * other vehicle's does. */
+const goesRound = (n: NetworkBuffers, first: number, count: number, len: number) => n.phases[(first + count - 1) * 4 + 1] > len;
+
+/** Offset at trip time `tau` as the phases have it, past the run's end too. */
+function phaseS(n: NetworkBuffers, first: number, count: number, tau: number): number {
   const lo = phaseAt(n, first, count, tau);
   const t = n.phases[lo * 4], s = n.phases[lo * 4 + 1], v = n.phases[lo * 4 + 2], a = n.phases[lo * 4 + 3];
   let tt = Math.max(0, tau - t);
   if (a < 0) tt = Math.min(tt, v / -a);
-  return Math.max(0, Math.min(pathLength(n.meta, row), s + v * tt + 0.5 * a * tt * tt));
+  return s + v * tt + 0.5 * a * tt * tt;
+}
+
+/** How far along its run a trip has got at `tau`, m: it never goes back, and at the last stop it is the run's length. What
+ * asks which stops a train has reached reads this; `profileS` is where it is drawn, the same but for a cabin going round. */
+export function goneS(n: NetworkBuffers, profile: number, tau: number): number {
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
+  return count ? Math.max(0, Math.min(pathLength(n.meta, row), phaseS(n, first, count, tau))) : 0;
+}
+
+/** Offset along a profile's run at trip time `tau`: the shader's arithmetic in float64. */
+export function profileS(n: NetworkBuffers, profile: number, tau: number): number {
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
+  if (!count) return 0;
+  const len = pathLength(n.meta, row), s = phaseS(n, first, count, tau);
+  if (!goesRound(n, first, count, len)) return Math.max(0, Math.min(len, s));
+  const e = Math.abs(len - s);
+  return len - (e > TURN_M ? e : TURN_M / 2 + e * e / (2 * TURN_M));
+}
+
+/** What a train's distance to its own rail is multiplied by: 1, and for a cabin going round an end down to -1, the other
+ * cable's. */
+export function turnAt(n: NetworkBuffers, profile: number, tau: number): number {
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row), len = pathLength(n.meta, row);
+  if (!count || !goesRound(n, first, count, len)) return 1;
+  return Math.sin(Math.PI / 2 * Math.max(-1, Math.min(1, (len - phaseS(n, first, count, tau)) / TURN_M)));
 }
 
 /** The sample segment of a line (two or more samples) that offset `d` along run 0 is on: its first
@@ -142,7 +173,14 @@ bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
   vec4 p = texelFetch(u_phases, tc(lo, ${texW}), 0);
   float tt = max(tau - p.x, 0.0);
   if (p.w < 0.0) tt = min(tt, p.z / -p.w);
-  float s = clamp(p.y + p.z * tt + 0.5 * p.w * tt * tt, 0.0, M.w);
+  float s = p.y + p.z * tt + 0.5 * p.w * tt * tt;
+  if (texelFetch(u_phases, tc(int(M.x + M.y) - 1, ${texW}), 0).y > M.w) {
+    // (\`turnAt\`)
+    float e = M.w - s;
+    g_turn = sin(1.5707963 * clamp(e / ${TURN_M}, -1.0, 1.0));
+    e = abs(e);
+    s = M.w - (e > ${TURN_M} ? e : 0.5 * ${TURN_M} + e * e * ${1 / (2 * TURN_M)});
+  } else s = clamp(s, 0.0, M.w);
   if (lo > int(M.x) && lo < int(M.x + M.y) - 1) {
     vec4 p1 = texelFetch(u_phases, tc(lo + 1, ${texW}), 0);
     if (p.z == 0.0 && p.w == 0.0) g_stand = clamp((tau - p.x) / max(p1.x - p.x, 1e-3), 0.0, 1.0);

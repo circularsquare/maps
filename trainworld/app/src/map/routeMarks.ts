@@ -4,15 +4,15 @@ import { BAD_RED } from "../game/palette";
 import { dismissFault, faultText, missingTrack, REASON, visibleDetours, visibleFault } from "../game/routeFaults";
 import { world } from "../game/world";
 import { shadeColours } from "../game/shades";
-import { stopEditing, stopRowAdd, tool, viaTap } from "../game/ui";
+import { stopEditing, tool, viaTap } from "../game/ui";
 import { t } from "../i18n";
 import { fitSparse } from "./gl";
 import { QUIET_ALPHA } from "./gradeMarks";
 import { live } from "./live";
 import { SLOP_PX } from "./pick";
 import { quietBadgeRadius } from "./stationGeometry";
+import { aimAt } from "./lineTool";
 import type { Tools } from "./tools";
-import { xoAt } from "./xoDrop";
 
 export class RouteMarks {
   private canvas = document.createElement("canvas");
@@ -38,7 +38,7 @@ export class RouteMarks {
     if (linking.peek() !== null || live.nodeDrag?.dragging) return false;
     const tk = this.tk, { overlay } = tk;
     if (overlay.renderer.stationAt(x, y, (a, b) => overlay.toScreen(a, b), SLOP_PX) >= 0) return false;
-    return !stopEditing.peek() || !(viaTap.peek() || stopRowAdd.peek() || tk.stops?.pick(x, y) || tk.stops?.viaAt(x, y) || xoAt(tk, x, y));
+    return !stopEditing.peek() || (!viaTap.peek() && !aimAt(tk, x, y, false));
   }
 
   at(x: number, y: number) {

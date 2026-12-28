@@ -1105,7 +1105,8 @@ pub(super) fn line_polylines_by<'a>(
         if net.line_loop(l) == LoopKind::None {
             for r in 0..2 {
                 let Some(s) = sp[r].as_ref() else { continue };
-                let Some(&last) = s.path.last() else { continue };
+                // (cabins go round at the stop, so nothing of the line lies beyond it)
+                let Some(&last) = s.path.last().filter(|&&p| !net.edge_kind[path_edge(p) as usize].spec().ring) else { continue };
                 let other_first = sp[1 - r].as_ref().and_then(|o| o.path.first().copied());
                 let terminal = other_first.is_none_or(|of| net.path_nodes(last).1 != net.path_nodes(of).0 || net.turns_back(last, of));
                 if !terminal {
@@ -1293,7 +1294,7 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let tg = x.rail.tangent(cs, if flip { -ahead } else { ahead });
                 let st = kept.then(|| stored[r][i]);
                 let (side, place, pin) = st.map_or((-1.0, -1.0, -1.0), |q| {
-                    let pin = crate::track::runs::end_pin(stored, r, i) == crate::track::runs::Pin::Pinned;
+                    let pin = net.circuit(l).arriving(r, i).is_pinned();
                     (q.side as f64, q.place.map_or(-1.0, |p| p as f64), pin as u8 as f64)
                 });
                 let seg = ls.runs[via_run].segs[j];

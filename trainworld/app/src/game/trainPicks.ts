@@ -4,7 +4,6 @@
 import type { MessageKey } from "../i18n";
 import type { Icon } from "../map/icons";
 import { LINE_TYPE_BY_ID, modeShown } from "./modes";
-import { nextRules } from "./trackBuild";
 import { TRAIN_TYPES } from "./trackSpecs";
 import type { TrainType } from "./trainTypes";
 import type { LineStats } from "./types";
@@ -32,6 +31,5 @@ export function carsAs(st: Pick<LineStats, "type" | "cars" | "carsSet">, type: T
 
 /** The types offered to a line that runs `type`. */
 export function picksFor(type: TrainType | undefined): TrainPick[] {
-  if (!nextRules()) return ["train", "highSpeed"];
   return (Object.keys(TRAIN_PICKS) as TrainPick[]).filter((p) => p !== "highSpeed" || type === p || modeShown("hsr"));
 }

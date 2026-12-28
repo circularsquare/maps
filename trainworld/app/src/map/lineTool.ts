@@ -13,115 +13,135 @@ import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
-import { gameStamp, queryClock, type EditAnswer } from "../workers/clockClient";
+import type { LineVia } from "../game/types";
+import { gameStamp, queryClock } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { slotLines } from "./trackStrokes";
 import { ANY_PLACE } from "./stopCircleLayout";
-import { type StopTier } from "./stopMarkers";
+import { spotOf, type StopHit, type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
 import { edgeById, railAt, railReach } from "./trackSnap";
 import { hoverPath } from "./lineToolAhead";
-import { clearXoHover, xoAt } from "./xoDrop";
+import { clearXoHover, type DroppableXo, xoAt } from "./xoDrop";
 import type { Tools } from "./tools";
+
+type Edit<K extends EditOp["op"]> = Extract<EditOp, { op: K }>;
+type TrackSpot = { edge: number; slot: number; at: number };
+
+/** What the pointer is on in the line tool, with the edit a click there sends. */
+export type Aim =
+  /** a station's mark, one of its platform circles or the station as drawn */
+  | { op: Edit<"toggleStop" | "oneWayStop" | "platformStop" | "dropExactStop" | "addExactStopAfter">; mark: StopHit }
+  /** `over`: the mark on top of the track */
+  | { op: Edit<"lineVia">; over: StopHit | null }
+  | { op: Edit<"dropVia">; via: LineVia }
+  | { op: Edit<"dropCrossover">; xo: DroppableXo }
+  /** a station that can't be a stop */
+  | { refused: StopHit }
+  /** nothing a click can act on: what it says instead, if anything */
+  | { hint: string | null; bad: boolean; rowGone?: boolean };
+
+const armedRow = () => {
+  const add = stopRowAdd.peek();
+  return add?.mode === "rail" && add.line === lineDraft.peek().line ? add : null;
+};
+
+/** The waypoint the armed row is under has been moved or taken out. */
+const rowGone = (): Aim => ({ hint: tr("tools.stopFailed"), bad: true, rowGone: true });
+
+/** What is under the pointer, topmost first: the one answer the hover and the click both act on (docs/ui-building.md). */
+export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim | null {
+  const line = lineDraft.peek().line, stops = tk.stops, n = tk.pickNet;
+  if (line === null || !stops || !n) return null;
+  const shift = shiftKey && !touchInput.peek();
+  const onMark = stops.hit(px, py);
+  const onStation = (): StopHit | null => {
+    const i = tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 7);
+    return i < 0 ? null : { id: n.stationIds[i], side: null, place: 0 };
+  };
+  const waypoint = (pin: ReturnType<typeof rowPosition> | undefined): Aim => {
+    const spot = viaTrack(tk, px, py);
+    if (!spot) return { hint: tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), bad: true };
+    return pin === null ? rowGone() : { op: { op: "lineVia", line, ...spot, ...pin }, over: onMark };
+  };
+  const row = armedRow();
+  if (row?.kind === "waypoint") return waypoint(rowPosition(line, row));
+  if (row) {
+    const mark = onMark ?? onStation();
+    if (!mark) return { hint: tr("exactStops.addStopHint"), bad: true };
+    if (stops.isRefused(mark.id)) return { refused: mark };
+    const pin = rowPosition(line, row);
+    return pin ? { op: stopAfter(line, pin, mark), mark } : rowGone();
+  }
+  if (shift && onMark?.place === ANY_PLACE) return { hint: null, bad: false };
+  // T-3981, T-5203
+  if (shift && stops.isExact()) return waypoint(undefined);
+  const station = (mark: StopHit): Aim =>
+    stops.isRefused(mark.id) ? { refused: mark } : { op: { op: shift ? "oneWayStop" : "toggleStop", line, station: Number(mark.id) }, mark };
+  if (onMark) return onMark.side === null ? station(onMark) : { op: stops.circleOp(line, onMark), mark: onMark };
+  const dot = stops.viaAt(px, py);
+  if (dot) return { op: { op: "dropVia", line, index: dot.via.index }, via: dot.via };
+  const xo = shift ? null : xoAt(tk, px, py);
+  if (xo) return { op: { op: "dropCrossover", line, at: xo.at }, xo };
+  const drawn = onStation();
+  if (drawn) {
+    const aim = station(drawn);
+    // T-5122: where a station shows its circles, only a circle is a stop
+    return "op" in aim && stops.isExact() && stops.hasPlats(drawn.id) ? { hint: tr("tools.exactPlatHint", { touch: mobileDevice() }), bad: false } : aim;
+  }
+  return shift ? waypoint(undefined) : null;
+}
 
 export function lineClick(tk: Tools, e: MapMouseEvent) {
   hoverPath(null);
-  if (tk.busStops?.active) return tk.busStops.click(e.point.x, e.point.y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
-  const n = tk.pickNet;
-  if (!n) return;
-  if (e.originalEvent.shiftKey && tk.stops?.pickPlatform(e.point.x, e.point.y)?.place === ANY_PLACE) return;
+  const { x, y } = e.point;
+  if (tk.busStops?.active) return tk.busStops.click(x, y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
+  if (!tk.pickNet) return;
   // T-4984: the touch Waypoint button is waiting for a tap on a track
   if (viaTap.peek()) {
     viaTap.value = false;
-    const via = tk.viaTrack(e.point.x, e.point.y);
+    const via = tk.viaTrack(x, y);
     if (via) return tk.addVia(via);
     say(tr("toolNotes.viaTap"), true);
     return;
   }
-  const draftLine = lineDraft.peek().line;
-  const rowAdd = stopRowAdd.peek();
-  if (rowAdd?.mode === "rail" && rowAdd.line === draftLine && tk.stops) {
-    if (rowAdd.kind === "waypoint") {
-      const via = tk.viaTrack(e.point.x, e.point.y);
-      if (via) {
-        stopRowAdd.value = null;
-        tk.stops.clearTag();
-        tk.addVia(via, rowAdd);
-        return;
-      }
-      say(tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), true);
-      return;
-    }
-    const hit = tk.stops.pickPlatform(e.point.x, e.point.y);
-    if (hit) {
-      if (tk.stops.isRefused(hit.id)) return tk.stops.activate(hit.id, e.point.x, e.point.y, false);
-      stopRowAdd.value = null;
-      tk.stops.clearTag();
-      addExactStopAfter(tk, draftLine, rowAdd, Number(hit.id), hit.side ?? 2, hit.side !== null ? hit.place : 255);
-      return;
-    }
-    const stIdx = tk.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => tk.screen(x, y), 7);
-    if (stIdx >= 0) {
-      const id = n.stationIds[stIdx];
-      if (tk.stops.isRefused(id)) return tk.stops.activate(id, e.point.x, e.point.y);
-      stopRowAdd.value = null;
-      tk.stops.clearTag();
-      addExactStopAfter(tk, draftLine, rowAdd, Number(id), 2, 255);
-      return;
-    }
-    say(tr("exactStops.addStopHint"), true);
+  if (tk.stops?.swallowed()) return;
+  const aim = aimAt(tk, x, y, e.originalEvent.shiftKey);
+  if (!aim) {
+    if (!tk.routeMarks?.dismissAt(x, y)) say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
     return;
   }
-  // T-3981, T-5203: in exact mode, Shift+click on a circle or track adds a waypoint there; a miss refuses instead of falling through
-  if (e.originalEvent.shiftKey && tk.stops?.isExact() && !touchInput.peek()) {
-    const via = tk.viaTrack(e.point.x, e.point.y);
-    if (via) return tk.addVia(via);
-    say(tr("toolNotes.exactWaypointHint", { touch: false }), true);
-    return;
-  }
-  // a toggle marker (T-233, map/stopMarkers.ts) is on top of the station
-  const marker = tk.stops?.pick(e.point.x, e.point.y);
-  if (marker) {
-    tk.stops!.activate(marker, e.point.x, e.point.y, e.originalEvent.shiftKey);
-    return;
-  }
-  // T-4929: a waypoint's dot takes it out
-  if (tk.stops?.clickVia(e.point.x, e.point.y)) return;
-  // T-6127: a click on a proposed blueprint auto crossover drops it for this line (Shift+click stays Add waypoint)
-  if (!(e.originalEvent.shiftKey && !touchInput.peek())) {
-    const xo = xoAt(tk, e.point.x, e.point.y);
-    if (xo !== null) {
-      clearXoHover(tk, true);
-      dropCrossover(tk, xo.at);
-      return;
-    }
-  }
-  const station = tk.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => tk.screen(x, y), 7);
-  const hit = station >= 0 ? Number(n.stationIds[station]) : -1;
-  if (hit < 0) {
-    // T-4929: Shift on track puts a waypoint there, as on water with a ferry line
-    const shiftVia = e.originalEvent.shiftKey && !touchInput.peek();
-    const via = shiftVia ? tk.viaTrack(e.point.x, e.point.y) : null;
-    if (via) return tk.addVia(via);
-    if (shiftVia) say(tr("toolNotes.exactWaypointHint", { touch: false }), true);
-    else if (!tk.routeMarks?.dismissAt(e.point.x, e.point.y)) say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
-    return;
-  }
-  // a port or BRT station has no marker, so its refusal is here
-  if (tk.stops?.isRefused(String(hit))) return tk.stops.activate(String(hit), e.point.x, e.point.y);
-  // T-5122: in exact mode, when platform circles are shown for a station, only clicking a circle toggles that platform
-  if (tk.stops?.isExact() && tk.stops.hasPlats(String(hit))) {
-    say(tr("tools.exactPlatHint", { touch: mobileDevice() }));
-    return;
-  }
-  tk.toggleStop(hit, e.originalEvent.shiftKey);
+  const row = armedRow();
+  const disarm = () => {
+    if (!row) return;
+    stopRowAdd.value = null;
+    tk.stops!.clearTag();
+  };
+  if ("hint" in aim) {
+    if (aim.rowGone) disarm();
+    if (aim.hint !== null) say(aim.hint, aim.bad);
+  } else if ("refused" in aim) tk.stops!.activate(aim.refused, x, y);
+  else if ("over" in aim) {
+    disarm();
+    const { edge, slot, at } = aim.op;
+    addVia(tk, { edge, slot, at }, row ?? undefined);
+  } else if ("via" in aim) {
+    tk.stops!.viaGone(aim.via);
+    dropVia(tk, aim.op.index);
+  } else if ("xo" in aim) {
+    clearXoHover(tk, true);
+    dropCrossover(tk, aim.xo.at);
+  } else if (row) {
+    disarm();
+    addExactStopAfter(tk, row, aim.mark);
+  } else tk.stops!.activate(aim.mark, x, y, aim.op.op === "oneWayStop");
 }
 
 /** T-4929: the track under the pointer a waypoint could go on: its piece, the track of it in `slot` (0 on single track) and
  * the share of the way along the piece */
-export function viaTrack(tk: Tools, px: number, py: number): { edge: number; slot: number; at: number } | null {
+export function viaTrack(tk: Tools, px: number, py: number): TrackSpot | null {
   return tk.stops?.hasLine() ? trackPoint(tk, px, py) : null;
 }
 
@@ -155,7 +175,8 @@ export function trackPoint(tk: Tools, px: number, py: number, skipBusways = fals
   return hit;
 }
 
-// An earlier queued edit may have moved or removed the waypoint before this click reaches the worker.
+/** Where the armed row's button adds. Null once its waypoint has been moved or taken out, as an earlier queued edit may do
+ * before the click's turn. */
 function rowPosition(id: number, position: RailAddPosition) {
   const w = clickWorld();
   const line = w?.save.lines.find((l) => l.num === id);
@@ -166,117 +187,73 @@ function rowPosition(id: number, position: RailAddPosition) {
   }
   const { via, insert } = position;
   const current = w?.lineStats[line.id]?.vias?.find((v) => v.index === via.index);
-  if (!current || current.edge !== via.edge || current.slot !== via.slot || current.at !== via.at || current.run !== via.run || current.gap !== via.gap) {
-    say(tr("tools.stopFailed"), true);
-    return null;
-  }
+  if (!current || current.edge !== via.edge || current.slot !== via.slot || current.at !== via.at || current.run !== via.run || current.gap !== via.gap) return null;
   return { run: via.run, after: via.gap, insert };
 }
 
-/** T-4929: the waypoint put on the line being edited; it waits its turn among the stop edits, as the route it makes
- * depends on the stops before it */
-export function addVia(tk: Tools, at: { edge: number; slot: number; at: number }, after?: RailAddPosition) {
+type RowSpot = NonNullable<ReturnType<typeof rowPosition>>;
+
+const stopAfter = (line: number, pin: RowSpot, { id, side, place }: StopHit): Edit<"addExactStopAfter"> =>
+  ({ op: "addExactStopAfter", line, run: pin.run, after: pin.after, insert: pin.insert, station: Number(id), side: side ?? 2, place: side === null ? 255 : place });
+
+/** `rowPosition` at the click's turn, with a notice where it is gone. */
+function rowNow(line: number, after: RailAddPosition): RowSpot | null {
+  const pin = rowPosition(line, after);
+  if (!pin) say(tr("tools.stopFailed"), true);
+  return pin;
+}
+
+/** Sends `make`'s edit of the line being edited in its turn among the stop edits, as what it does depends on the stops before
+ * it. `edit` puts a refusal's reason in the notice; for a click on track the tag says it too, or it would go on offering that
+ * click (T-5237). An offer of crossovers asks instead. `station`: the one clicked. `undo` puts back what the click showed
+ * ahead. */
+function sendLineEdit(tk: Tools, make: (line: number) => EditOp | null | Promise<EditOp | null>, { station, undo }: { station?: number; undo?: () => void } = {}): Promise<void> {
   const id = lineDraft.peek().line, game = gameStamp.peek();
-  if (id === null) return;
+  if (id === null) return Promise.resolve();
   const go = async () => {
-    if (game !== gameStamp.peek() || (!after && !clickWorld()?.save.lines.some((l) => Number(l.id) === id))) return;
-    const pin = after && rowPosition(id, after);
-    if (pin === null) return;
-    const op: EditOp = { op: "lineVia", line: id, ...at, ...pin };
+    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
+    const op = await make(id);
+    if (!op || game !== gameStamp.peek()) return;
     const a = await edit(op, false, false, "rows", game);
     if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id);
-    else viaRefused(tk, op, a);
+    const spot = station === undefined ? spotOf(op) : String(station);
+    if (a.ok) return stopEdited(tk, id, a.clickTier, spot);
+    undo?.();
+    if (a.crossoverOffer) return;
+    const why = a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed");
+    if (!a.issues.length) say(why, true);
+    if (station === undefined) tk.stops?.refuseAt(why, spot);
   };
-  void queueStopEdit(go).catch(() => {
+  return queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
   });
 }
 
-/** T-6127 / T-5834: drop the proposed blueprint auto crossover at plane spot `at` for the line being edited, queued with stop edits. */
+export function addVia(tk: Tools, at: TrackSpot, after?: RailAddPosition) {
+  void sendLineEdit(tk, (line) => {
+    const pin = after && rowNow(line, after);
+    return pin === null ? null : { op: "lineVia", line, ...at, ...pin };
+  });
+}
+
 function dropCrossover(tk: Tools, at: [number, number]) {
-  const id = lineDraft.peek().line, game = gameStamp.peek();
-  if (id === null) return;
-  const go = async () => {
-    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const op: EditOp = { op: "dropCrossover", line: id, at };
-    const a = await edit(op, false, false, "rows", game);
-    if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id);
-  };
-  void queueStopEdit(go).catch(() => {
-    if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
-  });
+  void sendLineEdit(tk, (line) => ({ op: "dropCrossover", line, at }));
 }
 
-/** T-4929: waypoint `index` of the line being edited taken out */
-export function dropVia(tk: Tools, index: number) {
-  const id = lineDraft.peek().line, game = gameStamp.peek();
-  if (id === null) return;
-  const go = async () => {
-    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const op: EditOp = { op: "dropVia", line: id, index };
-    const a = await edit(op, false, false, "rows", game);
-    if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id);
-    else {
-      viaRefused(tk, op, a);
-      tk.stops?.resetVias();
-    }
-  };
-  void queueStopEdit(go).catch(() => {
-    if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
-  });
+function dropVia(tk: Tools, index: number) {
+  void sendLineEdit(tk, (line) => ({ op: "dropVia", line, index }), { undo: () => tk.stops?.resetVias() });
 }
 
-/** T-4984: waypoint `index` of the line being edited moved to `at` as one edit */
-export function moveVia(tk: Tools, index: number, at: { edge: number; slot: number; at: number }) {
-  const id = lineDraft.peek().line, game = gameStamp.peek();
-  if (id === null) return;
-  const go = async () => {
-    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const op: EditOp = { op: "moveVia", line: id, index, ...at };
-    const a = await edit(op, false, false, "rows", game);
-    if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id);
-    else {
-      viaRefused(tk, op, a);
-      tk.stops?.resetVias();
-    }
-  };
-  void queueStopEdit(go).catch(() => {
-    if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
-  });
+export function moveVia(tk: Tools, index: number, at: TrackSpot) {
+  void sendLineEdit(tk, (line) => ({ op: "moveVia", line, index, ...at }), { undo: () => tk.stops?.resetVias() });
 }
 
-/** T-5237: a refused waypoint edit's reason at the pointer as well as in the notice (whose words `edit` gave unless the
- * worker had none), so the tag there no longer offers "Add waypoint"; an offer of crossovers asks instead */
-function viaRefused(tk: Tools, op: EditOp, a: EditAnswer) {
-  if (a.crossoverOffer) return;
-  const why = a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed");
-  if (!a.issues.length) say(why, true);
-  tk.stops?.refuseAt(why);
-}
-
-function addExactStopAfter(tk: Tools, id: number, after: RailAddPosition, station: number, side: number, place: number) {
+function addExactStopAfter(tk: Tools, after: RailAddPosition, mark: StopHit) {
   stopClick();
-  const game = gameStamp.peek();
-  const go = async () => {
-    if (game !== gameStamp.peek()) return;
-    const pin = rowPosition(id, after);
-    if (!pin) return;
-    const op: EditOp = { op: "addExactStopAfter", line: id, run: pin.run, after: pin.after, insert: pin.insert, station, side, place };
-    const a = await edit(op, true, false, "rows", game);
-    if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id);
-    else if (!a.crossoverOffer) {
-      tk.stops?.clearHot();
-      say(a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed"), true);
-    }
-  };
-  void queueStopEdit(go).catch(() => {
-    if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
-  });
+  void sendLineEdit(tk, (line) => {
+    const pin = rowNow(line, after);
+    return pin && stopAfter(line, pin, mark);
+  }, { station: Number(mark.id), undo: () => tk.stops?.clearHot() });
 }
 
 /** Add the station as a stop, or take it out if the line stops there (T-233), every visit of it (T-3109: a click
@@ -330,33 +307,22 @@ async function lastStopAt(id: number, plat: string): Promise<EditOp | null> {
 /** T-4749, a platform button: that platform of the station on or off for the line (`platformStop`), its other
  * platform as it was; it waits its turn, as a shift-click does, since what it does depends on the stops before it. */
 export function platformStop(tk: Tools, station: number, side: number, place: number) {
-  const id = lineDraft.peek().line, game = gameStamp.peek();
+  const id = lineDraft.peek().line;
   if (id === null) return;
-  const twice = tk.stops?.numberedTwice(station, side, place);
-  const go = async () => {
-    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const last = twice ? await lastStopAt(id, `${station}/${side}/${place}`) : null;
-    if (game !== gameStamp.peek()) return;
-    const op: EditOp = last ?? { op: "platformStop", line: id, station, side, place, autoFast: tk.autoFast(id) };
-    const a = await edit(op, true, false, "rows", game);
-    if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id, a.clickTier, station);
-    else if (!a.crossoverOffer) {
-      tk.stops?.clearHot();
-      say(a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed"), true);
-    }
-  };
-  void queueStopEdit(go).catch(() => {
-    if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
-  }).finally(() => tk.stops?.settlePlatform(id, station, side));
+  const twice = tk.stops?.circleOp(id, { id: String(station), side, place }).op === "dropExactStop";
+  void sendLineEdit(tk, async (line) => {
+    const last = twice ? await lastStopAt(line, `${station}/${side}/${place}`) : null;
+    return last ?? { op: "platformStop", line, station, side, place, autoFast: tk.autoFast(line) };
+  }, { station, undo: () => tk.stops?.clearHot() }).finally(() => tk.stops?.settlePlatform(id, station, side));
 }
 
-/** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's type and colour. */
-function stopEdited(tk: Tools, id: number, clickTier?: [number, number], station?: number) {
+/** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's type and colour. `spot`: what was
+ * clicked (`spotOf`). */
+function stopEdited(tk: Tools, id: number, clickTier: [number, number] | undefined, spot: string) {
   if (tool.peek() === "line" && lineDraft.peek().line === id) {
     const latest = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
     if (latest) lineDraft.value = { line: id, stops: latest.stops.map(Number) };
-    if (clickTier?.[0] === 4 && station !== undefined) tk.stops?.noteReversal(station, clickTier[1]);
+    if (clickTier?.[0] === 4) tk.stops?.noteReversal(spot, clickTier[1]);
   }
   tk.noteFast(id);
   void settleNewLineColour(id);
@@ -398,7 +364,7 @@ async function toggle(tk: Tools, station: number, id: number, game: number, refu
   // T-2766: answered once the world holds it, its network once the clicks stop
   const a = await edit(change, false, false, "rows", game);
   if (game !== gameStamp.peek()) return;
-  if (a.ok) stopEdited(tk, id, a.clickTier, station);
+  if (a.ok) stopEdited(tk, id, a.clickTier, String(station));
   else {
     if (!a.crossoverOffer) {
       tk.stops?.clearHot();

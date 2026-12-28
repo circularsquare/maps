@@ -19,34 +19,30 @@ pub(crate) fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
     i == 0 && !balloon && exact_closed(run)
 }
 
-/// Whether `runs[r][i]` on an exact rail line has no side set yet (`EXACT_ONLY`),
-/// excluding ring lap leave copies and `Pin::Any` ends (reading `end_pin` so a departing copy of an Any end is skipped).
-pub(crate) fn exact_stop_blank(runs: &Runs, r: usize, i: usize, balloon: bool) -> bool {
-    !leave_copy(&runs[r], i, balloon)
-        && end_pin(runs, r, i) != Pin::Any
-        && runs[r][i].side == EXACT_ONLY
+/// Whether stop `(r, i)` of an exact rail line has no side set yet (`EXACT_ONLY`), where trains arrive at it: not a ring
+/// lap's leave copy, nor an end open to any platform.
+pub(crate) fn exact_stop_blank(c: &Circuit, r: usize, i: usize, balloon: bool) -> bool {
+    let s = c.runs()[r][i];
+    c.arrival(r, i) == (r, i) && !leave_copy(&c.runs()[r], i, balloon) && s.pin != Pin::Any && s.side == EXACT_ONLY
 }
 
 /// Fill every side-blank stop of an exact rail line with `facing_stand` as `Pin::Auto`.
-pub(crate) fn fill_exact_blanks(net: &Network, runs: &mut Runs, balloon: bool) -> bool {
+pub(crate) fn fill_exact_blanks(net: &Network, c: &mut Circuit, balloon: bool) -> bool {
     let mut changed = false;
     for r in 0..2 {
-        let n = runs[r].len();
-        for i in 0..n {
-            if !exact_stop_blank(runs, r, i, balloon) {
+        for i in 0..c.runs()[r].len() {
+            if !exact_stop_blank(c, r, i, balloon) {
                 continue;
             }
-            let prev = i.checked_sub(1).map(|k| runs[r][k].node);
-            let next = (i + 1 < n).then(|| runs[r][i + 1].node);
-            let node = runs[r][i].node;
-            if let Some((side, place)) = net.facing_stand(node, prev, next) {
-                let s = &mut runs[r][i];
-                if s.is_pinned() && s.node != s.serves {
-                    s.serves = s.node;
-                }
-                s.side = side;
-                s.place = place;
-                s.pin = Pin::Auto;
+            let run = &c.runs()[r];
+            let prev = i.checked_sub(1).map(|k| run[k].node);
+            if let Some((side, place)) = net.facing_stand(run[i].node, prev, run.get(i + 1).map(|s| s.node)) {
+                c.change_stop(r, i, |s| {
+                    if s.is_pinned() && s.node != s.serves {
+                        s.serves = s.node;
+                    }
+                    (s.side, s.place, s.pin) = (side, place, Pin::Auto);
+                });
                 changed = true;
             }
         }
@@ -369,26 +365,6 @@ pub fn all_nodes(runs: &Runs) -> Vec<u32> {
     out
 }
 
-/// Whether `(r, i)` is a shared end's departing copy on an open two-way line (its arriving copy is the other run's
-/// last).
-pub fn departing(runs: &Runs, r: usize, i: usize) -> bool {
-    i == 0
-        && !exact_closed(&runs[0])
-        && runs[0].len() >= 2
-        && runs[1].len() >= 2
-        && runs[1 - r].last().is_some_and(|a| a.node == runs[r][0].node)
-}
-
-/// Effective pin of stop `(r, i)`: a shared end's departing copy reads its arriving copy's pin; every other stop reads
-/// its own.
-pub fn end_pin(runs: &Runs, r: usize, i: usize) -> Pin {
-    if departing(runs, r, i) {
-        runs[1 - r].last().unwrap().pin
-    } else {
-        runs[r][i].pin
-    }
-}
-
 /// Whether the arriving end of run `r` is at `node` with a player-picked platform. Where stored `runs[r]` is empty
 /// (a one-way loop whose run 1 is copied from run 0), reads `runs[0]`.
 pub fn end_platform_set(runs: &Runs, r: usize, node: u32) -> bool {
@@ -420,12 +396,13 @@ pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs 
 
 /// A train visits both runs of an open line, but only one lap of a loop. Count the most visits
 /// to a platform on any one trip, ignoring the repeated closing stop and shared departures.
-fn exact_platform_counts(stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
+fn exact_platform_counts(line: &Circuit) -> Vec<((u32, u8, Option<u8>), usize)> {
+    let stops = line.runs();
     let mut counts: Vec<((u32, u8, Option<u8>), [usize; 2])> = vec![];
     for (r, run) in stops.iter().enumerate() {
         let slice = if exact_closed(run) { &run[..run.len() - 1] } else { &run[..] };
         for (i, s) in slice.iter().enumerate() {
-            if !s.is_pinned() || departing(stops, r, i) {
+            if !s.is_pinned() || line.arrival(r, i) != (r, i) {
                 continue;
             }
             let k = s.plat_key();
@@ -445,15 +422,14 @@ fn exact_platform_counts(stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
 /// Whether `new` introduces a duplicate same-platform stop compared to `old` (disallowed except explicit
 /// "Add a stop after"; existing duplicates stay allowed during unrelated edits). Shared termini and
 /// single-ended dead-end switchback stations (`node_ports.n <= 1`) are exempt across runs.
-pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
-    let counts = |stops: &Runs| -> Vec<((u32, u8, Option<u8>), usize)> {
-        let mut c = exact_platform_counts(stops);
+pub fn exact_stops_has_new_dup(net: &Network, old: &Circuit, new: &Circuit) -> bool {
+    let counts = |line: &Circuit| -> Vec<((u32, u8, Option<u8>), usize)> {
+        let stops = line.runs();
+        let mut c = exact_platform_counts(line);
         if !exact_closed(&stops[0]) && !stops[0].is_empty() && !stops[1].is_empty() {
-            let r0_end = stops[0].len() - 1;
-            let r1_end = stops[1].len() - 1;
             let mut seen_dead: Vec<(u32, u8, Option<u8>)> = vec![];
             for (i, es) in stops[0].iter().enumerate() {
-                if !es.is_pinned() || departing(stops, 0, i) {
+                if !es.is_pinned() || line.arrival(0, i) != (0, i) {
                     continue;
                 }
                 let k = es.plat_key();
@@ -465,7 +441,7 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
                     continue;
                 }
                 let in_r1_interior = stops[1].iter().enumerate().any(|(j, b)| {
-                    b.is_pinned() && !departing(stops, 1, j) && b.plat_key() == k && !(i == 0 && j == r1_end) && !(i == r0_end && j == 0)
+                    b.is_pinned() && line.arrival(1, j) == (1, j) && b.plat_key() == k
                 });
                 if in_r1_interior {
                     seen_dead.push(k);
@@ -494,9 +470,8 @@ impl Network {
         if !d.exact || d.bus.is_some() || d.ferry.is_some() || allow_dup {
             return false;
         }
-        static EMPTY: Runs = [Vec::new(), Vec::new()];
-        let old = if self.line_ok(id) { self.line_runs(id) } else { &EMPTY };
-        exact_stops_has_new_dup(self, old, d.circuit.runs())
+        let old = if self.line_ok(id) { self.circuit(id) } else { &Circuit::default() };
+        exact_stops_has_new_dup(self, old, &d.circuit)
     }
 }
 
@@ -520,38 +495,24 @@ pub fn has_plat(net: &Network, runs: &Runs, station: u32, side: u8, place: u32, 
     runs[0].iter().chain(&runs[1]).any(|s| matches_plat(net, s, station, side, place, first_place))
 }
 
-/// The twin of stop `runs[r][idx]` where it is a shared end: the other run's copy on an open line,
-/// the same lap's closing/first copy on a balloon, or the first (leave) copy for a ring lap's closing copy.
+/// The other copy of stop `runs[r][idx]` where it is a loop's end: the lap's closing or first copy on a balloon, or the
+/// first (leave) copy for a ring lap's closing copy. None on an open line, whose runs share an end (`Circuit::arrival`).
 pub fn end_twin(runs: &Runs, r: usize, idx: usize, balloon: bool) -> Option<(usize, usize)> {
-    let node = runs[r].get(idx)?.node;
-    if exact_closed(&runs[r]) {
-        let last = runs[r].len() - 1;
-        let j = if balloon && idx == 0 {
-            last
-        } else if idx == last {
-            0
-        } else {
-            return None;
-        };
-        return (runs[r][j].node == node).then_some((r, j));
-    }
-    let o = 1 - r;
-    if runs[0].len() < 2 || runs[1].len() < 2 || exact_closed(&runs[0]) {
+    if !exact_closed(&runs[r]) {
         return None;
     }
-    let j = if idx + 1 == runs[r].len() { 0 } else if idx == 0 { runs[o].len() - 1 } else { return None };
-    (runs[o][j].node == node).then_some((o, j))
+    let last = runs[r].len() - 1;
+    if balloon && idx == 0 { Some((r, last)) } else { (idx == last).then_some((r, 0)) }
 }
 
-/// Remove stop `(run, idx)`, also removing its closing twin on a closed loop or its shared-terminus twin
-/// in the other run. Returns false if out of bounds.
+/// Remove stop `(run, idx)` of a loop, with its closing twin, or of a line without a way back. Returns false if out of
+/// bounds.
 pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     let r = run.min(1);
     if idx >= runs[r].len() {
         return false;
     }
     let was_closed = exact_closed(&runs[r]);
-    let twin = (!was_closed).then(|| end_twin(runs, r, idx, false)).flatten();
     runs[r].remove(idx);
     if was_closed && idx == 0 {
         runs[r].pop();
@@ -561,11 +522,6 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
             runs[r].remove(0);
         }
         reclose_exact_loop(&mut runs[r], true);
-    } else if let Some((o, j)) = twin {
-        runs[o].remove(j);
-    }
-    if !was_closed {
-        share_ends(runs, crate::track::net::LoopKind::None);
     }
     // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
     if runs[0].is_empty() {
@@ -574,24 +530,16 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     true
 }
 
-/// Take off every stop `keep(run_idx, stop_idx, stop)` refuses. A shared end's departing copy follows its arrival, so the
-/// end is dropped or kept whole.
+/// Take off every stop `keep(run_idx, stop_idx, stop)` refuses.
 pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
-    let keep_dep = [0, 1].map(|r| {
-        departing(runs, r, 0).then(|| {
-            let last = runs[1 - r].len() - 1;
-            keep(1 - r, last, &runs[1 - r][last])
-        })
-    });
-    let keep_at = |r: usize, i: usize, s: &RunStop| if i == 0 { keep_dep[r].unwrap_or_else(|| keep(r, i, s)) } else { keep(r, i, s) };
     let mut changed = false;
     for (r, run) in runs.iter_mut().enumerate() {
         let before = run.len();
         let mut kept_ends = exact && was_closed[r];
         let mut i = 0;
         run.retain(|s| {
-            let k = keep_at(r, i, s);
+            let k = keep(r, i, s);
             if !k && (i == 0 || i + 1 == before) {
                 kept_ends = false;
             }
@@ -619,9 +567,6 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
             changed = true;
         }
         reclose_exact_loop(run, was_closed[r]);
-    }
-    if !was_closed[0] {
-        share_ends(runs, crate::track::net::LoopKind::None);
     }
     changed
 }
@@ -1015,10 +960,10 @@ pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<
 /// Settle every `Pin::Auto` stop in `runs` to the `(node, side, place)` its routed cycle `cy_runs`
 /// actually stopped at ("the path wins"). On an exact line (`exact`), each settled stop becomes `Pin::Pinned`,
 /// and a `Pin::Pinned` stop with blank fields (side `EXACT_ONLY`, or no platform at a by-track station) gets those
-/// blank fields filled once without rewriting any set field.
-pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool, vias: &Circuit) {
+/// blank fields filled once without rewriting any set field. `line` holds the line's waypoints, and which runs start at the
+/// other one's end: that stop is settled where trains arrive at it.
+pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool, line: &Circuit) {
     let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]], balloon).map(|x| x.map(|(_, p)| p));
-    let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
     // (before any stop settles on a stand-in: what the search went by)
     let shunt_m = net.shunt_m(&runs.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>()));
     for r in 0..2 {
@@ -1026,38 +971,39 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
         if runs[r].len() < 2 || path.is_empty() {
             continue;
         }
-        let dep0 = departing(runs, r, 0);
-        let pin0 = end_pin(runs, r, 0) == Pin::Pinned;
+        let n0 = net.path_nodes(path[0]).0;
+        let starts_at_end = line.arrival(r, 0) != (r, 0);
+        if starts_at_end {
+            let end = *runs[1 - r].last().unwrap();
+            let node = if !end.is_pinned() && n0 == end.serves { n0 } else { end.node };
+            runs[r][0] = RunStop { node, pin: Pin::Auto, ..end };
+        }
         let run = &mut runs[r];
         let last = run.len() - 1;
         let turning = balloon || !exact_closed(run);
-        // (with the other run unrouted, no way back, where the train stands first is unknown: a settled stop stays)
-        let in_unknown = ins[r].is_none() && !exact_closed(run) && has_other[r] && run[0].side < 2;
+        let pin0 = run[0].is_pinned();
         let fill0 = !pin0
             || (exact && (run[0].side == EXACT_ONLY || (run[0].place.is_none() && net.by_track(run[0].node))));
-        if fill0 && !in_unknown {
-            let n0 = net.path_nodes(path[0]).0;
-            if n0 == run[0].node || (!pin0 && n0 == run[0].serves) {
-                let (side, place) = net.start_stand(ins[r], path).unwrap_or((EXACT_ONLY, None));
-                let place = if net.by_track(n0) { place } else { None };
-                if !pin0 {
-                    run[0].node = n0;
-                    run[0].side = side;
-                    run[0].place = place;
-                    if exact && !dep0 && !(balloon && run[0].pin == Pin::Any) {
-                        run[0].pin = Pin::Pinned;
-                    }
-                } else if run[0].side == EXACT_ONLY {
-                    run[0].side = side;
-                    run[0].place = place;
-                } else if side == run[0].side {
-                    run[0].place = place;
+        if fill0 && !starts_at_end && (n0 == run[0].node || (!pin0 && n0 == run[0].serves)) {
+            let (side, place) = net.start_stand(ins[r], path).unwrap_or((EXACT_ONLY, None));
+            let place = if net.by_track(n0) { place } else { None };
+            if !pin0 {
+                run[0].node = n0;
+                run[0].side = side;
+                run[0].place = place;
+                if exact && !(balloon && run[0].pin == Pin::Any) {
+                    run[0].pin = Pin::Pinned;
                 }
+            } else if run[0].side == EXACT_ONLY {
+                run[0].side = side;
+                run[0].place = place;
+            } else if side == run[0].side {
+                run[0].place = place;
             }
         }
         let nodes: Vec<_> = run.iter().map(|s| s.node).collect();
         let stands = stand_list(&nodes, run);
-        let visits = serve_walk(net, &stands, &net.cycle_vias(&nodes, vias, r), shunt_m, path);
+        let visits = serve_walk(net, &stands, &net.cycle_vias(&nodes, line, r), shunt_m, path);
         for (k, s) in run.iter_mut().enumerate().skip(1) {
             if visits.served[k] {
                 let (node, side, place) = stand_at(net, &stands[k], path[visits.at[k] as usize - 1]).unwrap();
@@ -1368,67 +1314,16 @@ pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool
     runs[1].iter().any(|s| !in_run(&runs[0], s.serves) && !player_one(s) && !passes(s.serves) && !passes(s.node) && !one_way_by_track(net, s.serves) && !one_way_by_track(net, s.node))
 }
 
-/// Unify each shared end of `runs` (both ends of an open line; a balloon lap's closing and first stops) into one stop:
-/// on an open two-way line, where an end has no copy in the other run, promote it into both (keeping a Pinned pick
-/// with `one` cleared; blanking an Auto stop's side so routing sets the turn platform).
-/// A chosen platform takes precedence over an automatic arrival, including Any.
-/// On an open line the pin is stored once, on the arriving copy; the departing copy mirrors it as `Pin::Auto`.
+/// Make a balloon lap's closing and first stops one stop, a chosen platform before an automatic arrival, Any included.
+/// Nothing to do for any other line: `Circuit` holds an open line's ends once.
 pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
-    let pick = RunStop::prefer_pinned;
-    if exact_closed(&runs[0]) {
-        if kind == crate::track::net::LoopKind::Balloon {
-            for run in runs.iter_mut().filter(|run| exact_closed(run)) {
-                let last = run.len() - 1;
-                let s = pick(run[last], run[0]);
-                (run[0], run[last]) = (s, s);
-            }
-        }
+    if kind != crate::track::net::LoopKind::Balloon || !exact_closed(&runs[0]) {
         return;
     }
-    if !runs[0].is_empty() && !runs[1].is_empty() {
-        let promote = |s: RunStop| {
-            if s.is_pinned() {
-                RunStop { one: false, ..s }
-            } else {
-                RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..s }
-            }
-        };
-        let [r0, r1] = runs;
-        if r0.last().unwrap().node != r1[0].node {
-            if !r0.iter().any(|s| s.node == r1[0].node) {
-                r1[0] = promote(r1[0]);
-                r0.push(r1[0]);
-            } else if !r1.iter().any(|s| s.node == r0[r0.len() - 1].node) {
-                let k = r0.len() - 1;
-                r0[k] = promote(r0[k]);
-                r1.insert(0, r0[k]);
-            }
-        }
-        if r0[0].node != r1.last().unwrap().node {
-            let k = r1.len() - 1;
-            if !r0.iter().any(|s| s.node == r1[k].node) {
-                r1[k] = promote(r1[k]);
-                r0.insert(0, r1[k]);
-            } else if !r1.iter().any(|s| s.node == r0[0].node) {
-                r0[0] = promote(r0[0]);
-                r1.push(r0[0]);
-            }
-        }
-    }
-    if runs[0].len() >= 2 && runs[1].len() >= 2 {
-        let last0 = runs[0].len() - 1;
-        if runs[0][last0].node == runs[1][0].node {
-            let s = pick(runs[0][last0], runs[1][0]);
-            (runs[0][last0], runs[1][0]) = (s, RunStop { pin: Pin::Auto, ..s });
-        }
-        let last1 = runs[1].len() - 1;
-        if runs[1][last1].node == runs[0][0].node {
-            let s = pick(runs[1][last1], runs[0][0]);
-            (runs[1][last1], runs[0][0]) = (s, RunStop { pin: Pin::Auto, ..s });
-        }
-    } else if runs[0].len() == 1 && runs[1].len() == 1 && runs[0][0].same_plat(&runs[1][0]) {
-        runs[0][0] = pick(runs[0][0], runs[1][0]);
-        runs[1].clear();
+    for run in runs.iter_mut().filter(|run| exact_closed(run)) {
+        let last = run.len() - 1;
+        let s = run[last].prefer_pinned(run[0]);
+        (run[0], run[last]) = (s, s);
     }
 }
 
@@ -1454,7 +1349,7 @@ pub(super) fn serve_unserved(runs: &mut Runs, stops: &[u32]) {
 }
 
 impl LineData {
-    /// Which stations this line lists with `runs` (ends shared, `share_ends`): run 0's in order, and the stops only run 1
+    /// Which stations this line lists with `runs`: run 0's in order, and the stops only run 1
     /// makes, each by its place from that run's end. An exact line lists only a return-side one-way stop so (`one`), and
     /// only where run 1 stops at all of run 0's stations: its other stops of run 1 only are a route of its own. Lines
     /// whose runs share no order list run 0's alone.
@@ -1477,7 +1372,7 @@ impl LineData {
         (stops, back_only)
     }
 
-    /// The stations `sync_stops` would list for this line with `runs` (ends shared), in no set order.
+    /// The stations `sync_stops` would list for this line with `runs`, in no set order.
     pub(crate) fn stations(&self, net: &Network, runs: &Runs) -> Vec<u32> {
         let (mut stops, back_only) = self.listed(net, runs);
         stops.extend(back_only.iter().map(|&k| runs[1][runs[1].len() - 1 - k].serves));
@@ -1487,7 +1382,9 @@ impl LineData {
     /// Sole writer of the derived `stops` view from `self.runs`.
     /// Called by `Network::set_line` for every non-share rail line.
     pub fn sync_stops(&mut self, net: &Network) {
-        self.circuit.update_runs(net, |runs| share_ends(runs, self.loop_kind));
+        if self.balloon() {
+            self.circuit.update_runs(net, |runs| share_ends(runs, self.loop_kind));
+        }
         // Merge run-1-only stations (e.g. opposite-leg or return-side one-way stops) into `stops` where run 0 passes
         // them, since every reader matches the whole list against each run's path; one it doesn't pass goes just before
         // run 1's neighbouring stop.

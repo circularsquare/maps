@@ -130,7 +130,7 @@ fn real_auto_beats_departing_copy() {
     d.circuit.update_runs(&a.w.net, |runs| runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32);
     assert_eq!(at, Some((1, 1)));
-    d.circuit.update_runs(&a.w.net, |runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[1]), false));
+    super::platforms::move_visit(&a.w.net, &mut d, at.unwrap(), t, old.side, Some(others[1]));
     assert_eq!(d.circuit.runs()[1][2], old);
     assert_eq!(d.circuit.runs()[1][1], RunStop::pinned(t, old.side, Some(others[1])));
 
@@ -138,7 +138,7 @@ fn real_auto_beats_departing_copy() {
     d.circuit.update_runs(&a.w.net, |runs| runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32);
     assert_eq!(at, Some((1, 2)));
-    d.circuit.update_runs(&a.w.net, |runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[2]), false));
+    super::platforms::move_visit(&a.w.net, &mut d, at.unwrap(), t, old.side, Some(others[2]));
     assert_eq!(d.circuit.runs()[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
 }
 
@@ -1089,7 +1089,7 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
         let balloon = d.balloon();
         for r in 0..2 {
             for i in 0..d.circuit.runs()[r].len() {
-                if exact_stop_blank(d.circuit.runs(), r, i, balloon) {
+                if exact_stop_blank(&d.circuit, r, i, balloon) {
                     assert!(
                         a.w.net.facing_stand(d.circuit.runs()[r][i].node, i.checked_sub(1).map(|k| d.circuit.runs()[r][k].node), (i + 1 < d.circuit.runs()[r].len()).then(|| d.circuit.runs()[r][i + 1].node)).is_none(),
                         "line {l} run {r}[{i}] still blank despite competing side: {:?}",

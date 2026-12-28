@@ -74,6 +74,26 @@ fn t3103_badge_only_where_moves_cross() {
     let j = y_junction(&mut a, 12000.0, 2, 2);
     assert_eq!(a.set_flying(j, true), 0, "{}", a.issues());
     assert_eq!(flags(&a, j), 1);
+
+    // a branch whose rails cross the main's only past the node's first 200 m, or past its own first piece
+    let (r, th) = (7183.0, 0.1_f64);
+    let t = r * (th / 2.0).tan();
+    let y = 18000.0;
+    assert_eq!(a.add_route(&ends(free(0.0, y), free(3000.0, y)), &[], 2, false), 0, "{}", a.issues());
+    let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, y).1 < 1.0).unwrap();
+    let to = free(1000.0 + t + 800.0 * th.cos(), y - 800.0 * th.sin());
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1000.0, y, 0.0], to), &[1000.0 + t, y, r, 0.0], 2, false), 0, "{}", a.issues());
+    let slow = junction_near(&a, 1000.0, y);
+
+    let y = 21000.0;
+    assert_eq!(a.add_route(&ends(free(0.0, y), free(3000.0, y)), &[], 2, false), 0, "{}", a.issues());
+    let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, y).1 < 1.0).unwrap();
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1000.0, y, 0.0], free(1050.0, y - 3.0)), &[], 2, false), 0, "{}", a.issues());
+    let joint = test_util::node_near(&a, 1050.0, y - 3.0);
+    assert_eq!(a.add_route(&ends(test_util::at_node(&a, joint), free(2000.0, y - 600.0)), &[], 2, false), 0, "{}", a.issues());
+    let short = junction_near(&a, 1000.0, y);
+
+    assert_eq!([slow, short].map(|j| junction_crosses(&a.w.net, j)), [true; 2], "a gentle branch, a short first piece");
 }
 
 /// Every node with 3+ edge ends.

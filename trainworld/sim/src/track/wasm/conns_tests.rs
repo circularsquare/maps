@@ -1,7 +1,7 @@
 use super::trackpaths_tests::{api, at_node, ends, free, lay_auto, node_near};
 use crate::track::wasm::test_util::scenes::{chain, piece_between as piece, Chain};
 use super::*;
-use crate::track::wasm::lines::HopWay;
+use crate::track::wasm::hop_way::HopWay;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::wasm::test_util::{api_rich, api_rich_side, tool_station};
 
@@ -120,15 +120,11 @@ fn mates(a: &TrackApi, p: u32, slot: usize, n: u32) -> Vec<u32> {
     a.w.net.conns_at(n).iter().filter_map(|&(x, y)| if x == id { Some(y) } else if y == id { Some(x) } else { None }).collect()
 }
 
-/// Whether any two moves at node `n` cross each other (same check `capacity::move_conflicts` runs).
+/// Whether any two moves at node `n` cross each other.
 fn has_crossing_move(a: &TrackApi, n: u32) -> bool {
-    let nt = a.w.net.node_compiled(n);
-    let pos_pair = |(i, j): (u16, u16)| {
-        let (x, y) = (&nt.ends[i as usize], &nt.ends[j as usize]);
-        if a.w.net.compiled_port_side(n, x.port) == 0 { (x.pos, y.pos) } else { (y.pos, x.pos) }
-    };
-    let ps: Vec<(f32, f32)> = nt.moves.iter().copied().map(pos_pair).collect();
-    ps.iter().enumerate().any(|(i, x)| ps[i + 1..].iter().any(|y| (x.0 - y.0) * (x.1 - y.1) < 0.0))
+    let net = &a.w.net;
+    let ms: Vec<_> = net.node_compiled(n).moves.iter().map(|&(i, j)| net.move_ends(n, (i as usize, j as usize))).collect();
+    ms.iter().enumerate().any(|(i, &x)| ms[i + 1..].iter().any(|&y| net.moves_cross(n, x, y)))
 }
 
 /// T-4993 (T-4758 stage G, "the other way round"): 3 or 4 tracks drawn on from (or to) a double's end carry the double's
@@ -506,7 +502,6 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
             if (side > 0.0 && (s0, s1) == (0, 1)) || (side < 0.0 && (s0, s1) == (2, 3)) {
                 let net = &a.w.net;
                 let nt = net.node_compiled(j);
-                let places = net.node_move_places(j);
                 let end_ps = |ei: u16| -> (u32, usize) {
                     let tr = net.track(nt.ends[ei as usize].track);
                     (tr.piece, net.edge_recs[tr.piece as usize].slot_of(tr.key).unwrap() as usize)
@@ -521,9 +516,9 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
                 };
                 let outer_picked = if side > 0.0 { s0 } else { s1 };
                 for (i, m0) in nt.moves.iter().enumerate() {
-                    for (k, m1) in nt.moves[i + 1..].iter().enumerate() {
-                        let (p0, p1) = (places[i], places[i + 1 + k]);
-                        if (p0.0 - p1.0) * (p0.1 - p1.1) < 0.0 {
+                    for m1 in &nt.moves[i + 1..] {
+                        let ends = |m: &(u16, u16)| net.move_ends(j, (m.0 as usize, m.1 as usize));
+                        if net.moves_cross(j, ends(m0), ends(m1)) {
                             assert!(!(is_branch(m0) && is_branch(m1)), "rh {rh}, side {side}, ({s0},{s1}): branch moves cross each other");
                             let ok = (is_branch(m0) && through_slot(m1) == Some(outer_picked))
                                 || (is_branch(m1) && through_slot(m0) == Some(outer_picked));

@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_tram_curve_is_drawn_on_its_track() {
-        // a tram's tightest curve, 18 m, half a turn and back onto a straight
+        // a tight tram curve, half a turn and back onto a straight
         let r = 18.0;
         let arc = std::f64::consts::PI * r;
         let pos = |s: f64| if s < arc { (r * (s / r).sin(), r - r * (s / r).cos()) } else { (-(s - arc), 2.0 * r) };

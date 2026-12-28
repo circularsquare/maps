@@ -7,7 +7,7 @@ import { checkPlaceLayout } from "../map/linePlace";
 //
 // Every edit answers with an "edited" message and, if it applied, a new "state".
 
-import init, { set_heap_step, TrackApi, use_next_rules } from "../wasm/track/sim"; // the track model only (T-051)
+import init, { set_heap_step, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import trackWasmUrl from "../wasm/track/sim_bg.wasm?url";
 import { initWasm } from "./wasmInit";
 import { anchor, makeAnchor, setAnchor } from "../map/geo";
@@ -29,7 +29,7 @@ import type { EditOp, PreviewBox, RouteAsk, StationAt, ToClock } from "./protoco
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
-import { nextRules, setChannel } from "../game/trackBuild";
+import { setChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
@@ -284,7 +284,6 @@ async function dispatch(msg: ToClock) {
     ready = (async () => {
       const t0 = performance.now();
       cs.freezeMemory = (await initWasm(trackWasmUrl, () => init(),"clock worker")).memory; // i18n-ignore
-      if (nextRules()) use_next_rules();
       if (msg.heapStep) set_heap_step(msg.heapStep);
       // T-4014: a track model built from other sources than this page (a stale WASM build) would write saves the page
       // refuses as newer, or label newer bytes as its own

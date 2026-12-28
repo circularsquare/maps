@@ -1,5 +1,5 @@
 //! One remap carrying every positional reference (path entry, platform, waypoint, run stop) across a split,
-//! a join or an anchor cut (T-5532, R3/R22/R25/R32).
+//! a join or an anchor cut (T-5532, R3/R25/R32).
 
 use super::*;
 use crate::track::lateral::beside_s;

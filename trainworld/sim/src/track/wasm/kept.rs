@@ -19,6 +19,7 @@
 //! passages and station buildings.
 
 use super::*;
+use crate::track::compile::MoveEnds;
 use crate::track::loops::beside_nodes;
 use crate::track::net::{app_entry, with_part, PathEntry, Spreads};
 use crate::track::service::LineSvc;
@@ -496,7 +497,7 @@ fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
         for k in 0..SLOTS {
             for v in 0..width {
                 out.push(if v < has(r, k) {
-                    [l.prof_of(r, k, v as u8).phases.len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
+                    [l.drawn_phases(r, l.prof_of(r, k, v as u8)).len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
                 } else {
                     [0.0; 3]
                 });
@@ -932,19 +933,18 @@ impl Kept {
                 continue;
             }
             // as `move_conflicts`: each move on its tracks' whole entries, in the order of the app's entries
-            let mut moves: Vec<(f64, f64, PathEntry, PathEntry)> = m.keys().filter(|&&(p, q)| !n.turns_back(p, q)).map(|&(p, q)| {
+            let mut moves: Vec<(MoveEnds, PathEntry, PathEntry)> = m.keys().filter(|&&(p, q)| !n.turns_back(p, q)).filter_map(|&(p, q)| {
                 let (p, q) = (with_part(p, 0), with_part(q, 0));
-                let (pa, pb) = n.move_at(v, p, q);
-                (pa, pb, p, q)
+                Some((n.path_move(v, p, q)?, p, q))
             }).collect();
-            moves.sort_by(|a, b| (app_entry(a.2), app_entry(a.3), a.2, a.3).cmp(&(app_entry(b.2), app_entry(b.3), b.2, b.3)));
-            moves.dedup_by(|a, b| (a.2, a.3) == (b.2, b.3));
+            moves.sort_by_key(|m| (app_entry(m.1), app_entry(m.2), m.1, m.2));
+            moves.dedup_by(|a, b| (a.1, a.2) == (b.1, b.2));
             let mut out = vec![];
             for a in 0..moves.len() {
                 for b in a + 1..moves.len() {
                     let (x, y) = (&moves[a], &moves[b]);
-                    if (x.0 - y.0) * (x.1 - y.1) < 0.0 {
-                        out.push([v, app_entry(x.2), app_entry(x.3), app_entry(y.2), app_entry(y.3)]);
+                    if n.moves_cross(v, x.0, y.0) {
+                        out.push([v, app_entry(x.1), app_entry(x.2), app_entry(y.1), app_entry(y.2)]);
                     }
                 }
             }

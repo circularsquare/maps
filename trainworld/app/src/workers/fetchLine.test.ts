@@ -66,8 +66,7 @@ for (const id of ids) packs.fetchMarket(id);
 // a re-deal asks for a market again while it is under way
 packs.fetching.delete(`market:${ids[0]}`);
 packs.fetchMarket(ids[0]);
-// (the corridor file is one more, outside the line)
-check(open === FETCH_PLACES + 1 && !times(`${LAST}.bin`), `${open} downloads began, for ${FETCH_PLACES} places`);
+check(open === FETCH_PLACES && !times(`${LAST}.bin`), `${open} downloads began, for ${FETCH_PLACES} places`);
 
 activeCity.value = viewedZone.value = LAST;
 packs.ensure();

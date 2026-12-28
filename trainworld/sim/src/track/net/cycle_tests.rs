@@ -231,7 +231,7 @@ fn t6021_exact_loops_keep_no_partway() {
         "exact circle keeps going around the ring"
     );
     dc.exact = false;
-    dc.circuit.restand(|runs| for rs in &mut runs[0] {
+    dc.circuit.update_runs(net, |runs| for rs in &mut runs[0] {
         rs.pin = crate::track::runs::Pin::Auto;
         rs.place = None;
         rs.side = crate::track::runs::EXACT_ONLY;

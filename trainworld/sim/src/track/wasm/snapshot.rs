@@ -278,6 +278,46 @@ impl TrackApi {
         self.kept_now();
         self.kept.inactive_crossings(&self.w)
     }
+    /// Per cable tower 5 numbers: x, y, heading along the cable (rad), built (1/0), level. One stands at every corner the
+    /// player laid, and between them as few as leave no gap over `TOWER_GAP_M`; a piece's end is halfway between two, so
+    /// pieces joined end to end keep that. At a station the station holds the cable.
+    pub fn cable_towers(&self) -> Vec<f64> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e)) {
+            let i = e as usize;
+            let (len, pieces, vert) = (n.edge_len[i], n.edge_pieces(e), n.edge_vert(e));
+            let fit = n.fit_shape(&n.edge_vertices(e));
+            let corners = &fit.vert_s[1..fit.vert_s.len() - 1];
+            let gaps = |m: f64| (m / TOWER_GAP_M).ceil();
+            let mut at = corners.to_vec();
+            for w in corners.windows(2) {
+                let k = gaps(w[1] - w[0]) as u32;
+                at.extend((1..k).map(|j| w[0] + (w[1] - w[0]) * j as f64 / k as f64));
+            }
+            if let (Some(&first), Some(&last)) = (corners.first(), corners.last()) {
+                for (from, room, way) in [(first, first, -1.0), (last, len - last, 1.0)] {
+                    let k = gaps(room - TOWER_GAP_M / 2.0).max(0.0);
+                    at.extend((1..=k as u32).map(|j| from + way * room * j as f64 / (k + 0.5)));
+                }
+            } else {
+                let k = gaps(len);
+                at.extend((0..k as u32).map(|j| len * (j as f64 + 0.5) / k));
+            }
+            // a train at the end of a line stands half a platform in
+            let stand = |k: u32| n.is_station(k).then(|| if n.port_count(k) == 1 { n.platform_len(k) as f64 / 2.0 } else { 0.0 });
+            let mut stops: Vec<f64> = n.cuts_of(e).iter().map(|c| c.1).collect();
+            stops.extend(stand(n.edge_a[i]));
+            stops.extend(stand(n.edge_b[i]).map(|d| len - d));
+            for s in at {
+                if stops.iter().all(|p| (p - s).abs() > TOWER_STATION_M) {
+                    let (x, y, th) = geom::pos_at(pieces, s);
+                    out.extend([x, y, th, n.edge_built[i] as u8 as f64, crate::track::cost::level_of(geom::height_at(vert, s)).levels()]);
+                }
+            }
+        }
+        out
+    }
     /// Where the last route, edge or node-move preview makes a crossing or a flat junction:
     /// x, y, kind (0 crossing, 1 junction), tram tracks of a crossing (`Network::crossing_trams`,
     /// T-3535) per mark (T-629).

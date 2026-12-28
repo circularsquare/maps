@@ -23,7 +23,7 @@ import { compressGzip, decompressGzip } from "./gzip";
 import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
-import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb, nextRules } from "../game/trackBuild";
+import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb } from "../game/trackBuild";
 
 export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
@@ -110,6 +110,7 @@ export function fleetFields<T>(value: T): Record<FleetField, T> {
 export interface SaveHeader extends Partial<Record<FleetField, number>> {
   game: "anitabuilder";
   format: number;
+  /** In saves made on the 0.6 preview page and in no other. Known, so that they open; nothing reads it. */
   rules?: "next";
   city: string;
   /** The shared world (registry.json `world`); absent in legacy NYC saves. */
@@ -645,7 +646,7 @@ function decodeRaw(raw: Uint8Array) {
  * a save passes here (`decodeSave`); the clock worker also refuses network bytes its track model finds left over
  * (`TrackApi.save_unread`). Such a save never opens here, so nothing this build writes can drop what it holds. */
 export function isNewerSave(h: SaveHeader, track: Uint8Array): boolean {
-  return (h.rules === "next" && !nextRules()) || h.format > SAVE_FORMAT || headerUnread(h) || isNewerTrackFormat(track);
+  return h.format > SAVE_FORMAT || headerUnread(h) || isNewerTrackFormat(track);
 }
 
 /** T-3395: what a strict read of a save finds: "intact" (it unpacks to its end with its checksum, its
