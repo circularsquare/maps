@@ -744,7 +744,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
 - T-6712 [P3] {L:world-rebuild} Far cities get about half their real long trips
-  - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x: only the total past 300 km was fitted. Past 700 km Miami has 0.51, Orlando 0.39, Atlanta 0.50, New York 1.05. More boosted places or a slower fade don't fix it (notes/T-6712-trial.md). Anita 12-27: "not the end of the world tbh. just curious."
+  - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x, because nearby trips fall too slowly with distance (notes/T-7600-bands.md, T-6712-trial.md). Best trial: nearby steeper past 150 km, faraway x1.15; New York - Miami only 18 to 20 thousand. Needs all rows again. Anita 12-27: "not the end of the world tbh. just curious."
   - Goal: Trips by distance band near real in the US and Japan with country totals kept, shown to Anita before any change; after 0.6.
   - Other: notes/T-5960-level-plan.md
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
