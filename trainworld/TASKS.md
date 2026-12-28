@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
-- T-8019 [P3] {L:small-fixes} Three saves open with a track check banner (taking, 2026-12-28, agent t8019)
+- T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits (taking, 2026-12-28, agent t8140)
@@ -131,6 +131,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
   - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
   - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
+- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line
+  - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
+  - Goal: A merge with a line on it shows the line over its rails and no leftover stub
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -420,7 +423,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
-- T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
+- T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading (taking, 2026-12-28, agent t7469)
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Anita 12-22: a card for every save. 12-28: its first line is 'Your save was updated. Trains need real track to turn back.'; an older save leaves stopped lines out the first time it opens.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
