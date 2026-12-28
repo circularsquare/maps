@@ -157,7 +157,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
-- T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip (taking, 2026-12-27, agent t8028)
+- T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip
   - Context: Moving a local or an express can lengthen an unmoved neighbor's trip (602 s in a test). timing.rs floor checks the next departure only for moved trains, so the late neighbor misses its return: a train appears at one end and goes at the other, or, at a set train count, the trip drops silently. notes/T-8024-check.md, end.
   - Goal: After any move every unmoved train makes its next trip, or the move is refused with its reason
 - T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
@@ -316,7 +316,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
-- T-8016 [P3] {L:other-modes} A game short of cars buys them when it opens
+- T-8016 [P3] {L:other-modes} A game short of cars buys them when it opens (taking, 2026-12-27, agent t8016)
   - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' An update that changes trains leaves some old games short, and the next edit is refused or billed for it. They are bought at opening at the usual price, below zero if need be, with the notice the game has.
   - Goal: A game that opens short of cars buys them then, and no edit is refused for them
   - Other: Plan: notes/T-8016-plan.md
@@ -372,9 +372,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
-  - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
-  - Goal: Riders at stations occasionally speak a short phrase in the local language
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
@@ -383,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-7719 [P3] {L:map-look} Smooth panning with blueprints on the map (taking, 2026-12-27, agent t7719)
+- T-7719 [P3] {L:map-look} Smooth panning with blueprints on the map
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
@@ -616,10 +613,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7715 [P3] {L:checks} A docs-only builder can start while track code is held
-  - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that. Also (from T-6608): gates.mjs --deletes should pass a plan that deletes nothing, both as "none" and as an empty list.
-  - Goal: A job that says it touches no code starts at once, and gates.mjs --deletes passes a plan that deletes nothing (both "none" and empty list)
-  - Other: checks/overlap.mjs, the hotspots rule
 - T-7779 [P3] {L:checks} No false moved rail alarm after a delete
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
