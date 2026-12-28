@@ -2512,7 +2512,7 @@
   "today.peak": "Lotação de pico {load}",
   "today.peakAt": "Lotação de pico {load} às {time}",
   "today.periodLoad": "{span}, lotação {load}",
-  "today.shortStretch": "{vehicle, select, tram {Só um trecho curto está lotado. Mais bondes rodariam quase vazios e podem custar mais do que rendem.} other {Só um trecho curto está lotado. Mais trens rodariam quase vazios e podem custar mais do que rendem.}}",
+  "today.shortStretch": "{vehicle, select, tram {Só um trecho curto está lotado. Mais bondes rodariam quase vazios e podem custar mais do que rendem.} bus {Só um trecho curto está lotado. Mais ônibus rodariam quase vazios e podem custar mais do que rendem.} boat {Só um trecho curto está lotado. Mais balsas navegariam quase vazias e podem custar mais do que rendem.} other {Só um trecho curto está lotado. Mais trens rodariam quase vazios e podem custar mais do que rendem.}}",
   "today.travelDay": "Hoje é dia de deslocamento de feriado",
   "today.weekend": "Hoje é fim de semana",
   "toolBar.advanced": "Avançado",

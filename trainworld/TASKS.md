@@ -70,7 +70,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
 - T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions
-  - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
+  - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
@@ -86,6 +86,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation
   - Context: T-7519 (notes/T-7519.md): on a middle save calculating trips is about 60% of the wait, about 24 s of 40. Workers wait for each other between rounds; about 4% on New York.
   - Goal: Each worker's wait between rounds is counted on the middle save, and dropped if over 5%, trips unchanged
+- T-8083 [P3] {L:loading} {after:T-8081} City trip calculations keep tables only for stations they use
+  - Context: Anita said to build it, 12-27. Each city's trip calculation makes tables for every pair of stations on the whole network. On the big player save that is about 235 MB per worker at the peak, for a tiny city too. Plan has both parts, not yet checked by a second agent.
+  - Goal: The city part's peak falls on the big save, with the same figures and no slower
+  - Other: notes/T-8083-plan.md
+- T-8084 [P3] {L:loading} {after:T-8083} Long trip calculations keep columns only for stations they use
+  - Context: Anita said to build it, 12-27. Second half of the plan. The long trips' pass peaks about as high as the city part, so a worker's memory falls only when both are done.
+  - Goal: A worker's peak on the big save falls by at least a quarter, with the same figures
+  - Other: notes/T-8083-plan.md, part B
+- T-8085 [P3] {L:loading} {after:T-7302} Keep less of the drawn network in memory
+  - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
+  - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
+  - Other: notes/T-7397.md
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -180,21 +192,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8060 [P3] {L:small-fixes} Tutorial and trip hovers say buses, boats and rides (taking, 2026-12-27, agent t8060)
-  - Context: From T-8022's plan ('Not asked for'): the tutorial's crowding hover on a bus or ferry line says 'More trains would run mostly empty', and a trip's other routes can say 'waiting for a train with room' whatever they run. New strings in 15 languages.
-  - Goal: Both hovers name what the line or trip runs, or say ride
 - T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting
   - Context: 13 phone rows in 0.5.2, none in 0.5.1.1: 'page setup threw: undefined is not an object'. Likely in-app browsers' own scripts: the start's error listener takes any window error, and since 0.5.2 the start waits once. notes/phone-setup-error-2026-12-27.md. LoadingScreen.tsx: after T-8049.
   - Goal: Only the game's own errors stop a start, and a crash row says where its error came from
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
-- T-8078 [P1] {L:small-fixes} {after:T-8074} A running line stops when a drawn crossover is constructed
+- T-8078 [P1] {L:small-fixes} {after:T-8074} {waits:T-8017 and T-8074, whose code it changes; its second part Anita's answer (a-2026-12-27-44, with the track lead)} A running line stops when a drawn crossover is constructed
   - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
 - T-8079 [P1] {L:small-fixes} {after:T-7775} Status shows how long builds take and wait
   - Context: Anita 12-27: 'after the fixes are in, lets keep measuring and if it's still longer than expected, keep investigating.' Later builds took 8 min instead of 3 for a day unnoticed. The run records already hold each build's time (notes/T-7775-builds-2026-12-27.md).
   - Goal: handoff.py status gives the last 6 hours' median for first and later builds and the wait for cores, and flags later builds over 4 minutes
+- T-8086 [P1] {L:small-fixes} Domestic long trips get their last step
+  - Context: Anita 12-27, to the Domestic session: 'oh yes, want', in 0.6; 'also dont want the 1.2x to be applied twice for abroad.' Pipeline only: a domestic_multiplier in longhaul.json on the registry's domestic and each row's fh; FAR_W is shared with trips abroad and stays. Plan: notes/T-7600-plan.md, 'The last step'.
+  - Goal: Domestic long trips carry her factor once, trips abroad are equal to the digit, rows are frozen and synced
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -454,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save
   - Context: Landing B of notes/T-7592-plan.md, split from T-7592: AWS runs and perf_compare's normal ranges use the typical player save, the fuzz run goes. tools/aws/guard.py is a safety hook and stays as it is without Anita's word (T-8040).
   - Goal: No timing run or range is measured on New York's network
-- T-8081 [P2] {L:releases} Rust tests that only read New York's network go
+- T-8081 [P2] {L:releases} {waits:T-8034, which changes the same test files; then cloud builder 2} Rust tests that only read New York's network go
   - Context: Landing C of notes/T-7592-plan.md, split from T-7592: seven demand tests that read a missing file, nyc_day and the Woodside test go; five drawing tests take --save. No game code changes but one test-only switch.
   - Goal: No Rust test reads nyc_real_track.json or judges on New York alone
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
@@ -605,17 +617,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7696 [P2] {L:code-health} Correct the last four reviewed docs (taking, 2026-12-27, agent t7696)
+- T-7696 [P2] {L:code-health} Correct the last four reviewed docs
   - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
   - Goal: No statement the reviews marked wrong is left in those four
   - Other: notes/docs-review/*.md
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
-  - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. It also compares each line's riders in its panel with demand's at day 1, after the reload and at day 50 (from T-5909). About 60 min.
-  - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
-  - Other: player report: change trains and stops on an intercity line, undo, and the profit must come back (from T-6287)
+- T-6581 [P2] {L:checks} A line keeps its fares and history through a reload
+  - Context: Anita 12-14 asked for a small long run, since past fare bugs showed only after long play. Today fares depend on edits and reloads, not on days; four of six old bugs are caught nightly. Left: a deleted line shifts the numbers in a save, and multiples and money history must follow (0.4.7).
+  - Goal: A one-second test, run nightly, fails when a multiple or money history lands on another line after a reload
+  - Other: notes/T-6581-plan.md
 - T-6606 [P2] {L:checks} {goal:T1} {waits:T-8017, T-8050 and T-7781, which change what its rows lay} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
   - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
@@ -668,7 +680,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8033 [P3] {L:code-health} Tests hold when the city in view is calculated
+- T-8033 [P3] {L:code-health} {waits:cloud builder 2 is building it} Tests hold when the city in view is calculated
   - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
   - Goal: Putting each of the three old conditions back makes a test fail
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
@@ -743,8 +755,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
-- T-6712 [P3] {L:world-rebuild} Far cities get about half their real long trips
-  - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x: only the total past 300 km was fitted. Past 700 km Miami has 0.51, Orlando 0.39, Atlanta 0.50, New York 1.05. More boosted places or a slower fade don't fix it (notes/T-6712-trial.md). Anita 12-27: "not the end of the world tbh. just curious."
+- T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
+  - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x, because nearby trips fall too slowly with distance (notes/T-7600-bands.md, T-6712-trial.md). Best trial: nearby steeper past 150 km, faraway x1.15; New York - Miami only 18 to 20 thousand. Needs all rows again. Anita 12-27: "yeah maybe later. its a known issue i guess."
   - Goal: Trips by distance band near real in the US and Japan with country totals kept, shown to Anita before any change; after 0.6.
   - Other: notes/T-5960-level-plan.md
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
@@ -776,6 +788,9 @@ Short fields; the full context is in each task's notes file.
 - T-8077 [P4] {L:small-fixes} {after:T-7795} Unused testing options leave the page address
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
   - Goal: Every option the page reads is used by something
+- T-8082 [P4] {L:small-fixes} Four more texts say train for buses and ferries
+  - Context: Neon, reviewing T-8060: tripInspector.crowdingTip ('Once a train is 70% full'), marketTrip.averageTip, marketTrip.noTrain, and upgrades.waitingDoesAll (tram or train only). A player with a crowded bus or ferry route sees them.
+  - Goal: Each names what the ride is, with the words T-8060 uses
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
   - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists

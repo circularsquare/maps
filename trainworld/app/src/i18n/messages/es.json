@@ -2512,7 +2512,7 @@
   "today.peak": "Ocupación máxima {load}",
   "today.peakAt": "Ocupación máxima {load} a las {time}",
   "today.periodLoad": "Ocupación {span}: {load}",
-  "today.shortStretch": "{vehicle, select, tram {Solo un tramo corto va lleno. Más tranvías irían casi vacíos y podrían costar más de lo que ganan.} other {Solo un tramo corto va lleno. Más trenes irían casi vacíos y podrían costar más de lo que ganan.}}",
+  "today.shortStretch": "{vehicle, select, tram {Solo un tramo corto va lleno. Más tranvías irían casi vacíos y podrían costar más de lo que ganan.} bus {Solo un tramo corto va lleno. Más autobuses irían casi vacíos y podrían costar más de lo que ganan.} boat {Solo un tramo corto va lleno. Más barcos irían casi vacíos y podrían costar más de lo que ganan.} other {Solo un tramo corto va lleno. Más trenes irían casi vacíos y podrían costar más de lo que ganan.}}",
   "today.travelDay": "Hoy es día de salida o regreso por festivo",
   "today.weekend": "Hoy es fin de semana",
   "toolBar.advanced": "Avanzado",

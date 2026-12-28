@@ -2512,7 +2512,7 @@
   "today.peak": "尖峰承載率{load}",
   "today.peakAt": "{time}的尖峰承載率{load}",
   "today.periodLoad": "{span}承載率：{load}",
-  "today.shortStretch": "{vehicle, select, tram {只有一小段擁擠。加開的路面電車大多會空跑，花的錢可能比賺的還多。} other {只有一小段擁擠。加開的列車大多會空跑，花的錢可能比賺的還多。}}",
+  "today.shortStretch": "{vehicle, select, tram {只有一小段擁擠。加開的路面電車大多會空跑，花的錢可能比賺的還多。} bus {只有一小段擁擠。加開的公車大多會空跑，花的錢可能比賺的還多。} boat {只有一小段擁擠。加開的船大多會空跑，花的錢可能比賺的還多。} other {只有一小段擁擠。加開的列車大多會空跑，花的錢可能比賺的還多。}}",
   "today.travelDay": "今天是連假的出發或返程日",
   "today.weekend": "今天是週末",
   "toolBar.advanced": "進階",

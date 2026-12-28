@@ -2512,7 +2512,7 @@
   "today.peak": "Remplissage maximal {load}",
   "today.peakAt": "Remplissage maximal {load} à {time}",
   "today.periodLoad": "Remplissage {span} : {load}",
-  "today.shortStretch": "{vehicle, select, tram {Seul un court tronçon est bondé. Davantage de trams rouleraient presque vides et pourraient coûter plus qu’ils ne rapportent.} other {Seul un court tronçon est bondé. Davantage de trains rouleraient presque vides et pourraient coûter plus qu’ils ne rapportent.}}",
+  "today.shortStretch": "{vehicle, select, tram {Seul un court tronçon est bondé. Davantage de trams rouleraient presque vides et pourraient coûter plus qu’ils ne rapportent.} bus {Seul un court tronçon est bondé. Davantage de bus rouleraient presque vides et pourraient coûter plus qu’ils ne rapportent.} boat {Seul un court tronçon est bondé. Davantage de bateaux navigueraient presque vides et pourraient coûter plus qu’ils ne rapportent.} other {Seul un court tronçon est bondé. Davantage de trains rouleraient presque vides et pourraient coûter plus qu’ils ne rapportent.}}",
   "today.travelDay": "Aujourd’hui, c’est un jour de déplacements de vacances",
   "today.weekend": "Aujourd’hui, c’est le week-end",
   "toolBar.advanced": "Avancé",
