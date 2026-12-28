@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-28 15:08 (orchestrator, to t8142):** Diagnosis by Opus: C:\Users\anita\projects\maps\trainworld\notes\T-8142-diagnosis.md. Your change is right by reading; only the test's track shape was wrong (raw legs must leave a joint exactly along the track, with the curve starting at the node). Section 2 holds a complete fixture built on the neighbour test's track: take it as it is in place of yours, with its name in the call. Don't run t7352_stop_edits_keep_a_running_line_on_built_track again yourself: the cap is right to stop you. Finish everything else (check, t7727, counting runs, changelog, gates), then report with that one test named as not run, Fate: left. I have it run once from outside, since the diagnosis is a new reading and not another guess.
 
+**Call made mid-build, 12-28 16:18 (orchestrator, to t8142):** Thank you, the fix passed its Opus review with no findings. The one test you left has now run: GitHub run 52386084690 (your tree with t8185 and t8133), 't7352_stop_edits_keep_a_running_line_on_built_track ... ok', 1,768 passed, 0 failed; held saves 407 lines, 0 failures. Change nothing and run nothing: only file a new short report that repeats what r-220af304 says you changed, its strings and changelog line, cites that run for the test, and ends Fate: done. The landing waits for it.
+
 Second version, with the check (`trainworld/notes/T-8142-check.md`) folded in. Read on tw/t8115 (3d7824512) and written on T-7805's `joined_any` as `trainworld/notes/T-7805-plan.md` has it. **Start when T-8115 and T-7805 are on master.** Read only: nothing built, run or counted. Paths are from `trainworld/sim/src/track/` unless they start with `trainworld/` or `artifacts/`.
 
 **Differs from what was asked, please read first**
