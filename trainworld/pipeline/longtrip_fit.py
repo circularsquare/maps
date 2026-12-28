@@ -80,6 +80,8 @@ def place_tour(zid, attractions):
 
 
 class Market:
+    """The market rows' trips as compared with real: domestic long trips without their multiplier."""
+
     def __init__(self, rows=None, rule=None, field=None):
         self.rows = market_rows.load(ROOT) if rows is None else rows
         self.rule = json.loads(REG.read_text(encoding="utf-8"))["market"]["rule"] if rule is None else rule
@@ -89,12 +91,15 @@ class Market:
         r = [self.rows[z] for z in self.ids]
         col = lambda k, default=0.0: np.array([float(x.get(k, default)) for x in r])
         self.th = col("th", 1.0)
-        self.lon, self.lat, self.fh = col("lon"), col("lat"), col("fh")
+        self.share = survey_targets.domestic_share()
+        self.lon, self.lat, self.fh = col("lon"), col("lat"), col("fh") * self.share
         self.g, self.a, self.ta, self.inc, self.pop = (col(k) for k in ("g", "a", "ta", "inc", "pop"))
         self.codes = sorted({x["country"] for x in r})
         self.c = np.array([self.codes.index(x["country"]) for x in r])
         self.of_place = {int(x["place"]): k for k, x in enumerate(r)}
-        self.near = [{int(p): float(v) for p, v in x.get("near", [])} for x in r]
+        home = {int(x["place"]): x["country"] for x in r}
+        self.near = [{int(p): float(v) * (self.share if home.get(int(p)) == x["country"] else 1.0)
+                      for p, v in x.get("near", [])} for x in r]
         self.day, self.tilt = day_factors()
         self._tours, self._att = {}, None
         self.fx, self.tx, self.near_open = (col(k) for k in ("fx", "tx", "near_open"))
@@ -120,7 +125,7 @@ class Market:
         R = self.rule
         ci, cj = self.c[i], self.c[js]
         n = self.numbers[ci, cj]
-        bg = np.where(ci == cj, R["domestic"], n * R["near_abroad"] * self.near_open[i])
+        bg = np.where(ci == cj, R["domestic"] * self.share, n * R["near_abroad"] * self.near_open[i])
         bt = np.where(ci == cj, self.fh[i] * self.th[js], n * self.fx[i] * self.tx[js])
         ground = market_zones.ground(d, R) * (1 - market_zones.handover(d, R))
         tail = np.where(d >= R["near_km"], market_zones.far_curve(d, R), 0.0)
