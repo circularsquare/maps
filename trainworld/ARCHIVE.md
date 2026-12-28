@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7761 [P3] {L:track-simplify} One list of crossovers a planned station will remove (2026-12-28): closed without code: crossovers_in_way is already the one owner and nothing stores its answer. A shared list would be wrong, because a built station, a price with some stations off and a hover each need a different one. What is left saves about 20 lines.
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go (2026-12-28): No check or test judges the game on New York's real network alone any more: edit-size is gone (T-7824), the timing runs use the typical save (T-8080), and the Rust tests that read New York are gone (T-8081). notes/T-7590.md.
 - T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds (2026-12-28): The advice on long high-speed lines is measured with 0.6's prices: five cars every ten minutes pay, sixteen don't. Close check (Neon): done.
 - T-8119 [P3] {L:real-networks} Seoul's Line 6 runs round its loop (2026-12-28): Seoul's Line 6 keeps both ends of its loop joined and the city is shipped with it; its train-share mark follows the new network. Dublin's airport is T-8110. Rest: T-8110. Close check (Neon): done.
