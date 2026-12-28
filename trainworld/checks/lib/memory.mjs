@@ -45,7 +45,7 @@ export async function chromeMemory(profile) {
 /** a raw CDP connection to the browser, so a worker's session can be spoken to (Playwright's CDPSession can't) */
 export async function rawCdp(port) {
   let v;
-  for (let k = 0; k < 50 && !v; k++) v = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => new Promise((r) => setTimeout(r, 200)));
+  for (let k = 0; k < 100 && !v; k++) v = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => new Promise((r) => setTimeout(r, 200)));
   const ws = new WebSocket(v.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
@@ -58,7 +58,7 @@ export async function rawCdp(port) {
     wait.delete(m.id);
     if (m.error) w.j(new Error(m.error.message)); else w.r(m.result);
   };
-  const send = (method, params = {}, sessionId, ms = 15000) => new Promise((r, j) => {
+  const send = (method, params = {}, sessionId, ms = 30000) => new Promise((r, j) => {
     const i = ++id;
     wait.set(i, { r, j });
     ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
@@ -71,19 +71,26 @@ export async function rawCdp(port) {
 
 const shortName = (url) => url.replace(/^.*\/(.*?)(\?.*)?$/, '$1').replace(/-[A-Za-z0-9_-]{8}\.js$/, '.js') || url;
 
-/** a context's WASM memories, bytes (they are not in its backing stores): every WebAssembly.Memory it holds, by
- * queryObjects, which collects garbage first, so only at the stages */
-async function wasmOf(cdp, s) {
+/** `fn`'s answer over the live objects made from `proto` in one context. Chrome collects garbage before it lists them;
+ * the list is let go again, so a reading never holds what the next one counts. */
+export async function liveOf(cdp, s, proto, fn) {
+  const objectGroup = 'liveOf';
   try {
-    const { result: proto } = await cdp.send('Runtime.evaluate', { expression: 'WebAssembly.Memory.prototype' }, s);
-    const { objects } = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.objectId }, s);
-    const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this.reduce((a, m) => a + m.buffer.byteLength, 0); }', returnByValue: true }, s);
+    const { result: p } = await cdp.send('Runtime.evaluate', { expression: proto + '.prototype', objectGroup }, s);
+    const { objects } = await cdp.send('Runtime.queryObjects', { prototypeObjectId: p.objectId, objectGroup }, s);
+    const { result, exceptionDetails } = await cdp.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return (' + fn + ')(this); }', returnByValue: true }, s);
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     return result.value;
-  } catch { return -1; }
+  } finally { await cdp.send('Runtime.releaseObjectGroup', { objectGroup }, s).catch(() => {}); }
 }
 
-/** each context's heap in bytes: { name, url, targetId, session, used, total, backing(, wasm with `withWasm`) }, pages only under `base` */
-export async function heaps(cdp, base, withWasm = false) {
+/** a context's WASM memories, bytes (they are not in its backing stores): every WebAssembly.Memory it holds, by
+ * queryObjects, which collects garbage first, so only at the stages */
+const wasmOf = (cdp, s) => liveOf(cdp, s, 'WebAssembly.Memory', (all) => all.reduce((a, m) => a + m.buffer.byteLength, 0)).catch(() => -1);
+
+/** each context's heap in bytes: { name, url, targetId, session, used, total, backing(, wasm with `withWasm`) }, pages only under `base`.
+ * `gc`: collect garbage in each context before reading its heap and backing stores. */
+export async function heaps(cdp, base, withWasm = false, { gc = false } = {}) {
   const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{}] });
   const out = [];
   for (const t of targetInfos) {
@@ -95,6 +102,7 @@ export async function heaps(cdp, base, withWasm = false) {
         s = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId;
         cdp.sessions.set(t.targetId, s);
       }
+      if (gc) await cdp.send('HeapProfiler.collectGarbage', {}, s).catch(() => {});
       const h = await cdp.send('Runtime.getHeapUsage', {}, s);
       const row = { name: t.type === 'page' ? 'page' : shortName(t.url), url: t.url, targetId: t.targetId, session: s, used: h.usedSize, total: h.totalSize, backing: h.backingStorageSize ?? 0 };
       if (withWasm) row.wasm = await wasmOf(cdp, s);
