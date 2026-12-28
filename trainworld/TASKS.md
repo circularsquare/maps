@@ -455,7 +455,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
-- T-8186 [P2] {L:track-rework} {waits:the level of the two tracks where they cross (notes/T-8185.md), then the track lead's plan} Tracks crossing 100 m away show a junction at stations
+- T-8186 [P2] {L:track-rework} {waits:the track lead's plan} Tracks crossing 100 m away show a junction at stations
   - Context: Second half of Anita's Tong Mi report (T-8185). Her red double and a yellow single cross about 100 m north of node 35. order_ends flips their order at the node, so the game shows a full junction at the station's mouth and holds trains 5 min 4 s. Measured in notes/T-8185.md. Waits to know if they are on one level.
   - Goal: A station shows a junction only where tracks at its mouth join or cross
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
