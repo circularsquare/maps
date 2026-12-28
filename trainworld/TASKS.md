@@ -462,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
-- T-8175 [P3] {L:track-rework} {goal:T8} {waits:one test run the track lead asks for: T-6186's two shapes with drawn_added_track off} A single drawn alongside other track stays its own track
+- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track
   - Context: One shape is turned into an extra track of the old piece (drawn_added_track, from T-6186). Since T-7617 that may not be needed. First run T-6186's two shapes with it off; if they are refused or overlap, close this and keep R70.
   - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
   - Other: notes/T-6334-candidates.md, section G
