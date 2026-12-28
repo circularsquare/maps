@@ -379,6 +379,12 @@ fn t7260_delete_past_platform_across_joint() {
     for slot in 0..2 {
         assert_eq!(a.track_parts_at(e, slot, 700.0, 0.0), vec![k], "both tracks have a platform");
     }
+    // T-7779: the planned branch then cuts what stays, and the half takes the number the deleted part had. Nothing moved (I3).
+    assert_eq!((a.part_at(e, 100.0, 0.0), a.part_at(e, 300.0, 0.0), k), (0, 1, 2));
+    for part in [k, 0, 1] {
+        let (mut a, e) = scene(TEMPLATE_SIDE, 2);
+        assert_eq!(a.delete_parts(&[e], &[part], &[]), 0, "{}", a.issues());
+    }
 
     // One platform: the track without it goes on past the station, up to the branch.
     let (a, e) = scene(TEMPLATE_SINGLE, 1);
