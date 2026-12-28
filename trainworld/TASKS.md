@@ -518,7 +518,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station (taking, 2026-12-27, agent t8000)
+- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
