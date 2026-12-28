@@ -2,7 +2,7 @@
 
 Written 2026-12-28 by the track lead, read on master 5f539adb0 (nothing run). Replaces the plan of 12-26, which T-7977, T-8006 and T-8017 overtook; its check (`T-7781-check.md`) is taken in where it still applies. One landing, about 150 min, Claude Opus, safe to stop after step 2.
 
-**It can start now.** It doesn't need T-8050 or T-8054: it asks the sim's edits as they are and changes none. They touch other functions of `wasm/lines.rs` and `wasm/platforms.rs`; whoever lands second rebases. The simpler rule for where a waypoint stands (`T-8050-plan.md` section 7) is no longer part of this task: it is a task of its own after T-8054. T-7805 can follow this one directly, T-7783 waits for T-8054 too.
+**It can start now.** It doesn't need T-8050 or T-8054: it asks the sim's edits as they are and changes none. They touch other functions of `wasm/lines.rs` and `wasm/platforms.rs`; whoever lands second rebases. The simpler rule for where a waypoint stands (`T-8050-plan.md` section 7) is no longer part of this task: it is T-8106, after T-8054. T-7805 can follow this one directly, T-7783 waits for T-8054 too.
 
 Anita, 12-24: "make waypoints consistent with stops so that we stop having to implement things twice".
 

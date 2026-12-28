@@ -1,0 +1,93 @@
+# T-7302, landing 3: no line is pulled toward the middle of a double
+
+Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, base bf61581c1; nothing run). Takes over from "Changes, landing 3" and "Files, landing 3" in `T-7302-plan.md`; its Step 0 still holds and is named below. **Start after landing 2 is on master.** One landing, about 70 min, Claude Opus. Paths are under `trainworld/`.
+
+## The rule
+
+**A line stroke is drawn at its stored place, or on its own rail when it has none. No other code moves it sideways.**
+
+Today one exception is left. For each point of a drawn line the sim works out how far the middle of its double is (`shared_mid`, the 7th number), eases it over 30 m at joints, and the app pulls the line that way while zoomed out. The app uses it only for a line that has no stored place (`networkLines.ts` `addAlong`: `places ? undefined : wp.mid`), so for the seconds until the places arrive.
+
+Nothing simpler: the column, its easing and its shader term have no other reader (search below), and leaving any of them keeps a second way to move a line.
+
+## What the player will see
+
+For the seconds before a line's place arrives (a save just opened, a line just made, or places that couldn't be worked out), a line on one track of a double sits on its own track instead of nearer the double's middle: about 1 px at zoom 15, more beside a wide island platform. Then it moves to its place, as now. Settled (orchestrator, 12-27). Nothing else changes. No text, no changelog item.
+
+**Not asked for:** nothing.
+
+## Track rules
+
+R38, one row reworded, none added. It drops the clause that stops being true and is again the wording it had until 12-18. R39 already says where a line on a double is drawn.
+- Old (30 words): "Each track draws at its true offset, one width per view, zoom and kind; a line on or off a double shifts toward its middle, still covering its own track."
+- New (14 words): "Each track draws at its true offset, one width per view, zoom and kind."
+
+It is with Anita (asked by the track lead 12-28). **The build doesn't wait for it, the landing does.** The row's code cell loses `lineShiftPx`; its test cell loses the seven tests below. Goals: none gets less true. Lines 3 ("A line leaves its track only to run beside lines it would otherwise overlap") gets truer.
+
+## The change
+
+**Sim**
+1. `drawn.rs`: `SHARED_MID_FADE_M`, `SharedMidBase`, `SharedMid`, `shared_mid_ctx`, `shared_mid_with`, `base_shared_mid`, `has_end_fade`, `end_meets_multi`, `is_double_crossover`, `at_piece_end`, `end_double`, `double_mid_from` and `line_chainages` go: they call only each other. `tangent` and `stored_at` stay. The doc comment above `SHARED_MID_FADE_M` belongs to `Rail`: put it back there.
+2. `wasm/polylines.rs`: `LINE_PT_STRIDE` is 6. `sample_into` loses `targets` and the 7th number; `chainages` serves lines too, also in `mid_chainages` and `frame_chainages`. `pair_end_mid`, `row_pair_targets` and `row_targets` go, and `sample_mid`'s last number. The comment that lists a point's numbers follows.
+
+**App**
+3. `railPolylines.ts`: `LINE_PT_STRIDE` is 6, in the same landing (the two are compared at start). `mid` goes from `DrawnLineRow` (`protocolState.ts`), the unpacking, the kept rows and the cut rows; from `networkLines.ts` `windowPoints` and `addAlong` and its callers; from `LanePoints` and `StrokeBuilder.add`.
+4. `bandConstants.ts`: the record's two rail offsets go (10 words to 8, 20 bytes to 16), with `a_rail_off`, `RAIL_OFF_RANGE_M`, `writeRailOff`, `readRailOff`, `lineShiftPx` and `LINE_SHIFT_GLSL`. **`across` stays:** wide joints and picks use it, places or not.
+5. Readers: `strokeEnd` in `rendererShaders.ts` (`shift` keeps only a drawn double's own two sides), the loop chevrons in `oneWayMarks.ts` (their `a_along`; the track marks use the same attribute for something else, so the attribute stays), `pick.ts` (`o0`, `o1` and their part of `maxShift`), `drawnJoins.ts` (its `shift`), `strokeLod.ts` `runBreak` (its last line).
+   `runBreak`: with the offsets gone, a banded line without places needs no break of its own, so the function ends at the check of its places. That also merges more segments in those first seconds.
+6. Dead since landings 1 and 2, no caller left: `railProfile`, `railProfiles`, `railOffAt`, `railFractions` (`networkEdges.ts`) and `railOffsetsM` (`trackStrokes.ts`).
+7. `lineSpreadPx`'s fourth argument is 0 at every call: it goes, in the shader too. `lineGrowth` in `strokeWidth.ts` is called by tests only; the shader's own is live for bare track. If the tests can run the shader's text for it, as they do for other functions there, the TypeScript copy goes. If not, it stays, and the report says so.
+
+## Readers of the 7th number (search in tree t7302)
+
+Sim writes it at `wasm/polylines.rs:43-60` and in `sample_mid`; read by `wasm/polylines_tests.rs` and `wasm/tests/answer_tests.rs:341-350`. App unpacks it at `railPolylines.ts:260`; then `railPolylines.ts:327,328,369,376`, `networkLines.ts:426-445,888,890,949,952,983`, `trackStrokes.ts:132-135`, `strokeLod.ts:209`, `pick.ts:180,222,223`, `drawnJoins.ts:90`, `oneWayMarks.ts:85,477`, `rendererShaders.ts:364,531,532`. `LINE_PT_STRIDE` is also read by `bundles.rs`, `places_tests.rs`, `mend_tests.rs`, `clockQueries.ts` and `linePlaces.test.ts`, all by name; `linePlaces.test.ts:64` writes points by hand, so look at it.
+
+## Deletes
+
+All names in steps 1 to 7. Tests that check only the pull: `t7025_rows_send_shared_middle`, `t7087_crossover_row_sends_host_middle`, `t7147_station_single_pulls_to_the_double_it_meets`, `t7156_double_fades_to_zero_at_multi_track_joint`, the three `t7183_*`, the T-7025 block of `strokeWidth.test.ts` and the rail offset lines of `bandConstants.test.ts`. **Read each before it goes:** what it says about anything but the pull (where rows start and end, which rows make a pair) moves to the test that owns that. Kept, without their pull asserts: `t7147_off_centre_double_draws_on_its_middle`, `t6565_blueprint_crossover_reads_as_its_split_twin`, `drawnJoins.test.ts`. No fallback stays.
+
+About 900 lines out, 60 in.
+
+## Edit time and worked-out state
+
+Less work: each drawn line point loses a tangent, a middle and an eased sum, and a message about lines is a seventh smaller. No new scan. State: none.
+
+## Production files
+
+- trainworld/sim/src/track/drawn.rs#SHARED_MID_FADE_M#SharedMidBase#SharedMid#Rail#at_piece_end#line_chainages#end_double#double_mid_from#is_double_crossover#end_meets_multi#has_end_fade#base_shared_mid#shared_mid_ctx#shared_mid_with
+- trainworld/sim/src/track/wasm/polylines.rs#LINE_PT_STRIDE#sample_into#mid_chainages#sample_mid#frame_chainages#pair_end_mid#row_pair_targets#line_polylines_by
+- trainworld/sim/src/track/wasm/polylines_tests.rs#t7025_rows_send_shared_middle#t7087_crossover_row_sends_host_middle#t7147_off_centre_double_draws_on_its_middle#t7147_station_single_pulls_to_the_double_it_meets#t7156_double_fades_to_zero_at_multi_track_joint#t7183_row_meeting_pair_with_converged_rails_fades_to_zero#t7183_stop_near_joint_rows_meet_on_one_value#t7183_four_track_row_cut_from_pair_pulls_to_pair_at_cut
+- trainworld/sim/src/track/wasm/tests/answer_tests.rs#t6565_blueprint_crossover_reads_as_its_split_twin
+- trainworld/app/src/workers/railPolylines.ts#*
+- trainworld/app/src/workers/protocolState.ts#DrawnLineRow
+- trainworld/app/src/workers/linePlaces.test.ts#*
+- trainworld/app/src/map/networkLines.ts#windowPoints#addAlong
+- trainworld/app/src/map/networkEdges.ts#railProfile#railProfiles#railOffAt#railFractions
+- trainworld/app/src/map/trackStrokes.ts#StrokeBuilder#LanePoints#railOffsetsM
+- trainworld/app/src/map/bandConstants.ts#*
+- trainworld/app/src/map/bandConstants.test.ts#*
+- trainworld/app/src/map/rendererShaders.ts#*
+- trainworld/app/src/map/oneWayMarks.ts#*
+- trainworld/app/src/map/pick.ts#topSeg
+- trainworld/app/src/map/drawnJoins.ts#*
+- trainworld/app/src/map/drawnJoins.test.ts#*
+- trainworld/app/src/map/strokeLod.ts#runBreak
+- trainworld/app/src/map/strokeWidth.ts#lineSpreadPx#lineGrowth
+- trainworld/app/src/map/strokeWidth.test.ts#*
+- trainworld/docs/track-rules.md
+- trainworld/docs/ui-map.md
+- trainworld/changelog/next.json
+
+(`changelog/next.json` only if the tool asks for a "none" entry; other callers of `lineSpreadPx` and `addAlong` as the typecheck finds them)
+
+## Checks
+
+- **Step 0 of `T-7302-plan.md`, before and after:** the same saves, views, waits and pictures. After landing 2 the record's layout changes again, so hash each end's place row, across direction and track tangent. Lines with places must be equal: they never had the pull. The points of a row differ where the easing put two extra ones on the same rail: compare places along the row, not bytes. If the point counts make the hashes useless, compare each new point's distance to the old row: under 1 cm.
+- **The one real change, once:** Helsinki day 121, Line view, zoom 15, a picture before the places arrive and one after, in both trees, over a double that has a line on one of its tracks. The new first picture has the line on its own rail. Quote the largest shift in px between the tree's two pictures.
+- `agent_cargo.py test polylines`, `test places`, `test answer`, then `test --full` (a stride read by a number instead of its name shows up there), `agent_cargo.py wasm`, typecheck, the test files touched, `node trainworld/checks/t4153-net.mjs 1 6 nyc`, `node trainworld/checks/incremental-strokes.mjs`, `track-rules.mjs`, gates.
+- `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step above master's; the drawing steps should be lower.
+- At the end no reader of a deleted name is left, in docs too. No new test.
+
+**Stop** if a line that has a place moves, or if a deleted function turns out to have a reader that isn't the pull.
+
+VERDICT: simplest
