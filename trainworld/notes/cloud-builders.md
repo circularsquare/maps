@@ -15,6 +15,9 @@ For any orchestrator, on any Claude login. In use since 2026-12-27. The live sta
 Before a change of login: every cloud builder has pushed (its branch is all that is kept), the handoff names each branch, its last commit that
 was reviewed or taken, and the task it was on.
 
+After a change of login Anita connects GitHub on the new one first (claude.ai, Settings, Connectors, GitHub). Without it a cloud session
+stops at "Clone repository: Failed" (12-28), and a new session is needed after connecting.
+
 ## Starting one
 
 - At most three at once; two run by Anita's yes of 12-27, a third needs her yes. They don't count toward the agent target.
