@@ -505,10 +505,10 @@ impl TrackApi {
         let (net, cap) = (&self.w.net, &self.w.svc.cap);
         let l = line as usize;
         let mut out = vec![0.0; HELD_STRIDE * rows.len()];
-        let most = cap.line_limits(net)[l];
+        let most = self.w.with_max_tph(l, cap.line_limits(net)[l]);
         // the lone case only differs for a line with one train or none
         let lone = self.w.lone_level(l);
-        let paired = if lone { cap.line_limits_lone(net, false)[l] } else { most };
+        let paired = if lone { self.w.with_max_tph(l, cap.line_limits_lone(net, false)[l]) } else { most };
         self.row_limits(l, WEEKDAYS, rows, &most, &paired, &mut out);
         let worst = cap.bottlenecks(net.line_count());
         for (row, (_, slots)) in rows.iter().enumerate() {
@@ -542,16 +542,17 @@ impl TrackApi {
     }
 
     /// Writes the limit (the shortest headway the row's box takes, infinite on full track) and cap in whole trains of
-    /// each row (`Network::row_slots`) into `out`. A row over several slots takes the tightest.
+    /// each row (`Network::row_slots`) into `out`. A row over several slots takes the tightest. Kind -1: no track, but the
+    /// gap the line's type keeps (`LineSvc::max_tph`).
     fn row_limits(&self, l: usize, day: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS], out: &mut [f64]) {
         let limit_s = TrackWorld::limit_s;
         let caps = self.w.count_caps(l, day, rows, most, paired);
         for (row, (_, slots)) in rows.iter().enumerate() {
             let base = row * HELD_STRIDE;
-            out[base + HELD_CAP] = caps[row].map_or(0, |(n, _)| n) as f64;
-            if let Some(s) = slots.iter().copied().filter(|&s| most[s].1 != u32::MAX).max_by(|&a, &b| limit_s(most[a].0).total_cmp(&limit_s(most[b].0))) {
+            out[base + HELD_CAP] = caps[row].unwrap_or(0) as f64;
+            if let Some(s) = slots.iter().copied().filter(|&s| most[s].0.is_finite()).max_by(|&a, &b| limit_s(most[a].0).total_cmp(&limit_s(most[b].0))) {
                 let (tph, r) = most[s];
-                let (kind, node, x, y) = self.limit_place(r);
+                let (kind, node, x, y) = if r == u32::MAX { (-1.0, -1.0, 0.0, 0.0) } else { self.limit_place(r) };
                 let box_s = match crate::track::world::shown_headway(limit_s(tph), self.w.net.line_tph_on(l, day, s) > 0.0) { 0 => f64::INFINITY, h => h as f64 };
                 out[base + HELD_LIMIT..base + HELD_CAP].copy_from_slice(&[box_s, kind, node, x, y]);
             }

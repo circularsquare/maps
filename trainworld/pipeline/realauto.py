@@ -1,7 +1,7 @@
 """T-3225: real networks with no hand work, from noritetsu's local OSM extract (notes/T-3225.md).
 
     python pipeline/realauto.py extract [id ...]          # the extract cut to each city -> $REALNET_OUT/osm_<id>.json
-    python pipeline/realauto.py build [id ...] [--jobs N] # extract, net, geom, corridors, realsave, gamesave; a report per city
+    python pipeline/realauto.py build [id ...] [--jobs N] [--left id,...] # extract, net, geom, corridors, realsave, gamesave; a report per city
     python pipeline/realauto.py report [id ...]           # the reports' table again
     python pipeline/realauto.py ship [id ...] [--force]   # realnet.py ship for the cities that passed and lose no route or station the shipped save serves, and the app's list
     python pipeline/realauto.py drop <id>                 # (a build step) the lines in auto_<id>_drop.json out of the network JSON
@@ -9,9 +9,10 @@
 
 The cities are `realauto.json` (a city pack id each, how they were picked in its "what"); with no ids a
 command takes them all. Any registry city with a pack can be built: `build <id>` takes ids not in the
-list too, and `ship` ships only listed ones with "ship": true, so a city goes on the new game sheet by
-an entry there. realnet.py makes each listed city a `CITIES` entry with one `osm` source, so its own
-commands (net, geom, corridors, gamesave, ship) run on these as on the hand-made seven.
+list too (`--left` names the ones whose metro keeps left, as `left` does for a listed one), and `ship`
+ships only listed ones with "ship": true, so a city goes on the new game sheet by an entry there.
+realnet.py makes each of these cities a `CITIES` entry with one `osm` source, so its own commands (net,
+geom, corridors, gamesave, ship) run on these as on the hand-made seven.
 
 The extract (`noritetsu/data/proc/<cc>/`, read only): every route relation (train, subway, light
 rail, tram, monorail) with two or more stops in the pack's boundary (+1 km), less:
@@ -746,17 +747,18 @@ def not_running(city):
     return out
 
 
-def build_one(city, exe):
+def build_one(city, exe, left=False):
     """The city's steps; when some lines do not run (a terminal with more tracks than a game node
     takes), they are left out (`drop`) and the city is built again, until every line runs or
-    BUILD_PASSES builds."""
+    BUILD_PASSES builds. Every realnet.py step takes the city as its second argument, where
+    realnet._register_auto finds one realauto.json does not list."""
     log = os.path.join(OUT, f"auto_{city}.log")
     env = {**os.environ, "REALNET_OUT": OUT, "OMP_NUM_THREADS": "1", "PYTHONIOENCODING": "utf-8"}
     steps = [("net", py(os.path.join(HERE, "realnet.py"), "net", city)),
              ("drop", py(os.path.abspath(__file__), "drop", city)),
              ("geom", py(os.path.join(HERE, "realnet.py"), "geom", city)),
-             ("corridors", py(os.path.join(HERE, "realcorridors.py"), city, "--out", OUT)),
-             ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + (["--left"] if any(c["id"] == city and c.get("left") for c in listed()) else [])),
+             ("corridors", py(os.path.join(HERE, "realnet.py"), "corridors", city)),
+             ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + (["--left"] if left else [])),
              ("gamesave", py(os.path.join(HERE, "realnet.py"), "gamesave", city))]
     times = {}
     # a drop list from an earlier build would leave out lines this one could run
@@ -841,15 +843,16 @@ def table(rows):
               f"{r.get('cost_busd', '-'):>6} {round((r.get('save_bytes') or 0) / 1e3):>5}  {sum((r['seconds'] or {}).values()):.0f} {r['failed'] or ''}")
 
 
-def cmd_build(ids, jobs):
+def cmd_build(ids, jobs, left=()):
     sys.path.insert(0, HERE)
     import simbin
+    left = {*left, *(c["id"] for c in listed() if c.get("left"))}
     exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api")
     need = [i for i in ids if not os.path.exists(os.path.join(OUT, f"osm_{i}.json"))]
     if need:
         cmd_extract(need)
     with ThreadPoolExecutor(jobs) as ex:
-        rows = list(ex.map(lambda c: build_one(c, exe), ids))
+        rows = list(ex.map(lambda c: build_one(c, exe, c in left), ids))
     table(rows)
 
 
@@ -926,6 +929,11 @@ if __name__ == "__main__":
         i = a.index("--jobs")
         jobs = int(a[i + 1])
         del a[i:i + 2]
+    left = []
+    if "--left" in a:
+        i = a.index("--left")
+        left = a[i + 1].split(",")
+        del a[i:i + 2]
     force = "--force" in a
     if force:
         a.remove("--force")
@@ -935,7 +943,7 @@ if __name__ == "__main__":
     elif cmd == "tracklines":
         cmd_tracklines(ids)
     elif cmd == "build":
-        cmd_build(ids, jobs)
+        cmd_build(ids, jobs, left)
     elif cmd == "report":
         table([report(i) for i in ids if os.path.exists(os.path.join(OUT, f"auto_{i}.log"))])
     elif cmd == "drop":

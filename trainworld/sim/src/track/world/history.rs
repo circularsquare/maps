@@ -525,7 +525,7 @@ impl TrackWorld {
         for i in issues {
             match *i {
                 Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => edges.push(edge),
-                Issue::Crossing { e1, e2, .. } => edges.extend([e1, e2]),
+                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => edges.extend([e1, e2]),
                 Issue::NodeHeading { node, .. }
                 | Issue::JoinsOwnOnly { node, .. }
                 | Issue::BuswayStation { node }
@@ -1377,7 +1377,7 @@ impl TrackWorld {
             .edges
             .keys()
             .copied()
-            .filter(|e| !next.edges.contains_key(e) && net.edge_ok(*e) && net.edge_built[*e as usize])
+            .filter(|e| !next.edges.contains_key(e) && net.edge_ok(*e))
             .collect();
         let applied_nodes: Vec<u32> = net
             .move_plan
@@ -1398,6 +1398,7 @@ impl TrackWorld {
         }
         let old_edges_built: f64 = applied_edges
             .iter()
+            .filter(|&&e| net.edge_built[e as usize])
             .map(|&e| net.built_edge_cost(e))
             .sum();
         let mut cand_stations: Vec<u32> = vec![];

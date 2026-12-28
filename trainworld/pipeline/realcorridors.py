@@ -1,6 +1,6 @@
 """T-1305: a real network's shared track (notes/T-1305.md).
 
-    python pipeline/realcorridors.py <city> [--out DIR]
+    python pipeline/realnet.py corridors <city>
 
 Every hop is routed again over the real-network graph as `realnet.py route` does (same rules and
 acceptance), keeping the chains it runs on, then a second time off track whose trains are mostly
@@ -30,8 +30,8 @@ three tracks. Hops off the graph (no track near a station, a detour, off the GTF
 pieces of their own with the line's shape or a straight line.
 
 Reads `<city>_real_geom.json` (realnet.out_or_work: $REALNET_OUT first, else data/work/realnet) and
-the network JSON; writes `<city>_real_corridors.json` and `<city>_corridors.png` to --out
-(default realnet.OUT). Plane metres from the pack origin, as the other realnet files.
+the network JSON; writes `<city>_real_corridors.json` and `<city>_corridors.png` to
+realnet.OUT. Plane metres from the pack origin, as the other realnet files.
 
     pieces  id, line (polyline), km, pairs, tracks (OSM's parallel chains, median), lines (one list
             per pair), role per pair ("express"/"local"/""), ends (node ids), load (high-demand
@@ -39,7 +39,6 @@ the network JSON; writes `<city>_real_corridors.json` and `<city>_corridors.png`
     nodes   id, xy, kind (station, junction, end, through), stops [[piece, pair, [lines]]...]
     lines   index into the network's lines, name, path [[piece, +1/-1, pair]...], stops [node...]
 """
-import argparse
 import heapq
 import json
 import math
@@ -1216,15 +1215,3 @@ def picture(city, o, pieces, lines, path):
     fig.tight_layout()
     fig.savefig(path)
     print(f"-> {path}")
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("city")
-    ap.add_argument("--out", default=realnet.OUT)
-    a = ap.parse_args()
-    build(a.city, a.out)
-
-
-if __name__ == "__main__":
-    main()

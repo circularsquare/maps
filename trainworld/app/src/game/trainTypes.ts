@@ -9,7 +9,7 @@ export type TrainType = keyof typeof TRAIN_TYPES;
 /** The kind of line a train or boat type makes. */
 export const MODE_OF_TYPE: Readonly<Record<TrainType, TransitMode>> = {
   train: "train", highSpeed: "hsr", tram: "tram", monorail: "monorail", rubberTyred: "rubberTyred", metro: "train", intercity: "train",
-  smallBoat: "ferry", mediumBoat: "ferry", largeBoat: "ferry",
+  smallBoat: "ferry", mediumBoat: "ferry", largeBoat: "ferry", cabin: "train",
 };
 
 /** The sim's number for a type is its row's place. */

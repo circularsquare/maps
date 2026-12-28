@@ -379,7 +379,7 @@ impl crate::track::world::TrackWorld {
         if self.svc.moves_of(l).iter().any(|m| m.kind == MoveKind::Auto) {
             return "";
         }
-        if !self.svc.lines.get(l).is_some_and(|ls| ls.running && !ls.is_bus() && !ls.ferry) {
+        if !self.svc.lines.get(l).is_some_and(|ls| ls.running && ls.holds_track()) {
             return "noTrains";
         }
         if self.svc.lattice(&self.net, l).is_none() || self.net.trains_of(l).is_some_and(|t| t.iter().all(|&n| n == 0)) {

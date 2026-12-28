@@ -30,8 +30,8 @@ same(carsAs(metro(16, 12), "highSpeed", 20), 16, "16 cars asked for, as High spe
 same(carsAs(metro(0, 12), "metro", 20), 12, "the line itself");
 same(carsAs(metro(0, 8), "highSpeed", 20), 8, "a shorter platform than its stations' own");
 
-// a boat's row has no train line to name
-for (const type of types.filter((k) => k !== "train" && !k.endsWith("Boat"))) {
+// a boat's row has no train line to name, and no player can have a cable line yet (T-7883), so it has no words
+for (const type of types.filter((k) => k !== "train" && k !== "cabin" && !k.endsWith("Boat"))) {
   for (const key of ["lineInspector.sub", "lineInspector.brokenSub"] as const) same(en[key].includes(` ${type} {`), true, `${key} names ${type}`);
 }
 console.log("train picks: ok");

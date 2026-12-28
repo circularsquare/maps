@@ -265,7 +265,7 @@ function fleetCostTip(m: MoneyState, f: Fleet): string {
   const price = money(fleetStock(m, f).price * 1e6);
   const boat = (b: Boat) => t("moneyTab.boatTip", { price, rule: boatRunRule({ runCostBoatKm: boatRunKm(m, b) }), port: money(m.portPrice * 1e6) });
   switch (f) {
-    case "cars": return t("moneyTab.carTip", { price, rule: runCostRule(m) });
+    case "cars": case "cableCars": return t("moneyTab.carTip", { price, rule: runCostRule(m) });
     case "fastCars": return t("moneyTab.hsCarTip", { price, rule: runCostRule({ runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm }) });
     case "tramCars": return t("moneyTab.tramCarTip", { price, rule: runCostRule(m) });
     case "monorailCars": return t("moneyTab.monorailCarTip", { price, rule: runCostRule(trainKind(m, "monorail")) });

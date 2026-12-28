@@ -47,7 +47,7 @@ fn loop_reach(net: &Network, run: &Run, i0: usize, i1: usize, entry: f64, exit: 
 /// (blueprint, or constructed with no line) leaves the track through the node one section.
 fn live_ports(net: &Network, lines: &LineSvcs, node: u32) -> usize {
     net.node_ports[node as usize].ends().iter().filter(|&&c| {
-        net.lines_on_edge(c >> 1).iter().any(|&l| lines.get(l as usize).is_some_and(|ls| ls.running && !ls.is_bus()))
+        net.lines_on_edge(c >> 1).iter().any(|&l| lines.get(l as usize).is_some_and(|ls| ls.running && ls.holds_track()))
     }).count()
 }
 

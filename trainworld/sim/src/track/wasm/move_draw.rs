@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 struct Piece {
     ends: [(u32, f64, f64, Lv); 2],
     shape: PlannedShape,
+    kind: TrackKind,
     len: f64,
     /// Where along it what stands on it is, m, in order: its ends, joints, and platform edges, each by node and which.
     marks: Vec<((u32, u8), f64)>,
@@ -92,7 +93,7 @@ impl Place {
         let pieces = pieces.iter().filter(|&&e| net.edge_ok(e)).map(|&e| {
             let d = net.edge_data(e).unwrap();
             let ends = [d.a, d.b].map(|n| (n, net.node_x[n as usize], net.node_y[n as usize], net.node_level[n as usize]));
-            (e, Piece { ends, shape: PlannedShape::of(&d), len: net.edge_len[e as usize], marks: marks_on(net, e) })
+            (e, Piece { ends, shape: PlannedShape::of(&d), kind: d.kind, len: net.edge_len[e as usize], marks: marks_on(net, e) })
         });
         let nodes = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| {
             let i = n as usize;
@@ -301,7 +302,7 @@ impl TrackApi {
                     } else {
                         redrawn.insert(*id);
                     }
-                    if before.pieces.get(id).is_none_or(|b| b.shape.kind == d.kind) {
+                    if before.pieces.get(id).is_none_or(|b| b.kind == d.kind) {
                         d.kind = laid.kind;
                     }
                     let on = d.tracks.blueprint_nodes().iter().map(|b| {

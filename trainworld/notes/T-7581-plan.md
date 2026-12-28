@@ -335,6 +335,24 @@ Upkeep by country stays as it is. Running costs go up only if every save earns m
 
 Upkeep looks 12 and 25 times higher because today a line pays almost nothing for its riders. The rider part (47.3M and 24.6M) is 7% and 16% of their fares: the shorter the trip, the larger. About as much again is lost in fares, as the new High speed numbers cost them 7% and 12% of their riders. Both have close stops, so run E gives those riders back (1.91M as Train, 1.07M as Metro), with profit at 568.5M and 124.3M. That is a reason of its own for a yes to question 5. The Tokaido Shinkansen, with stops far apart, goes from 13.7M to 43.0M.
 
+**All six saves, and the proposal (12-28; put to Anita the same morning, not answered yet).** Change from A:
+
+| Save | Rides, C | Profit, C | at $7.50 a rider | at $5 | Rail lines earning at least as much, C | Rides with every offer taken | Profit with it |
+|---|---|---|---|---|---|---|---|
+| typical, 50 rail lines | -2.0% | -7.7% | -5.2% | -2.6% | 34 | +1.8% (E) | -9.3% |
+| big, 330 | -3.8% | -0.9% | +4.1% | +9.1% | 171 | not run | not run |
+| Italy, 10 | 0 | -5.7% | -0.3% | +5.2% | 2 | +4.0% (D) | -10.6% |
+| US, 15 | -0.8% | -9.9% | -7.2% | -4.6% | 0 | +4.2% (D) | -8.5% |
+| Lisbon, 67 | -0.1% | +12.8% | +16.2% | +19.7% | 54 | +1.0% (D) | +10.1% |
+| Asia, 74 | -0.5% | -10.2% | -7.0% | -3.8% | 15 | +1.1% (E) | -12.2% |
+
+1. **Every number stays**: $10 a rider, $50 a train-km, the track cut. No limit is broken, and read a second time with the missing domestic long trips the same holds, so no save is run again after T-8086. Running costs don't go up: no setting has every save earning more than in A.
+2. **High speed lines with close stops join the load question** (question 5). In the big save its 23 High speed lines with stops under 8 km go from 5.9 to 4.8 million riders and from 282 to 221 million in profit; the 25 with stops farther apart earn more (663 to 809). Where E was run, those lines get more riders than they have today and more profit than without the switch.
+3. **Boarding stays at 2 + 2 minutes.** It was for a transit share still down after this, and with the offers taken rides are above today's in all five saves where that was run.
+
+Her hope holds for quiet lines in Lisbon and the big save (lines at a loss 67 to 23), and not for the small US save, where all 15 lines earn less. Whether lines that lose long trips earn as much can't be told: five lines in six saves lost over 1% of their riders to the new trips.
+D and E on the big save are not needed for any of this. T-8004 can close.
+
 If step 4 is still too hard, the proposal says so and shows her the closest setting.
 
 **The answer for her**: one short table a save, one setting proposed, and what a player with a quiet line, a busy line and a small game would notice.

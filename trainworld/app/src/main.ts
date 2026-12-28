@@ -219,7 +219,7 @@ if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, "page died
 const startFailed = (err: unknown) => {
   console.error(err);
   const reason = err instanceof Error ? err.message : String(err);
-  loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true, `page setup threw: ${reason}`); // i18n-ignore
+  loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true, `page setup threw (start): ${reason}`); // i18n-ignore
 };
 // Demand pool (T-026) first: its downloads and pack opening are the longest part of startup, so
 // they start before the map is set up (T-172). The clock worker's network snapshots go to

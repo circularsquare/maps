@@ -110,7 +110,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
 
 /// `stop_pats` of line `l` as it runs now, empty for a line that is not a running train or tram line.
 pub fn line_pats(net: &Network, svc: &Service, l: u32) -> Vec<Option<Pat>> {
-    let Some(ls) = svc.lines.get(l as usize).filter(|ls| !ls.is_bus() && !ls.ferry) else { return vec![] };
+    let Some(ls) = svc.lines.get(l as usize).filter(|ls| ls.holds_track()) else { return vec![] };
     svc.lattice(net, l as usize).map_or(vec![], |lat| stop_pats(ls, &lat, &svc.moves_of(l as usize)))
 }
 
@@ -186,7 +186,7 @@ const LINE_MASK: u32 = (1 << 30) - 1;
 pub fn shared_hops(svc: &Service) -> HashMap<(u32, u32), u32> {
     let mut hops: HashMap<(u32, u32), u32> = HashMap::new();
     for l in 0..svc.lines.len() {
-        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
+        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && ls.holds_track()) else { continue };
         for r in 0..ls.live_runs() {
             let tag = (l as u32) | if r == 1 { RUN_BIT } else { 0 };
             for k in 0..ls.run_stop_count(r).saturating_sub(1) {
@@ -210,7 +210,7 @@ pub fn shared_hops(svc: &Service) -> HashMap<(u32, u32), u32> {
 /// node at the next stop, rides within `SAME_RIDE_S` of the shortest, of two or more distinct `(line, run)` pairs,
 /// as demand's `even_classes` makes its classes.
 pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
-    let rail = |l: usize| svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry);
+    let rail = |l: usize| svc.lines.get(l).filter(|ls| ls.running && ls.holds_track());
     let hops = shared_hops(svc);
     let mut pats: HashMap<u32, Vec<Option<Pat>>> = HashMap::new();
     // (period, node, next node, ride, member)

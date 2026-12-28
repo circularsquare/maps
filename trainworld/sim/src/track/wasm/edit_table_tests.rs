@@ -576,6 +576,99 @@ fn berlin_steps() {
     run_rows("Berlin steps", rows);
 }
 
+/// What the kind's rules leave a cable: no other track count, way, branch, line or crossing on its level (R115, R116).
+#[test]
+fn t7883_what_a_cable_refuses() {
+    use crate::track::net::Issue;
+    use crate::track::params::TrackKind;
+    use crate::track::wasm::test_util::{live, tool_station};
+    let at = |x: f64, y: f64, level: f64| [0.0, 0.0, x, y, level];
+    let mut a = api_rich();
+    let water = |x: f64, _: f64| (5000.0..6200.0).contains(&x) || (8000.0..8900.0).contains(&x);
+    a.w.net.set_water_mask(Box::new(water));
+    a.w.reload();
+    let draw = |a: &mut TrackApi, kind: TrackKind, from: [f64; 5], to: [f64; 5], tracks: u8| {
+        a.set_route_kind(kind as u8);
+        a.add_route(&ends(from, to), &[], tracks, false)
+    };
+    assert_eq!(draw(&mut a, TrackKind::Cable, at(0.0, 0.0, 1.0), at(1000.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let e = live(&a)[0];
+    let [first, joint] = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+    let onto = [1.0, joint as f64, 1000.0, 0.0, 1.0];
+    assert_eq!(draw(&mut a, TrackKind::Cable, onto, at(2000.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let last = node_near(&a, 2000.0, 0.0);
+    assert_eq!(draw(&mut a, TrackKind::Regular, at(0.0, -3000.0, 1.0), at(1000.0, -3000.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let rail_end = node_near(&a, 1000.0, -3000.0);
+    let rail_stops = [(200.0, "Rail West"), (800.0, "Rail East")].map(|(x, name)| {
+        let on = piece_near(&a, x, -3000.0);
+        assert_eq!(a.add_station_as(2, on, x, -3000.0, 120, name.into(), TEMPLATE_SIDE, 2, x, -3000.0), 0, "{}", a.issue_kinds());
+        a.last_stations()[0]
+    });
+    let stops = [tool_station(&mut a, first, 20, "West"), tool_station(&mut a, last, 20, "East")];
+    // the same cable goes on with two more stations, and another one starts 400 m past its end
+    let from = at_node(&a, last);
+    assert_eq!(draw(&mut a, TrackKind::Cable, from, at(3200.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let (on, end) = (piece_near(&a, 2600.0, 0.0), node_near(&a, 3200.0, 0.0));
+    assert_eq!(a.add_station_as(2, on, 2600.0, 0.0, 20, "Mid".into(), TEMPLATE_SIDE, 2, 2600.0, 0.0), 0, "{}", a.issue_kinds());
+    let further = [a.last_stations()[0], tool_station(&mut a, end, 20, "End")];
+    assert_eq!(draw(&mut a, TrackKind::Cable, at(3600.0, 0.0, 1.0), at(4200.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let apart = [node_near(&a, 3600.0, 0.0), node_near(&a, 4200.0, 0.0)];
+    let other = [tool_station(&mut a, apart[0], 20, "Other West"), tool_station(&mut a, apart[1], 20, "Other East")];
+    let line = |a: &mut TrackApi, stops: [u32; 2]| {
+        let id = a.new_line_id();
+        a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, format!("L{id}"))
+    };
+    for s in [stops, other, rail_stops, rail_stops] {
+        assert_eq!(line(&mut a, s), 0, "{}", a.issue_kinds());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+
+    let is_tracks = |i: &Issue| matches!(i, Issue::Tracks { .. });
+    let is_flat = |i: &Issue| matches!(i, Issue::FlatCrossing { .. });
+    type Try<'a> = Box<dyn Fn(&mut TrackApi) -> u32 + 'a>;
+    type Why<'a> = Box<dyn Fn(&Issue) -> bool + 'a>;
+    let cable = |from: [f64; 5], to: [f64; 5], tracks: u8| -> Try { Box::new(move |a| draw(a, TrackKind::Cable, from, to, tracks)) };
+    let rail = |from: [f64; 5], to: [f64; 5]| -> Try { Box::new(move |a| draw(a, TrackKind::Regular, from, to, 2)) };
+    let refused: Vec<(&str, Try, Why)> = vec![
+        ("a third track", Box::new(|a| a.add_track(&[e], 1)), Box::new(|i| matches!(i, Issue::AddTrack { .. }))),
+        ("one track taken away", Box::new(|a| a.delete_tracks(&[e], &[0])), Box::new(is_tracks)),
+        ("one track drawn", cable(at(0.0, 3000.0, 1.0), at(1000.0, 3000.0, 1.0), 1), Box::new(is_tracks)),
+        ("both tracks one way", Box::new(|a| a.set_tracks_way(&[e], &[0], &[1])), Box::new(is_tracks)),
+        ("a track both ways", Box::new(|a| a.set_tracks_way(&[e], &[0], &[3])), Box::new(is_tracks)),
+        ("a branch at a point", cable(onto, at(1800.0, 500.0, 1.0), 2), Box::new(is_tracks)),
+        ("a branch planned mid-piece", cable([2.0, e as f64, 500.0, 0.0, 1.0], at(1300.0, 500.0, 1.0), 2), Box::new(is_tracks)),
+        ("a second line", Box::new(|a| line(a, stops)), Box::new(is_tracks)),
+        ("a second line further along", Box::new(|a| line(a, further)), Box::new(is_tracks)),
+        ("two cables with a line each joined", Box::new(|a| { let ends = [end, apart[0]].map(|n| at_node(a, n)); draw(a, TrackKind::Cable, ends[0], ends[1], 2) }), Box::new(is_tracks)),
+        // (only the joint: the two lines on the train track are none of the cable's)
+        ("a cable from train track", Box::new(|a| { let from = at_node(a, rail_end); draw(a, TrackKind::Cable, from, at(2000.0, -3000.0, 1.0), 2) }), Box::new(|i| matches!(i, Issue::JoinsOwnOnly { .. }))),
+        ("ground level", cable(at(0.0, 3000.0, 0.0), at(1000.0, 3000.0, 0.0), 2), Box::new(|i| matches!(i, Issue::Geom { issue: crate::track::geom::GeomIssue::LevelRange(_), .. }))),
+        ("1.2 km of water", cable(at(4500.0, 0.0, 1.0), at(6700.0, 0.0, 1.0), 2), Box::new(|i| matches!(i, Issue::WaterTooLong { .. }))),
+        ("train track across it", rail(at(500.0, -600.0, 1.0), at(500.0, 600.0, 1.0)), Box::new(is_flat)),
+        ("a cable across train track", cable(at(500.0, -3600.0, 1.0), at(500.0, -2400.0, 1.0), 2), Box::new(is_flat)),
+    ];
+    let mut wrong = vec![];
+    for (name, go, why) in &refused {
+        let before = a.save();
+        if go(&mut a) == 0 {
+            wrong.push(format!("{name}: allowed"));
+            assert_eq!(a.undo(), 0);
+        } else if a.issues.is_empty() || !a.issues.iter().all(why) {
+            wrong.push(format!("{name}: {:?}", a.issues));
+        }
+        assert_eq!(a.save(), before, "{name}");
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    let allowed = [
+        ("train track a level over it", rail(at(500.0, -600.0, 2.0), at(500.0, 600.0, 2.0))),
+        ("a cable a level over train track", cable(at(500.0, -3600.0, 2.0), at(500.0, -2400.0, 2.0), 2)),
+        ("900 m of water", cable(at(7500.0, 0.0, 1.0), at(9400.0, 0.0, 1.0), 2)),
+    ];
+    for (name, go) in &allowed {
+        assert_eq!(go(&mut a), 0, "{name}: {}", a.issue_kinds());
+    }
+}
+
 fn narrow_island_layout() -> Layout {
     let mut a = api_rich();
     let e = route(&mut a, free(0.0, 0.0), free(0.0, -800.0), 2);

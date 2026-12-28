@@ -116,6 +116,7 @@ About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text fi
 - Rust, one test: `set_line_types` on two lines is one undo step that gives both back, and `line_types_cars` answers what that edit then needs and leaves the world as it was. A line set by a headway with one long stretch is one of the two.
 - `node trainworld/checks/t1826-saves.mjs`, in the tree and on master, both results in the report (the budget's exception for changes to how saves are written).
 - One game run with the typical save as a file: the question comes after the loading card, once; its cars and price are what the edit charges; yes changes the listed lines and one undo gives them back; save and load again: not asked. The same with no. Not asked: a new game with a close-stop Train line, a new real-network game, both saved and loaded; the same save in a second tab. One screenshot of the question.
+- The same yes once on the big save, which lists about 155 lines: the edit goes in, and its trips finish. T-8004 switched them one edit at a time and its solve wasn't done after 35 minutes on a busy computer; this is one edit with one solve, so say how long it took.
 - Budget row: App logic, plus Rust tests.
 
 **Done when** an old game is asked once and remembers the answer, and a new game never is.

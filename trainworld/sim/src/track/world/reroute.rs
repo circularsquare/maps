@@ -494,6 +494,8 @@ impl TrackWorld {
                 }
             }
         }
+        let edited = lines.iter().filter(|&&l| self.net.line_ok(l)).filter_map(|&l| self.net.line_path(l).first().map(|&p| super::net::path_edge(p)));
+        issues.extend(alive.iter().copied().chain(edited).find(|&e| self.net.ring_shared(e)).map(|edge| Issue::Tracks { edge }));
         // T-3889: no edit puts a train line on tram track, also a line it only carries (T-5417 leaves those unchecked above)
         let mut on: Vec<u32> = alive.iter().flat_map(|&e| self.net.lines_on_edge(e).iter().copied()).filter(|l| !lines.contains(l)).collect();
         on.sort_unstable();

@@ -15,23 +15,29 @@ import { changedFiles, countLines, sourcePairs } from './line-limit.mjs';
 
 const DODGE = /^(?:old|legacy|compat)_|_(?:old|new|v2)$/i;
 export const deletionSource = file => file.startsWith('trainworld/') && !file.startsWith('trainworld/notes/') && /\.(rs|ts|tsx|py|mjs|js|css)$/.test(file);
-const list = (s) => s.split(',').map((x) => x.trim()).filter((x) => x && !/^\(.*\)$/.test(x));
+const NOTHING = /^(?:none|\(.*\))$/i;
+const list = (s) => s.split(',').map((x) => x.trim()).filter((x) => x && !NOTHING.test(x));
 
-// The text after "## Deletes" up to the next heading, as { symbols, files, net: { op, n } | null }, or null without the block.
+// The symbols:, files: and net lines: matches between "## Deletes" and the next heading, or null without the block.
+function keyLines(text) {
+  const m = /^##\s+Deletes\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text.replace(/\r\n?/g, '\n'));
+  return m && m[1].split('\n').map((line) => /^\s*(symbols|files|net lines)\s*:\s*(.*)$/i.exec(line)).filter(Boolean);
+}
+
+// The block as { symbols, files, net: { op, n } | { unread: line } | null }, or null without it.
 export function parseDeletes(text) {
-  text = text.replace(/\r\n?/g, '\n');
-  const m = /^##\s+Deletes\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text);
-  if (!m) return null;
+  const lines = keyLines(text);
+  if (!lines) return null;
   const spec = { symbols: [], files: [], net: null };
-  for (const line of m[1].split('\n')) {
-    const kv = /^\s*(symbols|files|net lines)\s*:\s*(.*)$/i.exec(line);
-    if (!kv) continue;
+  for (const kv of lines) {
     const key = kv[1].toLowerCase();
     if (key === 'symbols') spec.symbols = list(kv[2]);
     else if (key === 'files') spec.files = list(kv[2]);
     else {
-      const n = /^(<=|>=|<|>|=)?\s*(-?\d+)/.exec(kv[2].trim());
+      const value = kv[2].trim();
+      const n = /^(<=|>=|<|>|=)?\s*(-?\d+)/.exec(value);
       if (n) spec.net = { op: n[1] ?? '<=', n: Number(n[2]) };
+      else if (value && !NOTHING.test(value)) spec.net = { unread: kv[0].trim() };
     }
   }
   return spec;
@@ -44,13 +50,13 @@ const idents = (text) => new Set(text.match(/[A-Za-z_]\w*/g) ?? []);
 // ctx: { hits(symbol) -> ['file:line', ...], exists(file) -> bool, pairs: [{ file, before, after }] }
 export function deleteFailures(spec, { hits, exists, pairs }) {
   const out = [];
-  if (!spec.symbols.length && !spec.files.length && !spec.net) out.push('the ## Deletes block lists no symbols, files or net lines');
   for (const s of spec.symbols) {
     const h = hits(s);
     if (h.length) out.push(`symbol ${s} still has ${h.length} hit(s): ${h.slice(0, 5).join(', ')}${h.length > 5 ? ', ...' : ''}`);
   }
   for (const f of spec.files) if (exists(f)) out.push(`file ${f} still exists`);
-  if (spec.net) {
+  if (spec.net?.unread) out.push(`cannot read the line "${spec.net.unread}": write a number, as in "net lines: <= -500", or "none"`);
+  else if (spec.net) {
     const net = pairs.reduce((t, p) => t + countLines(p.after) - countLines(p.before), 0);
     if (!OPS[spec.net.op](net, spec.net.n)) out.push(`net non-test source lines are ${net}, the target is ${spec.net.op} ${spec.net.n}`);
   }
@@ -65,6 +71,8 @@ export function deleteFailures(spec, { hits, exists, pairs }) {
 export function deletesIn(dir, pairs, specText) {
   const spec = parseDeletes(specText);
   if (!spec) return ['no "## Deletes" block in the notes or brief given'];
+  // A block in free text must not pass unread.
+  if (!keyLines(specText).length) return ['the ## Deletes block has no symbols:, files: or net lines: line'];
   const hits = (sym) => {
     let out = '';
     try { out = execFileSync('git', ['-C', dir, 'grep', '-n', '-w', '-F', '-I', '--untracked', '-e', sym, '--', 'trainworld'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }); } catch { /* exit 1: no hit */ }
