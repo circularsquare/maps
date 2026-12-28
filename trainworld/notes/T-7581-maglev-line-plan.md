@@ -1,37 +1,37 @@
 # T-8180 plan: a maglev line gets its own middle
 
 New modes planning session, 12-28, from reading master (`app/src/` unless said). Nothing was run. The pictures are sketches made
-from the game's width and color constants, not the game. **Waits for Anita's pick of the middle; don't start before it.**
+from the game's width and color constants, not the game. **Anita picked the middle 12-28: light gray.**
 
 **Anita, 12-28 (through the orchestrator):** "maglev grey looks fine. my main concern is that zoomed out i think maglev lines look
 identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle."
+Her pick, after the first sketches (dark, gray, dashes): "for maglev i think light grey would be preferable actually. its similar in concept to a
+high speed line so i think it would be nice if it looked similar. like lighter than ur grey."
 
 ## Cause
 A line's stroke takes a look from its type in `map/networkLines.ts` (`strokeFlags`): high speed, tram and cable have one, maglev has
 none. So a maglev line is drawn as a regular line at every zoom. Only its track has a look (`F_MAGLEV`).
 
-## The look (my pick: a dark middle)
-**A maglev line is drawn as a high speed line, with its middle in the line's own color darkened to 0.4 in place of white.** Same
-share of the width (`HSR_WHITE_SHARE`, a third), same behavior at every zoom:
+## The look: a light gray middle
+**A maglev line is drawn as a high speed line with a light gray middle in place of white:** `#c6c3bf` in the light theme, `#b0ada8` in the
+dark one, where high speed's middle is `#e6e4e0` (both shades mine; to retune, two values in the shade table). Same share of the width (`HSR_WHITE_SHARE`, a third), same behavior at every zoom:
 
 | Zoom | Regular | High speed | Maglev |
 |---|---|---|---|
-| 9 and out (about 1.4 px) | solid | solid, a bit paler | solid, a bit darker |
-| 10 to about 15, tracks drawn as one stroke | solid | white middle | dark middle |
-| closer, the two tracks parting | two bands, gap clear | two bands, pale middle | the dark middle fades out over the first quarter of the parting (`HSR_SOLID_BY`), then two bands with the track's gray between them, as today |
+| 9 and out (about 1.4 px) | solid | solid, a bit paler | solid, a bit paler, less than high speed |
+| 10 to about 15, tracks drawn as one stroke | solid | white middle | light gray middle |
+| closer, the two tracks parting | two bands, gap clear | two bands, pale middle | the gray middle fades out over the first quarter of the parting (`HSR_SOLID_BY`), then two bands with the track's gray between them, as today |
 | single track, close in | solid | solid | solid |
 
 - Far out, color alone separates them, for maglev as for high speed today: a middle of a third of 1.4 px can't be seen as a stripe.
-- Against the others: tram has two thin white lines at 0.75 width, a cable car line is solid at half width. No other line has a dark
-  middle. Rubber-tired metro *track* does, but lines on it are drawn as regular lines.
-- Checked in the sketches: all 16 palette colors at zoom 10 to 13, light and dark; five lines side by side at their narrower width.
-- Known and accepted: on a line the player colored near black the dark middle can't be seen, as white can't on a white line.
-- Turned down: gray (muddy on blue and purple, gone on the gray line); a wide white middle (too close to high speed, and the line's
-  color goes); a paler tint of the line's color (weak on yellow, and pale is how lines without trains look). White dashes are clear too,
-  but busy on long lines, and they need their own spacing rule by zoom. She is shown dark, gray and dashes.
+- Against the others: tram has two thin white lines at 0.75 width, a cable car line is solid at half width, no other line has a gray middle.
+- The light shade is close to what the track's 35% gray makes on land, so the change from one to the other as the tracks part is small.
+- High speed and maglev look alike on purpose (hers); side by side they are told apart from about zoom 11 in, farther out hardly.
+- Known and accepted: on gray, pink and lavender lines the middle is faint, as white is on yellow and pink.
+- Turned down: a dark middle and dashes (hers), the track's own gray (hers: lighter).
 
-Pictures: `artifacts/trainworld/scratch/t7581/maglev-line/maglev-line-1.png` (each kind of line, zoom 8 to 14, light and dark),
-`maglev-line-2.png` (the three middles), `palette-check.png`; made by `draw.py` and `pics.py` there.
+Picture: `artifacts/trainworld/scratch/t7581/maglev-line/maglev-line-3.png` (regular, high speed and maglev, zoom 8 to 14, light and dark,
+side by side); three shades of gray in `gray-shades.png`; made by `draw.py`, `pics.py` and `final.py` there.
 
 ## What changes
 1. **The flag.** `networkLines.ts` `strokeFlags`: `l.type === "maglev" ? F_MAGLEV`. A maglev line runs on maglev track only, so no test
@@ -43,13 +43,15 @@ Pictures: `artifacts/trainworld/scratch/t7581/maglev-line/maglev-line-1.png` (ea
    High speed's branch (line 704) takes maglev lines too, with one width and one fade rule for both. Three things differ for maglev:
    - `hsrMid` is false, so no pale fill opens between the tracks and the track's gray shows there as today;
    - the fade is always `1 - solid`, on a double as on a single;
-   - the color is `v_color * 0.4`, a named constant beside `HSR_WHITE_SHARE` in `strokeWidth.ts`. `v_color` has been through `touchedRgb`
-     by then, so planned, hovered, muted and faded lines darken their own shade.
-   No new uniform, varying or pass.
+   - the color is a new uniform beside `u_wire`, set from the shade table (`shadeTable.ts`, a value next to `tramWire`, one per theme) in
+     `rendererDraw.ts`. Planned, hovered and muted lines treat it as they treat high speed's white.
+   No new varying or pass.
 3. **The schematic** (`diagram/`). `fast: boolean` becomes which middle the line has: none, high speed or maglev. Places: `graph.ts` 79,
    285, 373, 400 and 444 (a high speed and a maglev line of one color must not merge into one stroke), `draw.ts` 60, 499 and 775,
-   `regions.ts` 146 and 251, `shared.ts` 67 and 125. In a shared schematic's file `f` is 1 for high speed today; maglev is 2, so
-   old files read as before. `draw.ts` strokes the middle in the line's color at the same 0.4; the thin-stroke rule (`thin`) is shared.
+   `regions.ts` 146 and 251, `shared.ts` 67 and 125. `draw.ts` strokes the middle in the same gray, handed in with the theme as `wire` is; the thin-stroke
+   rule (`thin`) is shared.
+   **A shared schematic's file** (`encodeShared`) writes no `f` for a maglev line, so in Community pictures it is drawn as a regular line, as
+   today: shonei-server refuses any `f` but 0 and 1 (the check found this). Letting it through is a server change of its own, not in this task.
 
 Not changed: maglev track, the gray between its tracks, trains, line widths, the Level, Speed, Profit and Direction views (they draw
 track), the eye menu (`strokeMode` is asked for track only).
@@ -60,24 +62,28 @@ track), the eye menu (`strokeMode` is asked for track only).
 comes from `l.tram`, not from the flag.
 
 ## Edit time and memory
-Nothing is derived or stored that isn't today: a flag's value on strokes that are written anyway.
+Nothing is derived or stored that isn't today: a flag's value on strokes that are written anyway, and one uniform.
 
 ## Tests
 - `map/strokeWidth.test.ts`: the row `[F_MAGLEV, 1, 0]` becomes `[F_MAGLEV, 1, F_MAGLEV]`: **an expected result that changes, approved by
   this plan**. The harness's `maglev` input follows the split. Add: a maglev line's middle is as wide as a single high speed line's at every
   zoom of the sweep, single and double, and it has no `MIDDLE` flag; the maglev *track* asserts (635 to 641) stay as they are.
-- The schematic: a high speed and a maglev line of one color on one piece stay two strokes; a file with `f: 1` reads as high speed.
+- New `app/src/diagram/graph.test.ts` (there is none; its comment cites docs/ui-diagram.md "The drawing"): a high speed and a maglev line of
+  one color on one piece stay two strokes, and the shared file of a maglev line has no `f`.
 - One game run, light and dark, zoom 8, 10, 12, 14, 16 and 18: a regular, a high speed and a maglev line apart, then side by side at a
   shared station's approach, and one maglev line in the schematic. One line without trains and one hovered. Budget row: UI.
 
 ## Docs and changelog
-- `docs/ui-map.md`, the maglev bullet: "A line on it has a dark middle where a high speed line's is white: a third of its width, in the
-  line's color at 0.4." `docs/ui-diagram.md` line 80: the same in its sentence on high speed.
+- `docs/ui-map.md`, the maglev bullet: "A line on it has a light gray middle where a high speed line's is white, a third of its width." `docs/ui-diagram.md` line 80: the same in its sentence on high speed.
 - No changelog line of its own: maglev itself is new in 0.6.
 - No text a player reads.
 
+## Done when
+`npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/map/strokeWidth.test.ts src/diagram/graph.test.ts`; the one game run above
+through `node trainworld/checks/play.mjs`; `node trainworld/checks/gates.mjs --change feature`.
+
 ## Production files
-`app/src/map/networkLines.ts`, `lineAhead.ts`, `networkTypes.ts`, `rendererShaders.ts`, `strokeWidth.ts`; `app/src/diagram/graph.ts`, `draw.ts`,
+`app/src/map/networkLines.ts`, `lineAhead.ts`, `networkTypes.ts`, `rendererShaders.ts`, `rendererDraw.ts`, `renderer.ts` (the uniform's name); `app/src/game/shadeTable.ts`; `app/src/diagram/graph.ts`, `draw.ts`,
 `regions.ts`, `shared.ts`. Tests: `map/strokeWidth.test.ts` and the schematic's. Docs: `ui-map.md`, `ui-diagram.md`.
 
 **Order:** after cable stage 4 (t7883b), which has uncommitted work in the map drawing, and after T-7911's first landing, which changes
@@ -85,4 +91,7 @@ Nothing is derived or stored that isn't today: a flag's value on strokes that ar
 
 ## Not checked
 - The look in the game itself: the sketch copies the shader's edge smoothing by hand.
-- Whether the white one-way arrows on a line sit well on the dark middle; look at one in the game run.
+- Whether the white one-way arrows on a line sit well on the gray middle; look at one in the game run.
+
+## The check's points (notes/T-8180-check.md), all taken
+The server's rule on `f`; the new test file by name; the commands under "Done when". Its minor notes need nothing.
