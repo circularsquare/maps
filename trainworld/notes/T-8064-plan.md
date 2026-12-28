@@ -141,7 +141,6 @@ Nothing. No strings, no changelog item.
 - trainworld/tools/checks_index.py
 - trainworld/tools/aws/bench.py
 - trainworld/tools/opensource/export.py
-- trainworld/.gitignore
 - trainworld/docs/test-scenes.md
 - trainworld/T-007-real-nyc.save
 - trainworld/T-125-northeast.save
@@ -156,6 +155,8 @@ Nothing. No strings, no changelog item.
 - trainworld/notes/T-3444-design/saves/amsterdam-test-day-61.save
 - trainworld/notes/T-3444-design/saves/north-america-day-383.save
 - trainworld/notes/T-3444-design/saves/vienna-3znpvqx7-rev2-day-337.save
+
+Also the ignore file in trainworld/ (a dot file, which the block above can't name).
 
 ## Estimate
 - **40-50 min, Gemini Neon.** The nearest task with a stated length is T-8056 (tooling, "about 40 minutes" in `launches.jsonl`). `landings.jsonl` records no run lengths. This one has smaller edits in more files, plus one full Rust run.
