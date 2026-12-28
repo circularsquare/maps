@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8130 [P2] {L:edit-speed} A waypoint that makes the line double back is quick (2026-12-28): closed without code: Filed twice: T-8125 is this, with a checked plan.
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too (2026-12-28): closed without code: Measured 12-28: on opening the typical and the big save none of six reached cities was in that state; only two narrow paths can hit it, and undoing T-4359 would bring back the stuck loading card. What does wait is filed on its own. notes/T-7241.md.
 - T-8124 [P3] {L:edit-speed} Crossover places read the stored curves (2026-12-28): The search for a crossover's place reads the stored curves and fits no line. Close check (Neon): done.
 - T-8121 [P2] {L:edit-speed} Trying a crossover's place doesn't cut the track (2026-12-28): closed without code: Its code is on master inside T-8124's commit eff8404a0 (one shared part, checked together): a crossover's place is tried without making the two halves, with the same answers. The goal's last half isn't met: on real saves edit-work shows no saving, so it is simpler code, not a speedup.
