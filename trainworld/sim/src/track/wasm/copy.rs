@@ -149,50 +149,22 @@ impl TrackApi {
     pub fn paste(&mut self, bytes: &[u8], level: u32) -> u32 {
         self.pasted = vec![0, 0, 0, 0];
         self.left_why.clear();
-        let converted;
-        let bytes = if save::is_merc(bytes) {
-            bytes
-        } else {
-            let Ok(c) = save::convert_frame(bytes, FrameKind::Merc) else {
+        // A clip is a save, so open it as one (its own origin and side come from `decode_at`).
+        // Drop the temporary `TrackApi` (and its service build) before `place_ids` edits `self`.
+        let src = {
+            let mut tmp = TrackApi::new(0.0, 0.0, true);
+            tmp.auto_crossovers = self.auto_crossovers;
+            #[cfg(test)]
+            {
+                tmp.auto_turnbacks = self.auto_turnbacks;
+            }
+            tmp.set_load_level(level);
+            if !tmp.open_save(bytes) {
                 self.issues.clear();
                 return 1;
-            };
-            converted = c;
-            &converted
-        };
-        let Ok(mut src) = save::decode_at(bytes, level) else {
-            self.issues.clear();
-            return 1;
-        };
-        // T-5656 / T-5729 / T-6062: derive the clip so old faces turn onto pieces, old stations home under the clip's
-        // own ruler, and old balloon lines fill from `lap_kind`.
-        src.touch_all();
-        let t = src.take_touch();
-        src.derive(&t);
-        if src.store_old_side_ways() {
-            let t = src.take_touch();
-            src.derive(&t);
-        }
-        if src.links_old {
-            src.store_linked_ends();
-        }
-        if src.conns_old {
-            let dropped = src.drop_cross_pairs();
-            if !src.settle_old_joins().is_empty() || !dropped.is_empty() {
-                let t = src.take_touch();
-                src.derive(&t);
             }
-        }
-        src.old_side_joins.clear();
-        if src.faces_old {
-            src.faces_onto_pieces();
-        }
-        crate::track::world::home_saved(&mut src);
-        if std::mem::take(&mut src.unmarked_crossovers) {
-            src.mark_laid_crossovers();
-        }
-        src.own_vias();
-        src.fill_waiting();
+            std::mem::replace(&mut tmp.w.net, Network::new(0.0, 0.0, true))
+        };
         let edges: Vec<u32> = (0..src.edge_count() as u32).filter(|&e| src.edge_ok(e)).collect();
         let stations: Vec<u32> = (0..src.node_count() as u32).filter(|&n| src.station_data(n).is_some()).collect();
         let want = want_of(&src, &edges, &stations);

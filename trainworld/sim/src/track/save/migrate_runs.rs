@@ -1,8 +1,8 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
 use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Ground};
-use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules, View};
-use crate::track::runs::{autofill, has_unserved, serve_unserved, stops_at, stops_closed, PathHint, Stand};
+use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
+use crate::track::runs::{has_unserved, serve_unserved, stops_at, stops_closed, Stand};
 use crate::track::vias::{listed_stops, TrackSpot};
 
 /// A waypoint as a save has it (`LRW1`, `LRW2`): after row `row` of the list its run shows (`listed_stops`), which can hold
@@ -86,19 +86,6 @@ impl Network {
             self.load_table.vias.get_mut(&l).unwrap().retain(|v| runs[usize::from(v.run)].len() < 2);
         }
         self.load_table.vias.retain(|_, waiting| !waiting.is_empty());
-    }
-
-    /// Give the lines of a clip whose waypoints wait their runs now, by the rule that fills a pasted line without any
-    /// (`set_line_with_service`).
-    pub(crate) fn fill_waiting(&mut self) {
-        for l in self.load_table.vias.keys().copied().collect::<Vec<_>>() {
-            if self.line_runs(l).iter().all(Vec::is_empty) {
-                let Some(d) = self.line_data(l) else { continue };
-                let runs = autofill(self, &[vec![], vec![]], &d.stops, d.one_way, PathHint::Search(View::Planned.into()));
-                self.set_line_runs(l, runs);
-            }
-        }
-        self.place_filled();
     }
 
     /// Where a run's stored path `p`, at its own stops `st` at path indices `at`, passes waypoint `v` on its own track, the
