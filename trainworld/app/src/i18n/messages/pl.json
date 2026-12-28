@@ -1421,7 +1421,6 @@
   "junctionInspector.routesCols": "pociągów/godz., czekanie na pociąg",
   "junctionInspector.saves": "Zaoszczędzony czas czekania",
   "junctionInspector.savesFigure": "{time} na pociąg przy popycie: {demand}",
-  "junctionInspector.sub": "{flying, select, true {Poziom {level}, zbiegają się {ports} tory, bezkolizyjnie} other {Poziom {level}, zbiegają się {ports} tory}}",
   "junctionInspector.title": "Rozjazd",
   "junctionInspector.wait": "Pociągi czekają tu na przejazd innych",
   "keepDot.behindLabel": "Jeszcze nie na Twoim koncie",

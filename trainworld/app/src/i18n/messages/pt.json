@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "trens por hora, espera por trem",
   "junctionInspector.saves": "Espera economizada",
   "junctionInspector.savesFigure": "{time} por trem com demanda {demand}",
-  "junctionInspector.sub": "{flying, select, true {Nível {level}, {ports} vias se encontram, com cruzamento em desnível} other {Nível {level}, {ports} vias se encontram}}",
   "junctionInspector.title": "Bifurcação",
   "junctionInspector.wait": "Os trens esperam para se cruzar aqui",
   "keepDot.behindLabel": "Ainda não está na sua conta",

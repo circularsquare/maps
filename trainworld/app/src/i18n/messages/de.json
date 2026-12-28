@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "Züge pro Stunde, Wartezeit pro Zug",
   "junctionInspector.saves": "Eingesparte Wartezeit",
   "junctionInspector.savesFigure": "{time} pro Zug bei {demand} Nachfrage",
-  "junctionInspector.sub": "{flying, select, true {Ebene {level}, {ports} Gleise treffen sich, mit Überwerfung} other {Ebene {level}, {ports} Gleise treffen sich}}",
   "junctionInspector.title": "Abzweig",
   "junctionInspector.wait": "Züge warten hier aufeinander, um zu kreuzen",
   "keepDot.behindLabel": "Noch nicht in deinem Konto",

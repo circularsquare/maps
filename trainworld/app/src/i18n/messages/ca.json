@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "trens per hora, espera per tren",
   "junctionInspector.saves": "Espera estalviada",
   "junctionInspector.savesFigure": "{time} per tren amb demanda {demand}",
-  "junctionInspector.sub": "{flying, select, true {Nivell {level}, s’hi troben {ports} vies, amb salt de moltó} other {Nivell {level}, s’hi troben {ports} vies}}",
   "junctionInspector.title": "Bifurcació",
   "junctionInspector.wait": "Aquí els trens s’esperen per creuar-se",
   "keepDot.behindLabel": "Encara no és al teu compte",

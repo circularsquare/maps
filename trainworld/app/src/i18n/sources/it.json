@@ -1419,7 +1419,6 @@
   "junctionInspector.routesCols": "trains per hour, wait per train",
   "junctionInspector.saves": "Waiting it saves",
   "junctionInspector.savesFigure": "{time} per train at {demand} demand",
-  "junctionInspector.sub": "{flying, select, true {Level {level}, {ports} tracks meet, with a flyover} other {Level {level}, {ports} tracks meet}}",
   "junctionInspector.title": "Junction",
   "junctionInspector.wait": "Trains wait to cross each other here",
   "keepDot.behindLabel": "Not on your account yet",

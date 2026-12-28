@@ -1486,7 +1486,6 @@
   "junctionInspector.routesCols": "قطار في الساعة، الانتظار لكل قطار",
   "junctionInspector.saves": "الانتظار الذي يوفّره",
   "junctionInspector.savesFigure": "{time} لكل قطار عند طلب {demand}",
-  "junctionInspector.sub": "{flying, select, true {المستوى {level}، تلتقي {ports} سكك، مع تقاطع علوي} other {المستوى {level}، تلتقي {ports} سكك}}",
   "junctionInspector.title": "تقاطع",
   "junctionInspector.wait": "تنتظر القطارات عبور بعضها هنا",
   "keepDot.behindLabel": "ليس على حسابك بعد",

@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "每小時班次、每班等候",
   "junctionInspector.saves": "可省下的等候時間",
   "junctionInspector.savesFigure": "{demand}需求下每班{time}",
-  "junctionInspector.sub": "{flying, select, true {高度{level}，{ports}條軌道交會，有立體交叉} other {高度{level}，{ports}條軌道交會}}",
   "junctionInspector.title": "分岔",
   "junctionInspector.wait": "列車在這裡要等彼此通過才能穿越",
   "keepDot.behindLabel": "還沒存到帳號",

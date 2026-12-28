@@ -1419,7 +1419,6 @@
   "junctionInspector.routesCols": "treni all'ora, attesa per treno",
   "junctionInspector.saves": "Attesa risparmiata",
   "junctionInspector.savesFigure": "{time} per treno con domanda {demand}",
-  "junctionInspector.sub": "{flying, select, true {Livello {level}, si incontrano {ports} binari, con salto di montone} other {Livello {level}, si incontrano {ports} binari}}",
   "junctionInspector.title": "Bivio",
   "junctionInspector.wait": "I treni aspettano di incrociarsi qui",
   "keepDot.behindLabel": "Non ancora sul tuo account",

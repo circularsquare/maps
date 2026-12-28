@@ -1,9 +1,9 @@
 // The junction inspector (SPEC 8): the routes through a junction, its flyover and what it saves.
 
 import { clock } from "../../game/clock";
-import { t, tSeries } from "../../i18n";
+import { t, tNumber, tSeries } from "../../i18n";
 import { duration, levelLabel, money } from "../../game/format";
-import { compass, stationTowards } from "../../game/places";
+import { compass, compassWord, stationTowards } from "../../game/places";
 import { DEMAND_INDEX } from "../../game/types";
 import { edit, linesByNum, say, world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
@@ -18,7 +18,7 @@ interface JPort {
   end: number;
   dx: number;
   dy: number;
-  name: string;
+  station: string | null;
 }
 interface JMove {
   from: number;
@@ -30,17 +30,14 @@ interface JMove {
   crosses: number[];
 }
 
-/** `TrackApi.junction_info` (T-031) in objects, with each edge end named by the station it leads
- * to, else its compass direction. */
+/** `TrackApi.junction_info` (T-031) in objects, with the station each edge end leads to. */
 function parseJunction(d: Float64Array): { ports: JPort[]; moves: JMove[] } {
   const ports: JPort[] = [];
   let i = 1;
   for (let k = 0; k < d[0]; k++, i += 4) {
     const [edge, end, dx, dy] = [d[i], d[i + 1], d[i + 2], d[i + 3]];
-    ports.push({ edge, end, dx, dy, name: stationTowards(edge, end) ?? compass(dx, dy) });
+    ports.push({ edge, end, dx, dy, station: stationTowards(edge, end) });
   }
-  // the same name twice (two ends towards one station): add the direction
-  for (const p of ports) if (ports.some((q) => q !== p && q.name === p.name)) p.name += ` (${compass(p.dx, p.dy)})`;
   const moves: JMove[] = [];
   const nm = d[i++] ?? 0;
   for (let k = 0; k < nm; k++) {
@@ -55,10 +52,46 @@ function parseJunction(d: Float64Array): { ports: JPort[]; moves: JMove[] } {
   return { ports, moves };
 }
 
+/** A name for each end, no two alike: the station it leads to, else its direction, then whatever tells
+ * same-named ends apart. Made while rendering, so an open card follows the language. */
+function portNames(ports: JPort[]): string[] {
+  const names = ports.map((p) => p.station ?? compassWord(p.dx, p.dy));
+  const which = (i: number, w: string) => t("junctionInspector.endWhich", { name: names[i], which: w });
+  const out = [...names];
+  const same = new Map<string, number[]>();
+  names.forEach((n, i) => same.set(n, [...(same.get(n) ?? []), i]));
+  for (const group of same.values()) {
+    if (group.length < 2) continue;
+    const station = group.every((i) => ports[i].station !== null);
+    if (station && new Set(group.map((i) => compass(ports[i].dx, ports[i].dy))).size === group.length) {
+      for (const i of group) out[i] = which(i, compassWord(ports[i].dx, ports[i].dy));
+      continue;
+    }
+    // ends running east to west lie north to south of each other: order them that way, else west to east
+    const eastWest = group.reduce((a, i) => a + Math.abs(ports[i].dx) - Math.abs(ports[i].dy), 0) >= 0;
+    group.sort((a, b) => (eastWest ? ports[b].dy - ports[a].dy : ports[a].dx - ports[b].dx));
+    group.forEach((i, k) => {
+      if (group.length > 3) out[i] = station ? which(i, tNumber(k + 1)) : t("junctionInspector.endNumber", { name: names[i], number: tNumber(k + 1) });
+      else {
+        const side = k === 0 ? (eastWest ? "north" : "west") : k === group.length - 1 ? (eastWest ? "south" : "east") : "middle";
+        out[i] = which(i, t("junctionInspector.side", { side }));
+      }
+    });
+  }
+  return out;
+}
+
 /** The junction from above: each track leaving it, and the moves as curves through the middle,
  * in the first line's colour; a move that crosses another is drawn thicker. */
 function JunctionMap({ ports, moves, colourOf, tip }: { ports: JPort[]; moves: JMove[]; colourOf: (line: number) => string; tip: (m: JMove) => string }) {
   const R = 46, c = 56;
+  // one curve per way through, though the list splits a way by what its lines wait for
+  const ways: JMove[] = [];
+  for (const m of moves) {
+    const way = ways.find((x) => x.from === m.from && x.to === m.to);
+    if (!way) ways.push({ ...m });
+    else (way.tph = way.tph.map((v, k) => v + m.tph[k])), (way.crosses = [...way.crosses, ...m.crosses]);
+  }
   // Branches leave almost along the main line; spread close ends to at least 30 degrees apart so
   // each can be told apart (a diagram, not a map).
   const ang = ports.map((p) => Math.atan2(p.dy, p.dx));
@@ -84,7 +117,7 @@ function JunctionMap({ ports, moves, colourOf, tip }: { ports: JPort[]; moves: J
         const [x, y] = end(p);
         return <line x1={c} y1={c} x2={x} y2={y} stroke="var(--muted)" stroke-opacity="0.3" stroke-width="7" stroke-linecap="round" />;
       })}
-      {moves.map((m) => {
+      {ways.map((m) => {
         const [x1, y1] = end(ports[m.from]);
         const [x2, y2] = end(ports[m.to]);
         return <path d={`M${x1},${y1} Q${c},${c} ${x2},${y2}`} fill="none" stroke={colourOf(m.lines[0])} stroke-width={m.crosses.length ? 3 : 1.5} data-tip={tip(m)} />;
@@ -111,7 +144,8 @@ export function JunctionInspector({ node }: { node: number }) {
   const lineOf = linesByNum(w);
   const colourOf = (id: number) => lineOf.get(id)?.colour ?? "#888888";
   const moves = info?.moves ?? [];
-  const label = (m: JMove) => t("junctionInspector.route", { from: info!.ports[m.from].name, to: info!.ports[m.to].name });
+  const names = info ? portNames(info.ports) : [];
+  const label = (m: JMove) => t("junctionInspector.route", { from: names[m.from], to: names[m.to] });
   const demandWord = t("inspector.demand", { demand });
   const worst = moves.reduce((a, m) => Math.max(a, m.rho[lev]), 0);
   const crossing = moves.some((m) => m.crosses.length);
@@ -126,7 +160,7 @@ export function JunctionInspector({ node }: { node: number }) {
         <span class="name">{t("junctionInspector.title")}</span>
       </div>
       <div class="sub muted">
-        {t("junctionInspector.sub", { level: levelLabel(n.level), ports: n.ports, flying: !!n.flying })}
+        {t("junctionInspector.level", { level: levelLabel(n.level), flying: !!n.flying })}
       </div>
       {n.flying ? (!built && (
         <Actions>
@@ -168,7 +202,7 @@ export function JunctionInspector({ node }: { node: number }) {
                   <span>
                     <span class="bullets">{sortLines(m.lines.flatMap((id) => lineOf.get(id) ?? [])).map((l) => <Chip line={l} size="sm" />)}</span> {label(m)}
                   </span>
-                  {m.crosses.length > 0 && <span class="muted small">{t("junctionInspector.crosses", { list: tSeries(m.crosses.map((k) => label(moves[k]))) })}</span>}
+                  {m.crosses.length > 0 && <span class="muted small">{t("junctionInspector.crosses", { list: tSeries([...new Set(m.crosses.map((k) => label(moves[k])))]) })}</span>}
                 </span>
                 <span class="val num">{Math.round(m.tph[lev])}</span>
                 <span class="val num w-num">{m.delay[lev] > 0 ? "+" + duration(m.delay[lev]) : ""}</span>
