@@ -740,9 +740,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
-- T-6712 [P3] {L:world-rebuild} New York sends too few long trips to Florida
-  - Context: Coast to coast is fixed by the new long trips (New York - Los Angeles 77,900 to 13,900 a day, real 18,800). Florida got further off: New York - Miami area 32,100 to 17,900 (real 51,900), Tampa 11,200 to 6,700 (12,300), Orlando still 10,500 (25,700). Real is DB1B air plus NextGen vehicles. notes/T-6712.md
-  - Goal: New York's trips to Miami, Orlando and Tampa near real, without bringing coast to coast back up.
+- T-6712 [P3] {L:world-rebuild} Far cities get about half their real long trips
+  - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x: only the total past 300 km was fitted. Past 700 km Miami has 0.51, Orlando 0.39, Atlanta 0.50, New York 1.05. More boosted places or a slower fade don't fix it (notes/T-6712-trial.md). Anita 12-27: "not the end of the world tbh. just curious."
+  - Goal: Trips by distance band near real in the US and Japan with country totals kept, shown to Anita before any change; after 0.6.
   - Other: notes/T-5960-level-plan.md
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Visitors from far away already arrive at hotels (T-7840); their trip to the sight is left: Mount Rushmore draws 0.3M a year of 2.4M, also Jiuzhaigou, Chichen Itza. Locals' half: a shorter decay, by tourist share. Not urgent, her 12-25. Sim change plus one data column.
