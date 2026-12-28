@@ -1,5 +1,7 @@
 # T-7805: a waypoint pointed at track not joined to the line is answered at once
 
+**Call made mid-build, 12-28 11:15 (orchestrator, to t7805):** Your base is old: master now has T-8106 landing A, T-8115 and T-7302, and t8115's commits in your tree are on master in their final form. Bring only your own uncommitted diff (7 files) onto today's master, the way notes/landing-queue.md in the main tree describes; next.json conflicts settle by themselves in agent-tree.mjs rebase. Then build the WASM again and run edit-work.mjs typical and then big, both refused before because of the old base. Run the tests nearest your change once after the rebase. If a step in your tree is refused, report which. Report the edit-work verdicts, and say plainly whether the original case (piece 4075, tram track, refused before joined_any runs) still needs this change, and what a player sees that is better.
+
 Written 2026-12-28 by the track lead; this is the third version. The third check (`T-7805-check3.md`) found three ways the walk in the second one (46052b1f1) could refuse a waypoint a player can place, so the walk is gone. Read in T-8115's tree; nothing run. One landing, Claude Sonnet, about 35 min. **Start when T-8115 is on master.** Paths are under `trainworld/sim/src/track/`.
 
 ## From the check (notes/T-7805-check4.md), part of the plan
