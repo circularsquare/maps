@@ -388,7 +388,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
 - T-8065 [P3] {L:track-simplify} A line's way back keeps no second stop list
-  - Context: Plan judged by the track lead 12-28 (top of notes/T-8065-plan.md): RoutedBack.stops goes, the line's own list stays as the player's rows. Two landings, the route check and one-way readers first, then the field. The planner adds the missing parts, then a plan check. After T-7783 landing A, which edits the same files. The loop part is a task again, T-8165
+  - Context: {after:T-8055} {after:T-7783} Plans checked 12-28. Landing 1: notes/T-8065-plan.md, 75 min, Neon; the builder prints the 28 refusals first, and the track lead sees them unless all are a loop's second lap. Landing 2: notes/T-8065-plan-L2.md, 110 min, checked again after landing 1. Held saves at both. The loop part is T-8165.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
