@@ -324,7 +324,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US
+- T-7690 [P3] {L:fares} {waits:world data's word that its night run of 12-28 is synced and the 1.2 is frozen} No country counts as poorer than 0.02 of the US
   - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
   - Other: notes/T-7690.md

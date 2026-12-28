@@ -12,5 +12,13 @@
     "text": "New modes. You said \"idk we can keep maglev for now i'd like to see it in game first.\" It's on http://localhost:8800/ since 09:49 today (12-28). It starts turned off: tick Maglev in the Modes window, which opens with the gray plus in the track bar. From zoom 16 in, its two tracks have a pale gray fill between them; farther out it looks like regular track. With a line on it and zoomed in very close (18), the gray shows between the line's two halves. On 12-15 you had a light fill there taken out for other lines. Question: keep the look, and should the gray go where a line runs on it? I'd take it out there and keep the rest.",
     "since": "2026-12-28",
     "by": "newmodes"
+  },
+  {
+    "id": "a-2026-12-28-53",
+    "title": "20 full test runs a day on GitHub instead of 10",
+    "text": "Can we raise your limit on full test runs on GitHub from 10 to 20 a day? 9 of today's 10 are used and 15 finished changes wait to land. A run takes about 7 minutes and is free, because the repository is public. The limit is yours and changes only on your word. If no: the rest wait for tomorrow's runs or run on your computer, which is full.",
+    "since": "2026-12-28",
+    "by": "orchestrator 11",
+    "role": "main"
   }
 ]
