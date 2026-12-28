@@ -414,7 +414,7 @@ fn t7671_a_switchback_before_an_end_keeps_its_turnaround() {
     assert_eq!(turns, want);
 }
 
-/// T-5788 (stage B): a balloon's first stop stands where trains arrive (`run_ins` returns the lap's own last entry):
+/// T-5788 (stage B): a balloon's first stop stands where trains arrive (`came_in` returns the lap's own last entry):
 /// (1) on `teardrop_tail`, `settle_auto` settles First to the arrival side (opposite the leaving side), I2 holds with
 /// First Pinned on the arrival side and catches First Pinned on the leaving side, and `move_visit` moves First and
 /// its closing twin together;

@@ -241,7 +241,7 @@ impl TrackApi {
                     let balloon = d.balloon();
                     d.circuit.settle_auto(net, &[d.path.clone(), back_path.clone()], balloon, d.exact);
                     d.sync_kept(net);
-                    if !net.runs_off_path(d.circuit.runs(), [&d.path, &back_path], balloon) {
+                    if !net.runs_off_path(d.circuit.runs(), [&d.path, &back_path]) {
                         if *d.circuit.runs() != old_runs {
                             ops.push(Op::Line { id: l, data: Some(d) });
                         }
