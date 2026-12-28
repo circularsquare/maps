@@ -1,10 +1,12 @@
-# T-8181 plan: a cable runs straight between its towers and stations
+# T-8181 plan: a cable runs straight between its towers and stations, and the towers' blocks get slimmer
 
 New modes planning session, 12-28, from reading the cable builder's tree (`.tw-trees/t7883b`) and `towers.png`. Nothing was run. [R] = read in
 the code, [I] = inferred, check first. Simulation paths are under `sim/src/track/`.
 
 **Anita, 12-28:** "for cable car looks, i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly
 straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc."
+And: "also i think the cable car like gray blocks are too thick. they dont have to be much thicker than the wire. conceptually theyre juts the
+little guide things on the wire."
 
 ## Cause [R]
 A cable is laid by the track tool's rule: leave along the last heading, turn on the target speed's radius until facing the click, then run
@@ -25,7 +27,12 @@ ropes are 2 m either side of the middle, so the inner one still turns on 1 m. At
 3. **The drawing.** The map drops points closer than 8 m to the last one kept (`MIN_SEG_M`), so a 2 to 5 m corner may lose its middle and be cut
    across, and the ropes, drawn 2 m off the middle, may leave a notch on the outside of a corner [I]. Look first (below). If it shows, keep
    the corner's own point for a cable's stroke, so both sides meet there on the shared axis with a round cap (hers: "still rounded caps").
-4. Nothing else: `cable_towers` already puts one tower at the bend by a click (any corner within 40 m of it) [R], and it now stands on the click.
+4. **The towers' blocks** (`app/src/map/gradeMarks.ts`, the `M_TOWER` part of the fragment shader). Now a block is a whole track wide across the wire,
+   over three times the wire, and 1.7 long. New, in shares of `track`: half length `min(0.32 * track, 0.2 * u_tower.x)`, half width 0.17, rounding 0.08, so
+   half a track wide and 0.8 long: 1.7 times the bare wire, 1.3 times a line on it. The dot shrinks with them: `max(0.24 * track, 0.1 * u_tower.x)`. The bar, the
+   colors, the fade and `markRadius` stay (the blocks only get smaller inside the same quad).
+   Sketch, now against planned: `artifacts/trainworld/scratch/t7581/cable/cable-towers-1.png` (`towers.py`; my shares, to be judged in the game).
+5. Nothing else: `cable_towers` already puts one tower at the bend by a click (any corner within 40 m of it) [R], and it now stands on the click.
 
 **Cabins** take the corner as every vehicle takes a bend, by its radius: 6.5 km/h at 3 m, so about 3 s lost at each bent tower, none at a straight one
 (21.6 km/h at 33 m today). Kept: no exception for one kind, and a real cable that turns has a slow wheelhouse there. A corner of a degree or
@@ -33,7 +40,7 @@ two costs the same 3 s [I]; if a cable clicked nearly straight shows that, say s
 
 **Check first, before anything else:** change 1 and 2, then one picture with clicks straight on, 5, 30, 90 and 150 degrees off, and one closing on a
 station that faces another way, at zoom 14, 16 and 18, with and without a line. Each stretch between towers is straight; the ropes meet at the
-tower with no notch; the ghost shows the same shape before the click. If a corner is refused or a rope crosses the other, stop and report.
+tower with no notch; the blocks read as small guides on the wire and don't vanish at zoom 14; the ghost shows the same shape before the click. If a corner is refused or a rope crosses the other, stop and report.
 
 ## Readers of the smallest radius (grep, 12-28)
 `validate.rs` 285, 289, 313 (refuses tighter; the inner rope's rule is satisfied at a standard double's spacing), `addtrack.rs`, `lateral.rs`, `xo_room.rs`,
@@ -55,7 +62,8 @@ true. Changelog: cable cars are new in 0.6, no line. No text a player reads.
 
 ## Production files
 `sim/src/track/params.rs`, `sim/src/track/wasm/stroke.rs`, `route.rs`, `beside.rs`, `sim/src/app_tables.rs` if the column is shown to the app,
-`app/src/game/trackSpecs.ts` (generated); for change 3 `app/src/map/trackStrokes.ts`, `networkEdges.ts`, `networkLines.ts`.
+`app/src/game/trackSpecs.ts` (generated); for change 3 `app/src/map/trackStrokes.ts`, `networkEdges.ts`, `networkLines.ts`; for change 4
+`app/src/map/gradeMarks.ts`.
 
 **Order:** after T-7883 stage 4 is on master. T-8158 also edits the drawing tools' ramps: whichever is second rebases.
 

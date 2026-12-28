@@ -9,7 +9,8 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - (closed) a-2026-12-28-16, the money test on 8800: "money feels fine." The new prices, running costs and upkeep stay for 0.6.
 - (closed) a-2026-12-28-20, the texts of the message an old game shows under 0.6 (T-7985): "yes all fine except, though i didnt realize metro lines cost more to run. is that really true? i thought the main tradeoff is like "Metro trains have faster acceleration but lower top speeds.""
 - (closed) a-2026-12-28-39, Metro's running cost: "lets just mention the speed tradeoff. can keep metro running cost  as is". Metro stays $2.50 a car and rubber-tired metro $3.50; don't ask again. The offer's new text is in notes/T-7985-plan.md.
-- a-2026-12-28-21 is closed (12-28, "maglev grey looks fine"): the gray stays. New from that answer: zoomed out a maglev line must not look like a regular one ("kinda like high speed lines with a different middle"). Plan and pictures: notes/T-7581-maglev-line-plan.md; waits for her pick of the middle, asked as a-2026-12-28-55.
+- (closed) a-2026-12-28-21 and -55, maglev: the gray between its tracks stays, and zoomed out its lines get a light gray middle (T-8180, notes/T-7581-maglev-line-plan.md). T-8181: cables straight between towers (notes/T-8181-plan.md).
+- Running costs $0.50 a car up, or as they are: notes/T-7581-running-costs.md.
 
 **With the orchestrator** (its notes/handoff.md is the newer word on any of these)
 - T-8002, the Modes window: built and reviewed, waits to land. She has seen the picture ("modes window looks fine"), and her "Scales with country's income" is in.
