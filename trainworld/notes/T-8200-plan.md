@@ -1,5 +1,7 @@
 # T-8200, T-8201, T-8202: one stop list for every line, and a loop's real headway (track lead, 12-28)
 
+**Call made mid-build, 12-28 16:58 (orchestrator, to t8200):** Hold: let what is running finish, then start no new Rust build, WASM build or game until I write again, about 17:45. A landing and the start of a world run need the cores. Code, typecheck, reading and docs can go on.
+
 Anita, 12-28: "2 direction loop lines are cool, but they do kinda feel a bit weird / like its obvious that its kinda just running the line twice. and it would be nice if we kinda hid that in 2 ways. first by making the headway halved, and seond by cleaning up the line diagram so that each stop shows only once and it looks how it actually looks in space, like as a line with a loop at the end rather than a line that self intersets everywhere. also people on discord asked for "use exact stops" mode to look better / to look like the non exact line diagram which looks a lot nicer. i agree this would be nice if we could get it working."
 
 From two helpers' reading and my own look at `turnedLine.ts`, `schedule.tsx` and `service.rs`. Nothing was run. [R] read, [I] inferred. Each task gets its own check (`plan-check.md`) before its builder starts. App side unless said.
