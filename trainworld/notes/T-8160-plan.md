@@ -1,5 +1,7 @@
 # T-8160 plan: boarding only, set in a line's panel, changes that line alone
 
+**Call made mid-build, 12-28 10:47 (orchestrator, to t8160):** Opus's review: PASS (artifacts/trainworld/review/t8160-T-8160-code-written-opus.md). Add its two small test cases inside tests that exist: finding 1 (a click on run 0 keeps the stored setting of a run that doesn't stop now) and finding 2 (run 0 on a circle's first stop, run 1 on its closing copy, both hold), through set_stop_only. Leave finding 3. Then what's left: WASM build, typecheck, gates and the one game run with its screenshot, in one scratch script that starts its own Vite as T-8164 did (startVite in trainworld/checks/lib.mjs on a free port). The full Rust run is GitHub's. Fate: done if only that is left.
+
 **Checked 12-28 (notes/T-8160-check.md): PASS, simplest, no gaps.** Anita was told on 12-28 that this replaces her 12-02 answer. The four questions under "Not asked for" stay out.
 
 Written 12-28 against master 139f045b6, read only (nothing built or run). Paths under `trainworld/`. One landing, one run, builder Gemini Neon. Complete: nothing in the brief is left out.
