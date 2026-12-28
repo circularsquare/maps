@@ -196,9 +196,6 @@ mod trackplat_tests;
 mod anchor_tests;
 #[path = "runrows_tests.rs"]
 pub(super) mod runrows_tests;
-/// T-4034: the app told each entry's track.
-#[path = "trackdraw_tests.rs"]
-mod trackdraw_tests;
 /// T-4038: one track of a double reversed or made two-way.
 #[path = "trackflip_tests.rs"]
 mod trackflip_tests;

@@ -116,25 +116,26 @@ def gtfs_colours(folder):
 
 
 def osm_colours(path):
-    """{route key as realnet.py writes it ("m<master id>" or "r<relation id>"): colour}."""
-    d = json.load(open(path, encoding="utf-8"))
-    out = {}
-    master_of = {}
-    for e in d["elements"]:
-        if e["type"] == "relation" and e.get("tags", {}).get("type") == "route_master":
-            for m in e["members"]:
-                master_of[m["ref"]] = e
-    for e in d["elements"]:
-        t = e.get("tags", {})
-        if e["type"] != "relation" or t.get("type") not in ("route", "route_master"):
+    """{route key as realnet.py writes it ("m<master id>" or "r<relation id>"): colour}. A master with no colour
+    takes its members' commonest, a tie going to the longest pattern."""
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    rels = {e["id"]: e for e in d["elements"]
+            if e["type"] == "relation" and e.get("tags", {}).get("type") in ("route", "route_master")}
+    own = {i: hexcol(e["tags"].get("colour")) for i, e in rels.items()}
+    out = {"r%d" % i: own[i] for i, e in rels.items() if e["tags"]["type"] == "route" and own[i]}
+    for i, e in rels.items():
+        if e["tags"]["type"] != "route_master":
             continue
-        c = hexcol(t.get("colour"))
-        if t.get("type") == "route_master":
-            if c:
-                out["m%d" % e["id"]] = c
-        elif c or e["id"] in master_of:
-            out["r%d" % e["id"]] = c or hexcol(master_of[e["id"]].get("tags", {}).get("colour"))
-    return {k: v for k, v in out.items() if v}
+        members = [m["ref"] for m in e["members"] if m["ref"] in rels]
+        count = Counter(own[j] for j in members if own[j])
+        c = own[i] or max((own[j] for j in sorted(members, key=lambda j: -len(rels[j]["members"])) if own[j]),
+                          key=count.get, default=None)
+        if c:
+            out["m%d" % i] = c
+            for j in members:
+                out.setdefault("r%d" % j, c)
+    return out
 
 
 _NORI = {}
@@ -182,6 +183,8 @@ def line_colours(cfg, lines):
     srcs = {s["name"]: s for s in cfg["sources"]}
     cache = {}
     out = []
+    # T-3225: an automatic city's region (realnet.auto_city); a hand-made city has none and keeps Japan's rules
+    cc = cfg.get("region", "jp")
     for l in lines:
         s = srcs.get(l["feed"], {})
         ad, route = s.get("adapter"), l["route"]
@@ -194,9 +197,8 @@ def line_colours(cfg, lines):
             if l["feed"] not in cache:
                 cache[l["feed"]] = osm_colours(s["file"])
             c = cache[l["feed"]].get(route)
-            # T-3225: an automatic city's region (realnet.auto_city); by name only in Japan, whose names jpnorm knows
-            cc = cfg.get("region", "jp")
             c = c or nori_by_id(cc, route)
+            # by name only in Japan, whose names jpnorm knows
             if cc == "jp":
                 c = c or nori_by_name("jp", l["name"].split(" (")[0], None)
         elif ad == "n02":
@@ -208,9 +210,9 @@ def line_colours(cfg, lines):
                 c = nori_by_id("kr", SEO_LINES.get(route, ""))
             elif cfg.get("pack") == "tyo":
                 c = nori_by_name("jp", l["name"], JP_OPERATOR.get(l["operator"]))
-        # pure CSS blue on a line from OSM or noritetsu is a mapper's default, wrong more often than the
+        # pure CSS blue on a line from OSM or noritetsu is a Japanese mapper's default, wrong more often than the
         # palette's colour; GTFS colours are the operator's own. Deepskyblue is often true (Sendai Tozai)
-        if c in GUESS_BLUE and ad != "gtfs":
+        if c in GUESS_BLUE and ad != "gtfs" and cc == "jp":
             c = None
         out.append(legible(c) if c else None)
     return out
