@@ -16,7 +16,7 @@ in and ends with the doc section and code that own the rule), then the docs. Whe
   She doesn't read code: quote the value or list, or name the place on 8800.
 - **Anything meant for Anita assumes she has seen nothing**: plain English, each item standing on its own, no section
   numbers, code attributes or folder globs without saying what they are and why they matter.
-- **Track is track**: never "street" for track, in talk, plans or reports (her 12-25; asked twice). A street is a road on the base map.
+- **Track is track**: never "street" for track, in talk, plans or reports. A street is a road on the base map.
 - **A time saving as a percent** of the whole wait it belongs to, seconds after ("about 10% off an edit's wait, 11 of 105 s").
 
 ## What waits for her word
@@ -94,8 +94,7 @@ Everything else you decide. Say in your report what you chose and why when someo
 - **Shell**: nothing may open a window on her screen (gates.mjs checks the flags).
 - **One copy per rule**: a list, format or table used in more than one place sits behind one source (a table the typecheck
   checks, a shared helper, `--json` output). Where copies already exist and your task adds to them, name them in your report.
-- **A mode is read, never guessed** (Anita, 12-28): every check for a bus, tram, cable car or any other mode reads the stored mode,
-  never the vehicle's size, capacity, speed or kind of stop.
+- **A mode is read, never guessed**: every check for a mode (bus, tram, cable car) reads the stored one, never size, capacity, speed or stop.
 - **Stops and waypoints** work the same way. A change to one says in its plan and report whether the other needs it too, and if
   they stay different, why.
 - **A refused command**: don't work around it (another spelling, a helper script). Stop and say which command and why you need it.

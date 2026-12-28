@@ -472,3 +472,9 @@ docs/orchestrator-world.md:
 - "A task that can't start for a reason the tools don't see is held" and "If it can't be filled, tell her why." (tasks.md, orchestrator.md; T-8056): Anita
   2026-12-27, on "yes lets do bbetter reminders": "2 and 3 seem good". On a third, "start them all": "a bit strong. idk." The reminders are
   judged on 12-29 (notes/idle-slots-2026-12-27.md).
+
+## A mode is read, never guessed
+2026-12-28, Anita, on hearing that demand had counted cable cars as buses because their cabins are small (T-8151): "ok yeah all checks for buses should not depend on cabin size... all mode checks should refer to an actual stored mode..." Places left: notes/mode-inferred-audit.md.
+
+## Track is track
+Her 2026-12-25; asked twice.
