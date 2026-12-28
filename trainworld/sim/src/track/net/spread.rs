@@ -9,6 +9,8 @@ use crate::track::world::{Op, TrackRemap};
 mod lanes;
 pub(crate) use lanes::platform_gap_need;
 mod parting;
+mod push;
+pub use push::{push_at, Push};
 mod readers;
 mod upgrade;
 
@@ -188,60 +190,11 @@ pub struct Lane {
     pub turned: bool,
 }
 
-/// T-3976: a track a station's platforms push sideways.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Push {
-    pub piece: u32,
-    pub key: u8,
-    /// The platforms' span on `piece`, chainage m; the track is moved all along it. T-4940: on a piece an S runs on into
-    /// past a plain joint, the span lies beyond its end, in its chainage.
-    pub s: [f64; 2],
-    /// How far it moves, ground m, to the left of `piece` looking a to b (right negative).
-    pub d: LineOff,
-    /// Each S's length along the track, m: the one before `s[0]` and the one after `s[1]`.
-    pub l: [f64; 2],
-    /// T-4940: the speed each S is laid for, m/s: the track's over the platforms, lower where the S was shortened to fit.
-    pub v: [f64; 2],
-}
-
-impl Push {
-    pub(crate) fn throat(&self) -> (f64, f64) {
-        (self.s[0] - self.l[0] - SPREAD_CLEAR_M, self.s[1] + self.l[1] + SPREAD_CLEAR_M)
-    }
-}
-
 fn zero_seam_meets(q: &Push, bp: &Push) -> bool {
     q.piece == bp.piece
         && q.key == bp.key
         && ((q.l[0] == 0.0 && (bp.s[1] - q.s[0]).abs() < 1.0)
             || (q.l[1] == 0.0 && (bp.s[0] - q.s[1]).abs() < 1.0))
-}
-
-/// T-5088, T-5089: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s` on a piece
-/// `len` m long. Half-open on a zero-length right S inside the piece (`l[1] == 0 && b < len`)
-/// so two adjacent stations sharing a spread across a gap meet without double-counting at their seam.
-pub fn push_at(p: &Push, s: f64, len: f64) -> LineOff {
-    let (a, b, d) = (p.s[0], p.s[1], p.d.own_line_m());
-    let lo_ok = if p.l[0] <= 0.0 { s >= a - if a > 1e-6 { 1e-9 } else { 1e-6 } } else { s >= a };
-    let hi_ok = if p.l[1] <= 0.0 { if b < len - 1e-6 { s < b - 1e-9 } else { s <= b + 1e-6 } } else { s <= b };
-    if lo_ok && hi_ok {
-        return p.d;
-    }
-    let l = if s < a { p.l[0] } else { p.l[1] };
-    if l <= 0.0 {
-        return LineOff::ZERO;
-    }
-    let x = if s < a { s - (a - l) } else { b + l - s };
-    if x <= 0.0 {
-        return LineOff::ZERO;
-    }
-    if x >= l {
-        return p.d;
-    }
-    let m = d.abs();
-    let r = (l * l + m * m) / (4.0 * m);
-    let half = |u: f64| r - (r * r - u * u).max(0.0).sqrt();
-    LineOff::left(d.signum() * if x <= l / 2.0 { half(x) } else { m - half(l - x) })
 }
 
 /// T-5089: what limits a moved track's way out from its platforms (`Network::room_out`).
@@ -1447,7 +1400,8 @@ impl Network {
         for p in pushes {
             let ep = p.piece;
             let len = self.edge_len[ep as usize];
-            let (s_lo, s_hi) = ((p.s[0] - p.l[0]).max(0.0), (p.s[1] + p.l[1]).min(len));
+            let [a, b] = p.held(len);
+            let (s_lo, s_hi) = ((a - p.l[0]).max(0.0), (b + p.l[1]).min(len));
             if s_hi <= s_lo { continue; }
             let recs_p = self.edge_recs[ep as usize].recs();
             if !recs_p.iter().any(|r| r.key == p.key) { continue; }

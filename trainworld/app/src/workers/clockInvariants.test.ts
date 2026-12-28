@@ -40,6 +40,7 @@ Object.defineProperty(stateRows, "readNumber", { value: -1 });
 let simChecks = 0;
 cs.api = {
   set_invariants: () => {}, owed_left: () => 0, peek_changed_lines: () => [], invariant_lines: () => Uint32Array.of(1),
+  check_invariants_pushes: () => "",
   check_invariants_edit: () => JSON.stringify([{ cause: "edit check" }]),
   check_invariants_lines: () => { simChecks++; return JSON.stringify([{ cause: "line check" }]); },
   line_polylines_of: () => Float64Array.of(0), stop_stand_points_of: () => Float64Array.of(0), line_name: () => "1",

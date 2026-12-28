@@ -1,5 +1,6 @@
 // T-5477: the track model's runtime invariants (sim/src/track/invariants.rs), on for dev builds, the 8800 server and
-// `?invariants=1`: immediate edit checks after follow-up, then I1, I2 and I5 together while quiet.
+// `?invariants=1`: immediate edit checks after follow-up, then I1, I2 and I5 together while quiet. I8 reads every
+// pushed piece once, as a game opens.
 // Changed lines go first, so a break can still be traced to the edit that caused it.
 
 import type { InvariantBreak } from "./protocolState";
@@ -80,6 +81,7 @@ async function sweepSome() {
     const kept = keptLineRails(model);
     const changed = kept && sweptGame === game && drawnRead !== stateRows.readNumber
       ? stateRows.changedSince(drawnRead, 2) : undefined;
+    if (sweptGame !== game) post(model.check_invariants_pushes());
     if (sweptGame !== game || (!queue.size && !priority.size) || changed === null) {
       fastSweep = sweptGame !== game && !cs.edited;
       sweptGame = game;
