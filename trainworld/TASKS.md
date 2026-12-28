@@ -198,7 +198,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
-- T-8078 [P1] {L:small-fixes} {after:T-8074} A running line stops when a drawn crossover is constructed
+- T-8078 [P1] {L:small-fixes} {after:T-8074} {waits:T-8017 and T-8074, whose code it changes; its second part Anita's answer (a-2026-12-27-44, with the track lead)} A running line stops when a drawn crossover is constructed
   - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
 - T-8079 [P1] {L:small-fixes} {after:T-7775} Status shows how long builds take and wait
