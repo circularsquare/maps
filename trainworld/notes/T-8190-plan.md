@@ -8,7 +8,7 @@ An exception takes away one fault, the one it was made for, at its place and hei
 
 ## Step 1: one scan that knows no exceptions (read only, a script, nothing lands)
 Going through 12 exceptions one at a time asks twelve times "does this happen?". The drawn result answers it once. Over Anita's save, the 41 held saves and the 18 newer real games, constructed and blueprint apart, list:
-- **A. Height:** rails of two pieces that cross less than a level apart, not on one level. (T-8186 adds this one to the held saves' check: use it.) Exceptions 1, 7, 8, 12.
+- **A. Height:** rails of two pieces that cross less than a level apart, not on one level. (T-8186 adds this one to the held saves' check: use it.) Measured where the rails cross; list apart those that are fine at the center lines, since ordinary crossings are judged there. Exceptions 1, 7, 8, 12.
 - **B. Room between tracks:** rails of two pieces on one level closer than 3.5 m (4 m is the least the game lays) for more than 20 m, where they neither cross nor meet at a joint within the length two tracks need to part. Exceptions 3, 6, 8, 9, 10, 12.
 - **C. Track in a platform:** a rail on the platform's level inside its strip, not one of the station's own tracks. Exceptions 3, 4, 5, 8.
 - **D. Curves:** a drawn rail tighter than its type's least radius by more than 1%, spreads included. Exceptions 6, 11. (R108 keeps old tight curves: list those apart.)
