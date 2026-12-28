@@ -2,7 +2,8 @@
 
 Anita, 12-28, laying maglev in Philadelphia: "oh random thing, was placing maglev track and saw that its autoramps are 160km/h. also when
 trying to put it over water it incorrectly attributes a rejection to "a platform blocks this track" when really i think its water
-blocking the track". Read in the code and in her three pictures (10:00 and 10:01); nothing was run. Tasks T-8158 and T-8159.
+blocking the track". Section 1 is read from the code and her pictures. Section 2 was replayed on her save (in the diagnostics of 10:06,
+`trainsworld-diagnostics (62).json`, `--extract-save`), against the WASM of 09:19. Tasks T-8158 and T-8159.
 
 ## 1. The ramps (T-8158)
 
@@ -47,40 +48,45 @@ full length is the 200.
 
 ## 2. "A platform blocks this track." (T-8159)
 
-**It isn't the water.** Track at +1 goes over water with only a price for it, and her tag shows that price (Water +2.5x). Water has its own
-refusals ("ground over water", too long, no room for a bridge's ramps), and none of them turns into the platform one.
+**Anita was right: it is the water.** (This section first said it wasn't. That was wrong.) The platform is real too, but it isn't on the way
+of what she drew. It is on the piece she had drawn before.
 
-**What gives these words.** Three places, all with a real platform in hand (`Issue::TrackPlatformBlock { node }`):
+**What happens.** Her maglev starts at ground level just past Fitler Square and the next piece goes to +1 over the Schuylkill. Maglev's ramp
+at 600 km/h is 750 m, and the river is nearer than that. Where a bridge's ramp has no room, the game raises the end of the piece before it
+instead (`raise_end`, sim/src/track/wasm/bridges.rs, T-2414). That piece is 619 m, too short for its own 750 m ramp, so all of it goes up to
++1. There it runs into Fitler Square's platform at +1 (three stations are stacked there: ground, +1 and +2). The refusal names that platform.
 
-| Where | When |
-|---|---|
-| `net/validate.rs` | the piece crosses other track at the same level inside a platform there |
-| `wasm/draw.rs` `branch_end`, two places | an end drawn from a station or beside a platform is slid past it and lands in the next platform |
-| the same, `Err` | it slid along the track for 16 pieces, or met another station's node; without a node it names its own |
+**Replayed** on her save: the piece after the first one taken off, then drawn again from the same end (node 12420) to +1. The river is a
+made-up strip 150 m wide at different distances, since the real water isn't in a save.
 
-None looks at the kind of track, so **every kind gets the same words**.
+| Target speed | No river | River 60 to 110 m away | 140 to 300 m | 400 m |
+|---|---|---|---|---|
+| 600, 320 | builds | "A platform blocks this track." | the same | the same |
+| 250 | builds | the same | the same | builds |
+| 200, 170, 160, 130 | builds | no room for the bridge's ramp (the right words) | builds | builds |
 
-**What I can't tell from the pictures: which platform.** The far end is on open ground, so it is the start or a crossing. No crossing track
-is drawn under the piece, but tracks on levels switched off in Show levels don't show. The likely place is Fitler Square, whose station is right by the
-start in the wide picture. The likely way there, not proven: near the start the piece meets track at its own level. The game tries to go over it,
-then under it, at each ramp length. The start is too close for any, so it falls back to a level crossing, which lands in the
-platform. `route_op_ramped` drops the ramps' reason and shows the last try's. **Then the words are true of the last try and useless to
-her**: what stops her is that there is no room to go over.
+So two faults:
 
-**To settle it:** a save of that game. It is in her browser only; the newest one in Downloads is from 12-26. Without it, T-8159's first step is to
-build the likely case and see that it gives these words.
+1. **Wrong words**: the refusal comes from the raised piece, which the player didn't touch.
+2. **Shorter ramps are never reached at a fast target.** At 160 the same river is crossed with a shorter ramp. At 250 and up the game stops at the
+   first refusal. Likely cause, read and not proven: `route_op` tries a shorter length only where `route_levels` is set, and a piece
+   raised whole leaves the drawn one with no ramp, so it isn't.
+
+**Other kinds**: nothing in this path asks the kind, so any track with long ramps should do it, high speed first (400 m at 320). Not run: her save
+wouldn't let that piece change kind. Regular track's 200 m ramps seldom meet it.
 
 ### The fix I'd plan
 
-The refusal knows the platform's node and doesn't say it. Two parts, both for every kind:
+- **A raised piece counts only if it passes the checks.** `raise_end`'s way is tried, and where the raised piece is refused (a platform, a
+  crossing, anything) it is dropped as if it had no room. Then the next shorter ramp is tried, and with none left the refusal is
+  the bridge's own, which exists in every language. No new words.
+- `route_op` goes on to shorter ramps whenever a bridge or a raised end was involved.
+- With T-8158's ramps, each as long as its place allows, the river at 300 m gets a ramp of nearly 300 m instead of 200.
+- Tests: her case (a stub through a stacked station, a river 60, 200 and 400 m on, target 600): refused with the bridge's words at 60 m, built at 200
+  and 400. The same on high speed track. Where the raised piece is free of platforms, it is raised as now.
+- After the fix, run her save's case once in the game over the real river.
 
-1. **Name it and show it.** The words carry the station's name, and the station gets a red ring while the drawn piece is refused.
-   Draft: "The platform at Fitler Square blocks this track." With no name to give, today's words stay.
-2. **Say when going over was tried.** Where the ramps over and under had no room and the level crossing is then refused by a platform,
-   say that instead. Draft: "No room to ramp over or under the platform at Fitler Square."
+Naming the station in "A platform blocks this track." is not needed for this. Where that refusal is right, the platform is on the drawn piece's own way.
 
-Both strings are for Anita's review when built, after a check of the wording. Other refusals that hold a station's node (`PlatformCrossing`,
-`PlatformNotLevel`, `PlatformRoom`) could name it by the same helper: decide in the plan, not here.
-
-Production files, a first list: sim/src/track/wasm/route.rs, sim/src/track/wasm.rs, sim/src/track/net.rs, app/src/game/issues.ts, the ghost's
-drawing in app/src/map/, app/src/i18n/messages/*.json. T-8158 and T-8159 both touch how ramps are tried: one after the other, T-8158 first.
+Production files: sim/src/track/wasm/bridges.rs, sim/src/track/wasm/route.rs, docs/track-and-service.md (T-2414's rule). About 40 lines plus tests, 60
+min. T-8158 first, then this: both touch how ramps are tried. They could be one landing.
