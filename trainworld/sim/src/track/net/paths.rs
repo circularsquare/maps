@@ -582,21 +582,30 @@ impl Network {
     /// `joined`, over rail track only unless `tram` (T-3889).
     /// An anchor (T-4036) is joined to what its piece's ends are.
     pub fn joined_by(&self, a: u32, b: u32, tram: bool) -> bool {
+        self.joined_any(a, &[b], tram)
+    }
+
+    /// `joined_by` any of `targets`: one walk for them all, over at the first it reaches.
+    pub fn joined_any(&self, a: u32, targets: &[u32], tram: bool) -> bool {
         let ends = |n: u32| match self.anchor_of(n).filter(|x| !self.edge_barred(x.0, tram)) {
             Some((e, _)) => vec![self.edge_a[e as usize], self.edge_b[e as usize]],
             None => vec![n],
         };
-        let (from, to) = (ends(a), ends(b));
-        if self.anchor_of(a).is_some() && self.anchor_of(a).map(|x| x.0) == self.anchor_of(b).map(|x| x.0) {
+        let anchor = self.anchor_of(a).map(|x| x.0);
+        if anchor.is_some() && targets.iter().any(|&b| self.anchor_of(b).map(|x| x.0) == anchor) {
             return true;
         }
+        let from = ends(a);
+        let mut to: Vec<u32> = targets.iter().flat_map(|&b| ends(b)).collect();
+        to.sort_unstable();
         let mut seen = vec![false; self.node_count()];
-        let mut queue = from.clone();
+        let mut queue = std::collections::VecDeque::from(from.clone());
         for &n in &from {
             seen[n as usize] = true;
         }
-        while let Some(n) = queue.pop() {
-            if to.contains(&n) {
+        // Nearest first, so a joined hover is over at the nearest stop.
+        while let Some(n) = queue.pop_front() {
+            if to.binary_search(&n).is_ok() {
                 return true;
             }
             for &c in self.ports_at(n).ends() {
@@ -606,7 +615,7 @@ impl Network {
                 for m in self.piece_nodes(c >> 1) {
                     if !seen[m as usize] {
                         seen[m as usize] = true;
-                        queue.push(m);
+                        queue.push_back(m);
                     }
                 }
             }

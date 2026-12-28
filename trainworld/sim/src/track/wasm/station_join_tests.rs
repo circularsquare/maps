@@ -437,6 +437,23 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     for run in &line.runs {
         assert_eq!(run.motion, motion);
     }
+
+    // T-7805: a monorail platform joined to the station doesn't take the tram line off its tram track.
+    a.set_route_kind(5);
+    let mono = route(&mut a, 2, 14.0);
+    a.set_route_kind(0);
+    let mono_y = 14.0 * k;
+    assert_eq!(a.add_station_as(3, mono, 2000.0, mono_y, 120, "MidMono".into(), TEMPLATE_SIDE, 2, 2000.0, mono_y), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mono_mid = anchors(&a).into_iter().find(|&m| a.w.net.anchor_of(m).unwrap().0 == mono).unwrap();
+    assert_eq!(a.join_station(mono_mid, tram_mid), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(net.stand_nodes(tram_mid).iter().any(|&n| net.stop_family(n) == 3), "premise: one joined station");
+    let apart = route(&mut a, 2, -2000.0);
+    assert_eq!(a.add_line_via(lm, apart, 0, 0.5), 0, "{}", a.issues());
+    assert!(a.line_broken(lm), "premise: no way to the waypoint");
+    assert_eq!(a.move_line_via(lm, 0, tram, 0, 0.25), 0, "{}", a.issues());
+    assert!(!a.line_broken(lm), "{:?}", a.w.net.check_line(lm));
 }
 
 /// T-6318: clicking a train track beside a tram track stays in the clicked kind (both ghost rows and placed platforms).

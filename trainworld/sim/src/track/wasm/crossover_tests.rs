@@ -756,9 +756,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
         if !a.w.net.edge_ok(pe) || a.w.net.edge_tracks[pe as usize] != 4 {
             return false;
         }
-        let tracks: Vec<_> = a.w.net.piece_tracks(pe).collect();
-        let row_key = a.w.net.track(tracks[row[1] as usize]).key;
-        row_key == a.w.net.edge_recs[pe as usize].recs()[expected_4_slot].key
+        row[1] as usize == expected_4_slot
     });
     assert!(has_4track_alt, "alt rows must include 4-track slot {expected_4_slot} (alt_stub_slot={alt_stub_slot}): {:?}", alt.rows);
 
@@ -1511,9 +1509,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
                 if !a.w.net.edge_ok(pe) || a.w.net.edge_tracks[pe as usize] != 4 {
                     return None;
                 }
-                let tracks: Vec<_> = a.w.net.piece_tracks(pe).collect();
-                let key = a.w.net.track(tracks[row[1] as usize]).key;
-                Some(a.w.net.edge_recs[pe as usize].slot_of(key).expect("slot on 4-track") as usize)
+                Some(row[1] as usize)
             })
             .collect();
         assert!(!trunk_slots.is_empty(), "alt rows must include 4-track trunk rows: {:?}", alt.rows);

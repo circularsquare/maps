@@ -64,17 +64,19 @@ fn fine_spans(f: &Fit, mask: &dyn WaterMask) -> Vec<[f64; 2]> {
 }
 
 /// The drawing `verts` (fitted: `f`), at level `base`, an end perhaps at level `top` next to it, taken to `top` over each
-/// of the chainage spans `wet` (in order): a bridge over water, or a ramp over or under track (T-1615). Its ramps are as
-/// long as the track being laid has them (`geom::ramps`). Ok(None) where nothing needs doing: no span, any other level, or
+/// of the chainage spans `wet` (in order): a bridge over water, or a ramp over or under track (T-1615). Each ramp is as
+/// long as the track being laid wants (`geom::ramps`), or as long as there is room for at the first or last crossing, down
+/// to `least`. Ok(None) where nothing needs doing: no span, any other level, or
 /// an alignment that is invalid anyway. An end at `top` already stays there up to the first span, or leaves it at once
 /// where there is room to come back before it. `lift`: an end that is a new node, not track already there, may stay at
-/// `top` with no ramp on its side: in a span (T-1269), or where its ramp has no room (T-2414, T-7912).
-pub fn over(f: &Fit, verts: &[Pi], wet: &[[f64; 2]], [base, top]: [Lv; 2], lift: [bool; 2]) -> Result<Option<Line>, NoRoom> {
+/// `top` with no ramp on its side: in a span (T-1269), or where its full ramp has no room (T-2414, T-7912).
+pub fn over(f: &Fit, verts: &[Pi], wet: &[[f64; 2]], [base, top]: [Lv; 2], lift: [bool; 2], least: f64) -> Result<Option<Line>, NoRoom> {
     if wet.is_empty() || !f.issues.is_empty() || f.pieces.is_empty() {
         return Ok(None);
     }
     let Some(fixed) = ends_up(verts, [base, top]) else { return Ok(None) };
     let ramp = geom::ramps().per_level;
+    let least = least.min(ramp);
     // The stretch each bridge must cover. Two close together share one, since there is not room for the ramp down and the
     // ramp up between them. An end up already is a stretch of its own (no shore).
     let mut zones: Vec<[f64; 2]> = vec![];
@@ -92,16 +94,16 @@ pub fn over(f: &Fit, verts: &[Pi], wet: &[[f64; 2]], [base, top]: [Lv; 2], lift:
         zones.push([f.len, f.len]);
     }
     let ends = [fixed[0] || lift[0] && wet[0][0] <= 1e-6, fixed[1] || lift[1] && wet[wet.len() - 1][1] >= f.len - 1e-6];
-    let (from, ramps) = lay(&zones, f.len, ramp, [base, top], ends, lift).ok_or(NoRoom)?;
+    let (from, ramps) = lay(&zones, f.len, ramp, least, [base, top], ends, lift).ok_or(NoRoom)?;
     let line = Line { v: geom::corners(verts), from, ramps };
     high_over(&line, f.len, wet, [base, top]).then_some(Some(line)).ok_or(NoRoom)
 }
 
-/// The ramps, `ramp` m long each, for `zones` (the stretches that must be up, in order) and the level they start from:
-/// each right beside its stretch (T-2414). `ends`: which ends are up. Where there is no room the track stays up instead:
-/// between two stretches, the bridge carries on over the land to the second; at an end that is a new node (`lift`), that
-/// end stays up. Elsewhere there is no room.
-fn lay(zones: &[[f64; 2]], len: f64, ramp: f64, [base, top]: [Lv; 2], ends: [bool; 2], lift: [bool; 2]) -> Option<(Lv, Vec<LaidRamp>)> {
+/// The ramps for `zones` (the stretches that must be up, in order) and the level they start from:
+/// each right beside its stretch (T-2414), `ramp` m long where it fits. `ends`: which ends are up. Where the full ramp
+/// has no room: between two stretches, the bridge carries on over the land to the second; at an end that is a new node
+/// (`lift`), that end stays up; else at the first or last stretch, as long as there is room for, down to `least`.
+fn lay(zones: &[[f64; 2]], len: f64, ramp: f64, least: f64, [base, top]: [Lv; 2], ends: [bool; 2], lift: [bool; 2]) -> Option<(Lv, Vec<LaidRamp>)> {
     let mut from = if ends[0] { top } else { base };
     let mut ramps: Vec<LaidRamp> = vec![];
     for (i, z) in zones.iter().enumerate() {
@@ -111,6 +113,8 @@ fn lay(zones: &[[f64; 2]], len: f64, ramp: f64, [base, top]: [Lv; 2], ends: [boo
                 ramps.push(LaidRamp::new(z[0] - ramp, z[0], top));
             } else if lift[0] {
                 from = top;
+            } else if z[0] >= least - 1e-9 {
+                ramps.push(LaidRamp::new(0.0, z[0], top));
             } else {
                 return None;
             }
@@ -122,6 +126,7 @@ fn lay(zones: &[[f64; 2]], len: f64, ramp: f64, [base, top]: [Lv; 2], ends: [boo
             None if ends[1] => {}
             None if z[1] + ramp <= len + 1e-9 => ramps.push(down),
             None if lift[1] => {}
+            None if len - z[1] >= least - 1e-9 => ramps.push(LaidRamp::new(z[1], len, base)),
             None => return None,
         }
     }
