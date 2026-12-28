@@ -38,8 +38,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7783** (one message adds, drops or moves a stop or waypoint), then **T-8147** (a stop added after a station goes right after it, waypoint or not) | plan decided 12-28 (its top); A waits only for T-8055 now, then B. Her word for it: "all hidden from the player" | none unless it stops. I read its section 5: only quick clicks get better, fine. T-8147 makes D4 true as written, so no row changes |
 | **T-7229** (takes in T-7244): one kind of junction. She chose "neat" 12-27 for fewer mistakes, not speed, and "stop if the plan doesn't leave the code simpler" | `notes/T-7229-plan3.md`, its count (landing 1) checked, pass, with the orchestrator. The simplest design is to cut the track at every click and delete planned junctions; it makes clicks on busy track slower | when the count is in, take both numbers to her, whichever way they fall |
 | **T-6334** (goal Track 8, fewer rules), **T-6606** (goal Track 1, new layouts in the edit check) | all they waited for is on master (T-7302, T-8106, T-8017, T-8050, T-7781) | T-6334: every row that changes goes to her once, old and new text, wording checked first (below). T-6606: the orchestrator's to start |
-| **T-7911** (P2) terminals as players expect; about 12 players, the top complaint in the 12-28 sweep | yes to design and row E30 12-28: "yeah they can do every platform". 12:15: an Opus helper drafts `T-7911-plan.md` and `T-7911-plan-L2.md`, on top of T-8157 | check both drafts against the code, run the plan checks, hand over; the count is in the landing's done-when |
-| **T-8169** (P2): each line's platforms shown and picked without the Pick platforms switch | designed, `notes/platforms-per-line-design.md`, asked 12-28 (a-2026-12-28-40) | on her yes, a plan. After T-7911's first landing |
+| **T-7911** and **T-8169** (P2): terminals, and which platforms a line uses | **both paused, build and plan nothing.** She said yes to "every platform" at 11:55, then about 12:06 "i feel like we're not really understanding what players want to do here"; she'll write to me. Players' words and pictures: `notes/T-7911-what-players-want.md`. Drafts kept: `T-7911-plan.md` (landing 1 only, unchecked), `platforms-per-line-design.md` | talk with her, starting from the players. What neither design has: a line on two chosen platforms of four |
 | **T-7961** (crossovers where trains must turn away from a stop) | causes in `notes/T-7960.md` | needs R80 changed, so her word. Not before T-7229 |
 | **T-7469** (newer saves also list lines that stopped while loading) | `notes/T-7570-plan.md` | its wording and two questions go to her when she has room |
 | **T-8132** landing 1 (a crossover finds a place before or after a bend) | built, checked (798025629), in the next round | read its report for two things it leaves: `spot_between`, and a Terminal's second crossover beside the first in a bend |
@@ -58,7 +57,7 @@ Seoul line 6 "1/1 trains an hour"; fanassymic's bypass on a running line; javer'
 
 ## Waiting on her
 
-Two asks open from 12-28: the platforms design (T-8169, a-2026-12-28-40), and a yes to goal Track 3's reworded sentence (a-2026-12-28-34, then `asks.py answer <id> --yes T3`). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
+One ask open from 12-28: the platforms design (T-8169, a-2026-12-28-40), overtaken by the talk she wants, so don't chase it. Goal Track 3 is answered yes. R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
 
 ## Settled, don't ask again
 
@@ -134,4 +133,4 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Order of work
 
-1. T-8157 (live): handed over. 2. T-7911's two plans. 3. T-8169's plan, on her yes. 4. T-6334, fewer rules (goal Track 8). Stops and questions from what is building come before all of these. 5. T-7961 and the small ones. 6. Wishes.
+1. T-8157 (live): handed over. 2. The talk about terminals and platforms, when she writes. 3. T-6334, fewer rules (goal Track 8). Stops and questions from what is building come before all of these. 5. T-7961 and the small ones. 6. Wishes.

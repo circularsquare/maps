@@ -1,5 +1,7 @@
 # Which platforms a line uses: showing it and picking it
 
+**PAUSED 12-28:** she wants to talk about what players are after first (`notes/T-7911-what-players-want.md`). This design doesn't let a line use two chosen platforms of four, which they ask for.
+
 Track lead, 2026-12-28. A design for Anita, nothing built. Her words: "we should communicate which platforms are being used for which lines. also i think
 maybe theres currently no way for players to directly say which platforms are sued for which lines so maybe think about how to design that / how to adjust
 our existing designs". From reading the code and docs; nothing was run.
