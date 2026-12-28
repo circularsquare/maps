@@ -1,5 +1,7 @@
 # T-8153 plan: the track panel lists the picked track's own lines
 
+**Call made mid-build, 12-28 11:54 (orchestrator, to t8153):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8153-T-8153-code-written-20261228115254852433-neon.md). Finish the tests, notes and changelog.
+
 Written 2026-12-28 against master db5135510, by reading. Nothing was built or run. One landing. Sim paths are under `trainworld/sim/src/track/`, app
 paths under `trainworld/app/src/`.
 
