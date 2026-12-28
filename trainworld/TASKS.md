@@ -262,7 +262,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
 - T-8151 [P2] {L:other-modes} {waits:cable stage 4 (tree t7883b) and T-8043 on master, same files} A cable car's riders count as its own kind
-  - Context: {after:T-7883} Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. Also after T-8043, which reads the packed network's keys by name.
+  - Context: Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. T-7883's test line (Central Park, 3 stops, 0.8 km) gets about 34,700 rides a day, too many: report them before and after. After T-8043.
   - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
   - Other: Plan: notes/T-7883-trips-plan.md
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
