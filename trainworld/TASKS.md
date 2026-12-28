@@ -45,6 +45,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
+- T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
+  - Context: Two players: Nanjing lines 5, 6 and 7 stay at 0 riders until a stop is changed (0.5.2.1, 1798443026, trips were still calculating), and a Boston tram line has 0 beside busy ones (Discord 1586597191269482658, share link). Not settled. T-7944 on master may cover the first.
+  - Goal: A finished calculation never leaves a running line at 0 without a reason shown
 
 ## Demand
 
@@ -124,6 +127,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8149 [P2] {L:small-fixes} The page shows the pink train while its scripts load (taking, 2026-12-28, agent t8149)
   - Context: Anita, 12-28, about T-8088's logo on the blank page: 'it looks a bit cold. i'm wondering if we could reuse a version of this loading thing. with the pink train. doesnt have to be animated if thats hard. would be nice to have a progress bar.' She sent the loading card.
   - Goal: The blank page shows the loading card's pink train, the word Loading and an honest progress bar, and passes into the real card or start menu without a jump.
+- T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines
+  - Context: At Shin-Osaka (0.5.2, report 1798408322, two pictures) picking one of six tracks lists the lines of another; inside and outside look swapped against the station panel and the trains drawn. Perhaps the same: Andy picks platform 4 and the panel shows 3 (0.5.1, 1798209216). T-7971 changed the highlight only, as far as read.
+  - Goal: The lines listed, the trains drawn and the platform number agree on every track of a wide station
+- T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
+  - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
+  - Goal: A player who opens a complex finds how to name its stations separately
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -304,9 +313,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-8092 [P3] {L:map-look} A player's track is still invisible since 0.5.2
-  - Context: A report now says whether the graphics card still holds the track (', buffers right' or ', buffers differ in ...'; reading table in notes/T-7665.md). Waits for the next report with the track gone: right means the drawing program fails, differ means the card lost the track. T-7302 changes that program in the next update.
+- T-8092 [P2] {L:map-look} A player's track is still invisible since 0.5.2
+  - Context: Eight reports, three since 0.5.2, one on 0.5.2.1, two of those with an Iris Xe 0x9A49 chip. A report now says whether the graphics card still holds the track (', buffers right' or ', buffers differ in ...'; reading table in notes/T-7665.md). Waits for the next report with the track gone: right means the drawing program fails, differ means the card lost the track. T-7302 changes that program in the next update.
   - Goal: A computer that paints an empty picture still shows track
+- T-8156 [P3] {L:map-look} Anglesey is drawn as land
+  - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Seen by anyone who looks at North Wales; other islands may have the same fault.
+  - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -421,7 +433,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P3] {L:track-rework} Terminals work the way players expect
+- T-7911 [P2] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
