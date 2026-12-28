@@ -150,7 +150,6 @@ B: picked track can change to a level where it crosses other track. Before, that
 
 ## Production files
 - `trainworld/sim/src/track/net.rs#Issue`
-- `trainworld/sim/src/track/net.rs#placing`
 - `trainworld/sim/src/track/net/paths.rs#joint`
 - `trainworld/sim/src/track/net/paths.rs#stretch_plan`
 - `trainworld/sim/src/track/net/xo_room.rs#split_point_ok`
