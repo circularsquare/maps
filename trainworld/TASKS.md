@@ -261,7 +261,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind
+- T-8151 [P2] {L:other-modes} {waits:cable stage 4 (tree t7883b) and T-8043 on master, same files} A cable car's riders count as its own kind
   - Context: {after:T-7883} Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. Also after T-8043, which reads the packed network's keys by name.
   - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
   - Other: Plan: notes/T-7883-trips-plan.md
@@ -297,7 +297,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3413 [P3] {L:community} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
-- T-3850 [P3] {L:community} Friend requests and messages
+- T-3850 [P3] {L:community} Friend requests and messages (taking, 2026-12-28, agent t3850)
   - Context: {after:T-8173} Anita 12-28: no friend codes, no Add friend button ('sure drop'); messages are decided once friends is out ('decide later'). Opt-in, off by default, search by whole name. This is landing 1b, the game part, of notes/T-3850-plan.md (checked 12-28), and her inbox page; a translation batch before the publish.
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
-- T-8065 [P3] {L:track-simplify} A line's way back keeps no second stop list
+- T-8065 [P3] {L:track-simplify} {waits:T-8055 on master, which moves the same route code} A line's way back keeps no second stop list
   - Context: {after:T-8055} {after:T-7783} Plans checked 12-28. Landing 1: notes/T-8065-plan.md, 75 min, Neon; the builder prints the 28 refusals first, and the track lead sees them unless all are a loop's second lap. Landing 2: notes/T-8065-plan-L2.md, 110 min, checked again after landing 1. Held saves at both. The loop part is T-8165.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops

@@ -12,13 +12,5 @@
     "text": "New modes. You said \"idk we can keep maglev for now i'd like to see it in game first.\" It's on http://localhost:8800/ since 09:49 today (12-28). It starts turned off: tick Maglev in the Modes window, which opens with the gray plus in the track bar. From zoom 16 in, its two tracks have a pale gray fill between them; farther out it looks like regular track. With a line on it and zoomed in very close (18), the gray shows between the line's two halves. On 12-15 you had a light fill there taken out for other lines. Question: keep the look, and should the gray go where a line runs on it? I'd take it out there and keep the rest.",
     "since": "2026-12-28",
     "by": "newmodes"
-  },
-  {
-    "id": "a-2026-12-28-48",
-    "title": "T-6606 is the last open task under goal",
-    "text": "Ask Anita: T-6606 is the last open task under goal Track 1 (\"A placed track stays exactly where it is unless you edit that track or its own station\"). Once it closes, does she count that goal as reached? Known remainder, with no task: cutting curved track over 20 km long can shift stored places by up to 32 cm. (from r-028f11dd T-6606, report)",
-    "since": "2026-12-28",
-    "by": "t6606-plan new layouts in the edit table",
-    "role": "main"
   }
 ]
