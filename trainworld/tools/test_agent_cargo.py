@@ -983,12 +983,25 @@ class BuildFolders(unittest.TestCase):
         self.trees = Path(temp.name).resolve() / ".tw-trees"
         self.build = self.trees / "_build"
         for name in "ab":
-            (self.trees / name / "trainworld" / "sim").mkdir(parents=True)
+            self.open_tree(name)
         (self.trees.parent / "artifacts").mkdir()
+        self.disk = mock.Mock(return_value=mock.Mock(free=1e12))   # whatever this computer has free
         for patch in (mock.patch.object(agent_cargo.win_pin, "tie"), mock.patch.object(agent_cargo.win_pin, "untie"),
-                      mock.patch.object(agent_cargo, "BUILD_FOLDERS", 1)):
+                      mock.patch.object(agent_cargo, "BUILD_FOLDERS", 1), mock.patch.object(agent_cargo.shutil, "disk_usage", self.disk)):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def open_tree(self, name):
+        (self.trees / name / "trainworld" / "sim").mkdir(parents=True, exist_ok=True)
+        (self.trees / name / ".git").write_text("")
+
+    def take(self, name):
+        return agent_cargo._take_folder(str(self.build), str(self.trees / name))
+
+    def built_in(self, name):
+        """The number of the folder a build of tree `name` runs in."""
+        with self.folder(name) as place:
+            return int(Path(place.target).parent.name)
 
     @contextlib.contextmanager
     def folder(self, name):
@@ -1006,11 +1019,49 @@ class BuildFolderTests(BuildFolders):
                 self.assertNotEqual(a.target, b.target)
                 for place, name in ((a, "a"), (b, "b")):
                     self.assertTrue(os.path.samefile(place.tree, self.trees / name))
-                self.assertIsNone(agent_cargo._take_folder(str(self.build), "c"))
+                self.assertIsNone(self.take("c"))
             with mock.patch.object(agent_cargo, "_switch") as switch:   # each finds its own again, unswitched
                 with self.folder("b") as again, self.folder("a") as other:
                     self.assertEqual((again, other), (b, a))
                 switch.assert_not_called()
+
+    def test_a_tree_gets_its_own_folder_back_and_waits_for_it(self):
+        self.open_tree("c")
+        with mock.patch.object(agent_cargo, "BUILD_FOLDERS", 3):
+            own = self.built_in("a")
+            self.assertEqual(len({own, self.built_in("b"), self.built_in("c")}), 3)
+            self.assertEqual(self.built_in("a"), own)
+            with self.folder("a"):
+                self.assertIsNone(self.take("a"))   # a second command of the tree, with other folders free
+
+    def test_a_closed_trees_folder_is_reused_before_a_new_one_is_made(self):
+        with mock.patch.object(agent_cargo, "BUILD_FOLDERS", 3):
+            closed, kept = self.built_in("a"), self.built_in("b")
+            (self.trees / "a" / ".git").unlink()
+            self.open_tree("c")
+            self.assertEqual(self.built_in("c"), closed)
+            self.assertEqual(self.built_in("b"), kept)
+            self.assertFalse((self.build / "3").exists())
+
+    def test_with_no_room_for_another_the_longest_unused_folder_is_taken(self):
+        names = [f"t{n}" for n in range(11)]
+        for name in names:
+            self.open_tree(name)
+        with mock.patch.object(agent_cargo, "BUILD_FOLDERS", 10):
+            folders = [self.built_in(name) for name in names[:10]]
+            self.assertEqual(sorted(folders), list(range(1, 11)))
+            for age, number in enumerate([folders[3], *folders[:3], *folders[4:]]):
+                os.utime(self.build / str(number) / "lock", (1e9 + age, 1e9 + age))
+            self.assertEqual(self.built_in(names[10]), folders[3])   # an eleventh living tree
+            self.disk.return_value = mock.Mock(free=0)
+            shutil.rmtree(self.build / str(folders[5]))
+            self.assertEqual(self.built_in(names[3]), folders[0])   # none is made on a full disk
+
+    def test_two_at_once_choose_one_after_the_other(self):
+        self.build.mkdir()
+        with agent_cargo.lock_build(str(self.build)):
+            self.assertIsNone(self.take("a"))
+        self.assertEqual(self.built_in("a"), 1)
 
     def test_the_path_from_sim_to_artifacts_is_a_trees(self):
         (self.trees.parent / "artifacts" / "x.save").write_text("x")
@@ -1026,7 +1077,7 @@ class BuildFolderTests(BuildFolders):
                               stdout=subprocess.PIPE, text=True, creationflags=agent_cargo.CREATE_NO_WINDOW) as holder:
             try:
                 self.assertEqual(holder.stdout.readline().strip(), "True")
-                self.assertIsNone(agent_cargo._take_folder(str(self.build), "a"))
+                self.assertIsNone(self.take("a"))
             finally:
                 # the venv's python.exe is a launcher; its child holds the lock and dies with it
                 holder.kill()
@@ -1039,7 +1090,7 @@ class BuildFolderTests(BuildFolders):
         with open(self.build / "1" / "last"), self.folder("b") as place:
             self.assertTrue(os.path.samefile(place.tree, self.trees / "b"))
         with mock.patch.object(agent_cargo, "open", side_effect=PermissionError, create=True):
-            self.assertFalse(agent_cargo._built_last(str(self.build / "1"), "b"))
+            self.assertEqual(agent_cargo._owner(str(self.build / "1")), "")
 
     def test_an_interrupted_build_keeps_its_folder_and_programs_tied_until_it_ends(self):
         code = ("import subprocess, sys; sys.path[:0] = sys.argv[1:3]; import agent_cargo as ac\n"
@@ -1074,7 +1125,7 @@ class BuildFolderTests(BuildFolders):
             pass
         shutil.rmtree(self.trees / "a")
         for name in "ba":
-            (self.trees / name).mkdir(exist_ok=True)
+            self.open_tree(name)
             with self.folder(name) as place:
                 self.assertTrue(os.path.samefile(place.tree, self.trees / name))
         self.assertTrue(kept.exists())
