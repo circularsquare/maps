@@ -332,6 +332,53 @@ class StartNowTest(unittest.TestCase):
         with mock.patch.object(watch.tasks, "uncommitted_plans", return_value={**dirty, **failed}):
             self.assertEqual(self.line(), "idle: 0 of 7 working. Start: brief.py T-3 | brief.py T-4")
 
+    def test_resumed_builders_off_board_count_once_while_active(self):
+        now = time.time()
+
+        def stamp(epoch):
+            return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(epoch))
+
+        def builder(tree, stamp_tag, started, log_age, lines):
+            run = self.root.parent / "artifacts" / "trainworld" / "claude" / "builders" / f"{tree}-{stamp_tag}"
+            run.mkdir(parents=True)
+            (run / "state.json").write_text(
+                json.dumps({"name": tree, "kind": "builder", "tree": tree, "started": stamp(started)}),
+                encoding="utf-8",
+            )
+            log = run / "guard.log"
+            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            os.utime(log, (now - log_age,) * 2)
+
+        # Resumed after handback and active: counts (even though initial start was hours ago).
+        builder("resumed", "20261227-100000", now - 5 * 3600, 60,
+                [f"{stamp(now - 3600)} SubagentHandback allow", f"{stamp(now - 60)} Bash allow git status"])
+        # Quiet for over 10 minutes: doesn't count.
+        builder("quiet", "20261227-100000", now - 5 * 3600, watch.startlist.RESUMED_WINDOW + 10,
+                [f"{stamp(now - 3600)} SubagentHandback allow", f"{stamp(now - 700)} Bash allow git status"])
+        # Handed back recently with no line after: doesn't count.
+        builder("closed", "20261227-100000", now - 3600, 60,
+                [f"{stamp(now - 120)} Bash allow git status", f"{stamp(now - 60)} SubagentHandback allow"])
+        # Already on the board: not counted twice.
+        builder("onboard", "20261227-100000", now - 3600, 60, [f"{stamp(now - 60)} Bash allow git status"])
+        # Two folders for the same tree, both active: counted once.
+        builder("dup", "20261227-100000", now - 7200, 60, [f"{stamp(now - 60)} Bash allow git status"])
+        builder("dup", "20261227-120000", now - 3600, 60, [f"{stamp(now - 60)} Bash allow git diff"])
+        # Older folder touched recently, newer folder quiet: newest wins, so not counted.
+        builder("stale-new", "20261227-100000", now - 7200, 60, [f"{stamp(now - 60)} Bash allow git status"])
+        builder("stale-new", "20261227-120000", now - 3600, watch.startlist.RESUMED_WINDOW + 10,
+                [f"{stamp(now - 700)} Bash allow git status"])
+
+        self.board([{"name": "onboard", "tree": "onboard", "task": ""}])
+        # onboard (1) + resumed (1) + dup (1) = 3 working.
+        self.assertTrue(self.line().startswith("idle: 3 of 7 working."))
+
+        # Also counts against MAX_AGENTS (8 board rows + 2 off-board resumed = 10 > 9).
+        rows = [{"name": "onboard", "tree": "onboard", "task": ""}] + [
+            {"name": f"f{i}", "tree": f"f{i}", "task": ""} for i in range(watch.tasks.MAX_AGENTS - 2)]
+        self.board(rows)
+        with mock.patch.object(watch.startlist, "working_agents", return_value=rows[:1]):
+            self.assertEqual(self.line(), "idle: 3 of 7 working. 10 on the board (max 9): release finished agents")
+
     def test_finished_rows_still_count_against_the_launch_limit(self):
         rows = [{"name": f"a{i}", "task": ""} for i in range(watch.tasks.MAX_AGENTS)]
         self.board(rows)
