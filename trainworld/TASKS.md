@@ -457,7 +457,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
-- T-8185 [P1] {L:track-rework} {waits:its plan check, then an Opus builder at once (track lead sends the go)} A line leaves its track and shows a false junction
+- T-8185 [P1] {L:track-rework} A line leaves its track and shows a false junction
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
