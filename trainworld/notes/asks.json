@@ -12,5 +12,12 @@
     "text": "New modes. You said \"idk we can keep maglev for now i'd like to see it in game first.\" It's on http://localhost:8800/ since 09:49 today (12-28). It starts turned off: tick Maglev in the Modes window, which opens with the gray plus in the track bar. From zoom 16 in, its two tracks have a pale gray fill between them; farther out it looks like regular track. With a line on it and zoomed in very close (18), the gray shows between the line's two halves. On 12-15 you had a light fill there taken out for other lines. Question: keep the look, and should the gray go where a line runs on it? I'd take it out there and keep the rest.",
     "since": "2026-12-28",
     "by": "newmodes"
+  },
+  {
+    "id": "a-2026-12-28-46",
+    "title": "One kind of junction, for 0.1 s on drawn crossovers",
+    "text": "Go ahead with one kind of junction in the code (T-7229)? She chose this 12-27 for fewer mistakes. Counted: drawing a crossover on busy track gets about 0.1 s slower on a typical save, no difference on a big one. The line's trains are worked out again when it is drawn, as already happens for crossovers the game adds. It would come after the platforms work. Track lead's pick: yes. Reasons: top of notes/T-7229-plan3.md. Replaces a-2026-12-28-45, which was closed with a wrong reason (the design was not dropped).",
+    "since": "2026-12-28",
+    "by": "track lead"
   }
 ]
