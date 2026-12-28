@@ -301,10 +301,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water (taking, 2026-12-28, agent t6944b)
-  - Context: Looked at 12-28: Cadiz's isthmus, 200 m wide, is one piece in the pack, but the old town floats off in the schematic with water. Fukuoka's and Toronto's outer spits are already cut in the packs. Where the join is lost isn't proven: notes/T-6944.md. From anson-ryea's PR 54; skip the coast re-fit.
-  - Goal: A thin spit of land stays joined to the mainland in the schematic.
-  - Other: notes/pr-survey-2026-12-17.md
 - T-7628 [P1] {L:map-look} {waits:12-28 evening, two days after 0.5.2 went out} Count lost map graphics after the next release
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -327,7 +323,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
 - T-6187 [P3] {L:track-drawing} Ghost on a tight curve matches the track it lays
-  - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
+  - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. The cause is read: two lines in stroke.rs ghost_tangent, then one look in the game (notes/T-6187.md). After T-7999, which holds the file.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
