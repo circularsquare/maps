@@ -1280,13 +1280,11 @@ impl TrackWorld {
     #[deny(unused_variables)]
     pub(super) fn put_phases(&mut self, set: &[(u32, LineRates)]) {
         let count = self.net.line_count();
-        let set: Vec<(usize, [[f32; SLOTS]; 4])> = set.iter().filter(|e| (e.0 as usize) < count).map(|(l, r)| {
-            let &LineRates { phases, tph: _, tph_rest: _, ask: _, kept: _, end_k: _ } = r;
-            (*l as usize, phases)
-        }).collect();
-        for &(i, [phase, split, ..]) in &set {
-            put_at(&mut self.net.line_phase, i, phase, [0.0; SLOTS]);
-            put_at(&mut self.net.line_split, i, split, SPLIT_NONE);
+        let set = || set.iter().filter(|e| (e.0 as usize) < count);
+        for (l, r) in set() {
+            let &LineRates { phases: [phase, split, ..], tph: _, tph_rest: _, ask: _, kept: _, end_k: _ } = r;
+            put_at(&mut self.net.line_phase, *l as usize, phase, [0.0; SLOTS]);
+            put_at(&mut self.net.line_split, *l as usize, split, SPLIT_NONE);
         }
         if self.clear_weekend_if_shared() {
             return;
@@ -1298,8 +1296,8 @@ impl TrackWorld {
         for l in n.line_split_rest.len()..count {
             n.line_split_rest.push(n.line_split_of(l as u32));
         }
-        for (i, [_, _, phase, split]) in set {
-            (n.line_phase_rest[i], n.line_split_rest[i]) = (phase, split);
+        for (l, r) in set() {
+            (n.line_phase_rest[*l as usize], n.line_split_rest[*l as usize]) = (r.phases[2], r.phases[3]);
         }
     }
 
@@ -1658,9 +1656,6 @@ impl TrackWorld {
 
     /// The end of the services where `services_begin` left nothing to do (`Begun::idle`).
     fn services_idle(&mut self, b: Begun, der: super::net::Derived) -> Dirty {
-        if b.restored.is_some() {
-            self.clear_weekend_if_shared();
-        }
         Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, lines: vec![], service: b.svc }
     }
 
