@@ -180,7 +180,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8060 [P3] {L:small-fixes} Tutorial and trip hovers say buses, boats and rides (taking, 2026-12-27, agent t8060)
+- T-8060 [P3] {L:small-fixes} Tutorial and trip hovers say buses, boats and rides
   - Context: From T-8022's plan ('Not asked for'): the tutorial's crowding hover on a bus or ferry line says 'More trains would run mostly empty', and a trip's other routes can say 'waiting for a train with room' whatever they run. New strings in 15 languages.
   - Goal: Both hovers name what the line or trip runs, or say ride
 - T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting
@@ -605,7 +605,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7696 [P2] {L:code-health} Correct the last four reviewed docs (taking, 2026-12-27, agent t7696)
+- T-7696 [P2] {L:code-health} Correct the last four reviewed docs
   - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
   - Goal: No statement the reviews marked wrong is left in those four
   - Other: notes/docs-review/*.md
@@ -776,6 +776,9 @@ Short fields; the full context is in each task's notes file.
 - T-8077 [P4] {L:small-fixes} {after:T-7795} Unused testing options leave the page address
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
   - Goal: Every option the page reads is used by something
+- T-8082 [P4] {L:small-fixes} {after:T-8060} Four more texts say train for buses and ferries
+  - Context: Neon, reviewing T-8060: tripInspector.crowdingTip ('Once a train is 70% full'), marketTrip.averageTip, marketTrip.noTrain, and upgrades.waitingDoesAll (tram or train only). A player with a crowded bus or ferry route sees them.
+  - Goal: Each names what the ride is, with the words T-8060 uses
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
   - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
