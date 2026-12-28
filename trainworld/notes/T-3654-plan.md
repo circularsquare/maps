@@ -1,5 +1,7 @@
 # T-3654 Draw on the map
 
+**Call made mid-build, 12-28 08:23 (orchestrator, answering t3654's question 1):** Add sim/save-levels/T-3654.level now: the level is a count, so there is no number to take and nothing to wait for. Go on to the finished code with all your checks, then report 'Code written'. The rebase over maglev comes after the review; maglev brings its own level file, and yours simply counts on top. Question: "Save level is BASE plus a count of sim/save-levels/*.level here, no number to allocate. I am leaving that file out pending your announced rebase per brief. Will you trigger it in this run or should I deliver code written with the level and final checks deferred until review? I would add T-3654.level at rebase then run full landing checks."
+
 **Anita, 12-27: "yes this seems fine, though there should be a color picker not just 4 colors."** Lines only, the pencil there from the start, drawings left out of Community. T-3654-check.md's findings are in.
 
 ## For Anita: what it would be
