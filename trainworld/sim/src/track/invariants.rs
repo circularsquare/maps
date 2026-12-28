@@ -12,8 +12,10 @@
 //!   issue kinds.
 //! - I6: a joint's stored track pairs meet on the track, and rails that meet are joined.
 //! - I7: a piece's ramps are in order, inside it, and end at its b node's level (`heights::broken`).
+//! - I8: on a piece a station pushes tracks of, each rail runs straight on to the piece's ends (`push_end_breaks`).
 //!
-//! I0, I3, I4, I6 and I7 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time (`line_breaks`).
+//! I0, I3, I4, I6, I7 and I8 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time
+//! (`line_breaks`). I8 also reads every pushed piece once when a game opens.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,6 +32,10 @@ pub const RAIL_KEPT_M: f64 = 0.01;
 /// I3: how far, m of height, a kept rail may move at a place: 5 cm. Not metres along the piece: a cut measures a
 /// curve's parts a little differently, so a ramp slides by more than anyone can see in its height.
 pub const HEIGHT_KEPT_M: f64 = 0.05;
+/// I8: how far inside a piece's end its rails are read, past the drift a push's stored end is allowed (`reaches_end`), m.
+const END_INSIDE_M: f64 = 0.1;
+/// I8: how far a rail may shift between there and the end, ground m.
+const END_JUMP_M: f64 = 0.5;
 /// I3: points per track of each piece sampled before an edit.
 const SAMPLES: usize = 5;
 /// What is held of the noted breaks before the page takes them; more are counted, not kept.
@@ -37,7 +43,7 @@ const NOTED_MAX: usize = 32;
 /// No line or node.
 pub const NONE: u32 = u32::MAX;
 
-/// One broken invariant: its id (`I0`-`I7`), the line and node it is at (`NONE` where it has none), and what broke.
+/// One broken invariant: its id (`I0`-`I8`), the line and node it is at (`NONE` where it has none), and what broke.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Break {
     pub inv: &'static str,
@@ -93,6 +99,11 @@ pub fn note_dead(d: u32) {
     if !NOTED.with(|n| n.borrow().iter().any(|b| b.inv == "I0" && b.detail == detail)) {
         note(Break { inv: "I0", line: NONE, node: NONE, detail });
     }
+}
+
+/// I8 on the pieces an edit may have moved the rails of (`Derived::rails`).
+pub(crate) fn note_push_ends(net: &Network, rails: &[u32]) {
+    net.push_end_breaks(rails.iter().copied()).into_iter().for_each(note);
 }
 
 /// The breaks noted since the last call, and how many more were not kept.
@@ -275,6 +286,25 @@ impl Network {
             }
         }
         None
+    }
+
+    /// I8's breaks on those of `pieces` a station pushes tracks of.
+    pub fn push_end_breaks(&self, pieces: impl IntoIterator<Item = u32>) -> Vec<Break> {
+        let spreads = self.spread_all();
+        let mut out = vec![];
+        for e in pieces.into_iter().filter(|e| spreads.pieces.contains(e)) {
+            let len = self.edge_len[e as usize];
+            for r in self.edge_recs[e as usize].recs() {
+                let rail = self.rail(e, r.key);
+                for (w, end, inside) in [(0, 0.0, END_INSIDE_M), (1, len, len - END_INSIDE_M)] {
+                    let jump = rail.off_at(end).gap(rail.off_at(inside)).abs();
+                    if jump >= END_JUMP_M {
+                        out.push(Break { inv: "I8", line: NONE, node: self.end_node(e, w), detail: format!("piece {e} track {} shifts {jump:.2} m at its end", r.key) });
+                    }
+                }
+            }
+        }
+        out
     }
 
     fn rail_points(&self, e: u32, spreads: &Spreads, out: &mut Vec<RailPoint>) {
@@ -506,8 +536,9 @@ fn shares_at(spreads: &Spreads, e: u32, key: u8, rail: &super::drawn::Rail<'_>, 
     let total = rail.push_at(s);
     for &(owner, p) in track_pushes(spreads, e, key) {
         let share = shares.entry(owner).or_insert_with(|| Share { push: total.gap(rail.push_excluding(s, &[owner])), ..Share::default() });
-        share.flat |= p.s[0] <= s && s <= p.s[1];
-        share.reaches |= p.s[0] - p.l[0] <= s && s <= p.s[1] + p.l[1];
+        let [a, b] = p.held(rail.len());
+        share.flat |= a <= s && s <= b;
+        share.reaches |= a - p.l[0] <= s && s <= b + p.l[1];
     }
     shares
 }

@@ -198,6 +198,7 @@ impl Network {
         // A non-matching push ahead that leaves no room for a full curve never refuses or slows: hold past it.
         let other_hit = |g: &Leg, start: f64| -> Option<Stop> {
             let recs = self.edge_recs[g.piece as usize].recs();
+            let len = self.edge_len[g.piece as usize];
             let want_d = g.signed(dp, fwd);
             let mut slot_hits: Vec<Option<(f64, bool)>> = Vec::with_capacity(recs.len());
             let mut min_at = f64::INFINITY;
@@ -208,15 +209,16 @@ impl Network {
                     if nodes.contains(owner) || through_owners.contains(owner) || p.key != r.key || p.d.out() <= 1e-6 {
                         continue;
                     }
-                    let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
+                    let [a, b] = p.held(len);
+                    let (lo, hi) = (a - p.l[0], b + p.l[1]);
                     let (hit_s, same_held) = if g.fwd {
                         if hi <= g.from + 1e-6 || lo >= g.from + g.len - 1e-6 { continue; }
                         let s = lo.max(g.from);
-                        (s, (p.d.own_line_m() - want_d).abs() < parting::EVEN_M && parting::is_held(p, 0, s))
+                        (s, (p.d.own_line_m() - want_d).abs() < parting::EVEN_M && parting::is_held(p, 0, s, len))
                     } else {
                         if lo >= g.from - 1e-6 || hi <= g.from - g.len + 1e-6 { continue; }
                         let s = hi.min(g.from);
-                        (s, (p.d.own_line_m() - want_d).abs() < parting::EVEN_M && parting::is_held(p, 1, s))
+                        (s, (p.d.own_line_m() - want_d).abs() < parting::EVEN_M && parting::is_held(p, 1, s, len))
                     };
                     let at = g.along(hit_s);
                     if best.is_none_or(|(b, _)| at < b) {
