@@ -356,11 +356,24 @@ fn t7546_a_branch_follows_its_moved_track() {
         let start = a.save();
         if dragged {
             let (low, high) = a.w.net.ramp_spans(e)[0];
+            let refused = |a: &TrackApi, by: &str| {
+                assert!(matches!(a.issues[..], [Issue::SplitRamp { edge, what: Placing::Junction }] if edge == e), "{by}: {}", a.issues());
+            };
             for on_ramp in [low + 1.0, (low + high) / 2.0, high + 0.5] {
+                assert_eq!(a.preview_move_node(j, on_ramp, 0.0)[0], 0.0, "the hover puts a joint on the ramp at {on_ramp}");
+                refused(&a, "hover");
                 assert_ne!(a.move_node(j, on_ramp, 0.0), 0, "a joint goes on the ramp at {on_ramp}");
-                assert!(matches!(a.issues[..], [Issue::SplitRamp { edge, what: Placing::Junction }] if edge == e), "{}", a.issues());
+                refused(&a, "drop");
                 assert_eq!(a.save(), start);
+                // Construct, with the joint put there past the drop's check.
+                let mut plan = a.w.net.move_plan.clone();
+                plan.anchors.insert(j, on_ramp);
+                a.w.apply(Op::MovePlan(plan)).unwrap();
+                assert_ne!(a.construct_all(), 0, "Construct cuts the ramp at {on_ramp}");
+                refused(&a, "Construct");
+                assert_eq!((a.undo(), a.save() == start), (0, true));
             }
+            assert_eq!(a.preview_move_node(j, 3600.0, 0.0)[0], 1.0, "{}", a.issues());
             assert_eq!(a.move_node(j, 3600.0, 0.0), 0, "{}", a.issues());
         } else {
             let ramp_at = |a: &TrackApi, from: f64| {
