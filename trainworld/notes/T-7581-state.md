@@ -9,7 +9,7 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - a-2026-12-28-16: does the money feel right in one of her own games on 8800.
 - (closed) a-2026-12-28-20, the texts of the message an old game shows under 0.6 (T-7985): "yes all fine except, though i didnt realize metro lines cost more to run. is that really true? i thought the main tradeoff is like "Metro trains have faster acceleration but lower top speeds.""
 - (closed) a-2026-12-28-39, Metro's running cost: "lets just mention the speed tradeoff. can keep metro running cost  as is". Metro stays $2.50 a car and rubber-tired metro $3.50; don't ask again. The offer's new text is in notes/T-7985-plan.md.
-- a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
+- a-2026-12-28-21 is closed (12-28, "maglev grey looks fine"): the gray stays. New from that answer: zoomed out a maglev line must not look like a regular one ("kinda like high speed lines with a different middle"). Plan and pictures: notes/T-7581-maglev-line-plan.md; waits for her pick of the middle, asked as a-2026-12-28-55.
 
 **With the orchestrator** (its notes/handoff.md is the newer word on any of these)
 - T-8002, the Modes window: built and reviewed, waits to land. She has seen the picture ("modes window looks fine"), and her "Scales with country's income" is in.
