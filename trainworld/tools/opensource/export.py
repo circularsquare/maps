@@ -35,7 +35,6 @@ FILES = os.path.join(HERE, "files")
 # paths under trainworld/ that are copied (prefix match on whole path parts)
 INCLUDE = [
     "app", "sim", "pipeline", "checks", "docs", "wiki", "tools", "SPEC.md",
-    "T-007-real-nyc.save", "T-125-northeast.save",  # the game's own test saves, no player data
 ]
 
 # removed from INCLUDE; a trailing / means a folder, otherwise fnmatch on the whole path
@@ -47,7 +46,7 @@ EXCLUDE = [
     "tools/r2_purge.py", "tools/snap_wasm.py",
     "docs/aws.md", "docs/orchestrator*.md", "docs/ops-checks.md",
     # one-offs and agent plumbing in checks/
-    "checks/fixtures/", "checks/t3302-player-saves.mjs",   # fixtures are saves a player sent us
+    "checks/t3302-player-saves.mjs",   # it opens saves a player sent us
     "checks/agent-tree.mjs", "checks/dev-nowatch.mjs", "checks/snapbuild*.cmd", "checks/smoke8800.cmd",
     "checks/keep_hunks.py", "checks/token_usage.py", "checks/runner_fixes.py",
     "checks/video-record.mjs",

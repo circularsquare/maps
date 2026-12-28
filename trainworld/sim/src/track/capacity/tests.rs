@@ -18,7 +18,7 @@ fn spec_delay_table() {
     assert!((kingman(0.75, 0.5, s) - 38.0).abs() < 1.0);
 }
 
-/// T-2231: every line's figures on the real save (trainworld/T-007-real-nyc.save), on synthetic
+/// T-2231: every line's figures on the real save (artifacts/trainworld/saves/T-007-real-nyc.save), on synthetic
 /// networks and on the following fixtures, written to `T2231_OUT` so two builds can be compared to
 /// the bit. On request, on the save's track bytes (gunzipped, after its JSON header):
 /// `T2231_TRACK=<file> T2231_OUT=<file> cargo test --manifest-path sim/Cargo.toml real_save_figures -- --ignored`.

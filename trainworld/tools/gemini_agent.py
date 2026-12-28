@@ -322,7 +322,7 @@ def _play_error(out, vite_log):
 
 
 def _resolve_game(tree, what):
-    """Resolve a .save path against tree, the maps root, and trainworld/ so bare names like T-007-real-nyc.save work in worktrees."""
+    """Resolve a .save path against tree and the maps root; a bare name like T-007-real-nyc.save is a kept test save."""
     if not what or not what.lower().endswith(".save"):
         return what
     p = Path(what)
@@ -331,7 +331,7 @@ def _resolve_game(tree, what):
     maps = twpaths.maps()
     candidates = [tree / what, maps / what]
     if len(p.parts) == 1:
-        candidates += [tree / "trainworld" / what, maps / "trainworld" / what]
+        candidates.append(maps / "artifacts" / "trainworld" / "saves" / what)
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate.resolve())

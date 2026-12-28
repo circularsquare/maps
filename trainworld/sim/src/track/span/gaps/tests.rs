@@ -125,7 +125,7 @@ fn two_lines_on_one_track(on: bool) -> (TrackApi, u32) {
     (a, l5)
 }
 
-/// The real New York save (trainworld/T-007-real-nyc.save) has no shared stretch: every line has its own track and
+/// The real New York save (artifacts/trainworld/saves/T-007-real-nyc.save) has no shared stretch: every line has its own track and
 /// station nodes (`bin/realsave.rs`), so demand gets no gaps and its figures stay to the bit. On request, given the
 /// save's network bytes (`python trainworld/checks/save_net.py <save> <out>`) in `T4514_NET`:
 /// `cargo test --manifest-path sim/Cargo.toml real_save_shared_stretches -- --ignored --nocapture`.

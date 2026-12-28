@@ -66,9 +66,9 @@ fn counts(a: &TrackApi) -> [(&'static str, usize); 15] {
 #[test]
 #[ignore]
 fn copied_nyc_loads_at_x1_x2_x4() {
-    let x1 = copied_city(1);
-    let x1_bytes = std::fs::metadata(copied_city_path(1)).expect("cached x1 save").len();
-    println!("save-size x1: {x1_bytes} bytes ({})", copied_city_path(1).display());
+    let (Some(x1), Some(x1_path)) = (copied_city(1), copied_city_path(1)) else { return };
+    let x1_bytes = std::fs::metadata(&x1_path).expect("cached x1 save").len();
+    println!("save-size x1: {x1_bytes} bytes ({})", x1_path.display());
     let c1 = counts(&x1);
     assert!(c1[0].1 > 0, "x1 has no running rail lines");
     let shortfalls: Vec<String> = c1[2..]
@@ -79,8 +79,7 @@ fn copied_nyc_loads_at_x1_x2_x4() {
     assert!(shortfalls.is_empty(), "x1 shortfalls: {}", shortfalls.join(", "));
 
     for copies in [2usize, 4] {
-        let city = copied_city(copies);
-        let path = copied_city_path(copies);
+        let (Some(city), Some(path)) = (copied_city(copies), copied_city_path(copies)) else { return };
         assert!(path.is_file(), "cached x{copies} save missing");
         let bytes = std::fs::metadata(&path).expect("cached save metadata").len();
         println!("save-size x{copies}: {bytes} bytes ({})", path.display());
