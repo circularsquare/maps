@@ -1,5 +1,22 @@
 # T-7134: A platform on a two-way track serves both directions
 
+## Settled by the track lead, 12-28 night: not built, R17 says what the game does
+
+By reading, nothing run. The code change is small, what it does to a line isn't. With one platform on the middle track of three, between stretches of double track, the middle joins one rail of
+each double. Serving both ways would put the stop in both runs at a saved line's next edit, and the line then needs up to two crossovers, or is left with no route where they don't fit (the check's point 6).
+A platform that makes trains cross over is no gain for the player, and an edit elsewhere on the line shouldn't bring it on.
+
+"Both ways only where both directions already reach it" isn't built either: a stop is put in both runs before any route is searched, so it needs a search of its own for each such stop, for a rare station.
+Anita, 12-19: "i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now".
+
+A player who wants both directions adds a second platform: with two, each track's own directions count, and the middle one serves both.
+
+R17, waiting for her OK (the fallback wording at the end of this plan would have been wrong for an island, which is one platform touching two tracks):
+- Old: "A platform serves one direction only when every track it touches runs one way."
+- New: "A platform serves one direction only when every track it touches runs one way, or when it is the station's only one and touches just one of several tracks."
+
+On her yes: the row's words change, code and tests cells stay (`t7054_held_track_platform_keeps_its_way` pins the middle track), and T-7134 closes. The rest of this plan is kept as the record.
+
 Read on master, 2026-12-28 (nothing run). Still true. It is simple, so R17 keeps its words and the code follows it.
 Outside the files held tonight.
 
