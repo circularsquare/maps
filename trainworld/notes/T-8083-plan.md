@@ -1,5 +1,7 @@
 # T-8083 and T-8084: trip calculations hold only the stations they use
 
+**Checked 12-27 (Neon): PASS WITH FIXES, notes/T-8083-check.md. The builder takes in every point under its "gaps"** (reserve_exact per row in `skims_extend`, no edit-work run, a unit test for a ferry port, the missed readers and files, no extra browser loads).
+
 Two landings, one rule. A = T-8083 (a city's commutes and everyday trips), B = T-8084 (the long trips' pass). Anita asked for both
 on 2026-12-27. Written from the code at master `a588cf7b4`; no code was changed. Nothing here has been built, so every saving is an estimate
 until step 1 of each part.
