@@ -6,6 +6,12 @@
   venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "T-1 and T-2"] [--other "..."] [--section "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py check
+  venv\Scripts\python.exe trainworld/tools/tasks.py hold <id> "<what it waits for>" / unhold <id>
+hold: a task that can't start for a reason the tools don't see (her word, a player's answer, set aside) gets
+{waits:<text>} on its head line, so nothing offers to start it; unhold takes it off. Cores, a busy or quiet computer, a
+speed run and a landing hold nothing and are refused. {waits:Anita} is set by --need and only her answer ends it.
+The board watch's idle line (tools/startlist.py) names every Up next task that can start into a free slot, with its command. An agent whose
+run ended, or that reported its code written and has logged nothing since, takes no slot.
 add: files a new task with an id the brief gave you, from anywhere (an agent's tree too): written into the main tree's TASKS.md, beside the
 line's other open tasks (or under --section; Someday takes P4 only). Builds the head line and fields in the format docs/orchestrator/tasks.md gives and refuses,
 changing nothing, over the word limits, a title that breaks the rules, an id already open or archived, or a line not in LINES.md. --need adds
@@ -24,9 +30,6 @@ passes a simple task.
 A queued task is startable when `brief.py <id>` would not be refused now (startability; a --trivial reason is stored as
 board-live.json "upnext_trivial" and goes in that command); list, the board and the watch show why another one waits, and
 only startable ones count towards UPNEXT_MIN.
-upnext short "<reason>": when every other open task waits (an {after:...} tag or an agent), lets Up next hold under UPNEXT_MIN
-startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
-(the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b#fn1#fn2] [--model m] [--trivial "<why>"] [--design | --review | --bench-only "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and takes all requested tasks unless --bench-only. Any {after:} must name tasks,
@@ -79,6 +82,7 @@ if HERE not in sys.path:
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pipeline"))
 from filelock import FileLock
 import asks  # noqa: E402
+import reports  # noqa: E402
 import run_history  # noqa: E402
 import goals  # noqa: E402
 import shared_lock  # noqa: E402
@@ -89,6 +93,9 @@ TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
 LTAG = re.compile(r"\{L:([^}]*)\}")
 TAG_START = r"\{\s*(L|waits|after|goal)\s*:"
 TAG_RE = re.compile(TAG_START + r"\s*([^}]*)\}\s*")
+WAITS_TAG = re.compile(r"\{\s*waits\s*:([^}]*)\}\s*")
+# What a hold may not give as its reason: none of these keeps an agent from starting (and braces would break the tag).
+NO_HOLD = re.compile(r"[{}]|\b(cores?|busy|quiet|speed (run|test)s?|bench\w*|land(ing|ed|s)?)\b", re.I)
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 # Long entries dated before this predate the check and stay as written (T-5500): `check` counts them on one line outside
@@ -300,9 +307,14 @@ def wait_problems(tid, rest, ends, *, ended=False, single=True):
             yield f"{{after:}} names {w['item']}, which is not open; take it out or use {WAIT_FORMS}"
 
 
+def her_wait(body):
+    """Whether a {waits:...} tag's body is her answer; any other body is a hold."""
+    return body.strip().lower() == "anita"
+
+
 def blocker(tid, rest, ends):
-    if "{waits:" in rest:
-        return "waits for Anita"
+    if m := WAITS_TAG.search(rest):
+        return f"waits for {m.group(1).strip()}"
     for w in wait_items(tid, rest, ends):
         if not w["pending"]:
             continue
@@ -363,24 +375,11 @@ def chain_first(ids, heads):
     return sorted(dict.fromkeys(ids), key=lambda t: -n.get(t, 0))
 
 
-def free_cores(maps_root):
-    """(cap, free) from cores.py list at the maps root, (None, None) when it can't be read."""
-    try:
-        p = subprocess.run([sys.executable, os.path.join(maps_root, "cores.py"), "list"], cwd=maps_root,
-                           capture_output=True, text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        m = re.search(r"of cap (\d+).*?free (\d+)", p.stdout)
-        if m:
-            return int(m.group(1)), int(m.group(2))
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return None, None
-
-
 def start_candidates(r, ends=None):
     """(agents, upnext, others, titles) for the board watch, the one place that says what can be
     started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue and others the rest of
     the ready tasks, both in chain_first order (ties: queue order; priority then file order); titles id -> plain title. Ready: P1-P3, not
-    taken, no blocker, no agent already on it."""
+    taken, no blocker, no agent already on it, not already built (built_tasks)."""
     try:
         live = r.board()
     except (OSError, ValueError):
@@ -395,11 +394,32 @@ def start_candidates(r, ends=None):
         pr, _, tail = rest.partition(" ")
         if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tid, tail, ends):
             ranked.append((pr, len(ranked), tid))
+    built = built_tasks(r, {t for _, _, t in ranked})
+    ranked = [x for x in ranked if x[2] not in built]
     ready = {t for _, _, t in ranked}
     upnext = chain_first((t for t in live.get("upnext") or [] if t in ready), heads)
     others = chain_first((t for _, _, t in sorted(ranked) if t not in upnext), heads)
     titles = {t: plain_title(h.partition(" ")[2]) for t, h in heads.items()}
     return agents, upnext, others, titles
+
+
+def built_tasks(r, ids):
+    """Those of ids whose last build's tree is still there with a report from that build saying the code is written or
+    done: waiting to land, so starting it again would build it twice. A failed run or a "Fate: left" one reports too."""
+    last = {}
+    for row in run_history.jsonl(Path(r.root) / run_history.LAUNCHES):
+        if builder_launch(row):
+            last.update((t, row) for t in row.get("tasks", []) if t in ids)
+    trees = Path(r.root).parent / ".tw-trees"
+    open_ = {t: at for t, row in last.items() if (trees / (row.get("tree") or task_tree(t))).is_dir()
+             and (at := run_history.iso_epoch(row.get("t"))) is not None}
+    if not open_:
+        return set()
+    recs = reports.Box(r.root).since(min(open_.values()))
+    return {t for t, since in open_.items()
+            if any(built and (at := run_history.iso_epoch(rec.get("at"))) is not None and at >= since
+                   and (is_code_written(rec) or fate_done(str(rec.get("text", ""))))
+                   for rec, built in task_reports(r, t, recs))}
 
 
 PLAN_CALL = "**Call made mid-build, "
@@ -574,19 +594,35 @@ def overlap_answers(r, items):
     return answers
 
 
-def startability(r, ids):
+def to_commit(problems):
+    """What must be committed before a task with these launch_refusal problems starts: "" when nothing stands in the way,
+    None when a commit alone would not start it (a failed git status names nothing to commit)."""
+    if not problems:
+        return ""
+    if len(problems) == 1 and problems[0][0] == "commit":
+        return problems[0][1].partition(": commit ")[2].removesuffix(" first") or None
+
+
+def startability(r, ids, apart=False):
     """{tid: (problems, command)}: the command that starts each task and why it would be refused now, as
-    launch_refusal's (kind, message) pairs; no problems starts it."""
+    launch_refusal's (kind, message) pairs; no problems starts it. apart: also refuse a task that meets the files of one
+    before it in ids that can start, so all that pass can start together."""
     if not ids:
         return {}
     trivial = r.board().get("upnext_trivial") or {}
-    found, items = {}, {}
+    found, items, plans = {}, {}, {}
     for t in ids:
         try:
-            items[t] = plan_entries(t, plan_files(r, t, task_block(r, t)))
+            plans[t] = plan_files(r, t, task_block(r, t))
+            items[t] = plan_entries(t, plans[t])
         except PlanError as exc:
             found[t] = [("plan", str(exc))]
     answers = dict(zip(items, overlap_answers(r, [{"tree": task_tree(t), "entries": e} for t, e in items.items()])))
+    taken = set()
+    ends = ends_of(r, [])
+    dirty = uncommitted_plans(r.root, plans)
+    again_possible = run_history.may_reach(r.root, {t: task_tree(t) for t in answers}, RETRY_RUNS)
+    past = run_history.sources(r.root) if again_possible else None
     for t, ans in answers.items():
         if ans is None:
             found[t] = [("overlap", "the overlap check (checks/overlap.mjs) could not run")]
@@ -594,9 +630,16 @@ def startability(r, ids):
             found[t] = [("plan", refused_files_message(ans["refused"]))]
         else:
             blocked = "; ".join(f"waits for {b['owner']}: {b['what']}" if b.get("owner") else b["line"] for b in ans["blocks"])
-            found[t] = launch_refusal(r, [t], task_tree(t), ans["files"], trivial=trivial.get(t), overlap=lambda *_: blocked)
-            if not found[t] and (again := retry_state(r, [t], task_tree(t))[0]):
-                found[t] = [("retry", again)]
+            found[t] = launch_refusal(r, [t], task_tree(t), ans["files"], trivial=trivial.get(t), overlap=lambda *_: blocked,
+                                      ends=ends, uncommitted=lambda *_, t=t: dirty.get(t))
+            if t in again_possible and to_commit(found[t]) is not None:
+                if again := retry_state(r, [t], task_tree(t), src=past)[0]:
+                    found[t] = [("retry", again)]
+            if apart and to_commit(found[t]) is not None:
+                if first := taken.intersection(ans.get("meets", ())):
+                    found[t] = [("overlap", f"waits for {', '.join(sorted(first))}, which would start with the same files")]
+                else:
+                    taken.add(task_tree(t))
     return {t: (found[t], f"brief.py {t}" + (f' --trivial "{trivial[t]}"' if trivial.get(t) else "")) for t in ids}
 
 
@@ -627,35 +670,40 @@ def plan_check_problem(tid, files):
 def uncommitted_plan_error(root, paths):
     """Error naming any existing file in paths that is untracked or differs from HEAD in root's git repo, or None.
     Returns None when root is not inside a git repo (a --root test copy without git)."""
-    existing = [os.path.abspath(p) for p in paths if os.path.exists(p)]
-    if not existing:
-        return None
+    return uncommitted_plans(root, {None: paths}).get(None)
+
+
+def uncommitted_plans(root, plans):
+    """{key: uncommitted_plan_error} for the keys of plans ({key: paths}) that have one, from one git status over all."""
+    existing = {k: [os.path.abspath(p) for p in paths if os.path.exists(p)] for k, paths in plans.items()}
+    if not any(existing.values()):
+        return {}
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         top_r = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
                                capture_output=True, text=True, encoding="utf-8", timeout=15, creationflags=flags)
     except (OSError, subprocess.SubprocessError):
-        return None
+        return {}
     if top_r.returncode != 0 or not top_r.stdout.strip():
-        return None
+        return {}
     top = Path(top_r.stdout.strip()).resolve()
-    rels = []
-    for p in existing:
-        try:
-            rel = Path(p).resolve().relative_to(top).as_posix()
-        except ValueError:
-            continue
-        if rel not in rels:
-            rels.append(rel)
+    mine = {}
+    for k, paths in existing.items():
+        for p in paths:
+            try:
+                mine.setdefault(k, set()).add(Path(p).resolve().relative_to(top).as_posix())
+            except ValueError:
+                continue
+    rels = sorted(set().union(*mine.values()))
     if not rels:
-        return None
+        return {}
     try:
         st = subprocess.run(["git", "-C", str(top), "status", "--porcelain", "-z", "--untracked-files=all", "--", *rels],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15, creationflags=flags)
     except (OSError, subprocess.SubprocessError) as e:
-        return f"could not check git status of plan files: {e}"
+        return dict.fromkeys(mine, f"could not check git status of plan files: {e}")
     if st.returncode != 0:
-        return f"could not check git status of plan files: {(st.stderr or st.stdout).strip()}"
+        return dict.fromkeys(mine, f"could not check git status of plan files: {(st.stderr or st.stdout).strip()}")
     dirty = []
     parts = st.stdout.split("\0")
     i = 0
@@ -669,9 +717,8 @@ def uncommitted_plan_error(root, paths):
         path = entry[3:]
         if path not in dirty:
             dirty.append(path)
-    if not dirty:
-        return None
-    return f"plan is not committed at HEAD: commit {', '.join(dirty)} first"
+    return {k: f"plan is not committed at HEAD: commit {', '.join(found)} first"
+            for k, paths in mine.items() if (found := [p for p in dirty if p in paths])}
 
 
 def warn_old_plan(r, ids):
@@ -704,19 +751,6 @@ def plan_texts(files):
             continue
 
 
-def active_upnext_short(r, ends=None):
-    """The standing reason Up next may hold under UPNEXT_MIN startable tasks, or None. It holds while every ready task
-    now was already ready when the reason was given; a task that became startable since ends it."""
-    try:
-        us = r.board().get("upnext_short")
-        _, upnext, others, _ = start_candidates(r, ends)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(us, dict) or not us.get("reason"):
-        return None
-    return us["reason"] if set(upnext + others) <= set(us.get("ready") or []) else None
-
-
 def option_reason(a, option, who):
     raw = getattr(a, option, None)
     if raw is None:
@@ -735,23 +769,6 @@ def cmd_upnext(r, a):
     ends = ends_of(r)
     have = ends["heads"]
     q = chain_first(b.get("upnext") or [], have)   # --at counts places as listed
-    if a.action == "short":
-        reason = " ".join(" ".join(a.ids).split())
-        _, upnext, others, _ = start_candidates(r, ends)
-        if len(reason) < REASON_MIN_CHARS:
-            print(f"upnext short: give a real reason (at least {REASON_MIN_CHARS} characters)")
-            return 2
-        startable = startable_upnext(r, upnext)[0]
-        if len(startable) >= UPNEXT_MIN:
-            print(f"upnext short: Up next holds {len(startable)} startable tasks (keep {UPNEXT_MIN}); nothing to excuse")
-            return 1
-        b["upnext_short"] = {"reason": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                             "ready": sorted(upnext + others)}
-        r.save_board(b)
-        print(f"upnext short ({len(startable)}/{UPNEXT_MIN}): {reason} (clears when another task becomes startable)")
-        return 0
-    if b.get("upnext_short") and not active_upnext_short(r, ends):
-        del b["upnext_short"]
     if a.action == "list":
         waits = startable_upnext(r, start_candidates(r, ends)[1])[1]
         for i, t in enumerate(q, 1):
@@ -803,6 +820,43 @@ def cmd_upnext(r, a):
         print(f"removed {', '.join(gone)}")
     b["upnext"] = q
     r.save_board(b)
+    return 0
+
+
+def cmd_hold(r, a):
+    """hold <id> "<what it waits for>" and unhold <id>: the {waits:} tag of a task only the orchestrator knows is held."""
+    text, eol = read(r.tasks)
+    lines = text.split("\n")
+    hits = find_head(lines, a.id)
+    if len(hits) != 1:
+        print(f"{a.id}: {'not open in TASKS.md' if not hits else 'several head lines'}")
+        return 1
+    line = lines[hits[0]]
+    held = WAITS_TAG.findall(line)
+    if any(map(her_wait, held)):
+        print(f"{a.id}: waits for her answer, which hold and unhold leave alone")
+        return 1
+    if a.cmd == "unhold":
+        if not held:
+            print(f"{a.id}: not held")
+            return 1
+        lines[hits[0]] = WAITS_TAG.sub("", line)
+    else:
+        reason = " ".join(a.reason.split())
+        if len(reason) < REASON_MIN_CHARS or her_wait(reason):
+            print(f"{a.id}: say what it waits for (at least {REASON_MIN_CHARS} characters; a question for her is add --need)")
+            return 2
+        if m := NO_HOLD.search(reason):
+            print(f"{a.id}: not held: {m.group(0)!r}. Cores, a busy or quiet computer, a speed run and a landing keep no "
+                  "task from starting.")
+            return 2
+        line = WAITS_TAG.sub("", line)
+        start = HEAD.match(line).start(3)
+        tags = TAG_RUN.match(line[start:])
+        at = start + (tags.end() if tags else 0)
+        lines[hits[0]] = f"{line[:at]}{{waits:{reason}}} {line[at:]}"
+    write(r.tasks, "\n".join(lines), eol)
+    print(lines[hits[0]])
     return 0
 
 
@@ -909,11 +963,11 @@ def retire_stale_on_tree(r, tree, exclude=None):
     return gone
 
 
-def launch_refusal(r, ids, tree, files, readonly=None, trivial=None, overlap=None):
+def launch_refusal(r, ids, tree, files, readonly=None, trivial=None, overlap=None, ends=None, uncommitted=None):
     """Ordered refusals shared by launch and the watch, which can suggest fixing a lone commit refusal."""
     problems = []
     if ids:
-        ends = ends_of(r, [])
+        ends = ends_of(r, []) if ends is None else ends
         for tid in ids:
             if why := next(wait_problems(tid, ends["heads"].get(tid, ""), ends, single=False), None):
                 problems.append(("wait", f"Not launched: {tid}: {why}"))
@@ -928,7 +982,7 @@ def launch_refusal(r, ids, tree, files, readonly=None, trivial=None, overlap=Non
             if tree and not trivial:
                 if why := plan_check_problem(t, plans):
                     problems.append(("plan", f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)"))
-                elif why := uncommitted_plan_error(r.root, plans):
+                elif why := (uncommitted or uncommitted_plan_error)(r.root, plans):
                     problems.append(("commit", f"Not launched: {t}: {why}"))
         if tree and (why := (overlap or overlap_refusal)(r, tree, files)):
             problems.append(("overlap", why))
@@ -1027,9 +1081,9 @@ def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
     return True
 
 
-def retry_state(r, ids, tree, diagnosis=None, anita_ok=None):
+def retry_state(r, ids, tree, diagnosis=None, anita_ok=None, src=None):
     """(retry_gate's refusal or None, the run count in words, whether the task is past the retry limit)."""
-    h = run_history.history(r.root, ids, tree, unlanded=True)
+    h = run_history.history(r.root, ids, tree, src=src, unlanded=True)
     if h["runs"] < RETRY_RUNS:
         return None, "", False
     what = f"{', '.join(ids) or 'no task'} / tree {tree}: {h['runs']} run(s) so far, {h['hours']:.1f} h of agent time"
@@ -1317,7 +1371,6 @@ WORKER_KINDS = {kind for kind, _ in run_history.RUNNER_DIRS}
 
 
 def is_code_written(rec):
-    import reports
     return bare(reports.first_line(rec)).startswith("code written")
 
 
@@ -1329,12 +1382,11 @@ def builder_launch(row):
     return not (run_history.readonly_kind(row) or row.get("bench_only"))
 
 
-def task_reports(r, tid):
-    """Task reports in time order, paired with whether they came from a builder."""
+def task_reports(r, tid, recs=None):
+    """Task reports in time order (all of them, or those among recs), paired with whether they came from a builder."""
     import builder
-    import reports
     by_name = {row["name"]: row for row in task_launches(r.root, tid)}
-    for rec in reports.Box(r.root).all():
+    for rec in reports.Box(r.root).all() if recs is None else recs:
         kind = rec.get("kind")
         if rec.get("task") != tid or kind == "message":
             continue
@@ -1344,7 +1396,6 @@ def task_reports(r, tid):
 
 def closing_reports(r, tid):
     """Newest completed builder report and later supporting reports, each with its relative path."""
-    import reports
     box = reports.Box(r.root)
 
     def located(rec):
@@ -1433,7 +1484,6 @@ def finish(r, a, how):
     if len(hits) != 1:
         print(f"{a.id}: {'not found in TASKS.md' if not hits else 'several head lines'}")
         return 1
-    import reports
     unread = [rec for rec in reports.Box(r.root).unread() if rec.get("task") == a.id]
     err = reports.unfiled_refusal(r.root, unread)
     if err:
@@ -1539,7 +1589,6 @@ def finish(r, a, how):
     if agents or gone:
         r.save_board(b)
     sys.path.insert(0, HERE)
-    import reports
     n = reports.Box(r.root).read_task(a.id, f"tasks.py {how}")
     if n:
         print(f"agent reports: {n} for {a.id} marked read")
@@ -1583,6 +1632,7 @@ def agent_keys(desc, prompt=""):
 
 # The session's and runner's own logs that show an agent at work (not agy-cli.log, which is agy's own service log).
 RUN_LOGS = ((("gemini", "agents"), ("agy.log", "runner.txt")),
+            (("claude", "agents"), ("claude.json", "runner.txt")),
             (("codex", "agents"), ("codex.jsonl", "runner.txt")),
             (("claude", "builders"), ("guard.log",)))
 
@@ -1836,10 +1886,14 @@ def main():
     c.add_argument("--declined", action="store_true",
                    help="closed on Anita's no: dismisses the player-request groups matched to the task")
     u = sub.add_parser("upnext")
-    u.add_argument("action", choices=["add", "remove", "list", "short"])
+    u.add_argument("action", choices=["add", "remove", "list"])
     u.add_argument("ids", nargs="*")
     u.add_argument("--at", type=int, help="1-based place as listed (default: the end); a task more open tasks wait on still goes first")
     u.add_argument("--trivial", help="add: why the task is simple enough to start without a plan")
+    h = sub.add_parser("hold")
+    h.add_argument("id")
+    h.add_argument("reason", help="what it waits for")
+    sub.add_parser("unhold").add_argument("id")
     l = sub.add_parser("launch")
     l.add_argument("names", nargs="+")
     l.add_argument("--task", help="task ids to mark for the agent, comma-separated")
@@ -1890,8 +1944,9 @@ def main():
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
-            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a), "add": lambda: cmd_add(r, a)}
-    writes = a.cmd in ("start", "close", "set", "launch", "release") or (a.cmd in ("done", "left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
+            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a), "add": lambda: cmd_add(r, a),
+            "hold": lambda: cmd_hold(r, a), "unhold": lambda: cmd_hold(r, a)}
+    writes = a.cmd in ("start", "close", "set", "launch", "release", "hold", "unhold") or (a.cmd in ("done", "left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()

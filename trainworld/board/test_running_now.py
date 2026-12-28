@@ -259,8 +259,7 @@ class RunningNowTests(unittest.TestCase):
 
         def snapshot():
             with mock.patch.object(watch, "tw", return_value=self.root), \
-                    mock.patch.object(watch.twpaths, "maps", return_value=self.maps), \
-                    mock.patch.object(tasks, "free_cores", return_value=(16, 12)):
+                    mock.patch.object(watch.twpaths, "maps", return_value=self.maps):
                 agents, upnext, others, _ = tasks.start_candidates(r)
                 idle = watch.idle_line()
             ov_clash = subprocess.run(
@@ -296,7 +295,7 @@ class RunningNowTests(unittest.TestCase):
         after = snapshot()
         self.assertEqual(before, after)
         self.assertEqual(before[0], 1)
-        self.assertIn("idle: running 1 agents", before[3])
+        self.assertIn("idle: 1 of 7 working.", before[3])
         self.assertEqual(before[5][0], 0)
         self.assertEqual(before[6][0], 1)
 

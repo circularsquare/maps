@@ -10,7 +10,6 @@ The flags exist for testing against fixtures; serve.py runs it with none, cwd = 
 import argparse
 import datetime as dt
 import json
-import os
 import re
 import subprocess
 import sys
@@ -188,8 +187,10 @@ def read_asks(path, warnings):
 
 
 def wait_status(t, ends):
-    if t["waits"]:
+    if any(map(task_tool.her_wait, t["waits"])):
         return "you"
+    if t["waits"]:
+        return "after"
     if ends is None:
         return "after" if t["after"] else "ready"
     items = t.get("wait_items")
@@ -495,28 +496,6 @@ def short(text):
     return s[:ROW_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:.(") + "…"
 
 
-def _last_reports(root, rows):
-    """{board row name: its latest agent report since the row was made}."""
-    since = {a.get("name"): run_history.iso_epoch(a.get("started")) or 0 for a in rows}
-    box, out = reports.Box(str(root)), {}
-    for folder in (box.dir, box.readdir):
-        if not os.path.isdir(folder):
-            continue
-        with os.scandir(folder) as entries:
-            for e in entries:
-                # thousands are kept: only files young enough to matter are opened
-                if not (e.name.startswith("r-") and e.name.endswith(".json")) or e.stat().st_mtime < min(since.values()):
-                    continue
-                try:
-                    r = json.loads(Path(e.path).read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                name, at = r.get("name"), run_history.iso_epoch(r.get("at"))
-                if name in since and at and at >= since[name] and at >= (run_history.iso_epoch(out.get(name, {}).get("at")) or 0):
-                    out[name] = r
-    return out
-
-
 def _waiting_items(root, live_names, raw_agents, tasks_by_id, busy, runs, ends):
     """Board-live.json rows whose run stopped (launched, not landed or released), cut to the tasks that wait."""
     stopped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
@@ -524,7 +503,7 @@ def _waiting_items(root, live_names, raw_agents, tasks_by_id, busy, runs, ends):
         return []
     if runs is None:
         runs = run_history.runner_runs(str(root), run_history.ALL_RUN_DIRS)
-    reports_by_name = _last_reports(root, stopped)
+    reports_by_name = reports.Box(str(root)).latest_by_name(stopped)
     out = []
     for a in stopped:
         tids = TASK_TOKEN_RE.findall(str(a.get("task") or ""))

@@ -61,7 +61,7 @@ Strictly orchestrate, and answer her promptly:
    minute in the background (a hook notes it after 6 commands in a row with nothing handed off).
 3. **Never poll**: start the work, set one wakeup, end the turn. A routine wakeup reads `handoff.py status --wake` and opens
    more only for what it shows.
-4. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing.
+4. **Count before each agent start**: what runs and the files those agents hold.
 5. **Commit at the end of a round** or when a snapshot build needs it. Push when the Stop hook says 50 commits are unpushed, nothing
    mid-landing; no ask. If the push is refused, mention it once and carry on.
 6. **Short final messages** with the For you block, as plain markdown (a bold heading, a bold sub-heading per kind, bullets), never in a code block. Each question
@@ -219,7 +219,7 @@ The world-data orchestrator skips this section.
 
 - **Up next** holds at least `UPNEXT_MIN` ready tasks, each planned and checked (`tasks.py upnext`; `--trivial "<why>"` for one too simple to
   plan). Only a task `brief.py` would start now counts; the others show what they wait for. Refill it on every sweep; the head of the longest chain always has a plan. Tasks waiting on her or on a running task don't
-  excuse a short queue. If it can't be filled, tell her why (`upnext short "<reason>"`).
+  excuse a short queue. If it can't be filled, tell her why.
 - **Player waits**: restoring a game (`restore_game.py --yes`), any reply to a player, and closing a pull request each wait for her OK. A pull
   request is never closed without a comment: the reason, thankful rather than apologetic, in normal capitalization.
 - **Test asks say how complete the fix is**: "partly fixed", and what still shows. A check on a player's save is an agent's to run; ask her

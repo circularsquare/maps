@@ -110,6 +110,13 @@ class Overlap(unittest.TestCase):
         self.assertEqual(result["added"], ["trainworld/tools/new.py"])
         self.assertFalse(result["left"])
 
+    def test_a_plan_of_notes_alone_still_declares_its_files(self):
+        declared = json.loads(self.script(OVERLAP, "console.log(JSON.stringify(m.declarable(process.argv.slice(1))))",
+                                          "trainworld/notes/T-1.md"))["files"]
+        self.assertEqual(declared, ["trainworld/notes/T-1.md"])
+        code, out = self.launch("c", ",".join(declared))   # a holds a shared file
+        self.assertEqual(code, 0, out)
+
     def test_launch_refuses_meeting_files_and_undeclared_while_a_hotspot_is_held(self):
         code, out = self.launch("c")
         self.assertEqual(code, 2)

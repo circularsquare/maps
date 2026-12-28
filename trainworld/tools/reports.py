@@ -170,8 +170,31 @@ class Box:
             return None
 
     def load(self, *dirs):
+        return self._parsed(p for d in dirs for p in glob.iglob(os.path.join(d, "r-*.json")))
+
+    def since(self, epoch):
+        """Reports, read or not, whose file changed at or after epoch. Thousands are kept, so older ones are never opened."""
+        paths = []
+        for folder in (self.dir, self.readdir):
+            if not os.path.isdir(folder):
+                continue
+            with os.scandir(folder) as entries:
+                paths += [e.path for e in entries
+                          if e.name.startswith("r-") and e.name.endswith(".json") and e.stat().st_mtime >= epoch]
+        return self._parsed(paths)
+
+    def latest_by_name(self, rows):
+        """{board row name: its latest agent report since the row was made}."""
+        since = {a.get("name"): (t.timestamp() if (t := parse_t(a.get("started"))) else 0) for a in rows}
+        out = {}
+        for rec in self.since(min(since.values())) if since else []:
+            name, at = rec.get("name"), parse_t(rec.get("at"))
+            if name in since and at and at.timestamp() >= since[name]:
+                out[name] = rec
+        return out
+
+    def _parsed(self, paths):
         out = []
-        paths = (p for d in dirs for p in glob.iglob(os.path.join(d, "r-*.json")))
         for p in paths:
             try:
                 with open(p, encoding="utf-8") as f:

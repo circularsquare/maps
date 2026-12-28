@@ -139,11 +139,19 @@ RUNNER_DIRS = (("claude", "agents"), ("gemini", "agents"), ("codex", "agents"))
 ALL_RUN_DIRS = (*RUNNER_DIRS, ("claude", "builders"))
 
 
-def runner_runs(root, where=RUNNER_DIRS):
+def runner_runs(root, where=RUNNER_DIRS, names=None):
+    """Every run's state.json; names: only the run folders called "<name>-...", the rest are never opened."""
     maps = os.path.dirname(os.path.abspath(root))
     out = []
     for parts in where:
-        for p in glob.glob(os.path.join(maps, "artifacts", "trainworld", *parts, "*", "state.json")):
+        folder = os.path.join(maps, "artifacts", "trainworld", *parts)
+        if names is None:
+            paths = glob.glob(os.path.join(folder, "*", "state.json"))
+        else:
+            prefixes = tuple(f"{n}-" for n in names)
+            entries = os.listdir(folder) if os.path.isdir(folder) else []
+            paths = [os.path.join(folder, e, "state.json") for e in entries if e.startswith(prefixes)]
+        for p in paths:
             try:
                 with open(p, encoding="utf-8") as f:
                     out.append({**json.load(f), "run": os.path.basename(os.path.dirname(p)), "dir": os.path.dirname(p)})
@@ -397,6 +405,26 @@ def folded_ids(root):
                     out.setdefault(head, []).extend(re.findall(r"T-\d+", m.group(1)))
     except OSError:
         pass
+    return out
+
+
+def may_reach(root, trees, runs):
+    """The tasks of trees ({task id: its tree}) whose history() could count `runs` runs, judged from the two logs and the
+    run folders' names, so a caller reads every run's state only when one could."""
+    rows = [(set(r.get("tasks") or []), _tree_key(r)) for r in jsonl(os.path.join(root, LAUNCHES))]
+    rows += [({r.get("task")}, _token_name(r).lower()) for r in jsonl(os.path.join(root, "notes", "agent-tokens.jsonl"))]
+    maps = os.path.dirname(os.path.abspath(root))
+    folders = []
+    for parts in RUNNER_DIRS:
+        folder = os.path.join(maps, "artifacts", "trainworld", *parts)
+        folders += [e.lower() for e in os.listdir(folder)] if os.path.isdir(folder) else []
+    folds = folded_ids(root)
+    out = set()
+    for task, tree in trees.items():
+        ids = {task, *folds.get(task, ())}
+        seen = sum(bool(ids & named) or own == tree for named, own in rows)
+        if seen + sum(e.startswith(f"{tree}-") for e in folders) >= runs:
+            out.add(task)
     return out
 
 

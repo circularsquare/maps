@@ -178,13 +178,14 @@ class IdleTest(unittest.TestCase):
         self.busy = set()   # trees another owner's files hold back
 
         def answers(r, items):
-            return [{"files": [], "refused": [], "blocks": [{"line": "busy"}] if i["tree"] in self.busy else []} for i in items]
+            return [{"files": [], "refused": [], "blocks": [{"line": "busy"}] if i["tree"] in self.busy else [], "meets": []}
+                    for i in items]
 
         overlap = mock.patch.object(watch.tasks, "overlap_answers", answers)
         overlap.start()
         self.addCleanup(overlap.stop)
 
-    def test_start_ranks_planned_add_suggestions_by_chain(self):
+    def test_only_up_next_is_offered_to_start(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(
             "# Tasks\n\n"
@@ -203,25 +204,10 @@ class IdleTest(unittest.TestCase):
         (root / "notes" / "board-live.json").write_text(
             json.dumps({"agents": [{"name": "a", "task": ""}], "upnext": ["T-5486"]}), encoding="utf-8")
 
-        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
-            with mock.patch.object(watch.tasks, "UPNEXT_MIN", 3):
-                line = watch.idle_line()
-                self.assertIn(
-                    "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first): "
-                    "brief.py T-5875",
-                    line,
-                )
-                self.assertNotIn("--files trainworld/", line)
-                self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
-                self.busy = {"t5875"}
-                self.assertIn("start T-5486", watch.idle_line())
-                self.busy = set()
-
-            # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
-            with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
-                line = watch.idle_line()
-                self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first):", line)
-                self.assertNotIn("Up next has", line)
+        # A planned task outside Up next is the upnext line's to add, not a start.
+        self.assertEqual(watch.idle_line(), "idle: 1 of 7 working. Start: brief.py T-5486")
+        self.busy = {"t5486"}
+        self.assertIsNone(watch.idle_line())
 
     def test_reported_or_landing_task_stays_out_of_start_candidates_and_idle_line(self):
         root = testroot.make(self)
@@ -243,22 +229,16 @@ class IdleTest(unittest.TestCase):
         _, upnext, others, _ = watch.tasks.start_candidates(watch.tasks.Root(str(root)))
         self.assertEqual(upnext, ["T-6101"])
         self.assertEqual(others, [])
-        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
-            line = watch.idle_line()
-            self.assertIn("start T-6101", line)
-            with mock.patch.object(watch.tasks, "plan_entries", side_effect=watch.tasks.PlanError("cannot resolve path")):
-                blocked = watch.idle_line()
-                self.assertNotIn("start T-6101", blocked)
-                self.assertIn("T-6101 cannot resolve path", blocked)
-            self.assertNotIn("T-5861", line)
-            self.assertNotIn("T-5877", line)
-            self.assertIsNone(watch.upnext_line())
-            dirty = "plan is not committed at HEAD: commit trainworld/notes/T-6101-plan.md first"
-            with mock.patch.object(watch.tasks, "uncommitted_plan_error", return_value=dirty):
-                self.assertIn("commit trainworld/notes/T-6101-plan.md, then: brief.py T-6101", watch.idle_line())
-                self.busy = {"t6101"}
-                self.assertNotIn("start T-6101", watch.idle_line())
-            self.assertIn("T-6101 busy", watch.idle_line())
+        line = watch.idle_line()
+        self.assertEqual(line, "idle: 2 of 7 working. Start: brief.py T-6101")
+        with mock.patch.object(watch.tasks, "plan_entries", side_effect=watch.tasks.PlanError("cannot resolve path")):
+            self.assertIsNone(watch.idle_line())
+        self.assertIsNone(watch.upnext_line())
+        dirty = "plan is not committed at HEAD: commit trainworld/notes/T-6101-plan.md first"
+        with mock.patch.object(watch.tasks, "uncommitted_plans", return_value={"T-6101": dirty}):
+            self.assertIn("Start: commit trainworld/notes/T-6101-plan.md, then: brief.py T-6101", watch.idle_line())
+            self.busy = {"t6101"}
+            self.assertIsNone(watch.idle_line())
 
     @mock.patch.object(watch.tasks, "UPNEXT_MIN", 2)
     def test_upnext_line_alerts_below_min_at_any_agent_count(self):
@@ -282,6 +262,93 @@ class IdleTest(unittest.TestCase):
 
         (root / "notes" / "board-live.json").write_text(json.dumps({"agents": busy_agents, "upnext": ["T-1", "T-2"]}), encoding="utf-8")
         self.assertIsNone(watch.upnext_line())
+
+
+class StartNowTest(unittest.TestCase):
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.meets = {}   # tree -> the earlier trees whose files it meets
+
+        def answers(r, items):
+            return [{"files": [], "refused": [], "blocks": [], "meets": self.meets.get(i["tree"], [])} for i in items]
+
+        overlap = mock.patch.object(watch.tasks, "overlap_answers", answers)
+        overlap.start()
+        self.addCleanup(overlap.stop)
+        ids = range(1, 5)
+        (self.root / "TASKS.md").write_text(
+            "# Tasks\n\n" + "".join(f"- T-{i} [P2] {{L:x}} A task. Open.\n" for i in ids), encoding="utf-8")
+        for i in ids:
+            write_plan(self.root, f"T-{i}", "trainworld/board/watch.py")
+        self.board([])
+
+    def board(self, agents):
+        (self.root / "notes" / "board-live.json").write_text(
+            json.dumps({"agents": agents, "upnext": ["T-1", "T-2", "T-3", "T-4"]}), encoding="utf-8")
+
+    def line(self):
+        return watch.idle_line()
+
+    def test_every_startable_task_and_no_cores(self):
+        self.board([{"name": "a", "task": ""}, {"name": "b", "task": ""}])
+        self.assertEqual(self.line(), "idle: 2 of 7 working. Start: brief.py T-1 | brief.py T-2 | brief.py T-3 | brief.py T-4")
+
+    def test_of_two_on_the_same_files_the_first(self):
+        self.meets = {"t2": ["t1"], "t3": ["t2"]}   # T-2 is left out, so it holds nothing against T-3
+        self.assertEqual(self.line(), "idle: 0 of 7 working. Start: brief.py T-1 | brief.py T-3 | brief.py T-4")
+
+    def test_a_reported_row_takes_no_slot_until_it_logs_again(self):
+        started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+        self.board([{"name": "a", "tree": "a", "task": "", "started": started}])
+        watch.reports.Box(str(self.root)).add("a", "Code written: x", kind="claude")
+        self.assertTrue(self.line().startswith("idle: 0 of 7 working."))
+        run = self.root.parent / "artifacts" / "trainworld" / "claude" / "builders" / "a-20260101-000000"
+        run.mkdir(parents=True)
+        (run / "guard.log").write_text("x\n", encoding="utf-8")
+        os.utime(run / "guard.log", (time.time() + 600,) * 2)
+        self.assertTrue(self.line().startswith("idle: 1 of 7 working."))
+
+    def test_a_resumed_claude_worker_takes_its_slot_again(self):
+        started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+        self.board([{"name": "a", "tree": "a", "task": "", "started": started}])
+        watch.reports.Box(str(self.root)).add("a", "Code written: x", kind="claude")
+        run = self.root.parent / "artifacts" / "trainworld" / "claude" / "agents" / "a-20260101-000000"
+        run.mkdir(parents=True)
+        (run / "state.json").write_text(json.dumps({"name": "a", "tree": "a", "status": "running", "pid": os.getpid(),
+                                                    "started": time.strftime("%Y-%m-%d %H:%M:%S")}), encoding="utf-8")
+        (run / "runner.txt").write_text("resumed\n", encoding="utf-8")
+        os.utime(run / "runner.txt", (time.time() + 600,) * 2)
+        with mock.patch.object(watch.run_history, "same_process", return_value=True):
+            self.assertTrue(self.line().startswith("idle: 1 of 7 working."))
+
+    def test_past_the_retry_limit_is_not_offered_even_with_a_plan_to_commit(self):
+        for i in range(watch.tasks.RETRY_RUNS):
+            watch.run_history.record_launch(str(self.root), f"run{i}", ["T-1"], "t1")
+        dirty = {"T-1": "Not launched: T-1: plan is not committed at HEAD: commit x.md first"}
+        failed = {"T-2": "Not launched: T-2: could not check git status of plan files: no"}
+        self.meets = {"t3": ["t2"]}   # T-2 can't start, so it holds nothing against T-3
+        with mock.patch.object(watch.tasks, "uncommitted_plans", return_value={**dirty, **failed}):
+            self.assertEqual(self.line(), "idle: 0 of 7 working. Start: brief.py T-3 | brief.py T-4")
+
+    def test_finished_rows_still_count_against_the_launch_limit(self):
+        rows = [{"name": f"a{i}", "task": ""} for i in range(watch.tasks.MAX_AGENTS)]
+        self.board(rows)
+        with mock.patch.object(watch.startlist, "working_agents", return_value=rows[:3]):
+            self.assertEqual(self.line(), "idle: 3 of 7 working. 9 on the board (max 9): release finished agents")
+
+    def test_built_tree_is_not_offered(self):
+        (self.root.parent / ".tw-trees" / "t1").mkdir(parents=True)
+        (self.root.parent / ".tw-trees" / "t2").mkdir(parents=True)
+        for tid in ("T-1", "T-2"):
+            watch.run_history.record_launch(str(self.root), tid.lower().replace("-", ""), [tid], tid.lower().replace("-", ""))
+        watch.reports.Box(str(self.root)).add("t1", "Done.\nFate: done", task="T-1", kind="claude")
+        watch.reports.Box(str(self.root)).add("t2", "Timed out", task="T-2", kind="claude")
+        watch.reports.Box(str(self.root)).add("t2", "Half done.\nFate: left: the rest", task="T-2", kind="claude")
+        line = self.line()
+        self.assertNotIn("brief.py T-1", line)
+        self.assertIn("brief.py T-2", line)
+        shutil.rmtree(self.root.parent / ".tw-trees" / "t1")
+        self.assertIn("brief.py T-1", self.line())
 
 
 class StandingTest(unittest.TestCase):

@@ -25,7 +25,8 @@ Looks and cadences:
 - land together: 2+ ready trees and no landing.lock, once per new unread report (every 5 minutes);
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
-- idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
+- idle: every task that can start, and tasks to plan, while fewer than tasks.TARGET_AGENTS agents work (every 5 minutes
+  for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
 - park: `checks/agent-tree.mjs park` hourly, messaging on parking, removal or repeated failure.
 - trees: unowned `.tw-trees/` folders untouched over 12 hours (tools/ops/worktrees.py, skipping `Keep trees:` / `Trees kept:` in notes/handoff.md), checked hourly, alerting at most every 12 hours; never removes a tree.
@@ -55,6 +56,7 @@ import inbox  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 import shared_lock  # noqa: E402
+import startlist  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 import worktrees  # noqa: E402
@@ -91,99 +93,47 @@ FLOOR_EVERY = 300   # idle and upnext are looked at this often as well as hourly
 
 
 def idle_line():
-    """The idle nudge while fewer than tasks.TARGET_AGENTS board agents run, else None. Reads files only when called."""
-    r = tasks.Root(str(tw()))
-    agents, upnext, others, _ = tasks.start_candidates(r)
-    n = len(agents)
-    if n >= tasks.TARGET_AGENTS:
+    """The idle nudge while fewer than tasks.TARGET_AGENTS agents work, else None: every task that can start now, with
+    its command, and tasks to plan for the slots left. Reads files only when called."""
+    now = startlist.start_now(tasks.Root(str(tw())))
+    work = []
+    if now["builds"]:
+        work.append("Start: " + " | ".join(now["builds"]))
+    if now["plans"]:
+        work.append("Plan: " + ", ".join(now["plans"]))
+    if now["over"]:
+        work.append(f"{now['over']} on the board (max {tasks.MAX_AGENTS}): release finished agents")
+    if now["free"] <= 0 or not work:
         return None
-    cap, free = tasks.free_cores(str(twpaths.maps()))
-    head = f"idle: running {n} agents (target {tasks.TARGET_AGENTS})"
-    cores = f", {free} of {cap} cores free" if free is not None else ""
-    split = tasks.startable_upnext(r, upnext)
-    parts = refill_candidates(r, split[0], upnext, others)
-    picked, launch = next_launch(r, upnext, parts[3], heads=parts[0])
-    refill = refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts, split=split)
-    work = (f"; {launch}" if launch else "") + refill
-    return f"{head}{cores}{work}" if work else None
+    return f"idle: {now['running']} of {tasks.TARGET_AGENTS} working. " + ". ".join(work)
 
 
 def upnext_line():
     """The Up next nudge while fewer than tasks.UPNEXT_MIN ready tasks are queued, at any agent count, else None."""
     r = tasks.Root(str(tw()))
     _, upnext, others, _ = tasks.start_candidates(r)
-    split = tasks.startable_upnext(r, upnext)
-    if len(split[0]) >= tasks.UPNEXT_MIN:
+    startable = tasks.startable_upnext(r, upnext)[0]
+    if len(startable) >= tasks.UPNEXT_MIN:
         return None
-    return refill_line(r, upnext, others, split=split).removeprefix("; ") or None
+    return refill_line(r, startable, upnext, others)
 
 
-def next_launch(r, upnext, planned=(), heads=None):
-    """First launchable task in chain order, including one that only needs its plan committed."""
-    heads = tasks.open_heads(r) if heads is None else heads
-    counts = tasks.waiting_counts(heads)
-    pool = tasks.chain_first(list(upnext) + list(planned), heads)
-    found = tasks.startability(r, pool)
-    for t in pool:
-        problems, command = found[t]
-        hint = ""
-        if problems:
-            if len(problems) != 1 or problems[0][0] != "commit":
-                continue
-            # A git status failure also blocks launch, but gives no paths to commit.
-            paths = problems[0][1].partition(": commit ")[2].removesuffix(" first")
-            if not paths:
-                continue
-            hint = f"commit {paths}, then: "
-        notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
-            [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else [])
-        detail = f" ({'; '.join(notes)})" if notes else ""
-        return t, f"start {t}{detail}: {hint}{command}"
-    return None, None
-
-
-def refill_candidates(r, startable, upnext, others):
-    """(heads, mine, lead, planned) for refill_line and next_launch: ready non-world tasks outside Up next that belong in
-    its first UPNEXT_MIN places (a queued task that can't start holds none), and the subset that have a checked plan."""
+def refill_line(r, startable, upnext, others):
+    """This orchestrator's ready tasks (no world-data line) that belong in Up next's first UPNEXT_MIN places and are not
+    in it, to add when planned (a queued task that can't start holds no place, and goes ahead on a tie), and its top
+    UPNEXT_MIN unplanned ready tasks to plan; None when there is neither."""
     heads = tasks.open_heads(r)
     mine = [t for t in others if not tasks.world_task(heads[t])]
     lead = [t for t in tasks.chain_first(startable + mine, heads)[:tasks.UPNEXT_MIN] if t not in upnext]
-    planned = [t for t in lead if not tasks.plan_problem(r, t)]
-    return heads, mine, lead, planned
-
-
-def refill_line(r, upnext, others, skip=(), parts=None, split=None):
-    """This orchestrator's ready tasks (no world-data line) that belong in Up next's first UPNEXT_MIN places and are not
-    in it, to add when planned, its top UPNEXT_MIN unplanned ready tasks to plan, and why queued ones can't start. A
-    queued task goes ahead on a tie, so a full Up next names them only for a longer chain."""
-    startable, waits = tasks.startable_upnext(r, upnext) if split is None else split
-    heads, mine, lead, planned = refill_candidates(r, startable, upnext, others) if parts is None else parts
     if len(startable) >= tasks.UPNEXT_MIN and not lead:
-        return ""
-    unplanned = list(itertools.islice((t for t in tasks.chain_first(mine + after_running(heads, upnext + mine), heads)
-                                       if tasks.plan_problem(r, t)), tasks.UPNEXT_MIN))
-    rest = [t for t in planned if t not in skip]
-    if not rest and not unplanned and not waits:
-        return ""
+        return None
+    rest = [t for t in lead if not tasks.plan_problem(r, t)]
+    unplanned = list(itertools.islice(startlist.unplanned_tasks(r, heads, upnext, mine), tasks.UPNEXT_MIN))
+    if not rest and not unplanned:
+        return None
     add = f"; add {', '.join(rest)} (tasks.py upnext add)" if rest else ""
     need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
-    blocked = "".join(f"; {t} {why}" for t, why in waits.items())
-    return f"; Up next has {len(startable)} startable (keep {tasks.UPNEXT_MIN}){add}{need}{blocked}"
-
-
-def after_running(heads, skip):
-    """This orchestrator's tasks that wait only on tasks being worked now: the next chain stage, planned while the stage
-    before it runs (her 12-08: the plan-needed hint names what blocks the most, T-5675 behind a running T-5674)."""
-    taken = {t for t, h in heads.items() if "(taking" in h}
-    out = []
-    for t, h in heads.items():
-        pr, _, tail = h.partition(" ")
-        m = tasks.AFTER_TAG.search(tail)
-        pending = [x for x in re.findall(r"T-\d+", m.group(1)) if x in heads] if m else []
-        if (t not in skip and t not in taken and pr in ("P1", "P2", "P3") and not tasks.world_task(h)
-                and "{waits:" not in tail and pending and all(x in taken for x in pending)):
-            out.append(t)
-    return out
+    return f"Up next has {len(startable)} startable (keep {tasks.UPNEXT_MIN}){add}{need}"
 
 
 def quiet_lines(told):

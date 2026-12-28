@@ -4,7 +4,8 @@
 // item, `use`, or `top`) is held by both: declare `path#fn1#fn2` (`#use` for use/import lines, `#top` for what stands above the first item) or `path#*` for a whole file (bare code files
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file). The flat message files
 // (l10n-write.mjs isKeyed) clash by key: `path#key`, the file alone holding only the keys the tree has changed, `path#*` all.
-//   node trainworld/checks/overlap.mjs startable                      stdin [{tree, entries}]: each plan's launch blocks (tasks.py Up next)
+//   node trainworld/checks/overlap.mjs startable                      stdin [{tree, entries}]: each plan's launch blocks, and the
+//                                                                     earlier items it would be refused after (tasks.py Up next)
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b#f]  why a new tree may not start (tasks.py launch); exit 1 when refused
 //   node trainworld/checks/overlap.mjs declare --files a,b#f          a plan's file list as --files takes it, as JSON (brief.py)
@@ -270,10 +271,10 @@ function masterListing(root) {
 
 export function declarable(entries, root = twMaps(), { tracked, folders } = masterListing(root)) {
   const byFile = new Map();
-  const refused = [], bare = [], added = [], left = [], tests = [], files = [];
+  const refused = [], bare = [], added = [], left = [], tests = [], files = [], docs = [];
   for (const entry of entries) {
     let { file, fns } = declEntry(entry);
-    if (isDoc(file) || file === CHANGELOG) continue;
+    if (neverClashes(file)) { docs.push(file); continue; }
     const short = file.slice('trainworld/'.length);
     if (!short.includes('/') && !tracked.has(file) && !folders.has(file)) {
       bare.push(entry);
@@ -323,6 +324,8 @@ export function declarable(entries, root = twMaps(), { tracked, folders } = mast
     }
     files.push(supportsParts(file) ? file + '#*' : file);
   }
+  // Docs never clash, so they are dropped beside other files; alone they stay, or the tree reads as declaring nothing.
+  if (!byFile.size && !refused.length) files.push(...new Set(docs));
   return { files, left, refused, added, tests };
 }
 
@@ -509,9 +512,13 @@ export const launchRefusals = (...args) => launchBlocks(...args).map((b) => b.li
 // Each plan's Production-file entries resolved and checked as a launch would, the owners read once for all of them.
 function startable(items, root) {
   const list = owners(root), listing = masterListing(root);
+  const earlier = [];
   return items.map(({ tree, entries }) => {
     const { files, refused } = declarable(entries, root, listing);
-    return { files, refused, blocks: launchBlocks(tree, files, list, HOTSPOTS, root) };
+    // meets: the earlier items whose files would refuse this one once they have started.
+    const meets = earlier.filter((o) => launchBlocks(tree, files, [o], HOTSPOTS, root).some((b) => b.owner)).map((o) => o.name);
+    earlier.push({ name: tree, dir: path.join(root, '.tw-trees', tree), changed: [], declared: files, holds: files });
+    return { files, refused, blocks: launchBlocks(tree, files, list, HOTSPOTS, root), meets };
   });
 }
 
