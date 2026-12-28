@@ -34,7 +34,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
-- T-8111 [P2] {L:world-tooling} A build waiting for its folder holds no cores
+- T-8111 [P2] {L:world-tooling} A build waiting for its folder holds no cores (taking, 2026-12-28, agent t8111)
   - Context: agent_cargo.py claims cores before it takes its build folder. T-7795's test waited 35 minutes for its own tree's folder (a figures run was in it) holding 2 of 14 cores, and its progress line didn't say which run it waited for.
   - Goal: Cores are claimed only once the folder is taken, and the waiting line names the run that has it.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -126,9 +126,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way (taking, 2026-12-28, agent t8100)
   - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
   - Goal: In every language the card names each way apart, and its counts and waits are true
-- T-8112 [P2] {L:small-fixes} {waits:cloud builder 1} A stop on a loop bus's road serves both ways
-  - Context: Player's report 1797939303 (0.5 beta, board request g376): on a looping bus line with manual stops, a click on one road made two stops and on another only one. bus.rs on_route_at puts a single stop anywhere past the first point where out and back differ, also where the bus comes back on the same road.
-  - Goal: One click stops every pass of the bus over that place, as on ordinary bus lines.
 - T-8113 [P3] {L:small-fixes} The first trip click can answer for another city (taking, 2026-12-28, agent t8113)
   - Context: Seen once by T-7647's builder: in a just started Cosenza game, the first ask from Cosenza to Reggio answered for Messina (176.2 km, 'No road joins the two ends'); the next ask gave Reggio. From the code: the far zone is taken first, then the nearest place by mean trip end.
   - Goal: The first answer is for the city clicked.
@@ -285,9 +282,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A player's pictures show both lines on the outer tracks at a 4-track stop, so the express waits behind the slow train on the main track. T-7193 covers only two lines that both stop. Needs a repro.
   - Goal: The slow train waits on the side track and the express passes on the main one
   - Other: Report 1798127386, notes/player-bugs-2026-12-24.md
-- T-8089 [P3] {L:passing-tracks} Locals keep their next trip when an express passes close
-  - Context: On lines set by train count that share a merge, a local that waits for an express can miss its next trip: 529 of 8,790 a weekday on the big save, 25 on the typical one. T-8028 mends only trains timed with a moved one. From the track lead; steps in the notes.
-  - Goal: Such a local makes its trip unless an express would run through it
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -375,8 +369,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay
-  - Context: Landings 1 and 2 are in. The count, a print and three scenes on today's code found no edit that leaves a line short of a crossover, so landing 3 isn't built. One thing left: why line T4B on the big save keeps a crossover its trains don't use. Decided at the top of notes/T-7751-count-l3.md
+- T-7751 [P2] {L:track-simplify} No automatic crossover stays that its line doesn't use
+  - Context: Landings 1 and 2 are in, landing 3 isn't built (notes/T-7751-count-l3.md). Left: line T4B on the big save gets a crossover its trains never cross, kept for 0.0012 s of rounding, and a player would pay for it. Plan: notes/T-7751-plan3.md, built by T-8115's builder first, as its own commit
   - Goal: The game keeps no automatic crossover that no line uses
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed). Landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28; the 4 saved lines in notes/T-7960.md
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
@@ -487,10 +481,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
   - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
   - Other: Plan: notes/T-8102-plan.md; diagnosis notes/T-8105.md
-- T-8103 [P2] {L:real-networks} {waits:cloud builder 2} A refused turnback says why, and another one is tried
-  - Context: notes/T-7549-ends.md, fix 3: mend.rs cycle_line lays one crossover, throws the refusal away and drops the line. Leave that turn out, search again, return the reason. Look first at one RadiusTooSmall and one NodeHeading case. 7 trial lines, and about 35 of the shipped cities' on a rebuild. Opus.
-  - Goal: No line is left out while its end has another place to turn, and each one left out has its reason in the report
-  - Other: Plan: notes/T-8103-plan.md, after T-7751 landing 2 (same files)
 
 ## Held features
 
@@ -537,10 +527,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7779 [P3] {L:checks} {waits:cloud builder 1} No false moved rail alarm after a delete
-  - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
-  - Goal: That delete raises nothing, and a rail that really moves still does
-  - Other: notes/T-7762.md
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: landing 4 (one read for a line or a station, framed pictures), then landing 5 judged after a week's count
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
