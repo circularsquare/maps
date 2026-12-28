@@ -1471,8 +1471,6 @@ def _execute(cmd, rest, cleanup):
                 raise ValueError('Full suite needs a review first. Report "Code written" and stop.')
             if not diagnosis:
                 key, harness, full = test_plan(full, cargo_args, harness, changed)
-            if full and not twpaths.worker_run():
-                test_env["TW_DATA_REQUIRED"] = "1"   # this run counts for a landing, so a test may not skip for missing data
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)

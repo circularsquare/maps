@@ -2,7 +2,7 @@
 //! only way (`Params::bound_share` against a drive over a bridge that is not there), against the
 //! solve with the rule off (`ISLANDS_OFF`, this thread only). notes/T-2216.md "Stage 1".
 
-use super::tests::{composition, real_world, rows_json, solve_all, world_packs};
+use super::tests::{composition, rows_json, solve_all, world_packs};
 use super::*;
 use crate::demand::kernel::skims_for;
 use serde_json::json;

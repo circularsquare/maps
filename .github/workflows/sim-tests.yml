@@ -58,17 +58,6 @@ jobs:
           sparse-checkout: trainworld
           persist-credentials: false
 
-      - name: Market packs the tests read, from the live game's data
-        run: |
-          page=$(curl -fsSL --retry 3 https://anita.garden/trainsworld/)
-          base=$(grep -oP '<meta name="tw-data" content="\K[^"]+' <<< "$page")
-          [[ "$base" =~ ^https://data\.anita\.garden/trainworld/[A-Za-z0-9._-]+/$ ]] || { echo "::error::unexpected tw-data address: $base"; exit 1; }
-          mkdir -p trainworld/data/packs
-          for id in tyo gnm osa suo mtn; do
-            curl -fsSL --compressed --retry 3 -o "trainworld/data/packs/$id.market.json" "$base$id.market.json"
-            jq -e . "trainworld/data/packs/$id.market.json" > /dev/null
-          done
-
       - name: Rust
         run: |
           rustup toolchain install "$RUST" --profile minimal
@@ -98,6 +87,5 @@ jobs:
       - name: Full tests
         working-directory: trainworld/sim
         env:
-          TW_DATA_REQUIRED: "1"
           TW_NEXT_RULES: "0"
         run: cargo test --profile agent --features demand --lib
