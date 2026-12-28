@@ -459,8 +459,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8131 [P2] {L:real-networks} New games on a real network keep its running side (taking, 2026-12-28, agent t8131)
   - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
   - Goal: A new game on any real network runs on the side its save was built with, from one source
-- T-8132 [P2] {L:real-networks} Real networks build with no line left out
-  - Context: From T-8128 and T-8073: each line still left out in 45 rebuilt and trial cities has one of two causes. No room for crossovers at an end (14 of 18, Osaka's two, Hong Kong Tramways): a nameless twin stop beside a named one, and realshared.py's push-out cap. Too tight a curve where a crossover goes (4, Moscow 43).
+- T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend
+  - Context: Landing 1 of notes/T-8132-plan.md. 22 lines are left out of 11 rebuilt and trial cities. On about 8 the nearest place for the crossover at the line's end lies in a sharp bend and the game gives up there. San Francisco's L and one of Milan's 3s aren't explained yet: settled first, with a stop rule.
+  - Goal: A line that ends just before a sharp bend gets its crossover before or after it, for players and for the city builder
+- T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing
+  - Context: Landing 2 of notes/T-8132-plan.md {after:T-8132}: a line end short of room to turn runs on by half a platform at most (realshared.py), so 13 lines still don't fit. Lift the limit and count only straight enough track. Then build 16 cities (about 17 min, mine).
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 
 ## Held features
