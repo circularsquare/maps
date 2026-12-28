@@ -2,6 +2,16 @@
 
 Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
+**From the check (12-28, notes/T-8127-check.md, passed with these fixes; they win over the text below):**
+- **Mornings go first inside each group, not across groups** (the orchestrator's call). The group loop stays as it is: a group is set up, `agreeKeep` runs, then its mornings, looks and rounds. So nothing is set up early, `ready` isn't needed, and a small group ahead is not held up by a large one behind it. A city in a later group waits for the group ahead, which is small by design. On the big and the typical save all cities are one group. Say in the report how long the group ahead took on a save that has one.
+- **A look has round -1, and there is no `first`.** Then `legsKey` changes by itself at the first round, the look's sums are dropped by `dropSums(s, 0)`, and `profitRows` and `busRows` (map/trackHover.ts, both have the guard) ask whether the round is below 0. `DemandView.first` and its file entry go.
+- **`solvedShown`** (demandClientPacks.ts, about 473) takes every city of the solve as shown once the view has its version. With looks it asks whether that city has figures, or `sweep` closes bare copies too early.
+- **`publishLooks`** checks that its solve is still the current one and has no round yet, before and after the wait on `daysOf`. A look of an older solve is always replaced by a newer look: after an edit in the middle of the mornings, the old figures must not stay.
+- **`sendLook`** forgets the periods it estimated in a `finally`, and only those: a kept period stays. `estimate` can fail where a line doesn't run at night; that city then has no look.
+- **`skip`** goes to `step` for round 0, period 0 only.
+- **Memory:** sending all looks' sums is 15 to 40 MB on the big save, gone at the first round. The five periods of Belgrade are held at once for a moment, which no run has measured: the orchestrator runs Belgrade before the landing.
+- `demandKept.test.ts` has no T-8033 block: the plan's line on it is void.
+
 **What it can give, first**
 - **Big save, at opening: about 20 s after the lines show, not a few seconds.** Today it is 188 s. Most of the 20 s is preparing the network (8-12 s) and Cairo's own first calculation (5.7 s).
 - **Big save, after a pan: at once**, when the load's calculation has run about 27 s. Before that, at most the rest of those 27 s. Today it is 137-145 s (T-7241).
@@ -113,8 +123,8 @@ No worker, city data or solve is added. Extra work is four estimates, one read a
 - `trainworld/app/src/workers/demandClientPublish.ts#publishLooks#publishCluster#legsKey` (first new)
 - `trainworld/app/src/workers/demandSums.ts#lookResults` (new)
 - `trainworld/app/src/workers/demandQueries.ts#cellModes`
-- `trainworld/app/src/game/demand.ts#DemandView`
-- `trainworld/app/src/map/trackHover.ts#profitRows`
+- `trainworld/app/src/workers/demandClientPacks.ts#solvedShown`
+- `trainworld/app/src/map/trackHover.ts#profitRows#busRows`
 
 **Estimate:** one worker run, about 85 minutes, Astra (as T-7919). If it runs long, split after the worker half: with `looks` unset it changes only the order cities are solved in.
 
