@@ -83,18 +83,36 @@ class RealTramTests(unittest.TestCase):
         self.assertEqual([model["nodes"][2]["level"], model["nodes"][3]["level"]], [-1, -1])
 
     def test_a_line_end_has_room_to_turn(self):
-        """docs/architecture.md, "Real networks": the end 73 m from the next stop runs on, the other stays."""
-        xs = [0.0, 73.0, 1000.0]
-        polys = [np.array([[a, 0.0], [(a + b) / 2, 0.0], [b, 0.0]]) for a, b in zip(xs, xs[1:])]
-        doc = {"pieces": [{"id": i, "pairs": 1, "ends": [i, i + 1]} for i in range(2)],
-               "lines": [{"path": [[0, 1, 0], [1, 1, 0]], "stops": [0, 1, 2], "tph": [6, 6, 6]}]}
-        net = {"lines": [{"kind": "tram", "cars": 2, "stops": [0, 1, 2], "feed": "osm", "name": "11"}],
-               "stations": [{"name": n, "key": n} for n in "abc"]}
-        model = realshared.track_model(doc, polys, net)
-        self.assertEqual([n["xy"][0] for n in model["nodes"]], [-17.0, 73.0, 1000.0])
-        self.assertEqual([(m["nodes"], m["m"]) for m in model["moved_ends"]], [([0], 17.0)])
-        for e in model["edges"]:
-            self.assertTrue(np.all(np.diff(reallevels.edge_line(model, e)[:, 0]) > 0))
+        """docs/architecture.md, "Real networks": the end at x = 0, short of room, runs on by all that is missing, but never
+        through another platform or a junction (here 30 m on). The other end stays."""
+        north, south, west = [[-30, -500], [-30, 0]], [[-30, 0], [-30, 500]], [[-30, 0], [-300, 300]]
+        # pieces by their ends' nodes, 3 to 6 on the tracks 30 m on
+        ends = [[0, 1], [1, 2], [3, 4], [4, 5], [4, 6]]
+        stops, passes = ([[2, 1, 0], [3, 1, 0]], [3, 4, 5]), ([[2, 1, 0], [3, 1, 0]], [3, 5])
+        branch = ([[2, 1, 0], [4, 1, 0]], [3, 6])
+        for what, x, tracks, others, m, short, held_by in [
+            ("short by less than half a platform", 73, [], [], 17.0, 0.0, None),
+            ("short by more", 45, [], [], 45.0, 0.0, None),
+            ("over other track", 45, [north, south], [passes], 45.0, 0.0, None),
+            ("another platform", 45, [north, south], [stops], 24.0, 21.0, "4"),
+            ("a junction", 45, [north, south, west], [passes, branch], 24.0, 21.0, "junction"),
+        ]:
+            with self.subTest(what):
+                polys = [np.array([a, np.add(a, b) / 2, b], float) for a, b in [[[0, 0], [x, 0]], [[x, 0], [1000, 0]], *tracks]]
+                paths = [([[0, 1, 0], [1, 1, 0]], [0, 1, 2]), *others]
+                doc = {"pieces": [{"id": i, "pairs": 1, "ends": ends[i]} for i in range(len(polys))],
+                       "lines": [{"path": p, "stops": s, "tph": [6, 6, 6]} for p, s in paths]}
+                net = {"lines": [{"kind": "tram", "cars": 2, "stops": s, "feed": "osm", "name": "11"} for _, s in paths],
+                       "stations": [{"name": n, "key": n} for n in "0123456"]}
+                model = realshared.track_model(doc, polys, net)
+                nodes = model["nodes"]
+                self.assertEqual([n["xy"][0] for n in nodes if n["station"] and n["station"]["name"] in "012"], [-m, x, 1000.0])
+                end, = model["moved_ends"]
+                self.assertEqual((nodes[end["nodes"][0]]["station"]["name"], end["m"], end["short"]), ("0", m, short))
+                by = None if end["held_by"] is None else nodes[end["held_by"]]["station"]
+                self.assertEqual("junction" if end["held_by"] is not None and by is None else by and by["name"], held_by)
+                for path in model["lines"][0]["path"]:
+                    self.assertTrue(np.all(np.diff(reallevels.edge_line(model, model["edges"][path >> 1])[:, 0]) > 0))
 
 
 if __name__ == "__main__":
