@@ -264,6 +264,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8181 [P2] {L:other-modes} {waits:T-7883 stage 4 on master} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
+- T-8182 [P2] {L:other-modes} {waits:T-7883 stage 4 on master (params.rs)} Trains cost 50 cents more per car-km to run
+  - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
+  - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
