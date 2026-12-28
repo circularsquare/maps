@@ -522,6 +522,8 @@ export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx:
   if (!besideOn.peek() || !n || !at || tk.freeClick) return null;
   const spacing = trackSpacing.peek();
   const newOuter = (Math.max(1, buildMode(true).count) - 1) / 2 * spacing;
+  // (not from `at[2]`, which has a quarter to spare)
+  const pxPerM = tk.pxPerMetre(at[0], at[1]);
   let best = BESIDE_PX, hit: { edge: number; lx: number; ly: number } | null = null;
   for (const { edge, pts, ks } of edgesNear(n, at[0], at[1], BESIDE_PX * at[2] + edgePad(n)) ?? []) {
     const ed = w ? edgeOf(w, edge) : undefined;
@@ -538,10 +540,11 @@ export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx:
       const fx = pts[k] + (pts[k + 3] - pts[k]) * t, fy = pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t;
       // screen y runs down, so left of a to b is this way round
       const nearOuter = (px - x0) * dy - (py - y0) * dx >= 0 ? leftOuter : rightOuter;
-      const d = Math.max(0, Math.hypot(x0 + t * dx - px, y0 + t * dy - py) - nearOuter * kAtY(fy) / at[2]);
+      // signed: inside a wide piece the nearest segment still wins
+      const d = Math.hypot(x0 + t * dx - px, y0 + t * dy - py) - nearOuter * pxPerM;
       if (d >= best) continue;
       best = d;
-      const gap = spacing + nearOuter + newOuter;
+      const gap = (spacing + nearOuter + newOuter) * kAtY(fy);
       const out = Math.min(1, gap / (Math.hypot(at[0] - fx, at[1] - fy) || 1));
       hit = { edge, lx: fx + (at[0] - fx) * out, ly: fy + (at[1] - fy) * out };
     }

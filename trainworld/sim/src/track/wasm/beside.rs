@@ -20,22 +20,30 @@ pub(super) enum BesideEnds {
     None,
 }
 
+/// What a stroke is laid beside, worked out once from its ends as they lie on the fitted run (`beside_lie`).
+pub(super) struct Lie {
+    v: Vec<Corner>,
+    run: Vec<u32>,
+    f: geom::Fit,
+    /// The stroke's ends, and whether each is at a node
+    a: (f64, f64, bool),
+    b: Option<(f64, f64, bool)>,
+    /// +1 left of the way `v` runs
+    side: f64,
+    /// The line's distance from the run's, m
+    pub(super) gap: f64,
+}
+
 impl TrackApi {
-    /// `route_op`'s ends and PIs for a route beside the run of track holding both the start's piece
-    /// (`beside_from`) and `eb` (or through `eb` alone when they don't connect), whether its start is on that run's
-    /// line already, and the run's pieces.
-    /// That line is `spacing` (`beside_gap`) from the track, its corners concentric with the track's, on the start's
-    /// side (T-1895: never across the track), or the pointer's where the start is on the track. A start on the line
-    /// (within half the spacing of it) runs along it to the end, an open-ground start moving onto it level with itself
-    /// (T-5437). Any other start comes in (T-1721): its route turns onto the line somewhere from where it has run along
-    /// the track the start's distance from it (at most half the way to the end). The end moves onto the line.
-    /// Distances and sides are taken from the track as fitted, curves and all, and the line is cut
-    /// where the start and end are, inside a curve too. Returns `BesideEnds::Line` with the run's pieces along the
-    /// stretch the route is beside, `BesideEnds::Folds` when the offset line itself crosses the run (on the inside of
-    /// a curve tighter than the spacing), or `BesideEnds::None` when there is no beside line (e.g. an end is on track
-    /// or no turn-in place clears the run).
-    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32, spacing: f64, tracks: u8) -> BesideEnds {
+    /// The run holding the start's piece `from` and the end's `eb`, or `eb`'s where they don't connect; the side of it
+    /// the line lies on, the start's own (T-5437, so nothing the end does swings it across) or the pointer's where the
+    /// start is on the track; and the gap on that side of the stretch beside. With no `from` the stretch starts at the
+    /// piece of `eb`'s run nearest the start.
+    pub(super) fn beside_lie(&self, ends: &[f64], from: Option<u32>, eb: u32, tracks: u8) -> Option<Lie> {
         let net = &self.w.net;
+        if ends.len() < 10 {
+            return None;
+        }
         let at = |k: usize| -> Option<(f64, f64, bool)> {
             let c = &ends[5 * k..5 * k + 5];
             match c[0] as i32 {
@@ -44,19 +52,24 @@ impl TrackApi {
                 _ => None,
             }
         };
-        let (Some(a), Some(b)) = (at(0), at(1)) else {
-            return BesideEnds::None;
-        };
+        let (a, b) = (at(0)?, at(1));
+        let off = |e: u32| net.project(e, a.0, a.1).1;
+        let start = from.or_else(|| {
+            let run = self.beside_pieces(eb, eb, 0.0)?;
+            let end = run.iter().position(|r| r.0 == eb)?;
+            let least = run.iter().map(|r| off(r.0)).fold(f64::INFINITY, f64::min);
+            // a start on a joint is as near both its pieces: the one toward the end counts
+            let nearest = run.iter().enumerate().filter(|(_, r)| off(r.0) <= least + 1e-3);
+            nearest.min_by_key(|(i, _)| i.abs_diff(end)).map(|(_, r)| r.0)
+        })?;
+        let between = self.run_between(start, eb, self.start_side_on(start, ends))?;
         let scaled = net.frame().scaled();
-        let from = self.beside_from.unwrap_or(eb);
-        let side_in = self.start_side_on(from, ends);
-        let Some((mut v, run)) = self.beside_run(from, eb, side_in, scaled).or_else(|| self.beside_run(eb, eb, 0.0, scaled)) else {
-            return BesideEnds::None;
-        };
-        let mut f = geom::fit_shape(&v, scaled, R_CAP);
+        let v = self.run_corners(&between.0, between.1, scaled);
+        let f = geom::fit_shape(&v, scaled, R_CAP);
         if f.pieces.is_empty() {
-            return BesideEnds::None;
+            return None;
         }
+        let run: Vec<u32> = between.0.iter().map(|r| r.0).collect();
         // an end at a node of the run is on it, whichever of its rails it takes
         let onto = |p: (f64, f64, bool), c: &[f64]| {
             if !p.2 || !net.ports_at(c[1] as u32).ends().iter().any(|&q| run.contains(&(q >> 1))) {
@@ -65,19 +78,45 @@ impl TrackApi {
             let (x, y, _) = geom::pos_at(&f.pieces, along(&f, p.0, p.1).0);
             (x, y, true)
         };
-        let (a, b) = (onto(a, &ends[0..5]), onto(b, &ends[5..10]));
+        let (a, b) = (onto(a, &ends[0..5]), b.map(|b| onto(b, &ends[5..10])));
+        let da = along(&f, a.0, a.1).1;
+        let sign = |o: f64| if o >= 0.0 { 1.0 } else { -1.0 };
+        let own = sign(da);
+        let own_gap = self.gap_over(&between, own, tracks);
+        let on_track = da.abs() <= 1e-6 || a.2 && da.abs() <= own_gap * kk(scaled, a.1) / 2.0;
+        let side = b.filter(|_| on_track).map_or(own, |b| sign(along(&f, b.0, b.1).1));
+        let gap = if side == own { own_gap } else { self.gap_over(&between, side, tracks) };
+        Some(Lie { v, run, f, a, b, side, gap })
+    }
+
+    /// `route_op`'s ends and PIs for a route beside `lie`'s run, whether its start is on that run's line already, and
+    /// the run's pieces.
+    /// That line is `lie.gap` from the track, its corners concentric with the track's, on `lie.side` (T-1895: never
+    /// across the track). A start on the line
+    /// (within half the spacing of it) runs along it to the end, an open-ground start moving onto it level with itself
+    /// (T-5437). Any other start comes in (T-1721): its route turns onto the line somewhere from where it has run along
+    /// the track the start's distance from it (at most half the way to the end). The end moves onto the line.
+    /// Distances and sides are taken from the track as fitted, curves and all, and the line is cut
+    /// where the start and end are, inside a curve too. Returns `BesideEnds::Line` with the run's pieces along the
+    /// stretch the route is beside, `BesideEnds::Folds` when the offset line itself crosses the run (on the inside of
+    /// a curve tighter than the spacing), or `BesideEnds::None` when there is no beside line (e.g. an end is on track
+    /// or no turn-in place clears the run).
+    pub(super) fn beside_ends(&self, ends: &[f64], lie: Lie, tracks: u8) -> BesideEnds {
+        let net = &self.w.net;
+        let Lie { mut v, run, mut f, a, b: Some(b), mut side, gap: spacing } = lie else {
+            return BesideEnds::None;
+        };
+        let scaled = net.frame().scaled();
         let (mut pa, mut pb) =(along(&f, a.0, a.1), along(&f, b.0, b.1));
         if pb.0 < pa.0 {
             v.reverse();
             f = geom::fit_shape(&v, scaled, R_CAP);
+            side = -side;
             (pa, pb) = (along(&f, a.0, a.1), along(&f, b.0, b.1));
         }
         let k = kk(scaled, a.1);
         let gap = spacing * k;
         let da = pa.1.abs();
-        let sign = |o: f64| if o >= 0.0 { 1.0 } else { -1.0 };
-        // T-5437: the start's own side, so nothing the end does swings it across; only a start on the track has none
-        let side = if a.2 && da <= gap / 2.0 { sign(pb.1) } else { sign(pa.1) };
         let level = Lv::of_levels(ends[9]);
         let line_at = |s: f64| line_at(&f, side, spacing, k, s);
         let exact = (da - gap).abs() < 0.05;
@@ -219,14 +258,16 @@ impl TrackApi {
     }
 
     /// T-5437: `route_op` with a start placed beside track (`set_route_beside`'s `from_edge`) moved onto the line there
-    /// first, so every way the route is then laid starts from that one spot, the gap being that of the stretch to the
-    /// end. `beside_from` stays set while `route_op` runs only if it placed one, for `beside_ends` to keep it there.
+    /// first, so every way the route is then laid starts from that one spot. `beside_from` stays set while `route_op`
+    /// runs only if it placed one, for `beside_ends` to keep it there.
     pub(super) fn route_op_placed(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         let to = self.route_beside.filter(|_| pis.is_empty());
-        let placed = self.beside_from.and_then(|from| {
+        let placed = self.beside_from.filter(|_| ends.len() >= 10 && ends[0] as i32 == 0).and_then(|from| {
+            // the end off the track, or on track that doesn't connect: the start is beside its own piece alone
             let side = self.start_side_on(from, ends);
             let to = to.filter(|&eb| self.beside_pieces(from, eb, side).is_some()).unwrap_or(from);
-            self.beside_start(ends, from, to, side, self.beside_gap(from, to, side, tracks))
+            let lie = self.beside_lie(ends, Some(from), to, tracks)?;
+            Some(self.beside_start(ends, &lie))
         });
         self.beside_from = self.beside_from.filter(|_| placed.is_some());
         let r = self.route_op(placed.as_deref().unwrap_or(ends), pis, tracks, flying);
@@ -234,25 +275,13 @@ impl TrackApi {
         r
     }
 
-    /// T-5437: `ends` with its start on open ground moved onto the line beside the run of track holding both `from`
-    /// and `to` (or through `from` alone when they don't connect), `spacing` m out (`beside_gap`'s), level with where
-    /// it was and on its side. None if the start is not on open ground or there is no such run.
-    pub(super) fn beside_start(&self, ends: &[f64], from: u32, to: u32, side_in: f64, spacing: f64) -> Option<Vec<f64>> {
-        if ends.len() < 10 || ends[0] as i32 != 0 {
-            return None;
-        }
-        let scaled = self.w.net.frame().scaled();
-        let (v, _) = self.beside_run(from, to, side_in, scaled).or_else(|| self.beside_run(from, from, 0.0, scaled))?;
-        let f = geom::fit_shape(&v, scaled, R_CAP);
-        if f.pieces.is_empty() {
-            return None;
-        }
-        let (s, o) = along(&f, ends[2], ends[3]);
-        let k = kk(scaled, ends[3]);
-        let side = if o >= 0.0 { 1.0 } else { -1.0 };
+    /// T-5437: `ends` with its start, on open ground, moved onto `lie`'s line level with where it was.
+    fn beside_start(&self, ends: &[f64], lie: &Lie) -> Vec<f64> {
+        let s = along(&lie.f, ends[2], ends[3]).0;
+        let k = kk(self.w.net.frame().scaled(), ends[3]);
         let mut e = ends.to_vec();
-        (e[2], e[3]) = line_at(&f, side, spacing, k, s);
-        Some(e)
+        (e[2], e[3]) = line_at(&lie.f, lie.side, lie.gap, k, s);
+        e
     }
 
     /// Where a stroke's end `k` (0 its start) at node `n` lies: on the rail picked there, else on the line of the one piece
@@ -273,15 +302,18 @@ impl TrackApi {
         }
     }
 
-    /// The run of track holding both `ea` and `eb`, through plain joints and stations (or joined across branch nodes
-    /// between them when they lie on different runs), as one vertex list on `ea`'s line and its parallels past it, with
-    /// every curve's radius as fitted (so a cut leg keeps its curves' size), and its pieces. None if `eb` is unreachable
-    /// from `ea`.
+    #[cfg(test)]
     pub(super) fn beside_run(&self, ea: u32, eb: u32, side: f64, scaled: bool) -> Option<(Vec<Corner>, Vec<u32>)> {
-        let net = &self.w.net;
         let run = self.beside_pieces(ea, eb, side)?;
+        Some((self.run_corners(&run, ea, scaled), run.iter().map(|r| r.0).collect()))
+    }
+
+    /// `run` as one vertex list on `on`'s line and its parallels past it, with every curve's radius as fitted (so a cut
+    /// leg keeps its curves' size).
+    fn run_corners(&self, run: &[(u32, bool)], on: u32, scaled: bool) -> Vec<Corner> {
+        let net = &self.w.net;
         let mut v: Vec<Corner> = vec![];
-        for (&(e, rev), aside) in run.iter().zip(self.run_asides(&run, ea)) {
+        for (&(e, rev), aside) in run.iter().zip(self.run_asides(run, on)) {
             let mut s = net.edge_vertices(e);
             if rev {
                 s.reverse();
@@ -298,18 +330,33 @@ impl TrackApi {
             }
             v.extend(s);
         }
-        Some((v, run.iter().map(|r| r.0).collect()))
+        v
     }
 
-    /// How far from the run of track holding `ea` and `eb` (or through `eb` when they don't connect)
-    /// a route of `tracks` is drawn beside it, m: `route_pitch` from the outermost track on `side` (`start_side_on`'s)
-    /// of the pieces from `ea` to `eb`.
+    /// The pieces holding both `ea` and `eb`, or `eb`'s run where they don't connect; the piece whose line it is taken
+    /// on; and the other end of the stretch beside (None: the whole run, since the route is laid along it from
+    /// wherever it meets it).
+    fn run_between(&self, ea: u32, eb: u32, side: f64) -> Option<(Vec<(u32, bool)>, u32, Option<u32>)> {
+        match self.beside_pieces(ea, eb, side) {
+            Some(run) => Some((run, ea, Some(eb))),
+            None => Some((self.beside_pieces(eb, eb, 0.0)?, eb, None)),
+        }
+    }
+
+    /// How far from the line of `between`'s run a route of `tracks` is drawn on `side` of the way it runs, m:
+    /// `route_pitch` from the outermost track there of the stretch, or on either side of the whole run.
+    fn gap_over(&self, between: &(Vec<(u32, bool)>, u32, Option<u32>), side: f64, tracks: u8) -> f64 {
+        let (run, on, to) = between;
+        let near_outer = self.run_outer(run, *on, *to, if to.is_some() { side } else { 0.0 });
+        pair_gap(self.route_pitch, near_outer, outer_offset_at(tracks as usize, self.route_pitch))
+    }
+
+    /// `gap_over` from piece `ea` to `eb`, `side` by `ea`'s direction (`start_side_on`'s).
+    #[cfg(test)]
     pub(super) fn beside_gap(&self, ea: u32, eb: u32, side: f64, tracks: u8) -> f64 {
-        // `side` is by `ea`'s direction, which says nothing about a run not holding `ea`
-        let run = self.beside_pieces(ea, eb, side).map(|r| (r, ea, side)).or_else(|| Some((self.beside_pieces(eb, eb, 0.0)?, eb, 0.0)));
-        let near_outer = run.map_or(0.0, |(r, on, side)| self.run_outer(&r, on, eb, side));
-        let new_outer = outer_offset_at(tracks as usize, self.route_pitch);
-        pair_gap(self.route_pitch, near_outer, new_outer)
+        let between = self.run_between(ea, eb, side).unwrap();
+        let against = between.0.iter().any(|r| r.0 == between.1 && r.1);
+        self.gap_over(&between, if against { -side } else { side }, tracks)
     }
 
     /// Start's side of piece `ea` (+1 left of a->b, -1 right, 0 if undetermined), falling back to the end point when
@@ -351,15 +398,17 @@ impl TrackApi {
         asides.into_iter().map(|a| a - base).collect()
     }
 
-    /// How far the outermost track of `run`'s pieces from `on` to `to` lies from the line `beside_run` gives it, `on`'s,
-    /// m: on `side` of `on` (+1 left a->b), or either side where 0.
-    fn run_outer(&self, run: &[(u32, bool)], on: u32, to: u32, side: f64) -> f64 {
+    /// How far the outermost track of `run`'s pieces from `on` to `to` (all of them where None) lies from the line
+    /// `run_corners` gives it, `on`'s, m: on `side` of the way the run goes (+1 left), or either side where 0.
+    fn run_outer(&self, run: &[(u32, bool)], on: u32, to: Option<u32>, side: f64) -> f64 {
         let at = |e: u32| run.iter().position(|r| r.0 == e);
         let i = at(on).unwrap_or(0);
-        let j = at(to).unwrap_or(i);
-        let side = if run.get(i).is_some_and(|r| r.1) { -side } else { side };
+        let (first, last) = to.map_or((0, run.len() - 1), |to| {
+            let j = at(to).unwrap_or(i);
+            (i.min(j), i.max(j))
+        });
         let asides = self.run_asides(run, on);
-        (i.min(j)..=i.max(j)).fold(0.0, |out, k| {
+        (first..=last).fold(0.0, |out, k| {
             let ((e, rev), aside) = (run[k], asides[k]);
             let recs = &self.w.net.edge_recs[e as usize];
             (0..recs.n() as usize)
