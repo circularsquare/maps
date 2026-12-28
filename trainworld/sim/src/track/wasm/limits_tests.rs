@@ -41,18 +41,17 @@ fn top_kmh(a: &TrackApi, l: u32, s0: f64, s1: f64) -> f64 {
 
 #[test]
 fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut a, l, e) = two_pieces();
     let free = a.w.svc.lines[l as usize].clone();
     let cash = a.cash();
     assert_eq!(a.set_edges_limit(&[e[1]], 60), 0, "{}", a.issues());
     assert_eq!(a.edge_limits(), vec![e[1], 60]);
     assert_eq!(a.cash(), cash, "free");
-    assert!((top_kmh(&a, l, 0.0, 38000.0) - 160.0).abs() < 1e-6);
+    assert!((top_kmh(&a, l, 0.0, 38000.0) - 140.0).abs() < 1e-6);
     assert!((top_kmh(&a, l, 41000.0, 79000.0) - 60.0).abs() < 1e-6);
-    // the run's limits are 160 then 60 from the joint (less half a train, which must be under the
+    // the run's limits are 140 then 60 from the joint (less half a train, which must be under the
     // limit as it enters), and the time added is what the train profile gives for exactly that:
-    // about 40000 (1/16.7 - 1/44.4) = 1500 s, a little less for braking from 60 at C, not 160
+    // about 40000 (1/16.7 - 1/38.9) = 1371 s, a little less for braking from 60 at C, not 140
     let run = &a.w.svc.lines[l as usize].runs[0];
     let (s0, s1) = (free.runs[0].clone(), run.clone());
     let lim60 = s1.limits.iter().find(|x| (x[1] * 3.6 - 60.0).abs() < 1e-6).expect("60 km/h limit on e[1]");
@@ -63,10 +62,10 @@ fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
     };
     let want = prof(&s1.limits, &s1) - prof(&s0.limits, &s0);
     let more = s1.free.duration - s0.free.duration;
-    assert!((more - want).abs() < 1e-6 && (more - 1500.0).abs() < 30.0, "{more} s more, the profile says {want}");
+    assert!((more - want).abs() < 1e-6 && (more - 1371.0).abs() < 30.0, "{more} s more, the profile says {want}");
     // the stop-time hover names the piece's limit
     let sp = a.line_stretch_speeds(l);
-    assert_eq!((sp[1].round(), sp[2]), (160.0, 0.0), "the fastest stretch is the unlimited piece");
+    assert_eq!((sp[1].round(), sp[2]), (140.0, 0.0), "the fastest stretch is the unlimited piece");
     // a second set to the same value changes nothing; clearing restores the run exactly
     assert_eq!(a.set_edges_limit(&[e[1]], 60), 1);
     assert_eq!(a.set_edges_limit(&[e[1]], 0), 0, "{}", a.issues());
@@ -81,7 +80,6 @@ fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
 
 #[test]
 fn a_piece_limit_is_kept_within_its_kind() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut a, l, e) = two_pieces();
     assert_eq!(a.set_edges_limit(&[e[0], e[1]], 10), 0);
     let mut want_40 = vec![(e[0], 40u32), (e[1], 40)];
@@ -92,7 +90,7 @@ fn a_piece_limit_is_kept_within_its_kind() {
     assert_eq!(a.set_edges_limit(&[e[0]], 500), 0);
     assert_eq!(a.edge_limits(), vec![e[1], 40], "over the top is none");
     let sp = a.line_stretch_speeds(l);
-    assert_eq!((sp[1].round(), sp[2]), (160.0, 0.0));
+    assert_eq!((sp[1].round(), sp[2]), (140.0, 0.0));
     let all_edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&id| a.w.net.edge_ok(id) && id != e[1]).collect();
     assert_eq!(a.set_edges_limit(&all_edges, 100), 0);
     let sp = a.line_stretch_speeds(l);

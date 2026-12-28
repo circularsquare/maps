@@ -769,13 +769,13 @@ export function nextBusName(a: TrackApi, word = "Bus "): string { // i18n-ignore
   return a.next_line_name(word);
 }
 
-/** T-1464: `TrackApi.bus_quote` with each stop's and street stop's longitude and latitude after
- * its x, y: [road m, US$M, 1 if it makes a line, n, then x, y, kind, lng, lat per stop, then m and
+/** T-1464: `TrackApi.bus_quote` with each stop's and street stop's longitude and latitude added:
+ * [road m, US$M, 1 if it makes a line, n, then x, y, kind, station node or -1, lng, lat per stop, then m and
  * x, y, lng, lat per street stop, then the run count and start m, end m, km/h, 1 on a trunk road per run]. */
 export function busQuoteLL(a: TrackApi, line: number, route: number[]): Float64Array {
   const q = a.bus_quote(line, Float64Array.from(route)), out = [q[0], q[1], q[2], q[3]];
   let k = 4;
-  for (let i = 0; i < q[3]; i++, k += 3) out.push(q[k], q[k + 1], q[k + 2], ...packLngLat(q[k], q[k + 1]));
+  for (let i = 0; i < q[3]; i++, k += 4) out.push(q[k], q[k + 1], q[k + 2], q[k + 3], ...packLngLat(q[k], q[k + 1]));
   const m = q[k++];
   out.push(m);
   for (let i = 0; i < m; i++, k += 2) out.push(q[k], q[k + 1], ...packLngLat(q[k], q[k + 1]));

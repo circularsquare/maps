@@ -136,6 +136,11 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke (or a line's white centre or tram wire) thinner than a device pixel is drawn a pixel wide and that much fainter, never hidden by a minimum-width cut-off. Line and
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - Monorail has a beam 60% of regular track's width and a round pillar dot every 30 m. The dots fade as their spacing falls from five track widths to 2.5. On built track in Line and Traffic views the dot also tints the casing, staying inside regular track's outline.
+- A cable car's track is always double and draws as two thin cables: the monorail's beam at 0.3 of regular track's width,
+  without the pillar dots. A line on it is half a line's width. Its towers stand where the cable bends or leaves a
+  station and at most 300 m apart (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`): a thicker piece on
+  each cable, as wide in every view as regular track in the Level view, a bar between them and a white dot in the middle. They fade as 300 m gets from
+  five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
 - Rubber-tired metro track is regular track with a dark middle: a stripe 0.3 of the stroke's width in the track's color
   mixed half to black, one while a double's tracks touch and one down each once they part.
 - The centre dashes of a busway repeat every 12 m and fade as their spacing falls from 6 to 3 device pixels. A built
@@ -712,6 +717,10 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   0.25 m from the straight between two samples the simulation adds points between them (the interval cut
   in 2-32 equal parts, `run_samples`), so trains, trams and buses are drawn on their track or road (T-4075). A click on any car selects the train; one drawn
   over a station selects the train.
+- **Cable cars** [T-7883]: a cabin is a rounded square, 0.7 of a train's width (3 m once that is wider), filled by its
+  riders of 10. Cabins are drawn only from zoom 14, where trains show their cars; further out they would run together. A
+  cabin creeps through each station and, at the last one, goes round to the other cable in a half circle. It turns at the
+  platform's middle, where the line's color ends on both cables. Zooming out past 14 ends following a cabin.
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
   it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
   with the opposite sign. At a reversal on the same rail the path stays on that rail. Only a single track
@@ -999,15 +1008,15 @@ those who got on, less the load carried on.
     running line (and no other kind of edit since the last settled state) the note shows at once the
     profit row alone, as an estimate: "Estimated −$5.3M profit/day" in muted text (`--muted`, the arrow
     grey, never red or green), no trips row and no line bullets. The hover gives its parts for the
-    day shown, "Running cost +$9.6M per weekday" over "Fares about +$4.3M per weekday", and under the
-    next rules "Upkeep about +$320k per weekday" (T-7996); a part under $500 is left out. Running cost is the lines' a weekday (`runningADay`) against the last settled
+    day shown, "Running cost +$9.6M per weekday" over "Fares about +$4.3M per weekday", and
+    "Upkeep about +$320k per weekday" (T-7996); a part under $500 is left out. Running cost is the lines' a weekday (`runningADay`) against the last settled
     state's, exact. Fares are that state's, plus the wait term: each boarding waits half the headway,
     so a period's riders change by boardings x (exp(e x change in wait) - 1) on each line whose trains
     an hour changed (a line left with no trains loses its riders), e being `DemandView.fareSense.local`
     per minute over the rail trips (the minutes a fare dollar costs are the boardings' mean over the
     lines' countries), and each rider gained or lost pays the network's mean fare a trip, and adds
-    what the line's own riders add to station upkeep a boarding (nothing in published play). What the trains
-    pay towards the track (T-7997, nothing in published play) is exact, as running cost is. A cars edit
+    what the line's own riders add to station upkeep a boarding. What the trains
+    pay towards the track (T-7997) is exact, as running cost is. A cars edit
     moves no wait, so its estimate is running cost alone. The estimate is read against the last settled
     state, so edits add up and a line's early local result does not move it. It stays, and follows
     the network, while demand settles, with no 8 s limit; the settled note then replaces it, its profit

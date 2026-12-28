@@ -26,7 +26,9 @@ import { backBaseOf, backSlotOf, speedAt } from "./networkEval";
 import {
   BOAT_CAR,
   BUS_CAR,
+  CABIN_CAR,
   F_BLUEPRINT,
+  F_CABLE,
   F_FADED,
   F_HSR,
   F_OFF,
@@ -824,7 +826,7 @@ export function buildLines(
   const lineCapacity = new Float32Array(r.lineTable.length / 4).fill(8);
   for (const l of allLines) {
     const railCars = Math.max(1, l.cars);
-    lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? railCars + TRAM_MARK : railCars;
+    lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.type === "cabin" ? CABIN_CAR : l.tram ? railCars + TRAM_MARK : railCars;
     lineCapacity[l.id] = accountCars({ bus: l.bus, cars: railCars, type: l.type });
   }
   const tailRows = r.lineTable.length / 4;
@@ -881,6 +883,7 @@ export function buildLines(
     (faded ? F_FADED | (blueprint ? F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0) : 0) : 0)
     | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
     | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
+    | (l.type === "cabin" ? F_CABLE : 0)
     | (splitEdge.has(e) ? F_SPLIT : 0);
   /** one stroke of line `id` along `dr` on piece `e`: the window `w0`..`w1` of the piece (`whole`: `dr` is that window, else
    * it is cut to it); the next distance along */

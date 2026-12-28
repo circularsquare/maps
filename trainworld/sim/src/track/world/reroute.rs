@@ -202,7 +202,7 @@ impl TrackWorld {
                 issues.extend(err);
             }
         }
-        // T-5861 (R14, R15, R18, R22, R32): a station on track with no home piece (just placed, its track drawn back, or
+        // T-5861 (R14, R15, R18, R32): a station on track with no home piece (just placed, its track drawn back, or
         // pasted) takes one, once, and its lines' stops there are named on it, in the same edit; from then on no edit
         // turns it. Undo, redo and rollbacks (`!rerouted`, no `pre`) carry it in their ops.
         if rerouted {

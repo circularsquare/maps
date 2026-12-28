@@ -512,30 +512,39 @@ export function spotFamily(tk: Tools, s: Snap): number | undefined {
   return piece && specOf(piece).family;
 }
 
-/** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the pointer's spot
- * brought to at most the beside gap (`trackSpacing` plus outer track offsets, matching `beside_gap`) from it (local
- * units). T-5437: the sim alone puts a start that near onto the line beside the track, level with it and on its side */
+/** T-1685: with Snap beside on, open ground within BESIDE_PX of a piece's outermost track on the pointer's side: the
+ * nearest such piece, and the pointer's spot brought to at most the beside gap (`trackSpacing` plus that side's and
+ * the new track's outer offsets, as `beside_gap`) from it (local units). T-5437: the sim alone puts a start that near
+ * onto the line beside the track, level with it and on its side */
 export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx: number; ly: number } | null {
   const { w, n } = tk.snapMap;
   const at = pointerLocal(tk.overlay, px, py);
   if (!besideOn.peek() || !n || !at || tk.freeClick) return null;
   const spacing = trackSpacing.peek();
   const newOuter = (Math.max(1, buildMode(true).count) - 1) / 2 * spacing;
-  let best = BESIDE_PX * BESIDE_PX, hit: { edge: number; lx: number; ly: number } | null = null;
-  for (const { edge, pts, ks } of edgesNear(n, at[0], at[1], BESIDE_PX * at[2]) ?? []) {
+  // (not from `at[2]`, which has a quarter to spare)
+  const pxPerM = tk.pxPerMetre(at[0], at[1]);
+  let best = BESIDE_PX, hit: { edge: number; lx: number; ly: number } | null = null;
+  for (const { edge, pts, ks } of edgesNear(n, at[0], at[1], BESIDE_PX * at[2] + edgePad(n)) ?? []) {
     const ed = w ? edgeOf(w, edge) : undefined;
     if (ed && edgeOff(ed)) continue;
-    const nearOuter = ed?.offsets?.length ? Math.max(...ed.offsets.map(Math.abs)) : ((ed?.tracks ?? 1) - 1) / 2 * 4;
-    const gap = spacing + nearOuter + newOuter;
+    // the outermost track left and right looking a to b, m
+    const even = ((ed?.tracks ?? 1) - 1) / 2 * 4;
+    const leftOuter = ed?.offsets?.length ? Math.max(0, ...ed.offsets) : even;
+    const rightOuter = ed?.offsets?.length ? Math.max(0, ...ed.offsets.map((o) => -o)) : even;
     for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
       const [x0, y0] = tk.screen(pts[k], pts[k + 1]);
       const [x1, y1] = tk.screen(pts[k + 3], pts[k + 4]);
       const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
       const t = l2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
-      const d = (x0 + t * dx - px) ** 2 + (y0 + t * dy - py) ** 2;
+      const fx = pts[k] + (pts[k + 3] - pts[k]) * t, fy = pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t;
+      // screen y runs down, so left of a to b is this way round
+      const nearOuter = (px - x0) * dy - (py - y0) * dx >= 0 ? leftOuter : rightOuter;
+      // signed: inside a wide piece the nearest segment still wins
+      const d = Math.hypot(x0 + t * dx - px, y0 + t * dy - py) - nearOuter * pxPerM;
       if (d >= best) continue;
       best = d;
-      const fx = pts[k] + (pts[k + 3] - pts[k]) * t, fy = pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t;
+      const gap = (spacing + nearOuter + newOuter) * kAtY(fy);
       const out = Math.min(1, gap / (Math.hypot(at[0] - fx, at[1] - fy) || 1));
       hit = { edge, lx: fx + (at[0] - fx) * out, ly: fy + (at[1] - fy) * out };
     }

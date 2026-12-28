@@ -13,7 +13,7 @@ import { StrokeCache } from "./strokeCache";
 import type { Around, StrokeSet } from "./strokeCheck";
 import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
-import type { NetworkBuffers } from "./networkTypes";
+import { trainsDrawn, type NetworkBuffers } from "./networkTypes";
 import { bandGapPx, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
@@ -21,7 +21,7 @@ import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
-import { flatMode } from "./gradeMarks";
+import { flatMode, TOWER_FADE_M } from "./gradeMarks";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX, type PickedStrokes } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
@@ -418,17 +418,21 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   return { stroke, trackStrokes };
 }
 
+/** One built and one blueprint track's width in the Level view, device px: every look one width, narrowing to its lane as the
+ * tracks part. */
+function levelTrackPx({ wLine, lanes, G, dpr, zoom, k }: Ctx3): [number, number] {
+  const track = (w: number) => w + (lanes.share * G - w) * lanes.t;
+  return [track(trackPx(zoom, dpr, k, true)), track(bpTrackPx(wLine, dpr, lanes.grow))];
+}
+
 /** T-3899: the track level view's ramp ends: the drawn width (device px) of built and blueprint, single and
  * double bare track as the stroke shader works it out (its width, grown to the pair's outer edges once double
  * track opens), and the line's thickness, 1/8 of the built double width, at least a pixel. */
 function rampEndSizes(c: Ctx3) {
-  const { wLine, lanes, G, dpr, zoom, k } = c;
-  // (every look one track width, narrowing to its lane as the tracks part; a double covers its two at their true spacing)
-  const lt = lanes.share * G, track = (w: number, apart: number) => w + (apart - w) * lanes.t;
-  const single = (built: number, bp: number, ltBuilt: number) => [track(built, ltBuilt), track(bp, lt)];
+  const { G, dpr, zoom } = c;
   const pair = ([b, p]: number[]) => [b, p, pieceOuterPx(b, G, 2), pieceOuterPx(p, G, 2)];
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
-  const rail = single(trackPx(zoom, dpr, k, true), bpTrackPx(wLine, dpr, lanes.grow), lt);
+  const rail = levelTrackPx(c);
   // tram track takes rail's widths (T-7001)
   const tram = rail;
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
@@ -436,6 +440,11 @@ function rampEndSizes(c: Ctx3) {
   const dBuilt = pieceOuterPx(rail[0], G, 2);
   return { w: [...pair(rail), ...pair(tram), ...pair([rail[0] * h, rail[1]])], thick: Math.max(dpr, dBuilt / 8) };
 }
+
+/** What a cable tower is drawn from (`u_tower`), device px: its two tracks' spacing, one built and one blueprint track's width,
+ * and `TOWER_FADE_M`. The Level view's widths in every view: in Line view a line covers its bare track. */
+const towerSizes = (c: Ctx3): [number, number, number, number] =>
+  [c.G, ...levelTrackPx(c), TOWER_FADE_M * pxPerUnitAt(c.zoom) * kAtY(0) * c.dpr];
 
 /** T-1679: picked track gets a selected station's look under the network, an ink outline (2 px) apart from the track by
  * a casing-coloured band (3 px), so it reads apart from a selected line's wider stroke; over it the pieces a rebuild
@@ -471,7 +480,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   trackStrokes();
   // single-lead junction crossovers, over their tracks once those are drawn apart (T-3161)
   if (bareApart) stroke(rnd.turnback, 0, wTrack, false);
-  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built"); // view: trackOverlay
+  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, towerSizes(c), "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)
     rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, places: rnd.lines!.placeTex!.tex, placeScale: c.setup.placed ? rnd.placeScale : undefined, closed: c.setup.closed, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
@@ -528,7 +537,7 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform1i(u.u_lane_mode, 0);
   }
   gl.uniform1i(u.u_ghost, 0);
-  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "drawing"); // view: trackOverlay
+  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, towerSizes(c), "drawing"); // view: trackOverlay
   if (rnd.preview) rnd.oneWayGhost.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, c.lanes.share * c.G * 1.25)), band: 0, places: rnd.lines!.placeTex!.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, 0) });
 }
 
@@ -1141,7 +1150,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
       draw(pass0Cars, pass0Count);
       rnd.trainInstances += pass0Count;
     }
-    if (sel && selIdx >= 0) {
+    if (sel && selIdx >= 0 && trainsDrawn(n, profileLine(sel.profile), rnd.detailedTrains)) {
       gl.bindVertexArray(rnd.trainGather!.selVao);
       gl.uniform1i(rnd.trainU.u_pass, 1);
       gl.uniform1i(rnd.trainU.u_detail, 0);

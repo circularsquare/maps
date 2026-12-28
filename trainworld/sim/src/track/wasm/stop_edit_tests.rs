@@ -330,9 +330,9 @@ fn t7618_a_bound_drops_no_winner() {
         let side = d.circuit.runs()[0].last().unwrap().side;
         let end_stop = crate::track::runs::RunStop { serves: first, ..crate::track::runs::RunStop::pinned(beside, side, None) };
         let last = d.circuit.runs()[0].len() - 1;
-        d.circuit.restand(|runs| for i in [0, last] {
-            runs[0][i] = end_stop;
-        });
+        for i in [0, last] {
+            d.circuit.change_stop(0, i, |s| *s = end_stop);
+        }
         assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, s.line, &mut d, crate::track::net::View::Planned), "route moved_ring stand-in");
         s.a.w.apply(crate::track::world::Op::Line { id: s.line, data: Some(d) }).unwrap();
         s.a.settle_owed();
@@ -432,24 +432,16 @@ fn t7618_a_bound_drops_no_winner() {
     let net = &s.a.w.net;
     let any = crate::track::net::Candidates::default();
     assert!(!net.cut_off(&net.line_data(s.line).unwrap(), &crate::track::runs::RunStop::auto(s.stop), Some(&any)), "between two ends");
-    // A line's last stop taken off and put back, the one before it on one leg of a one-way pair; then with the return run
-    // starting at the other leg, as only a stored line may.
+    // A line's last stop taken off and put back, the one before it on one leg of a one-way pair.
     let (mut a, p, q, n, other) = super::perdir_tests::split_world(true, 2);
     assert_eq!(a.link_stations(n, other), 0, "{}", a.issues());
     let mut s = one_way_line(a, &[p, n, q], q);
     assert_eq!(s.a.toggle_stop(s.line, q), 0, "{}", s.a.issues());
     let net = &s.a.w.net;
-    let mut d = net.line_data(s.line).unwrap();
+    let d = net.line_data(s.line).unwrap();
     let cx = crate::track::complexes::ComplexesOnce::new();
-    for apart in [false, true] {
-        if apart {
-            let end = d.circuit.runs()[1][0];
-            d.circuit.restand(|runs| runs[1][0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) });
-        }
-        assert_eq!(d.circuit.runs()[0].last().unwrap().node != d.circuit.runs()[1][0].node, apart, "premise");
-        let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);
-        assert!(with_bound(Bound::Check, || places.choose(&[], true)).is_some(), "an end put back, ends apart {apart}");
-    }
+    let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);
+    assert!(with_bound(Bound::Check, || places.choose(&[], true)).is_some(), "an end put back");
     same_pick(&mut s, "an end put back");
     assert_eq!(s.a.toggle_stop(s.line, q), 0, "{}", s.a.issues());
     assert!(!s.a.line_broken(s.line), "an end put back");
@@ -1478,11 +1470,11 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
     for run in 0..2 {
         for idx in 0..a.w.net.line_runs(s.local)[run].len() as u32 {
             let before = snap(a);
-            let hover = a.exact_drop_at(s.local, 0, 0, run as u32, idx);
-            assert_eq!(snap(a), before, "exact_drop_at must not mutate game state");
+            let hover = a.drop_stop_path(s.local, run as u32, idx);
+            assert_eq!(snap(a), before, "drop_stop_path must not mutate game state");
             assert_eq!(a.remove_exact_stop(s.local, run as u32, idx), 0, "{}", a.issues());
             a.settle_owed();
-            assert_eq!(super::lines::tail_rows(&hover, 6), a.line_polylines_of(&[s.local]).as_slice(), "stop {idx} of run {run}: hover rows must equal post-click rows");
+            assert_eq!(super::lines::tail_rows(&hover, 3), a.line_polylines_of(&[s.local]).as_slice(), "stop {idx} of run {run}: hover rows must equal post-click rows");
             assert_eq!(a.undo(), 0);
             a.settle_owed();
         }
@@ -1536,4 +1528,18 @@ fn t7163_stop_click_reports_new_reversal_tier() {
         .expect("platform at Z");
     assert_eq!(a.platform_stop(l, st_z, plat.0, plat.1), 0, "{}", a.issues());
     assert_eq!(a.last_click_tier(), vec![4.0, st_b as f64]);
+    assert_eq!(a.toggle_stop(l, st_z), 0, "{}", a.issues());
+
+    // A waypoint on the branch does too, as its hover says.
+    let branch = super::test_util::scenes::piece_near(&a, 3100.0, -825.0);
+    let hover = a.via_path(l, branch, 0, 0.5);
+    assert_eq!(a.add_line_via(l, branch, 0, 0.5), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), &hover[..2]);
+    assert_eq!(hover[0], 4.0, "{hover:?}");
+    assert_eq!(a.undo(), 0);
+
+    // Z added from B's row of the stop list goes on the way back: trains turn at B, the end, as they did before.
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert_eq!(a.add_exact_stop_after(l, 0, 1, st_z, 2, 255, None), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), vec![1.0, -1.0]);
 }

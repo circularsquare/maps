@@ -12,7 +12,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
 
 - **Tools**: draw track (key 1), station (2), delete (3), select (4, [below](#the-select-tool)), in a
   2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
-- **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`], under the next rules only:
+- **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`]:
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
   type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Streets (Bus) and one
   for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail and Rubber-tired metro are ticked by
@@ -113,10 +113,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   are `levelTip` in `ui/trackPrice.ts`; the price's chip hover in the track bar ends with the same
   upkeep line). The Money tab's Upkeep hover gives a viaduct's dollars a km a day and the other levels
   as these multiples (`upkeepLines`); the blueprint's and the track inspector's upkeep hovers list only what
-  applies to their track (`trackUpkeepLines` in `ui/trackPrice.ts`, T-7972): each level's dollars a km a day, then
-  the kind's and the track count's multiple where it isn't 1 (under the next rules each kind's own dollars per level in
-  place of its multiple), and on the blueprint total the station prices. The track inspector's adds how the lines share it,
-  and under the next rules what their trains pay per km, where a line runs on the track (`lineUpkeepLines`).
+  applies to their track (`trackUpkeepLines` in `ui/trackPrice.ts`, T-7972): each kind's own dollars a km a day
+  per level, then the track count's multiple where it isn't 1, and on the blueprint total the station prices. The track inspector's adds how the lines share it,
+  and what their trains pay per km, where a line runs on the track (`lineUpkeepLines`).
   Totals stay in dollars. Shift+1 to Shift+7 pick the drawing level (+3 to -3; the outer levels
   -5, -4, +4 and +5 have no key, T-3691) from
   any tab, by key code, 4 being 0 [T-1701, T-1834], and Shift+= / Shift+- raise or lower it by 1 within Settings' Track levels [T-5279], except that while the selection bar shows a blueprint pick
@@ -146,7 +145,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count
   (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type, High speed and Tram too [T-3352]
   (0.6x of the type's price); More can be high speed [T-3126];
-  under the next rules, while Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and no level below its
+  while Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and no level below its
   lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
   retype: picking it raises a lower drawing level, and the next type puts that level back [T-7979]; picking single clears More. While Rubber-tired metro is offered, **Rubber-tired metro** stands after Monorail, with no
   real-network snap, at every level. More of tram is off-street tram track, so
@@ -200,7 +199,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
-  **Train station** (the default), **Tram stop**, **Monorail station** (next rules, while Monorail is offered), **Rubber-tired metro station** (likewise), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
+  **Train station** (the default), **Tram stop**, **Monorail station** (while Monorail is offered), **Rubber-tired metro station** (likewise), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens them above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
   **Island platform**, **Single platform** and **Side platforms on outer tracks** (T-3963, T-3979, T-5166, T-6316, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** between two tracks, joined in a Y or separate, of the same family and level auto-snaps a tapering
@@ -319,8 +318,9 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   (`agent_cargo.py test write_track_specs --ignored`). Previews and edits send the same `track` number.
 - **Drawing beside track** [T-1685, T-1721]: with the beside switch on and the track tool in hand, a
   faint blue band 40 px either side of all track, blueprint or built, marks where drawing snaps beside
-  it. A start clicked in the band on open ground (further than the 8 px that joins track) goes on
-  the line one Track spacing from that track (track-and-service.md
+  it (zoomed in on wide track, the snap also takes a pointer within 40 px of the outer track, past
+  the band). A start clicked in the band on open ground (further than the 8 px that joins track) goes on
+  the line one Track spacing from the outermost track on that side (track-and-service.md
   "A route beside track"), on the click's side. From any start (that one, a
   track end, the end of the last segment), while the pointer is on open ground in the band, the
   segment ends on the line beside the pointer and runs along it, curves concentric with the
@@ -822,7 +822,7 @@ switch on, the track tool follows the real network the layer draws.
 
 - **A station kind is one row of `STATION_KINDS`** (`game/modes.ts`), which names the track it stands on; its platform
   range is that track's in the simulation, in 20 m steps, and each kind remembers its own length. A monorail station
-  (next rules) goes on monorail track only, or lays its own on open ground, at ground level or higher.
+  goes on monorail track only, or lays its own on open ground, at ground level or higher.
 - **A click draws the station at once** [T-2763, T-4146; `map/stationAhead.ts`, `game/pending.ts`]: the ghost's box
   is drawn as the placed station (bus and open-ground stations too, an open-ground one with its piece of track) until
   the network holding it is drawn, kept while other spots near are tried; a refusal takes it away with the notice.
@@ -1262,12 +1262,17 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 (New line, name it, click stations; [ui-inspectors.md](ui-inspectors.md)) and its stops edited from
 the line panel (Edit stops). Map clicks price every insertion slot on the one cycle router (`choose_runs`,
 `route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
-keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). Hovering over a station marker runs
-the plain click in dry mode (`click_path`). When the answer arrives, a ghost band follows the tracks the line will use
+keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685).
+What the pointer is on is worked out once, for the hover and the click alike (`aimAt`, `map/lineTool.ts`, T-7781). The first
+of these that is there: with a list row's add button on, only what that button adds; on an exact line with Shift, track; a
+platform circle or a station's marker; a waypoint's dot; a proposed crossover (without Shift); a station as drawn; with
+Shift, track. It gives the one edit a click there sends, and the hover runs that edit in dry mode (`editPath`, `wasm/click_path.rs`;
+`platformReach` for a circle). When the answer arrives, a ghost band follows the tracks the line will use
 after that click — both ways, turn legs, terminal alt platforms, and any track the click would lay — drawn on each
 track's middle. A refusal draws nothing. The band clears on leaving the marker or clicking it and stays off until the
-pointer leaves a clicked marker or circle. Holding Shift over a station hides the band (in exact mode, Shift over a
-circle or marker previews the waypoint click). Pressing or releasing Shift updates the preview on the next pointer move.
+pointer leaves a clicked marker or circle. Shift over a station draws none, as whether it can be one way takes a whole route
+search; nor does a list row's add button, as the line can have to double back from there, which can take a minute to work out;
+nor does dragging a waypoint, touch or a right click. Pressing or releasing Shift updates the preview on the next pointer move.
 For edits covered by R77, the game
 then puts the whole list in the quickest order found in that same undo step. Hover skips this step (E25).
 End the line here keeps the selected station at the end.
@@ -1356,16 +1361,16 @@ running line's trains stop at then wins over one they do; then the nearest.
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
   under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.
-  Shift over track (or over a circle or marker in exact mode) previews the same track-by-track band from a dry `add_line_via` (`via_path`), using the first spot hovered
-  on that track of the piece. If the click would leave a running line without a route, the tag warns in red that
-  the waypoint is unreachable. On touch, the
+  Shift over track (or over a circle or marker in exact mode) previews the band as a stop does, using the first spot hovered
+  on that track of the piece, and its tag has a stop's rows: where trains newly reverse, the red warnings, and in place of
+  "Add waypoint" the reason it would be refused (tram track, one-way track, four already between two stops). On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
   places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
   an unreachable waypoint stays on the map and the line shows as broken. The reason for a refusal appears
   in the notice and, red, in the tag at the click for four seconds in place of "Add waypoint" (T-5237; a refused
   removal or move too). Each waypoint is a dot in the
   line's colour on its track, at its share along the track as drawn (`map/stopMarkers.ts` `placeVias`); over it the tag says
-  "Click to remove the waypoint" and "Drag to move". A click or tap takes it out (the dot goes at once, the route is made again
+  "Click to remove the waypoint" and "Drag to move", and the band is the line without it. A click or tap takes it out (the dot goes at once, the route is made again
   through the rest), and dragging it (mouse or touch) onto another track moves it as one undoable edit (dropped off track or
   refused, it goes back). Each waypoint also appears as a **Waypoint** row in the line's stop list between its two stops
   with buttons to add a waypoint, add a stop and remove the waypoint while editing stops. In both plain and exact lists,
@@ -1410,17 +1415,17 @@ running line's trains stop at then wins over one they do; then the nearest.
   pointer is on something else. The strip at the bottom says "Click a circle to add or remove a
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
-- Hover says "Click to add a stop" even when the route changes, "Click to add a
-  stop. Trains reverse at <station>" (over a hovered station, the tier and refusal come from running its click
-  in dry mode via `click_path`, including tier 4 reversals, tier 9 tram track and tier 11 one-way track,
-  falling back to the bulk tier when the click does not add or refuse; "at the end of the track"
-  for a bare track end), "Click to remove
+- Hover says "Click to add a stop" even when the route changes, and on a line of its own under it "Trains reverse at
+  <station>" where the dry click's tier is 4 ("at the end of the track" for a bare track end; the same words are a tag at
+  the click for four seconds after it, for a stop or a waypoint), "Click to remove
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
   A refusal for want of a route adds "Unreachable stop" in red. If adding a stop would break a line
   that already has stops, the red line reads "Unreachable stop. The line
-  will not run if this stop is added." On an already broken line only a refusal gets a warning.
+  will not run if this stop is added." On an already broken line a station or track that no track joins to the stops beside
+  it says "Unreachable stop" or "Unreachable waypoint" (`DryClick::unjoined`). With Shift held over a station the tag has only
+  the shift-click's row.
   A platform circle's hover has the same line when its click would add a stop, or move one to that platform, and leave
   the line no route. It has none for taking a stop off, "Turn back on any platform", a refused click, or one that
   brings up the crossover offer or costs too much (the stop can be reached).

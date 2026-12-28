@@ -711,14 +711,13 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
     }
 }
 
-/// 30/10, where the locals of one run stand a headway more at its end (`gaps_s`), with every one of that run's
+/// 30/8, where the locals of one run stand a headway more at its end (`gaps_s`), with every one of that run's
 /// departures moved earlier (as the gap pass can move them): there is no unmoved train to size `line_end_k` on, and
 /// each moved train whose own waits leave it short of its next departure runs the slot's timetable (`floor`).
 #[test]
 fn a_run_moved_whole_makes_its_next_departures() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
-    for (id, h) in [(local, 30.0f32), (express, 10.0)] {
+    for (id, h) in [(local, 30.0f32), (express, 8.0)] {
         set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
     }
     set_passing(&mut w, &n[1..6], true);
@@ -737,7 +736,7 @@ fn a_run_moved_whole_makes_its_next_departures() {
     let left: Vec<(f64, u32)> = day_deps(&lat, &[], r as usize)[0].iter().filter(|d| !moved[0].contains(&d.2)).map(|d| (d.0 - day, d.2)).collect();
     let eff: Vec<(f64, f32)> = w.svc.moves_of(local as usize).iter().map(|m| (m.at, m.secs)).collect();
     assert!(left.is_empty(), "every departure of run {r} moved: unmoved {left:?}, moves {eff:?}");
-    // a train missing its next departure stands at the end for the one after, a headway more (1859 s here, not 240)
+    // a train missing its next departure stands at the end for the one after, a headway more
     let ls = &w.svc.lines[local as usize];
     let hw = 3600.0 / w.net.line_tph[local as usize][0] as f64;
     let most = slot_stand(&w.net, &w.svc, local as usize, r as usize, 0) + ls.gaps_s(&w.net, local as usize, 0, r as usize) + 0.5 * hw;
@@ -760,7 +759,7 @@ fn missed_trips(w: &mut TrackWorld, local: u32) -> std::collections::BTreeSet<(u
 }
 
 /// T-8089, docs/track-and-service.md "The floor": with no end wait to store, the locals leave right behind their expresses
-/// when one is short of time, so none misses a trip (12, 13 and 13 with the full gap), no express runs through a local and
+/// when one is short of time, so none misses a trip (19 at each phase with the full gap), no express runs through a local and
 /// no local leaves a station well before the one ahead of it.
 fn late_locals_at_a_merge_leave_right_behind() {
     let (mut w, n, local, express) = shinkansen_joined(true);

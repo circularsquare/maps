@@ -223,7 +223,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   nothing: it is a vertex a tool laid on a straight (a ramp's end at a bridge or a crossing), a hair off it on the
   millimetre grid.
   Each piece of track runs at the **lowest of its curve speed, its track's cap and the line's
-  trains' top speed** (T-817): track caps at **160 km/h**, high-speed track at **320**, a drawn crossover's S at its curves' speed (T-3974); ordinary trains top out at 160, high-speed trains at 320 (6.3). **A ramp is a limit too**
+  trains' top speed** (T-817): track caps at **160 km/h**, high-speed track at **320**, a drawn crossover's S at its curves' speed (T-3974); ordinary trains top out at 140, high-speed trains at 320 (6.3). **A ramp is a limit too**
   (T-3027, Anita 2026-11-20): **0.8 km/h per metre of ramp per level** (`RAMP_KMH_PER_M`), so 200 m
   a level is 160, 250 m 200, 400 m 320, over the whole ramp (`geom::limits`). The ground's own
   slope plays no part (T-3871). Ramps on track from before T-3027 (`EdgeData::ramp` 0) are 200 m
@@ -258,14 +258,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   the piece leaves it too little room, and a new level, kind or target speed lays them again. A drawn ramp longer than its leg spreads into the legs either
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
-  have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
-  tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
-  (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; under the next rules 75 m on tram and busway track and 86 m on
-  monorail, `NEXT_TRACK_SPECS`; rubber-tired metro track, next rules only, 60 m: 10%, 80 km/h; a cable 20 m). Shorter ramps are refused ("Not enough room to
+  have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 75 m on
+  tram and busway track (10.7%, 60), 86 m on monorail (9.3%, 69)**
+  (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; rubber-tired metro
+  track 60 m, a cable 20 m). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
   or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
-  the floor (120 m / 80 m / 100 m), before it is refused or a ramp over track gives way to a flat crossing
+  the floor (120 m / 75 m / 86 m), before it is refused or a ramp over track gives way to a flat crossing
   (`draw.rs` `route_op`, `ramp_tries`). The preview
   colours the ramp by its speed and labels, as a curve is, each stretch of 10 m or more where a ramp
   is the lowest limit (`geom::ramp_stretches`; none under a tighter curve); a curve's label takes a
@@ -485,10 +485,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   tool's bar (T-1898, T-3108, `TrackApi::set_edges_kind`, the planner rebuilding built track uses): rail and tram
   change with their stations and lines; crossovers, constructed track
   and pieces the track model refuses stay as they are. Its cap is 320 km/h, which only a line's high-speed
-  trains use; ordinary trains run on it at 160. The track inspector shows the limit.
+  trains use; ordinary trains run on it at their 140. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
-  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997) or 15 m for both kinds of tram track in the local `?channel=next` preview, 75 km/h cap, priced by level at 0.1x (on streets,
+  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 15 m for both kinds of tram track (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,
   T-2927), 0.5x (off street) of the 75M a km, viaducts and tunnels 0.4 under rail's, plus a quarter of what hills
   and mountains add (`TRAM_TERRAIN`, T-3004), and it pays no road crossings. The track bar's
   Tram type (`TrackApi::set_route_kind(3)`, also the Build tab's Tram button) lays it at ground level; the ramp
@@ -501,9 +501,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   they meet (`StationFamily`: "A station can't be where tram track and train track meet."), so a station is a tram
   stop (`Network::tram_stop`) or a rail station by its track, and drawing or deleting track never changes that. They
   also cross flat (T-3032 below).
-  A stop is a station with a 20 to 80 m platform (default 40, remembered apart from rail's), at a flat US$2M
-  at ground (US$2.4M at +1, US$3.3M at -1) and US$50 a day upkeep (under the next rules US$4M at ground and 20% of a train
-  station's price at every other level, US$18M at +1 and US$25M at -1; `TrackSpec::station_flat`), and takes only the Waiting room and Passage upgrades. A line with a tram stop
+  A stop is a station with a 20 to 80 m platform (default 40, remembered apart from rail's), at US$4M
+  at ground and 20% of a train station's price at every other level (US$18M at +1, US$25M at -1; `TrackSpec::station_flat`) and
+  US$20 a day upkeep ("Station upkeep by riders"), and takes only the Waiting room and Passage upgrades. A line with a tram stop
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
@@ -515,7 +515,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
   the tram fleet ("Tram cars" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
   a train's. Demand counts a tram car as 0.75 of a car (docs/demand-worldwide.md).
-  From 0.6, boarding and load bars use the same share, 120 riders per section at rated load and 180 at crush.
+  Boarding and load bars use the same share, 120 riders per section at rated load and 180 at crush.
 - **Street tram track** (T-2927, `TrackKind::StreetTram`): tram track on streets, 0.1x at ground, 60 km/h cap at ground (raised or sunk it is priced as tram track and takes tram track's 75 km/h cap, T-4438), 0.6x the
   upkeep of ground rail, a quarter of what hills add (T-3004) and half what water adds (T-2928). It may run at ground level over water (T-3106, "Water, bridges and ramps"). With Tram picked, Snap to
   streets (on by default, remembered; Ctrl flips it while held, and in the
@@ -619,8 +619,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   run of track holding the start's piece (`from_edge`) and `to_edge` (walked through plain joints and
   stations, joined across branch nodes between them when they differ — fewest
   pieces, preferring more tracks then the leg toward the start's side — any track count, at most 400 pieces) ends on the line
-  `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus each side's
-  outermost track offset; the run's widest piece decides)
+  `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus the new
+  track's outer offset plus that of the outermost track on the line's own side, over the pieces from the start's (with
+  no `from_edge`, the run's piece nearest the start) to `to_edge`; a passing track on the other side or further along makes no difference, and an end dragged past a wider
+  part moves the whole line out, its start too. Where the start's side is unknown, the largest offset on either side
+  of those pieces; where the two pieces don't connect, of the whole of `to_edge`'s run. A placed start whose end is
+  off the track or on track that doesn't connect is beside its own piece alone)
   and runs along it, sharing a bundle with the run's pieces between where it starts and ends for any track kind and any track count (T-3949, T-6318, "Quad
   track" above); stations along the run push the new track clear of their platforms through their stored spread (R16),
   matching Add a track: `express_verts` on the run's track as fitted, cut where the route starts and
@@ -1733,20 +1737,20 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 
 #### Trains and lines
 
-- **Train kinds** (T-817; Anita 2026-10-21): **normal** (top speed 160
+- **Train kinds** (T-817; Anita 2026-10-21): **normal** (top speed 140
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
   these two, tram, monorail, rubber-tired metro, metro, intercity, the cabins of a cable and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
   does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
-  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro and cable stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro and cable stations the stops alone give the type. The line panel's choices are `picksFor` in app/src/game/trainPicks.ts.
   A cable's cabins (10 riders) turn onto the other track at each end in 60 s and wait for nothing: like buses and boats
   they hold no track or platform (`TrainSpec::holds_track`). At most 300 an hour run, one every 12 s (`TrainSpec::min_gap_s`,
   `LineSvc::max_tph`): a shorter headway becomes 12 s and more cabins than that takes are not kept, as on full track.
-  Under the next rules (T-8014) a normal train tops out at 140 km/h and carries 150 riders a car (225 packed), and a
+  A normal train carries 150 riders a car (225 packed), and a
   high-speed train accelerates at 0.8 m/s² (the bands below scale with it), stands 60 s at a stop and carries 140 a car
-  (210 packed).
+  (210 packed) (T-8014).
   Each type's row sets its braking rate, its acceleration and the share of it left in each of three speed bands (`pull`:
   1, 0.5 and 0.3 for trains; a boat's holds): 1.2 for metro, 0.9 for intercity, 1.0 for other trains. At 1.0 trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
   (a power-limited EMU, kept as constant rates so motion stays exact; only high-speed trains reach
@@ -1903,9 +1907,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path, train or demand array (an end the player set no platform at stays open to any platform), and switching back restores the line's data exactly. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
-  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). At a shared end of an open line the pin
-  is stored once, on the arriving copy, and the departing copy mirrors it unpinned (`runs::share_ends`, `runs::end_pin`,
-  R22, T-6030). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
+  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). An open line holds each end once,
+  where trains arrive at it, with the player's platform, and the other run starts at that stop (`circuit.rs` `join`,
+  `runs_of`). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
   order, each end once (`ring.rs` `ring`), the edit adds, moves or takes off one stop of it, and `cut` makes the two
   runs again, with waypoints and pick up or drop off only stops kept where they were (`LineData::recut`). A new stop is
   priced in every gap of the ring, and next to an end also as that end; the old end then stays the one stop it was, on
@@ -2761,7 +2765,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   weekends, at world prices (`TrackApi::line_run_rates`, with the trains that finish after service
   ends, "Fares and the ledgers"). The charge and every profit figure (line panel, Lines tab, Profit
   track display, edit note, leaderboard) and the points' cover are those times the line's factor, and a network total is
-  the sum of its lines. Construction and trains stay at world prices, and so does upkeep but for the next rules (below).
+  the sum of its lines. Construction and trains stay at world prices; upkeep follows the country too (below).
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
 
@@ -2770,22 +2774,22 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
   whether trains run or not, draining evenly through the day: a route-km of double track US$35k
   on the ground, US$50k on a viaduct (+1 and up), US$100k in cut and cover (-1) and US$130k in a
-  bored tunnel (-2 and down) (T-1931; figures Anita's, T-2619, 2026-11-06, after research/upkeep-france.md),
+  bored tunnel (-2 and down), minus what the kind's trains pay ("Track upkeep by trains") (T-1931; figures Anita's, T-2619, 2026-11-06, after research/upkeep-france.md),
   so a tunnel's gains are mountains and long water, a
   viaduct's cheaper upkeep. An edge pays the dearest structure between its lowest and highest level
   (a ramp into a tunnel makes the whole edge a tunnel's rate; a -1 to -2 edge pays bored); a
   fraction of a level is blended (`cost::upkeep_km_along`).
   Each piece pays 0.2 of the double-track rate plus 0.4 per constructed track, regardless of direction
   (`tracks_share`). Four tracks on one piece pay 1.8 times the rate. High-speed track multiplies
-  upkeep by 1.5. A constructed station pays US$200k underground (its level -1 and down, where its price takes
-  the dearer step a level, 6.4 "Stations") and US$50k at grade or above (T-2619), either one times
+  upkeep by 1.5. A constructed station pays US$40k underground (its level -1 and down, where its price takes
+  the dearer step a level, 6.4 "Stations") and US$10k at grade or above (T-7996), either one times
   `UPKEEP_ONE_PLATFORM_SHARE` (0.6, Anita 2026-11-13) when its platform is on one track only: a one way
   station, or a stop on single track without a passing loop (`Network::one_platform`; the app reads the set
   from `one_platform_stations`); what is bought on a station 0.2% of its price ("Station upgrades", T-3922; the
   app reads each station's from `station_upgrade_upkeep`); junctions and flyovers
   nothing on top; blueprint nothing, and nothing in an inactive city (6.5, T-7505) (`UPKEEP_GROUND_KM`, `UPKEEP_VIADUCT_KM`, `UPKEEP_CUT_KM`,
-  `UPKEEP_BORED_KM`, `UPKEEP_STATION`, `UPKEEP_STATION_UNDER`, real US$350, 500, 1,000, 1,300, 500 and
-  2,000 times `ECONOMY`; `cost::track_upkeep_km`, `cost::station_upkeep`, `TrackApi::upkeep`; the app
+  `UPKEEP_BORED_KM`, `UPKEEP_STATION`, `UPKEEP_STATION_UNDER`, real US$350, 500, 1,000, 1,300, 100 and
+  400 times `ECONOMY`; `cost::track_upkeep_km`, `cost::station_upkeep`, `TrackApi::upkeep`; the app
   reads the two levels from `edges_info` and a station's from its own level). A line's share (`TrackApi::line_upkeep`): each edge's
   upkeep split between the running lines on it by vehicles a weekday (buses on a busway), each station's between
   the running lines stopping there; what no running line uses counts only for the network. Its
@@ -2797,8 +2801,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   blueprint total (the pieces switched off left out); the Money tab's hover states the rule, and the track
   inspector's and blueprint total's give what applies to their pieces (T-7972). The panels' upkeep
   figures (station, track and the Build tab's) are in the alert red, as a cost [T-1893].
-  **Under the next rules upkeep follows the country** (T-7983, Anita 12-24; published play stays at the prices above):
-  those are France's, and a country's are them times its running-cost factor over France's (`upkeepScale`,
+  **Upkeep follows the country** (T-7983, Anita 12-24): the prices above
+  are France's, and a country's are them times its running-cost factor over France's (`upkeepScale`,
   game/income.ts: US 1.35x, China 0.53x, India 0.23x; 1 outside every country and for one without an income figure).
   The track model knows no countries and gives the total and each line's share at world prices. The clock worker charges
   that total times `upkeepSharesFor`'s `factor`, all upkeep at its countries' prices over all of it at world prices,
@@ -2809,9 +2813,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
 
 #### Station upkeep by riders
 
-**Under the next rules a station's upkeep also follows its riders** (T-7996, Anita 12-24): a smaller flat amount a day,
+**A station's upkeep also follows its riders** (T-7996, Anita 12-24): a flat amount a day,
 and an amount each time a rider boards or disembarks there, riders changing trains included, both at the country's prices
-(sim `UpkeepRates`, times `ECONOMY`; today's row has no rider part).
+(sim `UpkeepRates`, times `ECONOMY`).
 
 | Station | Flat a day | Each rider boarding or disembarking |
 |---|---|---|
@@ -2827,14 +2831,14 @@ inactive city has neither part. The rider part is each line's own, worked out wi
 (`useByStop`, `LineMoney.use`, game/moneyRules.ts) and paid hour by hour as the fares are, while the flat part drains
 evenly; it goes in the same `upkeep` of the ledgers, by region where the line's riders board. A line's upkeep is its
 share of the flat part plus its riders' and its trains' (below). A load whose clock is behind its ledgers gives back the upkeep they hold, as it
-does the fares (`unsettleAfter`); published play works the flat part out again over that time.
+does the fares (`unsettleAfter`).
 
 #### Track upkeep by trains
 
-**Under the next rules track costs less to keep and each train pays for the km it runs** (T-7997, Anita 12-24): a kind's
+**Each train pays the track for the km it runs, and track itself costs that much less to keep** (T-7997, Anita 12-24): a kind's
 rate is the ground, viaduct, cut and cover or bored one times the kind's factor, minus the kind's cut
 (`TrackSpec::upkeep_cut`), and then its tracks' share of double track. A line pays for every train-km on top
-(`TrainSpec::wear_train_km`). Both are 0 in today's rows.
+(`TrainSpec::wear_train_km`).
 
 | Track | Cut a km a day | A km of double track on the ground, on a viaduct, in cut and cover, bored |
 |---|---|---|
@@ -2844,8 +2848,8 @@ rate is the ground, viaduct, cut and cover or bored one times the kind's factor,
 | Tram, on streets | US$10k | US$11k, 20k, 50k, 68k |
 | Busway | none | US$35k, 50k, 100k, 130k |
 
-A train pays US$50 a km and a tram US$25, a bus and a boat nothing, so double track is cheaper than in published play under
-400 trains a day, both ways together. The trains' part is a share of the line's running cost at world prices, by the cars its
+A train pays US$50 a km and a tram US$25, a bus and a boat nothing, so 400 trains a day, both ways together, make up for a
+kind's cut. The trains' part is a share of the line's running cost at world prices, by the cars its
 trains run (`wearShare`, game/runningCost.ts), at its countries' upkeep prices. The clock charges it evenly within the hour
 as running cost, into the ledgers' `upkeep`, by region where the line runs; `lineWearADay` is the page's figure for a day.
 It is on top of the flat part: `MoneyState.upkeep`, the track model's figures and a piece of track's own have none of it.
@@ -3363,7 +3367,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   constructed route: constructed stations only), whatever is built nearer; a train station within 100 m of it along the
   road, and any station past it, then gets no stop by itself. Deleting the station makes the end a street one in the same edit; an end
   drawn to the street takes the station near it, one built later too. A redraw keeps an end left at its point and
-  stores one drawn somewhere new afresh (`redrawn_ends`, `end_stations`). The Save keeps them (`LBY1`); a save from
+  stores one drawn somewhere new afresh (`redrawn_ends`, `end_stations`). An end drawn to a blueprint station is
+  stored too, and a constructed route ends there once it is constructed. The Save keeps them (`LBY1`); a save from
   before it has each end stored at the station it is at once on load, none moving. Demand sees every stop (T-3924). Each stop's `cover` runs half way to the stops
   either side. A constructed route stops at constructed stations and crosses constructed routes; a
   planned one previews all.
@@ -3504,8 +3509,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (the app's road tiles, `BusRoads::kerb`; the sim knows no roads); a pointer within 8 m of another road, the route
   more than 8 m further, takes that road (`brtSpot` in app/src/map/stationTool.ts). 10 m off the route's or road's
   centre line on the click's side, its 40 m
-  platform (`BRT_STATION_PLATFORM`) along the road, drawn as a tram stop's box. US$2M and US$50 a day real (US$5k a
-  game day), a tram stop's (`BRT_STATION_COST`, `UPKEEP_BRT_STATION`), its own Construct row (kind 17);
+  platform (`BRT_STATION_PLATFORM`) along the road, drawn as a tram stop's box. US$2M and US$10 a day real (US$1k a
+  game day) (`BRT_STATION_COST`, `UPKEEP_BRT_STATION`), its own Construct row (kind 17);
   it is sold no upgrade (Anita 11-21, T-4012: the waiting room is built in, shown in the station's upgrades as bought and
   not removable; no park and ride, though one from an older save still loads and can be removed; a waiting room an
   older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Any
@@ -3674,7 +3679,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   that port's berth; the first and last points are ports. At most 8,000 points; a route the player draws
   has two ports or more and is at least 100 m (`ferry::check_drawn`).
 - **Run**: between two points the boat runs at most the lower of their two speeds; it accelerates and
-  brakes at its row's rate (0.15 m/s², 83 s and 521 m to reach 45 km/h; under the next rules Small 0.25 and Medium 0.2), stops at every port, stands
+  brakes at its row's rate (Small 0.25 m/s², Medium 0.2, Large 0.15; a Medium takes 63 s and 391 m to reach 45 km/h), stops at every port, stands
   the line's dwell at the ports between its ends and the turnaround at the ends. The trains' `profile::run` works it out. Out and back like a
   bus line. No capacity holds.
 - **Boats** (T-3892, `ferry::Boat`): each ferry line has one boat size, chosen on its panel (the Boat row, where a
@@ -3697,7 +3702,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   (the app's `BOATS`). Running costs are the design's (US$40, 40, 100) cut by a quarter (Anita, 2026-11-20, "for
   fun over realism").
 - **Money**: a port US$10M, paid on Construct (a constructed line redrawn to a new port pays for it
-  then), upkeep US$100 a day (US$10k a game day); boats as above, each size a fleet of its own (Medium the
+  then), upkeep US$20 a day (US$2k a game day) and its riders'; boats as above, each size a fleet of its own (Medium the
   fourth in `fleets()`; Small and Large the sixth and seventh) with
   spares shared between ferry lines; running cost real, `ECONOMY` times in the game. The route is free, and redrawing
   it is free; removing a ferry line leaves its ports and is undoable. The Construct quote lists ports as kind 12,

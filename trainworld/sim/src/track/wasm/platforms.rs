@@ -1,13 +1,14 @@
 //! T-4749 / T-5416: the line tool's platform buttons and single `commit_runs` / `plan_click` pipeline.
 //! Every stop edit builds `Runs` and commits through `commit_runs` (or `plan_removal_ops` for atomic delete batches).
 
+use super::click_path::{put_tail, Adds, DryClick};
 use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::slot_price::{choose_runs, choose_runs_where, Price};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
 use crate::track::net::{EditFrom, LineView, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, departing, end_pin, end_twin, exact_closed, matches_plat, serve_walk, stand_list};
+use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, end_twin, exact_closed, matches_plat, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 pub(super) const NO_PLACE: f64 = 255.0;
@@ -119,10 +120,12 @@ impl OpenEnd {
 
     pub(super) fn open(&self, d: &mut LineData) {
         let end = if d.exact { Pin::Any } else { Pin::Auto };
-        d.circuit.restand(|runs| for (r, i) in self.visits() {
-            runs[r][i].pin = end;
-            if let Some((rr, j)) = self.twins[r] { runs[rr][j].pin = Pin::Auto; }
-        });
+        for (r, i) in self.visits() {
+            d.circuit.change_stop(r, i, |s| s.pin = end);
+            if let Some((rr, j)) = self.twins[r].filter(|&(rr, j)| d.circuit.arrival(rr, j) == (rr, j)) {
+                d.circuit.change_stop(rr, j, |s| s.pin = Pin::Auto);
+            }
+        }
     }
 }
 
@@ -220,7 +223,7 @@ pub(super) fn move_target(net: &Network, id: u32, d: &LineData, station: u32, si
 }
 
 fn movable(d: &LineData, (r, i): (usize, usize)) -> bool {
-    !d.exact || end_pin(d.circuit.runs(), r, i) != Pin::Pinned
+    !d.exact || !d.circuit.arriving(r, i).is_pinned()
 }
 
 fn click_visit(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u32) -> Option<(usize, usize)> {
@@ -234,7 +237,7 @@ fn click_visit(net: &Network, id: u32, d: &LineData, station: u32, side: u8, pla
                 let s = &d.circuit.runs()[r][i];
                 s.node == station && (s.side == side || s.side == ONLY) && !leave_copy(&d.circuit.runs()[r], i, balloon)
             })
-            .min_by_key(|&(r, i)| end_pin(d.circuit.runs(), r, i) == Pin::Pinned);
+            .min_by_key(|&(r, i)| d.circuit.arriving(r, i).is_pinned());
     }
     let passes = std::cell::OnceCell::new();
     let slots = || passes.get_or_init(|| platform_passes(net, id, d, RunStop::pinned(station, side, place_opt)));
@@ -269,7 +272,7 @@ fn click_visit(net: &Network, id: u32, d: &LineData, station: u32, side: u8, pla
         }).map(|(visit, _)| visit);
     }
     // Only a running line identifies the opposite side as the same turn.
-    if target.is_none() && d.exact && !d.path.is_empty() && side < 2 && !d.circuit.runs()[0].is_empty() {
+    if target.is_none() && !d.path.is_empty() && side < 2 && !d.circuit.runs()[0].is_empty() {
         let was_closed = exact_closed(&d.circuit.runs()[0]);
         let opp = 1 - side;
         let last0 = d.circuit.runs()[0].len() - 1;
@@ -298,8 +301,8 @@ fn click_visit(net: &Network, id: u32, d: &LineData, station: u32, side: u8, pla
 
 pub(super) fn slot_fits(d: &LineData, r: usize, pos: usize, stop: &RunStop) -> bool {
     let run = &d.circuit.runs()[r];
-    // share_ends would fold a new first stop into the other run's arrival.
-    if pos == 0 && departing(d.circuit.runs(), r, 0) && run[0].node == stop.node {
+    // The run starts at the other one's last stop, so a stop put before that would be folded into it.
+    if pos == 0 && d.circuit.arrival(r, 0) != (r, 0) && run[0].node == stop.node {
         return false;
     }
     let left = if pos == 1 && leave_copy(run, 0, d.balloon()) { run.last() } else { run[..pos].last() };
@@ -372,15 +375,6 @@ impl TrackApi {
             let Some(row) = rows.chunks_exact(7).find(|r| r[1] == side as f64 && r[4] == place as f64) else { return vec![] };
             a.reach_row(line, station, &d, row, path)
         })
-    }
-
-    /// `platform_reach_at` with `path`, on a circle whose click takes off exact stop `(run, idx)` (`remove_exact_stop`).
-    pub fn exact_drop_at(&mut self, line: u32, side: u8, place: u32, run: u32, idx: u32) -> Vec<f64> {
-        let click = self.pointed(Pointed::Stop { line, run, idx }, |a| a.dry_click(line, true, |a| a.remove_exact_stop(line, run, idx), |_| (-1.0, -1.0)));
-        let [why, from, to] = PlatReach::Ok.row();
-        let mut out = vec![side as f64, place as f64, why, from, to, 0.0];
-        super::lines::put_tail(&mut out, &click);
-        out
     }
 
     /// T-5140: other rail lines occupying each platform direction `[node, side, place, other_line]` for an exact line
@@ -467,7 +461,7 @@ impl TrackApi {
 
     /// A waypoint slot fixes the order even on a plain line, where automatic insertion could pick a different hop.
     pub fn add_exact_stop_after(&mut self, id: u32, run: u32, after_idx: u32, station: u32, side: u32, place: u32, insert: Option<u32>) -> u32 {
-        self.exact_edit(id, None, |a| a.add_exact_stop_after_in(id, run, after_idx, station, side, place, insert))
+        self.recorded(id, |a| a.exact_edit(id, None, |a| a.add_exact_stop_after_in(id, run, after_idx, station, side, place, insert)))
     }
 }
 
@@ -657,7 +651,7 @@ fn end_past_turn(net: &Network, id: u32, d: &LineData) -> bool {
     let back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
     [d.path.as_slice(), back].into_iter().enumerate().any(|(r, path)| {
         let run = &d.circuit.runs()[r];
-        if run.len() <= 2 || !departing(d.circuit.runs(), r, 0) {
+        if run.len() <= 2 || d.circuit.arrival(r, 0) == (r, 0) {
             return false;
         }
         let next = run[1];
@@ -938,7 +932,7 @@ impl TrackApi {
         let head: [f64; REACH_STRIDE] = [row[1], row[4], why, from, to, moves as u8 as f64];
         let mut out = head.to_vec();
         if let Some(click) = click {
-            super::lines::put_tail(&mut out, &click);
+            put_tail(&mut out, &click);
         }
         out
     }
@@ -1304,8 +1298,8 @@ impl TrackApi {
         }
     }
 
-    fn dry_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, with_rows: bool) -> (PlatReach, super::lines::DryClick) {
-        let click = self.dry_click(id, with_rows, |a| a.platform_stop(id, station, side as u32, place), |_| (-1.0, -1.0));
+    fn dry_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, with_rows: bool) -> (PlatReach, DryClick) {
+        let click = self.dry_click(id, with_rows, Adds::Nothing, |a| a.platform_stop(id, station, side as u32, place));
         let reach = if click.code == 0 || click.offer {
             PlatReach::Ok
         } else {
@@ -1383,7 +1377,7 @@ impl TrackApi {
                     let kept: Vec<(usize, usize)> = (0..2).filter_map(|r| runs_off[r].iter().position(|s| s.serves == st).map(|i| (r, i))).collect();
                     if let [(r, i)] = kept[..] {
                         if !runs_off[1 - r].is_empty() && i > 0 && i + 1 < runs_off[r].len() {
-                            off.circuit.restand(|runs| runs[r][i].one = true);
+                            off.circuit.change_stop(r, i, |s| s.one = true);
                         }
                     }
                 }

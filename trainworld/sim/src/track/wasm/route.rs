@@ -200,8 +200,10 @@ impl TrackApi {
         }
         if let Some(eb) = self.route_beside.take().filter(|_| pis.is_empty()) {
             let scaled = self.w.net.frame().scaled();
-            let from = self.beside_from.unwrap_or(eb);
-            let gap = self.beside_gap(from, eb, self.start_side_on(from, ends), tracks);
+            let Some(lie) = self.beside_lie(ends, self.beside_from, eb, tracks) else {
+                return self.route_op_ramped(ends, pis, tracks);
+            };
+            let gap = lie.gap;
             // T-1895: never across the track followed, lead-ins included (a start on that track
             // meets it there)
             let crossed = |s: &Self, run: &[u32], verts: &[Pi]| {
@@ -209,7 +211,7 @@ impl TrackApi {
                 let on_run = run.iter().any(|&e| s.w.net.edge_ok(e) && s.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
                 run.iter().any(|&e| s.w.net.edge_ok(e) && beside::route_crosses(verts, s.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
             };
-            match self.beside_ends(ends, eb, gap, tracks) {
+            match self.beside_ends(ends, lie, tracks) {
                 beside::BesideEnds::Line(b_ends, b_pis, on_line, run, along) => {
                     // a start on the line leaves along it; one coming in keeps its lead-in
                     self.beside_on = on_line;

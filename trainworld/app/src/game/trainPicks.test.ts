@@ -4,7 +4,6 @@ import "./bubbleTestEnv";
 import "./clock"; // before world: the game modules import each other in a loop
 import en from "../i18n/messages/en.json";
 import { setModeChecked } from "./modes";
-import { setChannel } from "./trackBuild";
 import { TRAIN_TYPES } from "./trackSpecs";
 import { carsAs, picksFor, TRAIN_PICKS } from "./trainPicks";
 import { pickable, type TrainType } from "./trainTypes";
@@ -17,9 +16,7 @@ function same(got: unknown, want: unknown, msg: string) {
 const types = Object.keys(TRAIN_TYPES) as TrainType[];
 same(Object.keys(TRAIN_PICKS).sort(), types.filter(pickable).sort(), "the buttons are the types a player can pick");
 
-same(picksFor("train"), ["train", "highSpeed"], "published play");
-setChannel("next");
-same(picksFor("train"), ["metro", "train", "intercity", "highSpeed"], "the next rules");
+same(picksFor("train"), ["metro", "train", "intercity", "highSpeed"], "with every mode as it starts");
 setModeChecked("hsr", false);
 same(picksFor("train"), ["metro", "train", "intercity"], "High speed unticked in the Modes window");
 same(picksFor("highSpeed"), ["metro", "train", "intercity", "highSpeed"], "a line that is high speed already");

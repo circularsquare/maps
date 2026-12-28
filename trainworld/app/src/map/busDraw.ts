@@ -88,7 +88,7 @@ interface Pt { lng: number; lat: number }
 interface Snap { pts: Pt[]; legs: Leg[] }
 export const samePt = (a: Pt, b: Pt) => a.lng === b.lng && a.lat === b.lat;
 const samePts = (a: Pt[], b: Pt[]) => a.length === b.length && a.every((p, i) => samePt(p, b[i]));
-interface Stop { x: number; y: number; kind: number; lng: number; lat: number }
+interface Stop { x: number; y: number; kind: number; station: number; lng: number; lat: number }
 /** a stretch of the route at one moving speed (`Pace::speed_runs`): road m from the start, km/h, on a fast road */
 interface Run { a: number; b: number; kmh: number; fast: boolean }
 interface Quote { road: number; cost: number; ok: boolean; stops: Stop[]; street: Pt[]; runs: Run[] }
@@ -103,7 +103,7 @@ export const busDraft = signal<{ line: number | null; points: number } | null>(n
 function parseQuote(d: Float64Array): Quote {
   const stops: Stop[] = [], street: Pt[] = [];
   let k = 4;
-  for (let i = 0; i < d[3]; i++, k += 5) stops.push({ x: d[k], y: d[k + 1], kind: d[k + 2], lng: d[k + 3], lat: d[k + 4] });
+  for (let i = 0; i < d[3]; i++, k += 6) stops.push({ x: d[k], y: d[k + 1], kind: d[k + 2], station: d[k + 3], lng: d[k + 4], lat: d[k + 5] });
   const m = d[k++];
   for (let i = 0; i < m; i++, k += 4) street.push({ lng: d[k + 2], lat: d[k + 3] });
   const runs: Run[] = [];

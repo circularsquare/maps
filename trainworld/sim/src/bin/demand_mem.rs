@@ -58,9 +58,6 @@ impl Stage {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--next") {
-        trainworld_sim::track::params::use_next_rules();
-    }
     let get = |k: &str| -> Option<String> {
         let i = args.iter().position(|a| a == k)?;
         match args.get(i + 1) {

@@ -12,7 +12,7 @@ else per kind), both in tunnel or both not, and joined by track within CONNECT_M
 corridor, laid on the first of them in order of how many lines use it. The geom file needs each line's shapes (its stops on its own track): built from
 station centroids, a line at a big complex snaps to another line's track. A line's run along a
 corridor is one way: where it turns back at a station (the GWR's Gatwick trains at Redhill) it is
-two runs. On a closed chain the line continues around the ring across its closing point.
+two runs, as it is where it goes on from one end of a loop to the other (a ring's closing point).
 Each corridor is cut at stations, each at one place whatever its lines' own stops
 (`station_places`, `join_stops`), and wherever its set of lines changes; cuts that change
 nothing are joined again, so a piece runs between stations or junctions.
@@ -47,6 +47,7 @@ import os
 import sys
 import time
 from collections import Counter, defaultdict
+from functools import partial
 
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 import numpy as np
@@ -382,16 +383,19 @@ def turns(a):
     return out
 
 
-def run_bounds(al, ring_length):
-    """Inclusive sample ranges. Turns share a sample, crossings of the ring's closing point do not."""
+def run_bounds(al, place):
+    """Inclusive sample ranges. Turns share a sample, jumps along the master do not. `place(along)`:
+    the point there."""
     start = 0
-    wraps = []
-    if ring_length is not None:
-        # A snap between hops can jump over half a short loop far from its closing point.
-        for i, (a, b) in enumerate(zip(al, al[1:]), 1):
-            if abs(a - b) > ring_length / 2 and min(a, b) + (ring_length - max(a, b)) <= SNAP:
-                wraps.append(i)
-    for end in wraps + [len(al)]:
+    jumps = []
+    for i, (a, b) in enumerate(zip(al, al[1:]), 1):
+        d = abs(a - b)
+        # A jump: two places lying together that the master takes far longer to join (a ring's closing
+        # point; Seoul Line 6's loop, both ends beside one junction at Eungam). Places as far apart as
+        # their alongs are a snap between hops on the same stretch of track.
+        if d > SNAP and (gap := float(np.hypot(*(place(a) - place(b))))) <= SNAP and d - gap > SNAP:
+            jumps.append(i)
+    for end in jumps + [len(al)]:
         prev = start
         for turn in turns(al[start:end]):
             yield prev, start + turn
@@ -400,7 +404,7 @@ def run_bounds(al, ring_length):
         start = end
 
 
-def line_items(hops, cmap, closed):
+def line_items(hops, cmap, graph):
     """A line as items in order: ("run", master, [alongs], {stop k: along}, [chain per along]) and
     ("free", k, poly). A run is one way along its master: a line turning back at a station (the
     GWR's Gatwick trains at Redhill) is two runs."""
@@ -455,7 +459,7 @@ def line_items(hops, cmap, closed):
             res.append(it)
             continue
         _, m, al, st, ch = it
-        for s, e in run_bounds(al, closed.get(m)):
+        for s, e in run_bounds(al, partial(graph.point_at, m)):
             part = {k: [al[j] for j in v if s <= j <= e] for k, v in st.items()}
             res.append(("run", m, al[s:e + 1], {k: v for k, v in part.items() if v}, ch[s:e + 1]))
     return res
@@ -595,7 +599,7 @@ def build(city, out_dir, avoid=None):
     cmap, users = map_chains(graph, net, hops)
     lines = net["lines"]
     closed = {m: graph.len[m] for m in cmap if graph.ja[m] == graph.jb[m]}
-    items = [line_items(h, cmap, closed) for h in hops]
+    items = [line_items(h, cmap, graph) for h in hops]
 
     # cut points per master: run ends and stops
     places, run_ends, turned = station_places(items, [l["stops"] for l in lines], closed)

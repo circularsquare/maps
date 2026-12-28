@@ -499,7 +499,7 @@ function applyInner(op: EditOp): Applied {
     case "dropExactStop":
       return refusedAs(a.remove_exact_stop(op.line, op.run, op.index), dropWhy);
     case "addExactStopAfter":
-      return { r: a.add_exact_stop_after(op.line, op.run, op.after, op.station, op.side, op.place, op.insert) };
+      return withClickTier(a, { r: a.add_exact_stop_after(op.line, op.run, op.after, op.station, op.side, op.place, op.insert) });
     case "finalizeLineCrossovers": {
       const res = a.finalize_line_crossovers(op.line);
       const crossovers = res.length >= 6 ? { built: res[0], cost: res[1], unpaid: res[2], unpaidCost: res[3] } : undefined;
@@ -515,12 +515,12 @@ function applyInner(op: EditOp): Applied {
       const r = op.after !== undefined
         ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1, op.insert)
         : a.add_line_via(op.line, op.edge, op.slot, op.at);
-      return { r };
+      return withClickTier(a, { r });
     }
     case "dropVia":
       return { r: a.drop_line_via(op.line, op.index) };
     case "moveVia":
-      return { r: a.move_line_via(op.line, op.index, op.edge, op.slot, op.at) };
+      return withClickTier(a, { r: a.move_line_via(op.line, op.index, op.edge, op.slot, op.at) });
     case "turnEnd":
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":

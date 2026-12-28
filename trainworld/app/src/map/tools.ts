@@ -28,7 +28,7 @@ import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
-import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type RailAddPosition, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -71,7 +71,7 @@ import { drawBand, placeMarks } from "./toolMarks";
 import { besideFor, joinPoint, pxPerMetre, snap, spotFamily, trackEndPts } from "./trackSnap";
 import { pointClick, pointHover } from "./toolPoint";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
-import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
+import { addVia, aimAt, autoFast, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
 
 export class Tools {
   start: Placed | null = null;
@@ -543,11 +543,12 @@ export class Tools {
     if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
     if (t === "line") {
       const bus = this.busStops?.active;
-      const hit = !bus && this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey);
+      const aim = bus ? null : aimAt(this, e.point.x, e.point.y, !!e.originalEvent?.shiftKey);
+      const hit = !bus && this.stops?.hover(aim, e.point.x, e.point.y);
       if (bus || hit) clearXoHover(this);
       hoverPath(typeof hit === "object" ? hit : null);
       if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap);
-      else if (!hit) xoHover(this, e.point.x, e.point.y);
+      else if (!hit) xoHover(this, e.point.x, e.point.y, aim);
     }
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
     this.hoverInput = {
@@ -795,8 +796,7 @@ export class Tools {
   // ---------------------------------------------------------------- lines
 
   viaTrack(px: number, py: number): { edge: number; slot: number; at: number } | null { return viaTrack(this, px, py); }
-  addVia(at: { edge: number; slot: number; at: number }, after?: RailAddPosition) { addVia(this, at, after); }
-  dropVia(index: number) { dropVia(this, index); }
+  addVia(at: { edge: number; slot: number; at: number }) { addVia(this, at); }
   moveVia(index: number, at: { edge: number; slot: number; at: number }) { moveVia(this, index, at); }
   toggleStop(station: number, oneWay = false) { toggleStop(this, station, oneWay); }
   loopStop(station: number, tier: StopTier) { loopStop(this, station, tier); }

@@ -6,9 +6,9 @@ g.location ??= { search: "", hash: "" };
 g.document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
 
 import { LEVEL_MAX } from "../game/types";
-import { CROSS_TRAM, CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, packCross } from "./markData";
+import { CROSS_TRAM, CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, M_TOWER, packCross } from "./markData";
 import type { Overlay } from "./overlay";
-import { hidden, LEVEL_HIDDEN_GLSL } from "./visibility";
+import { hidden, LEVEL_HIDDEN_GLSL, levelHidden } from "./visibility";
 import type { MarkView } from "./gradeMarks";
 
 await import("../game/clock");
@@ -75,12 +75,12 @@ assert(flatMode(true, true) === 2 && flatMode(undefined, true) === 2, "allFlatMa
 const vsLevelHiddenBody = glslToJs(glslFn(GRADE_MARKS_VS, "bool", "levelHidden"));
 const vsMarkRadiusBody = glslToJs(glslFn(GRADE_MARKS_VS, "float", "markRadius"));
 const vsMarkRadius = new Function(
-  "shape", "styleX", "level", "u_r", "u_rw", "u_ends", "u_ramps", "u_flat", "u_no_bp", "u_level_hide",
+  "shape", "styleX", "level", "u_r", "u_rw", "u_tower", "u_ends", "u_ramps", "u_flat", "u_no_bp", "u_level_hide",
   "glslInt", "glslRound", "glslClamp",
   `function levelHidden(l) { ${vsLevelHiddenBody} }\n${vsMarkRadiusBody}`,
 ) as (
   shape: number, styleX: number, level: number,
-  u_r: { x: number; y: number; z: number }, u_rw: number[],
+  u_r: { x: number; y: number; z: number }, u_rw: number[], u_tower: { x: number; y: number; z: number },
   u_ends: number, u_ramps: number, u_flat: number, u_no_bp: number, u_level_hide: number,
   i: typeof glslHelpers.glslInt, r: typeof glslHelpers.glslRound, c: typeof glslHelpers.glslClamp,
 ) => number;
@@ -92,7 +92,7 @@ const fakeOverlay = {
   },
 } as unknown as Overlay;
 
-const allShapes = [M_CROSSING, M_JUNCTION, M_RAMP, M_PORTAL, M_BAD, M_CONVERGE, M_DIVERGE, M_REPEAT, M_RAMPEND, M_LOOSE];
+const allShapes = [M_CROSSING, M_JUNCTION, M_RAMP, M_PORTAL, M_BAD, M_CONVERGE, M_DIVERGE, M_REPEAT, M_RAMPEND, M_LOOSE, M_TOWER];
 const styleXs = [0, 1, 2, 3];
 const levels = [-3, -1, 0, packCross(0, 1), packCross(0, 2), 0.6, 1, 3];
 const levelMasks = [0, 1 << (-3 + LEVEL_MAX), 1 << LEVEL_MAX, 1 << (1 + LEVEL_MAX), 1 << (3 + LEVEL_MAX), (1 << (2 * LEVEL_MAX + 1)) - 1];
@@ -122,7 +122,7 @@ try {
               for (const styleX of styleXs) {
                 for (const level of levels) {
                   const gpuR = vsMarkRadius(
-                    shape, styleX, level, u_r, rwZeros,
+                    shape, styleX, level, u_r, rwZeros, { x: 0, y: 0, z: 0 },
                     0, ramps ? 1 : 0, flat, noBp ? 1 : 0, levelHide,
                     glslHelpers.glslInt, glslHelpers.glslRound, glslHelpers.glslClamp,
                   );
@@ -136,6 +136,13 @@ try {
                     const bpBadged = markRadius(M_JUNCTION, styleX, level, { radii: [1, 0, 0], flat, ramps: false, noBp: false, levelHide: 0 }) > 0;
                     const bpDrawn = ((Math.round(styleX) & 1) === 1) && drawn;
                     assert(bpBadged === bpDrawn, `badged vs VS mismatch: styleX=${styleX} level=${level} flat=${flat}: bpBadged=${bpBadged} bpDrawn=${bpDrawn}`);
+                  }
+                  if (shape === M_TOWER) {
+                    // it is as wide as its double track, whatever the settings for track issues and ramps say
+                    const shown = !(noBp && (Math.round(styleX) & 1) === 1) && !levelHidden(level, levelHide);
+                    const r = vsMarkRadius(shape, styleX, level, u_r, rwZeros, { x: 6, y: 2, z: 4 }, 0, ramps ? 1 : 0, flat, noBp ? 1 : 0, levelHide,
+                      glslHelpers.glslInt, glslHelpers.glslRound, glslHelpers.glslClamp);
+                    assert(r === (shown ? (Math.round(styleX) & 1 ? 5 : 4) : 0), `tower radius ${r}: styleX=${styleX} level=${level} noBp=${noBp} hide=${levelHide}`);
                   }
                   checked++;
                 }

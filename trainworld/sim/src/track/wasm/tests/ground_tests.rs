@@ -270,28 +270,18 @@ fn the_quote_after_the_ground_lands_is_what_construct_all_charges() {
 
 #[test]
 fn upkeep_is_cheaper_for_track_that_stays_on_the_ground() {
-    // T-1931, T-2619: US$35k a km a game day on the ground, 50k on a viaduct, 100k in cut and cover, 130k bored
-    // (T-7997: US$20k a km less under the next rules, whose trains pay for the rest)
-    use crate::track::params::{live_rules_for_test, next_rules_for_test};
-    let check = |want: [f64; 6]| {
-        let mut up = vec![];
-        for level in [0.0, 1.0, 3.0, -1.0, -2.0, -3.0] {
-            let mut a = api();
-            a.set_cash(1e6);
-            let ends = [0.0, 0.0, 0.0, 0.0, level, 0.0, 0.0, 10_000.0, 0.0, level];
-            assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-            assert_eq!(a.construct_all(), 0, "{}", a.issues());
-            up.push(a.upkeep()[1]);
-        }
-        for (got, want) in up.iter().zip(want) {
-            assert!((got - want).abs() < 1e-3, "{up:?}");
-        }
-    };
-    {
-        let _live = live_rules_for_test();
-        check([0.35, 0.5, 0.5, 1.0, 1.3, 1.3]);
-        let _next = next_rules_for_test();
-        check([0.15, 0.3, 0.3, 0.8, 1.1, 1.1]);
+    // T-1931, T-2619, T-7997: US$15k a km a game day on the ground, 30k on a viaduct, 80k in cut and cover, 110k bored
+    let mut up = vec![];
+    for level in [0.0, 1.0, 3.0, -1.0, -2.0, -3.0] {
+        let mut a = api();
+        a.set_cash(1e6);
+        let ends = [0.0, 0.0, 0.0, 0.0, level, 0.0, 0.0, 10_000.0, 0.0, level];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        up.push(a.upkeep()[1]);
+    }
+    for (got, want) in up.iter().zip([0.15, 0.3, 0.3, 0.8, 1.1, 1.1]) {
+        assert!((got - want).abs() < 1e-3, "{up:?}");
     }
     upkeep_by_kind_and_level();
     let params = api().money_params();
@@ -299,54 +289,39 @@ fn upkeep_is_cheaper_for_track_that_stays_on_the_ground() {
     // an edge pays the dearest structure it touches
     use crate::track::cost::track_upkeep_km as rate;
     assert_eq!((rate(0, 0), rate(0, 2), rate(-1, 3), rate(-3, 1), rate(-2, -1), rate(-1, 0)), (350.0, 500.0, 1000.0, 1300.0, 1300.0, 1000.0));
-    // a station below ground pays 200k, any other 50k (T-2619); under the next rules 40k and 10k, and by its riders
+    // a station below ground pays 40k, any other 10k, and by its riders (T-7996)
     use crate::track::cost::station_upkeep as st;
-    let rates = || {
-        let p = api().money_params();
-        ([st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), p[8], p[22]], p[20], p[34..].to_vec())
-    };
-    let _live = live_rules_for_test();
-    assert_eq!(rates(), ([2000.0, 2000.0, 500.0, 500.0, 500.0, 2000.0], 100.0, vec![50.0, 50.0, 0.0, 0.0, 0.0]));
-    let _next = next_rules_for_test();
-    assert_eq!(rates(), ([400.0, 400.0, 100.0, 100.0, 100.0, 400.0], 20.0, vec![20.0, 10.0, 0.10, 0.05, 0.02]));
+    let p = api().money_params();
+    let rates = ([st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), p[8], p[22]], p[20], p[34..].to_vec());
+    assert_eq!(rates, ([400.0, 400.0, 100.0, 100.0, 100.0, 400.0], 20.0, vec![20.0, 10.0, 0.10, 0.05, 0.02]));
 }
 
 /// docs/track-and-service.md "Track upkeep by trains": what a km of track costs to keep, US$k a game day, by kind and level
-/// under each set of rules (the app's `edgeUpkeepAt` against the same table: moneyRules.test.ts), single track at 0.6 of it.
+/// (the app's `edgeUpkeepAt` against the same table: moneyRules.test.ts), single track at 0.6 of it.
 fn upkeep_by_kind_and_level() {
     use crate::track::cost::{track_upkeep, track_upkeep_km, tracks_share};
-    use crate::track::params::{live_rules_for_test, next_rules_for_test, TrackKind::*};
+    use crate::track::params::TrackKind::*;
     // at ground, on a viaduct, in cut and cover, bored
-    let check = |rows: [(TrackKind, [f64; 4]); 8]| {
-        assert_eq!(rows.map(|r| r.0), TrackKind::ALL);
-        for (kind, want) in rows {
-            for (level, want) in [0, 1, -1, -2].into_iter().zip(want) {
-                for (tracks, share) in [(2, 1.0), (1, 0.6)] {
-                    let got = track_upkeep(1.0, track_upkeep_km(level, level), tracks_share(tracks), kind) * ECONOMY / 1000.0;
-                    assert!((got - want * share).abs() < 1e-9, "{kind:?} at {level}, {tracks} tracks: {got}, want {}", want * share);
-                }
+    let (uncut, cut) = ([35.0, 50.0, 100.0, 130.0], [15.0, 30.0, 80.0, 110.0]);
+    let rows = [
+        (Regular, cut), (HighSpeed, [32.5, 55.0, 130.0, 175.0]), (StreetTram, [11.0, 20.0, 50.0, 68.0]), (Tram, [25.0, 40.0, 90.0, 120.0]),
+        (Busway, uncut), (Monorail, cut), (RubberTyred, cut), (Cable, uncut),
+    ];
+    assert_eq!(rows.map(|r| r.0), TrackKind::ALL);
+    for (kind, want) in rows {
+        for (level, want) in [0, 1, -1, -2].into_iter().zip(want) {
+            for (tracks, share) in [(2, 1.0), (1, 0.6)] {
+                let got = track_upkeep(1.0, track_upkeep_km(level, level), tracks_share(tracks), kind) * ECONOMY / 1000.0;
+                assert!((got - want * share).abs() < 1e-9, "{kind:?} at {level}, {tracks} tracks: {got}, want {}", want * share);
             }
         }
-    };
-    let _live = live_rules_for_test();
-    let rail = [35.0, 50.0, 100.0, 130.0];
-    check([(Regular, rail), (HighSpeed, [52.5, 75.0, 150.0, 195.0]), (StreetTram, [21.0, 30.0, 60.0, 78.0]), (Tram, rail), (Busway, rail), (Monorail, rail), (RubberTyred, rail), (Cable, rail)]);
-    assert!(TrackKind::ALL.iter().all(|k| k.spec().upkeep_cut == 0.0) && TrainType::ALL.iter().all(|t| t.spec().wear_train_km == 0.0));
-    // published play to the bit: the length times the rate times the kind's share of double track
-    for kind in TrackKind::ALL {
-        for (km, share) in [(0.123456789, 0.6), (7.77, 1.4), (1.0 / 3.0, 1.0)] {
-            assert_eq!(track_upkeep(km, 1130.0, share, kind).to_bits(), (km * 1130.0 * (share * kind.spec().upkeep)).to_bits(), "{kind:?}");
-        }
     }
-    let _next = next_rules_for_test();
-    let cut = [15.0, 30.0, 80.0, 110.0];
-    check([(Regular, cut), (HighSpeed, [32.5, 55.0, 130.0, 175.0]), (StreetTram, [11.0, 20.0, 50.0, 68.0]), (Tram, [25.0, 40.0, 90.0, 120.0]), (Busway, rail), (Monorail, cut), (RubberTyred, cut), (Cable, rail)]);
 }
 
 #[test]
 fn upkeep_of_a_ten_km_line_and_its_shares() {
-    // T-867: 10 km of double track at -1 with a station every km: $100k a km (T-1931: cut and
-    // cover) and $200k an underground station a day (T-2619)
+    // T-867: 10 km of double track at -1 with a station every km: $80k a km (T-7997: cut and cover) and $40k an
+    // underground station a day (T-7996)
     let mut a = api();
     a.set_auto_crossovers(false);
     a.set_cash(1e6);
@@ -369,14 +344,12 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     assert_eq!(a.set_line_cars(l1, 6), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let up = a.upkeep();
-    // (and the line's two turnbacks: each a 58.13 m crossover at $60k a km of single track, beside a double stub. The line
-    // turns over the west crossover, not the stub beside it at $100k; that stub and the east crossover no train runs.)
-    // (T-7997: $80k and $48k under the next rules)
-    let next = crate::track::params::upkeep_rates().rider > 0.0;
-    let (double, single) = if next { (0.08, 0.048) } else { (0.1, 0.06) };
+    // (and the line's two turnbacks: each a 58.13 m crossover at $48k a km of single track, beside a double stub. The line
+    // turns over the west crossover, not the stub beside it at $80k; that stub and the east crossover no train runs.)
+    let (double, single) = (0.08, 0.048);
     let (xo, turn, unrun) = (2.0 * 0.05813 * single, 0.05813 * (double - single), 0.05813 * (double + single));
-    // US$M a day by the rules' prices: all of it, l1's and l2's shares, l2's alone and what l1 then leaves
-    let [all, l1s, l2s, l2_alone, left] = if next { [1.24, 0.92, 0.32, 0.64, 0.6] } else { [3.2, 2.35, 0.85, 1.7, 1.5] };
+    // US$M a day: all of it, l1's and l2's shares, l2's alone and what l1 then leaves
+    let [all, l1s, l2s, l2_alone, left] = [1.24, 0.92, 0.32, 0.64, 0.6];
     assert!((up[0] - all - xo).abs() < 1e-9 && (up[3] - 10.11626).abs() < 1e-9 && up[4] == 11.0, "{up:?}");
     let hours = [8.0, 10.0, 6.0];
     let day: f64 = hours.iter().zip([0, 3, 4]).map(|(h, q)| h * run_hour(&a, q)).sum();

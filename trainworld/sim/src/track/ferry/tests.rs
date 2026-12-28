@@ -41,15 +41,14 @@ fn kept(kmh: f64) -> f64 {
 
 #[test]
 fn a_straight_run_is_its_length_at_top_speed_plus_one_acceleration() {
-    let _live = crate::track::params::live_rules_for_test();
     let r = route(&[(0.0, 25.0), (8000.0, 25.0)], &[0, 1]);
     let cum = cum_x(&r);
     let p = run(&limits(&r, &cum), &[0.0, 8000.0], &[0.0, 0.0]);
     let v = kept(25.0);
     assert!((p.duration - flat_run(8000.0, v)).abs() < 1e-6, "{} {}", p.duration, flat_run(8000.0, v));
-    // 46 s and 160 m to reach 25 km/h
+    // 35 s and 121 m to reach 25 km/h
     let (t, d) = change(0.0, v);
-    assert!((t - 46.3).abs() < 0.05 && (d - 160.7).abs() < 0.1, "{t} {d}");
+    assert!((t - 34.7).abs() < 0.05 && (d - 120.6).abs() < 0.1, "{t} {d}");
     // the boat is where its phases say, at rest at both ends
     let (s, sp) = profile::state_at(&p.phases, p.duration);
     assert!((s - 8000.0).abs() < 1e-6 && sp.abs() < 1e-9);

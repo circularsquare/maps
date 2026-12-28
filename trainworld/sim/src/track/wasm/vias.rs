@@ -18,13 +18,6 @@ impl TrackApi {
         self.clicked(Pointed::Track { line: id, edge, slot, at }, |a| a.put_line_via(id, None, None, None, edge, slot, at))
     }
 
-    pub fn via_path(&mut self, line: u32, edge: u32, slot: u32, at: f64) -> Vec<f64> {
-        self.pointed(Pointed::Track { line, edge, slot, at }, |a| {
-            let Some(_) = a.preview_rail_line(line) else { return vec![] };
-            super::lines::pack_path(&a.dry_click(line, true, |a| a.add_line_via(line, edge, slot, at), |_| (-1.0, -1.0)))
-        })
-    }
-
     /// T-5175: `add_line_via` pinned to one hop of run `run` (0 forward, 1 return), as the stop lists' waypoint buttons
     /// use: the one between `from` and `to` nearest place `after`, which an earlier queued stop edit may have shifted
     /// (refused if there is none), or the one shown after `after` where they are negative (`asked_hop`).
@@ -42,6 +35,10 @@ impl TrackApi {
     }
 
     fn put_line_via(&mut self, id: u32, replace: Option<u32>, after: Option<After>, insert: Option<u32>, edge: u32, slot: u32, at: f64) -> u32 {
+        self.recorded(id, |a| a.put_line_via_in(id, replace, after, insert, edge, slot, at))
+    }
+
+    fn put_line_via_in(&mut self, id: u32, replace: Option<u32>, after: Option<After>, insert: Option<u32>, edge: u32, slot: u32, at: f64) -> u32 {
         if !at.is_finite() {
             return self.refuse(Issue::LinePath { line: id });
         }

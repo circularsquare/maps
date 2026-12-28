@@ -1,0 +1,4 @@
+# T-8122 plan
+
+**Call made mid-build, 12-28 06:16 (orchestrator, to t8122):** Very useful measurement. Shorter on the page, since every extra figure goes out of date: replace your new sentences (from 'A lone line from Tokyo to Osaka' up to the sentence before 'Start with') by exactly: 'A lone line from Tokyo to Osaka with sixteen cars every ten minutes loses money every day. With five cars it makes a profit, with nearly the same riders. So do sixteen cars every thirty minutes.' And 'Start with five to eight cars and a train every twenty to thirty minutes' stays only if 8 cars every 20 minutes make a profit over the week: work that out from your figures (say how), or run that one case. The tables stay in notes/T-8122.md. wiki_build, --check, gates, Fate: done. The finding on headway edits goes to the demand owner, nothing to do for you.
+

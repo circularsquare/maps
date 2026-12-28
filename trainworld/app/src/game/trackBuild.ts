@@ -1,12 +1,9 @@
-import { NEXT_CHANGES } from "./trackSpecs";
-
 declare const __TW_BETA__: boolean | undefined;
-export type Channel = "live" | "beta" | "next";
+export type Channel = "live" | "beta";
 
 export function channelFor(host: string, search: string, dev: boolean, beta: boolean): Channel {
   if (dev || /^(localhost|127\.0\.0\.1)$/.test(host)) {
     const q = new URLSearchParams(search);
-    if (q.get("channel") === "next") return "next";
     if (q.get("channel") === "beta" || q.get("beta") === "" || q.get("beta") === "1") return "beta";
   }
   return beta ? "beta" : "live";
@@ -14,14 +11,8 @@ export function channelFor(host: string, search: string, dev: boolean, beta: boo
 
 // Workers see their own script URL and learn the page's channel in their first message.
 export let channel: Channel = "live";
-export function nextRules(): boolean { return channel === "next"; }
 export function isBetaChannel(): boolean { return channel === "beta"; }
-export function setChannel(value: Channel): void {
-  if (channel !== value) {
-    channel = value;
-    if (nextRules()) for (const [row, changes] of NEXT_CHANGES) Object.assign(row, changes);
-  }
-}
+export function setChannel(value: Channel): void { channel = value; }
 
 const betaBuild = (typeof __TW_BETA__ !== "undefined" && __TW_BETA__)
   || (typeof document !== "undefined" && document.querySelector?.<HTMLMetaElement>('meta[name="tw-channel"]')?.content === "beta");
@@ -49,8 +40,8 @@ export const MAIN_SAVE_DB = "anitabuilder";
 export const MERGED_BETA_DB = `anitabuilder-${MERGED_BETA}`;
 const BETA_SAVE_DB = `anitabuilder-${BETA_CHANNEL}`;
 /** The active saves database name for this thread. */
-export function saveDb(): string { return nextRules() ? "anitabuilder-next" : isBetaChannel() ? BETA_SAVE_DB : MAIN_SAVE_DB; }
+export function saveDb(): string { return isBetaChannel() ? BETA_SAVE_DB : MAIN_SAVE_DB; }
 /** Main-thread saves database name (static). */
 export const SAVE_DB = saveDb();
-/** The other channels' saves databases, which share this one's storage quota and account; none for next. */
-export function otherSaveDbs(): string[] { return nextRules() ? [] : [MAIN_SAVE_DB, MERGED_BETA_DB, BETA_SAVE_DB].filter((name) => name !== saveDb()); }
+/** The other channels' saves databases, which share this one's storage quota and account. */
+export function otherSaveDbs(): string[] { return [MAIN_SAVE_DB, MERGED_BETA_DB, BETA_SAVE_DB].filter((name) => name !== saveDb()); }

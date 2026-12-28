@@ -28,6 +28,8 @@ pub enum Pointed {
     /// A stop of an exact line, by its run and place there.
     Stop { line: u32, run: u32, idx: u32 },
     Track { line: u32, edge: u32, slot: u32, at: f64 },
+    /// A waypoint by its place in `line_vias`.
+    Via { line: u32, k: u32 },
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]

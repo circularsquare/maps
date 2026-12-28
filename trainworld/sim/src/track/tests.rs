@@ -2017,19 +2017,19 @@ fn top_kmh(w: &TrackWorld, l: u32, s0: f64, s1: f64) -> f64 {
 
 #[test]
 fn high_speed_trains_reach_320_only_on_high_speed_track() {
-    let _live = crate::track::params::live_rules_for_test();
     let (w, l) = hsr_world([true, true], true);
     assert!((top_kmh(&w, l, 0.0, 80000.0) - 320.0).abs() < 1e-6);
     let fast = w.svc.lines[l as usize].runs[0].free.duration;
-    // ordinary trains on high-speed track: 160
+    // ordinary trains on high-speed track: 140
     let (w, l) = hsr_world([true, true], false);
-    assert!((top_kmh(&w, l, 0.0, 80000.0) - 160.0).abs() < 1e-6);
+    assert!((top_kmh(&w, l, 0.0, 80000.0) - 140.0).abs() < 1e-6);
     let slow = w.svc.lines[l as usize].runs[0].free.duration;
     assert!(fast < slow * 0.6, "{fast} against {slow}");
-    // high-speed trains on ordinary track: 160, and the same run as ordinary trains
+    // high-speed trains on ordinary track: 160, quicker than ordinary trains
     let (w, l) = hsr_world([false, false], true);
     assert!((top_kmh(&w, l, 0.0, 80000.0) - 160.0).abs() < 1e-6);
-    assert_eq!(w.svc.lines[l as usize].runs[0].free.duration, slow);
+    let held = w.svc.lines[l as usize].runs[0].free.duration;
+    assert!(fast < held && held < slow, "{held} against {fast} and {slow}");
 }
 
 #[test]

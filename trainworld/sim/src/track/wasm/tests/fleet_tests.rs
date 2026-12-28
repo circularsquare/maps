@@ -289,7 +289,6 @@ fn headway_lines_follow_their_round_trip() {
 /// T-817: high-speed trains per line, their own fleet, prices, running costs and saves.
 #[test]
 fn high_speed_trains_are_a_fleet_of_their_own() {
-    let _live = crate::track::params::live_rules_for_test();
     let mut a = api();
     a.set_cash(1e6);
     a.set_route_hsr(true);
@@ -313,7 +312,7 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert_eq!((a.fleet(), a.fleets()[1], cars_needed(&a.w)[1]), (need, 0, 0));
     let slow = a.stop_times(id, 0, 0)[1];
     let speeds = a.line_stretch_speeds(id);
-    assert!((speeds[0] - 160.0).abs() < 1e-6 && (speeds[1] - 160.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
+    assert!((speeds[0] - 140.0).abs() < 1e-6 && (speeds[1] - 140.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
     // choosing high-speed trains buys the cars at 3.75 each; the ordinary ones stay as spares
     let cash = a.cash();
     assert_eq!(a.set_line_type(id, TrainType::HighSpeed as u8), 0, "{}", a.issues());
@@ -438,6 +437,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
 #[test]
 fn t7883_cabins_go_round_at_both_ends() {
     use crate::track::wasm::service::{HELD_CAP, HELD_LIMIT};
+    use crate::track::wasm::test_util::meta_phases;
     let up = |x: f64, y: f64| [0.0, 0.0, x, y, 1.0];
     for shape in ["inside the piece", "at the piece's ends", "at a joint"] {
         let mut a = api();
@@ -506,22 +506,95 @@ fn t7883_cabins_go_round_at_both_ends() {
         let held = a.line_row_held(id);
         assert_eq!((held[HELD_LIMIT], held[HELD_CAP]), (12.0, n as f64), "{shape}: the panel's limits");
     }
+
+    // what is drawn: the towers of a 1,000 m piece with a corner at 400 m and another joined to its end, and cabins that
+    // creep through the station between and round both ends
+    let mut a = api();
+    a.set_cash(1e6);
+    assert!(a.cable_towers().is_empty());
+    a.set_route_kind(TrackKind::Cable as u8);
+    let (c, s) = (40f64.to_radians().cos(), 40f64.to_radians().sin());
+    let along = |m: f64| (400.0 + m * c, m * s);
+    let ((bx, by), (ex, ey)) = (along(600.0), along(1300.0));
+    assert_eq!(a.add_route(&[up(0.0, 0.0), up(bx, by)].concat(), &[400.0, 0.0, 50.0, 1.0], 2, false), 0, "{}", a.issues());
+    let e = live_edges(&a)[0];
+    let nodes = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+    assert_eq!(a.add_route(&[[1.0, nodes[1] as f64, bx, by, 1.0], up(ex, ey)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let f = live_edges(&a).into_iter().find(|&f| f != e).unwrap();
+    let len = a.w.net.edge_len[e as usize];
+    let towers = |a: &TrackApi, built: f64| {
+        let mut at: Vec<f64> = a
+            .cable_towers()
+            .chunks(5)
+            .map(|t| {
+                assert_eq!((t[3], t[4]), (built, 1.0));
+                let (on, from) = if a.w.net.project(e, t[0], t[1]).1 < 0.1 { (e, 0.0) } else { (f, len) };
+                from + a.w.net.project(on, t[0], t[1]).0
+            })
+            .collect();
+        at.sort_by(f64::total_cmp);
+        at
+    };
+    let planned = towers(&a, 0.0);
+    let corner = a.w.net.fit_shape(&a.w.net.edge_vertices(e)).vert_s[1];
+    assert!(planned.iter().any(|s| (s - corner).abs() < 0.1), "no tower at {corner} among {planned:?}");
+    assert!(planned.windows(2).all(|w| w[1] - w[0] < TOWER_GAP_M + 0.1), "{planned:?}");
+    assert!(planned[0] <= TOWER_GAP_M / 2.0 && len + 700.0 - planned[planned.len() - 1] <= TOWER_GAP_M / 2.0 + 0.1, "{planned:?}");
+    assert_eq!(planned.len(), 7, "{planned:?}");
+
+    let (mx, my) = along(950.0);
+    assert_eq!(a.add_station_as(2, f, mx, my, 20, "Mid".into(), crate::track::wasm::draw::TEMPLATE_SIDE, 2, mx, my), 0, "{}", a.issues());
+    let mid = a.last_stations()[0];
+    let end = [a.w.net.edge_a[f as usize], a.w.net.edge_b[f as usize]].into_iter().find(|&n| n != nodes[1]).unwrap();
+    let stops = [tool_station(&mut a, nodes[0], 20, "West"), mid, tool_station(&mut a, end, 20, "East")];
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let left: Vec<f64> = planned.into_iter().filter(|s| (s - len - 350.0).abs() > 1.0).collect();
+    let built = towers(&a, 1.0);
+    assert!(built.len() == 6 && built.iter().zip(&left).all(|(x, y)| (x - y).abs() < 0.1), "a tower at the station: {built:?}, {left:?}");
+
+    let ls = &a.w.svc.lines[id as usize];
+    for r in 0..2 {
+        let (run, p) = (&ls.runs[r], &ls.runs[r].prof[0]);
+        let d = ls.drawn_phases(r, p);
+        let at = |t: f64| {
+            let x = d.iter().rev().find(|x| x.t <= t + 1e-6).unwrap();
+            x.s + x.v * (t - x.t) + 0.5 * x.a * (t - x.t).powi(2)
+        };
+        let h = CABIN_CREEP_M;
+        let near = |t: f64, s: f64| assert!((at(t) - s).abs() < 1e-3, "run {r}: at {t} s drawn at {} and not {s}", at(t));
+        assert!(d.windows(2).all(|w| w[0].t <= w[1].t && w[0].s <= w[1].s + 1e-6), "run {r}: {d:?}");
+        near(0.0, h);
+        near(p.arr[1] - 1e-6, run.stop_s[1] - h);
+        near(p.arr[1], run.stop_s[1] - h);
+        near(p.dep[1] - 1e-6, run.stop_s[1] + h);
+        near(p.dep[1], run.stop_s[1] + h);
+        near(p.arr[2] - 1e-6, run.len - h);
+        near(p.arr[2] + 60.0, run.len + h);
+        assert_eq!((d.last().unwrap().s, d.last().unwrap().v), (run.len + h, 0.0));
+    }
+    assert_eq!(a.phases().len() / 4, meta_phases(&a.profile_meta()));
+
+    let (b, l) = four_minute_line();
+    let ls = &b.w.svc.lines[l as usize];
+    assert!(matches!(ls.drawn_phases(0, &ls.runs[0].prof[0]), std::borrow::Cow::Borrowed(p) if std::ptr::eq(p, &ls.runs[0].prof[0].phases[..])));
+    assert!(b.cable_towers().is_empty());
 }
 
 /// T-7691, docs/track-and-service.md "Trains and lines": what each type of train has, in numbers.
 #[test]
 fn t7691_type_rows_hold_todays_values() {
-    let _live = crate::track::params::live_rules_for_test();
     let rows = [
-        (TrainType::Train, 160.0, 1.0, 0.9, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
-        (TrainType::HighSpeed, 320.0, 1.0, 0.9, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
-        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
+        (TrainType::Train, 140.0, 1.0, 0.9, 30.0, 180.0, 0.9375, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
+        (TrainType::HighSpeed, 320.0, 0.8, 0.9, 60.0, 180.0, 0.875, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
+        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 0.75, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
         (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, Some(TrackKind::Monorail)),
         // they run on train track with a top speed and longest train of their own
         (TrainType::Metro, 100.0, 1.2, 0.9, 25.0, 180.0, 1.0, 12, None, 4.0, 2.5, 0, 2.5, None),
         (TrainType::Intercity, 160.0, 0.9, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.0, 0, 2.5, None),
-        (TrainType::SmallBoat, 65.0, 0.15, 0.15, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
-        (TrainType::MediumBoat, 45.0, 0.15, 0.15, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
+        (TrainType::SmallBoat, 65.0, 0.25, 0.25, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
+        (TrainType::MediumBoat, 45.0, 0.2, 0.2, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
         (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
         (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 3.5, 9, 2.5, Some(TrackKind::RubberTyred)),
         (TrainType::Cabin, 21.6, 1.0, 1.0, 30.0, 60.0, 10.0 / 240.0, 1, None, 0.3, 0.0, 10, 0.1, Some(TrackKind::Cable)),
@@ -535,16 +608,12 @@ fn t7691_type_rows_hold_todays_values() {
         assert_eq!((s.run_train_km, s.run_car_km), (run_train_km, run_car_km), "{t:?}");
         assert_eq!((s.fleet, FLEET_ROWS[s.fleet].price), (fleet, car_price), "{t:?}");
         if let Some(track) = track {
-            assert_eq!(s.top_kmh, track.spec().v_cap_kmh, "{t:?} against its track's cap");
+            let under = if t == TrainType::Train { 20.0 } else { 0.0 };
+            assert_eq!(s.top_kmh + under, track.spec().v_cap_kmh, "{t:?} against its track's cap");
             assert_eq!(s.max_cars as u16 * CAR_LEN as u16, track.spec().platform.1, "{t:?} against its track's longest platform");
         }
     }
-    let _next = crate::track::params::next_rules_for_test();
-    let boats = [TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat];
-    assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
-    let trains = [TrainType::Train, TrainType::HighSpeed].map(TrainType::spec);
-    assert_eq!(trains.map(|s| (s.top_kmh, s.accel, s.dwell_s, s.riders_scale)), [(140.0, 1.0, 30.0, 0.9375), (320.0, 0.8, 60.0, 0.875)]);
-    // T-7997: what each pays the track per train-km under the next rules, nothing by water or cable
+    // T-7997: what each pays the track per train-km, nothing by water or cable
     assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);

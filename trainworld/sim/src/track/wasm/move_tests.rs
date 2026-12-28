@@ -93,9 +93,8 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
 /// The express timed behind a local moved by the player reads as moved with it, by the same seconds.
 #[test]
 fn a_train_timed_with_a_moved_one_reads_as_moved_with_it() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut w, _, local, express) = crate::track::overtake::tests::shinkansen();
-    for (id, h) in [(local, 30.0f32), (express, 20.0f32)] {
+    for (id, h) in [(local, 45.0f32), (express, 30.0f32)] {
         crate::track::tests::set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
     }
     let a0 = api_on(w);

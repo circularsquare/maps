@@ -38,7 +38,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let mut route = BusRoute::new(pts, kinds, false);
-        route.ends = bus::end_stations(&self.w.net, &route);
+        route.ends = bus::end_stations(&self.w.net, &route, false);
         let mut data = LineData {
             name, symbol: String::new(), colour, stops: vec![], path: vec![], tph: [0.0; 3], trains: Some([0; 3]), auto: Some([high, medium, low]),
             cars: 1, pick: Default::default(), bus: Some(route), ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], rows: 0, x: Default::default(), fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], back: None,
@@ -85,7 +85,7 @@ impl TrackApi {
         r.hand_kept = kept.iter().filter_map(placed).collect();
         // T-4333: street-stop boarding/disembarking restrictions follow their stop onto the new route
         r.only = only.into_iter().filter_map(|(p, k)| onto(&p).map(|q| (q, k))).collect();
-        let now = bus::end_stations(net, r);
+        let now = bus::end_stations(net, r, false);
         r.ends = [0, 1].map(|k| ends[k].unwrap_or(now[k]));
         if built { self.commit(Op::Line { id, data: Some(d) }, EditMode::charged()) } else { self.run(Op::Line { id, data: Some(d) }) }
     }
@@ -356,8 +356,8 @@ impl TrackApi {
         plan.street.iter().flat_map(|&s| { let (x, y) = bus::at_road(&r.points, &plan.cum, s); [x, y] }).collect()
     }
     /// The drawing tool's quote for a route not yet a line (`line`: the line it would replace, or
-    /// any id no line has): [road m, US$M, 1 if it makes a line, stop count, then x, y, kind per
-    /// stop, then street stop count and x, y per street stop].
+    /// any id no line has): [road m, US$M, 1 if it makes a line, stop count, then x, y, kind,
+    /// station node or -1 per stop, then street stop count and x, y per street stop].
     pub fn bus_quote(&self, line: u32, points: &[f64]) -> Vec<f64> {
         let net = &self.w.net;
         let (pts, kinds) = points_from(points);
@@ -382,7 +382,7 @@ impl TrackApi {
         }
         let mut out = vec![road, cost, (ok && plan.stops.len() >= 2) as u8 as f64, plan.stops.len() as f64];
         for s in &plan.stops {
-            out.extend([s.x, s.y, s.kind as f64]);
+            out.extend([s.x, s.y, s.kind as f64, s.station.map_or(-1.0, |n| n as f64)]);
         }
         out.push(plan.street.len() as f64);
         for &s in &plan.street {

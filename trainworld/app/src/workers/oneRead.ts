@@ -81,5 +81,5 @@ export class OneRead {
   }
 }
 
-/** Shared slot for pointer-driven worker reads (`clickPath`, `viaPath`, `platformReach`). */
+/** Shared slot for pointer-driven worker reads (`editPath`, `platformReach`). */
 export const pointerRead = new OneRead(undefined, undefined, callOffPointer);

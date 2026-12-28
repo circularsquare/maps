@@ -497,7 +497,7 @@ fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
         for k in 0..SLOTS {
             for v in 0..width {
                 out.push(if v < has(r, k) {
-                    [l.prof_of(r, k, v as u8).phases.len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
+                    [l.drawn_phases(r, l.prof_of(r, k, v as u8)).len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
                 } else {
                     [0.0; 3]
                 });
