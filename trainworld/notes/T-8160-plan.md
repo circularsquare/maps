@@ -128,7 +128,7 @@ Clicking the half circle at a stop in a line's panel sets boarding only or disem
 - `trainworld/app/src/ui/inspector/LineInspector.tsx#RailLineInspector`
 - `trainworld/app/src/ui/inspector/BusInspector.tsx#BusInspector`
 
-Also: the language files (by `l10n.mjs drop`), docs/track-and-service.md, docs/ui-inspectors.md, wiki/waiting-and-changing.md with its read copy, changelog/next.json.
+Also: the language files (by `trainworld/checks/l10n.mjs drop`), trainworld/docs/track-and-service.md, trainworld/docs/ui-inspectors.md, trainworld/wiki/waiting-and-changing.md with its read copy, trainworld/changelog/next.json.
 
 **Overlap:** open trees t6187, t8055, t8055n, t8106, t8106b and t8135 also change lines.rs, some also clockEdits.ts, protocolEdits.ts or exact_tests.rs. None touches these functions: ordinary rebases.
 
