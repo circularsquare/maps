@@ -45,7 +45,7 @@ degrees and 3 m at a right angle. No new kind of joint and no new edit: the piec
    - Sizes in shares of `track`: half width 0.25 (0.5 now), half length `min(0.4 * track, 0.28 * u_tower.x)` (0.85 now), rounding 0.08; so 1.7 times the bare wire,
      1.3 times a line on it. The dot shrinks with them: `max(0.24 * track, 0.1 * u_tower.x)`. The bar runs from wire to wire through the dot as now. Colors, fade
      and `markRadius` stay (everything is inside the same quad).
-   - Sketch: `artifacts/trainworld/scratch/t7581/cable/cable-towers-2.png`, made by `blocks.py`. My sizes, to be judged in the game.
+   - Sketch: `artifacts/trainworld/scratch/t7581/cable/cable-towers-2.png`, made by `blocks.py`. Anita on it, 12-28: "ok yeah that looks fine."
 5. Nothing else: `cable_towers` already puts one tower at the bend by a click (any corner within 40 m of it) [R], and it now stands on the click.
 
 **Cabins** take the corner as every vehicle takes a bend, by its radius: 6.5 km/h at 3 m, so about 3 s lost at each bent tower, none at a straight one
