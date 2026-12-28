@@ -51,7 +51,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
+- T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too (taking, 2026-12-28, agent t7241)
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
@@ -101,7 +101,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
-  - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Left: a smaller landing 3, a place that is the same line is priced once (hover at 5515 about 161 to 114 G, by reading), after T-7751 landing 2; then close, the 2 seconds stay unmet there.
+  - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
@@ -110,9 +110,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute
   - Context: Found by T-7781's builder on master: big save, line 227, a waypoint put in the stop list one row off its place takes 55.3 s, against 0.2 s in the right row. The route search runs away when the line must double back. notes/T-7781.md; row hovers could draw routes once fast (code in WIP commit 11c7507ff).
   - Goal: It takes about as long as in the right row, with the same route.
-- T-8124 [P3] {L:edit-speed} Crossover places read the stored curves
-  - Context: Left after T-8121: spot_on_piece and spot_between (xo_room.rs) still fit the line again only to read where its pieces begin and end, which edge_pieces has stored; stretch_plan (paths.rs) repeats planned_cut's lookup; add_point (wasm/edits.rs) calls split_plan only to ask whether a cut is possible.
-  - Goal: Trying a crossover's place fits no line, with the same places found
 - T-8125 [P2] {L:edit-speed} {after:T-7805} The route estimate reverses a train only where it could
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
@@ -381,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
-  - Context: {after:T-8050} Landing C2 of notes/T-8050-plan.md, section 15: Ring, cut and the end twins of open lines go, and an edit that names a place changes the one list, waypoints and all. About 220 lines out, 90 in. Opus, 170 min.
+  - Context: {after:T-8050} Landing C2 of notes/T-8050-plan.md, smaller now (notes/T-8054-plan.md, checked 12-28): on an open line no edit looks for an end's second copy; every move goes through one function. About 60 lines out, 28 in, 50 minutes, Opus. Taking out Ring and cut as well isn't worth it: T-8106 and T-7783 can do without.
   - Goal: No edit asks how a line's end is stored
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
@@ -419,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
-  - Context: 6 of 1,838 lines stop when a new game opens (12-26): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9; more stop on a rebuild, mostly because a crossover's cut in or beside a curve is refused. Melbourne's short tram 96 stops on a rebuild with T-8102, so Melbourne isn't shipped again before landing 1. Plan: notes/T-7549-plan.md.
+  - Context: 6 of 1,838 lines stop when a new game opens (12-26): Hong Kong 19, Berlin 43, 131, 132, Osaka 3, Fukuoka 9. Landing 1 (a cut keeps the curve's radius) and 2 (blank end stops, T-8120) are in. Left: rebuild the nine cities in notes/T-7549-plan.md, then plan what they show. Melbourne isn't shipped again before its tram 96 runs.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7783 [P2] {L:track-rework} {after:T-8054} One message adds, drops or moves a stop or waypoint
@@ -475,7 +472,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
-  - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
+  - Context: Code health, drawing area. Done: 3, 4, 6 (T-7309), 7 and 10. Not worth doing: 5 (T-7394) and 9 (12-28: 90 minutes to split one long function, about 30 lines fewer, no duplicate or fault behind it). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.

@@ -1,5 +1,11 @@
 # T-8054 plan
 
+**From the check (12-28, notes/T-8054-check.md; these win over the text below):**
+- **Only landing 1 is built.** Landings 2 and 3 are not: T-8106 and T-7783 can do without them, and they are about 145 minutes for about 50 lines with four waypoint traps and no fault fixed. T-8054 closes with landing 1.
+- **`promoted_stand_in`** (wasm/platforms.rs, about 1351) also calls `pin_with_twin` and `with_runs` on open normal lines; the leaving copy's pin can get lost there. Move it to `move_visit` / `change_stop` like step 2, or say in the report why it stays.
+- **`OpenEnd::open`** still clears the pin of `(r, 0)` on a balloon once `twins` is gone, and **`copies`** asks `arrival(1 - r, 0)` only when run `1 - r` isn't empty (lines with no way back).
+- `t6205_real_saves_invariant_every_lit_platform_has_visit` is ignored in `--full`: run it by name, here (it needs the saves).
+
 12-28. Read against C1's code (`tw/t8050`, 19f6a5a70) and T-8115's diff (`tw/t8115`, 1e79b1ab0). Neither is on master. Nothing was built or run: every "never reached" and every count of new lines below is from reading. Paths are under `trainworld/sim/src/track/` unless whole.
 
 **Said first**
@@ -106,7 +112,7 @@ Nothing. No text, no changelog item. What could change by mistake, and what guar
 **T-8054 (landing 1)**
 - `trainworld/sim/src/track/runs.rs#end_twin#remove_at#exact_stops_has_new_dup`
 - `trainworld/sim/src/track/ring.rs#with`
-- `trainworld/sim/src/track/wasm/platforms.rs#OpenEnd#open_end#lights#click_visit#move_visit#pin_with_twin#plan_click#station_platforms`
+- `trainworld/sim/src/track/wasm/platforms.rs#OpenEnd#open_end#lights#click_visit#move_visit#pin_with_twin#plan_click#station_platforms#promoted_stand_in`
 - `trainworld/sim/src/track/wasm/lines.rs#add_stop_in`
 - `trainworld/sim/src/track/runs_tests.rs#t7155_turn_stop_removal_keeps_runs_joined`
 - `trainworld/sim/src/track/wasm/plats_tests.rs#real_auto_beats_departing_copy`
