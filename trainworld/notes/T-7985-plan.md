@@ -60,13 +60,13 @@ If the cars the switch itself adds cost more than the cash, the edit is refused 
 Her sentence for the notice, 12-28, was "high speed train acceleration has been lowered. consider having high speed lines skip more stops." The draft adds the longer wait at stops (30 s to 60 s), which costs these lines more than the slower start (30 s a stop against about 20), and says "these lines", since they are listed under it.
 
 - Lead (new, as `toolNotes.changesLead` did for v0.5): `Your save was updated for v0.6.`
-- Notice (new, by count): `High speed trains now speed up more slowly and wait longer at each stop. Consider having these lines skip more stops.` (one line: `... Consider having this line skip more stops.`)
+- Notice (new, by count): `High speed train acceleration has been lowered, and stops take longer. Consider having these lines skip more stops.` (one line: `... Consider having this line skip more stops.`)
 - Offer (new, by count): `{count} lines have stations close together. Switch them to Metro? Metro trains speed up faster and stop for less time, but cost about 20% more to run.` (one line: `1 line has stations close together. Switch it to Metro? ...`)
 - After it, only when cars must be bought (reused, `schedule.buys`): `Buys 24 cars for $60M`
 - Buttons: `Switch to Metro` (new), `Keep as is` (reused); with the notice alone `Close` (reused, `modal.close`)
 - Afterwards (new, by count): `Switched {count} lines to Metro`, `Switched 1 line to Metro`
 
-These go through a Neon text review before she sees them.
+Neon's text review is done (12-28): the lead is fine, and the notice is its wording, nearer to hers. She sees them once the plan's check is through.
 
 Changelog: none now; it belongs to 0.6's item about train types.
 
