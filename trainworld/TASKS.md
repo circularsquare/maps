@@ -100,14 +100,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-28, agent t7973)
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Left: a smaller landing 3, a place that is the same line is priced once (hover at 5515 about 161 to 114 G, by reading), after T-7751 landing 2; then close, the 2 seconds stay unmet there.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute
+- T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute (taking, 2026-12-28, agent t8115)
   - Context: Found by T-7781's builder on master: big save, line 227, a waypoint put in the stop list one row off its place takes 55.3 s, against 0.2 s in the right row. The route search runs away when the line must double back. notes/T-7781.md; row hovers could draw routes once fast (code in WIP commit 11c7507ff).
   - Goal: It takes about as long as in the right row, with the same route.
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -389,7 +389,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
+- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends (taking, 2026-12-28, agent t8050)
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
@@ -470,11 +470,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8118 [P2] {L:real-networks} Shipped real networks open in the game
+- T-8118 [P2] {L:real-networks} Shipped real networks open in the game (taking, 2026-12-28, agent t8118)
   - Context: realnet.py's gamesave and ship stamp a save with the registry's first city, now Toronto. Since 85ec9e752 (T-6947) the game goes by the world id, so a network shipped now is refused as another world's. The 41 shipped ones say nyc and still open. No network can ship before this. Found on Seoul, notes/T-5640.md.
   - Goal: gamesave and ship stamp what the game checks, from one source, and a newly shipped network opens.
 - T-8119 [P3] {L:real-networks} Seoul's Line 6 runs round its loop
-  - Context: Built again on 12-28 (scratch/t5640, notes/T-5640.md), Line 6 has its 39 and 40 stops but turns back at Yeokchon. The track from Yeokchon to Eungam is built and ends short of Eungam's platforms, so no line uses it. Cause not traced: the builder's corridors or realsave step.
+  - Context: Cause found by reading (notes/T-8119.md): realcorridors.py line_items joins two runs on one piece of track after dropping a short one between them, even where their ends don't meet, so the line runs back round the whole loop. Fix: join only runs whose ends are within SNAP. Check on the kept corridor files which other cities' lines change.
   - Goal: A line that ends in a loop runs round it and stops at each station in turn; then Seoul is built and shipped.
 
 ## Held features
