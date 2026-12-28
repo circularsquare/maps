@@ -592,15 +592,15 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     let e_right = edge_at_s(&a, e, 2500.0, &twin);
     let right_len = twin.w.net.edge_len[e_right as usize];
 
-    let spot_a_l = a.w.net.spot_on_piece(e, (1000.0, 2200.0), [0, 1], true, None, None, None, Fit::Normal).expect("left spot on blueprint host");
-    let spot_t_l = twin.w.net.spot_on_piece(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1], true, None, None, None, Fit::Normal).expect("left spot on twin");
+    let spot_a_l = a.w.net.spot_on_piece(e, (1000.0, 2200.0), [0, 1], true, true, None, None, None, Fit::Normal).expect("left spot on blueprint host");
+    let spot_t_l = twin.w.net.spot_on_piece(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1], true, true, None, None, None, Fit::Normal).expect("left spot on twin");
     assert_same_ends(&a, world_ends(&a, e, spot_a_l), world_ends(&twin, e_left, spot_t_l), "beside blueprint xo (left)");
 
-    let spot_a_r = a.w.net.spot_on_piece(e, (2000.0, 3000.0), [0, 1], false, None, None, None, Fit::Normal).expect("right spot on blueprint host");
-    let spot_t_r = twin.w.net.spot_on_piece(e_right, (0.0, right_len.min(850.0)), [0, 1], false, None, None, None, Fit::Normal).expect("right spot on twin");
+    let spot_a_r = a.w.net.spot_on_piece(e, (2000.0, 3000.0), [0, 1], true, false, None, None, None, Fit::Normal).expect("right spot on blueprint host");
+    let spot_t_r = twin.w.net.spot_on_piece(e_right, (0.0, right_len.min(850.0)), [0, 1], true, false, None, None, None, Fit::Normal).expect("right spot on twin");
     assert_same_ends(&a, world_ends(&a, e, spot_a_r), world_ends(&twin, e_right, spot_t_r), "beside blueprint xo (right)");
 
-    assert!(a.w.net.spot_on_piece(e, (2000.0, 2150.0), [0, 1], false, None, None, None, Fit::Normal).is_none(), "no auto xo inside blueprint xo stretch");
+    assert!(a.w.net.spot_on_piece(e, (2000.0, 2150.0), [0, 1], true, false, None, None, None, Fit::Normal).is_none(), "no auto xo inside blueprint xo stretch");
     assert_eq!(a.w.net.xo_room(e, (2000.0, 2150.0), [0, 1]), 0.0, "aggressive xo_room inside blueprint xo stretch is 0");
     let room_a_l = a.w.net.xo_room(e, (1000.0, 2150.0), [0, 1]);
     let room_t_l = twin.w.net.xo_room(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1]);
@@ -622,14 +622,14 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
 
     let b_left = edge_at_s(&b, eb, sb - 500.0, &b_twin);
     let b_right = edge_at_s(&b, eb, sb + 500.0, &b_twin);
-    assert!(b.w.net.spot_on_piece(eb, (sb - 35.0, sb + 35.0), [0, 1], false, None, None, None, Fit::Normal).is_none(), "no auto xo across blueprint branch node");
+    assert!(b.w.net.spot_on_piece(eb, (sb - 35.0, sb + 35.0), [0, 1], true, false, None, None, None, Fit::Normal).is_none(), "no auto xo across blueprint branch node");
 
-    let sb_a_l = b.w.net.spot_on_piece(eb, (sb - 1000.0, sb + 35.0), [0, 1], true, None, None, None, Fit::Normal).expect("left spot beside blueprint branch");
-    let sb_t_l = b_twin.w.net.spot_on_piece(b_left, (sb - 1000.0, b_twin.w.net.edge_len[b_left as usize]), [0, 1], true, None, None, None, Fit::Normal).expect("left spot beside real branch");
+    let sb_a_l = b.w.net.spot_on_piece(eb, (sb - 1000.0, sb + 35.0), [0, 1], true, true, None, None, None, Fit::Normal).expect("left spot beside blueprint branch");
+    let sb_t_l = b_twin.w.net.spot_on_piece(b_left, (sb - 1000.0, b_twin.w.net.edge_len[b_left as usize]), [0, 1], true, true, None, None, None, Fit::Normal).expect("left spot beside real branch");
     assert_same_ends(&b, world_ends(&b, eb, sb_a_l), world_ends(&b_twin, b_left, sb_t_l), "beside blueprint branch (left)");
 
-    let sb_a_r = b.w.net.spot_on_piece(eb, (sb - 35.0, sb + 1000.0), [0, 1], false, None, None, None, Fit::Normal).expect("right spot beside blueprint branch");
-    let sb_t_r = b_twin.w.net.spot_on_piece(b_right, (0.0, 1000.0), [0, 1], false, None, None, None, Fit::Normal).expect("right spot beside real branch");
+    let sb_a_r = b.w.net.spot_on_piece(eb, (sb - 35.0, sb + 1000.0), [0, 1], true, false, None, None, None, Fit::Normal).expect("right spot beside blueprint branch");
+    let sb_t_r = b_twin.w.net.spot_on_piece(b_right, (0.0, 1000.0), [0, 1], true, false, None, None, None, Fit::Normal).expect("right spot beside real branch");
     assert_same_ends(&b, world_ends(&b, eb, sb_a_r), world_ends(&b_twin, b_right, sb_t_r), "beside blueprint branch (right)");
 
     // 3. stretch_plan matches the split twin's middle piece vertices (straight and curved).
