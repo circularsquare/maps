@@ -653,7 +653,7 @@ function renderStrip() {
   strip.append(row(`Running now ${running.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
     running.length ? stripItems(running) : el('span', { class: 'quiet' }, 'None running')));
   const waiting = live.waiting || [];
-  if (waiting.length) strip.append(row(`Waiting to go in ${waiting.length}`, stripItems(waiting)));
+  if (waiting.length) strip.append(row(`Waiting to land ${waiting.length}`, stripItems(waiting)));
 
   const wt = DATA.worktrees || [];
   if (wt.length) {
@@ -699,9 +699,8 @@ function stripItems(rows) {
     }
     return el('span', { class: 'sitem agent' },
       badge, ' ',
-      el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
+      g.task ? taskLink(g.task) : el('b', {}, g.names.join(', ')),
       g.doing ? el('span', { class: 'doing', title: g.full }, ' ', rich(g.doing)) : null,
-      g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
       g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
       timing);
   });
@@ -940,7 +939,7 @@ function askPanel(id) {
 function upnextTasks(q) {
   return (DATA.upnext || []).map((id) => DATA.tasks[id]).filter((t) => t && (!q || taskHits(t, q)));
 }
-// "In progress" and "Waiting to go in" list tasks, like Up next, in priority then id order.
+// "In progress" and "Waiting to land" list tasks, like Up next, in priority then id order.
 function statusTasks(status, q) {
   return Object.values(DATA.tasks).filter((t) => t.status === status && (!q || taskHits(t, q)))
     .sort((a, b) => (PRI_RANK[a.pri] || 9) - (PRI_RANK[b.pri] || 9) || num(a.id) - num(b.id));
@@ -948,7 +947,7 @@ function statusTasks(status, q) {
 function upnextArea(t) { return (lineOf(t.line) || {}).area || 'ops'; }
 function taskCard(t, col) {
   const line = lineOf(t.line);
-  const note = col === 'progress' ? t.agent : col === 'waiting' ? t.stage_label : col === 'upnext' ? t.blocked_by : null;
+  const note = col === 'progress' || col === 'waiting' ? t.stage_label : col === 'upnext' ? t.blocked_by : null;
   return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
     el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), note ? el('div', { class: 'agent', title: note }, note) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),
@@ -1241,7 +1240,8 @@ function queuedTo(pend, type, current) {
 
 function taskRow(t, key, q) {
   const notes = [];
-  if (t.agent) notes.push([`agent ${t.agent}`]);
+  if (t.stage_label) notes.push([t.stage_label]);
+  else if (t.agent) notes.push([`agent ${t.agent}`]);
   const waits = [...t.waits.map((w) => [w === 'Anita' ? 'you' : w]),
     ...(t.wait_items || []).filter((w) => w.pending).map((w) => waitParts(w))];
   if (waits.length) {

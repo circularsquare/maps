@@ -1,7 +1,7 @@
 // The track rework view (T-5782). Open tasks are laid out by build.py (track_layout); done tasks sit in the band below.
 
 const TRACK_MIN_RE = /\babout (\d+) min/i;
-const TRACK_STATES = [['done', 'Done'], ['progress', 'In progress'], ['waiting', 'Waiting to go in'], ['upnext', 'Up next'], ['ready', 'Ready'], ['after', 'Waiting']];
+const TRACK_STATES = [['done', 'Done'], ['progress', 'In progress'], ['waiting', 'Waiting to land'], ['upnext', 'Up next'], ['ready', 'Ready'], ['after', 'Waiting']];
 let TRACK_LAYOUT = {};   // id -> {row, col, after}, as last drawn
 
 function trackModel() {

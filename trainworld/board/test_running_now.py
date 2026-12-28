@@ -364,6 +364,124 @@ class RunningNowTests(unittest.TestCase):
         running3 = build.build_running([maint], [maint], self.tasks_by_id, [], None, root=self.root, procs=[])
         self.assertEqual(running3[0]["doing"], "Planning task.")
 
+    def _add_report(self, name, task, text, at, kind="gemini", agent_type=None):
+        folder = self.root / "notes" / "agent-reports"
+        folder.mkdir(parents=True, exist_ok=True)
+        rec = {"id": f"r-{time.time_ns()}", "name": name, "task": task, "at": at, "kind": kind, "text": text}
+        if agent_type:
+            rec["agent_type"] = agent_type
+        (folder / f"{rec['id']}.json").write_text(json.dumps(rec), encoding="utf-8")
+
+    def _iso(self, offset_s):
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + offset_s))
+
+    def _add_launch(self, name, task, tree, offset_s=-600, readonly=None):
+        row = {"t": self._iso(offset_s), "name": name, "tasks": [task], "tree": tree}
+        if readonly:
+            row["readonly"] = readonly
+        p = self.root / tasks.run_history.LAUNCHES
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tasks.run_history.append(str(p), row)
+
+    def _add_landing(self, tree, tasks_list=(), left_list=(), offset_s=-30):
+        p = self.root / tasks.run_history.LANDINGS
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tasks.run_history.append(str(p), {
+            "t": self._iso(offset_s), "tree": tree, "task": ",".join(tasks_list),
+            "tasks": list(tasks_list), "left": list(left_list), "commit": "abc1234",
+        })
+
+    def test_released_built_unlanded_tasks_stand_in_waiting_to_land(self):
+        # T-101: Fate: done, open tree, no landing -> Written
+        self._add_launch("t101", "T-101", "t101", -900)
+        self._add_report("t101", "T-101", "Done.\nFate: done", self._iso(-600))
+        # T-102: Code written (even with Fate: left review note), open tree -> Written
+        self._add_launch("t102", "T-102", "t102", -900)
+        self._add_report("t102", "T-102", "**Code written**\nFate: left: review", self._iso(-600))
+        # T-103: Code written then Fate: left -> excluded
+        self._add_launch("t103", "T-103", "t103", -900)
+        self._add_report("t103", "T-103", "Code written", self._iso(-700))
+        self._add_report("t103", "T-103", "Still open.\nFate: left: rebase", self._iso(-500))
+        # T-104: Fate: done then landed via --left -> excluded
+        self._add_launch("t104", "T-104", "t104", -900)
+        self._add_report("t104", "T-104", "Done.\nFate: done", self._iso(-600))
+        self._add_landing("t104", left_list=["T-104"], offset_s=-300)
+        # T-105: Fate: done but tree removed (not in worktrees_list) -> excluded
+        self._add_launch("t105", "T-105", "t105", -900)
+        self._add_report("t105", "T-105", "Done.\nFate: done", self._iso(-600))
+        # T-106: stopped board-live.json row with Code written -> Written, emitted once
+        self._add_launch("t106", "T-106", "t106", -900)
+        self._add_report("t106", "T-106", "Code written\ncompiles", self._iso(-600))
+        self._write_state("gemini", "t106", "t106", "T-106", status="done", pid=99999999)
+        raw_t106 = {"name": "t106", "task": "T-106", "tree": "t106", "started": self._iso(-900)}
+        # T-108 waits on Anita -> stays in "you"; T-109 waits on another task -> built task still waits to land
+        self._add_launch("t108", "T-108", "t108", -900)
+        self._add_report("t108", "T-108", "Done.\nFate: done", self._iso(-600))
+        self._add_launch("t109", "T-109", "t109", -900)
+        self._add_report("t109", "T-109", "Done.\nFate: done", self._iso(-600))
+
+        wt = [{"name": "maps", "main": True}] + [{"name": n, "main": False} for n in ("t101", "t102", "t103", "t104", "t106", "t108", "t109")]
+        rows = build.build_running([], [raw_t106], self.tasks_by_id, wt, None, root=self.root, procs=[])
+        by_task = {r["task"]: r for r in rows}
+        self.assertEqual(sorted(by_task), ["T-101", "T-102", "T-106", "T-109"])
+        for tid in ("T-101", "T-102", "T-106", "T-109"):
+            self.assertEqual((by_task[tid]["stage"], by_task[tid]["stage_label"]), ("waiting", "Written"))
+        self.assertEqual(sum(1 for r in rows if r["task"] == "T-106"), 1)
+        self.assertEqual(by_task["T-101"]["doing"], "Building task.")
+        self.assertEqual(build.task_status(self.tasks_by_id["T-109"], {}, None, set(by_task)), "waiting")
+        self.assertEqual(build.task_status(self.tasks_by_id["T-108"], {}, None, {"T-108"}), "you")
+
+    def test_landing_round_shows_all_trees_before_lock_and_ignores_quoted_and_dry_run(self):
+        self._add_launch("t101b", "T-101", "t101b", -900)
+        self._add_report("t101b", "T-101", "Done.\nFate: done", self._iso(-600))
+        self._add_launch("t102", "T-102", "t102", -900)
+        self._add_report("t102", "T-102", "Done.\nFate: done", self._iso(-600))
+        wt = [{"name": "maps", "main": True}, {"name": "t101b", "main": False}, {"name": "t102", "main": False}]
+        procs = [
+            '4101 "c:/program files/nodejs/node.exe" "c:/maps/trainworld/checks/agent-tree.mjs" '
+            'finish t101b "fix a --and t103" --task t-101 --outcome ok '
+            '--and t102 "second --dry-run" --task t-102 --outcome ok',
+            '4102 node trainworld/checks/agent-tree.mjs finish t104 "dry" --dry-run',
+            '4103 git grep "node trainworld/checks/agent-tree.mjs finish t105"',
+        ]
+        rows = build.build_running([], [], self.tasks_by_id, wt, None, root=self.root, procs=procs)
+        self.assertEqual([(r["task"], r["stage"], r["stage_label"]) for r in rows], [
+            ("T-101", "landing", "Landing"),
+            ("T-102", "landing", "Landing"),
+        ])
+        self.assertEqual(rows[0]["doing"], "Building task.")
+        self.assertEqual(rows[1]["doing"], "Between runs task.")
+
+    def test_resumed_claude_builder_off_board_shows_as_building(self):
+        now = time.time()
+        stamp = lambda s: time.strftime(LOCAL, time.localtime(s))
+
+        def mk(name, task, lines, log_age=30):
+            run = self.maps / "artifacts" / "trainworld" / "claude" / "builders" / f"{name}-20261228-100000"
+            run.mkdir(parents=True)
+            (run / "state.json").write_text(
+                json.dumps({"name": name, "kind": "builder", "tree": name, "task": task, "started": stamp(now - 3600)}),
+                encoding="utf-8",
+            )
+            log = run / "guard.log"
+            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            os.utime(log, (now - log_age,) * 2)
+
+        # Resumed after handback and released, even with a prior Fate: done report -> Building (not Waiting)
+        self._add_launch("t101", "T-101", "t101", -3600)
+        self._add_report("t101", "T-101", "Done.\nFate: done", self._iso(-1800), kind="handback", agent_type="tw-builder")
+        mk("t101", "T-101", [f"{stamp(now - 1800)} SubagentHandback allow", f"{stamp(now - 30)} Bash allow git status"])
+        # Quiet resumed builder -> not shown
+        mk("t102", "T-102", [f"{stamp(now - 1800)} SubagentHandback allow", f"{stamp(now - 900)} Bash allow git status"], log_age=900)
+        # Closed handback with no activity after -> not shown
+        mk("t103", "T-103", [f"{stamp(now - 60)} Bash allow git status", f"{stamp(now - 30)} SubagentHandback allow"])
+
+        wt = [{"name": "maps", "main": True}, {"name": "t101", "main": False}]
+        rows = build.build_running([], [], self.tasks_by_id, wt, None, root=self.root, procs=[])
+        self.assertEqual([(r["task"], r["stage"], r["stage_label"], r["doing"]) for r in rows], [
+            ("T-101", "building", "Building", "Building task."),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,10 +52,8 @@ def working_agents(r, agents, runs=None):
     return [a for a in agents if a.get("name") not in stale and not finished(a)]
 
 
-def resumed_builders(runs, agents, fresh):
-    """Trees with an active Claude builder run not on the board: newest builder folder per tree whose folder is in
-    `fresh` (guard.log changed within RESUMED_WINDOW) and whose session is still open (so a recent handback doesn't
-    count)."""
+def resumed_builder_runs(runs, agents, fresh):
+    """Newest active off-board Claude builder run dict per tree whose folder is in `fresh` and session is open."""
     if not fresh:
         return []
     on_board = {k for a in agents if (k := run_history._tree_key(a))}
@@ -70,7 +68,14 @@ def resumed_builders(runs, agents, fresh):
         prev = newest.get(tree)
         if prev is None or key > prev[0]:
             newest[tree] = (key, run)
-    return [tree for tree, (_, run) in sorted(newest.items()) if run.get("run") in fresh and run_history.run_alive(run)]
+    return [run for _, (_, run) in sorted(newest.items()) if run.get("run") in fresh and run_history.run_alive(run)]
+
+
+def resumed_builders(runs, agents, fresh):
+    """Trees with an active Claude builder run not on the board: newest builder folder per tree whose folder is in
+    `fresh` (guard.log changed within RESUMED_WINDOW) and whose session is still open (so a recent handback doesn't
+    count)."""
+    return [run_history._tree_key(run) for run in resumed_builder_runs(runs, agents, fresh)]
 
 
 def after_running(heads, skip):
