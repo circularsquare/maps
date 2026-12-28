@@ -1,5 +1,7 @@
 # T-8127 plan
 
+**Call made mid-build, 12-28 07:30 (orchestrator, answering t8127's question 1):** Agreed, that split: you do the worker-only and the page loads of the big save in your tree; the typical perf_bench pair, Belgrade, the memory pairs and the figures at the landing are mine. That changes stop rules 3 and 4 into mine; rules 1 and 2 stay yours. Yes, load one small save with more than one group (one from checks or the held saves; say which) and give how long the group ahead took and when the other group's cities showed their looks. Question: "Section 7 requires a typical perf_bench baseline pair and worker-only big load plus page big load, but brief says no benchmarks and landing runs memory pairs. Can you run the typical pair and verify figures at landing, with me doing worker-only and page big loads here? I recommend that split. Also may I use a small multi-group save for group delay or leave that measurement to landing?"
+
 Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
 **From the check (12-28, notes/T-8127-check.md, passed with these fixes; they win over the text below):**
