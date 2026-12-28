@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Rechtsklick auf die erste oder letzte Haltestelle, um eine Schleife zu schließen",
   "stopMarkers.oneWay": "Haltestelle nur in einer Richtung",
   "stopMarkers.remove": "Haltestelle entfernen",
-  "stopMarkers.reverseAt": "{tram, select, true {Haltestelle hinzufügen. Trams wenden an {name}} other {Haltestelle hinzufügen. Züge wenden an {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Haltestelle hinzufügen. Trams wenden am Gleisende} other {Haltestelle hinzufügen. Züge wenden am Gleisende}}",
   "stopMarkers.reverseSome": "{tram, select, true {Haltestelle hinzufügen. Trams wenden an einer Haltestelle} other {Haltestelle hinzufügen. Züge wenden an einer Station}}",
   "stopMarkers.reversedAt": "{tram, select, true {Straßenbahnen wenden an {name}} other {Züge wenden an {name}}}",

@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "最初か最後の停車駅を右クリックすると環状にできます",
   "stopMarkers.oneWay": "一方向だけの停留所",
   "stopMarkers.remove": "クリックで停車駅を削除",
-  "stopMarkers.reverseAt": "{tram, select, true {クリックで停留場を追加（トラムは{name}で折り返し）} other {クリックで停車駅を追加（列車は{name}で折り返し）}}",
   "stopMarkers.reverseEnd": "{tram, select, true {クリックで停留場を追加（トラムは線路の終端で折り返し）} other {クリックで停車駅を追加（列車は線路の終端で折り返し）}}",
   "stopMarkers.reverseSome": "{tram, select, true {クリックで停留場を追加（トラムはある停留場で折り返し）} other {クリックで停車駅を追加（列車はある駅で折り返し）}}",
   "stopMarkers.reversedAt": "{tram, select, true {路面電車は{name}で折り返します} other {列車は{name}で折り返します}}",

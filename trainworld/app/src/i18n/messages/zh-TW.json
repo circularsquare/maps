@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "在第一站或最後一站按右鍵來接成環線",
   "stopMarkers.oneWay": "單向站點",
   "stopMarkers.remove": "按一下移除停靠站",
-  "stopMarkers.reverseAt": "{tram, select, true {按一下加入停靠站。路面電車會在{name}折返} other {按一下加入停靠站。列車會在{name}折返}}",
   "stopMarkers.reverseEnd": "{tram, select, true {按一下加入停靠站。路面電車會在軌道盡頭折返} other {按一下加入停靠站。列車會在軌道盡頭折返}}",
   "stopMarkers.reverseSome": "{tram, select, true {按一下加入停靠站。路面電車會在某個停靠站折返} other {按一下加入停靠站。列車會在某座車站折返}}",
   "stopMarkers.reversedAt": "{tram, select, true {輕軌將在{name}折返} other {列車將在{name}折返}}",

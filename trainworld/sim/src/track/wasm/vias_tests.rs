@@ -39,9 +39,12 @@ fn t6910_via_path_is_the_click() {
     let y = node(&mut a.w, 4000.0, 20000.0, 0);
     let apart = single_edge(&mut a.w, x, y, &[]);
     let before = a.w.net.line_path(l).to_vec();
-    assert!(lines::tail_edges(&a.via_path(l, apart, 0, 0.5), 3).is_empty());
+    let hover = a.via_path(l, apart, 0, 0.5);
+    assert!(lines::tail_edges(&hover, 3).is_empty());
+    assert_eq!(hover[2], 1.0, "no track joins it");
     let hover = a.via_path(l, far, 0, 0.5);
     assert!(lines::tail_edges(&hover, 3).contains(&(far as f64)));
+    assert_eq!(hover[2], -1.0);
     assert!(a.line_vias(l).is_empty());
     assert_eq!(a.w.net.line_path(l), before);
     assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
@@ -60,15 +63,54 @@ fn t6910_via_path_is_the_click() {
     assert_eq!(a.move_line_via(l, 0, far, 0, 0.5), 0);
     assert!(!a.line_broken(l));
     use test_util::{ends, free, scenes::piece_near};
-    for (kind, y, why) in [(TrackKind::Tram, 22000.0, "TramTrack"), (TrackKind::Busway, 24000.0, "LinePath")] {
+    for (kind, y, why, tier) in [(TrackKind::Tram, 22000.0, "TramTrack", 9.0), (TrackKind::Busway, 24000.0, "LinePath", 3.0)] {
         a.set_route_kind(kind as u8);
         assert_eq!(a.add_route(&ends(free(0.0, y), free(4000.0, y)), &[], 2, false), 0, "{}", a.issues());
         let edge = piece_near(&a, 2000.0, y);
         let before = a.w.net.line_data(l);
+        assert_eq!(a.via_path(l, edge, 0, 0.5), [tier, -1.0, -1.0]);
         assert_ne!(a.add_line_via(l, edge, 0, 0.5), 0);
         assert_eq!(a.issue_kinds(), why);
         assert_eq!(a.w.net.line_data(l), before);
     }
+
+    // Every other click that has a hover, one after the other on one line.
+    let (mut a, l, [sa, x1, _, sb], far) = detour_line();
+    let far_slot = detour_slot(&a, far, 0);
+    type Hover<'a> = &'a dyn Fn(&mut TrackApi) -> Vec<f64>;
+    type Click<'a> = &'a dyn Fn(&mut TrackApi) -> u32;
+    let clicks: [(&str, Hover, Click); 3] = [
+        ("free waypoint", &|a| a.via_path(l, far, far_slot, 0.5), &|a| a.add_line_via(l, far, far_slot, 0.5)),
+        ("waypoint out", &|a| a.drop_via_path(l, 0), &|a| a.drop_line_via(l, 0)),
+        ("exact stop out", &|a| a.drop_stop_path(l, 0, 1), &|a| a.remove_exact_stop(l, 0, 1)),
+    ];
+    for (what, hover, click) in clicks {
+        if what == "exact stop out" {
+            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+            assert_eq!(a.add_exact_stop_after(l, 0, 0, x1, 2, 255, None), 0, "{}", a.issues());
+            assert_eq!(a.w.net.line_run_stops(l)[0], [sa, x1, sb]);
+        }
+        a.settle_owed();
+        let was = (a.save(), a.can_undo(), a.can_redo(), a.issue_text(), a.last_click_tier(), a.w.net.line_data(l));
+        let hover = hover(&mut a);
+        assert!((a.save(), a.can_undo(), a.can_redo(), a.issue_text(), a.last_click_tier(), a.w.net.line_data(l)) == was, "{what}: the hover changed the game");
+        assert!(!lines::tail_rows(&hover, 3).is_empty(), "{what}: {hover:?}");
+        assert_eq!(click(&mut a), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]).as_slice(), "{what}");
+    }
+
+    let (mut a, ..) = detour_line();
+    // (both ways: a free click takes the gap that has room)
+    for (run, [from, to]) in [(0, [sa, sb]), (1, [sb, sa])] {
+        let slot = detour_slot(&a, far, run);
+        for t in [0.2, 0.4, 0.6, 0.8] {
+            assert_eq!(a.add_line_via_at(l, far, slot, t, run, 0, from as i32, to as i32, None), 0, "{}", a.issues());
+        }
+    }
+    assert_eq!(a.via_path(l, far, far_slot, 0.5), [13.0, -1.0, -1.0]);
+    assert_ne!(a.add_line_via(l, far, far_slot, 0.5), 0);
+    assert_eq!(a.issue_kinds(), "ViaFull");
 }
 
 #[test]

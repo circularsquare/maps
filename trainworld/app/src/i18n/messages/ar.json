@@ -2738,7 +2738,6 @@
   "stopMarkers.platformTrack": "سكة {num}، {bound, select, east {باتجاه الشرق} west {باتجاه الغرب} north {باتجاه الشمال} south {باتجاه الجنوب} other {اتجاهان}}",
   "stopMarkers.remove": "انقر لإزالة التوقف",
   "stopMarkers.removeWaypoint": "انقر لإزالة نقطة المسار",
-  "stopMarkers.reverseAt": "{tram, select, true {انقر لإضافة توقف. يعكس الترام اتجاهه في {name}} other {انقر لإضافة توقف. تعكس القطارات اتجاهها في {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {انقر لإضافة توقف. يعكس الترام اتجاهه في نهاية السكة} other {انقر لإضافة توقف. تعكس القطارات اتجاهها في نهاية السكة}}",
   "stopMarkers.reverseSome": "{tram, select, true {انقر لإضافة توقف. يعكس الترام اتجاهه في موقف} other {انقر لإضافة توقف. تعكس القطارات اتجاهها في محطة}}",
   "stopMarkers.reversedAt": "{tram, select, true {تعكس عربات الترام اتجاهها عند {name}} other {تعكس القطارات اتجاهها عند {name}}}",

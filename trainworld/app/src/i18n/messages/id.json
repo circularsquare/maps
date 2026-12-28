@@ -2489,7 +2489,6 @@
   "stopMarkers.noLoopMiddle": "Klik kanan perhentian pertama atau terakhir untuk menutup putaran",
   "stopMarkers.oneWay": "Perhentian satu arah",
   "stopMarkers.remove": "Klik untuk menghapus perhentian",
-  "stopMarkers.reverseAt": "{tram, select, true {Klik untuk menambah perhentian. Trem berbalik arah di {name}} other {Klik untuk menambah perhentian. Kereta berbalik arah di {name}}}",
   "stopMarkers.reverseEnd": "{tram, select, true {Klik untuk menambah perhentian. Trem berbalik arah di ujung rel} other {Klik untuk menambah perhentian. Kereta berbalik arah di ujung rel}}",
   "stopMarkers.reverseSome": "{tram, select, true {Klik untuk menambah perhentian. Trem berbalik arah di sebuah perhentian} other {Klik untuk menambah perhentian. Kereta berbalik arah di sebuah stasiun}}",
   "stopMarkers.reversedAt": "{tram, select, true {Trem berbalik arah di {name}} other {Kereta berbalik arah di {name}}}",
