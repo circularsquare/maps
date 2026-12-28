@@ -31,6 +31,7 @@ export interface Fares {
   income?: number;
   /** T-1626: the fare multiplier on high-speed lines; absent for `HSR_FARE` */
   hsr?: number;
+  maglev?: number;
   /** T-2194: the fare multiplier on ferry lines of Medium boats (T-3892; an older save's one multiplier
    * for every ferry); absent for the default (`FERRY_FARES`) */
   ferry?: number;
@@ -96,11 +97,15 @@ export function tidyTransfer(v: number): number {
  * The base is paid once a trip; the rest of a trip's fare is times the share of its km on such
  * lines (docs: the Money section of SPEC.md). */
 export const HSR_FARE = 1.25;
+export const MAGLEV_FARE = 1.5; // guess
+export const RAIL_FARES = { hsr: HSR_FARE, maglev: MAGLEV_FARE };
+export type RailFare = keyof typeof RAIL_FARES;
+export const railFareOf = (type: import("./trainTypes").TrainType | undefined): RailFare | undefined =>
+  type === "highSpeed" ? "hsr" : type === "maglev" ? type : undefined;
 export const HSR_FARE_MAX = 5;
-/** The high-speed multiplier of `f`, or the default. */
-export function hsrFare(f: { hsr?: number } | undefined): number {
-  const v = f?.hsr;
-  return v !== undefined && Number.isFinite(v) && v >= 0 ? v : HSR_FARE;
+export function railFare(key: RailFare, f: Partial<Record<RailFare, number>> | undefined): number {
+  const v = f?.[key];
+  return v !== undefined && Number.isFinite(v) && v >= 0 ? v : RAIL_FARES[key];
 }
 /** A multiplier the player typed or stepped to: 0 to `HSR_FARE_MAX`, in hundredths. */
 export function tidyHsr(v: number): number {
@@ -139,7 +144,7 @@ export function brtFare(f: { brt?: number } | undefined): number {
 }
 /** The `Fares` fields holding a kind of line's multiplier, each 0 to `HSR_FARE_MAX` (`tidyHsr`); every copy of
  * the fares field by field goes through this list, so a new kind is never dropped by one of them. */
-export const KIND_FARE_KEYS = ["hsr", ...FERRY_FARE_KEYS, "bus", "brt"] as const;
+export const KIND_FARE_KEYS = ["hsr", "maglev", ...FERRY_FARE_KEYS, "bus", "brt"] as const;
 /** The kinds' multipliers set in `f`, tidied; a key not set (or not a number) is left out. */
 export function kindFares(f: Partial<Record<(typeof KIND_FARE_KEYS)[number], unknown>>): Partial<Record<(typeof KIND_FARE_KEYS)[number], number>> {
   const out: Partial<Record<(typeof KIND_FARE_KEYS)[number], number>> = {};
@@ -161,9 +166,9 @@ export function ownLineFare(f: { lines?: Record<string, number> } | undefined, i
   return v !== undefined && Number.isFinite(v) && v >= 0 ? v : 1;
 }
 /** The multiplier a line's rides pay on the part of the fare above the base: a ferry's, a
- * bus's (T-3915: a BRT line's own), a high-speed line's, else 1; times the line's own (T-3567). */
-export function lineFareMul(line: { id: string; fast?: boolean; ferry?: boolean; boat?: Boat; bus?: boolean; brt?: boolean }, f: { hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; lines?: Record<string, number> } | undefined): number {
-  const kind = line.ferry ? ferryFare(f, line.boat) : line.bus ? (line.brt ? brtFare(f) : busFare(f)) : line.fast ? hsrFare(f) : 1;
+ * bus's (T-3915: a BRT line's own), a high-speed or maglev line's, else 1; times the line's own (T-3567). */
+export function lineFareMul(line: { id: string; railFare?: RailFare; ferry?: boolean; boat?: Boat; bus?: boolean; brt?: boolean }, f: { hsr?: number; maglev?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; lines?: Record<string, number> } | undefined): number {
+  const kind = line.ferry ? ferryFare(f, line.boat) : line.bus ? (line.brt ? brtFare(f) : busFare(f)) : line.railFare ? railFare(line.railFare, f) : 1;
   const own = ownLineFare(f, line.id);
   return own === 1 ? kind : kind * own;
 }

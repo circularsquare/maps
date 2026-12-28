@@ -7,7 +7,7 @@ import { loanDrain } from "../game/loan";
 import { type KindOf } from "../game/moneyTiming";
 import { byCalendar, costHour, wearShare, type HourlyCost } from "../game/runningCost";
 import { trainTypeOf } from "../game/trainTypes";
-import { runFactorOf } from "../game/income";
+import { lineRunFactorOf } from "../game/income";
 import { upkeepFactorOver } from "../game/regionRules";
 import { zoneCountry } from "../game/cities";
 import type { Vehicle } from "../game/vehicle";
@@ -132,9 +132,9 @@ function regionLines() {
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + LINE_COL.running] !== 1) continue;
     const id = li[i], shares = cs.lineShares.get(id)?.run ?? [];
-    const f = runFactorOf(shares, zoneCountry); // T-2669: at its countries' prices, as the page's `lineRunFactor`
+    const type = trainTypeOf(a.line_type(id)), f = lineRunFactorOf(type, shares, zoneCountry);
     // as the page's `lineWearADay`: the running cost at world prices times this share, at upkeep's prices
-    const wear = wearShare(trainTypeOf(a.line_type(id)), li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars]) * upkeepFactorOver(shares) / f;
+    const wear = wearShare(type, li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars]) * upkeepFactorOver(shares) / f;
     costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * (f / 1e6)), rowOf: rowOfLine(id), shares, wear });
   }
   const paid = [...cs.lineIncome].map(([id, fares]) => {

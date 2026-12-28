@@ -577,9 +577,9 @@ async function masksFor(op: EditOp, fresh = false) {
   const a = cs.api!;
   if (op.op === "route" && !fresh && maskedRoute === routeKey(op)) return;
   if (op.op === "route") await withMasks(() => a.preview_route(...routeArgs(a, op)), routePoints);
-  else if (op.op === "edgePis") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_edge(op.edge, cornersArr(op.pis))), routePoints);
-  else if (op.op === "moveNode") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
-  else if (op.op === "moveNodes") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_move_nodes(new Uint32Array(op.nodes), op.dx, op.dy)), nodePoints);
+  else if (op.op === "edgePis") await withMasks(() => (reshapeFor(a, op), a.preview_edge(op.edge, cornersArr(op.pis))), routePoints);
+  else if (op.op === "moveNode") await withMasks(() => (reshapeFor(a, op), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
+  else if (op.op === "moveNodes") await withMasks(() => (reshapeFor(a, op), a.preview_move_nodes(new Uint32Array(op.nodes), op.dx, op.dy)), nodePoints);
   // T-1577: a bus is timed from the street speeds of the zones it crosses
   else if (op.op === "addBusLine" || op.op === "busRoute") await ensureStreets(zonesOfPoints(op.route, 3));
 }
@@ -602,7 +602,7 @@ function runSetting(op: EditOp): Setting {
   const applied = () => { const r = apply(op).r; if (TRAITS[op.op].journal === "unjournalled") noteUnjournalled(); return r; };
   const plain = (ok: boolean): Setting => ({ ok, issues: [], charge: 0, drawn: false });
   switch (op.op) {
-    case "fares": case "fareScale": case "fareCityScale": case "fareByCity": case "fareHsr": case "fareFerry": case "fareBus": case "fareTransfer": case "fareLine": case "fareZones": {
+    case "fares": case "fareScale": case "fareCityScale": case "fareByCity": case "fareRail": case "fareFerry": case "fareBus": case "fareTransfer": case "fareLine": case "fareZones": {
       // T-3567: a line's own multiple for a line that is gone is refused
       const ok = applied() === 0 || op.op !== "fareLine";
       // T-3740: a removed area's stations come out of it, which the map and panels show

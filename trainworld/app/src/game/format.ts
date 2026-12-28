@@ -299,7 +299,7 @@ export const trackRate = (rate: number, m: { economy: number }): string => {
   return cu().symbol + shorten(v * cu().rate, (x) => String(Number(x.toPrecision(3))));
 };
 /** What a train (or tram) pays towards the track's upkeep per km it runs, in the shown unit: "$50"; "" where it pays none. */
-export const wearRate = (type: "train" | "tram", m: { economy: number }): string => {
+export const wearRate = (type: TrainType, m: { economy: number }): string => {
   const wear: number = TRAIN_TYPES[type].wearTrainKm;
   return wear > 0 ? moneyWhole(perDistance(wear * m.economy)) : "";
 };

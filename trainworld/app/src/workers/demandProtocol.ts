@@ -71,6 +71,7 @@ export interface DemandNetwork {
     byCity?: boolean;
     cityScales?: Record<string, number>;
     hsr?: number;
+    maglev?: number;
     ferry?: number;
     ferrySmall?: number;
     ferryLarge?: number;
