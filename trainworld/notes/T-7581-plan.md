@@ -197,6 +197,8 @@ About 19 hours of builder time in about 36 runs, before plan checks, reviews and
 
 ## Hidden until 0.6 (hers, 12-24, through the orchestrator)
 
+**The switch goes early (hers, 12-27 19:26):** "also i think we maybe dont need to hold 0.6 stuff behind a flag. since we dont plan on publishing another minor update before 0.6 i think." The plan is notes/T-7795-plan.md: one landing, after T-7883 and before T-7999. From then on the new rules are the only ones on master and on 8800's ordinary page, and a repair for live players is built from commit 56ff0943c. The rest of this section is how it works until that landing.
+
 Her words, in the orchestrator's chat: "this is obviously an extremely high player impact change so i think it'd go
 out as 0.6 and before its ready (which may take a while of balancing) we can just hide the new modes part so that
 people cant actually build any of this stuff". Landings go to master as built; updates before 0.6 publish with the

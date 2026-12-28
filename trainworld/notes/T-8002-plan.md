@@ -8,7 +8,9 @@ Hers: 12-24, one player-facing table that "lays out all the values, colors value
 
 **Every figure in the window is read from the table the game itself plays by.** No figure is typed into the window, so a later change to a train's numbers (landing 7) or to levels and ramps (landing 8) changes the window with no edit here.
 
-## What a player gets (next rules only)
+## What a player gets
+
+**Order, changed 12-27: after T-7795** (the switch goes, notes/T-7795-plan.md). There is one set of rules and one table, on 8800's ordinary page.
 
 The gray plus in the track bar (T-8001) opens the wide window of the sketch: three tables one under the other (Speed and capacity, Cost, Track), the rows grouped as now, each figure shaded from worst (red) to best (green) against the other modes. The boxes stand before the names in the first table only. They take the small window's place: its list goes. Published play has no gear, so it never opens the window.
 
@@ -46,7 +48,7 @@ Prices are the ones before a country's factor, as the Money tab's hovers give th
    - The platform is 200 m or the kind's longest if shorter (`200.min(platform.1)`). `station_cost_k` doesn't cut it itself: at 200 m a monorail station comes out at $75M, and it is $48M.
    - `station_cost_k` reads the rules of the thread it runs in, and the generator writes both sets. Its body moves to a helper that takes the `&TrackSpec`; `station_cost_k` calls that with `kind.spec()`.
 
-   Both of these go through `row()`, so the next rules' values land in `NEXT_CHANGES`. A list in a column works there.
+   Both of these go through `row()`, so they land in the one generated table (T-7795). A list in a column works there.
 
    **Buses** have no row in either table, so theirs is one constant of its own, `BUS_FIGURES`, for a bus on streets, in bus lanes and on a busway:
 
@@ -143,13 +145,13 @@ New unless marked. Column names are the sketch's, which she worded.
 
 ## Size and order
 
-About 260 lines plus text, 90 min, Sonnet: the sketch and this table settle what it shows. Not beside T-7998 or T-7999 (same generated file). The wiki's mode pages are not in it; they come with 0.6, when the switch goes.
+About 260 lines plus text, 90 min, Sonnet: the sketch and this table settle what it shows. Not beside T-7998 or T-7999 (same generated file). The wiki's mode pages are not in it; they come with 0.6.
 
 ## Test and run
 
 - The generated file's own test (`track_specs_file_is_current`) covers the new columns. No other unit test.
 - Once, by script in the scratch folder: the generated averages, stop times and trains per hour against `modes-sheet.txt` for types whose numbers are the same in both (monorail, the three boats, high speed's "today" row, the plain bus), within 1, and monorail's station at $48M and $58M. A bigger gap means one of the two is wrong: say which.
-- Typecheck, Rust tests. One game run with `?channel=next`: the window light and dark at full width, at 375 px wide scrolled halfway, and with miles; a box ticked there still adds its icon; a fare changed in the Money tab shows in the Fare column. Published play: the plus isn't there, as on master. The light picture at full width goes to the orchestrator for Anita.
+- Typecheck, Rust tests. One game run: the window light and dark at full width, at 375 px wide scrolled halfway, and with miles; a box ticked there still adds its icon; a fare changed in the Money tab shows in the Fare column. The light picture at full width goes to the orchestrator for Anita.
 - Budget row: UI, plus Rust tests.
 
-**Done when** the window under the next rules shows the sketch's three tables for every mode the game has, each figure from the game's own tables, and published play is as on master.
+**Done when** the window shows the sketch's three tables for every mode the game has, each figure from the game's own tables.
