@@ -86,12 +86,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation
   - Context: T-7519 (notes/T-7519.md): on a middle save calculating trips is about 60% of the wait, about 24 s of 40. Workers wait for each other between rounds; about 4% on New York.
   - Goal: Each worker's wait between rounds is counted on the middle save, and dropped if over 5%, trips unchanged
-- T-8083 [P3] {L:loading} {after:T-8081} {waits:Anita's word to build it; so far she asked for the plan} City trip calculations keep tables only for stations they use
-  - Context: Each city's trip calculation makes tables for every pair of stations on the whole network. On the big player save that is about 235 MB per worker at the peak, for a tiny city too. Plan has both parts.
+- T-8083 [P3] {L:loading} {after:T-8081} City trip calculations keep tables only for stations they use
+  - Context: Anita said to build it, 12-27. Each city's trip calculation makes tables for every pair of stations on the whole network. On the big player save that is about 235 MB per worker at the peak, for a tiny city too. Plan has both parts, not yet checked by a second agent.
   - Goal: The city part's peak falls on the big save, with the same figures and no slower
   - Other: notes/T-8083-plan.md
-- T-8084 [P3] {L:loading} {after:T-8083} {waits:T-8083} Long trip calculations keep columns only for stations they use
-  - Context: Second half of the plan. The long trips' pass peaks about as high as the city part, so a worker's memory falls only when both are done.
+- T-8084 [P3] {L:loading} {after:T-8083} Long trip calculations keep columns only for stations they use
+  - Context: Anita said to build it, 12-27. Second half of the plan. The long trips' pass peaks about as high as the city part, so a worker's memory falls only when both are done.
   - Goal: A worker's peak on the big save falls by at least a quarter, with the same figures
   - Other: notes/T-8083-plan.md, part B
 - T-8085 [P3] {L:loading} {after:T-7302} Keep less of the drawn network in memory
