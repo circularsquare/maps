@@ -120,29 +120,36 @@ class LandTest(unittest.TestCase):
         (root / "TASKS.md").write_text("\n".join(heads), encoding="utf-8")
         (root / "notes" / "asks.json").write_text('[{"id":"a-2026-12-15-3","title":"Which route?"}]', encoding="utf-8")
 
-        def run(tree, text, status="done", changed=(), hour=10):
+        def run(tree, text, status="done", changed=(), hour=10, reviewed=False):
             (root.parent / ".tw-trees" / tree).mkdir(parents=True, exist_ok=True)
             d = root.parent / "artifacts" / "trainworld" / "claude" / "agents" / f"{tree}-{hour}"
             d.mkdir(parents=True)
+            launched = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 600))
+            with open(root / "notes" / "launches.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": launched, "name": tree, "tasks": [f"T-{tree}"], "tree": tree}) + "\n")
             report = box.add(tree, text, task=f"T-{tree}", kind="claude")
             state = {"tree": tree, "task": f"T-{tree}", "status": status, "report": report["id"],
                      "changed": list(changed), "started": f"2026-01-01 {hour}:00:00"}
             (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
+            if reviewed:
+                rdir = root.parent / "artifacts" / "trainworld" / "review"
+                rdir.mkdir(parents=True, exist_ok=True)
+                (rdir / f"{tree}-T-{tree}-final-20260101-1.md").write_text("VERDICT: PASS\n", encoding="utf-8")
 
         told = set()
-        run("1", "done a", changed=["trainworld/sim/src/x.rs"])
+        run("1", "done a\nFate: done", changed=["trainworld/sim/src/x.rs"], reviewed=True)
         run("2", "**Code written**: b")
         run("3", "Timed out", status="timeout")
         self.assertEqual(watch.land_lines(told), [])
-        run("4", "done d")
+        run("4", "done d\nFate: done")
         lock = root / "data" / "work" / "landing.lock"
         lock.parent.mkdir(parents=True)
         lock.write_text("{}", encoding="utf-8")
         self.assertEqual(watch.land_lines(told), [])
         lock.unlink()
-        run("5", "done e")
+        run("5", "done e\nFate: done")
         run("6", "Fate: left: x")
-        run("7", "done but waiting for her answer")
+        run("7", "done but waiting for her answer\nFate: done")
         # Box.add normally files questions on arrival; this report still needs filing.
         with mock.patch.object(watch.reports, "file_asks"):
             run("8", "Ask Anita: Which station?\nFate: done")
@@ -164,7 +171,7 @@ class LandTest(unittest.TestCase):
             self.assertEqual(watch.land_lines(told), [])
             run("4", "working", status="running", hour=11)
             self.assertEqual(watch.land_lines(set()), [])
-            run("4", "revised report", hour=12)
+            run("4", "revised report\nFate: done", hour=12)
             ((_, tids),) = watch.land_lines(told)
             self.assertEqual(tids, ["T-4", "T-1"])
             self.assertEqual(watch.land_lines(told), [])
@@ -378,6 +385,149 @@ class StartNowTest(unittest.TestCase):
         self.board(rows)
         with mock.patch.object(watch.startlist, "working_agents", return_value=rows[:1]):
             self.assertEqual(self.line(), "idle: 3 of 7 working. 10 on the board (max 9): release finished agents")
+
+    def _finish_task(self, tid, text="Done.\nFate: done", offset_s=-600, tree=None):
+        tree = tree or f"t{tid[2:]}"
+        (self.root.parent / ".tw-trees" / tree).mkdir(parents=True, exist_ok=True)
+        launched = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + offset_s - 300))
+        reported = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + offset_s))
+        with open(self.root / "notes" / "launches.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": launched, "name": tree, "tasks": [tid], "tree": tree}) + "\n")
+        box = watch.reports.Box(str(self.root))
+        rec = box.add(tree, text, task=tid, kind="gemini")
+        p = Path(box.dir) / f"{rec['id']}.json"
+        rec["at"] = reported
+        p.write_text(json.dumps(rec), encoding="utf-8")
+
+    def test_target_drops_on_landing_backlog_and_recovers(self):
+        import handoff
+        extra = "".join(f"- T-{i} [P2] {{L:x}} Built task {i}. Open.\n" for i in range(10, 16))
+        unplanned = "- T-20 [P2] {L:x} Unplanned task. Open.\n- T-21 [P2] {L:x} Second unplanned. Open.\n"
+        (self.root / "TASKS.md").write_text(
+            (self.root / "TASKS.md").read_text(encoding="utf-8") + extra + unplanned, encoding="utf-8")
+        for i in range(10, 16):
+            self._finish_task(f"T-{i}")
+        self.board([{"name": "a", "task": ""}, {"name": "b", "task": ""}])
+        r = watch.tasks.Root(str(self.root))
+        self.assertEqual(watch.startlist.agent_target(r), (watch.tasks.BACKLOG_TARGET, 6))
+        self.assertEqual(
+            self.line(),
+            "idle: 2 of 4 working (6 wait to land; plans and reading only). "
+            "Land: T-10, T-11, T-12, T-13, T-14, T-15. Plan: T-20, T-21",
+        )
+        # Even with nothing to plan, Land: alone is enough to send the lowered idle line.
+        write_plan(self.root, "T-20", "trainworld/board/watch.py")
+        write_plan(self.root, "T-21", "trainworld/board/watch.py")
+        self.assertEqual(
+            self.line(),
+            "idle: 2 of 4 working (6 wait to land; plans and reading only). "
+            "Land: T-10, T-11, T-12, T-13, T-14, T-15",
+        )
+        self.assertIn("(target 4, 6 wait to land)", handoff.board_line(r.board(), target=4, waiting=6))
+        # At 4 working, idle line goes quiet.
+        self.board([{"name": f"a{i}", "task": ""} for i in range(4)])
+        self.assertIsNone(self.line())
+        # Land one task while its tree still stands -> 5 waiting (<= BACKLOG_AT) -> target returns to normal.
+        with open(self.root / "notes" / "landings.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60)),
+                                "tree": "t10", "tasks": ["T-10"], "commit": "abc1234"}) + "\n")
+        self.assertTrue((self.root.parent / ".tw-trees" / "t10").is_dir())
+        self.assertEqual(watch.startlist.agent_target(r), (watch.tasks.TARGET_AGENTS, 5))
+        self.assertEqual(self.line(), "idle: 4 of 7 working. Start: brief.py T-1 | brief.py T-2 | brief.py T-3")
+
+    def test_resumed_builder_fix_verdict_unreviewed_and_landed_tree_do_not_count(self):
+        # T-401: resumed Claude builder (open guard.log) after earlier Fate: done -> excluded
+        # T-402: sim/ change with VERDICT: FIX 1 newer than Fate: done -> excluded
+        # T-403: sim/ change with no review -> excluded
+        # T-404: sim/ change with VERDICT: PASS -> counts
+        # T-405: tools/ change (outside sim/app/pipeline), no review -> counts
+        # T-406: landed in landings.jsonl while tree still stands -> excluded
+        # T-407: sim/ change with VERDICT: FIX 1 followed by newer Fate: done -> counts (no second review due)
+        # T-408: sim/ change with PLAN CHANGE: followed by newer Fate: done -> stays excluded until new review
+        rows = "".join(f"- T-{i} [P2] {{L:x}} Task {i}. Open.\n" for i in range(401, 409))
+        (self.root / "TASKS.md").write_text(
+            (self.root / "TASKS.md").read_text(encoding="utf-8") + rows, encoding="utf-8")
+        for i in range(401, 407):
+            self._finish_task(f"T-{i}", offset_s=-600)
+        for i in (407, 408):
+            self._finish_task(f"T-{i}", offset_s=-100)
+        # T-401: resumed builder session still open
+        now = time.time()
+        stamp = lambda s: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(s))
+        bdir = self.root.parent / "artifacts" / "trainworld" / "claude" / "builders" / "t401-20261228-100000"
+        bdir.mkdir(parents=True)
+        (bdir / "state.json").write_text(json.dumps({"name": "t401", "kind": "builder", "tree": "t401",
+                                                     "task": "T-401", "started": stamp(now - 3600)}), encoding="utf-8")
+        (bdir / "guard.log").write_text(f"{stamp(now - 600)} SubagentHandback allow\n"
+                                        f"{stamp(now - 30)} Bash allow git status\n", encoding="utf-8")
+        # T-402, T-403, T-404, T-407, T-408: runner state records sim/ change
+        for tid, tree in (("T-402", "t402"), ("T-403", "t403"), ("T-404", "t404"), ("T-407", "t407"), ("T-408", "t408")):
+            adir = self.root.parent / "artifacts" / "trainworld" / "gemini" / "agents" / f"{tree}-1"
+            adir.mkdir(parents=True)
+            (adir / "state.json").write_text(json.dumps({
+                "name": tree, "tree": tree, "task": tid, "status": "done",
+                "changed": ["trainworld/sim/src/x.rs"], "started": stamp(now - 900),
+            }), encoding="utf-8")
+        rdir = self.root.parent / "artifacts" / "trainworld" / "review"
+        rdir.mkdir(parents=True, exist_ok=True)
+        # T-402: FIX newer than report (-600s) -> blocked
+        (rdir / "t402-T-402-final-20261228-1.md").write_text("1. Bug\nVERDICT: FIX 1\n", encoding="utf-8")
+        (rdir / "t404-T-404-final-20261228-1.md").write_text("Looks good\nVERDICT: PASS\n", encoding="utf-8")
+        # T-407: FIX older (-300s) than newer Fate: done (-100s) -> cleared
+        p407 = rdir / "t407-T-407-code-written-20261228-1.md"
+        p407.write_text("1. Fix edge case\nVERDICT: FIX 1\n", encoding="utf-8")
+        os.utime(p407, (now - 300, now - 300))
+        # T-408: PLAN CHANGE older (-300s) than newer Fate: done (-100s) -> stays blocked
+        p408 = rdir / "t408-T-408-code-written-20261228-1.md"
+        p408.write_text("**1. PLAN CHANGE:** new rule\nVERDICT: FIX 1\n", encoding="utf-8")
+        os.utime(p408, (now - 300, now - 300))
+        # T-406: landed while tree still stands
+        with open(self.root / "notes" / "landings.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60)),
+                                "tree": "t406", "tasks": ["T-406"], "commit": "abc1234"}) + "\n")
+
+        r = watch.tasks.Root(str(self.root))
+        self.assertEqual(sorted(watch.startlist.ready_to_land(r)), ["T-404", "T-405", "T-407"])
+        self.assertEqual(watch.startlist.agent_target(r), (watch.tasks.TARGET_AGENTS, 3))
+        # A new PASS review clears T-408's PLAN CHANGE hold.
+        (rdir / "t408-T-408-final-20261228-2.md").write_text("Looks good\nVERDICT: PASS\n", encoding="utf-8")
+        self.assertEqual(sorted(watch.startlist.ready_to_land(r)), ["T-404", "T-405", "T-407", "T-408"])
+
+    def test_held_and_unfinished_tasks_never_drop_target(self):
+        # 12-28 case: 9 built tasks (4 held for world data, 1 waiting for its next part, 4 ready), plus
+        # one whose newest report says Fate: left and one Code written (not yet reviewed) -> target stays normal.
+        rows = [
+            "- T-301 [P2] {L:x} {waits:world data's night run} World held 1. Open.\n",
+            "- T-302 [P2] {L:x} {waits:world data's night run} World held 2. Open.\n",
+            "- T-303 [P2] {L:x} {waits:world data's night run} World held 3. Open.\n",
+            "- T-304 [P2] {L:x} {waits:world data's night run} World held 4. Open.\n",
+            "- T-305 [P2] {L:x} {after:T-306} Waiting for its next part. Open.\n",
+            "- T-306 [P2] {L:x} Ready 1. Open.\n",
+            "- T-307 [P2] {L:x} Ready 2. Open.\n",
+            "- T-308 [P2] {L:x} Ready 3. Open.\n",
+            "- T-309 [P2] {L:x} Ready 4. Open.\n",
+            "- T-310 [P2] {L:x} Work left after done. Open.\n",
+            "- T-311 [P2] {L:x} Awaiting review. Open.\n",
+        ]
+        (self.root / "TASKS.md").write_text(
+            (self.root / "TASKS.md").read_text(encoding="utf-8") + "".join(rows), encoding="utf-8")
+        for i in range(301, 310):
+            self._finish_task(f"T-{i}")
+        # T-310: earlier Fate: done followed by newer Fate: left -> does not count.
+        self._finish_task("T-310", text="Done.\nFate: done", offset_s=-500)
+        box = watch.reports.Box(str(self.root))
+        rec = box.add("t310", "More work.\nFate: left: next part", task="T-310", kind="gemini")
+        p = Path(box.dir) / f"{rec['id']}.json"
+        rec["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 200))
+        p.write_text(json.dumps(rec), encoding="utf-8")
+        # T-311: Code written only (not yet reviewed / Fate: done) -> does not count.
+        self._finish_task("T-311", text="Code written\ncompiles", offset_s=-400)
+
+        r = watch.tasks.Root(str(self.root))
+        self.assertEqual(sorted(watch.startlist.ready_to_land(r)), ["T-306", "T-307", "T-308", "T-309"])
+        self.assertEqual(watch.startlist.agent_target(r), (watch.tasks.TARGET_AGENTS, 4))
+        self.board([{"name": "a", "task": ""}, {"name": "b", "task": ""}])
+        self.assertEqual(self.line(), "idle: 2 of 7 working. Start: brief.py T-1 | brief.py T-2 | brief.py T-3 | brief.py T-4")
 
     def test_finished_rows_still_count_against_the_launch_limit(self):
         rows = [{"name": f"a{i}", "task": ""} for i in range(watch.tasks.MAX_AGENTS)]

@@ -25,7 +25,7 @@ Read the file in `docs/orchestrator/` named here at its moment, each session:
 
 The one place for knobs that flip; never copy them into DECISIONS.md or handoff.md.
 
-- **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS` and `UPNEXT_MIN` in `tools/tasks.py`. Below the target, start more. Never start more
+- **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS`, `UPNEXT_MIN`, `BACKLOG_AT` and `BACKLOG_TARGET` in `tools/tasks.py`. Below the target, start more. While more than `BACKLOG_AT` finished tasks can land now, the target drops to `BACKLOG_TARGET` (plans and reading only). Never start more
   than the cap. Keep plans ahead of free slots.
 - **Which model does what** (`tools/worker_models.py`):
   - Code follows `code_model` there: Neon (`gemini_agent.py`) for sim-only tasks, Astra (`codex_agent.py`) for the rest, Opus only when

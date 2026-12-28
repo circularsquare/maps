@@ -111,6 +111,20 @@ def verdict(path):
     return result, changes, findings
 
 
+def latest_review_verdict(art, name, tid, since):
+    """(verdict, has_plan_change, mtime) of the newest code-written/final review for (name, tid) at/after since."""
+    files = [out for stage in ("code-written", "final")
+             for out in (art / "review").glob(f"{name}-{tid}-{stage}-*.md")]
+    for out in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
+        mtime = out.stat().st_mtime
+        if mtime < since:
+            break
+        res, changes, _ = verdict(out)
+        if res:
+            return res, bool(changes), mtime
+    return "", False, 0.0
+
+
 def reviewed_patch(art, name, tid, since, *, any_stage=False):
     """A finished read unlocks testing even when the orchestrator must settle its findings by hand."""
     stages = ("code-written", "final") if any_stage else ("code-written",)

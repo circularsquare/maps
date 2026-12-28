@@ -313,7 +313,7 @@ def parking_holds(trees):
             if tree in processes or tree in names or agent_cargo.rust_claim(tree) in names}
 
 
-def busy_trees(root, since=None, *, park=False, exclude_pid=None):
+def busy_trees(root, since=None, *, park=False, exclude_pid=None, runs=None):
     """{lower-cased tree basename: "<run> (<kind>, pid N | session open | resumed <time>)"} for trees whose worker is
     alive now, or showed life at/after `since` (epoch seconds). Includes live full Rust tests."""
     import agent_cargo
@@ -322,7 +322,7 @@ def busy_trees(root, since=None, *, park=False, exclude_pid=None):
     for path in trees:
         if run := agent_cargo.full_run(path):
             out[path.name.lower()] = run
-    for r in runner_runs(root, ALL_RUN_DIRS):
+    for r in (runner_runs(root, ALL_RUN_DIRS) if runs is None else runs):
         tree = _tree_key(r)
         if not tree or (exclude_pid is not None and r.get("pid") == exclude_pid):
             continue

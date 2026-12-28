@@ -113,6 +113,8 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 # The agent count (at most 9, hers 12-24; all nine are never a must): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
 # run. Up next keeps UPNEXT_MIN startable tasks. These are the only copy; docs/orchestrator.md "Current settings" names them.
 TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 6, 9, 4
+# While more than BACKLOG_AT finished tasks can land now, the target drops to BACKLOG_TARGET (plans and reading only).
+BACKLOG_AT, BACKLOG_TARGET = 5, 4
 REASON_MIN_CHARS = 5
 # The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs needs
 # --diagnosis (the premise the failed runs assumed, the observation that tested it, what changed); it then tells the orchestrator to notify Anita, and is not held for her answer.
@@ -406,8 +408,9 @@ def start_candidates(r, ends=None):
 def built_tasks(r, ids):
     """Those of ids whose last build's tree is still there with a report from that build saying the code is written or
     done: waiting to land, so starting it again would build it twice. A failed run or a "Fate: left" one reports too."""
+    launches = run_history.jsonl(Path(r.root) / run_history.LAUNCHES)
     last = {}
-    for row in run_history.jsonl(Path(r.root) / run_history.LAUNCHES):
+    for row in launches:
         if builder_launch(row):
             last.update((t, row) for t in row.get("tasks", []) if t in ids)
     trees = Path(r.root).parent / ".tw-trees"
@@ -419,7 +422,7 @@ def built_tasks(r, ids):
     return {t for t, since in open_.items()
             if any(built and (at := run_history.iso_epoch(rec.get("at"))) is not None and at >= since
                    and (is_code_written(rec) or fate_done(str(rec.get("text", ""))))
-                   for rec, built in task_reports(r, t, recs))}
+                   for rec, built in task_reports(r, t, recs, launches=launches))}
 
 
 PLAN_CALL = "**Call made mid-build, "
@@ -1382,13 +1385,15 @@ def builder_launch(row):
     return not (run_history.readonly_kind(row) or row.get("bench_only"))
 
 
-def task_reports(r, tid, recs=None):
+def task_reports(r, tid, recs=None, launches=None):
     """Task reports in time order (all of them, or those among recs), paired with whether they came from a builder."""
     import builder
-    by_name = {row["name"]: row for row in task_launches(r.root, tid)}
+    rows = task_launches(r.root, tid) if launches is None else [row for row in launches if tid in row.get("tasks", [])]
+    by_name = {row["name"]: row for row in rows}
     for rec in reports.Box(r.root).all() if recs is None else recs:
         kind = rec.get("kind")
-        if rec.get("task") != tid or kind == "message":
+        tids = [x.strip() for x in str(rec.get("task") or "").split(",")]
+        if tid not in tids or kind == "message":
             continue
         worker = kind in WORKER_KINDS or (rec.get("agent_type") == builder.AGENT_TYPE and kind in ("handback", "final-text"))
         yield rec, worker and builder_launch(by_name.get(rec.get("name"), {}))

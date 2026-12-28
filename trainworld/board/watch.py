@@ -93,19 +93,23 @@ FLOOR_EVERY = 300   # idle and upnext are looked at this often as well as hourly
 
 
 def idle_line():
-    """The idle nudge while fewer than tasks.TARGET_AGENTS agents work, else None: every task that can start now, with
-    its command, and tasks to plan for the slots left. Reads files only when called."""
+    """The idle nudge while fewer than startlist.agent_target agents work, else None: every task that can start now,
+    with its command (replaced by Land: while over tasks.BACKLOG_AT finished tasks can land now), and tasks to plan.
+    Reads files only when called."""
     now = startlist.start_now(tasks.Root(str(tw())))
     work = []
     if now["builds"]:
         work.append("Start: " + " | ".join(now["builds"]))
+    if now["land"]:
+        work.append("Land: " + ", ".join(now["land"]))
     if now["plans"]:
         work.append("Plan: " + ", ".join(now["plans"]))
     if now["over"]:
         work.append(f"{now['over']} on the board (max {tasks.MAX_AGENTS}): release finished agents")
     if now["free"] <= 0 or not work:
         return None
-    return f"idle: {now['running']} of {tasks.TARGET_AGENTS} working. " + ". ".join(work)
+    why = f" ({now['waiting']} wait to land; plans and reading only)" if now["waiting"] > tasks.BACKLOG_AT else ""
+    return f"idle: {now['running']} of {now['target']} working{why}. " + ". ".join(work)
 
 
 def upnext_line():
@@ -220,20 +224,18 @@ def land_lines(told):
     r = tasks.Root(str(root))
     trees = root.parent / ".tw-trees"
     unread = {rec["id"]: rec for rec in reports.Box(r.root).unread()}
-    busy = run_history.busy_trees(r.root)
     ends = tasks.ends_of(r, [])
-    runs = sorted(run_history.runner_runs(str(root)), key=lambda s: run_history.latest_start(s) or 0)
+    runs = sorted(run_history.runner_runs(str(root), run_history.ALL_RUN_DIRS),
+                  key=lambda s: run_history.latest_start(s) or 0)
+    can_land = set(startlist.ready_to_land(r, ends, runs=runs))
     sim = {s.get("tree") for s in runs if any(f.startswith("trainworld/sim/") for f in s.get("changed") or [])}
     ready = {}
-    for t, s in {s.get("tree"): s for s in runs}.items():
+    for t, s in {s.get("tree"): s for s in runs if s.get("kind") != "builder"}.items():
         rec = unread.get(s.get("report"))
-        if not t or t.lower() in busy or s.get("status") != "done" or not rec or not (trees / t).is_dir():
-            continue
-        if tasks.is_code_written(rec):
+        if not t or s.get("status") != "done" or not rec:
             continue
         ids = _task_ids(s.get("task"))
-        if not ids or any(tid not in ends["heads"] or tasks.blocker(tid, ends["heads"][tid], ends)
-                          or tasks.open_work(r, tid, tree=trees / t) for tid in ids):
+        if not ids or any(tid not in can_land or tasks.open_work(r, tid, tree=trees / t) for tid in ids):
             continue
         if reports.unfiled_refusal(r.root, [u for u in unread.values() if u is rec or u.get("task") in ids]):
             continue

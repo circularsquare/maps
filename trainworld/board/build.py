@@ -204,12 +204,24 @@ def wait_status(t, ends):
     return "after" if pending else "ready"
 
 
+def _hold_reason(t, ends):
+    """Why a built/taken task is held (non-Anita {waits:}, open {after:}, or unfinished rebuild job), or None."""
+    if any(map(task_tool.her_wait, t["waits"])):
+        return None
+    if t["waits"]:
+        return t["waits"][0]
+    if ends is not None:
+        rest = " ".join(f"{{after:{body}}}" for body in t["after"])
+        return task_tool.blocker(t["id"], rest, ends)
+    return f"after {', '.join(t['after'])}" if t["after"] else None
+
+
 def task_status(t, busy, ends=None, built=()):
-    """busy: the ids something is running on; built: open ids whose worker's last report is built and unlanded."""
+    """busy: the ids something is running on; built: open ids that can land now."""
     if t["id"] in busy:
         return "progress"
     status = wait_status(t, ends)
-    return "waiting" if (t["taking"] or t["id"] in built) and status != "you" else status
+    return "waiting" if (t["taking"] or t["id"] in built) and status == "ready" else status
 
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -537,10 +549,6 @@ def short(text):
     return s[:ROW_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:.(") + "…"
 
 
-def _is_built_report(rec):
-    return bool(rec) and (task_tool.is_code_written(rec) or task_tool.fate_done(str(rec.get("text") or "")))
-
-
 def _resumed_builder_items(root, live_agents, raw_agents, tasks_by_id, runs, launch_trees):
     fresh, bnames = startlist.fresh_builders(str(root))
     if not fresh:
@@ -563,63 +571,32 @@ def _resumed_builder_items(root, live_agents, raw_agents, tasks_by_id, runs, lau
     return out
 
 
-def _built_unlanded(root, tasks_by_id, open_trees, launches):
-    """{tid: waiting item} for open tasks whose latest builder launch's tree is open, whose last worker report
-    since that launch says Code written or Fate: done, and that have no landing row at or after that report."""
+def _built_unlanded(root, tasks_by_id, open_trees, launches, ends=None, runs=None, busy_trees=None):
+    """{tid: (item, info)} from startlist.built_unlanded — the single can-land rule."""
     if not open_trees or not launches:
         return {}
-    last = {}
-    for row in launches:
-        if task_tool.builder_launch(row):
-            for tid in row.get("tasks") or []:
-                if tid in tasks_by_id:
-                    last[tid] = row
-    open_ = {}
-    for tid, row in last.items():
-        tree = str(row.get("tree") or task_tool.task_tree(tid))
-        at = run_history.iso_epoch(row.get("t"))
-        if tree.lower() in open_trees and at is not None:
-            open_[tid] = (row, tree, at)
-    if not open_:
-        return {}
-    land_at, land_tree = {}, {}
-    for row in run_history.jsonl(Path(root) / run_history.LANDINGS):
-        t = run_history.iso_epoch(row.get("t") or row.get("at"))
-        if t is None:
-            continue
-        for tid in run_history.landing_tasks(row) | {str(x).strip() for x in row.get("left") or [] if str(x).strip()}:
-            land_at[tid] = max(land_at.get(tid, -1), t)
-        if tk := str(row.get("tree") or "").strip().lower():
-            land_tree[tk] = max(land_tree.get(tk, -1), t)
-    recs = reports.Box(str(root)).since(min(at for _, _, at in open_.values()))
     r = task_tool.Root(str(root))
-    out = {}
-    for tid, (launch, tree, since) in open_.items():
-        latest = None
-        for rec, built in task_tool.task_reports(r, tid, recs):
-            rat = run_history.iso_epoch(rec.get("at"))
-            if built and rat is not None and rat >= since:
-                latest = (rec, rat)
-        if not latest:
-            continue
-        rec, rat = latest
-        if not _is_built_report(rec) or max(land_at.get(tid, -1), land_tree.get(tree.lower(), -1)) >= rat:
-            continue
-        out[tid] = {
-            "name": str(rec.get("name") or launch.get("name") or ""),
+    if ends is None:
+        ends = task_tool.ends_of(r, [])
+    found = startlist.built_unlanded(r, ends, open_trees=open_trees, launches=launches, runs=runs, busy=busy_trees)
+    return {
+        tid: ({
+            "name": str(info["report"].get("name") or info["launch"].get("name") or ""),
             "task": tid,
-            "tree": tree,
+            "tree": info["tree"],
             "stage": "waiting",
             "stage_label": "Written",
             "doing": _agent_doing({"task": tid}, tasks_by_id),
-            "started": str(launch.get("t") or ""),
-            "reported": str(rec.get("at") or ""),
-        }
-    return out
+            "started": str(info["launch"].get("t") or ""),
+            "reported": str(info["report"].get("at") or ""),
+        }, info)
+        for tid, info in found.items()
+        if tid in tasks_by_id
+    }
 
 
 def _waiting_items(root, live_names, raw_agents, tasks_by_id, busy, runs, ends, built_waiting=None):
-    """Stopped board-live.json rows (cut to waiting tasks) plus released tasks that are built and not landed."""
+    """Waiting to land shows only what can land (info['can_land']); held/unreviewed/unfinished items go under Held."""
     stopped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
     built_waiting = built_waiting or {}
     out, seen_tids = [], set()
@@ -629,27 +606,58 @@ def _waiting_items(root, live_names, raw_agents, tasks_by_id, busy, runs, ends, 
         reports_by_name = reports.Box(str(root)).latest_by_name(stopped)
         for a in stopped:
             tids = TASK_TOKEN_RE.findall(str(a.get("task") or ""))
-            waiting = [tid for tid in tids
-                       if tid in tasks_by_id and task_status(tasks_by_id[tid], busy, ends, built_waiting) == "waiting"]
-            if tids and not waiting:
+            if not tids:
                 continue
-            seen_tids.update(waiting)
-            task = ", ".join(waiting)
             latest = run_history._latest_runner(a, runs)
             report = reports_by_name.get(a.get("name")) or {}
-            out.append({
-                "name": str(a.get("name") or ""),
-                "task": task,
-                "tree": str(a.get("tree") or ""),
-                "stage": "waiting",
-                "stage_label": "Written" if _is_built_report(report) else "Waiting",
-                "doing": _agent_doing({**a, "task": task}, tasks_by_id),
-                "started": str(a.get("started") or ""),
-                "reported": report.get("at") or _local_to_iso((latest or {}).get("ended")),
-            })
-    for tid, item in built_waiting.items():
-        if tid not in seen_tids and task_status(tasks_by_id[tid], busy, ends, built_waiting) == "waiting":
+            reported = report.get("at") or _local_to_iso((latest or {}).get("ended"))
+            awaiting_review = bool(report) and task_tool.is_code_written(report)
+            fate = task_tool.fate_of(str(report.get("text") or "")) if report else None
+            for tid in tids:
+                if tid not in tasks_by_id or tid in busy or tid in seen_tids:
+                    continue
+                t = tasks_by_id[tid]
+                if wait_status(t, ends) == "you":
+                    continue
+                if tid in built_waiting:
+                    item, info = built_waiting[tid]
+                    if info["busy"]:
+                        continue
+                    seen_tids.add(tid)
+                    if info["can_land"]:
+                        out.append(item)
+                    else:
+                        out.append({**item, "stage": "held", "stage_label": "Held",
+                                    "reason": info["hold"] or _hold_reason(t, ends) or "not finished"})
+                    continue
+                if not t["taking"]:
+                    continue
+                seen_tids.add(tid)
+                why = (_hold_reason(t, ends)
+                       or ("awaiting review" if awaiting_review else None)
+                       or ("work left" if fate and fate[1][5:].strip() != "done" else "stopped"))
+                out.append({
+                    "name": str(a.get("name") or ""),
+                    "task": tid,
+                    "tree": str(a.get("tree") or ""),
+                    "stage": "held",
+                    "stage_label": "Held",
+                    "reason": why,
+                    "doing": _agent_doing({**a, "task": tid}, tasks_by_id),
+                    "started": str(a.get("started") or ""),
+                    "reported": reported,
+                })
+    for tid, (item, info) in built_waiting.items():
+        if tid in seen_tids or tid in busy or info["busy"]:
+            continue
+        t = tasks_by_id[tid]
+        if wait_status(t, ends) == "you":
+            continue
+        if info["can_land"]:
             out.append(item)
+        else:
+            out.append({**item, "stage": "held", "stage_label": "Held",
+                        "reason": info["hold"] or _hold_reason(t, ends) or "held"})
     return sorted(out, key=lambda it: (it["started"] or it["reported"], it["name"]))
 
 
@@ -729,8 +737,10 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
             out.append(it)
 
     out.sort(key=lambda it: (STAGE_RANK[it["stage"]], it.get("started") or "", it["name"]))
+    busy_trees = {k for it in (*(live_agents or []), *out) if (k := run_history._tree_key(it))}
     out.extend(_waiting_items(root, live_names, raw_agents, tasks_by_id, _names_by_task([*(live_agents or []), *out]),
-                              runs, ends, _built_unlanded(root, tasks_by_id, open_trees, launches)))
+                              runs, ends, _built_unlanded(root, tasks_by_id, open_trees, launches, ends=ends,
+                                                          runs=runs, busy_trees=busy_trees)))
     for it in out:
         for key in ("doing", "topic"):
             if (whole := it.get(key)) and (cut := short(whole)) != whole:
@@ -793,8 +803,9 @@ def main():
     tasks = parse_tasks(tasks_text, ends)
     tasks_by_id = {t["id"]: t for t in tasks}
     rows = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=runs, ends=ends)
-    running = [r for r in rows if r["stage"] != "waiting"]
+    running = [r for r in rows if r["stage"] not in ("waiting", "held")]
     waiting = [r for r in rows if r["stage"] == "waiting"]
+    held = [r for r in rows if r["stage"] == "held"]
     busy = _names_by_task([*agents, *running])
     built_ids = {tid for it in waiting for tid in TASK_TOKEN_RE.findall(it["task"])}
     task_stage = {}
@@ -864,6 +875,7 @@ def main():
         out_lines.append(ln)
 
     r = task_tool.Root(Path(args.tasks).resolve().parent)
+    target, _ = startlist.agent_target(task_tool.Root(str(live_root)), ends, ready=sorted(built_ids))
     for tid, why in task_tool.startable_upnext(r, task_tool.start_candidates(r, ends)[1])[1].items():
         if tid in task_out:
             task_out[tid]["blocked_by"] = why
@@ -886,7 +898,8 @@ def main():
         "tasks": task_out,
         "upnext": [i for i in task_tool.chain_first(live.get("upnext") or [], heads) if i in task_out],
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
-                 "builds": builds, "agents": agents, "running": running, "waiting": waiting,
+                 "builds": builds, "agents": agents, "running": running, "waiting": waiting, "held": held,
+                 "target": target, "target_base": task_tool.TARGET_AGENTS,
                  "runs": live.get("runs") or []},
         "cores": co,
         "rebuildq": queue,

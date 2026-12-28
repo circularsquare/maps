@@ -498,10 +498,12 @@ def section_changelog(root, out):
     out.append(f"  {len(items) - hidden} unpublished items ({hidden} hidden); `changelog.py list` shows them")
 
 
-def board_line(board):
+def board_line(board, target=None, waiting=0):
     ags = (board or {}).get("agents") or []
     q = (board or {}).get("upnext") or []
-    return (f"board: {len(ags)} agents (target {tasks.TARGET_AGENTS})"
+    t = tasks.TARGET_AGENTS if target is None else target
+    why = f", {waiting} wait to land" if waiting > tasks.BACKLOG_AT else ""
+    return (f"board: {len(ags)} agents (target {t}{why})"
             + (f"; up next {', '.join(q[:4])}" + (f" +{len(q) - 4}" if len(q) > 4 else "") if q else "; up next empty"))
 
 
@@ -724,8 +726,14 @@ def main(argv=None):
     except Exception:  # noqa: BLE001 (sandboxed status must never fail on queue state)
         pass
     board = jload(os.path.join(live_root, "notes", "board-live.json"))
+    root_obj = tasks.Root(live_root)
     if board:
-        board["upnext"] = tasks.chain_first(board.get("upnext") or [], tasks.open_heads(tasks.Root(live_root)))
+        board["upnext"] = tasks.chain_first(board.get("upnext") or [], tasks.open_heads(root_obj))
+    try:
+        import startlist
+        target, waiting = startlist.agent_target(root_obj)
+    except (OSError, ValueError):
+        target, waiting = tasks.TARGET_AGENTS, 0
     t0 = time.time()
     out = [f"handoff status {datetime.now().strftime('%Y-%m-%d %H:%M')} local (orchestrator on the board: {(board or {}).get('orchestrator', '?')})"]
     head = section_git(main_tree, out)
@@ -748,7 +756,7 @@ def main(argv=None):
             out.append("unsent messages:")
             out += [f"  {ln}" for ln in unsent_inbox]
         section_actions(live_root, out)
-        out.append(board_line(board))
+        out.append(board_line(board, target=target, waiting=waiting))
         out.append("agent runs:")
         out += worker_lines(rows, procs, t0, cap=6)
         out.append(landing)
@@ -768,7 +776,8 @@ def main(argv=None):
     out.append("tree health (runs, agent hours, files changed, commits behind):")
     section_health(live_root, main_tree, board, out)
     section_build_times(main_tree, out, t0)
-    out.append("agents on the board:")
+    why = f", {waiting} wait to land" if waiting > tasks.BACKLOG_AT else ""
+    out.append(f"agents on the board (target {target}{why}):")
     section_agents(board, out)
     out.append("agent runs (gemini_agent.py / claude_agent.py list; audits from the process list):")
     out += worker_lines(rows, procs, t0)

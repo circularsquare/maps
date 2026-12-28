@@ -132,7 +132,7 @@ class RunningNowTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in running if r.get("task") == "T-103"), 1)
 
         self.assertEqual(by_task["T-101"]["stage"], "building")
-        self.assertEqual(by_task["T-102"]["stage"], "waiting")
+        self.assertEqual(by_task["T-102"]["stage"], "held")
         self.assertTrue(by_task["T-102"].get("reported"))
         self.assertEqual(by_task["T-103"]["stage"], "review")
         self.assertEqual(by_task["T-103"]["doing"], "close check")
@@ -164,18 +164,25 @@ class RunningNowTests(unittest.TestCase):
             folder = self.root / "notes" / "agent-reports"
             folder.mkdir(parents=True, exist_ok=True)
             at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0 + 60))
-            (folder / "r-1.json").write_text(json.dumps({"name": "t101", "at": at, "text": handback}), encoding="utf-8")
+            (folder / "r-1.json").write_text(json.dumps({
+                "name": "t101", "task": "T-101", "kind": "handback", "agent_type": "tw-builder",
+                "at": at, "text": handback,
+            }), encoding="utf-8")
+            with open(self.root / "notes" / "launches.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0)),
+                                    "name": "t101", "tasks": ["T-101"], "tree": "t101"}) + "\n")
         if resumed:
             lines.append(f"{stamp(time.time())} Bash allow x")
         (run / "guard.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
         row = {"name": "t101", "task": "T-101", "tree": "t101",
                "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0))}
         live = build.filter_live_agents([row], root=self.root)
-        rows = build.build_running(live, [row], self.tasks_by_id, [], None, root=self.root, procs=[])
+        wt = [{"name": "maps", "main": True}, {"name": "t101", "main": False}]
+        rows = build.build_running(live, [row], self.tasks_by_id, wt, None, root=self.root, procs=[])
         return rows[0]["stage_label"]
 
-    def test_handed_back_unfinished_says_waiting(self):
-        self.assertEqual(self._row_after("Paused: half done.\nFate: left: the rest\nEND OF REPORT"), "Waiting")
+    def test_handed_back_unfinished_says_held(self):
+        self.assertEqual(self._row_after("Paused: half done.\nFate: left: the rest\nEND OF REPORT"), "Held")
 
     def test_handed_back_finished_says_written(self):
         self.assertEqual(self._row_after("Done.\nFate: done\nEND OF REPORT"), "Written")
@@ -184,8 +191,8 @@ class RunningNowTests(unittest.TestCase):
         board_helpers.add(self.root, "rows", "helper", task="T-102", topic="the checks")
         row = {"name": "t101", "task": "T-101, T-102", "tree": "t101"}
         rows = build.build_running([], [row], self.tasks_by_id, [], None, root=self.root, procs=[])
-        self.assertEqual([(r["stage"], r["task"]) for r in rows], [("helper", "T-102"), ("waiting", "T-101")])
-        busy = build._names_by_task([r for r in rows if r["stage"] != "waiting"])
+        self.assertEqual([(r["stage"], r["task"]) for r in rows], [("helper", "T-102"), ("held", "T-101")])
+        busy = build._names_by_task([r for r in rows if r["stage"] not in ("waiting", "held")])
         self.assertEqual([build.task_status(self.tasks_by_id[i], busy) for i in ("T-101", "T-102")],
                          ["waiting", "progress"])
 
@@ -414,7 +421,7 @@ class RunningNowTests(unittest.TestCase):
         self._add_report("t106", "T-106", "Code written\ncompiles", self._iso(-600))
         self._write_state("gemini", "t106", "t106", "T-106", status="done", pid=99999999)
         raw_t106 = {"name": "t106", "task": "T-106", "tree": "t106", "started": self._iso(-900)}
-        # T-108 waits on Anita -> stays in "you"; T-109 waits on another task -> built task still waits to land
+        # T-108 waits on Anita -> stays in "you"; T-109 waits on another task -> held apart with its reason
         self._add_launch("t108", "T-108", "t108", -900)
         self._add_report("t108", "T-108", "Done.\nFate: done", self._iso(-600))
         self._add_launch("t109", "T-109", "t109", -900)
@@ -424,12 +431,50 @@ class RunningNowTests(unittest.TestCase):
         rows = build.build_running([], [raw_t106], self.tasks_by_id, wt, None, root=self.root, procs=[])
         by_task = {r["task"]: r for r in rows}
         self.assertEqual(sorted(by_task), ["T-101", "T-102", "T-106", "T-109"])
-        for tid in ("T-101", "T-102", "T-106", "T-109"):
-            self.assertEqual((by_task[tid]["stage"], by_task[tid]["stage_label"]), ("waiting", "Written"))
+        self.assertEqual((by_task["T-101"]["stage"], by_task["T-101"]["stage_label"]), ("waiting", "Written"))
+        for tid in ("T-102", "T-106"):
+            self.assertEqual((by_task[tid]["stage"], by_task[tid]["stage_label"], by_task[tid]["reason"]),
+                             ("held", "Held", "awaiting review"))
+        self.assertEqual((by_task["T-109"]["stage"], by_task["T-109"]["stage_label"], by_task["T-109"]["reason"]),
+                         ("held", "Held", "waits for T-101, still open"))
         self.assertEqual(sum(1 for r in rows if r["task"] == "T-106"), 1)
         self.assertEqual(by_task["T-101"]["doing"], "Building task.")
-        self.assertEqual(build.task_status(self.tasks_by_id["T-109"], {}, None, set(by_task)), "waiting")
+        waiting_ids = {r["task"] for r in rows if r["stage"] == "waiting"}
+        self.assertEqual(waiting_ids, {"T-101"})
+        self.assertEqual(build.task_status(self.tasks_by_id["T-109"], {}, None, waiting_ids), "after")
         self.assertEqual(build.task_status(self.tasks_by_id["T-108"], {}, None, {"T-108"}), "you")
+
+    def test_held_built_tasks_stand_apart_with_reason_and_target_stays_normal(self):
+        # 12-28 case: 9 built tasks (4 held for world data, 1 waiting on open task, 4 ready) -> Waiting to land has 4, Held has 5, target stays 6.
+        lines = ["# Tasks\n\n"]
+        for i in range(1, 5):
+            lines.append(f"- T-{200 + i} [P2] {{L:x}} {{waits:world data's night run}} World held {i}.\n")
+        lines.append("- T-205 [P2] {L:x} {after:T-206} Waits on next part.\n")
+        for i in range(6, 10):
+            lines.append(f"- T-{200 + i} [P2] {{L:x}} Ready to land {i}.\n")
+        text = "".join(lines)
+        (self.root / "TASKS.md").write_text(text, encoding="utf-8")
+        r = tasks.Root(str(self.root))
+        ends = tasks.ends_of(r, [])
+        tasks_by_id = {t["id"]: t for t in build.parse_tasks(text, ends)}
+        wt = [{"name": "maps", "main": True}]
+        for i in range(1, 10):
+            tid, tree = f"T-{200 + i}", f"t{200 + i}"
+            (self.maps / ".tw-trees" / tree).mkdir(parents=True, exist_ok=True)
+            self._add_launch(tree, tid, tree, -900)
+            self._add_report(tree, tid, "Done.\nFate: done", self._iso(-600))
+            wt.append({"name": tree, "main": False})
+
+        rows = build.build_running([], [], tasks_by_id, wt, None, root=self.root, procs=[], ends=ends)
+        waiting = [row for row in rows if row["stage"] == "waiting"]
+        held = [row for row in rows if row["stage"] == "held"]
+        self.assertEqual(sorted(row["task"] for row in waiting), ["T-206", "T-207", "T-208", "T-209"])
+        self.assertTrue(all(row.get("reported") for row in waiting))
+        self.assertEqual(sorted(row["task"] for row in held), ["T-201", "T-202", "T-203", "T-204", "T-205"])
+        held_by_task = {row["task"]: row for row in held}
+        self.assertEqual(held_by_task["T-201"]["reason"], "waits for world data's night run")
+        self.assertEqual(held_by_task["T-205"]["reason"], "waits for T-206, still open")
+        self.assertEqual(build.startlist.agent_target(r, ends), (tasks.TARGET_AGENTS, 4))
 
     def test_landing_round_shows_all_trees_before_lock_and_ignores_quoted_and_dry_run(self):
         self._add_launch("t101b", "T-101", "t101b", -900)

@@ -653,7 +653,13 @@ function renderStrip() {
   strip.append(row(`Running now ${running.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
     running.length ? stripItems(running) : el('span', { class: 'quiet' }, 'None running')));
   const waiting = live.waiting || [];
-  if (waiting.length) strip.append(row(`Waiting to land ${waiting.length}`, stripItems(waiting)));
+  if (waiting.length) {
+    const note = live.target != null && live.target_base != null && live.target < live.target_base
+      ? el('span', { class: 'sitem time' }, `target ${live.target} (usually ${live.target_base})`) : null;
+    strip.append(row(`Waiting to land ${waiting.length}`, note, stripItems(waiting)));
+  }
+  const held = live.held || [];
+  if (held.length) strip.append(row(`Held ${held.length}`, stripItems(held)));
 
   const wt = DATA.worktrees || [];
   if (wt.length) {
@@ -687,12 +693,12 @@ function stripItems(rows) {
     const doing = a.doing || '';
     const g = !a.task ? null : groups.find((x) => x.task === a.task && x.stage === stage && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
     if (g) g.names.push(a.name);
-    else groups.push({ task: a.task, topic: a.topic || '', full: a.full || null, stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
+    else groups.push({ task: a.task, topic: a.topic || '', full: a.full || null, reason: a.reason || '', stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
   }
   return groups.map((g) => {
     const badge = el('span', { class: `stage st-${g.stage}` }, g.stageLabel);
-    const timing = g.stage === 'waiting' && g.reported
-      ? el('span', { class: 'time' }, ` reported ${ago(g.reported)}`)
+    const timing = (g.stage === 'waiting' || g.stage === 'held') && g.reported
+      ? el('span', { class: 'time' }, ` ${g.stage === 'waiting' ? 'waiting' : 'reported'} ${ago(g.reported)}`)
       : (g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : (g.age ? el('span', { class: 'time' }, ` ${g.age}`) : null));
     if (g.stage === 'helper' && !g.task) {
       return el('span', { class: 'sitem agent' }, badge, ' ', el('b', { title: g.full }, `helper: ${g.topic || g.names.join(', ')}`), timing);
@@ -701,6 +707,7 @@ function stripItems(rows) {
       badge, ' ',
       g.task ? taskLink(g.task) : el('b', {}, g.names.join(', ')),
       g.doing ? el('span', { class: 'doing', title: g.full }, ' ', rich(g.doing)) : null,
+      g.reason ? el('span', { class: 'time' }, ` — ${g.reason}`) : null,
       g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
       timing);
   });
