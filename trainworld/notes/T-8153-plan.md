@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-28 12:17 (orchestrator, to t8153):** Yes: one more browser try. Pick the track panels on a piece clear of the station (177 or its neighbour between two stations), check the line lists on the four tracks and the Speed hovers against the station panel, and take one screenshot. No code change and no other rerun unless that shows a fault. Then report in 8 lines with Fate.
 
+**Call made mid-build, 12-28 12:21 (orchestrator, to t8153):** One last short look, authorized: with no build tool active (plain pointer mode, not the Select tool), do a real mouse click through play.mjs at the pixel of piece 177, fraction 0.1, which you verified by hovering; a first click picks all four tracks, a second click at each track's own pixel picks that one track. Read the panel's line list for slots 1 to 4 and take one screenshot. Expected: line 17 on the outer two only, line 33 on the tracks it runs through. If the panel can't be opened in two tries, stop and report exactly what the click did. No code change. Report in 6 lines with Fate: done if the lists are right.
+
 Written 2026-12-28 against master db5135510, by reading. Nothing was built or run. One landing. Sim paths are under `trainworld/sim/src/track/`, app
 paths under `trainworld/app/src/`.
 
