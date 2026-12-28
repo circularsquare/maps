@@ -136,39 +136,15 @@ Nothing a player would see.
 ## Edit time and derived state
 Edit time: unchanged; landing C only removes a switch that is off outside tests. Derived state: none added.
 
+## Settled after the check (wins over the text above)
+- Three tasks now: T-7592 is landing A, T-8080 landing B, T-8081 landing C. They share no file.
+- Landing B leaves `tools/aws/guard.py` as it is (a safety hook, hers); the report says which of its lines then names something gone. It tidies the `r7a.medium` and `WEB` leftovers of the fuzz run.
+- Landing C's drawing tests with `--save` need the save inside the tree's scratch: copy `player-typical.save` there with worker_copy.py. The cloud builder has no save: the orchestrator runs those five here.
+
 ## Production files
-**Landing A**
 - `trainworld/checks/t1174-panic-recover.mjs`
 - `trainworld/docs/architecture.md`
-- `trainworld/notes/T-7592.md` (new)
-
-**Landing B**
-- `trainworld/tools/perf_compare.mjs`
-- `trainworld/tools/perf_compare.test.mjs`
-- `trainworld/tools/perf_bench.mjs`
-- `trainworld/tools/aws/bench.py`
-- `trainworld/tools/aws/userdata/bench.sh`
-- `trainworld/tools/aws/guard.py`
-- `trainworld/tools/aws/benchdata/typical.txt` (new)
-- `trainworld/tools/aws/daily_fuzz.py` (deleted)
-- `trainworld/tools/aws/daily_task.ps1` (deleted)
-- `trainworld/docs/aws.md`
-- `trainworld/docs/code-map.md`
-- `trainworld/docs/orchestrator/publish.md`
-
-**Landing C**
-- `trainworld/sim/src/demand/api/tests.rs#transfers_real_network#complexes_real_network#left_behind_real_network#nyc_day`
-- `trainworld/sim/src/demand/everyday/tests.rs#everyday_real_network#ferry_fans_real_cost`
-- `trainworld/sim/src/demand/intercity/tests.rs#intercity_real_network_outputs`
-- `trainworld/sim/src/demand/trip/tests.rs#trip_real_network`
-- `trainworld/sim/src/demand/kernel/assign.rs#*`
-- `trainworld/sim/src/demand/kernel/tests.rs#*`
-- `trainworld/sim/src/demand/everyday.rs#*`
-- `trainworld/sim/src/demand/intercity/pass.rs#*`
-- `trainworld/sim/src/track/wasm/places_tests.rs#places_nyc_px_steps_and_single_owner#places_nyc_woodside_is_one_bundle_until_it_opens#places_real_save_settled_lines_dont_overlap#places_real_save_zoomed_out_lines_keep_their_slots#places_real_save_traffic_covers_less_in_its_own_slots#places_nyc_table_closes_every_joint`
-- `trainworld/docs/demand-views.md`
-
-The four `#*` entries are one-line edits. I didn't confirm the enclosing function names, so the builder should narrow them.
+- `trainworld/notes/T-7592.md`
 
 ## Done and tests
 - **A:** `node trainworld/checks/t1174-panic-recover.mjs <tree's dev server>` passes twice on the typical save with 2 solving workers, so claim 3 cores. It must show the same trips after each restart, a station still answering and no console errors. The report gives its minutes.
