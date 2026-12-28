@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-28 12:28 (orchestrator, to t7883b):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7883b-T-7883-code-written-20261228122417692214-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-28 12:29 (orchestrator, answering t7883b's question 1):** Leave it to New modes, as the plan says: no raw item. Say in the report that none was added and why, so the landing doesn't ask again. Question: "Resume says finish changelog, approved plan says no item beyond the new modes one. I see no collective new modes item mentioning cables in next.json. Should I add a raw track item for folding into the group, or leave it to New modes? I recommend leaving it to New modes as planned unless you want the raw item."
+
 Written 12-28 by reading master e3a608b04; nothing was run. Checked the same night (notes/T-7883-draw-check.md): its fixes are in the text below, read against T-7302 landing 2's tree at 0da516b66, and line numbers are that tree's. Stage 1 is in (a2c502f43). Design: notes/T-7883-track-design.md. For stage 1's builder (Opus).
 
 **After T-7302 landing 2**, which rewrites the same map files (37 of them in its tree). **It can run beside T-7795**: they share only docs/ui-map.md. **Before T-7999**, which adds a look in the same places.
