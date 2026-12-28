@@ -560,20 +560,6 @@ impl Network {
         Some((side, if self.node_ok(n) && self.by_track(n) { self.arrive_place(n, side, t) } else { None }))
     }
 
-    /// Fill in a re-closed loop's cleared first stop (`side == EXACT_ONLY`) from where its routed `path` stands first
-    /// (`start_stand`, `prev_last` the hop it came in on).
-    pub fn fill_first_exact_stop(&self, run: &mut [RunStop], prev_last: Option<PathEntry>, path: &[PathEntry]) {
-        let Some(first) = run.first_mut() else { return };
-        if first.side != EXACT_ONLY {
-            return;
-        }
-        let Some((side, place)) = self.start_stand(prev_last, path) else { return };
-        first.side = side;
-        if self.by_track(first.node) {
-            first.place = place;
-        }
-    }
-
     /// Whether any track joins two nodes, whatever way a train would have to turn on it (T-2895).
     pub fn joined(&self, a: u32, b: u32) -> bool {
         self.joined_by(a, b, true)

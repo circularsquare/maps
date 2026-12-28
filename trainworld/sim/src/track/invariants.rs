@@ -246,8 +246,9 @@ impl Network {
         if n0 != s0.node && n0 != s0.serves {
             return Some((0, s0.node, format!("the run leaves from node {n0}")));
         }
-        let unknown = came_in.is_none() && !exact_closed(run) && other;
-        if s0.side < EXACT_ONLY && !unknown {
+        // (a loop's lap starts at its closing stop, looked at below as trains arrive there)
+        let known = !exact_closed(run) && (came_in.is_some() || !other);
+        if s0.side < EXACT_ONLY && known {
             if let Some((side, place)) = self.start_stand(came_in, path) {
                 if side != s0.side || (self.by_track(n0) && s0.place.is_some() && place != s0.place) {
                     return Some((0, s0.node, format!("stored side {} place {:?}, stands at side {side} place {place:?}", s0.side, s0.place)));

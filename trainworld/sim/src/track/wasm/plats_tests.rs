@@ -130,7 +130,7 @@ fn real_auto_beats_departing_copy() {
     d.circuit.update_runs(&a.w.net, |runs| runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32);
     assert_eq!(at, Some((1, 1)));
-    super::platforms::move_visit(&a.w.net, &mut d, at.unwrap(), t, old.side, Some(others[1]));
+    super::platforms::move_visit(&mut d, at.unwrap(), t, old.side, Some(others[1]));
     assert_eq!(d.circuit.runs()[1][2], old);
     assert_eq!(d.circuit.runs()[1][1], RunStop::pinned(t, old.side, Some(others[1])));
 
@@ -138,7 +138,7 @@ fn real_auto_beats_departing_copy() {
     d.circuit.update_runs(&a.w.net, |runs| runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32);
     assert_eq!(at, Some((1, 2)));
-    super::platforms::move_visit(&a.w.net, &mut d, at.unwrap(), t, old.side, Some(others[2]));
+    super::platforms::move_visit(&mut d, at.unwrap(), t, old.side, Some(others[2]));
     assert_eq!(d.circuit.runs()[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
 }
 
@@ -1076,7 +1076,7 @@ fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
 #[test]
 #[ignore]
 fn t7152_tashkent_load_fills_blank_exact_stop() {
-    use crate::track::runs::{exact_stop_blank, leave_copy};
+    use crate::track::runs::{exact_stop_blank, lap_start};
     use crate::track::wasm::platforms::PLAT_VISIT_STRIDE;
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let save = format!("{root}/../../../artifacts/trainworld/scratch/d-stops/tashkent-1126.save");
@@ -1086,10 +1086,9 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
     for l in a.rail_lines() {
         let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
         checked += 1;
-        let balloon = d.balloon();
         for r in 0..2 {
             for i in 0..d.circuit.runs()[r].len() {
-                if exact_stop_blank(&d.circuit, r, i, balloon) {
+                if exact_stop_blank(&d.circuit, r, i) {
                     assert!(
                         a.w.net.facing_stand(d.circuit.runs()[r][i].node, i.checked_sub(1).map(|k| d.circuit.runs()[r][k].node), (i + 1 < d.circuit.runs()[r].len()).then(|| d.circuit.runs()[r][i + 1].node)).is_none(),
                         "line {l} run {r}[{i}] still blank despite competing side: {:?}",
@@ -1111,7 +1110,7 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
             let key = (c[0] as u32, c[1] as u8, c[2] as u32);
             let (r, i) = (c[3] as usize, c[4] as usize);
             assert!(lit.contains(&key), "line {l}: pair {key:?} not in lit line_platforms");
-            assert!(!leave_copy(made[r], i, balloon), "line {l}: pair ({r}, {i}) is a leave copy");
+            assert!(!lap_start(made[r], i), "line {l}: pair ({r}, {i}) starts a lap");
             paired.insert(key);
         }
         assert_eq!(paired, lit, "line {l}: lit platforms without pairs or vice versa");

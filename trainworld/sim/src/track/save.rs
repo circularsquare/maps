@@ -425,7 +425,7 @@ pub const BLOCKS: [Block; 78] = [
     after(blocks::late::default_circles, rw(b"LBL1", blocks::late::write_lbl1, blocks::late::read_lbl1)),
     rw(b"LKU1", blocks::late::write_lku1, blocks::late::read_lku1),
     rw(b"LXD1", blocks::late::write_lxd1, blocks::late::read_lxd1),
-    after(blocks::late::share_run_ends, ro(b"LLT1", blocks::late::read_llt1)),
+    after(blocks::late::place_runs, ro(b"LLT1", blocks::late::read_llt1)),
     rw(b"LLG1", blocks::late::write_llg1, blocks::late::read_llg1),
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),
     rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),

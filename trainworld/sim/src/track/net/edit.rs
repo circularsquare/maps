@@ -565,9 +565,8 @@ impl Network {
                     }
                 }
                 d.sync_stops(self);
-                let balloon = d.balloon();
-                if d.exact && crate::track::runs::fill_exact_blanks(self, &mut d.circuit, balloon) && balloon {
-                    d.circuit.update_runs(self, |runs| crate::track::runs::share_ends(runs, d.loop_kind));
+                if d.exact {
+                    crate::track::runs::fill_exact_blanks(self, &mut d.circuit);
                 }
             }
         }

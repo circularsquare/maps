@@ -1042,7 +1042,7 @@ impl TrackApi {
             if !visits.is_empty() {
                 let mut next = d;
                 for (at, side) in visits {
-                    super::platforms::move_visit(&self.w.net, &mut next, at, station, side, None);
+                    super::platforms::move_visit(&mut next, at, station, side, None);
                 }
                 return self.commit_line_edit(id, next, crossovers::EditKind::Add, false);
             }

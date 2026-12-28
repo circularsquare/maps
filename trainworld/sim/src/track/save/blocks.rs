@@ -45,6 +45,8 @@ pub(super) struct DecodeCtx<'a> {
     pub(super) n_lines: usize,
     pub(super) level: u32,
     pub(super) unknown: usize,
+    /// `LRS1`'s, until `place_runs`.
+    pub(super) runs: Vec<(u32, crate::track::runs::Runs)>,
     pub(super) dead_node: Option<u32>,
     pub(super) manual: Vec<u32>,
     pub(super) ltw_counts: Vec<u8>,
