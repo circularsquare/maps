@@ -442,27 +442,27 @@ fn t7256_shift_click_on_a_two_way_ring() {
         assert_eq!(t.set_line_with_trains(l, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
         l
     };
-    // `x` and `y` side by side: each one way, then `y` and `x` back, with the lists after each click.
-    let there_and_back = |t: &mut TrackApi, l: u32, x: u32, y: u32| {
+    // `mid`'s stops made one way, then both ways again, in every order.
+    const ORDERS: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    let there_and_back = |t: &mut TrackApi, l: u32, mid: [u32; 3]| {
         let start = rows(t, l);
-        for order in [[x, y, y, x], [x, y, x, y], [y, x, x, y], [y, x, y, x]] {
-            for (k, st) in order.into_iter().enumerate() {
+        for (out, back) in ORDERS.iter().flat_map(|out| ORDERS.iter().map(move |back| (out, back))) {
+            for (k, st) in out.iter().chain(back).map(|&i| mid[i]).enumerate() {
                 let was = rows(t, l);
                 click(t, l, st);
                 let now = rows(t, l);
-                assert_eq!([0, 1].map(|r| now[r].contains(&st)) == [true; 2], k > 1, "{now:?}");
+                assert_eq!([0, 1].map(|r| now[r].contains(&st)) == [true; 2], k > 2, "{now:?}");
+                let ones: Vec<u32> = mid.into_iter().filter(|s| !now.iter().all(|run| run.contains(s))).collect();
+                let mut offered = t.line_one_stops(l);
+                offered.sort_unstable_by_key(|s| mid.iter().position(|m| m == s));
+                assert_eq!(offered, ones);
                 for r in [0, 1] {
-                    assert!(now[r].len() >= 3 || !crate::track::net::stops_closed(&start[r]), "{now:?}");
                     let rest = |v: &[u32]| v.iter().copied().filter(|&s| s != st).collect::<Vec<_>>();
                     assert_eq!(rest(&now[r]), rest(&was[r]), "the other stops stay as they are");
+                    assert!(now[r].len() >= 3 || start[r][0] != *start[r].last().unwrap(), "a lap keeps a stop besides its first: {now:?}");
                 }
-                let mut ones = t.line_one_stops(l);
-                ones.sort_unstable();
-                let mut want: Vec<u32> = [x, y].into_iter().filter(|s| !now.iter().all(|run| run.contains(s))).collect();
-                want.sort_unstable();
-                assert_eq!(ones, want);
             }
-            assert_eq!(rows(t, l), start, "{order:?}");
+            assert_eq!(rows(t, l), start, "{out:?}, {back:?}");
         }
     };
 
@@ -471,31 +471,29 @@ fn t7256_shift_click_on_a_two_way_ring() {
     let l = new_line(&mut t, &[a, b, c, d, a]);
     assert_eq!(t.set_line_one_way(l, false), 0, "{}", t.issue_text());
     assert_eq!(rows(&t, l), [vec![a, b, c, d, a], vec![a, d, c, b, a]]);
-    there_and_back(&mut t, l, b, c);
-    there_and_back(&mut t, l, c, d);
-    // the first stop stays both ways; the last stop of a lap stays in it
+    there_and_back(&mut t, l, [b, c, d]);
+    // the first stop stays both ways
     let before = t.w.net.line_data(l);
     click(&mut t, l, a);
     assert_eq!(t.w.net.line_data(l), before);
-    for st in [b, c, d] { click(&mut t, l, st); }
-    assert!(rows(&t, l).iter().all(|run| run.len() >= 3), "{:?}", rows(&t, l));
     // a station off the line goes in one lap
     assert_eq!(t.set_stops(l, &[a, b, d, a]), 0, "{}", t.issue_text());
     t.settle_owed();
     click(&mut t, l, c);
     assert_eq!(rows(&t, l).iter().filter(|run| run.contains(&c)).count(), 1, "{:?}", rows(&t, l));
-    // a loop run one way has one lap
-    let l = new_line(&mut t, &[a, b, c, d, a]);
-    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issue_text());
-    let before = t.w.net.line_data(l);
-    click(&mut t, l, b);
-    assert_eq!(t.w.net.line_data(l), before);
+    // nothing to do with one stop besides the first, nor with one lap
+    for (stops, one_way) in [(vec![a, b, a], false), (vec![a, b, c, d, a], true)] {
+        let l = new_line(&mut t, &stops);
+        assert_eq!(t.set_line_one_way(l, one_way), 0, "{}", t.issue_text());
+        let before = t.w.net.line_data(l);
+        click(&mut t, l, b);
+        assert_eq!(t.w.net.line_data(l), before);
+    }
 
     let s = scenes::straight(2, 6000.0, &[(500.0, "A"), (1800.0, "B"), (3100.0, "C"), (4400.0, "D"), (5500.0, "E")]);
     let (mut t, st) = (s.a, s.stations);
     let l = new_line(&mut t, &st);
-    there_and_back(&mut t, l, st[1], st[2]);
-    there_and_back(&mut t, l, st[2], st[3]);
+    there_and_back(&mut t, l, [st[1], st[2], st[3]]);
 }
 
 #[test]
