@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones (2026-12-27): closed without code: Landed 12-27 (b4f11fe67): world data's names are in; nothing is left.
 - T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save (2026-12-27): closed without code: Landed 12-27; nothing is left. The next cloud run is the first real use, after T-7592.
 - T-8033 [P3] {L:code-health} Tests hold when the city in view is calculated (2026-12-27): An app test holds that a line's fares and money history stay with it through a reload, another when the city in view may be calculated. Reads nobody used are gone. Close check (Neon): done.
 - T-6581 [P2] {L:checks} A line keeps its fares and history through a reload (2026-12-27): An app test holds that a line's fares and money history stay with it through a reload, another when the city in view may be calculated. Reads nobody used are gone. Close check (Neon): done.

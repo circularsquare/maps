@@ -702,11 +702,7 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-8027 [P2] {L:region-redraws} {waits:the world data orchestrator} Places have everyday names, not official ones
-  - Context: The last part, Japanese and Chinese names, landed 12-27. Nothing is left: the coordinator closes it.
-  - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
-  - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
-- T-8039 [P3] {L:region-redraws} {after:T-8027} Indian zones carry their main town's name
+- T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
