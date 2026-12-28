@@ -464,11 +464,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
-- T-5640 [P2] {L:real-networks} Seoul line 6's loop and Dublin airport's passengers (taking, 2026-12-28, agent t5640)
-  - Context: Helsinki is no gap (tram bridges, the bus tool is right to refuse). Left, both world data's: Seoul's real network built again after T-8102 (line 6 starts at Eungam without the loop's five stations; T-3318 already changed the rule), and Dublin airport's count with a pack run. Plan: notes/T-5640-plan.md
+- T-5640 [P2] {L:real-networks} Seoul's real network and Dublin airport's passengers
+  - Context: World data's. Seoul was built again on 12-28 and not shipped: the game refuses the save and Line 6 turns back in its loop (notes/T-5640.md, two tasks filed). No line was lost. Dublin's count is found and goes in with T-8110 after the border run.
+  - Goal: Seoul's shipped network has Line 6's loop, and Dublin's airport brings trips.
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
+- T-8118 [P2] {L:real-networks} Shipped real networks open in the game
+  - Context: realnet.py's gamesave and ship stamp a save with the registry's first city, now Toronto. Since 85ec9e752 (T-6947) the game goes by the world id, so a network shipped now is refused as another world's. The 41 shipped ones say nyc and still open. No network can ship before this. Found on Seoul, notes/T-5640.md.
+  - Goal: gamesave and ship stamp what the game checks, from one source, and a newly shipped network opens.
+- T-8119 [P3] {L:real-networks} Seoul's Line 6 runs round its loop
+  - Context: Built again on 12-28 (scratch/t5640, notes/T-5640.md), Line 6 has its 39 and 40 stops but turns back at Yeokchon. The track from Yeokchon to Eungam is built and ends short of Eungam's platforms, so no line uses it. Cause not traced: the builder's corridors or realsave step.
+  - Goal: A line that ends in a loop runs round it and stops at each station in turn; then Seoul is built and shipped.
 
 ## Held features
 
