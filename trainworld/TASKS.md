@@ -515,7 +515,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback (taking, 2026-12-27, agent t8099)
   - Context: Same player, 12-27 (notes/T-8098.md): with three one-way tracks at Nagoya some platforms can be picked and others are refused as wrong way or not connected; one that worked couldn't be picked again after it was removed. Two-way tracks work. Being diagnosed.
   - Goal: What can be picked depends only on the track as it is now, and a refusal names what is in the way
-- T-8107 [P3] {L:track-rework} {after:T-8099} Trains turn where a two-way single meets two one-way tracks
+- T-8107 [P3] {L:track-rework} {after:T-8099} {waits:cloud builder 1, step 1} Trains turn where a two-way single meets two one-way tracks
   - Context: From T-8099. A two-way single opens into a double whose tracks both point at the station. Trains get no turn there, so its platforms are refused as one-way, though a crossover in the same place gives one and stubturn.rs says a two-way single does too. First step in notes/T-8107.md. May be what the Nagoya player met
   - Goal: Trains turn at such a station and run back to the single, or the note says why not
 - T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
