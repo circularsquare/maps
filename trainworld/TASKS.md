@@ -250,12 +250,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind (taking, 2026-12-28, agent t8151)
+- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind
   - Context: Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. T-7883's test line (Central Park, 3 stops, 0.8 km) gets about 34,700 rides a day, too many: report them before and after. After T-8043.
   - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
   - Other: Plan: notes/T-7883-trips-plan.md
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
-  - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
+  - Context: {after:T-8151} {after:T-8137} Cable stage 6: text only, Sonnet, about an hour, no plan check needed. Before 0.6. Not beside T-8181 (params.rs#CABLE_TRACK); T-8181 and T-8182 may land after it, then run wiki_build.py again. Plan: notes/T-7883-wiki-plan.md
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
 - T-8180 [P2] {L:other-modes} Maglev lines look different from regular ones zoomed out (taking, 2026-12-28, agent t8180)
   - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
