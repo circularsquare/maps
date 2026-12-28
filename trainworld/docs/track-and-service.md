@@ -115,7 +115,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). Dragging blueprint track that carries a built station leaves the station where it is when the new track still runs through its platform at the same level, or stages a planned move charged at Construct. notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -2722,7 +2722,11 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the cash going below zero if short as a loan payment can, and a notice says what they cost (an undo of one buys only
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
   longer needs stay in the depot as spares and serve the next line that grows, any line's (T-631).
-  Loaded fleets count as already paid. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
+  A loaded fleet counts as already paid. A game that opens short of cars, buses or boats (an update
+  can make trains need longer for a round trip) buys them as it opens [T-8016], at the usual price,
+  the cash going below zero if need be, so no later edit is refused for them; the same notice says what
+  they cost once the loading card is gone. A sandbox game, a new game from a real network and a shared
+  game only looked at pay nothing. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
   cars, tram cars, monorail cars, rubber-tired metro cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
@@ -2749,6 +2753,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the sum of its lines. Construction and trains stay at world prices, and so does upkeep but for the next rules (below).
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
+
+#### Upkeep
+
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
   whether trains run or not, draining evenly through the day: a route-km of double track US$35k
   on the ground, US$50k on a viaduct (+1 and up), US$100k in cut and cover (-1) and US$130k in a

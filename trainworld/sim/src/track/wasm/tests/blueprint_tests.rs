@@ -196,6 +196,263 @@ fn t6362_station_over_built_and_planned_track() {
         let home_after = edge_at(&a, 2000.0);
         assert_ne!(key_on(stop_l, home_after), key_on(thru_l, home_after), "home={build_home} past={build_past}: stopping line moved to outer passing track");
     }
+
+    // T-8000: dragging blueprint track leaves a built station on it in place, or stages a MovePlan.
+    let drag_scene = |st_built: bool, st_x: f64| {
+        let mut a = api();
+        a.set_cash(1e6);
+        let e1_ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(2000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&e1_ends, &[], 2, false), 0, "{}", a.issues());
+        let n1 = a.route_end();
+        let e2_ends: Vec<f64> = [1.0, n1 as f64, 0.0, 0.0, 0.0].into_iter().chain(free(4000.0, 0.0)).collect();
+        assert_eq!(a.add_route(&e2_ends, &[], 2, false), 0, "{}", a.issues());
+        let n2 = a.route_end();
+        let e1 = edge_at(&a, 1000.0);
+        let e2 = edge_at(&a, 3000.0);
+        let n0 = a.w.net.end_node(e1, 0);
+        assert_eq!(a.add_station(2, e1, st_x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+        let st = station_named(&a, "S");
+        if st_built {
+            assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+        }
+        (a, n0, n1, n2, e1, e2, st)
+    };
+    let check_valid = |a: &TrackApi| {
+        let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        let nodes: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();
+        assert_eq!(a.w.net.validate(&edges, &nodes, &[]), vec![]);
+    };
+
+    // 1. Corner dragged well away from the built station: stays in place, free, no planned move, undo restores save.
+    {
+        let (mut a, _, _, _, e1, _, st) = drag_scene(true, 500.0);
+        let before = a.save();
+        let cash = a.cash();
+        let (sx, sy, slv) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize], a.w.net.node_level[st as usize]);
+        let pis = [1200.0, 0.0, 100.0, 1500.0, 150.0, 100.0, 1800.0, 0.0, 100.0];
+        assert_eq!(a.preview_edge(e1, &pis)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.set_edge_pis(e1, &pis), 0, "{}", a.issues());
+        assert!((a.w.net.node_x[st as usize] - sx).hypot(a.w.net.node_y[st as usize] - sy) < 0.05);
+        assert_eq!(a.w.net.node_level[st as usize], slv);
+        assert_eq!(a.cash(), cash);
+        assert!(a.w.net.move_plan.is_empty());
+        check_valid(&a);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before);
+    }
+
+    // 2. Start of the piece lengthened straight: station stays on the same ground, chainage updated, one undo restores.
+    {
+        let (mut a, n0, _, _, e1, _, st) = drag_scene(true, 500.0);
+        let before = a.save();
+        let cash = a.cash();
+        let (sx, sy, slv) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize], a.w.net.node_level[st as usize]);
+        assert_eq!(a.preview_move_node(n0, -500.0, 0.0)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.move_node(n0, -500.0, 0.0), 0, "{}", a.issues());
+        assert!((a.w.net.node_x[st as usize] - sx).hypot(a.w.net.node_y[st as usize] - sy) < 0.05, "station moved to ({}, {})", a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        assert_eq!(a.w.net.node_level[st as usize], slv);
+        assert_eq!(a.w.net.anchor_of(st), Some((e1, 1000.0)));
+        assert_eq!(a.cash(), cash);
+        assert!(a.w.net.move_plan.is_empty());
+        check_valid(&a);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before);
+    }
+
+    // 3. Corner dragged so track leaves built station: stages MovePlan, Construct moves it and charges quote (with station).
+    {
+        let (mut a, _, _, _, e1, _, st) = drag_scene(true, 1000.0);
+        let cash = a.cash();
+        let bp_only = a.construct_cost(&[e1], &[]).unwrap();
+        let (sx, sy) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        let pis = [1000.0, 200.0, 0.0, 1800.0, 0.0, 100.0];
+        assert_eq!(a.preview_edge(e1, &pis)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.set_edge_pis(e1, &pis), 0, "{}", a.issues());
+        assert_eq!((a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]), (sx, sy));
+        assert!(a.w.net.edge_data(e1).unwrap().pis.is_empty());
+        assert!(!a.w.net.move_plan.is_empty());
+        assert_eq!(a.cash(), cash);
+        let quote = a.construct_cost(&[e1], &[]).unwrap();
+        assert!(quote > bp_only + 1.0, "quote {quote} should include station price over bp {bp_only}");
+        assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
+        assert!(a.w.net.node_y[st as usize] > 50.0);
+        assert!((quote - a.last_charge()).abs() < 1e-6, "quote {quote} charge {}", a.last_charge());
+        assert!(a.w.net.move_plan.is_empty());
+    }
+
+    // 4a. Same through a corner on the next piece (free_joint moves the joint and bends e1).
+    {
+        let (mut a, _, _, _, e1, e2, st) = drag_scene(true, 1000.0);
+        assert_eq!(a.set_edge_pis(e2, &[2500.0, 0.0, 0.0]), 0, "{}", a.issues());
+        assert!(a.w.net.move_plan.is_empty());
+        let cash = a.cash();
+        let (sx, sy) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        let pis = [2500.0, 300.0, 0.0];
+        assert_eq!(a.preview_edge(e2, &pis)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.set_edge_pis(e2, &pis), 0, "{}", a.issues());
+        assert_eq!((a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]), (sx, sy));
+        assert!(!a.w.net.move_plan.is_empty());
+        assert_eq!(a.cash(), cash);
+        let quote = a.construct_cost(&[e1, e2], &[]).unwrap();
+        assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues());
+        assert!(a.w.net.node_y[st as usize] > 50.0);
+        assert!((quote - a.last_charge()).abs() < 1e-6, "quote {quote} charge {}", a.last_charge());
+    }
+
+    // 4b. Same through an end node.
+    {
+        let (mut a, n0, _, _, e1, _, st) = drag_scene(true, 1000.0);
+        let cash = a.cash();
+        let bp_only = a.construct_cost(&[e1], &[]).unwrap();
+        let (sx, sy) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        assert_eq!(a.preview_move_node(n0, 0.0, 200.0)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.move_node(n0, 0.0, 200.0), 0, "{}", a.issues());
+        assert_eq!((a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]), (sx, sy));
+        assert!(!a.w.net.move_plan.is_empty());
+        assert_eq!(a.cash(), cash);
+        let quote = a.construct_cost(&[e1], &[]).unwrap();
+        assert!(quote > bp_only + 1.0, "quote {quote} should include station price over bp {bp_only}");
+        assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
+        assert!(a.w.net.node_y[st as usize] > 50.0);
+        assert!((quote - a.last_charge()).abs() < 1e-6, "quote {quote} charge {}", a.last_charge());
+    }
+
+    // 4c. Same with both ends moved together (station chainage unchanged, still charged at Construct).
+    {
+        let (mut a, n0, n1, _, e1, _, st) = drag_scene(true, 1000.0);
+        let cash = a.cash();
+        let bp_only = a.construct_cost(&[e1], &[]).unwrap();
+        let (sx, sy) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        assert_eq!(a.preview_move_nodes(&[n0, n1], 0.0, 200.0)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.move_nodes(&[n0, n1], 0.0, 200.0), 0, "{}", a.issues());
+        assert_eq!((a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]), (sx, sy));
+        assert!(!a.w.net.move_plan.is_empty());
+        assert_eq!(a.cash(), cash);
+        let quote = a.construct_cost(&[e1], &[]).unwrap();
+        assert!(quote > bp_only + 1.0, "quote {quote} should include station price over bp {bp_only}");
+        assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
+        assert!((a.w.net.node_y[st as usize] - 200.0).abs() < 0.5);
+        assert!((quote - a.last_charge()).abs() < 1e-6, "quote {quote} charge {}", a.last_charge());
+    }
+
+    // 5. With the station still a blueprint: moves along, free, no planned move.
+    {
+        let (mut a, _, _, _, e1, _, st) = drag_scene(false, 1000.0);
+        let cash = a.cash();
+        assert_eq!(a.set_edge_pis(e1, &[1000.0, 200.0, 0.0, 1800.0, 0.0, 100.0]), 0, "{}", a.issues());
+        assert!(a.w.net.node_y[st as usize] > 50.0);
+        assert_eq!(a.cash(), cash);
+        assert!(a.w.net.move_plan.is_empty());
+    }
+
+    // 6. Built station spanning a joint onto e2: lengthening e1 stays put; bending e2 enters MovePlan.
+    {
+        let (mut a, n0, _, n2, e1, _, st) = drag_scene(true, 1950.0);
+        assert_eq!(a.preview_move_node(n0, -500.0, 0.0)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.move_node(n0, -500.0, 0.0), 0, "{}", a.issues());
+        assert!((a.w.net.node_x[st as usize] - 1950.0).hypot(a.w.net.node_y[st as usize]) < 0.05);
+        assert!(a.w.net.move_plan.is_empty());
+        assert_eq!(a.w.net.anchor_of(st), Some((e1, 2450.0)));
+        assert_eq!(a.preview_move_node(n2, 2200.0, 400.0)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.move_node(n2, 2200.0, 400.0), 0, "{}", a.issues());
+        assert!(!a.w.net.move_plan.is_empty());
+    }
+
+    // 7. Drag pushing a ramp onto one end of a built platform (middle still flat): refused, station untouched.
+    {
+        let mut a = api();
+        a.set_cash(1e6);
+        // Ramp between level 1 and level 0 sits around x = 1000 ([900, 1100]); station at x = 650 ([550, 750]) is flat at level 1.
+        let ends: Vec<f64> = [0.0, 0.0, 0.0, 0.0, 1.0].into_iter().chain(free(2000.0, 0.0)).collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let e1 = edge_at(&a, 1000.0);
+        let n1 = a.w.net.end_node(e1, 1);
+        assert_eq!(a.add_station(2, e1, 650.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+        let st = station_named(&a, "S");
+        assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+        let before = a.save();
+        // Shortening n1 to x = 900 pushes the 200 m ramp to [700, 900], hitting hi = 750 while lo = 550 and mid = 650 stay at level 1.
+        let pv = a.preview_move_node(n1, 900.0, 0.0)[0];
+        let pv_issues = a.issue_kinds();
+        let rc = a.move_node(n1, 900.0, 0.0);
+        let rc_issues = a.issue_kinds();
+        let verts = a.w.net.edge_vert(e1).to_vec();
+        let mp_empty = a.w.net.move_plan.is_empty();
+        assert!(
+            pv == 0.0 && rc == 1 && rc_issues.contains("PlatformNotLevel") && mp_empty && a.save() == before,
+            "pv={pv} ({pv_issues}) rc={rc} ({rc_issues}) mp_empty={mp_empty} verts={verts:?}"
+        );
+    }
+
+    // 8. Opus review cases: (a) built + blueprint station on one piece dragged by 500 m and 800 m;
+    // (b) shortening past an unbuilt station on a piece with a built station;
+    // (c) joint moved both ways along straight track under a built platform (1960 and 2100).
+    let mut notes: Vec<String> = vec![];
+    for shift in [500.0, 800.0] {
+        let mut a = api();
+        a.set_cash(1e6);
+        let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let e1 = edge_at(&a, 1500.0);
+        let n0 = a.w.net.end_node(e1, 0);
+        assert_eq!(a.add_station(2, e1, 1000.0, 0.0, 200, "BuiltA".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, e1, 1500.0, 0.0, 200, "BpB".into()), 0, "{}", a.issues());
+        let st_a = station_named(&a, "BuiltA");
+        let st_b = station_named(&a, "BpB");
+        assert_eq!(a.construct(&[], &[st_a]), 0, "{}", a.issues());
+        let pv = a.preview_move_node(n0, -shift, 0.0)[0];
+        let rc = a.move_node(n0, -shift, 0.0);
+        let (ax, bx) = (a.w.net.node_x[st_a as usize], a.w.net.node_x[st_b as usize]);
+        let mp_empty = a.w.net.move_plan.is_empty();
+        if !(pv == 1.0 && rc == 0 && (ax - 1000.0).abs() < 0.05 && (bx - 1500.0).abs() < 0.05 && mp_empty) {
+            notes.push(format!("shift={shift}: pv={pv} rc={rc} ({}) ax={ax} bx={bx} mp_empty={mp_empty}", a.issue_kinds()));
+        }
+    }
+    {
+        let mut a = api();
+        a.set_cash(1e6);
+        let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let e1 = edge_at(&a, 1500.0);
+        let n0 = a.w.net.end_node(e1, 0);
+        assert_eq!(a.add_station(2, e1, 300.0, 0.0, 200, "BpB".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, e1, 1500.0, 0.0, 200, "BuiltA".into()), 0, "{}", a.issues());
+        let st_a = station_named(&a, "BuiltA");
+        let st_b = station_named(&a, "BpB");
+        assert_eq!(a.construct(&[], &[st_a]), 0, "{}", a.issues());
+        let pv = a.preview_move_node(n0, 400.0, 0.0)[0];
+        let rc = a.move_node(n0, 400.0, 0.0);
+        let (ax, bx) = (a.w.net.node_x[st_a as usize], a.w.net.node_x[st_b as usize]);
+        let mp_empty = a.w.net.move_plan.is_empty();
+        if !(pv == 1.0 && rc == 0 && (ax - 1500.0).abs() < 0.05 && (bx - 501.002).abs() < 0.1 && mp_empty) {
+            notes.push(format!("shorten: pv={pv} rc={rc} ({}) ax={ax} bx={bx} mp_empty={mp_empty}", a.issue_kinds()));
+        }
+    }
+    for jx in [1960.0, 2100.0] {
+        let (mut a, _, n1, _, e1, _, st) = drag_scene(true, 1950.0);
+        let cash = a.cash();
+        let pv = a.preview_move_node(n1, jx, 0.0)[0];
+        let rc = a.move_node(n1, jx, 0.0);
+        let (sx, sy) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        let mp_empty = a.w.net.move_plan.is_empty();
+        let anchor = a.w.net.anchor_of(st);
+        if !(pv == 1.0 && rc == 0 && (sx - 1950.0).abs() < 0.05 && sy.abs() < 0.05 && mp_empty && a.cash() == cash && anchor == Some((e1, 1950.0))) {
+            notes.push(format!("joint={jx}: pv={pv} rc={rc} ({}) st=({sx},{sy}) mp_empty={mp_empty} anchor={anchor:?}", a.issue_kinds()));
+        }
+    }
+    assert!(notes.is_empty(), "{}", notes.join("\n"));
+
+    // 9. Type picked after a staged blueprint drag survives Construct (PlannedShape holds shape only, not kind).
+    {
+        let (mut a, _, _, _, e1, _, _) = drag_scene(true, 1000.0);
+        let pis = [1000.0, 200.0, 0.0, 1800.0, 0.0, 100.0];
+        assert_eq!(a.set_edge_pis(e1, &pis), 0, "{}", a.issues());
+        assert!(!a.w.net.move_plan.is_empty());
+        assert_eq!(a.set_edges_kind(&[e1], 2), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
+        assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
+    }
 }
 
 #[test]

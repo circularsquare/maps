@@ -283,6 +283,10 @@ impl TrackApi {
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::opened(net, level <= save::OLD_NODE_STATIONS);
                 self.impact.clear();
+                self.trains_bought.clear();
+                self.bought_fleets = 0;
+                self.owed_pending = None;
+                self.owed_from = None;
                 self.touched.everything();
                 self.kept.everything();
                 self.old_names = level <= save::OLD_BOUND_NAMES;

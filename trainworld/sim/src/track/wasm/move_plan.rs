@@ -109,18 +109,7 @@ impl TrackApi {
                 }
                 for (m, e, ox, oy, old_mid) in stations {
                     let (s, _) = net.project(e, ox, oy);
-                    let half = net.platform_len(m) as f64 / 2.0;
-                    let reach = |which: u32| {
-                        let o = net.end_node(e, which);
-                        if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
-                    };
-                    let lo = half + reach(0) + 1.002;
-                    let hi = net.edge_len[e as usize] - half - reach(1) - 1.002;
-                    let s = if lo > hi {
-                        s.clamp(0.0, net.edge_len[e as usize])
-                    } else {
-                        s.clamp(lo, hi)
-                    };
+                    let s = super::edits::clamp_anchor_on_piece(net, m, e, s, net.edge_len[e as usize]);
                     let s = (s * 1000.0).round() / 1000.0;
                     if (s - old_mid).abs() > 0.001 || next.anchors.contains_key(&m) {
                         next.anchors.insert(m, s);

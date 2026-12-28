@@ -10,17 +10,16 @@ use crate::track::lateral::q64;
 use crate::track::world::Op;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A piece's planned corners, ramps and kind (e.g. `StreetTram` -> `Tram`).
+/// A piece's planned corners and ramps.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlannedShape {
     pub pis: Vec<Corner>,
     pub ramps: Vec<LaidRamp>,
-    pub kind: TrackKind,
 }
 
 impl PlannedShape {
     pub fn of(d: &EdgeData) -> Self {
-        Self { pis: d.pis.clone(), ramps: d.ramps.clone(), kind: d.kind }
+        Self { pis: d.pis.clone(), ramps: d.ramps.clone() }
     }
 }
 
@@ -318,7 +317,6 @@ pub(crate) fn after_cuts(cuts: &[(u32, u32, f64)], e: u32, s: f64, len: f64) -> 
 
 struct PlannedWhole {
     edge: u32,
-    kind: TrackKind,
     ends: [(u32, Option<u32>); 2],
     line: Line,
     /// Its length as laid and as planned, m.
@@ -453,7 +451,6 @@ impl Network {
             stops.sort_by(|a, b| a.1.total_cmp(&b.1));
             Some(PlannedWhole {
                 edge,
-                kind: plan.edges.get(&edge).map_or(self.edge_kind[i], |p| p.kind),
                 ends: self.ends_on(edge)?,
                 len: [self.edge_len[i], self.planned_fit(plan, edge).len],
                 line: self.planned_line(plan, edge),
@@ -484,7 +481,7 @@ impl Network {
             for (e, line, from, to) in parts.into_iter().filter(|p| self.edge_ok(p.0)) {
                 let ends = [(from > 0.0, self.edge_a[e as usize], line.v[0], line.from), (to.is_some(), self.edge_b[e as usize], line.v[line.v.len() - 1], line.to())];
                 plan.nodes.extend(ends.into_iter().filter(|n| n.0).map(|(_, n, p, level)| (n, (p.x, p.y, level))));
-                plan.edges.insert(e, PlannedShape { pis: line.corners(), ramps: line.ramps, kind: w.kind });
+                plan.edges.insert(e, PlannedShape { pis: line.corners(), ramps: line.ramps });
                 plan.anchors.extend(w.stops.iter().filter(|m| self.anchor_of(m.0).is_some_and(|a| a.0 == e)).map(|m| (m.0, m.2 - from)));
             }
         }
@@ -597,7 +594,6 @@ impl Network {
                 if !laid {
                     ed.tracks.rescale_eases(self.edge_len[e as usize], self.planned_fit(plan, e).len);
                 }
-                ed.kind = to.kind;
                 if laid { ops.extend(Op::lay(e, ed)) } else { ops.push(Op::Edge { id: e, data: Some(ed) }) }
             }
         }
