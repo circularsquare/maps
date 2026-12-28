@@ -18,7 +18,6 @@ import { PERIOD_COST } from "./demandPlan";
 import type { NetworkSnapshot } from "./protocol";
 import { bordersJson } from "../game/borderTable";
 import type { FareArea } from "../game/fareCurve";
-import { patientFetch } from "./patientFetch";
 import { PACE_SOLVE_MS } from "./demandLoadModel";
 import type { SolveGot } from "./solveGot";
 
@@ -329,8 +328,6 @@ export const BROKEN_RETRY_MS = [10000, 30000, 60000];
 export const MAX_RESPAWNS = 4;
 /** T-4583: the longest the packs wait for the clock worker's first state (a game that never posts one) */
 export const STATE_HOLD_MS = 20_000;
-/** T-2704: the waits before each new try of a worker whose code did not download (as wasmInit.ts's) */
-export const SCRIPT_WAITS_MS = [1_000, 4_000];
 /** T-1205 (measured, notes/T-1205.md): a fresh worker's WASM after a solve, as its heap at rest or that
  * solve's heap peak times these, plus MEM_BASE (T-3604, notes/T-3604.md: all-China within 3%, New York set by
  * its peak) */
@@ -382,22 +379,6 @@ export const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
 export const MARKET_ROWS = new URL("../game/market-rows.json", import.meta.url).href;
 /** T-4199: the market's corridors and corridor book, worked out once (tools/corridor_file.mjs); a build without it works them out */
 export const MARKET_CORRIDORS = new URL("../game/market-corridors.bin", import.meta.url).href;
-/** the corridor file's bytes, null where there is none (any other answer is the worker's to refuse) */
-const CORRIDOR_RETRY_MS = [500, 1500, 4000];
-export const fetchCorridorFile = async (): Promise<Uint8Array | null> => {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const r = await patientFetch(MARKET_CORRIDORS);
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error(`corridor file: ${r.status}`);
-      return new Uint8Array(await r.arrayBuffer());
-    } catch {
-      // (a file that never comes is no failure: the corridors are worked out, as without one)
-      if (attempt >= CORRIDOR_RETRY_MS.length) return null;
-      await new Promise((res) => setTimeout(res, CORRIDOR_RETRY_MS[attempt]));
-    }
-  }
-};
 /**
  * T-301: a pack no longer needed (not viewed, beside the view, reached by a station, or part of the
  * load in hand; a market pack: its zone not so, and no station in its reach) closes in every worker

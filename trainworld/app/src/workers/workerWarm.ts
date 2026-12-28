@@ -9,6 +9,7 @@ import clockWasm from "../wasm/track/sim_bg.wasm?url";
 import demandWasm from "../wasm/demand/sim_bg.wasm?url";
 import { startFilesRetried } from "../game/crashCount";
 import { markAlive } from "../game/loading";
+import type { StartFiles } from "./startFiles";
 import { WholeFiles, type FileFailed } from "./wholeFiles";
 
 // (the names are for the failure's reason)
@@ -23,3 +24,6 @@ export function askWorkerFiles(trips = true): { clock: Promise<FileFailed | null
   void Promise.all([clock, demand]).then((failed) => { if (!failed.some(Boolean) && files.triedAgain) startFilesRetried.value = true; });
   return { clock, trips: demand };
 }
+
+export const scriptAgain: StartFiles["again"] = (worker) => files.again([`${worker} script`]); // i18n-ignore: diagnostics
+export const clockTookMs: StartFiles["clockTookMs"] = (file) => files.tookMs(`clock ${file}`); // i18n-ignore: diagnostics

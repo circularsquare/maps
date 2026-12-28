@@ -50,7 +50,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
         const [maxMemBytes, rows] = await Promise.all([
           msg.maxMemory
             ? initWasmWithMax(demandWasmUrl, msg.maxMemory, (module_or_path) => init({ module_or_path }), "demand worker").then((r) => r.maxBytes) // i18n-ignore
-            : initWasm(() => init(), "demand worker").then(() => undefined), // i18n-ignore
+            : initWasm(demandWasmUrl, () => init(),"demand worker").then(() => undefined), // i18n-ignore
           msg.attractionsFollow ? attractionsSent : loadAttractions(),
         ]);
         state.attractions = rows;

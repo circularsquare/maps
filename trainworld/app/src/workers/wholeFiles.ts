@@ -16,14 +16,15 @@ export class FileFailed extends Error {
   constructor(why: string, readonly gone: boolean) { super(why); }
 }
 
-interface WholeFile { url: string; best: number; tries: number; failedOnce: boolean; whole: Promise<void> | null }
+/** `tookMs`: how long the try that brought it in took; null until it is in */
+interface WholeFile { url: string; best: number; tries: number; failedOnce: boolean; whole: Promise<void> | null; tookMs: number | null }
 
 export class WholeFiles<Name extends string> {
   private files = new Map<Name, WholeFile>();
   private line: SharedLine;
   /** `heard`: called at every sign of life (headers, bytes) of any of the files */
   constructor(urls: Record<Name, string>, heard: () => void) {
-    for (const name in urls) this.files.set(name, { url: urls[name], best: 0, tries: 0, failedOnce: false, whole: null });
+    for (const name in urls) this.files.set(name, { url: urls[name], best: 0, tries: 0, failedOnce: false, whole: null, tookMs: null });
     const line = (this.line = { heardAt: -Infinity, heard() { line.heardAt = performance.now(); heard(); } });
   }
 
@@ -41,8 +42,23 @@ export class WholeFiles<Name extends string> {
     })).then(() => null, (err: FileFailed) => err);
   }
 
+  /** `ask` for files a worker could not start from: one already in is fetched anew, past the browser's cache, and one on
+   * its way is waited for, so workers that failed together share its download. */
+  again(names: Name[]): Promise<FileFailed | null> {
+    for (const name of names) {
+      const f = this.files.get(name)!;
+      f.failedOnce = true;
+      if (f.tookMs !== null) f.whole = f.tookMs = null;
+    }
+    return this.ask(names);
+  }
+
+  /** ms; 0 until the file is in */
+  tookMs(name: Name): number { return this.files.get(name)!.tookMs ?? 0; }
+
   private async fetchWhole(name: Name, f: WholeFile): Promise<void> {
     for (;;) {
+      const from = performance.now();
       let got = 0, gone = false;
       try {
         // (a broken answer the browser kept would come back at every try)
@@ -55,7 +71,7 @@ export class WholeFiles<Name extends string> {
         const reader = r.body.getReader();
         for (;;) {
           const { done, value } = await reader.read();
-          if (done) return;
+          if (done) { f.tookMs = performance.now() - from; return; }
           got += value.byteLength;
         }
       } catch (err) {
