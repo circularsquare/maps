@@ -444,7 +444,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8186 [P2] {L:track-rework} Track crosses under a level apart beside a junction (taking, 2026-12-28, agent t8186)
   - Context: T-7617 (live since 0.5.2) lets it through by accident; at Tong Mi trains wait 5 min for track 5.7 m below. Anita 12-28: we should refuse it. notes/T-8186-plan.md.
   - Goal: Such track is refused, as everywhere else. Built track stays.
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
+- T-8190 [P2] {L:track-rework} {waits:T-8186 on master, then one read-only scan (step 1 of notes/T-8190-plan.md) and the track lead's look at it} Exceptions to track refusals allow only their own case
   - Context: T-7617's exception for a junction's own crossing skipped the height check too, so track under a level apart went live. Look at every place that skips a track check whole. Anita 12-28: never stop refusing by overriding all refusals.
   - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
