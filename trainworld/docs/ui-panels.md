@@ -154,7 +154,8 @@ date moves nothing.
   by default) every such bar (this one and the World's, the Cities tab's, the city view's two, the far-zoomed city's
   hover, both trip explorers') draws its transit part as ferry, monorail, tram, rubber-tired metro, train, high speed and bus (high
   speed: a line of high-speed trains), teal to blueish purple, the same in both themes and every bubble scheme; the hovers
-  add a line of their shares. A zone's split is its stops' boardings by kind of line on the day shown, so a
+  add a line of their shares, and the trip count's strip splits likewise (the
+  distance's does not: no km by kind). A zone's split is its stops' boardings by kind of line on the day shown, so a
   trip changing kinds counts once on each (by leg count); trips within it count every purpose but the longer trips
   between places, its trips to other places those alone; a trip explorer shares its routes by ride length. Where
   no boarding is counted the bar keeps one transit part, as do a pair of zones, bubbles and their hovers, airport and
@@ -183,63 +184,61 @@ date moves nothing.
 
 ### Status and busy tags
 
-**Status** (`ui/StatusTag.tsx`): a small tag
-on the map's top row, to the right of the demand buttons and centred with them (`ui/DemandSelector.tsx`;
-the buttons stay at the top left). It appears and goes in one step and moves nothing. The loading card stands in only for the load's
-own news (its stage, bar and time left), so while it is up the tag leaves those out, and every case of
-trips being calculated or behind. It still says that terrain or the map could not load or is on its way, that edits
-are held while paused, and what a click waits for. Once demand has stopped it says only the terrain's and
-the basemap's news. On a map column under 520 px the tag (and the busy tag after it) goes under the
-day and night picture at the top right (`MapSky`), taking no
-row of its own; the demand row stops short of the picture. Top-centre bars and notices can share the find button's row.
-
-It says the first of these that holds (`statusTag.*` in the messages):
-
-1. Demand, or the zone in view, could not load.
-2. Terrain could not load.
-3. A load outside the card is on its way ("A city loading later" in [Loading](#loading)); once only its trips are left to
-   calculate, as 8.
-4. Terrain, then the basemap, is on its way (the basemap once its tiles are missing for 3 s).
-5. No zone in view and a whole solve of several zones runs: how many cities it has still to finish. With no solve, that data is on
-   its way (nothing over dead space, nor in a game without trips). The same words while the zone in view's bubbles are on their way.
-6. Edits made while paused wait for the game to run ("Recalculate trips while paused" off).
-7. What a click waits for ("A click that waits" in [Loading](#loading)), then how many days behind the figures are, when a whole game
-   day or more has passed since the oldest edit no solve's final covers yet (`demandBehindFrom`) while
-   a line is in `linesPending` or the zone in view is recomputing. A line stops contributing
-   to `behindDays` at its local result, even if its label stays up for intercity trips.
-8. The trips of the zone in view are being calculated: whenever they are rough,
-   early, from before an edit or from the last session's cache, or while its detailed solve is on the
-   way. When the solve doing it is a whole one over several zones (a
-   game's load, an intercity edit's whole solve after its local one) it gives the number of cities that solve has still to finish
-   (`demandScope`, `demandSolving`),
-   since that takes much longer on a big game than the zone in view alone, except while a
-   game's load solves the zone in view on its own first. It goes once the zone in view's
-   figures are final, though other zones still solve; a zone solved on its own first counts as final at its last round.
-9. Trips are being calculated after the player's change, when the zone in view is final: while the clock's cap still
-   holds for an edit ("The clock's cap", below), and while an intercity edit's whole solve runs after its local result showed, until
-   that solve's final: the local result keeps the longer trips and other zones' riders as they were before the edit (a line
-   with no trains left can read tens of thousands).
-
-A city edit's solve ends at its local result, and the
-tag with it; the idle refresh after it shows nothing unless an edit waits for it ([demand-runtime.md](demand-runtime.md) "A city
-edit ends at its local result"). While capped, the tag's hover says so. A solve's hover starts with its time left, worked out as in
-"Time left and bars" under [Loading](#loading), to the edit's final in 9 and to the zone in view's figures in 8.
-Every status text has a thin bar after it and nothing before it (no bar on a failure or on edits held while paused), under the same
-section's rule. Only the load's bar has a hover; the others pass the pointer to the tag.
-
-While an edit changes the zone in view's figures the split is faded, the figures held; a zone the edit
-does not touch, or whose cluster is already done, keeps its split unfaded; the split's hover says trips are being calculated in the
-same cases. The figures change in one step when a detailed solve lands
-([demand-runtime.md](demand-runtime.md) "Levels of detail"). No grey and no bar: those stay for a zone with no figures. A rough
-zone's city view, opened from elsewhere, and the Cities list mark nothing: rough figures are close enough (Anita, 2026-10-28).
-
-**Busy** (`ui/BusyTag.tsx`, `game/busy.ts`): when the page is about to freeze for a
-while working something out, a tag in the status tag's style after it on the same row says what,
-with no hover: the network redrawn whole, at a new draw
-anchor, or a state after an edit. The tag is drawn and a frame painted
-before the work starts, and it goes when the work ends, in one step. Only work expected to take
-over 150 ms on this device shows it: each kind's time per unit (a state's edges and nodes) is
-learnt from its last runs in this page, so a fast desktop rarely sees it and a phone often.
+- **Status** [`ui/StatusTag.tsx`]: a small tag on the map's top row, to the right of the demand buttons and centred with them
+  (`ui/DemandSelector.tsx`; the buttons stay at the top left). It appears and goes in one step and moves nothing. The loading
+  card stands in only for the load's own news (its stage, bar and time left), so while it is up the tag leaves those out:
+  "Loading data" for the load, or for figures or bubbles wanted, and every case of trips being calculated or behind. It still
+  says that terrain or the map could not load or is on its way, that edits are held while paused, and what a click waits for. On
+  a map column under 520 px the tag (and the busy tag after it) goes under the day and night picture at the top right,
+  right-aligned and as wide as its text (`MapSky`), taking no row of its own; the demand row stops short of the day and night
+  picture at the top right. Top-centre bars and notices can share the find button's row. **"Calculating trips here…"** shows
+  whenever the trips of the zone in view are rough, early, from before an edit or from the last session's cache, or while its
+  detailed solve is on the way; when the solve doing it is a whole one over several zones (a game's load, an intercity edit's
+  whole solve after its local one) it says **"Calculating trips in 171 cities…"** instead, the zones that solve has still to
+  finish (`demandScope`, `demandSolving`), since that takes much longer on a big game than the zone in view alone, except while
+  a game's load solves the zone in view on its own first, which says "Calculating trips here…"; it goes once the zone in view's
+  figures are final, though other zones still solve, but with no zone in view it shows through a whole solve of several zones,
+  and a zone solved on its own first counts as final at its last round. The tag shows all the while the clock is capped (below):
+  when the zone in view is final and the cap still holds for an edit, it says **"Calculating trips after your change…"**. It
+  says the same while an intercity edit's whole solve runs after its local result showed, until that solve's final: the local
+  result keeps the longer trips and other zones' riders as they were before the edit (a line with no trains left can read tens
+  of thousands). A city edit's solve ends at its local result, and the tag with it; the idle refresh after it shows nothing
+  unless an edit waits for it [docs/demand-runtime.md]. While capped, the tag's hover says "Time capped at 4x while calculating
+  trips". With "Recalculate trips while paused" off, edits made while paused say "Trips recalculate when you unpause"; a basemap
+  missing its tiles for 3 s says "Loading map…". After an edit the hover's first line is the time left: on "Calculating trips
+  after your change…" to the edit's final, on the recomputing tag to the zone in view's figures; "About 5 min left" in whole
+  minutes, "Less than a minute left" under 60 s, "Time left not known yet" before the solve has a plan, or while units whose
+  populations mostly have no timed pass are left and none like them has ended (the first edit after some loads of a big game).
+  Each solving worker times its units of the solve (a period of a local solve, a round of a period of a cluster solved whole,
+  the zone in view's split free flow) by its populations' last passes, at the pace this solve and the last edit's ran against
+  them, period by period, and a unit with no passes by its populations at this solve's time a population; the slowest worker's
+  time, plus the page's wait between the local and the whole solve and the last edit's stretch from its last unit to its
+  figures, is the estimate; with a newer edit waiting for that solve's final, as long again as the running solve's whole time
+  (not for one made in the first 10 s of a local solve, which likely goes at its local result). A newer edit that stops the
+  running whole solve (in its first 40%) starts the time left and the tag's bar again from the new solve. It is one wait, as the
+  loading card's (Loading, "Every wait's time left is worked out fresh"): its time left is the workers' figure of the moment, so
+  it can go up when a unit runs over. **"Calculation 1 day behind"** ("Calculation 3 days behind") takes the tag's place when a
+  whole game day or more has passed since the oldest edit no solve's final covers yet (`demandBehindFrom`) while a line is in
+  `linesPending` or the zone in view is recomputing. A line stops contributing to `behindDays` at its local result, even if its
+  label stays up for intercity trips. While the edit changes the zone in view's figures the split is faded, the figures held; a
+  zone the edit does not touch, or whose cluster is already done, keeps its split unfaded. The split's hover ends "(calculating
+  trips…)" in the same cases. A city loading later shows "Loading data" with a thin bar after it (Loading, below). Every status
+  text has a thin bar after it and nothing before it (no bar on a failure or on edits held while paused), past half only where
+  measured (Loading, "Every bar passes half only on a measured time left"): the load's own bar for "Loading data"; a zone's bar
+  (`zoneLoads`) for a wait on a zone's load, for data or bubbles on their way and a click waiting on a zone; else, while a solve
+  runs (a recomputing, behind or capped status, and data, bubbles or a click waiting behind it), the share of the wait by the
+  time left its hover gives, measured while a load's solve's passes or the workers' units bound it, and at empty until it has a
+  first estimate; terrain downloads finished of the most waiting at once (measured); and where nothing measures the work, a wait
+  expected to take as long as the last such one did, 3 s for the first (a guess). Only the load's bar has a hover; the others
+  pass the pointer to the tag. The figures change in one step when a detailed solve lands [docs/demand-runtime.md "Levels of
+  detail"]. No grey and no bar: those stay for a zone with no figures. A rough zone's city view, opened from elsewhere, and the
+  Cities list mark nothing: rough figures are close enough (Anita, 2026-10-28).
+- **Busy** [`ui/BusyTag.tsx`, `game/busy.ts`]: when the page is about to freeze for a while working something out, a tag in the
+  status tag's style after it on the same row says what, in a word or a few, with no hover: "Drawing the network" (the network
+  redrawn whole, at a new draw anchor) and "Updating the network" (a state after an edit). The tag is drawn and a frame painted
+  before the work starts, and it goes when the work ends, in one step. Only work expected to take over 150 ms on this device
+  shows it: each kind's time per unit (a state's edges and nodes) is learnt from its last runs in this page, so a fast desktop
+  rarely sees it and a phone often.
 
 ### Cash and the clock
 
@@ -531,8 +530,9 @@ click downloads the game, as the saved games panel's Download does.
 - It finds the save's stations, its lines (by name, or the badge symbol exactly), the registry's
   cities and zones, and the towns and neighbourhoods of every zone's OSM place list (a place's other
   OSM names count). Places are found by a worker (`workers/placeSearch.worker.ts`), so no query holds
-  up the game: it loads the place lists of the zones near the view when the box
-  is first focused (the next nearest one at a time while a search finds few), and for each
+  up the game: it loads the place lists of the zones within 30 km of the view when the box
+  is first focused (while a search of three letters or more finds fewer than five, the next nearest
+  zones' lists one at a time, the 48 nearest within 200 km at most), and for each
   query one shard of the world name index (`pipeline/place_index.py`), so a town anywhere is found by a word of its name starting with
   the text; substrings and nicknames only in the lists near the view. Results show as they come; the row the player
   moved to stays under the cursor. Matching ignores case, accents and punctuation: exact names, then
@@ -616,179 +616,221 @@ dismissed, and the map and tools are blocked meanwhile.
 
 ## Settings
 
-[`ui/SettingsTab.tsx`] Remembered per browser unless a row says otherwise. This section holds what the rows do that isn't plain
-from their labels; the map's switches are in [ui-map.md](ui-map.md) and the bubbles' in
-[ui-demand-views.md](ui-demand-views.md) "Local trip bubbles".
+A search box heads the tab ("Search settings", `ui/SettingsSearch.tsx`): typing hides every row whose shown text (labels,
+options, icon buttons' names), section heading or keywords do not hold each typed word, ignoring case, accents and full-width
+letters; a matched heading shows its whole section, a matched row its heading; "No settings match" when none. Keywords are a
+short list per labelled row or heading (`ALIASES`), in English and the player's language, both always searched; a new setting
+needs no entry to be found by its label. Esc or clearing the box shows the tab as it was. Every section with more than two rows
+folds and unfolds from its heading or its right-end arrow (`ui/SettingsSection.tsx`), remembered per browser (`foldedSettings`),
+with every section showing while searching.
 
-### Search and folding
+### The rows in order
 
-A search box heads the tab (`ui/SettingsSearch.tsx`): typing hides every row whose shown
-text (labels, options, icon buttons' names), section heading or keywords do not hold each typed word, ignoring case,
-accents and full-width letters; a matched heading shows its whole section, a matched row its heading. Keywords are a short list per labelled row or heading (`ALIASES`), in English and the player's
-language, both always searched; a new setting needs no entry to be found by its label. Esc or clearing the box
-shows the tab as it was. Every section with more than two rows folds and unfolds from its heading or its right-end
-arrow (`ui/SettingsSection.tsx`), remembered per browser (`foldedSettings`), with every section showing while
-searching.
-
-### The map's rows
-
-- **Day** comes first under Demand bubbles, since it sets the day of every demand figure ("Demand shown for", above). **Purpose** is
-  the map's purpose filter again, which phones do not show on the map.
-- **Opacity** is ignored while bubbles are selected, but not while a whole zone is. It leaves station discs alone.
-- **Level buttons** (+3 to -3, all lit): a click removes from the map that level's track, the lines on it, its stations and their
-  names, its junction, ramp and capacity marks and the cars of trains on it, and picks and snaps pass over them, so pieces laid
-  exactly over each other at two levels can be reached; a ramp fades out toward a hidden level (removed rather than faded,
-  DECISIONS.md 2026-11-27). Kept while the page is open, not remembered, so a reload never opens on a map missing a level. 0 also
-  hides every bus and ferry line with its stops and ports, from the map and the schematic, while a raised busway or bus station
-  goes by its own level.
-- **Mode buttons** under them, one for every mode offered (`modeShown`) or hidden now, whether or not the game has any: a click
-  removes that kind's lines and their vehicles, its track (a busway is the buses') and the stations no shown kind uses (one stays
-  while its own kind or any line stopping there is shown), with their names and marks, from the map and the schematic, picks and
-  snaps passing over them, kept while the page is open as the levels are. A small Show all button shows while any level or mode is
-  hidden.
-- **Blueprints**: unticked, no blueprint is drawn or picked (track, stations, lines, BRT lanes, their marks and drag squares),
-  Construct and the blueprints themselves unchanged; a viewed community network opens with them hidden whatever the setting, with a
-  switch of its own while viewing. The Lines tab hides lines one by one, [ui-inspectors.md](ui-inspectors.md) "Hiding lines".
-- **Volume** at 0% silences every sound, including building and fare changes. A stored Sound off loads as 0%. See
-  [ui-map.md](ui-map.md) Life at stations. **Faces** (on by default) is the riders waiting at stations up close. Each train's fullness and each
-  platform's filling up have no setting: they are always drawn.
-- **Line width** scales lines, track, casings and trains; station shapes and picking follow it; once double track parts into its
-  two tracks up close, those keep their width on the ground.
-- **Base map** (contrast): below 100% every basemap colour but water and the land, so roads, parks, woods, buildings, boundaries
-  and airfields, is mixed that much toward the land colour, in both themes; the basemap's labels fade toward transparent by it
-  instead, text and halo alike, so a faded name never leaves a pale patch on water; the real network is left as it is
-  (`map/basemap.ts`).
-- **Rotate map with right drag** is off by default (Anita 2026-11-02: with no tilt it adds little); off turns the map back to
-  north. **Show zoom buttons**: a plus and a minus at the map's right edge, halfway down, one zoom step a click with the map's
-  own easing (`ui/ZoomButtons.tsx`).
+`ui/SettingsTab.tsx`, remembered per browser, in order:
+- icon buttons at the top, Help (a plain "?", opens the [Help](#help) panel), Community and, when accounts are on, Account or
+  Sign in (the person icon, the account panel, [Account and leaderboards](#account-and-leaderboards)), with light text beside
+  the icon, "Signed in as alice" or "Not signed in";
+- Demand bubbles, first the Day choice (Average, Weekday, Sat, Sun; "Demand shown for", above), under this heading since it sets
+  the day of every demand figure, then the Purpose choice (the map's purpose filter, the same list as the one on the map's
+  demand row, which phones do not show), then three sliders: Size (0.25-2x; the radius is the slider times `BUBBLE_BASE`, 0.75),
+  Opacity (20-100% of the built alpha, default 70%; for the commuter and longer-trip bubbles, not station discs; ignored while
+  bubbles are selected, but not while a whole zone is) and Detail (4 steps from coarser to finer, the third by default), the
+  Colors choice (3-color by default, 2-color, which shows two colour pickers labelled 0% transit and 100% transit, Purpose or
+  Color blind; both in [ui-demand-views.md](ui-demand-views.md) "Local trip bubbles"), "Show transit by mode" (off by default,
+  no hover; "The goal number"), then two sliders lined up with Size, Opacity and Detail: "Station size" (0.5-2x, 1x by default,
+  the zoomed-out station dots) and "Station circle size" (0.5-2x, 1x by default, the station ridership circles' radius;
+  [ui-demand-views.md](ui-demand-views.md) "Station ridership circles"),
+- Show (trains, stations, station names [off by default], "Track at capacity" [the capacity markers], "Crowded trains" [the
+  Traffic view's red edges, on by default; [ui-map.md](ui-map.md) "Track display"], "Track issues" [hover lists the marks,
+  ui-map.md], "Ramps", "Lines side by side" [lines sharing track as bands beside each other, on by default;
+  [ui-map.md](ui-map.md) "Lines sharing track side by side"], map labels, Terrain, "Attractions and airports", "Faces" [on by
+  default, no hover; [ui-map.md](ui-map.md) Life at stations],
+  - then two rows of toggle buttons with no label above them: first the level buttons +3 to -3, all lit, a click removes from
+    the map that level's track, the lines on it, its stations and their names, its junction, ramp and capacity marks and the
+    cars of trains on it, and picks and snaps pass over them, so pieces laid exactly over each other at two levels can be
+    reached; a ramp fades out toward a hidden level (removed rather than faded, DECISIONS.md 2026-11-27); kept while the page is
+    open, not remembered, so a reload never opens on a map missing a level; 0 also hides every bus and ferry line with its stops
+    and ports, from the map and the schematic, while a raised busway or bus station goes by its own level;
+  - under them icon buttons for every mode offered (`modeShown`) or hidden now, whether or not the game has any (Train, High
+    speed, Tram, Monorail, Rubber-tired metro, Bus and Ferry, the Lines tab's Type icons, each white with its icon in its
+    `MODE_ICON_COLOURS` mode colour, lit and unlit like the level buttons), a click removes that kind's lines and their
+    vehicles, its track (a busway is the buses') and the stations no shown kind uses (one stays while its own kind or any line
+    stopping there is shown), with their names and marks, from the map and the schematic, picks and snaps passing over them,
+    kept while the page is open as the levels are, with a small "Show all" button at the end of the mode buttons row while any
+    level or mode is hidden [takes no space when nothing is hidden];
+  - then "Blueprints" [remembered in this browser (localStorage)]: unticked, no blueprint is drawn or picked (track, stations,
+    lines, BRT lanes, their marks and drag squares), Construct and the blueprints themselves unchanged, a viewed community
+    network opens with them hidden whatever the setting, with a switch of its own while viewing, the Lines tab hides lines one
+    by one, [ui-inspectors.md](ui-inspectors.md) "Hiding lines"),
+- then Game (right after Show; below), Real world network (None, Passenger or All, then "Show stations", off by default,
+  [ui-map.md](ui-map.md) "Real network"),
+- Riders on trains and platforms: no setting, since each train's fullness and each platform's filling up are always drawn,
+- Volume in bold on its own row (0-100% in 5% steps, 60% by default. 0% silences every sound, including building and fare
+  changes. A stored Sound off loads as 0%. See [ui-map.md](ui-map.md) Life at stations),
+- Map (Map or Satellite; Flat or Globe, flat by default; [ui-map.md](ui-map.md) "Globe"),
+- then two sliders: Line width (50-200% of the drawn width of lines, track, casings and trains, 100% by default; station shapes
+  and picking follow it; once double track parts into its two tracks up close, those keep their width on the ground)
+- and Base map (contrast, 0-100%, 100% by default: below it every basemap colour but water and the land, so roads, parks, woods,
+  buildings, boundaries and airfields, is mixed that much toward the land colour, in both themes, the basemap's labels fade
+  toward transparent by it instead, text and halo alike, so a faded name never leaves a pale patch on water; the real network is
+  left as it is; `map/basemap.ts`),
+- "Rotate map with right drag" (off by default, Anita 2026-11-02: with no tilt it adds little; off turns the map back to north;
+  [ui-map.md](ui-map.md) "Globe"),
+- and "Show zoom buttons" (on by default: a plus and a minus at the map's right edge, halfway down, one zoom step a click with
+  the map's own easing, `ui/ZoomButtons.tsx`; no hover, just aria labels),
+- Theme (Light or Dark, light by default, over Pink, Blue or Green, then "Day/Night shading", on by default, no hover;
+  [ui-map.md](ui-map.md)),
+- Panel and text size, Localization (Language, Metric / US units, Currency, New station names), Performance (Cores, Run in
+  background, Recalculate trips while paused, Calculate intercity trips, Calculate trips in less detail, Memory), Default bullet
+  shapes (below),
+- then, when accounts are on, Account: who is signed in ("Signed in as alice", "Signed in with Google" or "Not signed in") and a
+  button, Account settings or Sign in, that opens the same account panel as the icon at the top and the start menu's (sign in,
+  recovery email, change password, sign out, delete; [Account and leaderboards](#account-and-leaderboards)),
+- and Submit feedback at the bottom [`ui/FeedbackPanel.tsx`; the same button is on the start menu's foot and the failure screen,
+  the form mounted in a root of its own from startup, `startFeedbackUi`, so it opens with no Settings tab; sent from there, the
+  "sent" note shows at the page's top centre]: a centred modal "Feedback" with Name (optional) and Message, and Send feedback.
+  - Under the feedback row, a Ko-fi cup icon link (https://ko-fi.com/anitamaps in a new tab) with Anita's line beside it, then
+    About and Changelog.
+  - Feedback POSTs to the account server's `/trainworld/feedback` (`sendFeedback` in `game/account.ts`, the same server choice
+    as the account: live on anita.garden, `?acct=local` for 127.0.0.1:8083), with the build id as `version`; the server stores
+    it and mails it on, so no address is in the page. What goes with the message: [below](#what-a-feedback-report-carries).
+  - Screenshots [`game/feedbackImages.ts`]: against a server whose config has `trainworldFeedbackImages` above 0, an "Attach
+    screenshots" button, a count ("n/4") and thumbnails with a remove button sit under the message. Up to 4, from the picker, a
+    paste (Ctrl/Cmd+V) or a file dropped on the form; PNG, JPEG or WebP only. Each is shrunk to 1920 px on its long edge and
+    encoded as WebP (JPEG where the browser cannot) under the server's 1.5 MB, then sent with the message. Replies take none.
+    The inbox page shows them as small thumbnails that open the full image.
+  - Signed in, the session rides along so the report names the account. A send that works closes the panel and shows a passing
+    note at the map's upper left under the edit note, "sent! thank you for feedback" (plain text as the edit note's, 5 s;
+    `showPassingNote` in `ui/PassingNote.tsx`); a failure says why (no server for this copy, not reachable, too many from here,
+    or a server whose `/noritetsu/config` lacks `trainworldFeedback`: "Feedback can't be sent yet") and keeps the text.
+- Station ridership circles are a row on the map instead, under the demand buttons.
 
 ### Panels, text and language
 
-**Panel and text size**: 80% to 120% in 5% steps, 90% by default, no reset button. It
-zooms the dock, top bar, map buttons, search, loading card, tool notes and dialogs, and sizes the
-text of the map's DOM tags and the hover tag; the map itself is never scaled.
+**Default bullet shapes**: after the Performance section, a row per shown mode (Train, Tram, Bus and Ferry), each a row of the
+four bullet shapes, the buttons touching in one compact grid (no gaps between rows or buttons) (circle, square, diamond,
+outline; no hovers, aria labels only), the shape of that mode's lines that have none of their own
+([ui-inspectors.md](ui-inspectors.md) "Line shapes"). Train and Tram start on the circle, Bus on the square, Ferry on the pill,
+as the bullets were before (the pill is not pickable, so no button is lit on Ferry until one is picked); a change redraws at
+once every line of the mode without its own.
 
-**Show left panels side by side** (`display.sideBySide`), off by default: the dock puts the inspector beside the tab area as a
-phone's does (50% each until the divider is dragged, 30% to 70%) and is wider, with its own
-remembered width, so a list or Settings and the selected line or station are in view together.
+**Panel and text size**: 80% to 120% in 5% steps, 90% by default, no reset button. It zooms the dock, top bar, map buttons,
+search, loading card, tool notes and dialogs, and sizes the text of the map's DOM tags and the hover tag; the map itself is
+never scaled.
 
-**Font**: Nunito, the only font and not a setting. It has no Japanese, so
-kana and kanji fall back to Zen Maru Gothic (`ui/zenmaru.css`). The panels,
-station names and map controls follow the `--font` variable (`style.css`; `game/fonts.ts` loads the
-files), and station names and capacity tags are measured again once it has loaded. The map's own
-labels are glyph tiles ([Look](#look)).
+**Show left panels side by side**: a check under the size slider, off by default, per browser (`display.sideBySide`). On, the
+dock puts the inspector beside the tab area as a phone's does (50% each until the divider is dragged, 30% to 70%) and is wider
+(540 to 720 px by the window, 480 to 960 px dragged, its own remembered width), so a list or Settings and the selected line or
+station are in view together.
 
-**Localization**: the Language select offers each language in its own name, switching at once (a first visit takes the browser's
-language when offered; [localization.md](localization.md) "Choosing a language"). US units shows every distance, length and speed in
-miles, mph and feet, prices per mile included; all go through the distance functions in `game/format.ts`, and the game itself stays
-metric. Currency changes only how money is shown (`game/currency.ts`; [localization.md](localization.md)); the game counts US$. New station names (Auto, English or Local): [track-and-service.md](track-and-service.md).
+**Font**: Nunito, the only font and not a setting. Nunito is self-hosted (`public/fonts/`, Latin, Latin extended, Vietnamese and
+Cyrillic subsets of the variable file, SIL OFL) and has no Japanese, so kana and kanji fall back to Zen Maru Gothic
+(`ui/zenmaru.css`). The panels, station names and map controls follow the `--font` variable (`style.css`; `game/fonts.ts` loads
+the files), and station names and capacity tags are measured again once it has loaded. The map's own labels are glyph tiles and
+are Zen Maru Gothic.
 
-**Default bullet shapes**: per shown mode, the shape of that mode's lines that have none of their
-own ([ui-inspectors.md](ui-inspectors.md) "Line shapes"). Train and Tram start on the circle, Bus on the square,
-Ferry on the pill (the pill is not pickable, so no button is lit on Ferry until one is picked); a change redraws at once every line
-of the mode without its own.
+**Localization**: first the Language row — a globe icon (hover "Language" over "Non-English text is translated by AI") and a
+select of offered languages, each in its own name, switching at once and remembered on this device (a first visit takes the
+browser's language when offered; [localization.md](localization.md) "Choosing a language"). Then a Metric / US units choice
+(Metric by default): "US units" shows every distance, length and speed in miles, mph and feet instead of kilometres, km/h and
+metres (panels, inspectors, hovers, the track, station and line tools' readouts, the placing rings, the scale bar of a station
+complex, and prices per mile; all go through the distance functions in `game/format.ts`; the game itself stays metric). Then
+Currency (it changes only how money is shown, `game/currency.ts`; [localization.md](localization.md)), then New station names
+(Auto, English or Local; [track-and-service.md](track-and-service.md)).
 
-**Sort lines by** (`game/placeLineOrder.ts`):
-Default, Line name, Line symbol, Mode, then name (the Lines tab's Type order), or Riders (most first: the boardings at
-the place where the list has them, else the line's own in the past 24 hours). It orders every list of the lines at a
-station, stop, track or junction (panels, Stations tab, search, transfer bullets, map and diagram tags), and in a
-complex's panel the stations by their first line. Names and line symbols sort naturally (2 before 10). Default leaves each
-list its own order: line group then riders in the Stations tab and a complex's rows, busiest at the place first for
-transfer bullets, mode then name in the station timetable, the order the lines were made elsewhere.
+**Sort lines by** [`game/placeLineOrder.ts`], a dropdown under the bullet shapes, remembered in the browser: Default, Line name,
+Line symbol, Mode, then name (the Lines tab's Type order), or Riders (most first: the boardings at the place where the list has
+them, else the line's own in the past 24 hours). It orders every list of the lines at a station, stop, track or junction
+(panels, Stations tab, search, transfer bullets, map and diagram tags), and in a complex's panel the stations by their first
+line. Names and line symbols sort naturally (2 before 10). Default leaves each list its own order: line group then riders in the
+Stations tab and a complex's rows, busiest at the place first for transfer bullets, mode then name in the station timetable, the
+order the lines were made elsewhere.
 
 ### Performance
 
-- **Run in background** (off by default) keeps the clock running while the tab is hidden ("Cash and the clock", above;
-  [architecture.md](architecture.md) "A hidden page"). **Recalculate trips while paused** (on by default): off, edits made while
-  the game is paused start no demand solve; the first moment the game runs again, one solve covers them all
-  ([architecture.md](architecture.md) "Editing while paused").
-- **Calculate intercity trips**, on every device, on by default on a computer and off on a phone or tablet: off,
-  no market pack opens, so there are no trips between zones and no demand cache, and the solving workers take less memory. Only the
-  player changes it. What a game runs with is fixed when it starts loading (`startMarket`,
-  game/ui.ts): while the box differs from that, a line says it applies after a reload, with Save and reload, as under Cores.
-  The start menu's settings show the same box. "Load without intercity trips" (the start menu's memory warning) leaves the box
-  alone and marks the game's slot in this
-  tab (sessionStorage): that slot loads without intercity trips here until Save and reload under the box or until another
-  game loads in the tab; other tabs and games follow the box, but for a save that stopped twice ("A game that stops").
-  **Said on the map**: at the bottom, until the player
-  closes it, a game loaded with the box off says there are none and how to turn them on (a phone or tablet in its own words), until
-  the box is ticked, once closed never again in that browser (not for a network opened without trips; `ui/RetryNote.tsx`).
-- **Calculate trips in less detail**, on every device, on by
-  default on a phone or tablet and off on a computer: every zone held coarse ([demand-runtime.md](demand-runtime.md)
-  "Levels of detail"). It applies at once, mid-game too (the figures stay until the new ones land).
-- **Map tile cache**: how many tiles each map layer keeps once off screen, 8 to 60, with an Auto that keeps it low on a small device
-  (`map/tileCache.ts`; DECISIONS.md 2026-12-04). There is no Map detail choice: the map is always the full one (DECISIONS.md
-  2026-11-12).
-- **Cores** (`CoresRow`), a slider of the solving workers a game loads
-  with, 1 to one a core (half the browser's threads, at most 5; hidden where that is 1), and a small Auto button, lit by default:
-  the device's rule, fewer on a big
-  game ([architecture.md](architecture.md) 7). Moving the slider picks that count as an override, dropping both the pool's share of
-  memory and the 8 GB memory budget (a real out-of-memory still retries with fewer); a click on the lit Auto picks the
-  count shown, on the unlit one goes back. The pick is read when the demand pool starts: a change mid-game changes nothing until
-  the next load. Under it, in a game, refreshed every 2 s, muted lines for the count shown: the memory it needs (the memory row's
-  reading at that count, the largest solving worker standing in for any added, floored at this game's last
-  full reading in `localStorage` until the live reading passes it; red past 85% of the limit), how long the game takes to load
-  (its last load that calculated its trips, kept in the browser) and how long an edit's trips take (the page's
-  last edit), each wait scaled from the count it ran on as DECISIONS.md says (left as it was under 10 s) and left out
-  until there is one; in the future tense while the slider differs from what is running. Once the pick differs from
-  the one the game loaded with, a line says it applies after a reload, with Save and reload (waits for the real save through `leave()`,
-  refuses with the save-failure notice if blocked or failed, and reloads with the
-  game's own `?slot=`; hidden while viewing a shared network, before slot state arrives, or on an empty unwritten new
-  game); else, where Auto's limit or a real out-of-memory holds the pool under what was asked, a line says how many cores it runs on
-  to fit in memory.
-- **Current memory usage**: the memory the game takes now against the most it aims for here (`memBudget`: 8 GB, or 0.75 of a device
-  that reports less), red above 85% of it, refreshed every 2 s while Settings is open. Where the browser does not say what the
-  device has, the aim (6 GB) is a guess, so only the game's own use shows. Its hover says it is an estimate. The reading is worked out from the demand
-  workers' WASM memory (`workers/liveMemory.ts`, `game/memoryEstimate.ts`), within about 20% of the browser's own
-  total (notes/T-3757.md).
+**Performance**: checkboxes, **Map tile cache**, then **Cores** [`CoresRow`], a slider of the solving workers a game loads with,
+1 to one a core (half the browser's threads, at most 5; hidden where that is 1; hover "How many CPU cores to use for calculating
+trips"), the count beside it and a small Auto button, lit by default: the device's rule, fewer on a big game
+([architecture.md](architecture.md) 7). Moving the slider picks that count as an override, dropping both stage A's share and the
+8 GB memory budget (a real out-of-memory still retries with fewer); a click on the lit Auto picks the count shown, on the unlit
+one goes back. Under it, in a game, refreshed every 2 s, muted lines for the count shown: "This setting needs about 2.3 GB of
+memory" (the memory row's reading at that count, the largest solving worker standing in for any added, floored at this game's
+last full reading in `localStorage` until the live reading passes it; red past 85% of the limit, as the memory row, with hover
+"The game runs on fewer cores when it would pass 8 GB" on Auto only), "Loads in about 1m10s" (this game's last load that
+calculated its trips, kept in the browser) and "Trips are calculated in about 15s after an edit" (the page's last edit), each
+wait scaled from the count it ran on as DECISIONS.md says (left as it was under 10 s) and left out until there is one; while the
+slider differs from what is running, those lines read in future tense ("This setting will need about ...", "Will load in about
+...", "Trips will be calculated in about ... after an edit"). Then, once the pick differs from the one the game loaded with,
+"Applies after a reload" with Save and reload (waits for the real save through `leave()`, refuses with the save-failure notice
+if blocked or failed, and reloads with the game's own `?slot=`; hidden while viewing a shared network, before slot state
+arrives, or on an empty unwritten new game), else, where Auto's limit or a real out-of-memory holds the pool under what was
+asked, "Running on 2 cores to fit in memory". The pick is read when the demand pool starts: a change mid-game changes nothing
+until the next load.
+
+"Calculate intercity trips", on every device, remembered in the browser, on by default on a computer and off on a phone or
+tablet: off, no market pack opens, so there are no trips between zones and no demand cache. Only the player changes it. What a
+game runs with is fixed when it starts loading (`startMarket`, game/ui.ts): while the box differs from that, "Applies after a
+reload" with Save and reload is under it, as under Cores. The start menu's settings show the same box. "Load without intercity
+trips" (the start menu's memory warning) leaves the box alone and marks the game's slot in this tab (sessionStorage): that slot
+loads without intercity trips here until Save and reload under the box or until another game loads in the tab; other tabs and
+games follow the box, but for a save that stopped twice ("Loading", "A game that stops"). **Said on the map**: at the bottom,
+until the player closes it, a game loaded with the box off says there are none and how to turn them on (a phone or tablet in its
+own words), until the box is ticked, once closed never again in that browser (not for a network opened without trips;
+`ui/RetryNote.tsx`).
+
+"Calculate trips in less detail", on every device, remembered in the browser, on by default on a phone or tablet and off on a
+computer: every zone held coarse ([demand-runtime.md](demand-runtime.md) "Levels of detail") It applies at once, mid-game too
+(the figures stay until the new ones land).
+
+"Run in background" (off by default) keeps the clock running while the tab is hidden (the top bar's clock, above;
+[architecture.md](architecture.md) "A hidden page").
+
+"Recalculate trips while paused" (on by default): off, edits made while the game is paused start no demand solve; the first
+moment the game runs again, one solve covers them all ([architecture.md](architecture.md) "Editing while paused").
+
+There is no Map detail choice: the map is always the full one (DECISIONS.md 2026-11-12).
+
+A **Current memory usage** row ends the section: "1.4 GB / 8 GB", the memory the game takes now against the most it aims for
+here (`memBudget`: 8 GB, or 0.75 of a device that reports less; 6 where the browser does not say, and then only the first figure
+shows), red above 85% of it, refreshed every 2 s while Settings is open [`game/memoryEstimate.ts`]. The reading is from the
+demand workers' WASM memory (`workers/liveMemory.ts`), within about 20% of the browser's own total (notes/T-3757.md).
 
 ### Game
 
-- **Mode**, Normal or Sandbox. A normal game can be switched to a sandbox, which asks first; a sandbox has no way back, so a later
-  campaign's or a hard start's achievements cannot be had for free. The mode is the game's, kept in its save,
-  not the browser's.
-- **Trains run on** Left or Right (`ui/SideSwitch.tsx`), first in the section: picking
-  the other side switches the whole game (world.md "Running side"), at once on a network with no track, else after
-  a question that says what it does. After a switch with anything to report, a list opens: To fix (lines
-  that can't get through their stops, junctions now crossing flat, one-way track no train can use) and Fixed (one-way
-  track turned around, lines rerouted), each row a click that shows the place and selects the line, junction or track
-  and closes the list; a line under the row counts what is left to fix, with Show list, until another game opens.
-- **Tutorial**: Start again restarts the [tutorial card](#tutorial-card).
-- **Redraw v0.4 stations**, in a game with legacy stations: the same free, one-undo redraw offered once on loading a v0.4 save
-  (never in a Community view), with the same notice after; it goes once no legacy station is left.
-- **Name new stations after their complex**: off for a new player ([ui-inspectors.md](ui-inspectors.md) "Renaming"); turning it on
-  asks whether to rename the existing stations too.
-- **Auto-build crossovers** ([track-and-service.md](track-and-service.md)), **Quad track default direction**, **Buses obey one-way
-  streets** (off by default: a bus route runs a one-way street only its way, with arrows on those streets in the bus tool), **Use
-  legacy time speed controls** ("Cash and the clock", above) and **Double click on track to split it** (off by default,
-  [Select](ui-building.md#the-select-tool)) are the player's own, and show before a game is loaded too.
-- **Track levels**: "−3 to +3" (the default), "−5 to +5" and "Any level": what the level buttons (and the map's Level buttons) offer.
-  Any level puts one level between down and up arrows, to -30 and +30, the map's Level buttons keeping -5 to +5, whose ends stand for
-  every level past them. The game's own ramps and flyovers go as far; a narrower pick brings the drawing
-  level back within it ([track-and-service.md](track-and-service.md) "Levels").
+**Game**, right after the Show section: the game's mode, "Normal" or "Sandbox" (hover: what it means). A normal game has "Switch
+to sandbox mode", which asks first ("Confirm?", then "Money cannot be turned back on in this game.", with Stay in normal mode
+and Switch to sandbox mode); a sandbox has no way back, so a later campaign's or a hard start's achievements cannot be had for
+free. The mode is the game's, kept in its save, not the browser's.
 
-### Account and feedback
+First in the section, **Trains run on** Left or Right [`ui/SideSwitch.tsx`]: picking the other side switches the whole game
+(world.md "Running side"), at once on a network with no track, else after a question that says what it does. After a switch with
+anything to report, a list opens ("Switched to the left"): To fix (lines that can't get through their stops, junctions now
+crossing flat, one-way track no train can use) and Fixed (one-way track turned around, lines rerouted), each row a click that
+shows the place and selects the line, junction or track and closes the list; under the row "3 places to fix after the switch"
+(or "Nothing left to fix after the switch") with Show list, until another game opens.
 
-**Account**, when accounts are on: who is signed in and a button that opens the same account
-panel as the icon at the top and the start menu's ([Account and leaderboards](#account-and-leaderboards)).
+A row "Tutorial" with a Start again button (restarts the [tutorial card](#tutorial-card)) sits under the mode.
 
-**Submit feedback** (`ui/FeedbackPanel.tsx`; the same button is on the start menu's foot and the failure screen, the
-form mounted in a root of its own from startup, `startFeedbackUi`, so it opens with no Settings tab): a centred modal with Name
-(optional) and Message. It POSTs to the account server's `/trainworld/feedback`
-(`sendFeedback` in `game/account.ts`, the same server choice as the account: live on anita.garden, `?acct=local` for
-127.0.0.1:8083), with the build id as `version`; the server stores it and mails it on, so no address is in the page.
-What goes with the message: [below](#what-a-feedback-report-carries).
-Signed in, the session rides along so the report names the account. A send that works closes the panel and shows a passing note
-under the edit note (`showPassingNote` in `ui/PassingNote.tsx`; from the start menu or failure screen, at the page's top centre); a
-failure says why (no server for this copy,
-not reachable, too many from here, or a server whose `/noritetsu/config` lacks `trainworldFeedback`) and keeps the text.
+In a game with legacy stations, a "Redraw v0.4 stations" button comes next: the same free, one-undo redraw offered once on
+loading a v0.4 save (never in a Community view), with the same notice after; it goes once no legacy station is left.
 
-**Screenshots** (`game/feedbackImages.ts`): against a server whose config has `trainworldFeedbackImages` above 0, up to 4, from the
-picker, a paste (Ctrl/Cmd+V) or a file dropped on the form; PNG, JPEG or WebP only. Each is shrunk to 1920 px on its long edge and
-encoded as WebP (JPEG where the browser cannot) under the server's 1.5 MB, then sent with the message. Replies take none. The inbox
-page shows them as small thumbnails that open the full image.
+Then "Auto-build crossovers", and "Name new stations after their complex", off for a new player and remembered in the browser,
+shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming").
 
-Under it, a Ko-fi link with Anita's line asking for donations, then About and Changelog.
+Then "Buses obey one-way streets", off by default and remembered in the browser: a bus route runs a one-way street only its way,
+with arrows on those streets in the bus tool. It shows before a game is loaded too (while Bus is shown).
+
+Then "Use legacy time speed controls" [the top bar's older pause, 1x, 4x and custom-speed buttons, `Speed` in `ui/TopBar.tsx`],
+shown before a game is loaded too.
+
+“Double click on track to split it” follows, off by default (see [Select](ui-building.md#the-select-tool)).
+
+"Quad track default direction" is the player's own too, shown before a game is loaded.
+
+Then "Track levels", a choice of "−3 to +3" (the default), "−5 to +5" and "Any level", remembered in the browser: the level
+buttons (and Show levels) list -3 to +3 or -5 to +5; Any level puts one level between down and up arrows, to -30 and +30, Show
+levels keeping -5 to +5. The game's own ramps and flyovers go as far; a narrower pick brings the drawing level back within it
+([track-and-service.md](track-and-service.md) "Levels").
 
 ### What a feedback report carries
 
@@ -873,8 +915,8 @@ an edit there sets the curve (divided back by the scale), so every country's far
   ten. The distance shown starts as the smallest nice one holding 1.2 times the last node's distance
   with every node's fare below 90% of the fare shown (200 km for the default curve) and is kept while
   the game is open; the wheel or two fingers over the graph zoom it smoothly, and the minus and plus
-  buttons beside the Fare heading step it to the next nice one. The fare shown over the plot's height is always $0.15 a km of the
-  distance shown, so the
+  buttons beside the Fare heading step it to the next nice one, from 1 to 5,000 km (in the display
+  unit). The fare shown over the plot's height is always $0.15 a km of the distance shown, so the
   line's slope on screen never changes with zoom. The fare axis starts at $0, or higher
   where the base fare would otherwise stand above a quarter of the height: then the base fare sits at a
   quarter of the height. Fare ticks fall at every multiple of the smallest nice step of at least a
@@ -1138,237 +1180,210 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
 [`game/loading.ts`, `game/loadBar.ts`, `ui/LoadingScreen.tsx`]
 
 - Nothing is blocked: the map, inspectors and building work as soon as the network is drawn.
-- **A loaded game** (the page opening, a file, a slot, a new game) holds only the clock until the
-  zone in view has its figures: its fresh solve's second crowding round (`HOLD_ROUND`), or that of the
-  zone's own cluster, solved ahead of the rest; a new game until its viewed zone's figures, opened bare,
-  arrive. **A game whose last final result is kept for its very network** (the
-  same network and packs; after an update or a country run, the kept result stands in) holds the clock only
-  until that network is in, the result shown and the zone in view with figures: its figures are that
-  network's final (a stand-in's the kept ones, replaced at the fresh final), so the game plays on them while
-  the workers solve the same network again. The clock is not capped for it. Zones still solving then show their own loading bar and
-  grey ("A zone still loading is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands.
-- Until then the time is greyed, the play and speed buttons are dimmed with the reason in their hovers, and a card in the middle of
-  the map names the stage in hand over a filling bar: the game itself, until its network reaches demand; city data (the
-  packs downloading and opening in the workers that hold them); and the trips (the solve the clock waits for), naming no cities and
-  counting nothing (the packs open in one batch per worker, so
-  no count could move). **Opening a v0.4 save** says the save is being converted in place of the first stage while the track
-  model converts it: the bar follows the sim's counted steps (`progress::step_of`, one per unit: stations, then lines), each count
-  its own bar from empty, and the time left is the pace so
-  far (none before the first unit is done, and it may go up when the lines start). The network's arrival ends it; the
-  normal card then starts from an empty bar. A save with nothing to convert never shows it.
-- The card has no Cancel (a reload does the same). While loading the game and city data it takes no input
-  but the bar's hover (a press elsewhere pans the map beneath). Once the map and network are in and
-  only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside
-  the window (not remembered between loads) and an x closes it into the status tag, with the same filling bar, so the player can
-  build while the clock stays held. The map around the card is in view and in use the
-  whole time, so what it draws may not wait for the card to go (Anita 12-26). The card goes when the clock
-  starts; a failure still shows the failure screen whether the card was closed or not.
-- **Motion while loading** (Anita; `ui/Spinner.tsx`): on top of the card a
-  drawn bunny rides a toy train in the theme's accent, each moving part a box of its own moved by a CSS transform, so its motion never
-  repaints the page and the browser keeps it moving while the page is busy; the
-  card alone has it, and a game the address names paints its card before the rest of the page is set up (`main.ts`). A small grey ring turning (`.spin`, `Spinner`) stands
-  for shorter waits (a file or save opening, the tools' tags, a panel's figures). In the line panel each demand level's crowding dot is
-  pale until the line has figures
-  (while no final result is shown or a solve is updating it; not after a failure or over dead
-  space); a line whose shown result has no riders for it as its stops are now (just given trains,
-  its stops just changed) has the pale dot, never a coloured one, until one that does lands, since its trains run
-  empty in the boarding account till then (`lineFiguresIn` in `game/demand.ts`).
-- **Another game replaces this one by reloading the page into it**: Open, Open a file,
-  Open as a copy and New game in the saves panel save the game in hand, let go of its slot, then
-  reload with `?slot=<key>` or `?load=file|restore&p=<id>` (a file, a backup or a new game's spec waits in
-  browser storage, under that id, for the reloaded page's clock worker). New game reloads to the start menu
-  (`?next=new`), which starts it as its own New game does, so a start that fails ends on the menu;
-  a new game whose spec is missing from storage still starts, never the game left. Leaving
-  never waits on a download: a game still opening is let go as it is in storage, and an edit waiting
-  for its ground is left out of the save. Demand's workers never give memory back
-  while they live, so this is the one way the last game's
-  memory goes. The switch leaves the address bar, so reloading from there opens the start menu.
-- A city opened later (a pan, construction) shows its estimate at once and the crowding rounds
-  refine it with the clock running.
-- **After an edit** nothing changes until a final round: split, riders, bubbles and
-  the boarding account keep the last finished forecast, the split faded, then each changes in one step: the zones the local solve
-  covers when it lands, their bubbles with them, everything at the whole solve's final
-  ([demand-runtime.md](demand-runtime.md) "Solving clusters"). Queries asked meanwhile (a station's riders, a bubble
-  selection, a trip) wait for that round. A line new or changed by the edit has no figures to keep,
-  so it takes the free-flow estimate's riders as soon as that lands, as do stations only such
-  lines serve; until a running line has any figures its trains are striped
-  ([ui-map.md](ui-map.md)) and the train panel says they are being calculated.
-- **A city loading later** (a pan, construction reaching it) holds nothing and has no card: the
-  status says data is loading, its hover naming the cities and step; in a narrow bar the thin bar goes first, then the
-  text ends in an ellipsis. It ends once the cities' packs are open, except a city with no figures on the map yet,
-  which waits for the solve that gives it some; a city with figures (from a look at it: zones open bare first) is
-  then in the calculation the status shows. The load holds only the cities wanted now: one the view has left drops out of it and
-  closes on its own timer.
-- **Terrain on its way** (notes/T-2613.md): the status says so once a terrain download has
-  been on its way 1.5 s (the clock worker's terrain classes, water masks or world water, or the hill
-  shading's tiles while Terrain is on), and that it could not load while one of the
-  clock worker's failed (it is tried again 2 s after the failure, doubling to 30 s, while the view or the blueprint still needs it). A
-  click on the failed tag tries at once and starts the wait over at 2 s. Both
-  show also after demand stopped, and with the loading card up. Construct waits for the
-  ground under the blueprint and is refused while it could not load (track-and-service.md 6.4).
-- **Bubbles on their way**: with Homes, Destinations or Total on, a zone in view that has its
-  figures but whose own bubbles are not drawn yet (being asked for, waiting behind a solve, built)
-  has the status say data is loading, with the time left of a solve it waits behind. An ask that ends with
-  no bubbles is made again after 1 s, doubling to 8 s, until they come, so the bubbles of a zone in
-  view always arrive. For colours on returning to a zone, see [The first drawing](demand-runtime.md#the-first-drawing).
-- **Why a wait is slow**: the tag's hover adds that the internet connection seems slow while a
-  city-data download has been open over 10 s, or terrain has been downloading 10 s past its tag; and
-  that trips are calculated again after freeing memory while the workers restarted (or cut) to give back memory solve
-  the game again, which every question waits for.
-- **A click that waits**: a bubble selection whose far end has not come, a trip the explorer
-  is working out, or a city picked in the overview that is loading or has no trips to other places yet,
-  puts the status on what it waits for: that zone's packs, its own solve (the focus pool), an
-  edit's solve, a whole solve (the zones it still
-  has to finish; the zone's name for one), or data with no solve running. Its hover has the time left
-  (the zone's load's, else the running whole solve's; none for the zone's own solve; after an edit, the
-  edit's), or that nothing has moved after 90 s with nothing arriving, as a zone's bar has it
+- **A loaded game** (the page opening, a file, a slot, a new game) holds only the clock until the zone in view has its figures:
+  its fresh solve's second crowding round (`HOLD_ROUND`), or that of the zone's own cluster, solved ahead of the rest; a new
+  game until its viewed zone's figures, opened bare, arrive. **A game whose last final result is kept for its very network**
+  (the same network and packs; after an update or a country run, the kept result stands in) holds the clock only until that
+  network is in, the result shown and the zone in view with figures: its figures are that network's final (a stand-in's the kept
+  ones, replaced at the fresh final), so the game plays on them while the workers solve the same network again. The status tag
+  then says "Calculating trips in 81 cities…" until the zone in view's cluster has its fresh final (the tag's own rule in
+  "Status and busy tags"); the clock is not capped for it. Zones still solving then show their own loading bar and grey ("A zone
+  still loading is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands. The time is greyed, the play and
+  speed buttons are dimmed, and their hovers say "The clock starts when demand has loaded". Meanwhile a card in the middle of
+  the map names the stage in hand over a filling bar: "Loading" (the game itself, until its network reaches demand), "Loading
+  city data" (the packs downloading and opening in the workers that hold them) and "Calculating trips" (the solve to the round
+  the clock waits for), naming no cities and counting nothing (the packs open in one batch per worker, so no count could move).
+  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading" while the track model converts it: the bar
+  follows the sim's counted steps (`progress::step_of`, one per unit: "N/M stations", then "N/M lines" under the bar), each
+  count its own bar from empty, and the time left is the pace so far (none before the first unit is done, and it may go up when
+  the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
+  never shows it. The percentage is only the bar's hover ("42% loaded"). The card has no Cancel (a reload does the same). While
+  loading the game and city data it takes no input but the bar's hover (a press elsewhere pans the map beneath). Once the map
+  and network are in and only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside the
+  window (not remembered between loads) and an x closes it into the top status tag ("Calculating trips here…" or "Calculating
+  trips in N cities…" with the same filling bar) so the player can build while the clock stays held. The map around the card is
+  in view and in use the whole time, so what it draws may not wait for the card to go (Anita 12-26). The card goes when the
+  clock starts; a failure still shows the failure screen whether the card was closed or not. **Motion while loading** [Anita;
+  `ui/Spinner.tsx`]: on top of the card a drawn bunny rides a toy train in the theme's accent (each moving part a box of its own
+  moved by a CSS transform, so its motion never repaints the page, and the browser keeps it moving while the page is busy; the
+  card alone has it; a game the address names paints its card before the rest of the page is set up, `main.ts`); a small grey
+  ring turning (`.spin`, `Spinner`) stands for shorter waits (the saves being read, a file or save opening, a bubble's "Trip
+  purposes"); each line's crowding dot per demand level in the line panel is pale until the line has figures (while no final
+  result is shown or a solve is updating it; not after a failure or over dead space); a line whose shown result has no riders
+  for it as its stops are now (just given trains, its stops just changed) has the pale dot, never a coloured one, until one that
+  does lands, since its trains run empty in the boarding account till then (`lineFiguresIn` in `game/demand.ts`). The figures
+  behind the card are the solve's estimates, or a cached result found before the game's network is in.
+- **Another game replaces this one by reloading the page into it**: Open, Open a file, Open as a copy and New game in the saves
+  panel save the game in hand, let go of its slot, then reload with `?slot=<key>` or `?load=file|restore&p=<id>` (a file, a
+  backup or a new game's spec waits in browser storage, under that id, for the reloaded page's clock worker). New game reloads
+  to the start menu (`?next=new`), which starts it as its own New game does, so a start that fails ends on the menu; a new game
+  whose spec is missing from storage still starts, never the game left. Leaving never waits on a download: a game still opening
+  is let go as it is in storage, and an edit waiting for its ground is left out of the save. Demand's workers never give memory
+  back while they live, so this is the one way the last game's memory goes. The switch leaves the address bar, so reloading from
+  there opens the start menu.
+- A city opened later (a pan, construction) shows its estimate at once and the crowding rounds refine it with the clock running;
+  the status says "Calculating trips here…" until the zone in view's cluster has its final.
+- **After an edit** nothing changes until a final round: split, riders, bubbles and the boarding account keep the last finished
+  forecast, the split faded and the status "Calculating trips after your change…" (Status, above), then each changes in one
+  step: the zones the local solve covers when it lands, their bubbles with them, everything at the whole solve's final
+  (docs/demand-runtime.md). Queries asked meanwhile (a station's riders, a bubble selection, a trip) wait for that round. A line
+  new or changed by the edit has no figures to keep, so it takes the free-flow estimate's riders as soon as that lands, as do
+  stations only such lines serve; until a running line has any figures its trains are striped ([ui-map.md](ui-map.md)) and the
+  train panel says "Calculating".
+- **A city loading later** (a pan, construction reaching it) holds nothing and has no card: the status says "Loading data" with
+  a thin bar after it, its hover naming the cities and step ("Loading Boston, 37%. Loading city data"); in a narrow bar the thin
+  bar goes first, then the text ends in an ellipsis. It ends once the cities' packs are open, except a city with no figures on
+  the map yet, which waits for the solve that gives it some; a city with figures (from a look at it: zones open bare first) is
+  then in the calculation the status shows as calculating trips. The load holds only the cities wanted now: one the view has
+  left drops out of it and closes on its own timer. A zone's own bar says "Loading city data" only until its packs are open,
+  then "Calculating trips".
+- **Terrain on its way** [notes/T-2613.md]: after a city's "Loading data" (a failure before it) and before every case below, the
+  status says "Downloading terrain…" once a terrain download has been on its way 1.5 s (the clock worker's terrain classes,
+  water masks or world water, or the hill shading's tiles while Terrain is on), and "Terrain could not load" while one of the
+  clock worker's failed, hover "Check your internet connection. Click to try again, or wait up to 30 s." (it is: 2 s after the
+  failure, doubling to 30 s, while the view or the blueprint still needs it). A click on the failed tag tries at once and starts
+  the wait over at 2 s. Both show also after demand stopped, and with the loading card up. Construct waits for the ground under
+  the blueprint and is refused while it could not load (track-and-service.md 6.4).
+- **Bubbles on their way**: with Homes, Destinations or Total on, a zone in view that has its figures but whose own bubbles are
+  not drawn yet (being asked for, waiting behind a solve, built) has the status "Loading data…", with no hover, or behind a
+  running solve that solve's time left as the edit's hover words it ("About 4 min left"). An ask that ends with no bubbles is
+  made again after 1 s, doubling to 8 s, until they come, so the bubbles of a zone in view always arrive. For colours on
+  returning to a zone, see [The first drawing](demand-runtime.md#the-first-drawing).
+- **Why a wait is slow**: the tag's hover adds "Internet connection seems slow" while a city-data download has been open over 10
+  s, or terrain has been downloading 10 s past its tag; and "Calculating trips again after freeing memory" while the workers
+  restarted (or cut) to give back memory solve the game again, which every question waits for.
+- **A click that waits**: a bubble selection whose far end has not come, a trip the explorer is working out, or a city picked in
+  the overview that is loading or has no trips to other places yet, puts the status (after the cases above, before "Calculation
+  1 day behind") on what it waits for: "Loading Boston…" while that zone's packs load, "Calculating trips in New York…" while a
+  game load solves the zone in view on its own (the focus pool), "Calculating trips after your change…" while an edit's solve
+  runs, "Calculating trips in 81 cities…" while a whole solve runs (the zones it still has to finish; the zone's name for one),
+  and "Loading data…" with no solve running. Its hover has the time left as the loading card words it (the zone's load's, else
+  the running whole solve's; none for the zone's own solve; after an edit, the edit's, as the capped tag's above), counted down
+  each second, or "No progress for 1 min" after 90 s with nothing arriving, as a zone's bar has it
   ([ui-demand-views.md](ui-demand-views.md)).
-- A game whose view is over dead space and whose stations reach no zone loads nothing: no card, no
-  status, the clock not held, the split "–"; a change to its stations or lines is still
-  solved, with no pack, so its lines get their figures (nobody aboard).
+- A game whose view is over dead space and whose stations reach no zone loads nothing: no card, no status, the clock not held,
+  the split "–"; a change to its stations or lines is still solved, with no pack, so its lines get their figures (nobody
+  aboard).
 
 ### Time left and bars
 
-- **Every wait's time left is worked out fresh, every 0.1 s, from what has been measured** (Anita 12-11;
-  `tickWait` in `game/loadBarCore.ts`): the loading card's, the whole solve still running after it (and a kept result's
-  network solved again), each zone loading on the map, and the status tag's. A wait stores only when it began and its
-  bar's place; the bar's fraction is the time gone over the time gone plus the time left, and the time left may go up.
-  Where the time left comes from:
-  - A whole solve's, from before it is sent to its end, is one rule (`game/loadLeft.ts`): for each pass
-    (crowding round) still to run, the busiest worker's unfinished pieces plus 0.5 s. A piece is one city's commutes,
-    one city's everyday trips or one connected group's trips between cities, in one of the five periods. It counts at
-    its guessed size times this load's speed, and once run at the time it last took, each later pass a share of the
-    first's. The guess goes by a city's stations, the line stops in its riders' reach and the trips
-    its stations serve; a group's by its stations and line stops. The speed starts at this browser's last long load's
-    against its guesses (1 with none, kept within 0.5-5) and moves with every piece of the first pass that ends. A
-    piece whose crowding has settled takes no time in the passes after (the workers say which: `rests`). The time
-    may rise now and then.
-  - The card: that, to the round the card goes at (to the first estimate for a load that is not a game's), of the
-    cluster solved ahead alone when its zones end the card. Until a game load's first piece ends, also what is
-    left of opening it: 2 s, 0.32 s a city and 6 s per 1,000 line stops from the save's stations being read, never
-    under what the downloads need at their rate. Before the save's stations are read, 0% and no time. A load
-    that is not a game's, or a game's with packs still to open after its first piece, has its packs' time in place of the opening
-    (each city pack 450 ms plus 220 ms per MB, market
+- **Every wait's time left is worked out fresh, every 0.1 s, from what has been measured** [Anita 12-11; `tickWait` in
+  `game/loadBarCore.ts`]: the loading card's, the whole solve still running after it (and a kept result's network solved again),
+  each zone loading on the map, and the status tag's. A wait stores only when it began and its bar's place; the bar's fraction
+  is the time gone over the time gone plus the time left, and the time left may go up. Where the time left comes from:
+  - A whole solve's, from before it is sent to its end, is one rule [`game/loadLeft.ts`]: for each pass (crowding round) still
+    to run, the busiest worker's unfinished pieces plus 0.5 s. A piece is one city's commutes, one city's everyday trips or one
+    connected group's trips between cities, in one of the five periods. It counts at its guessed size times this load's speed,
+    and once run at the time it last took, each later pass a share of the first's (0.77, 0.57, 0.46). The guess goes by a city's
+    stations, the line stops in its riders' reach and the trips its stations serve; a group's by its stations and line stops.
+    The speed starts at this browser's last long load's against its guesses (1 with none, kept within 0.5-5) and moves with
+    every piece of the first pass that ends. A piece whose crowding has settled takes no time in the passes after (the workers
+    say which: `rests`). The time may rise now and then.
+  - The card: that, to the round the card goes at (to the first estimate for a load that is not a game's), of the cluster solved
+    ahead alone when its zones end the card. Until a game load's first piece ends, also what is left of opening it: 2 s, 0.32 s
+    a city and 6 s per 1,000 line stops from the save's stations being read, never under what the downloads need at their rate.
+    Before the save's stations are read, Loading 0% and no time. A load that is not a game's, or a game's with packs still to
+    open after its first piece, has its packs' time in place of the opening (each city pack 450 ms plus 220 ms per MB, market
     packs 20 ms per MB and 1.5 s for their composition, downloads at their rate).
   - The whole solve still running after the card: the same rule, to its last round.
-  - A zone loading on the map outside the card: its packs still to download and open, plus, when the solves must
-    cover it, the running whole solve's time left when that solve covers it, an edit's solve's workers' time left
-    when that covers it (else a whole solve's counted from its sending, `leftOf`), else a whole solve's.
-  - An edit's solve: each solving worker times its units of the solve (a period of a local solve, a
-    round of a period of a cluster solved whole, the zone in view's split free flow) by its populations'
-    last passes, at the pace this solve and the last edit's ran against them, period by period, and a unit
-    with no passes by its populations at this solve's time a population; the slowest worker's time, plus
-    the page's wait between the local and the whole solve and the last edit's stretch from its last unit
-    to its figures, is the estimate; with a newer edit waiting for that solve's final, as long again
-    as the running solve's whole time (not for one made in the first 10 s of a local solve, which likely goes
-    at its local result). It can't be told before the solve has a plan, or while units whose
-    populations mostly have no timed pass are left and none like them has ended (the first edit after some
-    loads of a big game). A newer edit that stops the running whole solve (in its first 40%)
-    starts the time left and the tag's bar again from the new solve.
-  - The status tag: the running whole solve's while a load's runs; else the edit's solve's; terrain downloads finished of the most
-    waiting at once; else as long as the last such wait took, 3 s for the first (a guess).
-  This slot's last full load in this browser (by slot, the last 12, a new game's under "new") is remembered for
-  Settings' line on how long the game takes to load alone.
-- **Every bar passes half only on a measured time left** (Anita 11-25, 12-11; `barPlace` in
-  `game/loadBarCore.ts`): the card's, the status tag's and the zones' on the map. A guess (a whole
-  solve's before its first pass, the last such wait, packs still opening) fills the bar in step with its fraction to
-  half at most, and goes no further until the work is done or measured. Measured is a whole solve's time left once its
-  first pass has landed, the card's packs all open; an edit's by its workers' time left (`editLeftOf`) while it bounds
-  itself: every unit still to run timed at this solve's own pace (a unit of its stage has ended on that worker; the
-  time between units, which no unit counts, at the mean each worker has measured in the stage so far) and
-  none in hand past its time at that pace; and counted downloads (terrain). A measured share runs the bar from where
-  it stands to the top in step with it; where the measure lapses (a unit over its time, a newer edit waiting behind
-  the solve) the bar holds. The bar never goes back: when a measured share falls (an
-  estimate grows) it keeps its place and the rest is spread over the rest of it, moving again with the next work done;
-  the status tag's wait ends at a final that covers every edit made, so a solve still running then (the same
-  network solved again) starts its own bar from empty. It is never full before the card goes, a kept result
-  included: it counts for nothing until it is shown, and then the card stays 0.4 s with the bar full and no time left
-  before it goes. The pick and the game it
-  opens are one wait.
-- **Under the bar, the share done and the time left**, the time left of the moment (above). It counts down with the clock, and goes up
-  a little when a pass runs slower than the last. It is worded in rounder steps the longer it is (`loadLines`); the status tag's
-  hover has whole minutes. Until the game is in, that nothing has moved for a while takes its
-  place while nothing moves (docs/architecture.md "Loading, panics and memory").
+  - A zone loading on the map outside the card: its packs still to download and open, plus, when the solves must cover it, the
+    running whole solve's time left when that solve covers it, an edit's solve's workers' time left when that covers it (else a
+    whole solve's counted from its sending, `leftOf`), else a whole solve's.
+  - The status tag: the running whole solve's while a load's runs; else the workers' units' (Status, above), with a newer edit
+    waiting behind the solve as long again; else as long as the last such wait took. This slot's last full load in this browser
+    (by slot, the last 12, a new game's under "new") is remembered for Settings' "Loads in about" alone.
+- **Every bar passes half only on a measured time left** [Anita 11-25, her 12-11; `barPlace` in `game/loadBarCore.ts`]: the
+  card's, the status tag's and the zones' on the map. A guess (a whole solve's before its first pass, the last such wait, packs
+  still opening) fills the bar in step with its fraction to half at most, and goes no further until the work is done or
+  measured. Measured is a whole solve's time left once its first pass has landed, the card's packs all open; an edit's by its
+  workers' time left (`editLeftOf`) while it bounds itself: every unit still to run timed at this solve's own pace (a unit of
+  its stage has ended on that worker; the time between units, which no unit counts, at the mean each worker has measured in the
+  stage so far) and none in hand past its time at that pace; and counted downloads (terrain). A measured share runs the bar from
+  where it stands to the top in step with it; where the measure lapses (a unit over its time, a newer edit waiting behind the
+  solve) the bar holds. The bar never goes back: when a measured share falls (an estimate grows) it keeps its place and the rest
+  is spread over the rest of it, moving again with the next work done; the status tag's wait ends at a final that covers every
+  edit made, so a solve still running then (the same network solved again) starts its own bar from empty. It is never full
+  before the card goes, a kept result included: it counts for nothing until it is shown, and then the card stays 0.4 s with the
+  bar full and no time left before it goes. The pick and the game it opens are one wait. A game loaded in place while the last
+  one's bar is still up (a check's direct load; the player's loads reload the page) starts the bar over from empty.
+- **Under the bar, the share done and the time left**: "42%" at its left, "About 2 min left" at its right, the time left of the
+  moment (above). It counts down with the clock, and goes up a little when a pass runs slower than the last. Under 5 s "A few
+  seconds left", under 55 s "About 40 s left" in tens of seconds, under 90 s "About 1 min left", then whole minutes. Until the
+  game is in, "No progress for 20 s" takes its place while nothing moves (docs/architecture.md "Loading, panics and memory").
 
 ### When it fails
 
-- **A game too big for the device is refused** (`game/memoryCheck.ts`): before a saved game
-  opens (the start menu, Open, Open a file, Open as a copy), the zones its stations are in (a file, which
-  has no slot: the save's opened zones) give each solving worker's memory for the zones it holds. A worker over
-  3.5 GB (a browser worker cannot pass 4) is refused: the start menu shows the reason over the saved games, and in a game a
-  notice says it. On a device reporting under 8 GB, a game that would take over three quarters of it in all gets a warning the player
-  can load past. Once the network is in, the zones it reaches (a
-  station within 4.5 km) are judged again, and a worker over 3.5 GB stops the load with the same reason
-  and Play without demand; a save's opened zones also keep every zone track crosses or a station
-  once reached, which no worker holds.
-- **If demand cannot load**, a screen says so and offers Try again (a reload into the game that was loading: a
-  shared network, file or backup still opening opens again, never the game left for it; once a game is open, its
-  slot, or for a shared network viewed in no slot, that network again), Submit feedback (whose report carries the failure's text) and
-  Play without demand, and takes every key until one is
-  pressed (the feedback form's typing excepted). If the game itself never started (the
-  clock worker failed to start, or the page's setup threw before its end), it has Try again and Submit feedback
-  alone. Unless Try again would open the start menu itself, a Back to start button sits beside it (it opens the address
-  without its game switches, so the start menu). A saved game that browser storage cannot read (four tries over about two seconds)
-  ends on the start menu as any game that failed to open ([Saved games](#saved-games)), and never opens as the Original game or a new
-  one in its place.
-- **The reason** is in the small muted line under the sentence (`.load-why`): that memory ran out and what to do on this device when
-  the failure was a failed allocation (`isMemoryFailure`, `game/loadText.ts`), that there is a new version of the game when the
-  server no longer has this tab's files, else to reload the page; the cause goes to the console. The same sentences come
-  back for a game or a real network the clock worker could not load, and as the hover of the status
-  tag's failure.
-- A page that finds the flag set in sessionStorage at its start
-  (set when a game starts loading, kept through play once in a slot, and cleared when the page leaves on purpose) was
-  reloaded by the browser after a tab death, as iOS does on running out of memory (desktop Chrome's tab dies so too, and
-  is reloaded by the player), one of the stops of the "A game that stops" bullet below.
-- **A browser with no WebGL2 at all** (no `WebGL2RenderingContext`;
-  MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at the top of main.ts) gets its own screen
-  before anything else starts: one sentence on what to try,
-  and no button, since a retry or a way on cannot help. A browser that has WebGL2 but refuses the
-  page a context gets the same screen with another sentence (`loadText.graphicsGone`). Chrome blocks a site's graphics after two
-  losses within 2 minutes; a reload the player starts lifts that and
-  one the page starts doesn't, so the screen has no Reload button. The browser's
-  creation-error message goes to the console and the failure's reason. The same screen covers a game mid-play
-  when a lost context has not come back after the graphics notice's 6 s and a fresh probe context is refused
-  too; the game is paused and its autosave asked for, and the screen goes if the context comes back after
-  all. A probe that works keeps the graphics notice, whose Reload will then work. The screen covers the start menu
-  too. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
-  `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence.
-- The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures,
-  recalculating: trips calculated again after them, or game) and the step the game was on ("A game that stops", below),
-  one line a page. The next feedback report, from any later page too,
-  carries one line on the last loss ([What a feedback report carries](#what-a-feedback-report-carries)): when, workers, memory, the
-  ratio drawn at, tool, graphics card, and how long before it the network last changed and lines were last laid out whole; no game
-  name, place or id.
-- **A game that stops**: each time a game stops unexpectedly, it opens one step lighter and says so, and stays that
-  way until the player changes it. Step 1: a lower quality map (the map, its layers and the schematic at pixel ratio 1 at
-  most, the network without antialiasing) and half the solving workers the game ran, never more than Auto gives; on one
-  worker the map alone. Step 2: no intercity trips either. Step 3: no trips, as a light view saved to a slot opens ("A light
-  view", [Community](#community)). A game already without intercity trips goes from 1 to 3, so a phone with its own defaults has two
-  steps. A stop is a tab
-  that vanished while loading or playing, the map lost and not back after 6 s (or a visible page left before them), or the last solving worker out of memory,
-  loading or in play; a load that runs out in the page's sight is saved and opened again at once. One page counts one stop. Past step 3 the page shows
-  the memory sentence with Try again. No stop: a tab closed or a map lost in the background, a map that comes back
-  in time, workers halved while the game goes on (that page only), the track model running out of memory, a duplicated tab
-  (another tab holds the save's lock). A game in no slot has no steps. The step is kept with the slot in this browser
-  (`game/lighter.ts`), through good sessions and new versions, and each save has its own. A notice under the top bar says it at every
-  opening, with Reload with my settings, which saves and reloads the game with
-  nothing lowered; steps 1 and 2 have a close button, for that opening; step 3 has Calculate trips, which goes back one
-  step. Save and reload under the intercity box ticked, or under more cores than the step gives, clears it too. A save on a step
-  picked in the start menu reloads the page, whose map is already drawn as usual.
-- A card that sees nothing move (no demand worker message other than a query's answer, no pack
-  bytes, no game or network from the clock worker) for 3 minutes, or 10 with a bar up, gives way
-  to the failure screen; a hidden or frozen page counts no
-  quiet.
-- **If demand stops later** (a worker out of memory on a very big network, or an error),
-  the clock is paused once (the player may run it again) and a notice with a red border sits at the
-  top centre of the map, with a Reload page button that writes the autosave and
-  waits for it (at most 10 s) before reloading. An error's text is the small line under it (its
-  hover the whole text). The status tag's demand news goes, the figures shown stay. `failDemand()` on `window.tw`
-  (`?debug=1`) forces it.
-- **If the figures stop updating without a failure** (a download the network dropped, a worker that never
-  answers), the same kind of notice sits there once the game is up, saying how old the last autosave is, with a Reload button (it asks
-  for the autosave, at most 10 s, then reloads). It shows when an edit or read has waited for the clock
-  worker with none answered and no edit's work moving, or a network for the demand pool with no download or
-  worker step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes
-  when the wait ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the
-  3 minutes for checks; `window.tw.figures` (`?debug=1`) has the longest quiets seen.
+- **A game too big for the device is refused** [`game/memoryCheck.ts`]: before a saved game opens (the start menu, Open, Open a
+  file, Open as a copy), the zones its stations are in (a file, which has no slot: the save's opened zones) give each solving
+  worker's memory for the zones it holds, and the whole game's, 1.8 GB plus 5 MB a zone plus the workers'. A worker over 3.5 GB
+  (a browser worker cannot pass 4) is refused: the start menu shows the reason over the saved games, and in a game a notice says
+  it. On a device reporting under 8 GB, a game over three quarters of it gets a warning the player can load past. Once the
+  network is in, the zones it reaches (a station within 4.5 km) are judged again, and a worker over 3.5 GB stops the load with
+  the same reason and Play without demand; a save's opened zones also keep every zone track crosses or a station once reached,
+  which no worker holds.
+- If demand cannot load, a screen says so and offers Try again (a reload into the game that was loading: a shared network, file
+  or backup still opening opens again, never the game left for it; once a game is open, its slot, or for a shared network viewed
+  in no slot, that network again), Submit feedback (the feedback form, whose report carries the failure's text) and Play without
+  demand, and takes every key until one is pressed (the feedback form's typing excepted). If the game itself never started (the
+  clock worker failed to start, or the page's setup threw before its end), it has Try again and Submit feedback alone. A saved
+  game that browser storage cannot read (four tries over about two seconds) ends on the start menu as any game that failed to
+  open ("Saved games"), and never opens as the Original game or a new one in its place. Unless Try again would open the start
+  menu itself, a Back to start button sits beside it (it opens the address without its game switches, so the start menu). The
+  small muted line under the sentence (`.load-why`) is the slot for the failure's reason text. The screen gives no reason, only
+  "Ran out of memory." and what to do on this device when the failure was a failed allocation (`isMemoryFailure`,
+  `game/loadText.ts`), "There's a new version of the game." when the server no longer has this tab's files, else "Failed to load
+  :( Try reloading the page."; the cause goes to the console. The same sentences come back for a game or a real network the
+  clock worker could not load, and as the hover of the status tag's "Demand could not load".
+- A page that finds the flag set in sessionStorage at its start (set when a game starts loading, kept through play once in a
+  slot, and cleared when the page leaves on purpose) was reloaded by the browser after a tab death, as iOS does on running out
+  of memory (desktop Chrome's tab dies so too, and is reloaded by the player), one of the stops of the "A game that stops"
+  bullet below.
+- A browser with no WebGL2 at all (no `WebGL2RenderingContext`; MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at
+  the top of main.ts) gets its own screen before anything else starts: one sentence saying to turn on hardware acceleration or
+  update the browser, and no button, since a retry or a way on cannot help. A browser that has WebGL2 but refuses the page a
+  context gets the same screen with another sentence: the map's graphics stopped working, reload from the browser's menu,
+  failing that close every browser window and open the browser again, and also try enabling hardware acceleration. Chrome blocks
+  a site's graphics after two losses within 2 minutes; a reload the player starts lifts that and one the page starts doesn't, so
+  the screen has no Reload button. The browser's creation-error message goes to the console and the failure's reason. The same
+  screen covers a game mid-play when a lost context has not come back after the graphics notice's 6 s and a fresh probe context
+  is refused too; the game is paused and its autosave asked for, and the screen goes if the context comes back after all. A
+  probe that works keeps the graphics notice, whose Reload will then work. The screen covers the start menu too.
+- The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures, recalculating:
+  trips calculated again after them, or game) and the step the game was on ("A game that stops", below), one line a page. The
+  next feedback report, from any later page too, carries one line on the last loss: when, workers, memory, the ratio drawn at,
+  tool, graphics card, and how long before it the network last changed and lines were last laid out whole; no game name, place
+  or id.
+- A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`, `map/wasmSimd.ts`, asked right after WebGL2) gets the same
+  screen with its own sentence: no WebAssembly SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4
+  or later), Edge, Chrome or Firefox may work better.
+- **A game that stops**: each time a game stops unexpectedly, it opens one step lighter and says so, and stays that way until
+  the player changes it. Step 1: a lower quality map (the map, its layers and the schematic at pixel ratio 1 at most, the
+  network without antialiasing) and half the solving workers the game ran, never more than Auto gives; on one worker the map
+  alone. Step 2: no intercity trips either. Step 3: no trips, as a light view saved to a slot opens ("A light view",
+  [Community](#community)). A game already without intercity trips goes from 1 to 3, so a phone with its own defaults has two
+  steps. A stop is a tab that vanished while loading or playing, the map lost and not back after 6 s (or a visible page left
+  before them), or the last solving worker out of memory, loading or in play; a load that runs out in the page's sight is saved
+  and opened again at once. One page counts one stop. Past step 3 the page shows the memory sentence with Try again. No stop: a
+  tab closed or a map lost in the background, a map that comes back in time, workers halved while the game goes on (that page
+  only), the track model running out of memory, a duplicated tab (another tab holds the save's lock). A game in no slot has no
+  steps. The step is kept with the slot in this browser (`game/lighter.ts`), through good sessions and new versions, and each
+  save has its own. A notice under the top bar says it at every opening ("This game stopped unexpectedly, so it now loads with
+  ..."), with Reload with my settings, which saves and reloads the game with nothing lowered; steps 1 and 2 have a close button,
+  for that opening; step 3 has Calculate trips, which goes back one step. Save and reload under the intercity box ticked, or
+  under more cores than the step gives, clears it too. A save on a step picked in the start menu reloads the page, whose map is
+  already drawn as usual.
+- A card that sees nothing move (no demand worker message other than a query's answer, no pack bytes, no game or network from
+  the clock worker) for 3 minutes, or 10 with a bar up, gives way to that screen; a hidden or frozen page counts no quiet.
+- If demand stops later (a worker out of memory on a very big network, or an error), the clock is paused once (the player may
+  run it again) and a notice with a red border sits at the top centre of the map: "Demand stopped, so the game is paused. Reload
+  the page to start it again." ("Demand ran out of memory" for memory), with a Reload page button that writes the autosave and
+  waits for it (at most 10 s) before reloading. An error's text is the small line under it (its hover the whole text). The
+  status tag's demand news goes, the figures shown stay. `failDemand()` on `window.tw` (`?debug=1`) forces it.
+- If the figures stop updating without a failure (a download the network dropped, a worker that never answers), the same kind of
+  notice sits there once the game is up: "The game's figures stopped updating. Reload the page to start them again. Your last
+  autosave from 24s ago is kept." (the age counts up while it shows; with nothing saved yet the last sentence is dropped) with a
+  Save and reload button (it asks for the autosave, at most 10 s, then reloads). It shows when an edit or read has waited for
+  the clock worker with none answered and no edit's work moving, or a network for the demand pool with no download or worker
+  step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes when the wait
+  ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the 3 minutes for checks;
+  `window.tw.figures` (`?debug=1`) has the longest quiets seen.

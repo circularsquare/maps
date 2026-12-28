@@ -101,10 +101,12 @@ packs. A bare copy no reader needs closes once a shown solve covers it. On a pho
 bare copies too, it closes as soon as a shown round of the load covers it, before the next round. WASM memory never
 shrinks, so closing bounds a worker's peak (the freed space takes the next pack) rather than lowering it.
 
-A composition holds its open places' pair rules and zones, and shares the world's corridor figures (fetched as one
-file, worked out at the worker's first composition only where a build has none, and kept,
-[demand-market.md](demand-market.md)). A new game opens only the zone it starts in, bare. A save with construction in
-several cities pays each of their openings once, in its holders.
+A recomposition (a market pack opened or closed) frees the old composition before composing, unless a market part
+still holds it, and a part composed of the same packs serves again without composing. A composition holds its open
+places' pair rules and zones, and shares the world's corridor figures (fetched as one file, worked out at the worker's
+first composition only where a build has none, and kept, [demand-market.md](demand-market.md)). A new game opens only
+the zone it starts in, bare. A save with construction in several cities pays each of their openings once, in its
+holders.
 
 **What an open pack holds.** Only the cells with a budget for a purpose hold its destination samples and their pair
 indices, and a cell holds one sample per 8 of its trips, a school or university one per 30, at most 100. A zone opened
@@ -366,15 +368,17 @@ since.
 The corridors (place pairs with longer trips or commutes) are a table no network or period changes: each pair's
 places, its longer trips and commute legs a day, and its shares by plane and by car. Nobody holds it whole, since it
 grows with the square of the places (notes/T-2136.md). The page has each market's book (game/demand.ts `CorridorBook`:
-each place's totals with every other place, and its own row), sent once by the worker holding period 0's market; a
-view that needs one place's or a few places' rows (the zone inspector, the city view's selected zone, the trip graph's
-far end, the trip panel's pair, the selection's own modes, achievements) asks every solving worker (`rowsOf`), takes
-the first answer and keeps the last 48 asked; the zone in view's and up to 16 built zones' are asked as a market's
-book comes, since a worker solving answers only at its next break. Each period's result carries the key, the period's
-factors of the trips and legs and the rows with rail, each with its two places and share by plane. A kind of day's
-corridors are the book times the day's scales plus its rows with rail, so no publish or view walks every zone pair. A
-cached result brings the rows the page held when it was written (the zone in view's first, up to 16 places); any other
-place's wait, as a loading zone's figures do, until a worker sends the market's book (`rowsCanCome`).
+each place's totals with every other place, and its own row), sent once by the worker holding period 0's market (after
+`corridorsAgain`, any worker's next result sends it again); a view that needs one place's or a few places' rows (the
+zone inspector, the city view's selected zone, the trip graph's far end, the trip panel's pair, the selection's own
+modes, achievements) asks every solving worker (`rowsOf`), takes the first answer and keeps the last 48 asked; the
+zone in view's and up to 16 built zones' are asked as a market's book comes, since a worker solving answers only at
+its next break. Each period's result carries the key, the period's factors of the trips and legs and the rows with
+rail, each with its two places and share by plane. A kind of day's corridors are the book times the day's scales plus
+its rows with rail, so no publish or view walks every zone pair. A cached result brings the rows the page held when it
+was written (the zone in view's first, up to 16 places); any other place's wait, as a loading zone's figures do, until
+a worker sends the market's book (`rowsCanCome`). Rows asked when a worker is replaced, grown or shrunk end empty at
+once (the ask may be lost), and are asked again when a replaced worker's first result comes.
 
 A market zone no station reaches is in no cluster; with none reached the market is a cluster of its own with no lines,
 solved once and kept. Lines and stations no population reaches are in no cluster and carry nobody. Under the split
@@ -700,8 +704,9 @@ and other zones still wait for its final. Its trips by length (the city view's g
 the views' questions go (`target`): while a solve with the barrier steps through the rounds, of the round after the
 one shown for a zone with no settled figures, whatever version the view is of; of the focus pool for a zone shown from
 it. A worker past a round answers nothing of it, so the page asks for the city view's zone at each round's start
-(`lengthsAhead`) and hands the graph the round shown's answer when it opens on it. A zone selected while a solve runs
-reorders the opens at once, but the solve itself only from the next one.
+(`lengthsAhead`) and hands the graph the round shown's answer when it opens on it; a round put in without the shown
+version or round changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. A zone selected
+while a solve runs reorders the opens at once, but the solve itself only from the next one.
 
 **The focus pool** (`workers/demandFocus.ts`). The zone in view gets a pool on demand (except on a phone, tablet or
 device of 4 GB or less, `smallDevice`, where its workers would be a few hundred MB more in a tab of about 2 GB): one
@@ -711,13 +716,13 @@ populations. It opens the zone in view's pack. Before the network arrives and wh
 zone with cached figures (for questions) or with an edit held behind the load ("The zone in view aside") can request
 this pool. None is started once a worker or a save has run out of memory in the page (`ranOut`). Once the card closes,
 a viewed or selected zone needing figures can get its own solve. It runs like a rough solve (no market, the free-flow
-round from one period and estimates), but through every round and the capacity fit, kept as solved (`solve.keep`). The
-main pool goes on solving and opening meanwhile, so the zone takes about its own time, however big the save
-(notes/T-2045.md). Each round shows as the zone's figures and its lines' (`onlyLines`): alone while nothing else is
-shown, else put in the shown result as a cluster solved ahead is, and the load's own estimates keep them wherever the
-focus solve is as far on or done (`withFocus`). Its last round ends that city's bar and wait (`focusZones`). Outside
-the hold, the load in hand counts only the viewed set, so other zones and markets open in the background. The card and
-clock still follow the game load rules above.
+round from one period, in parts where the pool has more than one worker, and estimates), but through every round and
+the capacity fit, kept as solved (`solve.keep`). The main pool goes on solving and opening meanwhile, so the zone
+takes about its own time, however big the save (notes/T-2045.md). Each round shows as the zone's figures and its
+lines' (`onlyLines`): alone while nothing else is shown, else put in the shown result as a cluster solved ahead is,
+and the load's own estimates keep them wherever the focus solve is as far on or done (`withFocus`). Its last round
+ends that city's bar and wait (`focusZones`). Outside the hold, the load in hand counts only the viewed set, so other
+zones and markets open in the background. The card and clock still follow the game load rules above.
 
 **The city view's zone** (`focusTarget`). The pool solves the reached zone in view first, then a selected city that
 has no figures or only an estimate. Moving the view can supersede the current solve. Questions about a zone shown from
