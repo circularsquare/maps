@@ -54,7 +54,7 @@ of what she drew. It is on the piece she had drawn before.
 **What happens.** Her maglev starts at ground level just past Fitler Square and the next piece goes to +1 over the Schuylkill. Maglev's ramp
 at 600 km/h is 750 m, and the river is nearer than that. Where a bridge's ramp has no room, the game raises the end of the piece before it
 instead (`raise_end`, sim/src/track/wasm/bridges.rs, T-2414). That piece is 619 m, too short for its own 750 m ramp, so all of it goes up to
-+1. There it runs into Fitler Square's platform at +1 (three stations are stacked there: ground, +1 and +2). The refusal names that platform.
++1. There it runs into Fitler Square's platform at +1 (node 1288, the green line's). The refusal names that platform.
 
 **Replayed** on her save: the piece after the first one taken off, then drawn again from the same end (node 12420) to +1. The river is a
 made-up strip 150 m wide at different distances, since the real water isn't in a save.
@@ -65,12 +65,31 @@ made-up strip 150 m wide at different distances, since the real water isn't in a
 | 250 | builds | the same | the same | builds |
 | 200, 170, 160, 130 | builds | no room for the bridge's ramp (the right words) | builds | builds |
 
+**Her second report, 10:12**: "the rejection doesnt show up if i put the endpoint on land on the near side of the water, or sufficiently far on
+the fire side of the water. if i put it near the water, it's like assuming something about how i want the ramp and then saying a platform
+blocks it." Right on every point. Her save of 10:12 (`trainsworld-north-america-day-883.save`) has the first piece laid and nothing after it.
+Replayed there at 600 with the end at ground level and a made-up river 400 to 530 m from the start:
+
+| End of the piece | What happens |
+|---|---|
+| near bank (370 m) | builds: no water to cross |
+| in the river, or up to 400 m past it (490 to 930 m) | "A platform blocks this track.", the drawn piece all at +1 |
+| 800 m past it or more (1,330 and 2,000 m) | builds, with the short 160 km/h ramps |
+
+Why the far end decides: beyond about 750 m past the water, the ramp down fits. The first try is still refused, but it has a ramp in it, so the game goes on to
+shorter ramps and the 200 m ones fit on both sides. That is her 2.0 km picture. Nearer than that the end stays up at +1 too, the drawn piece has no
+ramp at all, and the game stops at the first refusal.
+
+Which platform: with node 1288 (Fitler Square, +1) taken out, the refused piece builds. With the ground one or the +2 one out, it is still refused.
+
 So two faults:
 
 1. **Wrong words**: the refusal comes from the raised piece, which the player didn't touch.
 2. **Shorter ramps are never reached at a fast target.** At 160 the same river is crossed with a shorter ramp. At 250 and up the game stops at the
-   first refusal. Likely cause, read and not proven: `route_op` tries a shorter length only where `route_levels` is set, and a piece
-   raised whole leaves the drawn one with no ramp, so it isn't.
+   first refusal. Read in the code: `route_op` tries a shorter length only where `route_levels` is set. The raise clears
+   `bridge_refused` (route.rs 1018), and a drawn piece all at +1 has no ramps, so line 1039 leaves `route_levels` unset.
+3. **The raised piece keeps its own ramp length** (`ramps_scope(net.edge_ramps(e))`), here 750 m on 619 m of track, so it goes up whole on every try.
+   Shorter ramps can only help the drawn piece.
 
 **Other kinds**: nothing in this path asks the kind, so any track with long ramps should do it, high speed first (400 m at 320). Not run: her save
 wouldn't let that piece change kind. Regular track's 200 m ramps seldom meet it.
@@ -80,9 +99,10 @@ wouldn't let that piece change kind. Regular track's 200 m ramps seldom meet it.
 - **A raised piece counts only if it passes the checks.** `raise_end`'s way is tried, and where the raised piece is refused (a platform, a
   crossing, anything) it is dropped as if it had no room. Then the next shorter ramp is tried, and with none left the refusal is
   the bridge's own, which exists in every language. No new words.
-- `route_op` goes on to shorter ramps whenever a bridge or a raised end was involved.
+- `route_op` goes on to shorter ramps whenever a bridge was refused or an end was raised, also where the drawn piece ends up with no ramp.
+- A raise that passes stays the first choice, as today, so a crossing that builds now comes out the same.
 - With T-8158's ramps, each as long as its place allows, the river at 300 m gets a ramp of nearly 300 m instead of 200.
-- Tests: her case (a stub through a stacked station, a river 60, 200 and 400 m on, target 600): refused with the bridge's words at 60 m, built at 200
+- Tests: her three ends above (near bank, just past the river, 2 km on), and her case (a stub through a stacked station, a river 60, 200 and 400 m on, target 600): refused with the bridge's words at 60 m, built at 200
   and 400. The same on high speed track. Where the raised piece is free of platforms, it is raised as now.
 - After the fix, run her save's case once in the game over the real river.
 

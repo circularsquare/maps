@@ -7,7 +7,7 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 ## Now (12-28, before the switch to her other login at about 11:45)
 **Open with Anita** (each also filed with `tools/asks.py`, by newmodes; close it there when she answers, with her words):
 - a-2026-12-28-16: does the money feel right in one of her own games on 8800.
-- a-2026-12-28-19: the Modes window, anything to change (picture sent; it is not on 8800 until T-8002 lands).
+- (closed) a-2026-12-28-19, the Modes window. Anita, 12-28: "modes window looks fine. maybe instead of "follows the countrys prices" we say "scales with country's income"". The builder changes the text in all languages.
 - a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985).
 - a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
 
@@ -16,7 +16,7 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
 2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It is T-8151, after T-7883 and T-8043. Checked (PASS WITH FIXES), fixes folded in 12-28: ready to build. Stage 6's plan is written too (T-8152, notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
-3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (ask 19); when T-7985 is built, look at its two screenshots.
+3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (she has seen the picture and it's fine, ask 19 is closed); when T-7985 is built, look at its two screenshots.
 4. The modes' wiki pages: in stage 6's plan (point 2).
 5. Her two maglev finds of 12-28 (ramps at 160 km/h, T-8158; "A platform blocks this track.", T-8159): causes and fixes in notes/T-7581-maglev-ramps.md. The second is settled on her save: it is the water, as she said (the piece before is raised into Fitler Square's +1 platform). Plans still to write when the orchestrator asks, T-8158 first.
 
