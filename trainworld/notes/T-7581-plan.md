@@ -374,7 +374,7 @@ If step 4 is still too hard, the proposal says so and shows her the closest sett
   the game owns; today nothing buys them at load, and the player's next edit of any sort is charged for the whole
   network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 needs a rule:
   **Settled 12-27 (hers: "it can just charge them money to be consistent", "they can go negative?"):** the game buys the missing cars as it opens, whatever its cash, notes/T-8016-plan.md. Free cars (notes/T-7581-short-of-cars.md) are dropped.
-- At first load a Train line whose stops are so close that a Metro is faster (12 cars or fewer) is offered the switch; a High speed line whose stops are so close that an Intercity is faster gets a notice, never an offer (hers, 12-28). Both distances come from the type table: notes/T-7985-plan.md.
+- At first load a Train line whose stops are so close that a Metro is faster (12 cars or fewer) is offered the switch; a High speed line whose stops are so close that an Intercity is faster gets a notice, never an offer (hers, 12-28). Judged stop by stop from the type table: notes/T-7985-plan.md.
 
 ## What the player will see
 
