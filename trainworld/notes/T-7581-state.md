@@ -4,14 +4,20 @@ For a session picking this up without the chat. Read, in this order: this file; 
 notes/T-7581.md (every decision in her words, with dates); notes/T-7581-plan.md (the plan). The rest of
 notes/T-7581.md is the working-out behind the numbers. The old chat is not needed.
 
-## Now (12-28, 10:00)
+## Now (12-28, before the switch to her other login at about 11:45)
 **Open with Anita** (each also filed with `tools/asks.py`, by newmodes; close it there when she answers, with her words):
 - a-2026-12-28-16: does the money feel right in one of her own games on 8800.
 - a-2026-12-28-19: the Modes window, anything to change (picture sent; it is not on 8800 until T-8002 lands).
 - a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985).
-- Maglev in the game: "idk we can keep maglev for now i'd like to see it in game first." It is on 8800 now. The one doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). Its ask is filed too.
+- a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
 
-**This session still owes**: the plans for cable stage 5 (trip model; check the 11,000 trips a day) and stage 6 (docs, wiki), promised for while stage 4 is being built; the modes' wiki pages with 0.6.
+**Running**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra in tree t7883 since 12-28 09:54, first a picture of towers at clicks. Its questions about the plan come to this session through the orchestrator.
+
+**Next, in this order**
+1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
+2. Cable stage 5's plan (trip model: riders, cabins, room; check that 11,000 trips a day is carried), then stage 6's (docs, wiki). Both were promised for while stage 4 is being built. What each holds: the stage table in notes/T-7883-track-design.md.
+3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (ask 19); when T-7985 is built, look at its two screenshots.
+4. The modes' wiki pages, with 0.6.
 
 **Report to**: "trainworld orchestrator 15", local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3, or whoever has taken over (notes/handoff.md).
 
@@ -122,11 +128,13 @@ numbers go in; that yes is hers and goes through the orchestrator.
 - The orchestrator's own check: notes/T-7581-check3.md.
 
 ## Working with her
+12-28: no question cards; questions in plain text under "For you", each once. Track is "track", never "street". No em dashes to her. Pictures as a real file with its full path, and sent. Messages stand on their own.
 She was sick on 12-24 with little attention to spare: short messages. Never end a turn on "next I'll do X": do it in
 the same turn; a turn ends when what is left waits on her. Every number told to her is in the sheet; a guess is called
 a guess; her leaning is not a decision; nothing is asked twice; rail facts are never put to her to confirm.
 
 ## Limits this session works under
+Since 12-27 also: the plan notes of its own tasks (T-7883, T-7985, T-7999, T-8002 and the like; `-check.md` files are the orchestrator's), and asks through `tools/asks.py add` and `answer` with `--by newmodes`. A commit goes through `node trainworld/checks/agent-tree.mjs commit -m "..." -- <paths>` from the maps root. `asks.json` and its log are the orchestrator's to commit. Before a plan is handed over: one `## Production files` block, strings listed for her, tests, budget row, done when.
 Edits and commits only trainworld/notes/T-7581*.md, by explicit path, one plain sentence a commit, no push. Scripts on
 one core in the scratch folder. No code, data, TASKS.md, handoff or .claude edits, no messages to players, no heavy
 runs. Demand questions go to the world data session ("world data orch 22" on 12-24), not to her. Web requests never
