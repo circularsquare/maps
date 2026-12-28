@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-28 13:29 (orchestrator, answering t3850's question 1):** Done: 8083 runs again on the same data, now with the feedback inbox on as well as friends. Retry step 5, then ask me for step 6 (friends off). Sign-ins should still hold; if not, sign in again. Question: "Steps 1-4 passed. Step 5 setup is blocked. On localhost:6198 the Community pending request returned 1 reported person waiting, but GET trainworld/inbox/threads?full=1 returned 404 so the app stays locked with the inbox is off on this server (no admin key set). Can you enable the feedback threads inbox on 8083 as well as friends, preserving data? I would retry step 5 after that and ask again for step 6. The key works for pending."
 
+**Call made mid-build, 12-28 13:30 (orchestrator, answering t3850's question 2):** 8083 runs with friends off and Community on, same data. Reload now and finish step 6. Then the landing gates, and report. Question: "Ready for step 6. Step 5 passed after enabling feedback, including Hide name and Keep. Please restart 8083 with friends off and Community still on, preserving data, and tell me when to reload."
+
 **Simpler than the last plan, and planned here:**
 1. Each person has at most one word about another person: `yes`, `no` or `block`. Two yeses are a friendship and a lone yes is a request, so there are no separate lists to keep in step, and asking and accepting are the same call.
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
