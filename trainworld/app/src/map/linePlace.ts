@@ -1,10 +1,5 @@
 import { lineRampPx } from "./strokeWidth";
 
-/** Lines are drawn at their stored places; `?places=0` draws them the old way. The clock worker, whose URL lacks the page
- * query, is given the page's value. */
-export let placesOn = new URLSearchParams(globalThis.location?.search).get("places") !== "0";
-export function setPlaces(on: boolean) { placesOn = on; }
-
 export const PLACE_STRIDE = 14, PLACE_SCALE = 1024, PLACE_TEXTURE_WIDTH = 2048;
 export function checkPlaceLayout(layout: Uint32Array) {
   if (layout[0] !== PLACE_STRIDE || layout[1] !== PLACE_SCALE) throw new Error("line place layout mismatch");
@@ -87,7 +82,7 @@ export const PLACE_GLSL = `
 uniform highp isampler2D u_line_places;
 uniform bool u_places;
 uniform float u_place_scale; // placeScale
-uniform float u_place_closed; // how closed the bundles are (rendererParts.ts placesClosed), below 0 with places off
+uniform float u_place_closed; // how closed the bundles are (rendererParts.ts placesClosed), below 0 before the first draw
 uniform int u_place_look; // 0 Line view's rows, 1 Traffic's
 ivec4 placeTexel(int i) {
   int pixel = i / 4;

@@ -1,4 +1,4 @@
-import { setPlaces, checkPlaceLayout } from "../map/linePlace";
+import { checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
 // applies edits, runs profiles and the capacity pass, and sends the main thread what it draws:
 // track polylines, keyframes (shared phase tables) and each game hour's trips (the hourly
@@ -18,7 +18,6 @@ import { M_PER_DEG, MERC_FRAME_KIND, mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
-import { setBandCheck } from "../map/lineBands";
 import { PLATFORM_POINTS, PLATFORM_WAY_STRIDE, platformWayLine } from "../map/stationGeometry";
 import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
@@ -269,11 +268,9 @@ async function dispatch(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
     setPublished(!!msg.published);
-    setPlaces(!!msg.places);
     setChannel(msg.channel);
     initSlotChannel();
     if (msg.patch) postCfg.patchMode = msg.patch;
-    setBandCheck(postCfg.patchMode === "check");
     groundState.packBase = msg.pack;
     groundState.terrainBase = msg.terrain;
     setDataBase(msg.data);

@@ -1,4 +1,4 @@
-import { PLACE_STRIDE, placesOn } from "./linePlace";
+import { PLACE_STRIDE } from "./linePlace";
 // The track and line strokes as the clock worker posts them (T-1381). Each edit used to lay both
 // stroke sets end to end into new arrays (about 70 MB on Japan) to transfer them whole. Now a set
 // is posted as one of three:
@@ -16,7 +16,7 @@ import { PLACE_STRIDE, placesOn } from "./linePlace";
 // network (`netIn`, map/network.ts), and the last network is not read after that (`planStrokes`).
 
 import { LANE_ONE } from "./networkTypes";
-import { BAND_STRIDE, BEND_FLOATS, copyBands } from "./bandConstants";
+import { BAND_STRIDE, copyBands } from "./bandConstants";
 import { writeLocal } from "./geo";
 import type { Strokes, TrackStrokes, LineStrokes } from "./networkTypes";
 
@@ -77,33 +77,28 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
   }
 }
 
-const PLACES = { field: "places", stride: PLACE_STRIDE, Ctor: Int16Array } as const;
-const BENDS = { field: "bends", stride: BEND_FLOATS, Ctor: Float32Array } as const;
-/** The table line strokes' `band` ends index: places where any of `sets` has them, else bends. */
-export const tableOf = (sets: readonly Pick<Strokes, "places">[]) => sets.some((s) => s.places) ? PLACES : BENDS;
+/** The rows of `pieces` in the places table, which line strokes' `band` ends index. */
 function bendCount(pieces: readonly StrokePiece[]) {
-  const { field, stride } = placesOn ? PLACES : BENDS;
-  return pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes[field]?.length ?? 0 : 0), 0) / stride;
+  return pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes.places?.length ?? 0 : 0), 0) / PLACE_STRIDE;
 }
 
 function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: number, start = 0, room = bendCount(pieces)) {
   const { s, whole } = allocate(kind, n, cap);
-  const { field, stride, Ctor } = placesOn ? PLACES : BENDS;
-  const table = kind === "lines" ? new Ctor(room * stride) : undefined;
+  const table = kind === "lines" ? new Int16Array(room * PLACE_STRIDE) : undefined;
   let at = 0, end = 0;
   for (const p of pieces) if (p.strokes.count) {
-    put(kind, whole, p, at, start + end / stride);
-    const rows = table && p.strokes[field];
+    put(kind, whole, p, at, start + end / PLACE_STRIDE);
+    const rows = table && p.strokes.places;
     if (table && rows) {
       table.set(rows, end);
       end += rows.length;
     }
     at += p.strokes.count;
   }
-  if (table instanceof Int16Array) {
+  if (table) {
     s.places = table.subarray(0, end);
     s.bends = new Float32Array();
-  } else if (table) s.bends = table.subarray(0, end);
+  }
   return s;
 }
 
@@ -242,14 +237,12 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
   const out: Record<string, unknown> = { count };
   const writes: (() => void)[] = [];
   if (kind === "lines") {
-    const { field, stride, Ctor } = tableOf([prev, msg]);
-    const old = prev[field], tail = msg[field];
-    if (!old || !tail || old.length % stride || tail.length % stride || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
-    if (range ? range.start * stride !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
-    const View: new (buffer: ArrayBufferLike, offset: number, length: number) => TypedArray = Ctor;
-    const table = new View(old.buffer, 0, old.length + tail.length);
+    const old = prev.places, tail = msg.places;
+    if (!old || !tail || old.length % PLACE_STRIDE || tail.length % PLACE_STRIDE || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
+    if (range ? range.start * PLACE_STRIDE !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
+    const table = new Int16Array(old.buffer, 0, old.length + tail.length);
     out.bends = prev.bends;
-    out[field] = table;
+    out.places = table;
     out.bendGeneration = prev.bendGeneration;
     writes.push(() => table.set(tail, old.length));
   }

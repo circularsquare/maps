@@ -7,7 +7,6 @@ import { cutEdgeLinks, drawSetSince, localEdges, localNetwork, pointsSetSince, w
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
-import { sameSlotTable } from "../map/ribbonSlots";
 import { bandEdges, diagramGraph, drawsBus, placedOnPieces, type DiagramGraph } from "../diagram/graph";
 import { nodeLngLat, regionGroups } from "../diagram/regions";
 import { busGraph, stopsIn } from "../diagram/busGraph";
@@ -57,7 +56,7 @@ function diagramFrame(world: ReadonlyMap<number, Float64Array>, keep: Map<number
   }
   return { pts: out, at };
 }
-/** the graph, after the network state it is of; the beside table is the one the bands just built. T-3448: a network of
+/** the graph, after the network state it is of. T-3448: a network of
  * several regions (diagram/regions.ts) gets a graph per region, each from an origin of its own, so a city far from the
  * rest gets the graph it gets alone (float32 points thousands of km from the origin move stations and passes). */
 export function postDiagram() {
@@ -78,7 +77,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
   const { lines, edges } = diagramIn;
   const build = (ls: ClockLine[], pts0: ReadonlyMap<number, Float64Array>) => {
     const { pts, at } = diagramFrame(pts0, keep);
-    return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends, undefined, undefined, undefined, at), at, on);
+    return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends, at), at, on);
   };
   const whole = build(lines, diagramIn.pts), groups = regionGroups(whole);
   let graphs = [whole];
@@ -147,7 +146,7 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
 // ---------------------------------------------------------------- posting only what changed (T-1029)
 
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
-export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineCapacity", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleCurve", "sampleSide", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationTracks", "stationPlatforms","stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks", "oneWay", "oneWayTrack"] as const;
+export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineCapacity", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleCurve", "sampleSide", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationTracks", "stationPlatforms","stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks", "oneWay", "oneWayTrack"] as const;
 type SameField = (typeof SAME_FIELDS)[number];
 /** The last network's world sources and the rows held by the page. */
 export const posted = {
@@ -336,11 +335,6 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
   for (const k of Object.keys(full) as (keyof NetworkBuffers & string)[]) {
     if (k === "serial" || k === "patch" || k === "anchor") continue;
     const a = n[k], b = full[k];
-    // (T-6077: the Traffic table numbers its ribbons as they came, a build from scratch as the lines use them)
-    if (k === "corridor") {
-      if (!(a instanceof Float32Array) || !(b instanceof Float32Array) || !sameSlotTable(a, b)) bad.push(k);
-      continue;
-    }
     if (k === "edgePts") {
       const x = a as Map<number, Float32Array>, y = b as Map<number, Float32Array>;
       if (x.size !== y.size || [...x.keys()].join() !== [...y.keys()].join() || [...y].some(([id, p]) => !sameBytes(x.get(id), p))) bad.push(k);

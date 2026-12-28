@@ -1,4 +1,3 @@
-import { placesOn } from "./linePlace";
 // Constants, option types and helpers of the network renderer (renderer.ts), moved out of it (T-2374).
 
 import type { SlotLayout } from "./strokeSlots";
@@ -8,7 +7,6 @@ import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
 import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
-import type { TrafficBands } from "./trafficBands";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
 import { FIXED_PITCH, pitchAt } from "./bandConstants";
 import { LINE_K, lineRampPx, TRAM_WIDTH } from "./strokeWidth";
@@ -81,14 +79,14 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** With places on, bundles start to open at this share of the fold's end: the square root of the share with places off, so
- * the slide takes half as many zoom levels (Anita 12-23: it started too early and lasted too long). */
+/** Bundles start to open at this share of the fold's end: the square root of the share double track grows over, so the
+ * slide takes half as many zoom levels (Anita 12-23: it started too early and lasted too long). */
 export const PLACE_OPEN_FROM = Math.sqrt(LANE_GROW_PX / LANE_PART_PX);
 
 // Slot offsets must be gone by the first possible split (a tram line's width).
 export function bandFold(linePx: number) {
   const end = Math.min(LANE_PART_PX, LINE_K * TRAM_WIDTH * linePx);
-  return { start: end * (placesOn ? PLACE_OPEN_FROM : LANE_GROW_PX / LANE_PART_PX), end };
+  return { start: end * PLACE_OPEN_FROM, end };
 }
 
 /** How closed the map's bundles are, 1 to 0 as 4 m on screen (`gap`) goes through the fold. A line is drawn at its track
@@ -127,7 +125,7 @@ export interface ViewStrokeSetup {
   placed: boolean;
   /** a line is no wider through a station's box than the box allows (`lineCapPx`) */
   boxLimit: boolean;
-  /** `placesClosed`, which doubles part by in both views; -1 with places off */
+  /** `placesClosed`, which doubles part by in both views */
   closed: number;
   pitch: number;
   trafficUniform: 0 | 1;
@@ -139,15 +137,14 @@ export function viewStrokeSetup(
   zoom: number,
   lanes: { gap: number },
   k: number,
-  flags: { lineBands: boolean; paint: boolean; hasTrafficBands: boolean; hasTrafficPlaces?: boolean; lineScale?: number },
+  flags: { lineBands: boolean; paint: boolean; hasTrafficPlaces?: boolean; lineScale?: number },
 ): ViewStrokeSetup {
   const traffic = view === "traffic";
   const wLineCss = lineRampPx(zoom, 1, k);
-  const banded = flags.lineBands && !flags.paint && !(traffic && !(placesOn ? flags.hasTrafficPlaces : flags.hasTrafficBands)); // view: ridersRibbon
-  const placed = placesOn && banded;
+  const placed = flags.lineBands && !flags.paint && !(traffic && !flags.hasTrafficPlaces); // view: ridersRibbon
   const boxLimit = !placed || traffic; // view: ridersWidth
-  const closed = placesOn ? placesClosed(wLineCss, lanes.gap) : -1;
-  const bandOn = !banded ? 0 : placed ? closed : bandStrength(wLineCss, lanes.gap);
+  const closed = placesClosed(wLineCss, lanes.gap);
+  const bandOn = placed ? closed : 0;
   const pitch = traffic ? FIXED_PITCH : pitchAt(zoom, flags.lineScale); // view: ribbonFittedOnce
   const trafficUniform: 0 | 1 = traffic ? 1 : 0; // view: ridersWidth
   const oneWayChevrons = !flags.paint && !traffic; // view: oneWayChevrons
@@ -346,9 +343,7 @@ export interface NetworkLayers {
   fill: ReadonlyMap<number, Float32Array>;
   /** the widths are the riders' (the traffic view) */
   traffic?: boolean;
-  /** the traffic view's bands side by side (T-1799 stage 2), null where no track is shared */
-  bands?: TrafficBands | null;
-  /** T-4284: every width 1 and no bands (the plain drawing's widths) */
+  /** T-4284: every width 1 (the plain drawing's widths) */
   plain?: boolean;
   /** T-4284, T-4314: `fill` differs from `from` (the last layers' fill) only in the line table's rows `keys` (`rowKey`) */
   fillChanged?: { from: ReadonlyMap<number, Float32Array>; keys: ReadonlySet<number> };

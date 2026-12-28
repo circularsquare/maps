@@ -751,13 +751,11 @@ export function buildStationsRest(
   cache: StationsCacheView,
   side: EdgeSide,
   eb: EdgesBuildResult,
-  lb: LinesBuildResult,
-  sb: StationsBuildResult,
+  sb:StationsBuildResult,
   lap: (k: string) => void,
 ): StationsRestResult {
   const { edgeEnds } = side;
-  const { edgePts } = eb;
-  const { changed } = lb;
+  const { edgePts, changed } = eb;
   const { waysAt, st, stations, stationAxis, stationShape, stationLine, stIndex, stationsSeen } = sb;
 
   // T-2219: the station buildings' members as drawn (their boxes join the floor), which car parks stay out of

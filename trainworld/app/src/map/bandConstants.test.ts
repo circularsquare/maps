@@ -368,7 +368,7 @@ for (const offs of bundles) {
   }
 }
 
-// T-5464: in the Traffic view a ribbon's slots are its lines' riders' widths side by side (trafficBands.ts placesOf), and
+// T-5464: in the Traffic view a ribbon's slots are its lines' riders' widths side by side, and
 // each line's colour fills its slot less the casing's pixel (BAND_GAP_PX) whatever its track (tram, rail, high speed):
 // no bare track down the middle of thin tram bands, no high-speed band over its neighbours. Read from STROKE_VS's own
 // `lineK`, the kind it passes `bandWidth`.

@@ -29,7 +29,6 @@ import { hoverAbove, hoverAt, startHover } from "./demandHover";
 import { DemandOverlay } from "./demandOverlay";
 import { startIntercityView } from "./intercityView";
 import type { Overlay } from "./overlay";
-import { placesOn } from "./linePlace";
 import { StationCircles, stationCircles } from "./stationCircles";
 import { TrafficHold } from "./trafficHold";
 import { gameStamp, numberedAt } from "../workers/clockSaves";
@@ -90,7 +89,6 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
       figures = timed("layers.riders", () => ridersWidths(w, heldDays, day, purpose, day === madeFrom[0] && purpose === madeFrom[1] ? figures : null));
       madeFrom = from;
     }
-    if (!placesOn) return traffic ? figures : null;
     hold.network(renderer.net?.placeFigures);
     if (!traffic) return null;
     if (figures) hold.want(gameStamp.peek(), figures);

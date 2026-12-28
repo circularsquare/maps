@@ -1,6 +1,6 @@
 // Main-thread CPU evaluators over `NetworkBuffers` (train positions, speed profiles, station
 // lookups, platform shapes, line sampling, stroke spans) plus client-side `mergeNet`/`netIn`.
-// Kept free of worker-only network builder and `lineBands.ts` imports.
+// Kept free of worker-only network builder imports.
 
 import { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, placeAlong, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";

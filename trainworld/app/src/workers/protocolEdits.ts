@@ -378,7 +378,7 @@ export type EditOp =
   | { op: "undo"; after?: number }
   | { op: "redo"; after?: number };
 
-/** How wide Traffic draws each line, for its places with `placesOn`: in line widths, by line number, with the
+/** How wide Traffic draws each line, for its places: in line widths, by line number, with the
  * stops they are between. The network posted with those places says `figures` (`NetworkBuffers.placeFigures`). */
 export interface TrafficWidths {
   kind: "trafficWidths";
@@ -424,7 +424,6 @@ export type ToClock =
       heapStep?: number;
       channel: Channel;
       published?: boolean;
-      places?: boolean;
       /** T-5477: the track model's runtime invariants checked (`INVARIANTS_ON` in game/runtimeInvariants.ts) */
       invariants?: boolean }
   /** T-3869: the page has replaced its demand workers for a save that found no memory (answering "room"), outside

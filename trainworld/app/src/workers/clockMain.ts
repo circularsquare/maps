@@ -6,7 +6,6 @@ import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
-import { bandLaps, bandWork } from "../map/lineBands";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import { netLaps, netWork, networkFromState, networkSteps, newNetCache } from "../map/network";
 import { runsTrains, type NetworkBuffers } from "../map/networkTypes";
@@ -1072,8 +1071,6 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   [cs.timing.state, cs.timing.buffers] = s.ms;
   for (const k in netLaps) cs.timing["n." + k] = netLaps[k];
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
-  for (const k in bandLaps) cs.timing["b." + k] = bandLaps[k];
-  for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) cs.timing["bw." + k] = v;
   const bufs = networkBuffers(out);
   if (s.movePlanRows?.byteLength) bufs.add(s.movePlanRows.buffer);
   const later = trips && loadsLater(boardAt);

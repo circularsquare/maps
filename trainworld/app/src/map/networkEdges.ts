@@ -38,9 +38,6 @@ import {
 import { sameBytes, sameNumbers } from "../same";
 import { fractionAlong } from "./stationSnap";
 
-/** checks/t4153-net.mjs --self-test strokes: a line's entries copied whatever their band's knots, which its check must catch */
-export let netTrust = false;
-export function netSelfTest(on: boolean) { netTrust = on; }
 /** checks/t4153-net.mjs --self-test=stations: a station's numbers kept unless its own node's row changed, which its check
  * must catch (a copy of a line changes the stops it serves) */
 export let stationTrust = false;
@@ -537,6 +534,8 @@ export interface LoopKept extends Pick<EdgesBuildResult, "edgePts" | "edgeDraw" 
 
 export interface EdgesBuildResult {
   dirty: Set<number> | null;
+  /** the edges whose piece may differ from the last build's or is gone, and the points that build had; undefined when built whole */
+  changed?: { pts: ReadonlyMap<number, Float64Array>; edges: ReadonlySet<number> };
   loopSame: boolean;
   edgePts: Map<number, Float64Array>;
   edgeDraw: ReadonlyMap<number, DrawnEdge<Float64Array>>;
@@ -753,5 +752,6 @@ export function buildEdges(
     ramps = rampsInOrder();
     edgeDraw = fullDraw;
   }
-  return { dirty, loopSame, edgePts, edgeDraw, splitEdge, trackOrder, ramps, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge };
+  const changed = dirty && kept0 ? { pts: kept0.edgePts, edges: gone.size ? new Set([...dirty, ...gone]) : dirty } : undefined;
+  return { dirty, changed, loopSame, edgePts, edgeDraw, splitEdge, trackOrder, ramps, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge };
 }
