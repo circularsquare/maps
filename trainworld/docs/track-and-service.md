@@ -1556,7 +1556,7 @@ changed, so a new color or name moves no train, T-7738), each slower train's wai
 come from the faster trains as they really run (both lines' placed departures, each direction at the
 phase it gets, `overtake::train_waits`, which takes the two lines' departures as lists), by the same
 rule and caps, so a local waits for exactly the expresses that would catch it and leaves 60 s after
-the last of them. Before the first passing point there is nowhere to step aside: a faster train that
+the last of them (sooner where its line is short of time: the floor below). Before the first passing point there is nowhere to step aside: a faster train that
 would get there less than 10 s after the slower one it caught on the way (`timing::LEAD_IN_CLEAR_S`) is
 timed behind it to there, standing at the stretch's start or running slower, no more than its stand at
 the far end allows (`timing::lead_in`, T-3929; T-4858: across multiple slower lines sharing a trunk), and the slower
@@ -1595,7 +1595,11 @@ load (a save below `save::END_GAPS_LEVEL` searches once on its first load). When
 `TrackWorld::retime` resolves those lines, settles their `sharing_closure` and weekends once, and times once more; weekend
 trains stand the same seconds as weekday trains (`Network::weekday_tph`). A count line's search starts from the round trip and
 rate its stored wait made, so searching again can give another wait. Letting count lines that share a merge have this wait would
-need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
+need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed
+(`timing::has_end_wait` false), where the waits would make one slower train miss its next departure, all the line's trains of that
+direction and slot give up the gap behind each faster train, never the pass: they leave 1 s after the last of them (`LATE_LEAD_S`, T-8089),
+closer than the spacing further on, and one misses its trip only if it is late even so. All of them, since a late one alone would overtake
+the trains ahead on its own line. There, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
 does a pair of lines only one of which runs its own weekends. On any line, a moved train, one whose next departure is

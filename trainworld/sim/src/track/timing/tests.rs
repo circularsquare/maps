@@ -315,6 +315,7 @@ fn headway_pairs_wait_both_ways_at_every_phase() {
 /// departure, and a second `retime` with nothing owed moves nothing. The same pairs at a merge after.
 #[test]
 fn t7192_count_pairs_wait_both_ways_at_every_phase() {
+    late_locals_at_a_merge_leave_right_behind();
     a_moved_express_costs_its_local_no_trip();
     for (kl, kx) in [(11u32, 12u32), (10, 10), (12, 9)] {
         let (mut w, n, local, express) = shinkansen();
@@ -614,6 +615,9 @@ fn moved_morning_hour(counts: bool) {
     let (bad, good) = bad_passes(&w, local, express, &n, &n[1..6], t0 - 4.0 * 3600.0, t0 + 2.0 * 3600.0, false);
     eprintln!("counts {counts}: 1-7: {good} passes, {} bad", bad.len());
     assert!(good >= 8, "counts {counts}: the expresses pass the locals");
+    // (the count line's moved hour makes its night slot mixed, which stores no end wait: a local short of time there may
+    // leave right behind the express)
+    let bad: Vec<_> = bad.iter().filter(|b| !counts || b.contains("through")).collect();
     assert!(bad.is_empty(), "counts {counts}: {} bad passes, first {:?}", bad.len(), &bad[..bad.len().min(4)]);
 }
 
@@ -755,13 +759,47 @@ fn missed_trips(w: &mut TrackWorld, local: u32) -> std::collections::BTreeSet<(u
     shared.difference(&own).copied().collect()
 }
 
-/// T-8028, docs/track-and-service.md "The floor": count lines that share a merge store no end wait, so a moved express
-/// can hold a local it newly meets past its next departure. At phases where one does, moving it costs no more trips
-/// (which departure the fleet misses can change, so they are counted).
-fn a_moved_express_costs_its_local_no_trip() {
+/// T-8089, docs/track-and-service.md "The floor": with no end wait to store, the locals leave right behind their expresses
+/// when one is short of time, so none misses a trip (12, 13 and 13 with the full gap), no express runs through a local and
+/// no local leaves a station well before the one ahead of it.
+fn late_locals_at_a_merge_leave_right_behind() {
     let (mut w, n, local, express) = shinkansen_joined(true);
     for id in [local, express] {
         w.apply(Op::AutoTrains { id, auto: None, trains: Some([10, 10, 0]) }).unwrap();
+    }
+    set_passing(&mut w, &n[1..6], true);
+    let h = 3600.0 / w.net.line_tph[express as usize][0] as f64;
+    let t0 = DAY_REF as f64 * DAY + 8.0 * 3600.0;
+    for k in [8, 18, 19] {
+        w.net.line_phase[express as usize][0] = (h * k as f64 / 24.0) as f32;
+        w.svc.forget_timing();
+        w.end_k_owed = vec![local, express];
+        w.retime();
+        assert!(w.net.end_k_of(local as usize).iter().all(Option::is_none), "the local stores no end wait");
+        assert_eq!(missed_trips(&mut w, local).len(), 0, "phase {k}/24: trips missed");
+        // (`bad_passes` holds each local to the full gap: these leave sooner, but after the express)
+        let (short, _) = bad_passes(&w, local, express, &n, &n[1..6], t0, t0 + 4.0 * 3600.0, false);
+        assert!(!short.is_empty(), "phase {k}/24: no local leaves right behind an express");
+        assert!(!short.iter().any(|b| b.contains("through")), "phase {k}/24: {:?}", &short[..short.len().min(4)]);
+        let locals = w.svc.line_trips(&w.net, local as usize, t0, t0 + 4.0 * 3600.0);
+        for r in 0..2u8 {
+            let order: Vec<u32> = if r == 0 { n.to_vec() } else { n.iter().rev().copied().collect() };
+            let mut at: Vec<_> = locals.iter().filter(|t| t.run == r).map(|t| at_nodes(&w, t, &order, false)).collect();
+            at.sort_by(|a, b| a[0].1.total_cmp(&b[0].1));
+            let ahead = at.windows(2).flat_map(|p| (0..order.len() - 1).map(|i| p[0][i].1 - p[1][i].1)).fold(0.0, f64::max);
+            assert!(ahead <= 60.0, "phase {k}/24, run {r}: a local leaves {ahead:.0} s before the one ahead");
+        }
+    }
+}
+
+/// T-8028, docs/track-and-service.md "The floor": count lines that share a merge store no end wait, so a moved express
+/// can hold a local it newly meets past its next departure, even leaving right behind it: with few expresses a wait is
+/// long. At phases where one does, moving it costs no more trips (which departure the fleet misses can change, so they
+/// are counted).
+fn a_moved_express_costs_its_local_no_trip() {
+    let (mut w, n, local, express) = shinkansen_joined(true);
+    for (id, k) in [(local, 12), (express, 3)] {
+        w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
     }
     set_passing(&mut w, &n[1..6], true);
     assert!(w.svc.cap.shares_merge(&w.net, local));
@@ -769,7 +807,7 @@ fn a_moved_express_costs_its_local_no_trip() {
     // the departures of unmoved locals that run the slot's average waits
     let average = |w: &TrackWorld| w.svc.ref_trips(&w.net, local as usize).iter().filter(|t| t.var == 0 && t.moved == 0.0).map(|t| (t.run, t.dep.to_bits())).collect::<std::collections::BTreeSet<_>>();
     let mut put_back = 0;
-    for k in [2, 16, 21, 22] {
+    for k in [4, 11, 12, 20] {
         w.net.line_phase[express as usize][0] = (h * k as f64 / 24.0) as f32;
         w.svc.forget_timing();
         w.end_k_owed = vec![local, express];
@@ -779,7 +817,7 @@ fn a_moved_express_costs_its_local_no_trip() {
         let t0 = DAY_REF as f64 * DAY + 8.0 * 3600.0;
         let x = *w.svc.line_trips(&w.net, express as usize, t0, t0 + 3600.0).iter().find(|t| t.run == 0).unwrap();
         let was = average(&w);
-        let op = w.move_op(express, x.run, x.dep, -60.0).unwrap().expect("the express moves");
+        let op = w.move_op(express, x.run, x.dep, -120.0).unwrap().expect("the express moves");
         w.apply(op).unwrap();
         let after = missed_trips(&mut w, local).len();
         assert!(after <= before, "phase {k}/24: {before} trips missed before the move, {after} after");
