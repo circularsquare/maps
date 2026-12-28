@@ -1,5 +1,18 @@
 # T-8163: a waypoint clicked on a one-way loop's other rail
 
+**Verdict, 12-28 (track lead). This counts over everything below.** From reading; nothing run.
+1. **Move the click**, as recommended. The rail beside is a miss of about 4 m, and on this loop no train can take it, so nothing the player could have
+   meant is lost. The rest as planned: only where `line_runs_once(d)`, only within the clicked piece, and a rail trains can take stays as clicked.
+2. **R53, whole new row** (passes the row checks; the plan's added words would go over 30): "A waypoint goes where the round trip is quickest (on a One way
+   loop, on the trains' own track beside); from a waypoint row, right after it in that hop." "Run 0 wins ties" leaves the row; `track-and-service.md`
+   "Waypoints" has it already. Every changed row needs Anita's yes: asked 12-28. Build, but land only after it.
+3. **Track drawn apart: no rule and no task.** No player has reported it, the hover shows the long lap before the click, and undo takes it back.
+   A line in the note is enough. If a player reports it, start from "Open questions" below.
+
+**Two fixes to the text below.** Dragging: a waypoint that sits on the other rail today makes trains use that rail, so `on_own_rail` finds it in the path and keeps it
+there. Fine; don't build around it, and drop "Dragging it follows the new rule". Step 1 is in t8125: take it from master, land after it.
+**Stops and waypoints differ here** because a platform is picked by its own circle, and a waypoint only by the nearest rail.
+
 Plan only, 2026-12-28, on master c6bdc061b. Marked [run] where a scratch test showed it (section "Scratch tests", not committed), else by
 reading. Nobody has looked at it in the game.
 
