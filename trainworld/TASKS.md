@@ -148,7 +148,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
-- T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change (taking, 2026-12-27, agent t8023)
+- T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
 - T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
