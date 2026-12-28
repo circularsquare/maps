@@ -1,6 +1,6 @@
 # T-7795: the new rules become the only ones, and the switch goes
 
-Written 12-27 by reading master a1506ab2f; the app's tests were run under both rule sets, nothing else. Replaces "How it is deleted at 0.6" in notes/T-7694-plan.md.
+Written 12-27 by reading master a1506ab2f; the app's tests were run with the new rules on, nothing else. Checked 12-27 (notes/T-7795-check.md): the simplest model; its fixes are folded in. Replaces "How it is deleted at 0.6" in notes/T-7694-plan.md.
 
 Hers, 12-27 19:26: "also i think we maybe dont need to hold 0.6 stuff behind a flag. since we dont plan on publishing another minor update before 0.6 i think."
 
@@ -53,16 +53,17 @@ Simply there; no mark of its own.
 
 **App**
 - trackBuild.ts: the `next` channel, `nextRules`, its database. `setChannel` only sets the channel. `beta` stays as it is.
-- trackStorage.ts: the `next:` prefix and title. account.ts: `apiChoice`'s first line.
-- The arm for old rules at each reader, and what only it used: income.ts `upkeepScale`, modes.ts `modeShown` (and the `next` field of a mode), trainPicks.ts `picksFor`, trackPrice.ts `trackUpkeepLines`, format.ts `upkeepLines` (its arm for no rider part), LineInspector.tsx (the two-way Train / High speed choice), ToolBar.tsx `modesGear`, clockMoney.ts, clockWorked.ts `follows` and `upkeepAtLoad`.
+- trackStorage.ts: the `next:` prefix and title, and `prefixed()`, which only they use. account.ts: `apiChoice`'s first line.
+- The arm for old rules at each reader, and what only it used: income.ts `upkeepScale`, modes.ts `modeShown` (and the `next` field of a mode), trainPicks.ts `picksFor`, trackPrice.ts `trackUpkeepLines`, the arms for no rider part in format.ts `upkeepLines`, StationInspector.tsx `upkeepRule` and trackPrice.ts `stationUpkeepLine` (each asks `upkeepRider > 0`, always true from now on), LineInspector.tsx (the two-way Train / High speed choice), ToolBar.tsx `modesGear`, clockMoney.ts, clockWorked.ts `follows` and `upkeepAtLoad`.
 - `follows()` is always true, so it goes and its two callers just call `soon()`; `upkeepAtLoad` loses its early return.
 - Track model starts: clock.worker.ts, ghostLocal.ts, realRoute.worker.ts drop `use_next_rules()`. The route worker needs no `channel` message then: it starts its model at import again, and realSnap.ts and streetSnap.ts stop sending one.
 - Saves: `header()` stops writing `rules`; `isNewerSave` and `readChecked` lose their test of it; `SaveHeader`, `HEADER_FIELDS` and `FIELDS` keep it, with one comment saying why.
-- Texts nothing shows any more, in every language: `lineInspector.fastTip`, `lineInspector.normalTip`, `format.upkeepLines`, `trackInspector.upkeepMult`. Grep each first; the ones still used stay. The message files only lose keys: do them last, after a rebase.
+- Texts nothing shows any more, in every language: `lineInspector.highSpeed`, `lineInspector.normal`, `lineInspector.fastTip`, `lineInspector.normalTip`, `format.upkeepLines`, `trackInspector.upkeepMult`, `trackInspector.upkeepStation`, `trackInspector.upkeepStationUnder`, `stationInspector.stationUpkeep`, `stationInspector.brtUpkeep`, `stationInspector.portUpkeep`. Grep each first; the ones still used stay. The message files only lose keys: do them last, after a rebase.
 
 **Tools and docs**
 - agent_cargo.py: `--next` for `test` and `figures`, `TW_NEXT_RULES`, the conditions `not next_rules`; its case in test_agent_cargo.py.
-- docs: code-map.md "URL switches" and the `trackSpecs.ts` line; architecture.md "The 0.6 preview"; "under the next rules" in track-and-service.md, ui-building.md, ui-inspectors.md, ui-map.md, ui-panels.md becomes plain present, and the old figure beside it goes. track-rules.md R108 names the renamed test.
+- Comments that name "published play", "the published rules" or "the next rules" lose that: params.rs, network.rs (`TRAM_CARS`), boats.ts, income.ts, modes.ts, trackPrice.ts, protocolState.ts, clockMoney.ts, clockWorked.ts, and the tests blueprint_tests.rs, ground_tests.rs, ferry_tests.rs, fleet_tests.rs, moneyRules, stationKinds, trackKinds, trainPicks and clockMoney.
+- docs: code-map.md "URL switches" and the `trackSpecs.ts` line; architecture.md "The 0.6 preview"; "under the next rules", "next rules" and "published play" in track-and-service.md (2815 and 2832 too), ui-map.md (999, 1005, 1006) and ui-building.md, ui-inspectors.md, ui-panels.md become plain present, and the old figure beside it goes. track-rules.md R108 names the renamed test.
 
 **Not here:** the tram's share counted in two places (`TRAM_CARS`, service.rs), which the task's context also asks for. T-8034 holds that file. Its own small task after T-8034, no figure changes.
 
@@ -97,7 +98,8 @@ Simply there; no mark of its own.
 | limits_tests, both | free stretch at 160; the limit adds 1,500 s | 140; about 1,371 s* |
 | fleet_tests `high_speed_trains_are_a_fleet_...` | ordinary trains 160 | 140 |
 | fleet_tests `t7691_type_rows_...` | the old table, then the new values | one table of the new values |
-| ground_tests, both upkeep tests | both sets | the new half |
+| ground_tests, both upkeep tests with a guard | both sets | the new half |
+| ground_tests `upkeep_of_a_ten_km_line_...` | asks `upkeep_rates().rider > 0` which rules are on: $100k and $60k a km | the new half, $80k and $48k; the question goes |
 | overtake `passing_tracks_free_the_platform` | a local holds its platform 30 s and the margin | 60 s and the margin |
 | tram_tests `a_tram_line_runs_onto_...` | a save's hash | a new hash |
 | tram_tests `t7694_next_rules_take_a_15_m_...` | 18 m refused, then 15 m laid | renamed: the 15 m corner is laid, one tighter than 15 m is refused |
@@ -118,13 +120,22 @@ The files that loop over both sets (buses, demandCars, moneyRules, clockMoney) k
 
 ## 8. Proof
 
-The new rules on master and the only rules in the tree must be the same game:
+The new rules on master and the only rules in the tree must be the same game.
+
+**Before the first edit**, in the tree as it was cut (a builder can't run on master), build its WASM and keep:
+- `agent_cargo.py figures --next` on the typical and the big save.
+- The probe's reading of the typical save at `?channel=next`. Use a scratch copy of notes/T-7995-tools/probe.mjs with `tb.nextRules()` written as `tb.nextRules?.() ?? true`: the original stops once the function is gone.
+- The result of `node trainworld/checks/t1826-saves.mjs`.
+- A game saved at `?channel=next`, downloaded as a file.
+
+**After**, in this order:
+- `agent_cargo.py test write_track_specs --ignored` writes trackSpecs.ts from the one table, then `agent_cargo.py wasm`.
 - `agent_cargo.py test --full` once. No `--next` run any more.
-- Figures: `figures --next` on master against `figures` in the tree, the typical and the big save. Every digit equal. `figures` alone against master differs, by the new rules; the landing's figure check needs that said beforehand. Count checks against master (`edit-work.mjs`) are not useful here for the same reason: other speeds, other work.
-- One game run: the typical save on master at `?channel=next` and in the tree on the ordinary page, read with the probe in notes/T-7995-tools. Riders, fares, running costs and upkeep of every line equal.
-- In that run: the saves list shows her page's own games, a file saved under `next` opens, and the network draws with track from the route worker (one real line snapped).
-- `npm run check`, `npm run test:ts`, gates. `node trainworld/checks/t1826-saves.mjs`, as saveFile.ts changes. One screenshot of the track bar on the ordinary page.
-- `grep` finds no `nextRules`, `next_rules`, `NEXT_CHANGES`, `NEXT_T`, `channel=next` in app/src, sim/src, tools and docs.
+- `venv/Scripts/python.exe -m unittest trainworld/tools/test_agent_cargo.py`.
+- `agent_cargo.py figures` on both saves: every digit equals the kept ones. Against master it differs, by the new rules; the landing's figure check needs that said beforehand. Count checks against master (`edit-work.mjs`) are not useful here for the same reason: other speeds, other work.
+- One game run on the ordinary page with the same probe: riders, fares, running costs and upkeep of every line equal the kept reading. In that run the saves list shows the page's own games, the kept `next` file opens, and the network draws with track from the route worker (one real line snapped). One screenshot of the track bar.
+- `npm run check`, `npm run test:ts`, gates, and `t1826-saves.mjs` again (saveFile.ts changes).
+- `git grep` finds no `nextRules`, `next_rules`, `NEXT_CHANGES`, `NEXT_T`, `channel=next`, "next rules", "published play" or "published rules" in app/src, sim/src, tools and docs.
 
 Budget row: App logic, plus Rust tests. No benchmark.
 
@@ -141,26 +152,28 @@ symbols: nextRules, use_next_rules, live_rules_for_test, next_rules_for_test, ru
 - `trainworld/sim/src/track/params.rs#*`
 - `trainworld/sim/src/app_tables.rs#*`
 - `trainworld/sim/src/bin/demand_mem.rs#main`
-- `trainworld/sim/src/track/boarding/tests.rs`
-- `trainworld/sim/src/track/ferry/tests.rs`
+- `trainworld/sim/src/demand/network.rs#TRAM_CARS`
+- `trainworld/sim/src/track/boarding/tests.rs#*`
+- `trainworld/sim/src/track/ferry/tests.rs#*`
 - `trainworld/sim/src/track/geom.rs#tests`
-- `trainworld/sim/src/track/move_train/tests.rs`
-- `trainworld/sim/src/track/overtake/tests.rs`
+- `trainworld/sim/src/track/move_train/tests.rs#*`
+- `trainworld/sim/src/track/overtake/tests.rs#*`
 - `trainworld/sim/src/track/spacing.rs#tests`
-- `trainworld/sim/src/track/tests.rs`
-- `trainworld/sim/src/track/timing/tests.rs`
-- `trainworld/sim/src/track/wasm/ferry_tests.rs`
-- `trainworld/sim/src/track/wasm/limits_tests.rs`
-- `trainworld/sim/src/track/wasm/move_tests.rs`
-- `trainworld/sim/src/track/wasm/ramp_speed_tests.rs`
-- `trainworld/sim/src/track/wasm/t1071_tests.rs`
-- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`
-- `trainworld/sim/src/track/wasm/tests/ground_tests.rs`
-- `trainworld/sim/src/track/wasm/tram_tests.rs`
-- `trainworld/sim/src/track/world_tests.rs`
+- `trainworld/sim/src/track/tests.rs#*`
+- `trainworld/sim/src/track/timing/tests.rs#*`
+- `trainworld/sim/src/track/wasm/ferry_tests.rs#*`
+- `trainworld/sim/src/track/wasm/limits_tests.rs#*`
+- `trainworld/sim/src/track/wasm/move_tests.rs#*`
+- `trainworld/sim/src/track/wasm/ramp_speed_tests.rs#*`
+- `trainworld/sim/src/track/wasm/t1071_tests.rs#*`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
+- `trainworld/sim/src/track/wasm/tests/blueprint_tests.rs#blueprint_construct_run`
+- `trainworld/sim/src/track/wasm/tests/ground_tests.rs#*`
+- `trainworld/sim/src/track/wasm/tram_tests.rs#*`
+- `trainworld/sim/src/track/world_tests.rs#*`
 - `trainworld/app/src/game/trackSpecs.ts#*`
 - `trainworld/app/src/game/trackBuild.ts#*`
-- `trainworld/app/src/game/trackBuild.test.ts`
+- `trainworld/app/src/game/trackBuild.test.ts#*`
 - `trainworld/app/src/game/trackStorage.ts#*`
 - `trainworld/app/src/game/account.ts#apiChoice#use`
 - `trainworld/app/src/game/sharedSave.ts#FIELDS#readChecked`
@@ -168,28 +181,31 @@ symbols: nextRules, use_next_rules, live_rules_for_test, next_rules_for_test, ru
 - `trainworld/app/src/game/modes.ts#ModeSpec#MODE_BY_ID#modeShown#use`
 - `trainworld/app/src/game/trainPicks.ts#picksFor#use`
 - `trainworld/app/src/game/format.ts#upkeepLines`
-- `trainworld/app/src/game/buses.test.ts`
-- `trainworld/app/src/game/demandCars.test.ts`
-- `trainworld/app/src/game/modes.test.ts`
-- `trainworld/app/src/game/moneyRules.test.ts`
-- `trainworld/app/src/game/stationKinds.test.ts`
-- `trainworld/app/src/game/trackKinds.test.ts`
-- `trainworld/app/src/game/trainPicks.test.ts`
+- `trainworld/app/src/game/boats.ts#BOATS`
+- `trainworld/app/src/game/buses.test.ts#*`
+- `trainworld/app/src/game/demandCars.test.ts#*`
+- `trainworld/app/src/game/modes.test.ts#*`
+- `trainworld/app/src/game/moneyRules.test.ts#*`
+- `trainworld/app/src/game/stationKinds.test.ts#*`
+- `trainworld/app/src/game/trackKinds.test.ts#*`
+- `trainworld/app/src/game/trainPicks.test.ts#*`
 - `trainworld/app/src/map/ghostLocal.ts#warmGhostLocal#use`
 - `trainworld/app/src/map/realSnap.ts#use`
 - `trainworld/app/src/map/streetSnap.ts#router#use`
-- `trainworld/app/src/ui/trackPrice.ts#trackUpkeepLines#use`
+- `trainworld/app/src/ui/trackPrice.ts#trackUpkeepLines#stationUpkeepLine#use`
 - `trainworld/app/src/ui/ToolBar.tsx#use`
 - `trainworld/app/src/ui/inspector/LineInspector.tsx#use`
+- `trainworld/app/src/ui/inspector/StationInspector.tsx#upkeepRule`
 - `trainworld/app/src/workers/clock.worker.ts#dispatch#use`
 - `trainworld/app/src/workers/clockMoney.ts#use`
-- `trainworld/app/src/workers/clockMoney.test.ts`
+- `trainworld/app/src/workers/clockMoney.test.ts#*`
 - `trainworld/app/src/workers/clockSaveOpen.ts#header#use`
 - `trainworld/app/src/workers/clockWorked.ts#follows#workedState#upkeepAtLoad#use`
+- `trainworld/app/src/workers/protocolState.ts#MoneyState`
 - `trainworld/app/src/workers/realRoute.worker.ts#ToRouter#apiReady#startApi#handle#use`
 - `trainworld/app/src/workers/saveFile.ts#SaveHeader#isNewerSave#use`
-- `trainworld/tools/agent_cargo.py`
-- `trainworld/tools/test_agent_cargo.py`
+- `trainworld/tools/agent_cargo.py#*`
+- `trainworld/tools/test_agent_cargo.py#*`
 - `trainworld/docs/architecture.md`
 - `trainworld/docs/code-map.md`
 - `trainworld/docs/orchestrator/publish.md`
