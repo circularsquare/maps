@@ -88,15 +88,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} {after:T-8115} Pointing a waypoint at unused track is quick
-  - Context: On the big save, pointing at track the line doesn't use takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075, joined to nothing). It holds up clicks. Still needed after T-7781. Goes after T-8115, which changes the same functions; count first, see the top of notes/T-7805-plan.md
-  - Goal: Such a hover answers in under about 2 seconds, with the same answer
+- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint pointed at unreachable track is answered at once
+  - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether trains can get there at all answers it, as stops do since T-7777. New plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
+  - Goal: Pointing at track the line can't reach takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
 - T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick (taking, 2026-12-28, agent t7966)
+- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
@@ -107,7 +107,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute (taking, 2026-12-28, agent t8115)
+- T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute
   - Context: Found by T-7781's builder on master: big save, line 227, a waypoint put in the stop list one row off its place takes 55.3 s, against 0.2 s in the right row. The route search runs away when the line must double back. notes/T-7781.md; row hovers could draw routes once fast (code in WIP commit 11c7507ff).
   - Goal: It takes about as long as in the right row, with the same route.
 - T-8121 [P2] {L:edit-speed} {after:T-7549} Trying a crossover's place doesn't cut the track
@@ -116,6 +116,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8124 [P3] {L:edit-speed} Crossover places read the stored curves
   - Context: Left after T-8121: spot_on_piece and spot_between (xo_room.rs) still fit the line again only to read where its pieces begin and end, which edge_pieces has stored; stretch_plan (paths.rs) repeats planned_cut's lookup; add_point (wasm/edits.rs) calls split_plan only to ask whether a cut is possible.
   - Goal: Trying a crossover's place fits no line, with the same places found
+- T-8125 [P2] {L:edit-speed} {after:T-7805} Waypoint searches know which way trains go
+  - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search counts track either way, so it looks everywhere near the waypoint. Count where the states lie, then plan
+  - Goal: Both take a few seconds at most on the big save, with the same answers
+  - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -249,7 +253,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules
+- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules (taking, 2026-12-28, agent t7999)
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
@@ -263,7 +267,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
-- T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds
+- T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds (taking, 2026-12-28, agent t8122)
   - Context: wiki/fares.md says 16 cars every ten minutes from Tokyo to Osaka lose money and 5 to 8 cars profit. Written before the 0.6 upkeep and train prices, so a player following it may lose money. Before 0.6. notes/T-8071.md.
   - Goal: The advice matches the 0.6 figures, or goes
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
@@ -462,15 +466,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
-- T-5640 [P2] {L:real-networks} Seoul's real network and Dublin airport's passengers
-  - Context: World data's. Seoul was built again on 12-28 and not shipped: the game refuses the save and Line 6 turns back in its loop (notes/T-5640.md, two tasks filed). No line was lost. Dublin's count is found and goes in with T-8110 after the border run.
-  - Goal: Seoul's shipped network has Line 6's loop, and Dublin's airport brings trips.
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8119 [P3] {L:real-networks} Seoul's Line 6 runs round its loop
-  - Context: The code is in: Line 6 runs round its loop on the saved files, and 17 other cities build the same. Left: World data builds Seoul, looks at the loop in the game and ships it.
-  - Goal: A line that ends in a loop runs round it and stops at each station in turn; then Seoul is built and shipped.
 
 ## Held features
 

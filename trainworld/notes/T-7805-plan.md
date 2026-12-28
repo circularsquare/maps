@@ -61,3 +61,7 @@ Line 227 on 5248, and the waypoint clicks T-8115 leaves at 48-114 G, have one ca
 T-8115's "follow-up worth a task" is the same thing. It gets its own plan by the track lead, after a count of where the searched states lie.
 
 VERDICT: simplest
+
+## One count for T-8125 (track lead, 12-28)
+
+While the build is there, on the big save, line 227 on piece 5248 and T-7751's row 48: how many settled states lie in the hop with the waypoint and how many in all the others, and for the winning place its floor against its real trip time. A temporary counter, out again before the hash; the figures go in notes/T-7805.md.
