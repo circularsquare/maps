@@ -24,6 +24,8 @@ import type { PurposeKey } from "../game/purposes";
 import type { ModeSplit } from "../game/types";
 import type { NetDigest } from "./netDigest";
 import type { NetworkSnapshot } from "./protocol";
+import type { Service } from "./demandClientCores";
+import { allNamed } from "./demandProtocol";
 
 declare const __TW_BUILD__: string | undefined;
 /** The app build: set by vite.config.ts at each build and each dev-server start. */
@@ -115,17 +117,6 @@ function withoutEras(track: Uint8Array): Uint8Array {
   return len <= n - 8 ? track.subarray(0, n - 8 - len) : track;
 }
 
-/** The service demand reads, as demandClient's `Service`. */
-interface Svc {
-  fare: unknown;
-  stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean; zone?: string }[];
-  lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[] }; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; runsOn?: [number, number]; onS?: number; cars: number; span?: unknown; gaps?: unknown; islands?: number[] }[];
-  passages?: [string, string][];
-  apart?: [string, string][];
-  /** T-4632: the border table, absent for none */
-  borders?: string;
-}
-
 /** T-3542: five periods' values (morning, midday, afternoon, evening, night) as the three rows they
  * were keyed by before periods, where the day's three agree, so a game of three rows keeps its keys. */
 function asRows(v: unknown): unknown {
@@ -140,12 +131,20 @@ function runsAsRows(v: unknown): unknown {
 
 /** The network as demand reads it with ids replaced by places (stations, lines) and complexes
  * numbered in order of first appearance; and the ids of each place now. */
-export function canonical(svc: Svc): Ids & { text: string } {
+export function canonical(svc: Service): Ids & { text: string } {
+  // every field of the service, a station and a line is named, so a new one fails the typecheck until it is in the key
+  // or named here as left out: `alone` and `standInZone` (never read by the solve), a line's `runCost`
+  const { fare, stations: _s, lines: _l, passages: _p, apart: _a, borders: _b, alone, standInZone, ...restSvc } = svc;
+  allNamed(restSvc);
   const place = new Map(svc.stations.map((s, i) => [s.id, i]));
   const cx = new Map<number, number>();
   const stations = svc.stations.map((s) => {
+    const { id, x, y, level, complex, upgrades, fare: zoneFare, street, zone, ...rest } = s;
+    allNamed(rest);
     let c: number | null = null;
     if (s.complex !== undefined) { if (!cx.has(s.complex)) cx.set(s.complex, cx.size); c = cx.get(s.complex)!; }
+    // T-4041: a tram stop on the street, only where it is one (`zone` is read below)
+    if (s.street) return [s.x, s.y, c, s.upgrades ?? 0, s.fare ?? 0, s.level ?? 0, 1];
     // T-3740: a fare zone only where there is one, so other networks keep their keys; T-3888: a level (the stairs) alike
     if (s.level) return [s.x, s.y, c, s.upgrades ?? 0, s.fare ?? 0, s.level];
     return s.fare ?[s.x, s.y, c, s.upgrades ?? 0, s.fare] : s.upgrades ? [s.x, s.y, c, s.upgrades] : [s.x, s.y, c];
@@ -155,7 +154,11 @@ export function canonical(svc: Svc): Ids & { text: string } {
   // catchment alike (the solve reads them, and the key no longer carries the clock worker's code)
   const isl = new Map<number, number>();
   const normIsl = (a: number[]) => a.map((v) => (v ? (isl.has(v) ? isl.get(v)! : (isl.set(v, isl.size + 1), isl.size)) : 0));
-  const lines = svc.lines.map((l) => ({ stops: l.stops.map((s) => place.get(s) ?? -1), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(s => place.get(s) ?? -1) } } : {}), ...(l.back ? { back: l.back.map((s) => place.get(s) ?? -1) } : {}), tph: asRows(l.tph), hopS: runsAsRows(l.hopS), hopKm: l.hopKm ?? null, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.catches ? { catches: l.catches } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: runsAsRows(l.dwellS), ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: normIsl(l.islands) } : {}) }));
+  const lines = svc.lines.map((l) => {
+    const { id, stops, back, backRun, tph, runCost, hopS, hopKm, fast, ferry, boat, brt, tram, fareDist, passFares, dwellS, runsOn, onS, cars, span, gaps, islands, catches, ...rest } = l;
+    allNamed(rest);
+    return { stops: l.stops.map((s) => place.get(s) ?? -1), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(s => place.get(s) ?? -1) } } : {}), ...(l.back ? { back: l.back.map((s) => place.get(s) ?? -1) } : {}), tph: asRows(l.tph), hopS: runsAsRows(l.hopS), hopKm: l.hopKm ?? null, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.catches ? { catches: l.catches } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: runsAsRows(l.dwellS), ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: normIsl(l.islands) } : {}) };
+  });
   // passages (T-1281) only where there are any
   const passages = svc.passages?.length ? { passages: svc.passages.map(([a, b]) => [place.get(a) ?? -1, place.get(b) ?? -1]) } : {};
   // T-4048: the separated pairs alike
@@ -171,7 +174,7 @@ export function canonical(svc: Svc): Ids & { text: string } {
       zones = { zones: svc.stations.map((s) => s.zone ?? "") };
     }
   }
-  return { text: JSON.stringify({ fare: svc.fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
+  return { text: JSON.stringify({ fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
 }
 
 /** The ids of each place in a network now. T-5453: `lineStops`, each line's stop count, for figures that may be of an
@@ -236,7 +239,7 @@ export function keptModes(a: StoredDemand, b: CacheKey): StoredDemand["modes"] {
 export const coarseOf = (packs: Record<string, string>): CityId[] => cityPart(packs).filter((id) => packs[id].endsWith(":coarse"));
 
 // Provisional figures may have the right total length but a different split between runs.
-export function withCounts(ids: Ids, svc: Svc): Ids {
+export function withCounts(ids: Ids, svc: Service): Ids {
   return { ...ids, lineStops: svc.lines.map(l => l.stops.length), backCounts: svc.lines.map(l => l.backRun?.stops.length) };
 }
 const fits = (l: PurposeLine, ids: Ids, i: number) => !ids.lineStops || figuresFit(l.loads, ids.lineStops[i], ids.backCounts?.[i], l);

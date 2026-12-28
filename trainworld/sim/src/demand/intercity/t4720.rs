@@ -15,7 +15,7 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
     }
     let mut a = IntercityApi::new(&real_world(root, Some(&["suo", "mtn"]))).unwrap();
     a.set_chunk(MARKET_CHUNK);
-    a.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+    a.set_network_ll(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
     solve_all(&mut a);
     let (p, q) = (a.m.zones[0].place, a.m.zones.last().unwrap().place);
     assert!(p != q && !a.m.pr(p, q).near);

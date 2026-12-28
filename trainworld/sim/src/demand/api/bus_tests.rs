@@ -29,13 +29,12 @@ fn bus_s(m: f32) -> f32 {
 #[test]
 fn a_feeder_bus_brings_riders_to_rail_and_no_bus_changes_nothing() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(api.solve(0));
     let base = (api.board(0), api.summary(0));
     // an empty bus list is no bus at all
     let (mut api2, ..) = small();
-    api2.set_bus(&[], &[]);
-    api2.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api2.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(api2.solve(0));
     assert!(same_bits(&api2.board(0), &base.0) && api2.summary(0)[..4] == base.1[..4]);
     // a bus north 6 km from the station at (4 km, 0)
@@ -67,8 +66,8 @@ fn a_feeder_bus_brings_riders_to_rail_and_no_bus_changes_nothing() {
     let mut cn = vec![0u32; stops.len()];
     cn.extend(&bcn);
     let (mut api3, ..) = small();
-    api3.set_bus(&cn, &bcxy);
-    api3.set_network(&xy3, &n3, &stops3, &times3, &tph3, &cars3).unwrap();
+    let bus = NetIn { bus_n: cn, bus_pts: bcxy.iter().map(|&v| v as f64).collect(), ..Default::default() };
+    api3.set_network(&xy3, &n3, &stops3, &times3, &tph3, &cars3, bus).unwrap();
     assert!(api3.solve(0));
     let s3 = api3.summary(0);
     let b3 = api3.board(0);

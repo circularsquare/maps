@@ -1,6 +1,6 @@
 // Pack opening, closing, bare zones, market recomposition and warm-up for the demand worker (T-2374).
 
-import { DemandApi, EverydayApi, MarketPacks, wasm_memory_bytes } from "../wasm/demand/sim";
+import { DemandApi, EverydayApi, MarketPacks, NetIn, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, lonLatToCity, marketWorld, widenBox, zoneBox, type CityId } from "../game/cities";
 import type { AttractionPoints } from "../game/attractions";
 import { EVERYDAY_KEYS } from "../game/purposes";
@@ -186,8 +186,8 @@ export function purposeRows(commutes: ArrayLike<number>, kinds: ArrayLike<number
 
 function solveBare(a: DemandApi, e: EverydayApi | null) {
   const f0 = new Float32Array(0), u0 = new Uint32Array(0);
-  a.set_network(f0, u0, u0, f0, f0, f0);
-  e?.set_network(f0, u0, u0, f0, f0, f0);
+  a.set_network(f0, u0, u0, f0, f0, f0, NetIn.none());
+  e?.set_network(f0, u0, u0, f0, f0, f0, NetIn.none());
   const keys = ["work", ...EVERYDAY_KEYS.slice(0, Math.min(EVERYDAY_KEYS.length, e?.purpose_count() ?? 0))];
   const figures: BareFigures = { summary: [], parts: [], keys };
   for (let q = 0; q < PERIODS.length; q++) {

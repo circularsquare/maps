@@ -23,61 +23,6 @@ impl IntercityApi {
         a.chunk = self.chunk;
         a
     }
-    pub fn set_complexes(&mut self, complex: &[u32]) {
-        self.complex_in = complex.to_vec();
-    }
-    /// `DemandApi::set_upgrades` (T-1281).
-    pub fn set_upgrades(&mut self, ups: &[u8]) {
-        self.ups_in = ups.to_vec();
-    }
-    /// `DemandApi::set_passages` (T-1281).
-    pub fn set_passages(&mut self, pairs: &[u32]) {
-        self.passages_in = pairs.to_vec();
-    }
-    /// `DemandApi::set_apart` (T-4048).
-    pub fn set_apart(&mut self, pairs: &[u32]) {
-        self.apart_in = pairs.to_vec();
-    }
-    /// `DemandApi::set_span` (T-842): riders between cities read the same service span.
-    pub fn set_span(&mut self, span: &[f32]) {
-        self.span_in = span.to_vec();
-    }
-    /// `DemandApi::set_gaps` (T-4514).
-    pub fn set_gaps(&mut self, gaps: &[f32]) {
-        self.gaps_in = gaps.to_vec();
-    }
-    /// `DemandApi::set_islands` (T-3978).
-    pub fn set_islands(&mut self, islands: &[u32]) {
-        self.islands_in = islands.to_vec();
-    }
-    /// `DemandApi::set_back_stops` (T-3348).
-    pub fn set_back_stops(&mut self, back: &[u32]) {
-        self.back_in = back.to_vec();
-    }
-    /// `DemandApi::set_runs_on` (T-6632).
-    pub fn set_runs_on(&mut self, on: &[u32]) {
-        self.on_in = on.to_vec();
-    }
-    /// `DemandApi::set_stairs` (T-3888).
-    pub fn set_stairs(&mut self, ferry_lines: &[u8], street_stops: &[u8]) {
-        self.pier_in = (ferry_lines.to_vec(), street_stops.to_vec());
-    }
-    /// `DemandApi::set_tram_lines` (T-2926, T-3919).
-    pub fn set_tram_lines(&mut self, flags: &[u8]) {
-        self.tram_in = flags.to_vec();
-    }
-    /// `DemandApi::set_bus` (T-1464), the points as longitude and latitude, as `set_network_ll`
-    /// takes the stations.
-    pub fn set_bus_ll(&mut self, catch_n: &[u32], catch_ll: &[f64]) {
-        let xy: Vec<f32> = match &self.m.anchor {
-            Some(a) => catch_ll.chunks_exact(2).flat_map(|p| {
-                let (x, y) = a.from_lonlat(p[0], p[1]);
-                [x as f32, y as f32]
-            }).collect(),
-            None => catch_ll.iter().map(|&v| v as f32).collect(),
-        };
-        self.bus_in = (catch_n.to_vec(), xy);
-    }
     /// T-1735: from the next `set_network` on, only the pairs with an end in a window of zones:
     /// those with a station marked in `st_mask` (one byte per station that call takes) in an access
     /// list, and `zones` (indices as `window_zones` gives them). Each pair is searched towards its
@@ -264,26 +209,33 @@ impl IntercityApi {
     }
     /// T-377: the network with stations as longitude and latitude (a world composition): put in
     /// the frame of its first group of sites for the graph, and in each group's own for access.
-    pub fn set_network_ll(&mut self, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32]) -> Result<f64, String> {
-        self.set_network_ll_in(st_ll, line_n, stops, times, tph, cars, None)
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_network_ll(&mut self, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn) -> Result<f64, String> {
+        self.set_network_ll_in(st_ll, line_n, stops, times, tph, cars, net_in, None)
     }
     /// T-2878: `set_network_ll` for a window `beside` `part`, the market part it was made from: the
     /// window's pairs are taken from `part`'s when `part` serves and joins the same zones.
-    pub fn set_network_ll_beside(&mut self, part: &IntercityApi, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32]) -> Result<f64, String> {
-        self.set_network_ll_in(st_ll, line_n, stops, times, tph, cars, Some(part))
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_network_ll_beside(&mut self, part: &IntercityApi, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn) -> Result<f64, String> {
+        self.set_network_ll_in(st_ll, line_n, stops, times, tph, cars, net_in, Some(part))
     }
-    fn set_network_ll_in(&mut self, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], part: Option<&IntercityApi>) -> Result<f64, String> {
-        if st_ll.len() % 2 != 0 || st_ll.iter().any(|v| !v.is_finite()) {
-            return Err("intercity station positions".into());
-        }
-        let xy: Vec<f32> = match &self.m.anchor {
-            Some(a) => st_ll.chunks_exact(2).flat_map(|p| {
+    /// Longitude and latitude pairs as x, y in the market's plane (a closed world's are that already).
+    fn plane(&self, ll: &[f64]) -> Vec<f32> {
+        match &self.m.anchor {
+            Some(a) => ll.chunks_exact(2).flat_map(|p| {
                 let (x, y) = a.from_lonlat(p[0], p[1]);
                 [x as f32, y as f32]
             }).collect(),
-            None => st_ll.iter().map(|&v| v as f32).collect(),
-        };
-        self.set_network_in(&xy, line_n, stops, times, tph, cars, part)
+            None => ll.iter().map(|&v| v as f32).collect(),
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn set_network_ll_in(&mut self, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn, part: Option<&IntercityApi>) -> Result<f64, String> {
+        if st_ll.len() % 2 != 0 || st_ll.iter().any(|v| !v.is_finite()) {
+            return Err("intercity station positions".into());
+        }
+        let (xy, bus_pts) = (self.plane(st_ll), self.plane(&net_in.bus_pts));
+        self.set_network_in(&xy, line_n, stops, times, tph, cars, net_in, bus_pts, part)
     }
     /// Drops the periods, solved at other fares, when `changed` (`FareInputs`' setters).
     fn refare(&mut self, changed: bool) {

@@ -23,6 +23,10 @@ export const EARLY_ROUND = 2;
 // the running one at the next period boundary: the old version's remaining results are never
 // sent.
 
+/** What is left of an object once its fields are taken apart by name: anything left fails the typecheck, so a new
+ * field can't be left out of the list unseen */
+export const allNamed = (_rest: Record<string, never>) => {};
+
 /**
  * The network packed for `DemandApi.set_network` (sim/src/demand/api.rs). Stations are indices
  * into the snapshot's station list; lines are in the snapshot's order.
@@ -30,22 +34,22 @@ export const EARLY_ROUND = 2;
 export interface DemandNetwork {
   /** x, y per station in world metres; each pack receives a copy in its own frame */
   stXY: Float32Array;
-  /** each station's complex (T-161, `DemandApi.set_complexes`): equal numbers are one complex */
+  /** each station's complex (T-161, `NetIn.complex`): equal numbers are one complex */
   complex: Uint32Array;
-  /** each station's upgrades (T-1281, `DemandApi.set_upgrades`), absent where none has any */
+  /** each station's upgrades (T-1281, `NetIn.ups`), absent where none has any */
   ups?: Uint8Array;
-  /** station pairs joined by a passage, flat (T-1281, `DemandApi.set_passages`), absent where none */
+  /** station pairs joined by a passage, flat (T-1281, `NetIn.passages`), absent where none */
   passages?: Uint32Array;
-  /** station pairs the player separated, flat (T-4048, `DemandApi.set_apart`), absent where none */
+  /** station pairs the player separated, flat (T-4048, `NetIn.apart`), absent where none */
   apart?: Uint32Array;
   /** stops per line */
   lineN: Uint32Array;
   /** station index of every stop, line after line */
   stops: Uint32Array;
-  /** T-3348 (`DemandApi.set_back_stops`): parallel to `stops`, the station run 1 stops at there (the
+  /** T-3348 (`NetIn.back`): parallel to `stops`, the station run 1 stops at there (the
    * stop's own where it is the same); absent where every line stops alike both ways */
   back?: Uint32Array;
-  /** T-6632 (`DemandApi.set_runs_on`): two entries per line (dir 0, dir 1), each `2 * line + dir`
+  /** T-6632 (`NetIn.on`): two entries per line (dir 0, dir 1), each `2 * line + dir`
    * whose first stop trains carry on into from this direction's last stop, or `0xFFFFFFFF`; absent when none */
   on?: Uint32Array;
   /**
@@ -100,24 +104,24 @@ export interface DemandNetwork {
    * used by `setUpPops` so riders weigh the exact fares charged at each stop; absent: all 1 */
   fareS?: Float32Array;
   baseS?: Float32Array;
-  /** T-842 (`DemandApi.set_span`): per period and route node (`q * route nodes + r`, route nodes
+  /** T-842 (`NetIn.span`): per period and route node (`q * route nodes + r`, route nodes
    * as `hopKm`), the share of riders with a train due within their tolerance; empty or absent:
    * 1 everywhere */
   span?: Float32Array;
-  /** T-4514 (`DemandApi.set_gaps`): per period and route node as `span`, the factor on the evenly spaced wait of the
+  /** T-4514 (`NetIn.gaps`): per period and route node as `span`, the factor on the evenly spaced wait of the
    * shared stretch the route node leaves on; absent: 1 everywhere */
   gaps?: Float32Array;
-  /** T-3978 (`DemandApi.set_islands`): per route node as `hopKm`, its island platform id (0 for none); absent: none */
+  /** T-3978 (`NetIn.islands`): per route node as `hopKm`, its island platform id (0 for none); absent: none */
   islands?: Uint32Array;
-  /** T-1464 (`DemandApi.set_bus`): per stop (parallel to `stops`) the points of its stretch of
+  /** T-1464 (`NetIn.bus_n` and `bus_pts`): per stop (parallel to `stops`) the points of its stretch of
    * bus route, 0 for none, and their x, y after one another in world metres; absent with no buses */
   catchN?: Uint32Array;
   catchXY?: Float32Array;
-  /** T-2196, T-3888 (`EverydayApi.set_ferry`, `set_stairs`): 1 for each ferry line (whose trips pay no stairs), 0 for the rest; absent with none */
+  /** T-2196, T-3888 (`NetIn.ferry`, `EverydayApi.set_ferry`): 1 for each ferry line (whose trips pay no stairs), 0 for the rest; absent with none */
   ferry?: Uint8Array;
-  /** T-2926 (`DemandApi.set_tram_lines`): 1 for each tram line, 0 for the rest; absent with none */
+  /** T-2926 (`NetIn.tram`): 1 for each tram line, 0 for the rest; absent with none */
   tram?: Uint8Array;
-  /** T-4041 (`set_stairs`): per stop (as `stops`), 1 at a tram stop on the street, where a trip pays no boarding cost; absent with none */
+  /** T-4041 (`NetIn.street`): per stop (as `stops`), 1 at a tram stop on the street, where a trip pays no boarding cost; absent with none */
   streetStops?: Uint8Array;
 }
 

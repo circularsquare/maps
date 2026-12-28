@@ -27,7 +27,7 @@
 
 use serde_json::Value;
 use trainworld_sim::demand::alloc;
-use trainworld_sim::demand::api::{release_skims, DemandApi};
+use trainworld_sim::demand::api::{release_skims, DemandApi, NetIn};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::intercity::{world_json, IntercityApi, MarketPacks};
@@ -171,11 +171,8 @@ fn main() {
     for (id, a, e) in pops.iter_mut() {
         let f = Frame::equirect(origin(id).0, origin(id).1);
         let xy: Vec<f32> = ll.chunks(2).flat_map(|p| { let (x, y) = f.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
-        let cxy: Vec<f32> = catch_ll.chunks(2).flat_map(|p| { let (x, y) = f.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
-        a.set_bus(&catch_n, &cxy);
-        if let Some(e) = e {
-            e.set_bus(&catch_n, &cxy);
-        }
+        let cxy: Vec<f64> = catch_ll.chunks(2).flat_map(|p| { let (x, y) = f.from_lonlat(p[0], p[1]); [x, y] }).collect();
+        let net_in = || NetIn { bus_n: catch_n.clone(), bus_pts: cxy.clone(), gaps: gaps.clone(), ..Default::default() };
         // T-921: `--set name=value,..` on the commutes' parameters (commute_chunk_day=0 is today's chunking)
         if let Some(s) = set_arg.as_deref() {
             for kv in s.split(',').filter(|x| !x.is_empty()) {
@@ -183,20 +180,18 @@ fn main() {
                 a.params_mut().set_extra(k, v.parse().unwrap()).unwrap();
             }
         }
-        a.set_gaps(&gaps);
-        a.set_network(&xy, &real.line_n, &real.stops, &real.times, &real.tph, &real.cars).unwrap();
+        a.set_network(&xy, &real.line_n, &real.stops, &real.times, &real.tph, &real.cars, net_in()).unwrap();
         a.set_fares(1.5, 0.1, &hop_km).unwrap();
         st.mark(&format!("{id}: commutes set_network"));
         if let Some(e) = e {
-            e.set_gaps(&gaps);
-            e.set_network(&xy, &real.line_n, &real.stops, &real.times, &real.tph, &real.cars).unwrap();
+            e.set_network(&xy, &real.line_n, &real.stops, &real.times, &real.tph, &real.cars, net_in()).unwrap();
             e.set_fares(1.5, 0.1, &hop_km).unwrap();
             st.mark(&format!("{id}: everyday set_network"));
         }
     }
     if let Some(a) = ic.as_mut() {
-        a.set_bus_ll(&catch_n, &catch_ll);
-        a.set_network_ll(&ll,&real.line_n, &real.stops, &real.times, &real.tph, &real.cars).unwrap();
+        let net_in = NetIn { bus_n: catch_n.clone(), bus_pts: catch_ll.clone(), ..Default::default() };
+        a.set_network_ll(&ll,&real.line_n, &real.stops, &real.times, &real.tph, &real.cars, net_in).unwrap();
         a.set_fares(1.5, 0.1, &hop_km).unwrap();
         st.mark("market: set_network_ll");
     }
