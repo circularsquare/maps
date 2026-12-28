@@ -20,8 +20,7 @@ import "./i18n/hanziround.css";
 import { computed, effect } from "@preact/signals";
 import { Fragment, h, render } from "preact";
 import { today } from "./game/today";
-import { kindIn, lineCountry } from "./game/holidays";
-import { clock, lineSeconds, startClock } from "./game/clock";
+import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
@@ -1191,7 +1190,7 @@ if (DEBUG) {
       if (anyPending()) reasons.push("an edit not shown yet");
       return reasons;
     },
-    startup, legacyPromptPending, loadChanges, today, kindIn, lineCountry, lineSeconds,
+    startup, legacyPromptPending, loadChanges, today,
     invariants: invariantRows,
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
     figures: { peaks: figuresPeaks, stopped: figuresStopped, why: figuresWhy }, // T-3314, T-7172: the longest quiet seen, and the notice's signals
