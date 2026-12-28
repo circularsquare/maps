@@ -42,8 +42,9 @@ world as it was when it was made, it lacks no zone once shipped (its manifest re
 build copies, has no fit hold and holds the intercity drive table (market-drives.bin): publish builds and tools/deploy.py refuse any other,
 naming the zones. `list` shows which are.
 
-`build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's four game files
-are laid over the tree's for the build only (`git checkout` puts the tree's back), and the market's
+`build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's game files
+are laid over the tree's for the build only (after it, done or failed, those HEAD has are checked out and those it
+lacks deleted), and the market's
 corridor file made for them and the freeze's drives (T-4199, the tree's own put back after), then Vite builds
 with TW_PACKS=<freeze>/packs into --out (default artifacts/trainworld/publish/<stamp>/dist), which
 gets `frozen.json` naming the freeze and the tree; `tools/deploy.py --dist <out>` publishes that.
@@ -366,9 +367,11 @@ def publishable_at(path):
     return publishable(man, cities)
 
 
-def git(repo, *args):
+def git(repo, *args, check=False):
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, encoding="utf-8", errors="replace",
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if check and r.returncode:
+        sys.exit(f"git {args[0]} failed in {repo}: {r.stderr.strip()}")
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -871,7 +874,7 @@ def build(path, tree, out, *, for_check=False):
         if problem:
             sys.exit(f"no build: {problem}")
     rels = [f"trainworld/app/src/game/{g}" for g in GAME if (path / "game" / g).exists()]
-    dirty = git(tree, "status", "--porcelain", "--", *rels)
+    dirty = git(tree, "status", "--porcelain", "--", *rels, check=True)
     if dirty:
         sys.exit(f"{tree} has changes in the game data files, which a build on a freeze replaces for a while:\n{dirty}")
     if tree == MAPS.resolve():  # the main tree's WASM is rebuilt after a sim/ landing (T-4881)
@@ -893,15 +896,16 @@ def build(path, tree, out, *, for_check=False):
                  note="a real network start did not convert to the same lines, stops and trains; no build")
         env["TW_PACKS_REAL"] = str(starts)
     commit = git(tree, "rev-parse", "--short", "HEAD")
+    # an older commit lacks the newer game files, and git refuses a whole checkout that names one
+    held = git(tree, "ls-tree", "--name-only", "HEAD", "--", *rels, check=True).splitlines()
     t0 = time.time()
     corridors = app / "src/game/market-corridors.bin"
     own = corridors.read_bytes() if corridors.is_file() else None
     marker = {"check": True} if for_check else {}
     metadata = out / "frozen.json"
     try:
-        for g in GAME:
-            if (path / "game" / g).exists():
-                shutil.copyfile(path / "game" / g, app / "src/game" / g)
+        for rel in rels:
+            shutil.copyfile(path / "game" / Path(rel).name, tree / rel)
         # T-4199: the market's corridor file for the freeze's rows and drives (the tree's own put back after)
         # (a publish's file that browsers refuse keeps the right figures but loses the speed, with nothing to show it:
         # a stale fareBits.json, missing drives or a failed script stop the build here)
@@ -921,11 +925,20 @@ def build(path, tree, out, *, for_check=False):
             if marker and out.is_dir():
                 metadata.write_text(json.dumps(marker), encoding="utf-8")
     finally:
-        run_step("git checkout", ["git", "-C", str(tree), "checkout", "--", *rels])
-        if own is None:
-            corridors.unlink(missing_ok=True)
-        else:
-            corridors.write_bytes(own)
+        # Every step runs, and a failed build still ends on its own error.
+        left = []
+        for step in (
+            lambda: held and run_step("git checkout", ["git", "-C", str(tree), "checkout", "--", *held]),
+            *(lambda rel=rel: (tree / rel).unlink(missing_ok=True) for rel in rels if rel not in held),
+            lambda: corridors.unlink(missing_ok=True) if own is None else corridors.write_bytes(own),
+        ):
+            try:
+                step()
+            except (Exception, SystemExit) as e:
+                left.append(str(e))
+                print(f"not put back in {tree}: {e}", file=sys.stderr, flush=True)
+    if left:
+        sys.exit(f"{tree} was not put back: {'; '.join(left)}")
     sha = hashlib.sha256(file_bytes).hexdigest()
     if not any(hashlib.sha256(a.read_bytes()).hexdigest() == sha for a in (out / "assets").glob("market-corridors*.bin")):
         sys.exit("the build holds no copy of the corridor file made for it (assets/market-corridors*.bin)")
