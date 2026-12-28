@@ -593,7 +593,7 @@ impl TrackApi {
     }
 
     /// Put several blueprint edges on one level (T-815), one undoable edit. Each piece's corners go
-    /// to the level as `set_edge_level` does for one, and so does every node all of whose track is
+    /// to the level (shape unchanged, ramping to any staying end), and so does every node all of whose track is
     /// among them (a joint, a loose end, a junction, a blueprint station), so a picked run has no
     /// ramp at its joints; a node with other track keeps its level and the piece ramps to it, but a
     /// blueprint station goes with the pick and ramps on the track beyond (T-3241, `plan_edges`).

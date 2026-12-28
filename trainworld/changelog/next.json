@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8000-1",
+      "text": "dragging blueprint track no longer moves a built station on it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8000",
+      "by": "t8000",
+      "at": "2026-12-27T23:32:55Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c056",
       "text": "resetting a line's moved trains also puts back the trains timed with them",
       "edited": null,
