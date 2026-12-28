@@ -66,10 +66,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-8083 [P3] {L:loading} {waits:its review, then counts on the big save} City trip calculations keep tables only for stations they use
-  - Context: Anita said to build it, 12-27. Each city's trip calculation makes tables for every pair of stations on the whole network. On the big player save that is about 235 MB per worker at the peak, for a tiny city too. Plan has both parts, not yet checked by a second agent.
-  - Goal: The city part's peak falls on the big save, with the same figures and no slower
-  - Other: notes/T-8083-plan.md
 - T-8085 [P3] {L:loading} {after:T-7302} Keep less of the drawn network in memory
   - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
@@ -104,10 +100,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
-- T-7970 [P2] {L:edit-speed} {waits:the count in notes/T-7751-count-l3.md} One search lays all the crossovers a stop click needs
-  - Context: Landing 1 is in: a trip's crossovers are laid whole from one search. Landing 2 went in with T-7751 landing 2. Left: count 5515's clicks again on master (part 5 of notes/T-7751-count-l3.md), then close or say what is left
-  - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
-  - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Left: a smaller landing 3, a place that is the same line is priced once (hover at 5515 about 161 to 114 G, by reading), after T-7751 landing 2; then close, the 2 seconds stay unmet there.
   - Goal: These answer in under about 2 seconds, with the same answer
@@ -135,9 +127,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} {waits:Anita's yes to a station refusal on track with a waiting move} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8078 [P1] {L:small-fixes} {waits:cloud builder 1, after its test run; draw.rs last, on a master with T-8017; Construct asks first only after that, with the track lead} A running line stops when a drawn crossover is constructed
-  - Context: Landing 1 is in: drawing a crossover, branch or station across a line's turn plans the crossover it needs, and Construct builds both. Left is landing 2: Construct asks before it stops a line, where no crossover fits or automatic crossovers are off. The track lead plans it (notes/T-8078-plan.md).
-  - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
 - T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way
   - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
   - Goal: In every language the card names each way apart, and its counts and waits are true
@@ -390,8 +379,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay (taking, 2026-12-28, agent t7751c)
-  - Context: Landings 1 and 2 are in: one function answers whether a turn's crossover fits. Before landing 3, a count on real saves (notes/T-7751-count-l3.md): which lines would still gain a crossover and why they lack it, with T-7962's four lines and Warsaw line 4. Then a plan for that shape, or close this with the table as the reason. Plan: notes/T-7751-count-l3.md
+- T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay
+  - Context: Landings 1 and 2 are in. The count is back: 58 rows were promised a crossover the game then couldn't lay, and 29 lines would gain one, none shown to come from today's code. Next, one print of why the 58 are refused, and three scenes on today's code. Decided at the top of notes/T-7751-count-l3.md
   - Goal: After any edit a line has the crossover a stop click would lay, or a count shows none is missing
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed). Landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28; the 4 saved lines in notes/T-7960.md
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
@@ -490,9 +479,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8090 [P3] {L:track-rework} {after:T-7751} Drawn crossovers between two kinds curve as the slower kind
   - Context: From T-7751: a crossover a player draws between two kinds of track is checked with the larger radius (manual_crossover.rs xo_room, 50 m for high speed) but laid as the slower kind (25 m for regular), so some that would fit are refused. No player is known to have hit it. Ask TrackKind::slower, as automatic ones do.
   - Goal: A drawn crossover fits wherever its track would really fit
-- T-8107 [P3] {L:track-rework} Trains turn where a single joins one of two tracks
-  - Context: From T-8099. Where a two-way single joins only one track of a double, trains get no turn at the station past it, so the game refuses it as one-way. Cause found 12-28: stub_track reads the direction from a field only single track fills. Plan notes/T-8107-plan.md, one condition, under an hour
-  - Goal: Trains turn at such a station and run back to the single
 - T-8108 [P3] {L:track-rework} {waits:Anita's yes to a station refusal on track with a waiting move} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game. Plan: notes/T-8108-plan.md (Sonnet, about an hour).
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
