@@ -111,11 +111,12 @@ impl SideTable {
 pub(super) type HopAim = (Rc<RefCell<SideTable>>, f64);
 type TableKey = (StopNodes, Vec<(u32, [u64; 2])>, u64);
 
-/// What searches on one unchanged network share: hop tables, and the lines at each station's platforms.
+/// What searches on one unchanged network share: hop tables, the lines at each station's platforms, and built parts.
 pub struct HopBounds {
     v_top: [f64; crate::track::params::TRACK_KINDS],
     tables: HashMap<TableKey, Rc<RefCell<SideTable>>>,
     plats: HashMap<u32, Rc<PlatUses>>,
+    built_parts: HashMap<Vec<u32>, Vec<std::collections::HashSet<u32>>>,
 }
 
 thread_local! {
@@ -130,7 +131,7 @@ impl HopBounds {
             let top = &mut v_top[kind.spec().join_group as usize];
             *top = top.max(kind.v_cap());
         }
-        Self { v_top, tables: HashMap::new(), plats: HashMap::new() }
+        Self { v_top, tables: HashMap::new(), plats: HashMap::new(), built_parts: HashMap::new() }
     }
 
     fn table(&mut self, net: &Network, from: StopNodes, to: &[Seed], turn: f64) -> Rc<RefCell<SideTable>> {
@@ -156,6 +157,20 @@ impl HopBounds {
         nodes.into_iter().map(|n| (n, Rc::clone(&self.plats[&n]))).collect()
     }
 
+    /// The connected part of built rail/tram track (plus `own` crossovers) holding piece `seed`, walked once and kept.
+    pub(in crate::track::net) fn built_part(&mut self, net: &Network, seed: u32, own: &[u32]) -> Option<&std::collections::HashSet<u32>> {
+        if !net.piece_built(seed, own) {
+            return None;
+        }
+        let parts = self.built_parts.entry(own.to_vec()).or_default();
+        if let Some(idx) = parts.iter().position(|p| p.contains(&seed)) {
+            return Some(&parts[idx]);
+        }
+        let (part, _) = net.walk_pieces([seed], |e| net.piece_built(e, own), |_| false);
+        parts.push(part);
+        parts.last()
+    }
+
     /// Share one `HopBounds` cache across every cycle search and floor check on `net` during `f`. A scope inside another
     /// on the same network keeps the outer one's, and a hover that goes on after a pause keeps its own.
     pub fn scoped<R>(net: &Network, f: impl FnOnce() -> R) -> R {
@@ -178,7 +193,7 @@ impl HopBounds {
         f()
     }
 
-    pub(super) fn with<R>(net: &Network, f: impl FnOnce(&mut HopBounds) -> R) -> R {
+    pub(in crate::track::net) fn with<R>(net: &Network, f: impl FnOnce(&mut HopBounds) -> R) -> R {
         let key = net as *const Network as usize;
         SCOPED_BOUNDS.with(|cell| {
             if let Ok(mut slot) = cell.try_borrow_mut() {
