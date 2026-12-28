@@ -1,5 +1,12 @@
 # T-7763 plan
 
+**From the check (12-28, notes/T-7763-check.md, PASS WITH FIXES); these count over the text below:**
+- **The red never waits on track without a station inside the piece.** The whole piece is drawn red at once, as today, and the list's answer narrows it when it comes. Only the click waits for the list. So section 2's "one loss" goes; the old red staying until an answer is for pieces with a station inside.
+- **One track through a station with several platforms:** the shared per-piece function gets the platform that goes along (station and slot), since today `track_plan` sketches `through_station`'s `pre` before `plan_removal` looks. Without it the row would keep the station's stub. The test has such a row.
+- **Several pieces side by side:** the pick is the station's own track (`StationTrack`) only when every piece's row says nothing else goes, as `plan_removal` decides today over all pieces.
+- **`heldAt`'s 1 m slack** becomes 1 / length, in fractions.
+- Landing 2 is T-8133. Section 5's three extras stay out until Anita says yes.
+
 **Worth doing, but as two landings.** T-7762 fixed the bug that started this. What is left still deletes the wrong thing in rare places (cases 1, 2, 4 and 5 below).
 - **Landing 1 (T-7763):** the sim's list of stretches gives the red, the length and the parts a click names. No delete changes.
 - **Landing 2 (needs its own id):** the same list says "station or track", and the page's measuring functions go. Five kinds of delete change, listed below.

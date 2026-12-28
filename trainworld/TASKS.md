@@ -363,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
 - T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
-  - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
+  - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
 - T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
@@ -451,10 +451,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
-  - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
+  - Context: The trial is built and judged (notes/T-8073.md): 23 cities could be offered, which waits for Anita; the lines left out are T-8132.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped (taking, 2026-12-28, agent t8128)
-  - Context: From T-7549: Melbourne, Berlin, Osaka, Moscow, Saint Petersburg, Hong Kong, Madrid and Fukuoka built again 12-28 with the curve fix (scratch/t7549/out). Five run every line; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways. Compare each with its shipped file and open it in the game before shipping. Toronto is still to build.
+- T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped
+  - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
 - T-8131 [P2] {L:real-networks} New games on a real network keep its running side (taking, 2026-12-28, agent t8131)
   - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
