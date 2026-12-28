@@ -1,5 +1,7 @@
 # T-8179 plan: blueprint track pushed by a planned station shows once
 
+**Replaced 12-28 by `T-8179-plan2.md`: one layout for all of it. Build nothing from here.**
+
 **Call made mid-build, 12-28 13:56 (orchestrator, answering t8179's question 1):** Hand back now with Fate: left: the after pictures. Name your before picture's full path in the report. I resume you at once, and the runner opens a fresh game on your present code. Question: "The pre-started game on :6124 runs dev-nowatch.mjs so play.mjs reload nyc still serves the pre-edit movePlan.ts and clockMain.ts (verified via fetch). I cannot run play.mjs stop/start. Could you restart the :6124 Vite/game on my tree t8179 so I can capture the real after-fix screenshots (after, off, undo, construct), or advise how you want me to verify in-browser? All code edits, tsc, movePlan.test.ts, and gates.mjs are already green."
 
 **Call made mid-build, 12-28 13:57 (orchestrator, to t8179):** A fresh game on your present code should now be open, on the port this run gives you. Check first that its movePlan.ts is your edited one; if not, hand back at once. Then the after pictures: the same case and view as your before picture, planned; the plan taken off; after undo; after Construct. Report the full paths of all pictures, with Fate: done.
@@ -37,6 +39,20 @@ Add a track beside a built one, then plan a station that pushes them: that plann
 - `planned` works by piece, so here the rails are put together track by track in `drawnRailsNow` and `putRails`: planned tracks (`a.planned_tracks_of`) from the new rows, built ones as stored. `edges_info_of` doesn't name them.
 - The overlay then leaves out the planned tracks of such a piece, so nothing is drawn twice on the same spot and a switched-off move keeps its look.
 - If this needs a new path beside `planned`, stop and report.
+
+## Landing 3: the planned station's own box
+Added 12-28 from landing 1's pictures (`scratch/t8179/after.png` against `after_construct.png`): the tracks are where Construct lays them, but the planned station's box is still drawn for the old place of its tracks. In the picture the box spans 506 to
+571 px and Construct's 492 to 584, so the upper planned track runs outside its own station. Master does the same (`before.png`); landing 1 only makes it easier to see.
+- **Cause** [R]: `held_rails_rows` sends rails only. A pending move also sends its stations' boxes (`move_plan_rows`' anchors: slot offsets and platform way, read inside the sketch), which `buildMovePlanDraw#addStation` draws. A held station has none, so
+  the map draws its box from the stored network.
+- **Rule**: the same as for track. What isn't built is drawn only where Construct will lay it; a built station keeps its box and shows the new one over it.
+- **Sim**: inside the sketch it already makes, `held_rails_rows` adds each active member station's anchor record. One function writes that record for both callers; don't copy it.
+- **App**: `heldRows` keeps the records with the rails. An unbuilt station's offsets and line replace the stored ones where its row is read (`station_platform_way`, `platformLines.ts`, and the slot offsets of the node row), so box, hover, click and
+  arrows agree. A built station with planned sides goes to `addStation` as a moved one does. [I]: that the node row is the one place every reader takes the offsets from. If it isn't, stop and report the readers.
+- A switched-off station isn't held, so its box goes back to the stored place, as its tracks do (`after_off.png`).
+- Check: the same scene. The box and its platform lie as in `after_construct.png`, to 1 px; then off, undo and Construct; click the box at its new edge. One Rust test: the record of a held station equals the station's own after Construct.
+- About 75 min, after landing 2 (same functions). Production files: trainworld/sim/src/track/wasm/move_plan.rs#held_rails_rows#move_plan_rows, trainworld/app/src/workers/clockMain.ts#readPlan, trainworld/app/src/workers/platformLines.ts#*,
+  trainworld/app/src/workers/clockSnapshot.ts#*, trainworld/app/src/map/movePlan.ts#buildMovePlanDraw#parseHeldRails
 
 ## Check
 - Clicking and snapping follow by themselves, since the click map reads the same rails [I]: point at the planned double at its new place, and draw a track off its end.
