@@ -2,6 +2,25 @@
 
 Track lead, 12-28 night, by reading master d5cd9ee98. Nothing was run. **This is a count, not a plan: no production code changes and nothing lands.** Paths are under `trainworld/sim/src/track/`.
 
+## Decided on the count (track lead, 12-28)
+
+Results: `T-7751-count-l3-result.md`. By reading; nothing run by me.
+
+- **The promise comes first** (part 2 and the 58 refused rows), but not before one more print: nobody has traced why the placer finds no spot on the piece where the search saw one. Asked of the builder 12-28: each step of the walk, and which of its two tracks the promised trip runs on.
+  - **The trip runs on one of the two tracks, or neither:** the promise is wrong. Plan: a spot counts only on track the trip runs both in and out on, asked by one function for the search and the placer.
+    `with_cands` (`net/propose.rs`) knows the trip when it checks the turns of the one it found, so it asks there with the trip; turns on dropped ways are still asked on any way. The placer's three walks take the same condition: today only `PastJunction` looks at the trip, which by reading is how T4B got a crossover where it never runs (the print says which walk it was).
+    What the player sees: no crossover laid that the line doesn't use, nothing else.
+  - **The trip runs on both and the walk still stops:** the placer is wrong, and those lines gain about 70 s a round trip each. Then the plan is that condition, and this is worth more than landing 3.
+  - **It gets there and there is no room:** the search asks with a different start or window; make it one question.
+- **Landing 3 isn't decided by the count.** 11 of the 29 lines are from before the 0.5 beta, 18 can't be dated, and none is shown to come from a game started on today's code. So ask the code: three scenes on a line that runs, automatic crossovers on, each built the player's way, then what a stop click would still lay.
+  1. A line on single track with its last stop on it; a second track is added beside it and constructed.
+  2. A line whose last stop is at the end of a double; the double is drawn on past the stop and constructed.
+  3. The last stop's station is moved along the double.
+  Over 20 s left for a crossover in any: landing 3 is planned for that edit only. None: nothing is built, T-7751 closes with the promise fix, and T-7769 with it. The old lines get theirs at their next stop click.
+- **T-8078 landing 2 is dropped**, as written below: no running line lost its route on 8 saves (396 lines). The case left (no room, or automatic crossovers off) is told in the line's panel, as any broken line is. Anita isn't asked.
+- **T-7970 closes**: 80.5 G against about 77, from 173. The rest of that click is choosing runs (71.4) and the platform (43.6): T-7973 and T-7966 touch part of it, no new task.
+- **No reason shown at all** for C19 L19, C19 L42 and S29 L29 (`build_joins` doesn't look at `any_room`): goes with the honest reasons folded into T-7751 (T-6898, T-6903). They get their own small task before T-7751 closes.
+
 ## Why a count
 
 Landing 3 was to give a line the crossover a stop click would lay, after track is drawn or constructed (T-7769, the rest of T-7406). By reading, much of the reason for it may be gone:
