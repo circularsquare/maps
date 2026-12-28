@@ -45,9 +45,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
-- T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
-  - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
-  - Goal: A finished calculation never leaves a running line at 0 without a reason shown
 - T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders (taking, 2026-12-28, agent t8187)
   - Context: A player's shared Boston game: Green Line A and the Orange Line run, but going out their trains stand at a planned station joined to the listed one. Construct and the built check cover only the way back, and packService then drops the whole line from the riders. Plan: notes/T-8187-plan.md
   - Goal: A line whose trains run gets its riders, and its trains pass a station that isn't built
@@ -433,10 +430,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
-- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track
-  - Context: Anita, 12-28, on dropping R70: 'yeah lets drop it'. The run with it off refused nothing and overlapped nothing (notes/T-8175.md). Step 2 removes the rule and its code, about 45 minutes, Neon. Plan: notes/T-8175-plan2.md
-  - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
-  - Other: notes/T-6334-candidates.md, section G
 - T-8176 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} End loop lines get their stops in the quickest order
   - Context: Other open lines reorder newly clicked stops for speed; a line with an end loop doesn't, so stops clicked out of order make it zigzag.
   - Goal: Stops clicked out of order on a line with an end loop come out as on any other line, and R77 has no except
@@ -453,10 +446,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out
-  - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
-  - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
-  - Other: the track lead's plan comes as notes/T-<id>-plan.md
 - T-8185 [P1] {L:track-rework} A line leaves its track and shows a false junction (taking, 2026-12-28, agent t8185)
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
@@ -481,17 +470,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
 - T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing
-  - Context: Landing 2 of notes/T-8132-plan.md {after:T-8132}: a line end short of room to turn runs on by half a platform at most (realshared.py), so 13 lines still don't fit. Lift the limit only, no bend rule; then build 11 cities with lines left out and five complete ones (about 17 min, mine), and look at ends moved over 100 m.
+  - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
-  - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
+  - Context: A traced end track over 6 m off the real line is refused and the real points kept; San Francisco's L runs. Left: Milan's line 3 can't turn back, since its end bends at 13.5 m and the game's minimum is 15 m; the 40 city build shows what else is left. notes/T-8141.md
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
-- T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
-  - Context: Landing 2 (2a to 2d): a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes, before 20:00 on 12-28. Plan: notes/T-8145-plan.md
-  - Goal: Mumbai, Kuala Lumpur, Jakarta, Stockholm, Rome, Lisbon and Brussels can ship with true colors and sides
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
+- T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
+  - Context: Looking at 8 of 40 cities: Melbourne's Flinders Street station is called Stop 11: Collins Street, since tram stops near a station give it their name; Parliament, Caulfield and State Library too. Unnamed stops: Melbourne 15, Washington 8, Hamburg 3, Budapest and Rome 2, Stockholm's Arlanda, Kyiv, Mumbai, Rio, Riyadh 1. notes/T-8073-look40.md.
+  - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
+- T-8194 [P2] {L:real-networks} Real networks' lines call at stops in the real order
+  - Context: Melbourne's Bendigo line has its stops out of order in the extract: trains zigzag between Macedon, Kyneton and Woodend, one leg cuts across country, and the line never joins the city. Kolkata lines 4 and 11 may have it too; Boston CR-Franklin and Milan RE2 flag, perhaps rightly. Picture: scratch/cities40look/mel_bendigo.png.
+  - Goal: Every built line passes its stops in the order real trains do, checked by a count over all cities
+- T-8195 [P3] {L:real-networks} Montreal's commuter trains reach Lucien-L'Allier again
+  - Context: Built from an extract of a 2024 closure: exo1, exo2 and exo4 end at Vendome. Service downtown came back in December 2024. A newer extract, or the city stays out until then. No script finds such stale closures; look at each city's main terminus once.
+  - Goal: Montreal's three lines end downtown
 
 ## Held features
 
