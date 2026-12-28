@@ -26,9 +26,6 @@ pub struct Circuit {
     /// `laps` without the waypoints and with the stop each run starts at, for the many readers of the stops alone
     /// (`runs_of`). `LineData::stops` is a view of it, written by `LineData::sync_stops`. Saved in `LRS1`.
     runs: Runs,
-    /// The stops either side of a waypoint on one-way track came the other way round when the runs were last set, so no
-    /// train can pass it between them. `settle_edit` refuses such an edit.
-    against: bool,
 }
 
 /// `lap`'s waypoints, each with its hop where `before` stops come before the lap's own.
@@ -144,17 +141,7 @@ impl Circuit {
                 lap.remove(lap.iter().position(is_stop).unwrap());
             }
         }
-        Circuit { runs: runs_of(&laps, joined), laps, joined, against: false }
-    }
-
-    /// The same edited line with `laps` for its lists.
-    pub(crate) fn relaid(&self, laps: Laps) -> Circuit {
-        Circuit { against: self.against, ..Circuit::of(laps) }
-    }
-
-    /// The line as it is stored: the next edit starts from it.
-    pub(crate) fn stored(self) -> Circuit {
-        Circuit { against: false, ..self }
+        Circuit { runs: runs_of(&laps, joined), laps, joined }
     }
 
     pub fn runs(&self) -> &Runs {
@@ -197,11 +184,7 @@ impl Circuit {
         }
         let by_node = |nodes: &mut dyn Iterator<Item = u32>| [nodes.map(RunStop::auto).collect(), vec![]];
         let was = laps_with(&by_node(&mut self.runs[r].iter().map(|s| s.node)), self.vias(r).map(|(hop, spot)| (0, hop, spot)));
-        vias_of(&place(&was, &by_node(&mut stops.iter().copied()), ground).0[0], 0).collect()
-    }
-
-    pub(crate) fn against(&self) -> bool {
-        self.against
+        vias_of(&place(&was, &by_node(&mut stops.iter().copied()), ground)[0], 0).collect()
     }
 
     /// For a change to which stops there are or their order: each waypoint gets its place among the new ones. An edit calls
@@ -215,8 +198,7 @@ impl Circuit {
         } else if !self.has_vias() {
             *self = now;
         } else {
-            let (laps, against) = place(&laps_with(&self.runs, self.all_vias()), &now.runs, ground);
-            *self = Circuit { against: self.against || against, ..Circuit::of(laps) };
+            *self = Circuit::of(place(&laps_with(&self.runs, self.all_vias()), &now.runs, ground));
         }
     }
 
@@ -235,6 +217,19 @@ impl Circuit {
         out
     }
 
+    /// Close or keep the line as a loop the player runs one way: `lap`, and no way back. The way back's waypoints go over to
+    /// it, but for those on one-way track that it doesn't pass between the same two stops: they come off.
+    pub(crate) fn run_once(&mut self, net: &Network, lap: Vec<RunStop>) {
+        let serves = |run: &[RunStop]| run.iter().map(|s| s.serves).collect::<Vec<_>>();
+        let (out, back) = (serves(&lap), serves(&self.runs[1]));
+        let fits = |hop: usize| between(&out, (back.get(hop).copied(), back.get(hop + 1).copied()), hop).is_some();
+        // (one whose track is gone comes off with it, `gone_ops`)
+        let goes = |v: &TrackSpot| !net.via_live(v) || net.via_two_way(v);
+        let vias: Vec<_> = self.all_vias().filter(|(r, hop, v)| *r == 0 || !back.is_empty() && goes(v) || fits(*hop)).collect();
+        *self = Circuit::of(laps_with(&self.runs, vias));
+        self.set_runs(net, [lap, vec![]]);
+    }
+
     /// The stops of `runs`, each for the one in its place. Trains' arrival at an end counts, not where a run starts.
     fn restand(&mut self, runs: &Runs) {
         for (lap, run) in self.laps.iter_mut().zip(runs) {
@@ -249,7 +244,7 @@ impl Circuit {
         let was_loop = exact_closed(&self.runs[0]);
         self.runs = runs_of(&self.laps, self.joined);
         if exact_closed(&self.runs[0]) != was_loop {
-            *self = self.relaid(laps_with(&self.runs, self.all_vias()));
+            *self = Circuit::of(laps_with(&self.runs, self.all_vias()));
         }
     }
 
@@ -289,7 +284,7 @@ impl Circuit {
     pub fn insert_stop(&mut self, run: usize, hop: usize, slot: usize, stop: RunStop) {
         let mut laps = laps_with(&self.runs, self.all_vias());
         insert(&mut laps[run], hop + 1, slot, Entry::Stop(stop));
-        *self = self.relaid(laps);
+        *self = Circuit::of(laps);
     }
 
     /// Take out waypoint `k` of `all_vias`, and say where it stood.
@@ -337,24 +332,17 @@ impl Circuit {
                 lap.push(Entry::Stop(stop));
             }
         }
-        self.relaid(laps)
+        Circuit::of(laps)
     }
 }
 
 /// What placing a waypoint asks of its track.
 pub trait Ground {
-    /// Whether trains can pass it either way, so no order of its stops is against it.
-    fn two_way(&self, spot: &TrackSpot) -> bool;
     /// Straight-line distance it adds to the way from node `a` to node `b`, m.
     fn added(&self, spot: &TrackSpot, a: u32, b: u32) -> f64;
 }
 
 impl Ground for Network {
-    fn two_way(&self, spot: &TrackSpot) -> bool {
-        // (one whose track is gone comes off with it, `gone_ops`)
-        !self.via_live(spot) || self.via_two_way(spot)
-    }
-
     fn added(&self, spot: &TrackSpot, a: u32, b: u32) -> f64 {
         if self.via_live(spot) { self.via_hop_added_m(self.via_xy(spot), a, b) } else { 0.0 }
     }
@@ -367,160 +355,115 @@ pub(crate) fn passed_before(added: &[(f64, f64)]) -> usize {
     (0..=added.len()).rev().min_by(|&i, &j| cost(i).total_cmp(&cost(j))).unwrap_or(0)
 }
 
-/// A run to find a waypoint's place in: its stops as they are told apart, and the nodes they are measured from.
-struct Hops<'a> {
-    stops: &'a [u32],
-    nodes: &'a [u32],
+/// The first and last of the hops some waypoints go in, the same where no stops come between.
+pub(crate) struct Found {
+    pub first: usize,
+    pub last: usize,
+    /// The list has their stops the other way round, so they come in reverse order.
+    turned: bool,
+    /// They go behind the hop's other waypoints.
+    behind: bool,
 }
 
-impl Hops<'_> {
-    fn count(&self) -> usize {
-        self.stops.len().saturating_sub(1)
-    }
-
-    fn pair(&self, k: usize) -> (u32, u32) {
-        (self.stops[k], self.stops[k + 1])
-    }
-
-    fn least(&self, ground: &impl Ground, spot: &TrackSpot, hops: std::ops::Range<usize>) -> usize {
-        let lo = hops.start;
-        hops.min_by(|&i, &j| ground.added(spot, self.nodes[i], self.nodes[i + 1]).total_cmp(&ground.added(spot, self.nodes[j], self.nodes[j + 1]))).unwrap_or(lo)
-    }
-
-    /// The hop between stop `a` and a later `b` nearest to hop `idx`, the narrower of two as near; with stops between them the
-    /// one that adds least. A loop's first stop is its last too, so with no `a` right before `b` but `b` right before `a`, it
-    /// has them the other way round.
-    fn between(&self, ground: &impl Ground, spot: &TrackSpot, (a, b): (u32, u32), idx: usize) -> Option<usize> {
-        let has = |p| (0..self.count()).any(|k| self.pair(k) == p);
-        if stops_closed(self.stops) && !has((a, b)) && has((b, a)) {
-            return None;
-        }
-        let at = |s: u32| self.stops.iter().enumerate().filter(move |x| *x.1 == s).map(|x| x.0);
-        let (i, j) = at(a)
-            .flat_map(|i| at(b).filter(move |&j| j > i).map(move |j| (i, j)))
-            .min_by_key(|&(i, j)| (i.abs_diff(idx) + j.abs_diff(idx + 1), j - i))?;
-        Some(self.least(ground, spot, i..j))
-    }
-
-    /// The hop from `b` straight to `a`, nearest to where hop `idx` is in the run turned round.
-    fn turned(&self, (a, b): (u32, u32), idx: usize) -> Option<usize> {
-        let mirror = self.count().saturating_sub(1).saturating_sub(idx);
-        (0..self.count()).filter(|&k| self.pair(k) == (b, a)).min_by_key(|&k| k.abs_diff(mirror))
-    }
-
-    /// The hop nearest to where a waypoint was, by whichever of its two stops is left, and whether it goes behind that hop's
-    /// others. A loop's first stop is its last too: a hop leaves the first and arrives at the last.
-    fn near(&self, ground: &impl Ground, spot: &TrackSpot, (a, b): (Option<u32>, Option<u32>), idx: usize) -> (usize, bool) {
-        let (n, hops) = (self.stops.len(), self.count());
-        let left = a.and_then(|a| (0..n - 1).filter(|&i| self.stops[i] == a).min_by_key(|&i| i.abs_diff(idx)).or((self.stops[n - 1] == a).then_some(n - 1)));
-        let right = b.and_then(|b| (1..n).filter(|&i| self.stops[i] == b).min_by_key(|&i| i.abs_diff(idx + 1)).or((self.stops[0] == b).then_some(0)));
-        match (left, right) {
-            (Some(i), Some(j)) => {
-                let lo = i.min(j).min(hops - 1);
-                (self.least(ground, spot, lo..i.max(j).max(lo + 1)), false)
-            }
-            (Some(i), None) => (i.min(hops - 1), false),
-            (None, Some(j)) => (j.saturating_sub(1), j == n - 1),
-            (None, None) => (self.least(ground, spot, 0..hops), false),
-        }
+impl Found {
+    fn hops(first: usize, last: usize) -> Found {
+        Found { first, last, turned: false, behind: false }
     }
 }
 
-/// The hop of `stops`, two or more, for a waypoint that was in hop `idx` of another list, between the stops `pair`.
-pub(crate) fn hop_between(ground: &impl Ground, stops: &[u32], spot: &TrackSpot, pair: (u32, u32), idx: usize) -> usize {
-    let hops = Hops { stops, nodes: stops };
-    let turned = || ground.two_way(spot).then(|| hops.turned(pair, idx)).flatten();
-    hops.between(ground, spot, pair, idx).or_else(turned).unwrap_or_else(|| hops.near(ground, spot, (Some(pair.0), Some(pair.1)), idx).0)
+/// The hops of `stops` between `p` and a later `q`, those nearest to hop `idx`, the narrower of two as near. A loop's first
+/// stop is its last too, so with no `p` right before `q` but `q` right before `p`, it has them the other way round.
+fn between(stops: &[u32], (p, q): (Option<u32>, Option<u32>), idx: usize) -> Option<(usize, usize)> {
+    let (p, q) = (p?, q?);
+    let has = |a, b| stops.windows(2).any(|w| w == [a, b]);
+    if stops_closed(stops) && !has(p, q) && has(q, p) {
+        return None;
+    }
+    let at = |s: u32| (0..stops.len()).filter(move |&i| stops[i] == s);
+    let (i, j) = at(p)
+        .flat_map(|i| at(q).filter(move |&j| j > i).map(move |j| (i, j)))
+        .min_by_key(|&(i, j)| (i.abs_diff(idx) + j.abs_diff(idx + 1), j - i))?;
+    Some((i, j - 1))
 }
 
-/// `laps`' waypoints among the stops of `runs`, and whether one on one-way track has its two stops the other way round now
-/// (`Circuit::against`). A change at one place moves none: each run is held against itself by the stations it stops for, and
-/// a waypoint between two stops of the common start or end stays between them. Only where stops come in another order is
-/// a waypoint looked up by its two stops, in its own run first.
-fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> (Laps, bool) {
+/// Where in `stops`, two or more, the waypoints go that were in hop `idx` of another list, between its stops `p` and `q`:
+/// between them, also turned round, else right after `p`, else right before `q`.
+pub(crate) fn find_hop(stops: &[u32], (p, q): (Option<u32>, Option<u32>), idx: usize) -> Found {
+    let last = stops.len() - 2;
+    if let Some((first, last)) = between(stops, (p, q), idx) {
+        return Found::hops(first, last);
+    }
+    let hop = |k: usize| Found::hops(k, k);
+    let mirror = last.saturating_sub(idx);
+    if let Some(k) = (0..=last).filter(|&k| (Some(stops[k]), Some(stops[k + 1])) == (q, p)).min_by_key(|&k| k.abs_diff(mirror)) {
+        return Found { turned: true, ..hop(k) };
+    }
+    // (a loop's first and last stop are one: a hop leaves the first and arrives at the last)
+    let after = (0..stops.len()).filter(|&i| Some(stops[i]) == p).min_by_key(|&i| (i > last, i.abs_diff(idx)));
+    let before = (0..stops.len()).filter(|&i| Some(stops[i]) == q).min_by_key(|&i| (i == 0, i.abs_diff(idx + 1)));
+    match (after, before) {
+        (Some(i), _) => hop(i.min(last)),
+        (None, Some(j)) => Found { behind: true, ..hop(j.saturating_sub(1)) },
+        (None, None) => hop(0),
+    }
+}
+
+/// `laps`' waypoints among the stops of `runs`. A change at one place moves none: each run is held against itself by the
+/// stations it stops for, and a waypoint between two stops of the common start or end stays between them. Only where stops
+/// come in another order is a waypoint looked up by its two stops, in its own run first.
+fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> Laps {
     let stops = runs.each_ref().map(|run| run.iter().map(|s| s.serves).collect::<Vec<_>>());
-    let nodes = runs.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
-    let hops = |r: usize| Hops { stops: &stops[r], nodes: &nodes[r] };
-    let runs_twice = |r: usize| stops[r].len() >= 2;
-    let mut against = false;
-    // (run, hop, behind the hop's others, turned round, spot)
-    let mut out: Vec<(usize, usize, bool, bool, TrackSpot)> = vec![];
+    let mut out: Vec<(usize, usize, bool, TrackSpot)> = vec![];
     for r in 0..2 {
-        let was: Vec<u32> = laps[r].iter().filter_map(|e| if let Entry::Stop(s) = e { Some(s.serves) } else { None }).collect();
+        let was: Vec<u32> = stops_of(&laps[r]).map(|s| s.serves).collect();
         let now = &stops[r];
         let (n, m) = (was.len(), now.len());
         let start = was.iter().zip(now).take_while(|(a, b)| a == b).count();
         let end = was[start..].iter().rev().zip(now[start..].iter().rev()).take_while(|(a, b)| a == b).count();
-        let one_gap = start > 0 && end > 0;
-        let (gone, put) = (n - start - end, m - start - end);
-        let before = if one_gap && gone == 0 && put > 0 {
-            let side = |i: usize, v: &TrackSpot| ground.added(v, nodes[r][i], nodes[r][i + 1]);
-            passed_before(&vias_of(&laps[r], 0).filter(|x| x.0 + 1 == start).map(|(_, v)| (side(start - 1, &v), side(start - 1 + put, &v))).collect::<Vec<_>>())
-        } else {
-            0
-        };
-        let mut nth = 0;
-        for (h, spot) in vias_of(&laps[r], 0) {
-            let pair = (was.get(h).copied(), was.get(h + 1).copied());
-            // (a run without stops, before and after, keeps its waypoints until it gets some)
-            let kept = if m == 1 || n == 0 && m == 0 {
-                Some(0)
-            } else if pair.1.is_none() || m < 2 {
-                None
+        let vias: Vec<_> = vias_of(&laps[r], 0).collect();
+        for vias in vias.chunk_by(|a, b| a.0 == b.0) {
+            let h = vias[0].0;
+            let (to, found) = if n == 0 && m == 0 || stops.iter().all(|s| s.len() < 2) {
+                // (they wait until the run gets stops)
+                (r, Found::hops(0, 0))
             } else if h + 1 < start {
-                Some(h)
-            } else if h + end >= n {
-                Some(h + m - n)
-            } else if one_gap && put == 0 {
-                Some(start - 1)
-            } else if one_gap && gone == 0 {
-                nth += 1;
-                Some(if nth <= before { start - 1 } else { start - 1 + put })
+                (r, Found::hops(h, h))
+            } else if h + 1 < n && h + end >= n {
+                (r, Found::hops(h + m - n, h + m - n))
+            } else if h + 1 < n && start > 0 && end > 0 && (start + end == n || start + end == m) {
+                // (stops were only put in there, or only taken out)
+                (r, Found::hops(start - 1, m - end - 1))
             } else {
-                None
-            };
-            if let Some(hop) = kept {
-                out.push((r, hop, false, false, spot));
-                continue;
-            }
-            let (own, other) = (runs_twice(r), runs_twice(1 - r));
-            if !own && !other {
-                out.push((r, 0, false, false, spot));
-                continue;
-            }
-            let two_way = ground.two_way(&spot);
-            if let (Some(a), Some(b)) = pair {
-                let forward = |r: usize, idx: usize| runs_twice(r).then(|| hops(r).between(ground, &spot, (a, b), idx)).flatten().map(|k| (r, k));
                 let across = if r == 1 { stops[0].len().saturating_sub(2).saturating_sub(h) } else { h };
-                if let Some((r, k)) = forward(r, h).or_else(|| forward(1 - r, across)) {
-                    out.push((r, k, false, false, spot));
-                    continue;
-                }
-                let by = if own { r } else { 1 - r };
-                if let Some(k) = two_way.then(|| hops(by).turned((a, b), h)).flatten() {
-                    let at = out.iter().position(|o| (o.0, o.1, o.3) == (by, k, true)).unwrap_or(out.len());
-                    out.insert(at, (by, k, false, true, spot));
-                    continue;
-                }
-                against |= !two_way && own && stops[r].contains(&a) && stops[r].contains(&b);
+                let pair = (was.get(h).copied(), was.get(h + 1).copied());
+                let own = if m >= 2 { r } else { 1 - r };
+                let (to, idx) = [(r, h), (1 - r, across)].into_iter().find(|&(to, idx)| between(&stops[to], pair, idx).is_some()).unwrap_or((own, h));
+                let left = |s: &u32| stops[to].contains(s);
+                let earlier = || was[..h].iter().rev().copied().find(left);
+                let p = pair.0.filter(left).or_else(|| if pair.1.is_some_and(|q| left(&q)) { None } else { earlier() });
+                (to, find_hop(&stops[to], (p, pair.1), idx))
+            };
+            let added = |k: usize, v: &TrackSpot| ground.added(v, runs[to][k].node, runs[to][k + 1].node);
+            let before = if found.first == found.last {
+                vias.len()
+            } else {
+                passed_before(&vias.iter().map(|(_, v)| (added(found.first, v), added(found.last, v))).collect::<Vec<_>>())
+            };
+            let at = out.len();
+            out.extend(vias.iter().enumerate().map(|(i, x)| (to, if i < before { found.first } else { found.last }, found.behind, x.1)));
+            if found.turned {
+                out[at..].reverse();
             }
-            if !own && !two_way {
-                out.push((r, 0, false, false, spot));
-                continue;
-            }
-            let by = if own { r } else { 1 - r };
-            let (k, behind) = hops(by).near(ground, &spot, pair, h);
-            out.push((by, k, behind, false, spot));
         }
     }
     out.sort_by_key(|o| (o.0, o.1, o.2));
-    (laps_with(runs, out.into_iter().map(|o| (o.0, o.1, o.4))), against)
+    laps_with(runs, out.into_iter().map(|o| (o.0, o.1, o.3)))
 }
 
 impl Network {
     /// Line `l`'s stops and waypoints; none for a line that isn't there.
     pub fn circuit(&self, l: u32) -> &Circuit {
-        static NONE: Circuit = Circuit { laps: [vec![], vec![]], joined: false, runs: [vec![], vec![]], against: false };
+        static NONE: Circuit = Circuit { laps: [vec![], vec![]], joined: false, runs: [vec![], vec![]] };
         self.line_circuit.get(l as usize).unwrap_or(&NONE)
     }
 
