@@ -121,13 +121,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
   - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
   - Goal: You read it before paying, and it is true of what the click then does
-- T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines
+- T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines (taking, 2026-12-28, agent t8153)
   - Context: At Shin-Osaka (0.5.2, report 1798408322, two pictures) picking one of six tracks lists the lines of another; inside and outside look swapped against the station panel and the trains drawn. Perhaps the same: Andy picks platform 4 and the panel shows 3 (0.5.1, 1798209216). T-7971 changed the highlight only, as far as read.
   - Goal: The lines listed, the trains drawn and the platform number agree on every track of a wide station
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
-- T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence (taking, 2026-12-28, agent t8161)
+- T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence
   - Context: Anita, 12-28, on issues.crossing (three sentences): 'also this rejection is too verbose. we dont need to say all this.' It becomes 'One track is still on its ramp where they cross.' Other refusals of track and stations run as long or say what to do: a list old to new goes to her first (docs/text-style.md example 28).
   - Goal: Every refusal says what is in the way in one short sentence, in all languages, and nothing about what to do.
 - T-8168 [P3] {L:small-fixes} Edit stops and the station panel name the same platform
@@ -246,7 +246,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6
+- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6 (taking, 2026-12-28, agent t7883b)
   - Context: Stages 1 to 3 are in: the simulation, towers and the drawing. Left (notes/T-7883.md): 4 button, words and prices; 5 trips; 6 docs and wiki.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
@@ -547,9 +547,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8150 [P2] {L:checks} The board shows built work until it has landed
-  - Context: Anita, 12-28, looking for the waypoint work: 'i also dont see anything about waypoints here'. Built trees are released, so they vanish while they wait or are checked in a landing round. A Claude builder resumed by message (t7805) isn't shown either. trainworld/board/build.py _waiting_items, _landing_items.
-  - Goal: Every task that is built but not landed stands on the board as waiting to land or landing, and a resumed builder as working.
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
