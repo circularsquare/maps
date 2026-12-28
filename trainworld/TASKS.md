@@ -116,9 +116,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8057 [P2] {L:small-fixes} {after:T-8000} {waits:Anita's yes to a station refusal on track with a waiting move} Blueprint edits survive a planned move beside them
+- T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
+- T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
+  - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
+  - Goal: You read it before paying, and it is true of what the click then does
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -149,7 +152,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
   - Other: 2-3 h. stage 12c. Before it, in order: 12a (was T-3983, 4-6 h, could start now, pipeline only): OSM platforms, stop areas, `railway:track_ref` and preferred direction from a trainworld-owned extract (or noritetsu's if it keeps them), one region first, its counts matching taginfo's. 12b (was T-3984, 4-6 h, also after stage 4f): island or side platforms and track order (AA/BB against side by side) for the sandbox starts and the 34 extract cities; the starts build, rides within 2%.
-- T-3654 [P3] {L:map-look} Draw on the map for planning
+- T-3654 [P3] {L:map-look} Draw on the map for planning (taking, 2026-12-28, agent t3654)
   - Context: Your pad, 2026-11-18, from Discord, "not high prio": "some people want draw on map tool for planning stuff. could add it in a discreet way, hideable".
   - Goal: A hideable layer for sketching plans on the map; a design to you first (what can be drawn, whether it saves and shares).
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
@@ -362,9 +365,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
-  - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
-  - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
   - Context: Landing 1 built in the cloud (b1e630a66 on tw/t8050, notes/T-8054.md on its branch), suites passed; review, the count on the held saves, t6205, edit-work and a game look here. Its landings 2 and 3 aren't needed (T-8106's plan).
   - Goal: No edit asks how a line's end is stored
@@ -399,9 +399,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
-- T-7134 [P3] {L:track-rework} {waits:Anita's yes to R17's wording (a-2026-12-28-5)} A platform on a two-way track serves both directions
-  - Context: Her 12-19: 'i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now'. R17 says such a platform serves both; on a 3-track bundle's two-way middle track the code serves one. Plan first; if not simple, keep today's and reword R17, with her OK.
-  - Goal: A single platform on a two-way track serves trains both ways, or R17 says what the game does
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes (a-2026-12-20-25): 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a loop run both ways the click already takes one way off, but the hover gives no hint, and a stop left on the way out can't be set back (wasm/lines.rs). One-way loops need nothing.
   - Goal: Shift-click makes a stop one way on any line, loops included
@@ -425,14 +422,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-8000 [P3] {L:track-rework} {waits:Anita's yes to a station refusal on track with a waiting move} No blueprint edit moves or shortens a built station
+- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
 - T-8090 [P3] {L:track-rework} {after:T-7751} Drawn crossovers between two kinds curve as the slower kind
   - Context: From T-7751: a crossover a player draws between two kinds of track is checked with the larger radius (manual_crossover.rs xo_room, 50 m for high speed) but laid as the slower kind (25 m for regular), so some that would fit are refused. No player is known to have hit it. Ask TrackKind::slower, as automatic ones do.
   - Goal: A drawn crossover fits wherever its track would really fit
-- T-8108 [P3] {L:track-rework} {waits:Anita's yes to a station refusal on track with a waiting move} A branch dragged along climbing track ends at its level
+- T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game. Plan: notes/T-8108-plan.md (Sonnet, about an hour).
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
 - T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
@@ -442,15 +439,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
-- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
-  - Context: The trial is built and judged (notes/T-8073.md): 23 cities could be offered, which waits for Anita; the lines left out are T-8132.
-  - Goal: She sees which cities come out right on their own, and what stops the rest
+- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
+  - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
+  - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
 - T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped
   - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
-- T-8131 [P2] {L:real-networks} New games on a real network keep its running side
-  - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
-  - Goal: A new game on any real network runs on the side its save was built with, from one source
 - T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend
   - Context: Landing 1 of notes/T-8132-plan.md {after:T-8116}, checked, track lead agrees. 22 lines are left out of 11 rebuilt and trial cities. On about 8 the nearest place for the crossover at the line's end lies in a sharp bend and the game gives up there. San Francisco's L and one of Milan's 3s aren't explained: settled first, with a stop rule.
   - Goal: A line that ends just before a sharp bend gets its crossover before or after it, for players and for the city builder
@@ -495,9 +489,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7323 [P3] {L:checks} {waits:Anita's yes to delete both extra reads} Judge the Helium reads of 20 simulation plans
-  - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
-  - Goal: The step is kept or deleted on its numbers after 20 plans
+- T-7323 [P3] {L:checks} Take the two Helium reads out of the close check
+  - Context: Judged 12-28: 28% of first reviews still changed the plan (goal under 20%), no bug found by the reads in the last nine. Anita's yes to drop both. The rule lines are gone from agents.md and landing.md; tools/close_check.py helium_read and its test still run the reads.
+  - Goal: A simulation review runs one reviewer, with no leftover code for the reads
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
@@ -522,16 +516,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8093 [P1] {L:landings} {waits:Anita's OK on a rule's wording} Full tests run in the cloud count for a landing
+- T-8093 [P1] {L:landings} Full tests run in the cloud count for a landing
   - Context: After every sim landing agent-tree.mjs finish runs the full Rust tests on this computer, unless that exact sim/ passed here; on 12-27 cores were full for over four hours. Cloud builders already run both suites on a pushed commit. A plan first: how a result is tied to the exact code, and what still runs here.
   - Goal: A landing no longer waits for cores to run tests the cloud has run on the same code
-- T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text (taking, 2026-12-28, agent t8134)
+- T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text
   - Context: checks/agent-tree.mjs windowsProcesses got broken JSON on 12-28 and refused a landing; the next read was fine. Probably PowerShell's old console character set turning curly quotes in some command line into plain ones (not proven). Setting its output to UTF-8 should cure it.
   - Goal: A landing is never refused because some program's command line has odd characters
-- T-8136 [P2] {L:landings} A game check always runs the builder's present code
-  - Context: checks/dev-nowatch.mjs reads each app file once, so after an edit a builder tests old code. On 12-28 two builders lost a game run and a question each to it. play.mjs start can ask the server to forget what it read before it opens the page; open pages still never reload.
-  - Goal: play.mjs start opens the app as the tree has it now, without a restart
-- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open
+- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open (taking, 2026-12-28, agent t8139)
   - Context: On 12-28 t8131's Astra wrote its report at 07:52, but codex.exe stayed alive until the orchestrator stopped it at 08:11, so nothing was reported. The likely cause, not proven: a game it had started itself on a second port was still open. codex_agent.py could act on turn.completed with a final message.
   - Goal: A builder's report arrives when it is written, whatever it left running
 

@@ -1,6 +1,16 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8136 [P2] {L:landings} A game check always runs the builder's present code (2026-12-28): A builder needs no new page server after an edit. Close check (Neon): done.
+- T-7134 [P3] {L:track-rework} A platform on a two-way track serves both directions (2026-12-28): R17 says what the game does: a station's only platform, on one of several tracks, serves one direction (Anita, 12-28). Nothing built.
+- T-8131 [P2] {L:real-networks} New games on a real network keep its running side (2026-12-28): New games on Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne run on the left; the app's own list of cities is gone. Close check (Neon): done.
+- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends (2026-12-28): An open line's end stop is stored once, and clicking the other platform at a line's end moves the end there. Close check (Neon): done.
+- T-8116 [P3] {L:track-rework} A Terminal says when its crossover doesn't fit (2026-12-28): After you build a Terminal with no room for a crossover, the notice and the Terminal's hover say so: No room to fit a crossover, so trains turn back on one platform. Close check (Neon): done.
+- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault (2026-12-28): A removed line leaves both phase tables at once, and the speeds self-test fails only on its own fault. Close check (Neon): done.
+- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick (2026-12-28): Undoing or redoing a stop click right away no longer waits for the trains to be worked out. Close check (Neon): done.
+- T-8072 [P3] {L:other-modes} A tram's share of a train stands in one place (2026-12-28): A tram's share of a train car stands in one place, its type row. Close check (Neon): done.
+- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions (2026-12-28): The benchmark tells our memory from the browser's and reads it within 13 MB between runs (109 before); December's climb was on New York's save alone, whose builds are gone. No growth was found from one version to the next. Close check (Neon): done.
+- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water (2026-12-28): Cadiz's old town is joined to the mainland on the schematic; six other cities look the same. Close check (Neon): done.
 - T-8130 [P2] {L:edit-speed} A waypoint that makes the line double back is quick (2026-12-28): closed without code: Filed twice: T-8125 is this, with a checked plan.
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too (2026-12-28): closed without code: Measured 12-28: on opening the typical and the big save none of six reached cities was in that state; only two narrow paths can hit it, and undoing T-4359 would bring back the stuck loading card. What does wait is filed on its own. notes/T-7241.md.
 - T-8124 [P3] {L:edit-speed} Crossover places read the stored curves (2026-12-28): The search for a crossover's place reads the stored curves and fits no line. Close check (Neon): done.
