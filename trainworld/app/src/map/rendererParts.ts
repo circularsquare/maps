@@ -242,6 +242,8 @@ export interface StrokeVao {
   /** T-4262 stage 2: a network's set, where its segments sit in its buffers (strokeSlots.ts), and the slots drawn */
   layout?: SlotLayout;
   drawn?: number;
+  /** a gathered set's blueprint strokes, null for none; absent on every other set, which keeps them among the rest */
+  planned?: StrokeVao | null;
   /** T-4262: the last set's culling boxes, whose chunks before segment `upTo` are this set's too (`chunkBoxes`) */
   boxesFrom?: { boxes: ChunkBoxes; upTo: number };
   /** per segment its traffic mark (T-819, `writeFull`) and where along its run it starts (`fullAttr`) */

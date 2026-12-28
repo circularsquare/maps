@@ -485,7 +485,8 @@ Web first, so it can be shared as a link.
   (`map/strokeGather.ts`, from the arrays the strokes were made from) and each pass is one draw;
   drawing them range by range rebinds ten attribute buffers per range per pass, hundreds of ranges
   at zoom 15, which cost more than the strokes. More are drawn by ranges, gaps under 512 instances
-  drawn through.
+  drawn through. The gathered blueprint strokes are also kept in a set of their own, so the round that draws
+  blueprints over built track sends only those.
   **Track and lines in view are always painted** [T-7650; `map/strokeCheck.ts`]: on some computers the copies and the
   gathered buffer come out empty, with no error. A network of at most 3,000 track and line segments (`WHOLE_MAX`) is
   drawn from its own buffers at every zoom and makes neither. For a bigger one each redraw of the map asks the graphics
