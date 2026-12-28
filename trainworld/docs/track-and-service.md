@@ -514,8 +514,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   like a train (`TRAM.brake`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
   the tram fleet ("Tram cars" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
-  a train's. Demand counts a tram car as 0.75 of a car (docs/demand-worldwide.md).
-  Boarding and load bars use the same share, 120 riders per section at rated load and 180 at crush.
+  a train's. A tram car is 0.75 of a car to the trip model (docs/demand-worldwide.md), boarding and load bars
+  alike: 120 riders per section at rated load and 180 at crush.
 - **Street tram track** (T-2927, `TrackKind::StreetTram`): tram track on streets, 0.1x at ground, 60 km/h cap at ground (raised or sunk it is priced as tram track and takes tram track's 75 km/h cap, T-4438), 0.6x the
   upkeep of ground rail, a quarter of what hills add (T-3004) and half what water adds (T-2928). It may run at ground level over water (T-3106, "Water, bridges and ramps"). With Tram picked, Snap to
   streets (on by default, remembered; Ctrl flips it while held, and in the
@@ -3466,7 +3466,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   Articulated, as a ferry's Boat row), any bus line, BRT included; a new line starts Standard. An Articulated bus is
   18 m, half a train car: 80 at the rated load, 120 at crush; same speed and stops. Choosing a size is one undoable
   edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. Demand tells a bus line
-  by its vehicle holding less than a tram section (`Network::bus_line`), so every bus size stays under one; the
+  by its vehicle holding no more than the largest bus (`Network::bus_line`); the
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
   waiting each way, or 667 for a BRT line at a bus station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a

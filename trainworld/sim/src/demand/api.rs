@@ -23,7 +23,7 @@ use super::half::HalfTable;
 use super::kernel::*;
 use super::lengths::{len_kernel, len_zero, scale_to, LenOut, LenSums, MIN_TRIP_KM, N_LEN};
 use super::lod::{self, Lod};
-use super::network::{Network, PERIODS, TRAM_CARS};
+use super::network::{Network, PERIODS};
 use super::pack::{self, City};
 use super::purpose::WORK;
 use crate::shared::{PERIOD_HOURS, PERIOD_ROW};

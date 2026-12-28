@@ -784,7 +784,7 @@ pub struct TrainSpec {
     pub holds_track: bool,
     /// The shortest gap between two of a line, s; 0 for one the track alone limits.
     pub min_gap_s: u32,
-    /// Share of an ordinary car's capacity at boarding. Demand applies TRAM_CARS independently.
+    /// Share of an ordinary car's capacity. Applied before a line's cars are sent to the trip model.
     pub riders_scale: f64,
     /// The longest train, cars of `CAR_LEN`.
     pub max_cars: u8,
