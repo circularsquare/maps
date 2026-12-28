@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8148 [P2] {L:track-simplify} A look at one way loops with waypoints (2026-12-28): Looked at one-way and two-way loops with waypoints in the stacked build: adding, dragging, removing and undo all work; a one-way loop turned around is broken as it should be. Left for later: a waypoint clicked on the opposite rail of a one-way loop is taken between other stops (notes/T-8148.md). trainworld/notes/T-8148.md.
 - T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win (2026-12-28): closed without code: Already cured on master: line 28's stop hover costs 2.5 G, was 50.6. notes/T-7811.md.
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too (2026-12-28): On a loop run both ways, shift-click makes a stop one way and back, with the same hints as on other lines. On any line the stop goes back where it was; before, it or another stop could end up in the wrong place. Close check (Astra): done.
 - T-8054 [P1] {L:track-simplify} Edits name a stop by its place in the circle (2026-12-28): Moving or removing a stop on an open line changes that one stop; loops still keep a copy of their first stop (T-8055). Nothing changes for a player. Close check (Astra): done.

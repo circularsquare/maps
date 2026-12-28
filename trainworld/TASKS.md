@@ -136,7 +136,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence
   - Context: Anita, 12-28, on issues.crossing (three sentences): 'also this rejection is too verbose. we dont need to say all this.' It becomes 'One track is still on its ramp where they cross.' Other refusals of track and stations run as long or say what to do: a list old to new goes to her first (docs/text-style.md example 28).
   - Goal: Every refusal says what is in the way in one short sentence, in all languages, and nothing about what to do.
-- T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode
+- T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode (taking, 2026-12-28, agent t8164)
   - Context: Anita, 12-28: 'whatever i set in auto mode just like applied to whatever im placing in auto mode'. Today 15 cars on Auto counts for train stations only; a maglev station gets its own 10. A tram stop then takes 4, the closest it can. Her words and the plan: notes/T-8164-plan.md.
   - Goal: On Auto the bar's length goes for every kind of station, or the closest it allows; a kind's own length counts only when picked.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -259,7 +259,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures (taking, 2026-12-28, agent t8002)
+- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
@@ -388,7 +388,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs
+- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs (taking, 2026-12-28, agent t7758)
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
@@ -472,6 +472,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8160 [P2] {L:track-rework} Boarding only for one line leaves the others alone
   - Context: Anita, 12-28: 'yeah boardong only should change juts that line.' Three players: setting it in one line's panel also changes the other lines stopping there. Two settings exist: the station's platform edges (T-3977) and the line's own stop (T-4013); see which one the panel's switch writes. Needs a short plan.
   - Goal: Boarding only or getting off only, set for one line at a stop, leaves every other line there as it was.
+- T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing
+  - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' {after:T-8161} Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Landing B of notes/T-8161-plan.md, about 50 minutes, Neon.
+  - Goal: Track that is already there can change to a level where it crosses other track flat, and the price has the crossing in it.
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way

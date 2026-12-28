@@ -1,5 +1,7 @@
 # T-8160 plan: boarding only, set in a line's panel, changes that line alone
 
+**Checked 12-28 (notes/T-8160-check.md): PASS, simplest, no gaps.** Anita was told on 12-28 that this replaces her 12-02 answer. The four questions under "Not asked for" stay out.
+
 Written 12-28 against master 139f045b6, read only (nothing built or run). Paths under `trainworld/`. One landing, one run, builder Gemini Neon. Complete: nothing in the brief is left out.
 
 **Reverses an earlier answer of hers.** Anita 12-02 (notes/T-5274.md): "Allow setting it anyway, applying to all lines that stop there." Her 12-28 answer replaces it: "yeah boardong only should change juts that line." The task's Context doesn't name T-5274, which is the cause.
