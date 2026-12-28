@@ -24,3 +24,15 @@ If 3 shows a line that stops running or loses over a quarter of its trains, tell
 > player adds a second track there. OK to do that?
 
 Then a new plan: the drawing (`T-8170-check.md`, item 1, lists the eight files) and the sim's one function together, after T-7911 landing 1, which edits `terminalBays.ts` and `networkLines.ts`.
+
+## Count
+12-28, main tree's WASM (master), all 41 held saves loaded in Node; 19,479 stations with a platform, counted once per save.
+1. One two-way track, two platforms or more (`node_tracks == 1`, no `no_passing`): **1 station**, rail: Rydułtowy (trainsworld-polska-day-15922, 1 of
+   1,094), line 19 stops there. Trams: none. The other 40 saves: none. (About 40 more such-looking stations, rail in Korea, New York and the world sandbox
+   and trams in São Paulo, are on **one-way** single track, so no two trains meet there; they are left out.)
+2. Single on both sides: 1 (Rydułtowy). Double on one side (a plain joint of a double and a two-way single): 2, both in trainsworld-sao-paulo-day-925:
+   Rio Grande da Serra (rail, no line stops at it) and Teleférico da Providência (tram, lines 18 and 26). Their `node_tracks` is 2, so changing
+   `no_passing` alone would **not** reach them.
+4. By reading: yes, still possible. Deleting one track of a double under a station keeps both platforms on the survivor (`anchor_followed`) and lays no loop;
+   placing or switching to two platforms where `with_loops` can't lay one goes through with no loop. A load then tries `lay_old_loops` again, which
+   leaves the station as it is where the loop doesn't fit.
