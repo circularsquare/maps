@@ -126,9 +126,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way (taking, 2026-12-28, agent t8100)
   - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
   - Goal: In every language the card names each way apart, and its counts and waits are true
-- T-8113 [P3] {L:small-fixes} The first trip click can answer for another city (taking, 2026-12-28, agent t8113)
-  - Context: Seen once by T-7647's builder: in a just started Cosenza game, the first ask from Cosenza to Reggio answered for Messina (176.2 km, 'No road joins the two ends'); the next ask gave Reggio. From the code: the far zone is taken first, then the nearest place by mean trip end.
-  - Goal: The first answer is for the city clicked.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -249,7 +246,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md; Plan: notes/T-7795-plan.md. Nothing of hers to keep at the next address (her "no", 12-27)
-- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6 (taking, 2026-12-28, agent t7883)
+- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6
   - Context: Stage 1 is in: the simulation has the track kind, the cabin, its rules and saves. Left (notes/T-7883.md, 'Left after stage 1'): 2 towers and prices, 3 drawing, 4 bar icon and tools, 5 trip model, 6 docs and wiki. Before stage 4 Anita words two track goals.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
