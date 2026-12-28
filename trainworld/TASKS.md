@@ -83,7 +83,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way
   - Context: T-7937 landing 2 (notes/T-7937-plan.md): worker restarts and the clock worker's fixed 60 s limit go through T-7937's one owner for start files; four separate retry loops go. Opus, about 45 min, after T-7827; shares clockClient.ts with T-8006, T-8016 and T-7916.
   - Goal: Every worker's files are fetched by one owner with one retry rule
-- T-8083 [P3] {L:loading} {after:T-8081} {waits:cloud builder 2 is building part A} City trip calculations keep tables only for stations they use
+- T-8083 [P3] {L:loading} {after:T-8081} {waits:its review, then counts on the big save} City trip calculations keep tables only for stations they use
   - Context: Anita said to build it, 12-27. Each city's trip calculation makes tables for every pair of stations on the whole network. On the big player save that is about 235 MB per worker at the peak, for a tiny city too. Plan has both parts, not yet checked by a second agent.
   - Goal: The city part's peak falls on the big save, with the same figures and no slower
   - Other: notes/T-8083-plan.md
@@ -320,7 +320,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' An update that changes trains leaves some old games short, and the next edit is refused or billed for it. They are bought at opening at the usual price, below zero if need be, with the notice the game has.
   - Goal: A game that opens short of cars buys them then, and no edit is refused for them
   - Other: Plan: notes/T-8016-plan.md
-- T-8068 [P2] {L:other-modes} The Lines gear filters by exact type of line (taking, 2026-12-27, agent t8068)
+- T-8068 [P2] {L:other-modes} The Lines gear filters by exact type of line
   - Context: Anita 12-27: 'we should be able to filter in lines view exact mode though, like metro vs intercity'. Metro, Train, Intercity and High speed each get a button in Show. Only the Lines view changes: statistics and the map stay. It comes in place of line tags; players' requests are in the notes.
   - Goal: A player shows or hides metro, train, intercity and high speed lines apart in the Lines tab
 - T-8070 [P2] {L:other-modes} {after:T-8068} Statistics split metro and intercity from other trains
