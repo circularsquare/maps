@@ -236,8 +236,9 @@ fn decide_ramps(net: &mut Network, was: &CornerLevels) {
     let on_joint = |e: u32| [net.edge_a[e as usize], net.edge_b[e as usize]].iter().any(|&n| net.blueprint_host(n).is_some());
     let (last, first): (Vec<u32>, Vec<u32>) = was.planned.keys().partition(|&&e| on_joint(e));
     for e in first.into_iter().chain(last) {
-        let (Some(to), mid) = (plan.edges.get(&e), &was.planned[&e]) else { continue };
-        let kind = to.kind;
+        if !plan.edges.contains_key(&e) { continue; }
+        let mid = &was.planned[&e];
+        let kind = net.planned_kind(&plan, e);
         let ends = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.planned_at(&plan, n).map_or(net.node_level[n as usize], |p| p.2));
         if differ(ends, mid) {
             let v = net.planned_line(&plan, e).v;

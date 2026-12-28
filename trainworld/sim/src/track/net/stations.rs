@@ -4,7 +4,7 @@
 //! read by node is the station at that stop node, and a platform's id stays its stop node's.
 
 use super::*;
-use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
+use crate::track::compile::{MoveEnds, TrackId, WAY_AB, WAY_BA};
 
 mod beside;
 mod shift;
@@ -1726,13 +1726,13 @@ impl Network {
             let p = &self.ports_at(other);
             let my_port = p.find(cur_e, which).ok_or(Meets::Junction)?;
             let nt = self.node_compiled(other);
-            let mut mine: Vec<(f64, f64)> = Vec::with_capacity(cur_keys.len());
-            let mut others: Vec<(f64, f64)> = Vec::new();
-            let mut skipped_xo: Vec<(f64, f64)> = Vec::new();
+            let mut mine: Vec<MoveEnds> = Vec::with_capacity(cur_keys.len());
+            let mut others: Vec<MoveEnds> = Vec::new();
+            let mut skipped_xo: Vec<MoveEnds> = Vec::new();
             for (a, b) in self.junction_moves(other) {
                 let (x, y) = (&nt.ends[a], &nt.ends[b]);
                 let (i, j) = (self.end_at(other, x).port as usize, self.end_at(other, y).port as usize);
-                let mv = if p.side[i] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
+                let mv = self.move_ends(other, (a, b));
                 if built_xo_joint && (self.is_crossover_single(p.end[i] >> 1) || self.is_crossover_single(p.end[j] >> 1)) {
                     skipped_xo.push(mv);
                     continue;
@@ -1745,10 +1745,10 @@ impl Network {
                 }
             }
             for &m in &mine {
-                if others.iter().any(|&o| (m.0 - o.0) * (m.1 - o.1) < 0.0) {
+                if others.iter().any(|&o| self.moves_cross(other, m, o)) {
                     return Err(Meets::Junction);
                 }
-                if skipped_xo.iter().any(|&o| (m.0 - o.0) * (m.1 - o.1) < 0.0) {
+                if skipped_xo.iter().any(|&o| self.moves_cross(other, m, o)) {
                     used_over = true;
                 }
             }

@@ -29,74 +29,54 @@ pub fn fast_ln(x: f32) -> f32 {
     e as f32 * std::f32::consts::LN_2 + t * q
 }
 
-/// exp(-theta (station-to-station cost - offset)), S x S per band of `Params::band` one after
-/// the other, with a zero diagonal: boarding and alighting at the same station is not a rail
-/// trip. The access logsum per origin subzone is built from it.
-pub fn station_exp(sk: &Skims, p: &Params) -> Vec<f32> {
-    let s = sk.s;
-    let mut er: Vec<f32> = Vec::with_capacity(p.n_bands() * s * s);
-    for b in 0..p.n_bands() {
-        let (th, off) = p.band(b);
-        let at = er.len();
-        er.extend(sk.r.iter().map(|&r| if r.is_finite() { fast_exp(-th * (r - off)) } else { 0.0 }));
-        for a in 0..s {
-            er[at + a * s + a] = 0.0;
-        }
-    }
-    er
-}
-
-/// Where `mode_choice_rows` takes its `station_exp` from: a whole table, or the skims it is
-/// worked out from.
-pub enum ExpSrc<'a> {
-    Table(&'a [f32]),
-    Skims(&'a Skims, &'a Params),
-    /// `Skims` with the cache held to at most that many rows (tests of the cache's reuse).
-    Capped(&'a Skims, &'a Params, usize),
-}
-
-/// `station_exp` as rows (`row(band, access station)`): the whole table, or a cache of rows each
-/// worked out as `station_exp` does, for the access stations the part's origins have. A row is
-/// kept until its slot is taken by a row the origins then at work need; an origin's own rows
-/// (`begin`, `ensure`) are never taken. The table is S x S per band for every population, and a
-/// zone with few stations of its own reads a few rows of it (T-3160).
-enum ExpRows<'a> {
-    Full { er: &'a [f32], s: usize },
-    Cache { sk: &'a Skims, p: &'a Params, slot: Vec<u32>, key: Vec<u32>, used: Vec<u32>, data: Vec<f32>, hand: usize, gen: u32 },
+/// The rows of exp(-theta (station-to-station cost - offset)) per band of `Params::band` (`row(band,
+/// access station)`, both stations by place), with a zero diagonal: boarding and alighting at the same
+/// station is not a rail trip. The access logsum per origin subzone is built from them. A cache, each
+/// row worked out for the access stations the part's origins have, and kept until its slot is taken by a
+/// row the origins then at work need; an origin's own rows (`begin`, `ensure`) are never taken. A
+/// zone with few stations of its own reads a few rows of the table (T-3160).
+struct ExpRows<'a> {
+    sk: &'a Skims,
+    p: &'a Params,
+    st: &'a [u32],
+    /// each place's slot in the skims
+    to: &'a [u32],
+    slot: Vec<u32>,
+    key: Vec<u32>,
+    used: Vec<u32>,
+    data: Vec<f32>,
+    hand: usize,
+    gen: u32,
 }
 
 /// Rows a cache keeps at most (the rest of a table is worked out again when read after being taken).
 const EXP_CACHE_ROWS: usize = 1024;
 
+#[cfg(test)]
+thread_local! {
+    /// Test switch: the cache held to at most that many rows (its reuse).
+    pub static EXP_ROWS_CAP: std::cell::Cell<usize> = const { std::cell::Cell::new(usize::MAX) };
+}
+
 impl<'a> ExpRows<'a> {
-    fn new(src: ExpSrc<'a>, s: usize, want: usize) -> Self {
-        match src {
-            ExpSrc::Table(er) => ExpRows::Full { er, s },
-            ExpSrc::Skims(..) | ExpSrc::Capped(..) => {
-                let (sk, p, limit) = match src {
-                    ExpSrc::Skims(sk, p) => (sk, p, EXP_CACHE_ROWS.max(p.n_bands() * 64)),
-                    ExpSrc::Capped(sk, p, n) => (sk, p, n),
-                    ExpSrc::Table(_) => unreachable!(),
-                };
-                let nb = p.n_bands();
-                let cap = (want * nb).min(limit);
-                ExpRows::Cache { sk, p, slot: vec![u32::MAX; nb * s], key: vec![u32::MAX; cap], used: vec![0; cap], data: vec![0.0; cap * s], hand: 0, gen: 0 }
-            }
-        }
+    fn new(sk: &'a Skims, p: &'a Params, st: &'a [u32], to: &'a [u32], want: usize) -> Self {
+        let nb = p.n_bands();
+        let cap = (want * nb).min(EXP_CACHE_ROWS.max(nb * 64));
+        #[cfg(test)]
+        let cap = cap.min(EXP_ROWS_CAP.with(|c| c.get()));
+        ExpRows { sk, p, st, to, slot: vec![u32::MAX; nb * st.len()], key: vec![u32::MAX; cap], used: vec![0; cap], data: vec![0.0; cap * st.len()], hand: 0, gen: 0 }
     }
 
     /// The next origin: the rows it `ensure`s stay until it is done.
     #[inline]
     fn begin(&mut self) {
-        if let ExpRows::Cache { gen, .. } = self {
-            *gen += 1;
-        }
+        self.gen += 1;
     }
 
     /// Makes row `a` of band `b` readable for the origin at work.
     fn ensure(&mut self, b: usize, a: usize) {
-        let ExpRows::Cache { sk, p, slot, key, used, data, hand, gen } = self else { return };
-        let s = sk.s;
+        let ExpRows { sk, p, st, to, slot, key, used, data, hand, gen } = self;
+        let s = st.len();
         let at = b * s + a;
         if slot[at] != u32::MAX {
             used[slot[at] as usize] = *gen;
@@ -119,7 +99,9 @@ impl<'a> ExpRows<'a> {
         slot[at] = victim as u32;
         let (th, off) = p.band(b);
         let row = &mut data[victim * s..(victim + 1) * s];
-        for (e, &r) in row.iter_mut().zip(&sk.r[a * s..(a + 1) * s]) {
+        let from = st[a] as usize;
+        for (e, &t) in row.iter_mut().zip(to.iter()) {
+            let r = sk.cost_at(from, t);
             *e = if r.is_finite() { fast_exp(-th * (r - off)) } else { 0.0 };
         }
         row[a] = 0.0;
@@ -127,13 +109,9 @@ impl<'a> ExpRows<'a> {
 
     #[inline]
     fn row(&self, b: usize, a: usize) -> &[f32] {
-        match self {
-            ExpRows::Full { er, s } => &er[b * s * s + a * s..b * s * s + (a + 1) * s],
-            ExpRows::Cache { sk, slot, data, .. } => {
-                let at = slot[b * sk.s + a] as usize * sk.s;
-                &data[at..at + sk.s]
-            }
-        }
+        let s = self.st.len();
+        let at = self.slot[b * s + a] as usize * s;
+        &self.data[at..at + s]
     }
 }
 
@@ -185,10 +163,10 @@ impl FareSense {
 }
 
 pub struct ModeOut {
-    /// Rail trips by (access station, egress station), S x S, in the home -> work direction.
+    /// Rail trips by (access station, egress station), by place (`Places`), in the home -> work direction.
     pub od: Vec<f32>,
     /// T-3892: the fans' rail trips by station pair where a ferry is their way (`FanCosts::via`),
-    /// S x S home -> work, kept out of `od` (`CommuteFans::route_all` puts them on the ports);
+    /// laid out as `od`, home -> work, kept out of `od` (`CommuteFans::route_all` puts them on the ports);
     /// empty with no fans.
     pub od_fan: Vec<f32>,
     pub rail: f64,
@@ -238,7 +216,7 @@ pub struct ModeOut {
 ///     E_v[t] = exp(-theta (egress_t - m_v)),  rail cost = m_u + m_v + fare - ln(S_uv) / theta.
 /// Theta is the pair's distance band's (T-710, `Params::band`), its exp table offset by the
 /// band's offset, which the cost adds back; an origin builds its rows for the bands it uses.
-/// A_u is one row of S per origin subzone, built once per subzone (access options x S
+/// A_u is one row of K stations (`Places`) per origin subzone, built once per subzone (access options x K
 /// multiply-adds), so the pair loop costs one product per egress station plus one ln and one
 /// exp. Rail trips are kept by (u, egress station) as Y_u[t] = sum_v x_uv E_v[t] / S_uv and split
 /// back onto access stations once per subzone: od[a, t] += Y_u[t] w_a ER[a, t]. With rides
@@ -264,49 +242,46 @@ pub fn walked(sz: &Subzones, p: &Params, u: usize, k: usize) -> f32 {
     if k < sz.acc_mid[u] as usize { sz.acc_d[k] } else { p.walk_eq_m(sz.acc_t[k]) }
 }
 
-pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, er: &[f32], walk_tab: &[u16], walk_max: &[u16], s: usize, p: &Params, nr: &NoRail) -> ModeOut {
-    mode_choice_part(z, gr, sz, er, walk_tab, walk_max, s, p, nr, (0, 1))
-}
-
-/// `mode_choice` over part `k` of `n` of the origin zones, dealt round-robin (T-1543): every
+/// The commutes' choice over part `k` of `n` of the origin zones, dealt round-robin (T-1543): every
 /// figure is a sum over origins, so the parts' figures add up to the whole's (`trips_total` is
-/// the whole's in every part).
-pub fn mode_choice_part(z: &Zones, gr: &Gravity, sz: &Subzones, er: &[f32], walk_tab: &[u16], walk_max: &[u16], s: usize, p: &Params, nr: &NoRail, part: (u32, u32)) -> ModeOut {
-    mode_choice_fans(z, gr, sz, er, walk_tab, walk_max, s, p, nr, part, None)
-}
-
-/// `mode_choice_part` with the ferry fans (T-3892, `CommuteFans`): `share` of every pair's trips
+/// the whole's in every part). The stations are those of `pl`, every access entry's among them.
+///
+/// With the ferry fans (T-3892, `CommuteFans`, on the same `pl`): `share` of every pair's trips
 /// cost rail as the fans' station pairs have it, a ferry's minutes at `FAN_RIDE_W` (each pair's
-/// exp from `FanCosts::cost` where `via` is set, `er` elsewhere), and their share beside
+/// exp from `FanCosts::cost` where `via` is set, everyone's elsewhere), and their share beside
 /// everyone else's, as the outings' fans (everyday.rs). An origin some of whose stations reach a
 /// station cheaper by a ferry has a third pair of rows, its two with the fans' exps: a lane any
 /// of whose egress stations is one also sums those. The walk tier rides on everyone's costs;
 /// the walking rule refuses the fans the station pairs it refuses everyone (their weights at the
 /// fans' exps); the fans' trips on a ferry go to `od_fan`.
 #[allow(clippy::too_many_arguments)]
-pub fn mode_choice_fans(z: &Zones, gr: &Gravity, sz: &Subzones, er: &[f32], walk_tab: &[u16], walk_max: &[u16], s: usize, p: &Params, nr: &NoRail, part: (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
-    mode_choice_rows(z, gr, sz, ExpSrc::Table(er), walk_tab, walk_max, s, p, nr, part, fans)
-}
-
-/// `mode_choice_fans` with only the rows of `station_exp` the origins reach worked out (`ExpSrc::Skims`).
-#[allow(clippy::too_many_arguments)]
-pub fn mode_choice_rows(z: &Zones, gr: &Gravity, sz: &Subzones, er: ExpSrc, walk_tab: &[u16], walk_max: &[u16], s: usize, p: &Params, nr: &NoRail, part: (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
+pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, part: (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
     match fans {
-        Some(_) => mode_choice_with::<true>(z, gr, sz, er, walk_tab, walk_max, s, p, nr, part, fans),
-        None => mode_choice_with::<false>(z, gr, sz, er, walk_tab, walk_max, s, p, nr, part, None),
+        Some(_) => mode_choice_with::<true>(z, gr, sz, sk, pl, p, nr, part, fans),
+        None => mode_choice_with::<false>(z, gr, sz, sk, pl, p, nr, part, None),
     }
 }
 
-/// `mode_choice_fans`, compiled apart with fans and without, so the pair loop without them is
+/// `mode_choice` over every zone and station.
+#[cfg(test)]
+pub fn mode_choice_all(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, p: &Params, nr: &NoRail) -> ModeOut {
+    mode_choice(z, gr, sz, sk, &Places::all(sk.s), p, nr, (0, 1), None)
+}
+
+/// `mode_choice`, compiled apart with fans and without, so the pair loop without them is
 /// the one before them (T-3892).
 #[allow(clippy::too_many_arguments)]
-fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er: ExpSrc, walk_tab: &[u16], walk_max: &[u16], s: usize, p: &Params, nr: &NoRail, (k, n): (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
+fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, (k, n): (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
     let fans = if FANS { fans } else { None };
+    // a station is its place in `pl` from here on: each access entry's, and each one's slot in the skims
+    let s = pl.len();
+    let acc = pl.entries(sz);
+    let to: Vec<u32> = pl.st.iter().map(|&t| sk.slot[t as usize]).collect();
     let share = p.period_share as f64;
     // T-3888: the walk past which the walk tier never walks (`Params::tier_at`)
     let tier_c = p.tier_cost();
     // T-1059: Anita's walking rule, with the strategies' real minutes between stations (`Skims::walk`)
-    let rule = p.walk_rule > 0.0 && walk_tab.len() == s * s && walk_max.len() == s;
+    let rule = p.walk_rule > 0.0;
     // per access entry its way to the station, and that and the most its station takes on
     // (`Skims::walk_max`)
     let (mut acc_walk, mut acc_from) = (vec![0f32; sz.acc_st.len()], vec![0f32; sz.acc_st.len()]);
@@ -314,7 +289,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
         for u in 0..sz.n {
             for k in sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize {
                 acc_walk[k] = walked(sz, p, u, k);
-                acc_from[k] = acc_walk[k] + walk_max[sz.acc_st[k] as usize] as f32;
+                acc_from[k] = acc_walk[k] + sk.walk_max[sz.acc_st[k] as usize] as f32;
             }
         }
     }
@@ -335,7 +310,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
     let mut till_mx = vec![0f32; if rule { s } else { 0 }];
     let mut till_gen = 0u32;    // each access entry's distance band, for the refused pairs' take-off
     let acc_band: Vec<u8> = if rule { sz.acc_d.iter().map(|&d| dist_band(d) as u8).collect() } else { vec![] };
-    // T-710: the station choice's scale and offset by distance band (`er` holds a table per band)
+    // T-710: the station choice's scale and offset by distance band (`er` holds rows per band)
     let nb = p.n_bands();
     let bands: Vec<(f32, f32)> = (0..nb).map(|b| p.band(b)).collect();
     let na = sz.acc_st.len();
@@ -405,20 +380,18 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
     let ozones: Vec<usize> = (0..z.n).filter(|&i| sz.zo_off[i + 1] > sz.zo_off[i]).collect();
     // the stations any of this part's origins reaches
     let mut er = {
-        let mut want = vec![false; if !matches!(er, ExpSrc::Table(_)) { s } else { 0 }];
-        if !want.is_empty() {
-            for (oi, &i) in ozones.iter().enumerate() {
-                if n > 1 && oi as u32 % n != k {
-                    continue;
-                }
-                for &u in &sz.zo[sz.zo_off[i] as usize..sz.zo_off[i + 1] as usize] {
-                    for kk in sz.acc_off[u as usize] as usize..sz.acc_off[u as usize + 1] as usize {
-                        want[sz.acc_st[kk] as usize] = true;
-                    }
+        let mut want = vec![false; s];
+        for (oi, &i) in ozones.iter().enumerate() {
+            if n > 1 && oi as u32 % n != k {
+                continue;
+            }
+            for &u in &sz.zo[sz.zo_off[i] as usize..sz.zo_off[i + 1] as usize] {
+                for kk in sz.acc_off[u as usize] as usize..sz.acc_off[u as usize + 1] as usize {
+                    want[acc[kk] as usize] = true;
                 }
             }
         }
-        ExpRows::new(er, s, want.iter().filter(|&&w| w).count())
+        ExpRows::new(sk, p, &pl.st, &to, want.iter().filter(|&&w| w).count())
     };
     // Destination zones by their cheapest walk (their first subzone: `build_subzones` sorts
     // them), so an origin visits only the prefix within `pair_walk_max` of its own walk: in
@@ -474,7 +447,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
             let v = v as usize;
             let (mut st, mut kk) = ([s as u32; KE], [0u32; KE]);
             for (n, k) in sz.walk(v).enumerate() {
-                (st[n], kk[n]) = (sz.acc_st[k], k as u32);
+                (st[n], kk[n]) = (acc[k], k as u32);
             }
             // its weights per band: destination q's band b at `eg_e[q * nb + b]`
             for b in 0..nb {
@@ -701,7 +674,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                     continue;
                 }
                 for k in walk.start..ride.end {
-                    er.ensure(b, sz.acc_st[k] as usize);
+                    er.ensure(b, acc[k] as usize);
                 }
                 let at = 2 * b * h;
                 ab_y[at..at + 2 * h].fill(0.0);
@@ -709,7 +682,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                 let (a_row, b_row) = (&mut a_row[..s], &mut b_row[..s]);
                 a_row.fill(0.0);
                 for k in walk.clone() {
-                    let (a, w) = (sz.acc_st[k] as usize, acc_e[b * na + k]);
+                    let (a, w) = (acc[k] as usize, acc_e[b * na + k]);
                     for (av, &e) in a_row.iter_mut().zip(er.row(b, a)) {
                         *av += w * e;
                     }
@@ -720,7 +693,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                         *bv = c_ub * av;
                     }
                     for k in ride.clone() {
-                        let (a, w) = (sz.acc_st[k] as usize, acc_e[b * na + k]);
+                        let (a, w) = (acc[k] as usize, acc_e[b * na + k]);
                         for (bv, &e) in b_row.iter_mut().zip(er.row(b, a)) {
                             *bv += w * e;
                         }
@@ -729,11 +702,11 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
             }
             // T-3892: the fans' rows: the two above with each station pair a fan takes a ferry on
             // at the fans' exp, where any of the origin's stations has one
-            let fan_o = FANS && fans.is_some_and(|cf| (walk.start..ride.end).any(|k| cf.fc.row[sz.acc_st[k] as usize]));
+            let fan_o = FANS && fans.is_some_and(|cf| (walk.start..ride.end).any(|k| cf.fc.row[acc[k] as usize]));
             if let Some(cf) = fans.filter(|_| fan_o) {
                 fan_gen += 1;
                 for k in walk.start..ride.end {
-                    for &t in cf.of(sz.acc_st[k] as usize).0 {
+                    for &t in cf.of(acc[k] as usize).0 {
                         if k < walk.end {
                             fan_w[t as usize] = fan_gen;
                         }
@@ -749,7 +722,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                     af_y[at..at + 2 * h].fill(0.0);
                     let (th, off) = bands[b];
                     for k in walk.start..ride.end {
-                        let (a, w) = (sz.acc_st[k] as usize, acc_e[b * na + k]);
+                        let (a, w) = (acc[k] as usize, acc_e[b * na + k]);
                         let (ts, cs) = cf.of(a);
                         let er_a = er.row(b, a);
                         for (&t, &c) in ts.iter().zip(cs) {
@@ -874,7 +847,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                                 till_at[t] = till_gen;
                                 let mut mx = f32::NEG_INFINITY;
                                 for (c, k) in row.iter_mut().zip(walk.start..ride.end) {
-                                    *c = acc_walk[k] + walk_tab[sz.acc_st[k] as usize * s + t] as f32;
+                                    *c = acc_walk[k] + sk.walked_at(sz.acc_st[k] as usize, to[t]) as f32;
                                     mx = mx.max(*c);
                                 }
                                 till_mx[t] = mx;
@@ -910,7 +883,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                                 till_er_at[t * nb + b] = till_gen;
                                 let row = &mut till_er[(t * nb + b) * till_w..(t * nb + b) * till_w + n_all];
                                 for (e, k) in row.iter_mut().zip(walk.start..ride.end) {
-                                    *e = er.row(b, sz.acc_st[k] as usize)[t];
+                                    *e = er.row(b, acc[k] as usize)[t];
                                 }
                             }
                         }
@@ -960,7 +933,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                             if km == 0 {
                                 continue;
                             }
-                            let (a, w) = (sz.acc_st[k], w_of(k));
+                            let (a, w) = (acc[k], w_of(k));
                             while km != 0 {
                                 let kk = km.trailing_zeros() as usize;
                                 km &= km - 1;
@@ -1305,7 +1278,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                 }
                 let (y_row, yb_row) = (&ab_y[at..at + s], &ab_y[at + h..at + h + s]);
                 for k in walk.start..ride.end {
-                    let (a, w) = (sz.acc_st[k] as usize, acc_e[b * na + k]);
+                    let (a, w) = (acc[k] as usize, acc_e[b * na + k]);
                     let row = &mut out.od[a * s..(a + 1) * s];
                     let mut tot = 0.0f32;
                     let er_a = er.row(b, a);

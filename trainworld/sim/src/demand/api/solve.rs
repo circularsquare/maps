@@ -97,7 +97,7 @@ impl DemandApi {
         true
     }
 
-    /// T-1543: the next `solve`s cover part `k` of `n` of the origins (`kernel::mode_choice_part`),
+    /// T-1543: the next `solve`s cover part `k` of `n` of the origins (`kernel::mode_choice`),
     /// so that copies in `n` workers solve one period together, the page adding their figures up;
     /// `set_part(0, 1)` all of them again. Such a period is for figures shown before the period is
     /// solved whole (it is never crowded on), as `estimate`'s.

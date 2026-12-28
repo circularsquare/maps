@@ -1,6 +1,7 @@
 //! Station links, deleting, constructing and what removing track costs.
 
 use super::*;
+use super::move_draw::Drawing;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{face_blueprint, face_plan, face_planned, PlatformAt, View};
 use crate::track::stubturn::Passed;
@@ -625,7 +626,7 @@ impl TrackApi {
     }
 
     /// Put several blueprint edges on one level (T-815), one undoable edit. Each piece's corners go
-    /// to the level as `set_edge_level` does for one, and so does every node all of whose track is
+    /// to the level (shape unchanged, ramping to any staying end), and so does every node all of whose track is
     /// among them (a joint, a loose end, a junction, a blueprint station), so a picked run has no
     /// ramp at its joints; a node with other track keeps its level and the piece ramps to it, but a
     /// blueprint station goes with the pick and ramps on the track beyond (T-3241, `plan_edges`).
@@ -642,8 +643,33 @@ impl TrackApi {
     fn change_blueprint(&mut self, ids: &[u32], level: Option<Lv>, kind: Option<TrackKind>) -> u32 {
         let net = &self.w.net;
         let edges: Vec<_> = ids.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize]).collect();
-        let plan = self.plan_edges(&edges, level, kind, false, &[]);
-        self.run_plan(plan)
+        if net.move_plan.is_empty() {
+            let plan = self.plan_edges(&edges, level, kind, false, &[]);
+            return self.run_plan(plan);
+        }
+        let planned = self.try_with_planned_view(false, |a| {
+            // With the plan in place the checks let blueprint track off what is wrong where it lies (`only_moving_blueprint`).
+            let moves = std::mem::take(&mut a.w.net.move_plan);
+            let plan = a.plan_edges(&edges, level, kind, false, &[]);
+            let op = Op::Batch(plan.take.clone());
+            let drawn = Drawing::new(&a.w.net, &op);
+            let read = if plan.take.is_empty() { Ok(None) } else { a.w.trial_check(op, |w| Some(drawn.read(&w.net))) };
+            a.w.net.move_plan = moves;
+            Ok((plan, read))
+        });
+        let laid = planned.and_then(|(mut plan, drawn)| {
+            if let Some(d) = drawn? {
+                plan.take = vec![self.laid_drawing(&d)?];
+            }
+            Ok(plan)
+        });
+        match laid {
+            Ok(plan) => self.run_plan(plan),
+            Err(i) => {
+                self.skipped = 0;
+                self.refuse_all(i)
+            }
+        }
     }
 
     /// A blueprint plan applied as one undoable edit, free; the pieces it left out counted in `last_skipped`. 1 when

@@ -71,10 +71,10 @@ fn buffer_side(net: &Network, s: u32) -> Option<u8> {
     (net.port_count(s) == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
 }
 
-/// Platform places at `by_track` station `s` for `side` (0 or 1), kept in slot order: tracks running that way
-/// (`side_places`), plus stub-turn arrival platforms (`reachable_places`) on the side this line ends by.
-fn exact_places_for_side(net: &Network, s: u32, side: u8, at_end: bool) -> Vec<u8> {
-    let reach = if at_end { net.reachable_places(s, side) } else { net.side_places(s, side) };
+/// The platforms at `by_track` station `s` trains can get to by `side` (0 or 1), along their track or by turning there
+/// (`reachable_places`), in slot order.
+fn exact_places_for_side(net: &Network, s: u32, side: u8) -> Vec<u8> {
+    let reach = net.reachable_places(s, side);
     net.station_places(s).into_iter().filter(|p| reach.contains(p)).collect()
 }
 
@@ -141,9 +141,9 @@ pub(super) fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8
     if !d.exact && !flexible {
         return (net.side_places(s, side), None);
     }
-    let places = exact_places_for_side(net, s, side, at_end);
+    let places = exact_places_for_side(net, s, side);
     let has_any = flexible && (places.len() >= 2 || {
-        let other = exact_places_for_side(net, s, 1 - side, true);
+        let other = exact_places_for_side(net, s, 1 - side);
         places.len() + other.iter().filter(|p| !places.contains(p)).count() >= 2
     });
     let end = has_any.then(|| {
@@ -629,7 +629,7 @@ fn reach_of(why: &Issue) -> PlatReach {
     }
 }
 
-/// Whether platform `(s, side, place)` is on a one-way track running against `side` and not available as a turn end.
+/// Whether platform `(s, side, place)` is on a one-way track running against `side` that line `d` can't pick.
 fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool {
     if side >= 2 || place >= NO_PLACE as u32 || place == ANY_PLACE || !exact_both_sides(net, s) {
         return false;

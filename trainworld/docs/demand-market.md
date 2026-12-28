@@ -26,7 +26,7 @@ choice is worked out per group with every mode's dollars at that group's minutes
 station pairs at the groups' trip-weighted mean fare factor and scale (`RailMix`, T-1520): a
 group's rail cost is that logsum moved to first order by its own factor (times the station pairs'
 expected fare) and scale, and its rail trips go over the station pairs in the mean's shares. The
-fares need the stations' expected fare km (`pair_km`) whenever a place has groups, in the pass only
+fares need the stations' expected fare km (`fare_col`) whenever a place has groups, in the pass only
 at the longer trips' work-end stations unless a fare factor is set. **What is kept per
 pair** (T-1204, T-1558): a composition keeps the rules of the pairs between two open places (a
 table of the open places by the open places); any other pair's is worked out when asked, as

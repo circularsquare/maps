@@ -115,7 +115,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). Dragging blueprint track that carries a built station leaves the station where it is when the new track still runs through its platform at the same level, or stages a planned move charged at Construct. notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -129,6 +129,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
   track, following each further move and turning with it. Dragged itself, its joint slides along the track.
   Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
+  A blueprint's elevation or type changes at the planned place too, by the rules there, and is kept in both.
   Constructing it brings the move, switched off or not; Construct all leaves it with a move that is off. Until then
   its old place, which the map doesn't show, is in no other edit's way. Discarding the move, or deleting or cutting the moved
   constructed track, bends it back to the old place, and is refused where it doesn't fit there.
@@ -1322,7 +1323,13 @@ node and their rails do not intersect within the first 200 m of each piece from 
 Ends sharing a place use their drawn offsets, including profiles and linked ends, before station pushes.
 A piece end alone keeps its stored offsets so tracks easing onto the same point stay in order.
 The next group starts 4 m beyond the previous group's outermost track. A crossover or tail merge
-takes no place in that order and lies on its linked track across the node. The node's **moves**, compiled on
+takes no place in that order and lies on its linked track across the node. These places join tracks and pick the
+straightest way on. **What crosses goes by the ends' order, worked out for each two pieces on a side by themselves**
+(`NodeTracks::beside`, nodes of 3 or more pieces). Where they start apart (no rail of one within 2 m of a rail of the
+other), each two tracks lie as they start, swapped once for each place their rails cross within 200 m. Where they share a
+start, the places above decide, except where one piece is shorter than 200 m and rails of the two that start 0.5 m or more
+apart cross: then the whole piece lies on the side it crosses to. Coming together at a node both pieces end at is no
+crossing, and rails lying on each other leave it to the places. A crossover's end lies on its linked track here too. The node's **moves**, compiled on
 every edit with its ports, say which track ends a train arriving on each track may leave by: any
 on the other side running the way the move needs. Routing, a line's check, the badge, junction
 capacity and the train guard all read them. Each track has a **partner**, the track a return run
@@ -1334,7 +1341,7 @@ path turns back (arrives and leaves on the same side) only by a turn move, and o
 at or at a track end, a station there or not (T-797, T-3595, 6.3); a turn crosses nothing and
 holds a turn place as before. In a **junction**, two moves conflict
 when their paths cross at the same level (their tracks' drawn order swaps between the two
-sides); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
+sides, `Network::moves_cross`); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
 crossing pair. Single track joined to the double's track beside it and running that track's way
 crosses nothing; one running both ways (a branch to a terminus) or joined to the far track crosses
 the other direction's track, as a real single-lead junction does. Running both ways, it reaches
@@ -1871,7 +1878,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`, backed by `Network::side_places`), plus on the side the line ends by at that station any far-flavour stub-turn platform trains can turn into (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's

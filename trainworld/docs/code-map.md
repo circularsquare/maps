@@ -140,7 +140,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `links.rs`: station links and passages
 - `money.rs`: construction, upkeep, running costs
 - `move_plan.rs`: pending built-track move exports
-- `move_draw.rs`: track drawn onto a pending move, kept in both its places
+- `move_draw.rs`: blueprint edits beside a pending move (drawing, elevation, type), kept in both the track's places
 - `onetrack.rs`: one-track toggle and turnaround
 - `oneway.rs`: one-way single-track flag
 - `platforms.rs`: per-platform stop toggles
@@ -157,6 +157,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `stations.rs`: station placement, templates, naming, removal
 - `station_hover.rs`: the station hover's boxes and island
 - `slot_price.rs`: what a stop costs in each place it can go, and which wins
+- `hop_way.rs`: whether trains can get from one station to another the ways the tracks run, and the one-way track that stops them
 - `stop_places.rs`: where a clicked stop goes on a rail line, and the next places when that can't be built
 - `stopchip.rs`: stop-list track chip data
 - `stroke.rs`: stroke cutting, tram splits, quad offsets
@@ -183,14 +184,14 @@ Behind feature `demand` (on in the app build).
 - `busmerge.rs`: merging consecutive close bus stops
 - `cross.rs`: offline everyday outings across zone lines, border factors and commute reaches
 - `days.rs`: weekend and superholiday factors, from the purpose rows
-- `everyday.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, selections and the zone destination draw
+- `everyday.rs`, `everyday/assign.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, their assignment, selections and the zone destination draw
 - `half.rs`: scaled 16-bit half-float tables
 - `intercity.rs`, `intercity/api.rs`, `intercity/exports.rs`, `intercity/build.rs`, `intercity/setup.rs`: `IntercityApi`, `MarketPacks`, WASM exports, setup
 - `intercity/market.rs`, `intercity/pass.rs`, `intercity/logsum.rs`, `intercity/costs.rs`, `intercity/drives.rs`, `intercity/borders.rs`: solve, windowed pass, logsums, costs, drives, borders
 - `intercity/selection.rs`, `intercity/zone_legs.rs`, `intercity/market_trip.rs`, `intercity/corridor_file.rs`, `intercity/mem.rs`: corridor outputs, zone/airport/everyday legs, trip query, corridor file I/O, heap report
 - `joint_balance.rs`: Furness + Anderson balancing with per-pack pull cap (`joint_solve`, native only)
 - `joint_solve.rs`: joint commute gravity solve run by `bin/joint_gravity.rs` (native only)
-- `kernel.rs`, `kernel/gravity.rs`, `kernel/access.rs`, `kernel/subzones.rs`, `kernel/search.rs`, `kernel/shared.rs`: kernel `Params`, gravity, access, subzones, search, shared arrays
+- `kernel.rs`, `kernel/gravity.rs`, `kernel/access.rs`, `kernel/subzones.rs`, `kernel/places.rs`, `kernel/search.rs`, `kernel/shared.rs`: kernel `Params`, gravity, access, subzones, the stations a population's tables are sized by, search, shared arrays
 - `kernel/mode.rs`, `kernel/choice.rs`, `kernel/assign.rs`, `kernel/stalls.rs`, `kernel/fans.rs`, `kernel/fare_zones.rs`: the commutes' mode choice, one pair's mode choice (outings, trip explorer), assignment, crowding, ferry fans, fare zones
 - `lanes.rs`: f32 SIMD lanes (wasm SIMD / SSE2)
 - `lengths.rs`: trips by straight-line length and mode

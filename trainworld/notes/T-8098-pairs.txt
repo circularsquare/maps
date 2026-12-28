@@ -1,0 +1,147 @@
+T-8098: pairs of moves lines use at junctions, whose answer changed (master -> tree), on the held saves and the two players' saves.
+Second count, with the plan as settled on 12-28. Each pair lists its two tracks on side 0 and side 1: piece.slot and the piece's length, how far
+apart they start, and where their rails meet over the whole of both pieces (metres from the junction on each; "stored": metres to the nearest
+stored crossing of the two pieces; "meet-beyond": at a node both end at). [1], [0], [-1]: the first track lies left of, on, or right of the second.
+"all rails": the same for every rail of the one piece against every rail of the other.
+
+save | junctions | pairs | stop | start | junctions waiting then -> now | lines freed | lines newly held
+new-york-2-0.4.save | 0 | 0 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-new-york-day-1.save | 13 | 14 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-new-york-day-1 (1).save | 15 | 12 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-niigata-day-1.save | 6 | 6 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-berlin-day-2.save | 9 | 9 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-sydney-day-3.save | 11 | 16 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-niigata-day-5.save | 7 | 6 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-niigata-day-26.save | 13 | 10 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-seoul-day-26.save | 53 | 61 | 2 | 0 | 1 -> 0 | 2 | 0
+trainsworld-delhi-day-244.save | 71 | 110 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-game-day-212.save | 223 | 680 | 0 | 0 | 18 -> 18 | 0 | 0
+trainsworld-helsinki-day-5.save | 40 | 51 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-helsinki-day-6.save | 40 | 51 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-world-sandbox-day-73.save | 133 | 402 | 0 | 0 | 19 -> 19 | 0 | 0
+trainsworld-helsinki-day-50.save | 70 | 83 | 0 | 0 | 0 -> 0 | 0 | 0
+trainsworld-helsinki-day-75.save | 110 | 140 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-77.save | 122 | 158 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-95.save | 147 | 196 | 0 | 0 | 2 -> 2 | 0 | 0
+trainsworld-helsinki-day-97.save | 183 | 242 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-99.save | 187 | 252 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-105.save | 195 | 264 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-106.save | 203 | 286 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-107.save | 212 | 302 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-108.save | 216 | 306 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-112.save | 231 | 332 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-113.save | 235 | 316 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-114.save | 241 | 312 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-118.save | 243 | 314 | 0 | 0 | 1 -> 1 | 0 | 0
+player-typical.save | 164 | 238 | 1 | 1 | 6 -> 6 | 0 | 0
+trainsworld-helsinki-day-121.save | 245 | 314 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-helsinki-day-121 (1).save | 245 | 314 | 0 | 0 | 1 -> 1 | 0 | 0
+trainsworld-sao-paulo-day-925.save | 171 | 366 | 2 | 0 | 11 -> 10 | 1 | 0
+trainsworld-shanghai-metro-reality-dalex-day-8.save | 264 | 355 | 0 | 0 | 17 -> 17 | 0 | 0
+trainsworld-shanghai-metro-reality-dalex-day-8 (1).save | 264 | 355 | 0 | 0 | 17 -> 17 | 0 | 0
+trainsworld-game-day-324.save | 921 | 4879 | 0 | 5 | 132 -> 134 | 0 | 7
+trainsworld-new-york-boblovespi-day-489.save | 342 | 576 | 0 | 0 | 20 -> 20 | 0 | 0
+trainsworld-new-york-boblovespi-day-489 (1).save | 342 | 576 | 0 | 0 | 20 -> 20 | 0 | 0
+trainsworld-new-york-boblovespi-day-489 (2).save | 342 | 576 | 0 | 0 | 20 -> 20 | 0 | 0
+trainsworld-new-york-boblovespi-day-506.save | 364 | 593 | 0 | 0 | 21 -> 21 | 0 | 0
+trainsworld-new-york-boblovespi-day-511.save | 367 | 599 | 0 | 0 | 20 -> 20 | 0 | 0
+trainsworld-polska-day-15922.save | 320 | 966 | 2 | 0 | 80 -> 79 | 2 | 0
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | 488 | 1989 | 4 | 2 | 117 -> 116 | 10 | 0
+player-big.save | 1453 | 2662 | 0 | 0 | 64 -> 64 | 0 | 0
+all 43 | 9521 | 20289 | 11 | 8
+
+trainsworld-seoul-day-26.save | node 128, 6 pieces | moves (2, 0) (4, 1) | stops crossing
+    side 0 [-1] 117.0 len 73 | 266.0 len 162 start 12.0 m apart, hits []
+    side 1 [-1] one piece
+    all rails, side 0: start 12.0 m apart, hits []
+    all rails, side 1: one piece
+trainsworld-seoul-day-26.save | node 128, 6 pieces | moves (2, 0) (5, 1) | stops crossing
+    side 0 [-1] 117.0 len 73 | 267.0 len 55 start 12.0 m apart, hits []
+    side 1 [-1] one piece
+    all rails, side 0: start 12.0 m apart, hits []
+    all rails, side 1: one piece
+player-typical.save | node 921, 3 pieces | moves (0, 2) (5, 3) | starts crossing
+    side 0 [-1] 565.0 len 109 | 937.1 len 329 start 4.0 m apart, hits ["55/55"]
+    side 1 [1] one piece
+    all rails, side 0: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits ["55/55"] / start 4.0 m apart, hits [] / start 0.0 m apart, hits ["0/0"]
+    all rails, side 1: one piece
+player-typical.save | node 921, 3 pieces | moves (1, 3) (4, 2) | stops crossing
+    side 0 [-1] 565.1 len 109 | 937.0 len 329 start 4.0 m apart, hits []
+    side 1 [-1] one piece
+    all rails, side 0: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits ["55/55"] / start 4.0 m apart, hits [] / start 0.0 m apart, hits ["0/0"]
+    all rails, side 1: one piece
+trainsworld-sao-paulo-day-925.save | node 631, 4 pieces | moves (0, 7) (4, 5) | stops crossing
+    side 0 [-1] one piece
+    side 1 [-1] 624.1 len 356 | 623.1 len 356 start 26.8 m apart, hits []
+    all rails, side 0: one piece
+    all rails, side 1: start 26.8 m apart, hits [] / start 22.8 m apart, hits [] / start 22.8 m apart, hits [] / start 18.8 m apart, hits ["160/160 stored@135", "317/317 stored@291"]
+trainsworld-sao-paulo-day-925.save | node 684, 3 pieces | moves (0, 4) (2, 7) | stops crossing
+    side 0 [1] 623.1 len 356 | 624.1 len 356 start 12.0 m apart, hits []
+    side 1 [1] one piece
+    all rails, side 0: start 12.0 m apart, hits [] / start 8.0 m apart, hits [] / start 8.0 m apart, hits [] / start 4.0 m apart, hits ["40/40 stored@291", "196/196 stored@135"]
+    all rails, side 1: one piece
+trainsworld-game-day-324.save | node 970, 4 pieces | moves (0, 3) (6, 2) | starts crossing
+    side 0 [-1] 1008.1 len 118 | 1047.0 len 760 start 2.0 m apart, hits []
+    side 1 [1] one piece
+    all rails, side 0: start 2.0 m apart, hits [] / start 2.0 m apart, hits ["90/90"]
+    all rails, side 1: one piece
+trainsworld-game-day-324.save | node 970, 4 pieces | moves (1, 4) (6, 2) | starts crossing
+    side 0 [-1] 1008.0 len 118 | 1047.0 len 760 start 2.0 m apart, hits ["90/90"]
+    side 1 [1] one piece
+    all rails, side 0: start 2.0 m apart, hits [] / start 2.0 m apart, hits ["90/90"]
+    all rails, side 1: one piece
+trainsworld-game-day-324.save | node 970, 4 pieces | moves (1, 4) (6, 3) | starts crossing
+    side 0 [-1] 1008.0 len 118 | 1047.0 len 760 start 2.0 m apart, hits ["90/90"]
+    side 1 [1] one piece
+    all rails, side 0: start 2.0 m apart, hits [] / start 2.0 m apart, hits ["90/90"]
+    all rails, side 1: one piece
+trainsworld-game-day-324.save | node 1348, 4 pieces | moves (4, 1) (6, 0) | starts crossing
+    side 0 [1] 1449.1 len 152 | 1450.0 len 760 start 2.0 m apart, hits []
+    side 1 [-1] one piece
+    all rails, side 0: start 2.0 m apart, hits [] / start 2.0 m apart, hits ["82/82"]
+    all rails, side 1: one piece
+trainsworld-game-day-324.save | node 1348, 4 pieces | moves (5, 2) (6, 0) | starts crossing
+    side 0 [1] 1449.0 len 152 | 1450.0 len 760 start 2.0 m apart, hits ["82/82"]
+    side 1 [-1] one piece
+    all rails, side 0: start 2.0 m apart, hits [] / start 2.0 m apart, hits ["82/82"]
+    all rails, side 1: one piece
+trainsworld-polska-day-15922.save | node 2416, 4 pieces | moves (3, 0) (4, 1) | stops crossing
+    side 0 [0] 2994.0 len 58 | 2996.1 len 58 start 0.0 m apart, hits ["0/0"]
+    side 1 [-1] 2447.0 len 152 | 2449.1 len 148 start 0.0 m apart, hits ["0/0"]
+    all rails, side 0: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits ["58/58 meet-beyond"]
+    all rails, side 1: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits []
+trainsworld-polska-day-15922.save | node 2416, 4 pieces | moves (3, 0) (5, 2) | stops crossing
+    side 0 [-1] 2994.0 len 58 | 2996.0 len 58 start 4.0 m apart, hits ["58/58 meet-beyond"]
+    side 1 [-1] 2447.0 len 152 | 2449.0 len 148 start 4.0 m apart, hits []
+    all rails, side 0: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits ["58/58 meet-beyond"]
+    all rails, side 1: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits []
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | node 1272, 4 pieces | moves (0, 2) (4, 5) | stops crossing
+    side 0 [1] 1188.1 len 620 | 1262.0 len 233 start 0.0 m apart, hits ["0/0"]
+    side 1 [0] 1261.1 len 58 | 10617.0 len 58 start 0.0 m apart, hits ["0/0"]
+    all rails, side 0: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits []
+    all rails, side 1: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits ["58/58 meet-beyond"]
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | node 1272, 4 pieces | moves (1, 3) (4, 5) | stops crossing
+    side 0 [1] 1188.0 len 620 | 1262.0 len 233 start 4.0 m apart, hits []
+    side 1 [1] 1261.0 len 58 | 10617.0 len 58 start 4.0 m apart, hits ["58/58 meet-beyond"]
+    all rails, side 0: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits []
+    all rails, side 1: start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits ["58/58 meet-beyond"]
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | node 1747, 3 pieces | moves (2, 0) (5, 1) | stops crossing
+    side 0 [1] 1736.1 len 81 | 10897.0 len 164 start 4.0 m apart, hits []
+    side 1 [1] one piece
+    all rails, side 0: start 0.0 m apart, hits [] / start 4.0 m apart, hits [] / start 4.0 m apart, hits ["61/61"] / start 0.0 m apart, hits ["0/0"]
+    all rails, side 1: one piece
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | node 1747, 3 pieces | moves (3, 1) (4, 0) | starts crossing
+    side 0 [1] 1736.0 len 81 | 10897.1 len 164 start 4.0 m apart, hits ["61/61"]
+    side 1 [-1] one piece
+    all rails, side 0: start 0.0 m apart, hits [] / start 4.0 m apart, hits [] / start 4.0 m apart, hits ["61/61"] / start 0.0 m apart, hits ["0/0"]
+    all rails, side 1: one piece
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | node 6408, 3 pieces | moves (0, 2) (1, 4) | starts crossing
+    side 0 [-1] one piece
+    side 1 [1] 6388.1 len 114 | 6443.1 len 193 start 4.0 m apart, hits ["61/61"]
+    all rails, side 0: one piece
+    all rails, side 1: start 4.0 m apart, hits ["61/61"] / start 0.0 m apart, hits ["0/0"] / start 0.0 m apart, hits [] / start 4.0 m apart, hits []
+trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save | node 6408, 3 pieces | moves (0, 5) (1, 3) | stops crossing
+    side 0 [-1] one piece
+    side 1 [-1] 6443.0 len 193 | 6388.0 len 114 start 4.0 m apart, hits []
+    all rails, side 0: one piece
+    all rails, side 1: start 4.0 m apart, hits ["61/61"] / start 0.0 m apart, hits [] / start 0.0 m apart, hits ["0/0"] / start 4.0 m apart, hits []

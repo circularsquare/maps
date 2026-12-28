@@ -115,7 +115,7 @@ pub(crate) fn slow_metres(stretches: &[(f64, bool)]) -> Vec<f64> {
 }
 
 /// The entry `p` runs the other way: the same piece, track and part.
-fn flip(p: PathEntry) -> PathEntry {
+pub(in crate::track) fn flip(p: PathEntry) -> PathEntry {
     entry_field(path_edge(p), path_key(p), part_field(p), 1 - path_dir(p))
 }
 
@@ -266,14 +266,15 @@ impl Network {
         st
     }
 
-    fn stub_track(&self, e: u32, count: usize) -> bool {
-        count >= 2 || (count == 1 && self.edge_way(e) != 0)
+    /// Whether a stub walk can take track `slot` of piece `e`, `count` its tracks in use: a lone one only where it is one-way.
+    fn stub_track(&self, e: u32, slot: usize, count: usize) -> bool {
+        count >= 2 || (count == 1 && matches!(self.slot_way(e, slot), WAY_AB | WAY_BA))
     }
 
     fn stub_entry(&self, s: u32, w: u32, single: usize, c: u32, slot: usize) -> Option<(PathEntry, PathEntry, PathEntry, usize)> {
         let e = c >> 1;
         let count = self.line_slots(e, false).len();
-        if !self.stub_track(e, count) {
+        if !self.stub_track(e, slot, count) {
             return None;
         }
         let rec_key = self.edge_recs[e as usize].recs()[slot].key;
@@ -414,7 +415,9 @@ impl Network {
         while let Some((p, mut out, distance, mut forked, mut passed)) = pending.pop() {
             let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
             let count = self.line_slots(e, false).len();
-            if !self.stub_track(e, count) || out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
+            let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
+            let slot = slot as usize;
+            if !self.stub_track(e, slot, count) || out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
                 continue;
             }
             // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
@@ -422,8 +425,6 @@ impl Network {
             if forked && distance > super::throat::THROAT_MAX_M {
                 continue;
             }
-            let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
-            let slot = slot as usize;
             out.push(p);
             // T-8074: single track drawn on this piece doesn't cut it until it is built (T-7422), so what the walk passes
             // inside `p` is marked here; it goes on, for lines running already

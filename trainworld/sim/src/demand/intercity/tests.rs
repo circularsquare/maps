@@ -74,11 +74,10 @@ fn intercity_trips_towards_an_unsearched_station_are_counted() {
     let full = skims_for(g, p, &a.want);
     let all = a.want.len();
     assert!(all > 1);
-    let mut part = skims_for(g, p, &(0..all).map(|i| i == 0).collect::<Vec<_>>());
-    part.r = full.r.clone();
+    let part = skims_for(g, p, &(0..all).map(|i| i == 0).collect::<Vec<_>>());
     KNOWN_DROPS.with(|k| k.set(true));
     DROP_LOG.with(|l| l.borrow_mut().clear());
-    let pass = a.pass_on(g, p, 1, &part, ix);
+    let pass = a.pass_window(g, p, 1, ix, Columns::Lent(&full, &part), &a.win);
     let logged: f64 = DROP_LOG.with(|l| l.borrow().iter().map(|e| e.1).sum());
     assert!(pass.loads.dropped > 0.0, "nothing counted");
     assert!((pass.loads.dropped - logged).abs() <= 1e-3 * logged, "counted {}, logged {logged}", pass.loads.dropped);
@@ -699,7 +698,7 @@ fn rides_nest_with_walks() {
 #[test]
 fn another_station_never_makes_rail_dearer() {
     let inf = f32::INFINITY;
-    let sk = Skims { s: 3, n: 3, r: vec![0., inf, 30., inf, 0., 45., inf, inf, 0.], walk: vec![], walk_max: vec![], slot: vec![], next: vec![], board: vec![], order: vec![], change: vec![], entry: vec![], start: vec![], share: vec![], entry_dep: vec![], entries: true };
+    let (to_1, to_2) = ([inf, 0., inf], [30., 45., 0.]);
     let p = Params::default();
     let theta = p.band_unsoftened(p.n_bands() - 1);
     let list = |walks: &[(usize, f32)]| {
@@ -711,8 +710,8 @@ fn another_station_never_makes_rail_dearer() {
     let mut terms = vec![];
     for car in [60f32, 200., 600.] {
         let th = p.soften(theta, car);
-        let (one, _) = rail_logsum(&sk.r, sk.s, 0., &list(&[(0, 10.)]), &[(2, 1.)], p.beta, th, &mut terms);
-        let (two, _) = rail_logsum(&sk.r, sk.s, 0., &list(&[(0, 10.), (1, 5.)]), &[(2, 1.)], p.beta, th, &mut terms);
+        let (one, _) = rail_logsum_cols(&[(&to_2, &[], 0.)], 0., &list(&[(0, 10.)]), &[(2, 1.)], p.beta, th, None, &mut terms);
+        let (two, _) = rail_logsum_cols(&[(&to_2, &[], 0.)], 0., &list(&[(0, 10.), (1, 5.)]), &[(2, 1.)], p.beta, th, None, &mut terms);
         assert!((one - 40.).abs() < 1e-3, "{one}");
         assert!(two <= one && two > one - 5., "the car at {car}: {one} alone, {two} with the metro stop");
     }
@@ -2237,7 +2236,7 @@ pub(crate) fn real_world(root: &str, ids: Option<&[&str]>) -> String {
 fn regional_station_pairs_take_the_local_scale() {
     // stations 0 and 1 near the home, 2 at work: 0 -> 2 costs 30, 1 -> 2 costs 33
     let inf = f32::INFINITY;
-    let sk = Skims { s: 3, n: 3, r: vec![0., inf, 30., inf, 0., 33., inf, inf, 0.], walk: vec![], walk_max: vec![], slot: vec![], next: vec![], board: vec![], order: vec![], change: vec![], entry: vec![], start: vec![], share: vec![], entry_dep: vec![], entries: true };
+    let (to_1, to_2) = ([inf, 0., inf], [30., 33., 0.]);
     let p = Params::default();
     // a pair whose car takes 60 perceived minutes, past 12 km: the band's scale, not softened
     let th = p.soften(p.band_unsoftened(p.band_of_d2(20e3 * 20e3)), 60.);
@@ -2245,12 +2244,12 @@ fn regional_station_pairs_take_the_local_scale() {
     // 5 perceived minutes to either station
     let w = (-p.beta * 5.0f32).exp();
     let mut terms = vec![];
-    let (c, sum) = rail_logsum(&sk.r, sk.s, 0., &[(0, w), (1, w)], &[(2, 1.)], p.beta, th, &mut terms);
+    let (c, sum) = rail_logsum_cols(&[(&to_2, &[], 0.)], 0., &[(0, w), (1, w)], &[(2, 1.)], p.beta, th, None, &mut terms);
     let share = terms[0].2 / sum;
     assert!((share - 1. / (1. + (-1f64).exp())).abs() < 1e-4, "3 minutes at a third: {share}");
     let want = 5. + 30. - (1. + (-1f32).exp()).ln() / th;
     assert!((c - want).abs() < 1e-3, "{c} against {want}");
-    let (c, sum) = rail_logsum(&sk.r, sk.s, 0., &[(1, w)], &[(1, 1.)], p.beta, th, &mut terms);
+    let (c, sum) = rail_logsum_cols(&[(&to_1, &[], 0.)], 0., &[(1, w)], &[(1, 1.)], p.beta, th, None, &mut terms);
     assert!(c.is_infinite() && sum == 0. && terms.is_empty(), "no route");
 }
 /// T-780: each curve worked out once gives every zone pair's trips to the bit.
@@ -2770,19 +2769,19 @@ fn compact_columns_give_back_the_numbers_they_were_given() {
 /// group's own logsum, and on it at the mean.
 #[test]
 fn a_rail_mix_follows_each_groups_own_logsum() {
-    let s = 4;
-    // stations 0, 1 at home, 2, 3 at work; route costs with the fare at weight 1, and fares
-    let r = vec![0., 9., 62., 75., 9., 0., 70., 66., 62., 70., 0., 8., 75., 66., 8., 0.];
-    let km = vec![0., 2., 40., 55., 2., 0., 52., 47., 40., 52., 0., 3., 55., 47., 3., 0.];
-    let fx = FareX { dist: &km, base: 1.5 };
+    // stations 0, 1 at home, 2, 3 at work; route costs towards the last two with the fare at weight 1, and fares
+    let r = [[62., 70., 0., 8.], [75., 66., 8., 0.]];
+    let km = [[40., 52., 0., 3.], [55., 47., 3., 0.]];
+    let fx = FareX { base: 1.5 };
     let (a, b) = ([(0usize, 0.6f32), (1, 0.3)], [(2usize, 0.5f32), (3, 0.4)]);
     let (beta, th) = (0.1f32, 0.3f32);
+    let cols: Vec<EndCol> = (0..2).map(|j| (&r[j][..], &km[j][..], (b[j].1 as f64).ln())).collect();
     let (mut terms, mut fares) = (vec![], vec![]);
-    let mix = rail_mix_x(&r, s, 0., &a, &b, beta, th, Some(&fx), -0.6, &mut terms, &mut fares);
-    let (c0, _) = rail_logsum_x(&r, s, 0., &a, &b, beta, th, Some((&fx, -0.6)), &mut vec![]);
+    let mix = rail_mix_cols(&cols, 0., &a, &b, beta, th, Some(&fx), -0.6, &mut terms, &mut fares);
+    let (c0, _) = rail_logsum_cols(&cols, 0., &a, &b, beta, th, Some((&fx, -0.6)), &mut vec![]);
     assert!((mix.at(-0.6, th) - c0).abs() < 1e-3);
     for (d, t) in [(-0.4, 0.27f32), (-0.75, 0.33), (-0.5, 0.3)] {
-        let (c, _) = rail_logsum_x(&r, s, 0., &a, &b, beta, t, Some((&fx, d)), &mut vec![]);
+        let (c, _) = rail_logsum_cols(&cols, 0., &a, &b, beta, t, Some((&fx, d)), &mut vec![]);
         assert!((mix.at(d, t) - c).abs() < 0.01 * c, "d {d} th {t}: {} against {c}", mix.at(d, t));
     }
 }
@@ -3297,8 +3296,9 @@ fn income_groups_weigh_the_limited_fare() {
     let per = a.per(0).unwrap();
     let g = &per.g;
     let sk = skims_for(g, &per.p, &[true; 5]);
-    let fares = a.pair_km(g, &[true; 5], |dst| Some(sk.strategy(sk.slot[dst] as usize)));
-    assert!(((fares[4] + per.p.fare_min) / per.p.fare_w - 520.).abs() < 0.001);
+    let mut fares = vec![];
+    a.fare_col(g, sk.strategy(sk.slot[4] as usize), 4, &mut fares, &mut vec![], &mut vec![]);
+    assert!(((fares[0] + per.p.fare_min) / per.p.fare_w - 520.).abs() < 0.001);
 }
 
 // docs/regional.md "Sites, pairs and what is solved"

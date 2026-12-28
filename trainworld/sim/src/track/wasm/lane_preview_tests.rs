@@ -473,17 +473,15 @@ fn t6081_a_quad_into_a_junction_pairs_one_to_one() {
     // The quad's own moves at `far` do not cross each other (the west siding double forms a flat Y with `east_d1`).
     let nt = a.w.net.node_compiled(far);
     let p = &a.w.net.node_ports[far as usize];
-    let q_moves: Vec<(f32, f32)> = nt.moves.iter().filter_map(|&(f, t)| {
+    let q_moves: Vec<_> = nt.moves.iter().filter(|&&(f, t)| {
         let (ef, et) = (&nt.ends[f as usize], &nt.ends[t as usize]);
         let (pf, pt) = (p.end[ef.port.real(p).unwrap()] >> 1, p.end[et.port.real(p).unwrap()] >> 1);
-        if pf == new_q { Some((ef.pos, et.pos)) } else if pt == new_q { Some((et.pos, ef.pos)) } else { None }
-    }).collect();
+        pf == new_q || pt == new_q
+    }).map(|&(f, t)| a.w.net.move_ends(far, (f as usize, t as usize))).collect();
     assert_eq!(q_moves.len(), 4, "all 4 quad tracks have a move at far");
     for i in 0..q_moves.len() {
         for j in i + 1..q_moves.len() {
-            let (q1, e1) = q_moves[i];
-            let (q2, e2) = q_moves[j];
-            assert!((q1 - q2) * (e1 - e2) > 0.0, "quad moves cross: {:?} vs {:?}", q_moves[i], q_moves[j]);
+            assert!(!a.w.net.moves_cross(far, q_moves[i], q_moves[j]), "quad moves cross: {:?} vs {:?}", q_moves[i], q_moves[j]);
         }
     }
 }

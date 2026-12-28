@@ -83,6 +83,70 @@ fn t6416_four_singles_between_quads_cross_nothing() {
         // where the double's line meets the pair's, which is that of the single drawn first
         assert!((c.x - 1800.0 - c.y / 5.0).abs() < 0.001 && (c.y - a.w.net.line_end(c.e1, 0).1).abs() < 0.001, "{c:?}");
     }
+    let found = [0.0, 40.0].map(throat);
+    assert_eq!(found, [vec![], vec![]], "moves on tracks 1-3 crossing moves on 4-7, throat straight and curved");
+}
+
+/// Seven platform tracks ending at one node: a quad on from tracks 4-7, and singles from 1, 2 and 3 meeting again
+/// within 110 m in a double beside it. The quad turns `turn` degrees left, over the end of the singles' own pieces.
+/// The track pairs (one of 1-3, one of 4-7) whose moves cross.
+fn throat(turn: f64) -> Vec<(usize, usize)> {
+    let mut a = api(true);
+    let k = kk(a.w.net.frame().scaled(), 0.0);
+    let at = |(x, y): (f64, f64)| free(x * k, y * k);
+    let (r, th) = (400.0, turn.to_radians());
+    assert_eq!(a.add_route(&ends(at((-1200.0, 0.0)), at((0.0, 0.0))), &[], 7, false), 0, "{}", a.issues());
+    let n = node_near(&a, 0.0, 0.0);
+    let half = r * (th / 2.0).tan();
+    let start = 200.0 - half;
+    let far = |c: (f64, f64)| (c.0 + 900.0 * th.cos(), c.1 + 900.0 * th.sin());
+    let corner = |c: (f64, f64), r: f64| if turn == 0.0 { vec![] } else { vec![c.0 * k, c.1 * k, r * k, 0.0] };
+    a.set_route_join(&[0.0, -6.0 * k, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), at(far((200.0, -6.0)))), &corner((200.0, -6.0), r), 4, false), 0, "{turn}: {}", a.issues());
+    // the double's line runs 14 m left of the quad's, from 110 m out
+    let rd = r - 14.0;
+    let bent = if turn == 0.0 { 0.0 } else { ((110.0 - start) / rd).asin() };
+    let from = (110.0, 8.0 + rd * (1.0 - bent.cos()));
+    let leg = rd * ((th - bent) / 2.0).tan();
+    let mid = (from.0 + leg * bent.cos(), from.1 + leg * bent.sin());
+    a.set_route_join(&[]);
+    assert_eq!(a.add_route(&ends(at(from), at(far(mid))), &corner(mid, rd), 2, false), 0, "{turn}: {}", a.issues());
+    let m = node_near(&a, from.0 * k, from.1 * k);
+    let mut first = 0;
+    for (y, side) in [(12.0, 2.0), (4.0, -2.0)] {
+        let to = (from.0 - side * bent.sin(), from.1 + side * bent.cos());
+        a.set_route_join(&[0.0, y * k, to.0 * k, to.1 * k]);
+        assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "{turn}, {y}: {}", a.issues());
+        if side > 0.0 { first = a.route_pieces[0]; }
+    }
+    let (x, y, _) = a.w.net.track_pos_at(first, a.w.net.edge_recs[first as usize].recs()[0].key, 35.0);
+    a.set_route_join(&[0.0, 8.0 * k, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), [2.0, first as f64, x, y, 0.0]), &[], 1, false), 0, "{turn}: {}", a.issues());
+    a.set_route_join(&[]);
+    let e = seven_end(&a, n);
+    assert_eq!(a.add_station_as(2, e, -160.0 * k, 0.0, 200, "Throat".into(), super::stations::TEMPLATE_OUTER, 7, -160.0 * k, 0.0), 0, "{turn}: {}", a.issues());
+
+    let net = &a.w.net;
+    let e = seven_end(&a, n);
+    let nt = net.node_compiled(n);
+    let slot = |(i, j): (usize, usize)| [i, j].iter().map(|&i| net.track(nt.ends[i].track)).find(|t| t.piece == e).map(|t| net.edge_recs[e as usize].slot_of(t.key).unwrap() as usize + 1).unwrap();
+    let moves: Vec<_> = net.junction_moves(n).map(|m| (slot(m), net.move_ends(n, m))).collect();
+    let mut out = vec![];
+    for &(s, x) in &moves {
+        for &(t, y) in &moves {
+            if s <= 3 && t >= 4 && net.moves_cross(n, x, y) {
+                out.push((s, t));
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// The seven-track piece ending at `n`.
+fn seven_end(a: &TrackApi, n: u32) -> u32 {
+    a.w.net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).find(|&e| a.w.net.edge_tracks[e as usize] == 7).unwrap()
 }
 
 /// The point on track nearest (x, y), as a route end there.
