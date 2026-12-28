@@ -17,7 +17,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
-- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
+- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800 (taking, 2026-12-28, agent t5885)
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
 - T-5933 [P2] {L:world-tooling} Res-9 and joint files move out of data/work
@@ -30,9 +30,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md. No landing is in yet (T-7700 and T-7697 shortened some of the docs). Next, one after another: who travels and calendar, mode choice and capacity, long trips and borders, then counting it like track's. Not beside T-7697's row C. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
-- T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
-  - Context: checks/runner_fixes.py's 'a stuck browser session costs minutes, not the gate' fixture fails on clean master 167d23c9f (after T-6885 raised the gate game wait to 600 s): hang1 reports no progress for 0 min, 131 s. Cleanup also hits WinError 32 on a browser log. Found by t6920 (r-30d46edf). Decide whether the check or the runner is wrong.
-  - Goal: The runner check passes on master again, so a stuck browser in a gate is caught by a check that works.
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
@@ -111,7 +108,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
 - T-7970 [P2] {L:edit-speed} {waits:T-7751's second part, then a new count} One search lays all the crossovers a stop click needs
-  - Context: Landing 1 is in: a trip's crossovers are laid whole from one search (Boston's line 60 at 5515 from 333 to 249 G a click). Its landing 2 (crossovers that can't be laid aren't offered) is now T-7751 landing 2, notes/T-7751-plan2.md. Left here: count 5515's trial build again after it, then close or say what is left
+  - Context: Landing 1 is in: a trip's crossovers are laid whole from one search. Landing 2 went in with T-7751 landing 2. Left: count 5515's clicks again on master (part 5 of notes/T-7751-count-l3.md), then close or say what is left
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
@@ -393,9 +390,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
-  - Context: Landing 2 is in: the search and the laying of a turn ask one function whether its crossover fits. Left is landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28. Then offers after track is drawn (T-7769) and what is left of T-7406, T-7338 and T-6903 (notes/T-7751-plan2.md).
-  - Goal: One function gives place, time saved or reason; the game finds room wherever the player's own tool does; after any edit a line gets its needed crossover and quicker offers.
+- T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay
+  - Context: Landings 1 and 2 are in: one function answers whether a turn's crossover fits. Before landing 3, a count on real saves (notes/T-7751-count-l3.md): which lines would still gain a crossover and why they lack it, with T-7962's four lines and Warsaw line 4. Then a plan for that shape, or close this with the table as the reason
+  - Goal: After any edit a line has the crossover a stop click would lay, or a count shows none is missing
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed). Landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28; the 4 saved lines in notes/T-7960.md
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
@@ -502,7 +499,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8107 [P3] {L:track-rework} {after:T-8099} Trains turn where a single joins one of two tracks
   - Context: From T-8099. Where a two-way single joins only one track of a double, trains get no turn at the station past it, so the game refuses it as one-way. Cause found 12-28: stub_track reads the direction from a field only single track fills. Plan notes/T-8107-plan.md, one condition, under an hour
   - Goal: Trains turn at such a station and run back to the single
-- T-8108 [P3] {L:track-rework} {after:T-8057} A branch dragged along climbing track ends at its level
+- T-8108 [P3] {L:track-rework} {waits:cloud builder 2} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game. Plan: notes/T-8108-plan.md (Sonnet, about an hour).
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
