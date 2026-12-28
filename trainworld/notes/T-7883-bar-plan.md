@@ -16,8 +16,9 @@ A Cable car button in the track bar and in the Modes window under Own track, unt
 
 What is missing is a tower where the cable goes straight on, since `cable_towers` puts a piece's end halfway between two. New rule, shorter than the old one:
 
-- A tower stands at every corner and at every end of a piece, one per node.
-- A node gives its tower up when a piece at it has a corner within 40 m of that end: that corner is the same click's bend.
+- **One bend, one tower.** Corners of a piece less than 40 m apart along it are one bend, and its tower stands in the middle of it. A click at a right angle needs one: `tangent_arc` turns about 95 degrees to reach it and makes two corners 27 m apart.
+- A tower stands at every bend and at every end of a piece, one per node.
+- A node gives its tower up when a piece at it has its first corner within 40 m of that end: that bend is the same click's.
 - Between two of those, as few as leave no gap over `TOWER_GAP_M`, evenly spaced. None within `TOWER_STATION_M` of a stop, as now.
 
 The halfway case for piece ends goes. The tower counts and places in `t7883_cabins_go_round_at_both_ends` change with it: approved, list old and new.
@@ -25,7 +26,7 @@ The halfway case for piece ends goes. The tower counts and places in `t7883_cabi
 **The station tool snaps to a clicked tower already**: it snaps to a node on the track, and a click is a node. Towers in between don't pull; the station goes where it is clicked.
 **No towers on the ghost**: a click lays the piece at once and its towers show then. (Reverses "towers while drawing" in the design; one preview less.)
 
-**Check first, before anything else**: one cable of four clicks (straight on, 30 degrees, 90 degrees), one picture. If the cable swings wide of a click or a tower stands visibly off the bend, stop and report.
+**Check first, before anything else**: one cable of clicks going straight on, 30 degrees off and 90 degrees off, one picture. Each click after the first shows one tower. If the cable swings wide of a click or a tower stands visibly off the bend, stop and report.
 
 ## 2. The bar
 
@@ -42,6 +43,8 @@ Row `cable` in `TRACK_TYPES` after rubberTyred: mode `cable`, look `cable`, `sna
 ## 3. Its own mode everywhere
 
 `cable` in `TransitMode`, `TRANSIT_TYPES`, `MODES`, `GearMode`, `ModeIconKey`, `MODE_BIT` (128), `LOOK_MODES`, the rail set in lineVisibility.ts (next to monorail and rubberTyred). Stage 1's stand-ins go: `cabin: "train"` in trainTypes.ts, `mode: "train"` in fleets.ts, the `cars` case in MoneyTab.tsx, `blueprint.lengthLevel` in Blueprint.tsx, the `cabin` exception in trainPicks.test.ts. `TRANSIT_TYPES` goes in after monorail.
+
+**Hiding cable cars hides their towers**: towers are marks, and gradeMarks.ts reads the hidden levels and blueprints but not the hidden modes. A tower isn't drawn while `hidden.modes` has the cable's bit.
 
 Check that nothing keeps the mode bits in 7 bits or a signed byte: 128 is the eighth.
 
@@ -64,13 +67,17 @@ Today a cable gives `Issue::Tracks` for everything ("That track layout isn't val
 - reroute.rs, `ring_shared` (a second line, or joining two cables with a line each): Shared
 - validate.rs `check_edge` (one track, a third track, a changed way): Pair
 
-platforms.rs near 1010 matches the ring case of `Tracks`; it and the other matches (history.rs, rebuild.rs, copy.rs, reroute.rs, crossings.rs) take the new one. `t7883_what_a_cable_refuses` asks for the new reasons. `FlatCrossing` with a cable in it is keyed `FlatCrossing:Cable`.
+platforms.rs near 1010 matches the ring case of `Tracks`; it and the other matches (history.rs, rebuild.rs, copy.rs, reroute.rs, crossings.rs) take the new one. `t7883_what_a_cable_refuses` asks for the new reasons, and for the key of a cable drawn across train track.
+
+**A crossing on the cable's own level**: `Issue::FlatCrossing` gets `cable: bool`, set where the issue is made (validate.rs `crossing_issue`, and rebuild.rs near 833 from the net it reads), and is keyed `FlatCrossing:Cable`. It has to be in the issue: `issue_kinds` runs after the trial edit is taken back, when the new piece is no longer in the net. `Issue::Cable` carries its `why` for the same reason. Never look a kind up in `issue_kind`.
+
+issues.ts takes both `JoinsOwnOnly:Cable` and `KeepsKind:Cable` to `issues.cableJoin`, as monorail's two.
 
 **Water: the 1 km limit goes, and `water_span_m` with it.** It was mine, never hers, and real cables don't fit it: the one to Hon Thom in Vietnam runs 7.9 km across the sea on 6 towers, some of them on islets (Doppelmayr, Nhan Dan). A cable takes the 30 km limit every viaduct has. One rule and one column less. The test's "1.2 km of water" case becomes allowed: approved.
 
 ## 6. The 12 s gap
 
-- The line panel's limit has place kind -1 for it, "no track". It gets its own sentence (`schedule.limitCable`).
+- The line panel's limit has place kind -1 for it, "no track". It gets its own sentence (`schedule.limitCable`): `limitsFrom` in LineInspector.tsx makes the `Limit` from the kind, so it says there that this one is the cable's, and `limitText` picks the sentence.
 - **Exact daily timetable**: it isn't held to 12 s today. Look at where an exact day's count is limited (`with_max_tph`); if the same floor fits there in a line, add it. If not, say so and leave it.
 
 ## Strings (new, for Anita's review)
@@ -85,13 +92,13 @@ platforms.rs near 1010 matches the ring case of `Tracks`; it and the other match
 | issues.cableBranch | A cable can't branch. |
 | issues.cableShared | Only one line can run on a cable. |
 | issues.cablePair | A cable always has two sides, one each way. |
-| issues.cableCrossing | A cable can't cross track on its own level. Put one of them on another level. |
+| issues.cableCrossing | A cable can't cross track on its own level. |
 | schedule.limitCable | Cabins can't be closer than {time} apart. |
 | moneyTab.cableCarTip | A cabin costs {price}. Running costs {cost} per {unit}. Cable car lines use only these. |
 
-Changed, one case each: moneyTab.fleetName (Cable car cabins), lineInspector.sub and brokenSub (cable car), stationInspector.scheduledMode (# scheduled cabin / cabins), widgets.modeToggle (Hide cable cars / Show cable cars), trackInspector.kind (cable) and trackInspector.name (Cable). All 16 languages, context.json, no changelog item of its own beyond the new modes' one.
+Changed, one case each: moneyTab.fleetName (Cable car cabins), lineInspector.sub and brokenSub (their case is the train type, so `cabin {cable car}`), stationInspector.scheduledMode (# scheduled cabin / cabins), widgets.modeToggle (Hide cable cars / Show cable cars), trackInspector.kind (`cable {cable}`) and trackInspector.name (`cable {Cable}`). All 16 languages, context.json, no changelog item of its own beyond the new modes' one.
 
-**Not here: "trains" where a cable car has cabins** ("62 trains"). `Vehicle` has four nouns and 122 texts choose by them, most with "boat" as what is left over, so a fifth noun means going through all 122 in 16 languages. A task of its own, before 0.6 is published. Until then a cable car line says trains, as a monorail does.
+**Not here: "trains" where a cable car has cabins** ("62 trains"). `Vehicle` has four nouns and 122 texts choose by them, most with "boat" as what is left over, so a fifth noun means going through all 122 in 16 languages. T-8117, before 0.6 is published. Until then a cable car line says trains, as a monorail does.
 
 ## Goals
 
@@ -108,8 +115,8 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 
 - Rust: `t7883_what_a_cable_refuses` (reasons, water), `t7883_cabins_go_round_at_both_ends` (towers), params.rs's station prices (three old kinds unchanged, a cable 10 at +1, +3 and +30, wet and dry).
 - App: trackKinds, stationKinds, fleets and trainPicks tests take the cable's rows.
-- Game run with the real bar: tick Cable car, pick it (level +3), five clicks with a turn, over a rail line at ground, three stations with key 2, a line, Construct, cabins running. Then pick Train: the level is back at the player's own.
-- Pictures for Anita in `artifacts/trainworld/review/`: the bar with the button, and the cable being drawn.
+- Game run with the real bar: tick Cable car, pick it (level +3), five clicks with a turn, over a rail line at ground, three stations with key 2, a line, Construct, cabins running. Hide cable cars: cables, cabins and towers go. Then pick Train: the level is back at the player's own.
+- Pictures for Anita in the worker's own scratch folder, `artifacts/trainworld/scratch/<tree>`: the bar with the button, and the cable being drawn.
 
 ## Production files
 
@@ -117,6 +124,7 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 - `trainworld/sim/src/track/cost.rs#station_cost_k`
 - `trainworld/sim/src/track/net.rs#Issue`
 - `trainworld/sim/src/track/net/validate.rs#*`
+- `trainworld/sim/src/track/net/move_plan.rs#*`
 - `trainworld/sim/src/track/world/reroute.rs#*`
 - `trainworld/sim/src/track/world/history.rs#*`
 - `trainworld/sim/src/track/world/settle.rs#with_max_tph`
@@ -144,10 +152,13 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 - `trainworld/app/src/map/visibility.ts#*`
 - `trainworld/app/src/map/icons.tsx#*`
 - `trainworld/app/src/map/trackDraw.ts#*`
+- `trainworld/app/src/map/gradeMarks.ts#*`
+- `trainworld/app/src/map/rendererDraw.ts#*`
 - `trainworld/app/src/ui/ToolBar.tsx#*`
 - `trainworld/app/src/ui/Blueprint.tsx#*`
 - `trainworld/app/src/ui/MoneyTab.tsx#*`
 - `trainworld/app/src/ui/inspector/schedule.tsx#*`
+- `trainworld/app/src/ui/inspector/LineInspector.tsx#limitsFrom`
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/messages/ar.json`
@@ -189,3 +200,5 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 ## Done when
 
 A player ticks Cable car, draws one by clicking, puts stations on it, runs a line and reads only the words above when something is refused. Prices as in section 4. No stand-in from stage 1 is left. Docs say it.
+
+Checked 12-28 (notes/T-7883-bar-check.md): simplest, five gaps, all folded in above.
