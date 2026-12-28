@@ -193,7 +193,7 @@ Rule R22 says: "Each end of an open line is one stop shared by both runs: the ar
 - `trainworld/sim/src/track/wasm/stopchip.rs#*`
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md`, `trainworld/docs/code-map.md`
 
-C2's and C3's are in their sections. No new source file; one new test save outside the repo, t7155-unjoined.save in artifacts/trainworld/saves (section 13).
+C2's and C3's are in their sections. No new source file; one new test save outside the repo (section 13).
 
 ## 13. Done when (C1; C2 takes it over but for the two t7155 points)
 
