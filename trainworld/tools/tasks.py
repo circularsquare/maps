@@ -36,7 +36,7 @@ starts an agent: puts it on the board and takes all requested tasks unless --ben
 asks or releases. A writing launch with --tree is refused when
 a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row) or its plan is not committed at HEAD (uncommitted_plan_error), or when
 checks/overlap.mjs finds its --files (stored on the board row; code files must be `path#fn1#fn2` / `#use` or `path#*` for a whole file, no folders, other files as paths) meet another open tree's changed or declared parts or the main tree's
-uncommitted files, or, with no --files, another owner holds a shared hotspot file (T-5761, T-6061, T-6086). A launch with no --task takes
+uncommitted files (T-5761, T-6061). A launch with no --task takes
 the open task whose number its name or tree carries, else goes ahead untasked with a warning (--no-task "<why>" is stored on the row). The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; past RETRY_RUNS runs of a task or tree (tools/run_history.py) a launch is refused
 without --diagnosis "<the premise the failed runs assumed + the observation that tested it + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even

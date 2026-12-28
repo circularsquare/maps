@@ -22,14 +22,6 @@ import { changedKeys, isKeyed } from './l10n-write.mjs';
 import { blobs, changedFiles, isTest } from './line-limit.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-// Files trees change without planning to (the save format, the worker allowlist): a launch that declares no
-// files is refused while another owner holds one of these.
-export const HOTSPOTS = [
-  'trainworld/sim/src/track/save.rs', 'trainworld/sim/src/track/save/encode.rs', 'trainworld/sim/src/track/save/decode.rs',
-  'trainworld/sim/src/track/save/blocks.rs', 'trainworld/sim/src/track/save/blocks/early.rs',
-  'trainworld/sim/src/track/save/blocks/mid.rs', 'trainworld/sim/src/track/save/blocks/late.rs',
-  'trainworld/sim/src/track/net.rs', 'trainworld/tools/worker_allowlist.py',
-];
 export const CHANGELOG = 'trainworld/changelog/next.json';
 export const MAIN = 'the main tree';
 
@@ -471,7 +463,7 @@ export const clashLine = (c) => `${c.file.replace(/^trainworld\//, '')}${c.fns?.
 
 // Why a tree named `name` declaring `declared` may not start, [] lets it start: { line } each, and where another owner
 // holds the files { owner, what } too.
-export function launchBlocks(name, declared, list, hotspots = HOTSPOTS, root = twMaps()) {
+export function launchBlocks(name, declared, list, root = twMaps()) {
   const problems = declProblems(declared, root);
   if (problems.length) return problems.map((line) => ({ line }));
   const mineByFile = new Map();
@@ -508,11 +500,6 @@ export function launchBlocks(name, declared, list, hotspots = HOTSPOTS, root = t
           : `${o.name} already holds ${what} (changed or declared): wait for it to land, or declare other files`;
       out.push({ owner: o.name, what, line });
     }
-    const hot = declared.length ? [] : hotspots.filter((h) => heldFiles.includes(h));
-    if (hot.length) {
-      const what = hot.map((f) => f.replace(/^trainworld\//, '')).join(', ');
-      out.push({ owner: o.name, what, line: `${o.name} holds the shared file(s) ${what}: declare this tree's files with --files (they must not include them), or wait for it to land` });
-    }
   }
   return [...out, ...[...unknownLines].map((line) => ({ line }))];
 }
@@ -525,9 +512,9 @@ function startable(items, root) {
   return items.map(({ tree, entries }) => {
     const { files, refused } = declarable(entries, root, listing);
     // meets: the earlier items whose files would refuse this one once they have started.
-    const meets = earlier.filter((o) => launchBlocks(tree, files, [o], HOTSPOTS, root).some((b) => b.owner)).map((o) => o.name);
+    const meets = earlier.filter((o) => launchBlocks(tree, files, [o], root).some((b) => b.owner)).map((o) => o.name);
     earlier.push({ name: tree, dir: path.join(root, '.tw-trees', tree), changed: [], declared: files, holds: files });
-    return { files, refused, blocks: launchBlocks(tree, files, list, HOTSPOTS, root), meets };
+    return { files, refused, blocks: launchBlocks(tree, files, list, root), meets };
   });
 }
 
@@ -549,7 +536,7 @@ function main() {
   const [cmd, name] = args.filter((a) => a !== '--json');
   if (cmd === 'launch') {
     if (!name) { console.error('overlap.mjs launch <tree> [--files a,b#f] [--maps <dir>]'); process.exit(2); }
-    const why = launchRefusals(name, (files ?? '').split(',').filter((s) => s.trim()), owners(root), HOTSPOTS, root);
+    const why = launchRefusals(name, (files ?? '').split(',').filter((s) => s.trim()), owners(root), root);
     for (const w of why) console.log(`launch refused: ${w}`);
     process.exit(why.length ? 1 : 0);
   }

@@ -117,10 +117,7 @@ class Overlap(unittest.TestCase):
         code, out = self.launch("c", ",".join(declared))   # a holds a shared file
         self.assertEqual(code, 0, out)
 
-    def test_launch_refuses_meeting_files_and_undeclared_while_a_hotspot_is_held(self):
-        code, out = self.launch("c")
-        self.assertEqual(code, 2)
-        self.assertIn("a holds the shared file(s) sim/src/track/save.rs", out)
+    def test_launch_refuses_meeting_files(self):
         code, out = self.launch("c", "sim/src/track/")
         self.assertEqual(code, 2)
         self.assertIn("sim/src/track/ is a folder", out)
@@ -148,6 +145,8 @@ class Overlap(unittest.TestCase):
         self.assertEqual(code, 0, out)
         (row,) = [a for a in tasks.Root(str(self.root)).board()["agents"] if a["name"] == "c"]
         self.assertEqual(row["files"], ["tools/a.py"])
+        code, out = self.launch("c")    # no files, while a holds save.rs
+        self.assertEqual(code, 0, out)
 
     def test_a_tree_whose_code_is_written_holds_only_what_it_changed(self):
         row = {"name": "b", "tree": "b", "files": ["tools/c.py"], "started": "2026-01-01T00:00:00Z"}
