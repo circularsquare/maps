@@ -7,13 +7,6 @@
     "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-19",
-    "title": "The Modes window: anything to change?",
-    "text": "New modes. The Modes window opens with the gray plus in the track bar and compares every mode's speed, room and cost. Picture, already sent to you: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t8002\\sheet-light.png. Is there anything you'd change in how it looks or reads? Monorail's riders per car will still go from 160 to 130 there. It holds nothing up; changes can come after it's in.",
-    "since": "2026-12-28",
-    "by": "newmodes"
-  },
-  {
     "id": "a-2026-12-28-20",
     "title": "Wording of the message an old game shows under 0.6",
     "text": "New modes. The texts of the message an old game shows once, the first time it opens under 0.6 (T-7985). It isn't built yet, so nothing waits on this today.\nTop line: \"Your save was updated for v0.6.\"\nFor High speed lines so close-stopped that Intercity would be faster, with the lines listed under it: \"High speed train acceleration has been lowered, and stops take longer. Consider having these lines skip more stops.\"\nFor Train lines a Metro would run faster, listed the same way: \"12 lines have stations close together. Switch them to Metro? Metro trains speed up faster and stop for less time, but cost about 20% more to run.\" If the switch needs more cars, it adds \"Buys 24 cars for $60M\". Buttons: \"Switch to Metro\" and \"Keep as is\", or only \"Close\" when there are no Train lines to offer.\nAfter a yes: \"Switched 12 lines to Metro\".\nQuestion: are these fine? I'd keep them.",

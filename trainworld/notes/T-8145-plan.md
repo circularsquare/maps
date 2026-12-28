@@ -1,5 +1,12 @@
 # T-8145 plan
 
+**Checked 12-28 (notes/T-8145-check2.md, simplest, pass with fixes), all accepted and part of the plan:**
+- 1b, two routes that both have no route_master: make one with an id that can't collide, name, ref and colour tags copied onto it, and put both routes' `shapes` under
+  its `m<id>` key. Two masters: the dropped one goes out of `el`. The kept name is the form the three turned keep-list rows expect.
+- `UNOPENED` keeps "out of service|disused|abandoned" beside `u/c`; `line_name` keeps its two-argument form for realtracks.py.
+- **1e waits for Anita's yes** (ask a-2026-12-28-26). Without it by the time of the build, leave 1e out; it goes in later on its own.
+- The counting scripts are in artifacts/trainworld/scratch/t8145/ (line1125.sh is the body, line1171.sh the final recount over it).
+
 **Where this differs from what was asked**
 - **Branches, expresses and short runs stay lines of their own**, with one name and one color. The shipped cities do it that way: London has 171 lines under 32 names, New York 111 under 61. Anita put line variants at P4 (T-5456). Only patterns that are the same service become one.
 - **Bengaluru's Pink line stays.** `noritetsu/in_sources.md` says it opened on 2026-11-14.
