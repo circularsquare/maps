@@ -268,43 +268,41 @@ fn t7617_strokes_are_the_direct_curve() {
     assert!(faults.is_empty(), "{} faults\n{}", faults.len(), faults.join("\n"));
 }
 
+/// Between two curves of different size, off one rail of a bundle: the direct stroke, and trains are held to its labels.
 #[test]
-fn t7617_her_helsinki_strokes() {
-    let file = "artifacts/trainworld/scratch/orchestrator/orch15/curve7617/trainsworld-helsinki-day-308.save";
-    let roots = ["/../../../../", "/../../"].map(|up| format!("{}{up}{file}", env!("CARGO_MANIFEST_DIR")));
-    let Some(path) = roots.iter().find(|p| std::path::Path::new(p).is_file()) else {
-        eprintln!("skipped: no {file}");
-        return;
-    };
-    let (level, raw) = crate::track::wasm::mend::mend_tests::load_fixture_save(path).unwrap();
-    let mut a = TrackApi::new(24.94, 60.17, true);
-    a.set_load_level(level);
-    assert!(a.load(&raw));
-    a.set_cash(1e9);
-    a.set_route_hsr(true);
-    a.set_design_speed(320.0);
-    let k = a.w.net.k_at(a.w.net.node_y[1378]);
-    let mut m = Map { a, x: 0.0, y: 0.0, k };
-    let w = usize::from(m.a.w.net.edge_b[1193] == 1378);
-    let from = m.rail(1193, 5, w);
-    let draw = |m: &mut Map, to: u32, radii: [f64; 2], labels: [f64; 2]| {
-        let (a, b) = (at_node(&m.a, 1378), at_node(&m.a, to));
-        let got = stroke(m, a, b, [from, (b[2], b[3], 0.0)], &[], 1);
-        assert_eq!(got.refused, "", "to {to}: {}", m.a.issues());
-        assert!(got.labels.len() == 2 && got.labels.iter().zip(labels).all(|(v, w)| (v - w).abs() < 1.0), "to {to}: labels {:?}, not {labels:?}", got.labels);
+fn t7617_strokes_at_an_angle_hold_trains_to_their_labels() {
+    // Each target's end, metres east and north of the rail the stroke starts on, its heading and length: places from
+    // Anita's Helsinki game.
+    for (to, len, radii, labels) in [
+        ((66.0076, 2.8008, -0.018072), 123.0, [319.0f64, 288.0], [67.0f64, 64.0]),
+        ((65.4733, 16.1724, 0.047726), 59.0, [72.0, 82.0], [32.0, 34.0]),
+    ] {
+        let mut m = map(true);
+        m.a.set_route_hsr(true);
+        m.a.set_design_speed(320.0);
+        let lay = |m: &mut Map, from: Pose, len: f64, tracks: u8| {
+            let far = free(from.0 + len * m.k * from.2.cos(), from.1 + len * m.k * from.2.sin());
+            assert_eq!(m.a.add_route(&ends(free(from.0, from.1), far), &[], tracks, false), 0, "{}", m.a.issues());
+            m.a.route_pieces[0]
+        };
+        let at = (m.x, m.y, -0.006895);
+        let e = lay(&mut m, at, 383.0, 7);
+        let from = m.rail(e, 5, 1);
+        let at = (from.0 + to.0 * m.k, from.1 + to.1 * m.k, to.2);
+        let t = lay(&mut m, at, len, 1);
+        let (a, b) = (m.node(e, 1), m.node(t, 0));
+        let got = stroke(&mut m, a, b, [from, (b[2], b[3], 0.0)], &[], 1);
+        assert_eq!(got.refused, "", "to {to:?}: {}", m.a.issues());
+        assert!(got.labels.len() == 2 && got.labels.iter().zip(labels).all(|(v, w)| (v - w).abs() < 1.0), "to {to:?}: labels {:?}, not {labels:?}", got.labels);
         let r = tightest(&got.mid, m.k);
         let want = radii[0].min(radii[1]);
-        assert!((r - want).abs() < 0.03 * want, "to {to}: {r:.0} m radius, not {want}");
-        assert!((got.mid[0].0 - from.0).hypot(got.mid[0].1 - from.1) / m.k < 1e-3, "to {to}: starts on the clicked rail");
+        assert!((r - want).abs() < 0.03 * want, "to {to:?}: {r:.0} m radius, not {want}");
+        assert!((got.mid[0].0 - from.0).hypot(got.mid[0].1 - from.1) / m.k < 1e-3, "to {to:?}: starts on the clicked rail");
         // what trains are held to is what the labels say
         let net = &m.a.w.net;
         let slowest = got.pieces.iter().flat_map(|&e| net.edge_limits(e, net.v_cap(e))).map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
-        assert!((slowest - labels[0].min(labels[1])).abs() < 1.5, "to {to}: trains are held to {slowest:.0} km/h");
-    };
-    draw(&mut m, 1379, [319.0, 288.0], [67.0, 64.0]);
-    assert_eq!(m.a.undo(), 0);
-    assert_eq!(m.a.delete_edge(1196), 0, "{}", m.a.issues());
-    draw(&mut m, 1382, [72.0, 82.0], [32.0, 34.0]);
+        assert!((slowest - labels[0].min(labels[1])).abs() < 1.5, "to {to:?}: trains are held to {slowest:.0} km/h");
+    }
 }
 
 /// New track moves off its line only to change its spacing, so at no end do all its tracks lie to one side of where their
