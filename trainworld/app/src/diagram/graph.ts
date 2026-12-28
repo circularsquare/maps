@@ -126,8 +126,7 @@ export function drawsBus(ok: boolean, bus: { stops: readonly unknown[] }): boole
   return ok && bus.stops.length >= 2;
 }
 
-/** The rail lines' edges in the order `lineBands` hands them to `besideSamples`, so a call with
- * them is answered from the table the bands just built. */
+/** The rail lines' edges, for `besideSamples`. */
 export function bandEdges(lines: readonly GraphLine[]): number[] {
   const seen = new Set<number>();
   const rail = lines.filter((l) => l.ok && !l.bus && l.path.length).sort((a, b) => a.id - b.id);

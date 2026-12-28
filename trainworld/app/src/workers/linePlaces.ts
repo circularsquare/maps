@@ -1,10 +1,10 @@
-// With `placesOn`, the clock worker's side of the lines' layout. A pass lays out every line at once in a worker of its
+// The clock worker's side of the lines' layout. A pass lays out every line at once in a worker of its
 // own, and shows only if each line still has the very rows the pass was given (`LineRails.key`, compared by reference),
 // and Traffic's widths are still those it was given. A pass is owed whenever neither the one under way nor the last one
 // settled was given the rows and widths of now.
 import wasmUrl from "../wasm/track/sim_bg.wasm?url";
 import { BAND_SHARE } from "../map/bandConstants";
-import { placeLooks, PLACE_STRIDE, placesOn } from "../map/linePlace";
+import { placeLooks, PLACE_STRIDE } from "../map/linePlace";
 import { LINE_K, lineRampPx } from "../map/strokeWidth";
 import { widthsOn } from "../map/trafficHold";
 import { sameBytes } from "../same";
@@ -57,7 +57,7 @@ const ofRows = (rails: ReadonlyMap<number, LineRails>, given: Given | undefined)
 const madeOf = (rails: ReadonlyMap<number, LineRails>, given: Given | undefined) => given?.traffic === traffic && ofRows(rails, given);
 
 /** Whether the lines of `rails` have their places in Line view: a layout of their rows was taken, or failed. */
-export const placesFinal = (rails: ReadonlyMap<number, LineRails>) => !placesOn || !rails.size || ofRows(rails, settled);
+export const placesFinal = (rails: ReadonlyMap<number, LineRails>) => !rails.size || ofRows(rails, settled);
 
 /** Each packed row's width in Traffic, the rows line by line as `joinLines` puts them. */
 function ridersOf({ keys }: Given, { widths, plain, faded }: TrafficWidths, lines: readonly ClockLine[]): Float64Array {
@@ -74,7 +74,7 @@ function ridersOf({ keys }: Given, { widths, plain, faded }: TrafficWidths, line
 /** Lay out the lines of `rails` if a pass is owed, ending one under way for other rows or widths. `lines` are theirs. It
  * begins in the next task, so of the states of one task only the last is laid out. */
 export function askPlaces(rails: ReadonlyMap<number, LineRails>, lines: readonly ClockLine[]) {
-  if (!placesOn || madeOf(rails, running) || madeOf(rails, settled)) return;
+  if (madeOf(rails, running) || madeOf(rails, settled)) return;
   end();
   if (!rails.size && !traffic) return;
   const given: Given = { keys: new Map(Array.from(rails, ([id, lr]) => [id, lr.key])), traffic };

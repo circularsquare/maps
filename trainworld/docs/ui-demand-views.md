@@ -109,7 +109,7 @@ width does not change as the periods pass. At zoom 15 the widest line is about 3
 track sit side by side, each band its own width, so a trunk is their sum (ui-map.md "Lines sharing
 track side by side"). Stations keep their own width [T-239, T-1821], also where a ribbon runs through one.
 
-With `placesOn` (`map/linePlace.ts`) the widths drawn, of rail lines, buses and ferries alike, are always the ones the places on screen were
+The widths drawn, of rail lines, buses and ferries alike, are always the ones the places on screen were
 laid out for (`map/trafficHold.ts`). A rail line has its riders' width while its bundle is closed; as bundles open it thins to Line
 view's width, its riders' width staying as a pale band behind it (ui-map.md "Close in, trains keep to their side").
 Once the game's network is in, Traffic uses the first available figures, including a kept result. An estimate

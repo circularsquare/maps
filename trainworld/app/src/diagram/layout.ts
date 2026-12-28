@@ -10,7 +10,7 @@
 //   the separation (T-2205): the drawing moved, octilinear throughout, until stations keep their
 //   spacing from each other and from other pieces;
 //   the order of the strokes (one per line, lines of a colour on the same track sharing one) on each
-//   piece, by lineBands.ts' pairwise rule.
+//   piece, pair by pair (`order`).
 // Units: metres-like layout units, x east, y north.
 
 import type { DiagramGraph } from "./graph";
@@ -1718,7 +1718,7 @@ function spread(P: Prep, r: Routed): void {
 /** per piece, its strokes (one per line, but for lines of one colour and speed on the same track, which share
  * one) left to right looking from its first node to its last:
  * of two lines, follow both ahead to where they part, and the one turning left goes left; if they
- * never part ahead, look back (lineBands.ts' rule, on the diagram's own positions) */
+ * never part ahead, look back */
 function order(g: DiagramGraph, pieces: Piece[], x: Float64Array, y: Float64Array): void {
   const n = g.key.length;
   const at = g.lines.map((l) => {
@@ -1791,7 +1791,7 @@ function order(g: DiagramGraph, pieces: Piece[], x: Float64Array, y: Float64Arra
       if (!v) v = -walk(la, lb, p[1], p[0]);
       return v || (ia < ib ? -1 : 1);
     };
-    // by how many of the others each is left of, as lineBands does where partings go round a circle
+    // by how many of the others each is left of, since partings can go round a circle
     const wins = new Int32Array(m), c = new Int8Array(m * m);
     for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) {
       const r = cmp(i, j);

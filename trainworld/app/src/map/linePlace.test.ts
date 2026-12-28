@@ -1,6 +1,6 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE, placeAt, placeLodError, placeReach, placeRests, placeScale, setPlaces } from "./linePlace";
+import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE, placeAt, placeLodError, placeReach, placeRests, placeScale } from "./linePlace";
 import { BAND_SHARE, looksAt, placeRow } from "./bandConstants";
 import { bandFold, laneState, viewStrokeSetup } from "./rendererParts";
 import { lineRampPx } from "./strokeWidth";
@@ -24,19 +24,15 @@ for (let k = 0; k < keys.length; k++) table[base + 10 + k] = Math.round(k * PLAC
 {
   // Once 4 m is 7 px on screen lines are drawn on their own tracks, whatever is stored for them.
   for (const lineScale of [0.5, 1, 1.5]) for (let zoom = 12; zoom <= 20; zoom += 0.05) {
-    const lanes = laneState(zoom), flags = { lineBands: true, paint: false, hasTrafficBands: true, lineScale };
+    const lanes = laneState(zoom), flags = { lineBands: true, paint: false, lineScale };
     const line = viewStrokeSetup("line", zoom, lanes, lineScale, flags), traffic = viewStrokeSetup("traffic", zoom, lanes, lineScale, flags);
     if (lanes.gap >= 7) assert(line.bandOn === 0 && line.placed, `lines moved by ${line.bandOn} of their places at ${zoom}`);
     if (lineScale === 1 && lanes.gap <= 5.29) assert(line.bandOn === 1, `bundles open at ${zoom}`);
     assert(line.closed === traffic.closed && line.bandOn === line.closed && traffic.bandOn === 0, "both views part doubles together");
   }
-  // Half the zoom range of the fold with places off, to the same end.
-  const placed = bandFold(8);
-  setPlaces(false);
-  const old = bandFold(8);
-  setPlaces(true);
-  assert(old.start === 4 && old.end === 7 && placed.end === 7, "the fold with places off, and its end, stay");
-  assert(Math.abs(2 * Math.log2(placed.end / placed.start) - Math.log2(old.end / old.start)) < 1e-9, "bundles open over half the fold's zoom range");
+  // Half the zoom range tracks part over (4 to 7 px between them), to the same end.
+  const { start, end } = bandFold(8);
+  assert(end === 7 && Math.abs(2 * Math.log2(end / start) - Math.log2(7 / 4)) < 1e-9, "bundles open over half the zoom range tracks part over");
 }
 {
   const rows = new Int16Array(3 * PLACE_STRIDE);

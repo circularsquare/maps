@@ -10,7 +10,7 @@ import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
 import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
-import { tableOf } from "./strokePost";
+import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
 import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
@@ -227,16 +227,16 @@ export function joinStrokes(parts: Strokes[]): Strokes {
   const m = parts.reduce((a, p) => a + p.count, 0);
   const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane: new Uint8Array(2 * m).fill(LANE_ONE), band: new Int16Array(BAND_STRIDE * m), count: m };
   // Several subsets can reference the same network. Only undo can bring another table.
-  const { field, stride, Ctor } = tableOf(parts), offsets = new Map<Float32Array | Int16Array, number>();
+  const offsets = new Map<Int16Array, number>();
   let size = 0;
-  for (const { [field]: table } of parts) if (table?.length && !offsets.has(table)) {
-    offsets.set(table, size / stride);
-    size += table.length;
+  for (const { places } of parts) if (places?.length && !offsets.has(places)) {
+    offsets.set(places, size / PLACE_STRIDE);
+    size += places.length;
   }
   if (offsets.size) {
-    const [[first]] = offsets, table = offsets.size === 1 ? first : new Ctor(size);
-    if (table !== first) for (const [rows, start] of offsets) table.set(rows, start * stride);
-    Object.assign(out, { [field]: table });
+    const [[first]] = offsets, table = offsets.size === 1 ? first : new Int16Array(size);
+    if (table !== first) for (const [rows, start] of offsets) table.set(rows, start * PLACE_STRIDE);
+    out.places = table;
   }
   let k = 0;
   for (const p of parts) {
@@ -247,8 +247,7 @@ export function joinStrokes(parts: Strokes[]): Strokes {
     out.flags.set(p.flags.subarray(0, p.count), k);
     out.dist.set(p.dist.subarray(0, p.count), k);
     if (p.lane) out.lane!.set(p.lane.subarray(0, 2 * p.count), 2 * k);
-    const table = p[field];
-    if (p.band) copyBands(out.band!, k, p.band, 0, p.count, table && offsets.get(table));
+    if (p.band) copyBands(out.band!, k, p.band, 0, p.count, p.places && offsets.get(p.places));
     k += p.count;
   }
   return out;

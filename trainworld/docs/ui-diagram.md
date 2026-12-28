@@ -349,7 +349,9 @@ by its lowest station node id on the lines. Each rail line becomes the chain of 
 through, first stop to last: its own path's stations (a station at a piece's end, or placed on a piece without
 cutting it inside the stretch of it the line runs, T-4807), and the stations whose platform is within
 35 m of its track and parallel (within about 25 degrees), found from `corridors.ts`' beside table (a
-station's own edges' end samples name the edges beside it, a station placed on a piece the sample it is in). A stop
+station's own edges' end samples name the edges beside it, a station placed on a piece the sample it is in). That table
+samples every edge with lines each 25 m (`SAMPLE_M`), and a sample names the other edges running the same way within
+20 m (`CORRIDOR_M`), or out to 30 m along from where they were within 20 m (`HOLD`). A stop
 none of that finds (its platform on a piece beside that no line runs on) goes where the sim puts it, its metres along
 the path (`stopS`). A complex met again within 300 m with
 one other between is met once. Edges join consecutive complexes of a chain and carry its lines, each with
@@ -448,7 +450,7 @@ those), so every browser, and the Node checks, lay a graph out to the same bits.
   that clears the pair, between its neighbours, only where it leaves fewer close pairs; failing that
   both of the pair part of the way. Key nodes stay, so no angle changes.
 - **Order**: on each piece one stroke per line, lines sharing a stroke on each of its edges sharing one,
-  left to right by `lineBands.ts`' pairwise rule on
+  left to right, pair by pair, on
   the diagram's own places (follow two lines ahead to where they part, the one turning left goes left;
   else look back), with a fixed order where three or more go around in a circle.
 - **Every layout starts afresh** from the stations' sheet places (The rubber sheet), not from the last drawing.

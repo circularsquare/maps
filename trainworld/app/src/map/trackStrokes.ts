@@ -1,7 +1,7 @@
 import { placeLooks, PLACE_STRIDE } from "./linePlace";
 // Stroke builder, track/preview stroke emitters, and track offset/spread/slot geometry shared
 // between the main thread (tools, previews, ghosts) and the clock worker (`networkEdges.ts`,
-// `networkLines.ts`). Kept free of worker-only imports (`lineBands`, `corridors`, `terminalBays`,
+// `networkLines.ts`). Kept free of worker-only imports (`corridors`,`terminalBays`,
 // `facilityPlace`, `buildingNet`) so main-thread callers never pull worker code into the UI bundle.
 
 import { kindOf, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";

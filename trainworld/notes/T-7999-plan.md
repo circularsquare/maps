@@ -1,10 +1,12 @@
-# T-7999: maglev, under the next rules (landing 12)
+# T-7999: maglev (landing 12)
+
+**Order, changed 12-27: after T-7795** (the switch goes, notes/T-7795-plan.md). There is one set of rules and one table, on 8800's ordinary page.
 
 Written 12-27 by reading master dd9c3bbe2; nothing was run. Checked 12-27 (notes/T-7999-check.md): the simplest model; its fixes are folded in. Folds in T-2201. **After T-7998 and T-7997**, whose rows and columns it copies.
 
 **The rule:** maglev is one more row in each table rubber-tyred metro is in, and a kind's top speed is read from its row. Every place that stops at 320 km/h today gets the kind's own speed. No code asks "is it maglev" but the map's look and the fare's name.
 
-No new track rule: R109 (any other kind of track joins only its own kind). Published play has neither the buttons nor the rows' effects.
+No new track rule: R109 (any other kind of track joins only its own kind). No kind that exists today changes.
 
 Hers (12-24): 600 km/h ("highly visible number"); 90 s stops; "i think the curvature being super restrictive / require super straight is probably fine?"; "start it really bad / really expensive and buff it later maybe"; running cost at world prices in every country ("special casing maglev is a bit awkward but sure"); a slightly dark periwinkle. Every number not marked hers below is my guess, and the comments beside them say so: the params.rs rows, `MAGLEV_CAR_PRICE` and `MAGLEV_FARE`.
 
@@ -29,9 +31,9 @@ A Maglev track type and station kind after Rubber-tired metro. Trains reach 600 
    | stations, section, conflict | regular's (`..REGULAR`) | |
    | quote_rows | the next two free codes | |
 
-2. **Train**, `TrainType::Maglev`, last in `ALL` and both tables: 600 km/h, accel 1.4, dwell 90, turnaround the default, `riders_scale` 0.625 (100 a car, 150 full), 16 cars, `new_cars: None`, $10 a train-km and $5 a car-km, wear 0.1 ($10 a train-km in game money), the next free fleet, `pull` as the trains have it. `of_line` gets `6 => Maglev` (`5` if T-7883 isn't in). Not in `PICKS`.
+2. **Train**, `TrainType::Maglev`, last in `ALL` and the table: 600 km/h, accel 1.4, dwell 90, turnaround the default, `riders_scale` 0.625 (100 a car, 150 full), 16 cars, `new_cars: None`, $10 a train-km and $5 a car-km, wear 0.1 ($10 a train-km in game money), the next free fleet, `pull` as the trains have it. `of_line` gets `6 => Maglev` (`5` if T-7883 isn't in). Not in `PICKS`.
 3. **Pool**: $10M a car (`MAGLEV_CAR_PRICE`), `fleetMaglev` at the end of `FLEET_FIELDS`, `maglevCars` in game/fleets.ts after `rubberCars`. An absent field reads as zero.
-4. **App lists**: every list in T-7998-plan.md's step 4 and its fixes, one row each (`maglev`, a mode of its own as T-7998's is: `MODES` after rubber-tyred, `gear: false`, `next: true`, `MODE_BIT` 128, `MODE_OF_TYPE`, `TRANSIT_COLOURS` `#7481d6`; `snaps: "rail"`, `real: null`, `next: true`; saved platform `maglevPlatform`, start 200 m; colour `#7481d6`, hers). It takes high speed's default headways (`headwayKind`), so nothing new is saved.
+4. **App lists**: every list in T-7998-plan.md's step 4 and its fixes, one row each (`maglev`, a mode of its own as T-7998's is: `MODES` after rubber-tyred, `gear: false`, `MODE_BIT` 128, `MODE_OF_TYPE`, `TRANSIT_COLOURS` `#7481d6` (if T-8068 and T-8070 are in first, also a row in the list of exact kinds they add; near-identical colors in the share bars are fine, hers 12-27); `snaps: "rail"`, `real: null`; saved platform `maglevPlatform`, start 200 m; colour `#7481d6`, hers). It takes high speed's default headways (`headwayKind`), so nothing new is saved.
 
 Icon (the sheet's): `<path d="M1.5 9.3h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.3H1.5zM9 3.6l1.6 2.6h2.8M2.5 11.6h2.2M6.9 11.6h2.2M11.3 11.6h2.2M1.5 14h13"/>`
 
@@ -51,7 +53,7 @@ Must change:
 |---|---|---|
 | params.rs `DESIGN_SPEEDS`, read by `design_kmh` (wasm/stroke.rs) and `set_flyover_speed` (wasm/draw.rs) | last value 320 is the most either takes | 600 at the end. The page still offers 320 off maglev |
 | net/aims.rs `HopBounds::new`, `v_top` | the fastest track laid anywhere sets how soon every line's route search may stop | the fastest in the search's own `join_group`, since tracks of two groups never meet (R109). **Without this one piece of maglev makes every other line's search up to 3.75 times weaker** |
-| ui.ts `DESIGN_SPEEDS`, `DESIGN_MAX`, `clampDesign` | steps to 320 | steps 400, 500 and 600 at the end; the most is the larger of 320 and the picked kind's top speed. Published play still ends at 320. The saved speed is clamped after the saved track type is known |
+| ui.ts `DESIGN_SPEEDS`, `DESIGN_MAX`, `clampDesign` | steps to 320 | steps 400, 500 and 600 at the end; the most is the larger of 320 and the picked kind's top speed. With any other kind picked the dial still ends at 320. The saved speed is clamped after the saved track type is known |
 | ToolBar.tsx `stepSpeed`, `SpeedStepper` | shared by the target speed and the flyover speed | both take the most as an argument: 320 for the flyover speed always |
 | wasm/bridges.rs `stored_ramp` | a 200 m ramp off high-speed track is saved as 0, "no speed limit", harmless while the track itself stops at 160 | saved as 0 only where the kind's top speed is 160 or less. **Without this a maglev train takes a 200 m ramp at 600** |
 | wasm/stroke.rs `edit_cap` | a moved corner is laid for the tool's speed unless exactly one of the two is high speed | the tool's speed when the tool lays this kind (the two tram kinds count as one), else the kind's own top speed. **Without this, moving a maglev corner with the train tool out lays it for 160**. The tool's kind isn't sent with a reshape today, so the simulation's `route_kind` is whatever was drawn last: `reshapeFor` gets it (`track`, set by `set_route_kind`), from edgeEdit.ts, nodeDrag.ts and tools.ts through protocolEdits.ts, clockClient.ts and clock.worker.ts, for the preview and the edit alike |
@@ -206,13 +208,13 @@ About 320 lines plus translations, 120 min. Opus: the 320 list crosses the simul
 
 - Rust tests in both rule sets, and typecheck. One row more in the fleet table test. Extend T-7998's two tests (joins its own kind only; a line's type follows its stops).
 - `stored_ramp` keeps 200 for maglev and 0 for regular: extend `high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed` (ramp_speed_tests.rs:29). `edit_cap`: extend an existing reshape test with maglev edited by the train tool, regular by the tram tool, and street tram by the tram tool.
-- **A condition for the landing** (Performance 2): one piece of maglev costs other lines nothing. `edit-work.mjs` takes only the two player saves, so use a scratch copy of its steps on the big save under the next rules, once as it is and once with one maglev piece laid far off before the counted edits: the same counts, but for the piece itself. Then the ordinary `edit-work.mjs <tree> --saves typical` and `--saves big` against master.
+- **A condition for the landing** (Performance 2): one piece of maglev costs other lines nothing. `edit-work.mjs` takes only the two player saves, so use a scratch copy of its steps on the big save, once as it is and once with one maglev piece laid far off before the counted edits: the same counts, but for the piece itself. Then the ordinary `edit-work.mjs <tree> --saves typical` and `--saves big` against master.
 - `lineRunFactorOf` (its comment cites docs/track-and-service.md "Blueprint, trains and running costs"): 1 for a maglev line in a poorer country, `runFactorOf`'s figure for a train there.
-- One game run with `?channel=next`: draw two stations 150 km apart with a wide bend and a 200 m ramp, a line, construct. Read its top speed (600 on the straight, under it on the bend and the ramp), the price and cars paid, and the fare. Move the bend with the train tool picked and read its speed again. Save, reload, read them again.
+- One game run: draw two stations 150 km apart with a wide bend and a 200 m ramp, a line, construct. Read its top speed (600 on the straight, under it on the bend and the ramp), the price and cars paid, and the fare. Move the bend with the train tool picked and read its speed again. Save, reload, read them again.
 - Screenshots: maglev beside high speed, zoomed out and with the tracks parted, light and dark; the Speed display and the dial on a maglev train and on an ordinary one.
-- A page without `?channel=next`: the same speed steps, dial, colours, fares and prices as master.
+- With regular track picked: the same speed steps, dial, colours, fares and prices as master.
 - Budget row: Edit speed, for the condition above, plus Rust tests. No timed run.
 
-**Done when** a maglev line can be drawn, constructed, run at 600 km/h, saved and loaded under the next rules, is told from high speed at a glance, and published play is as it was (`edit_cap`'s case aside).
+**Done when** a maglev line can be drawn, constructed, run at 600 km/h, saved and loaded, is told from high speed at a glance, and every other kind is as it was (`edit_cap`'s case aside).
 
 Whether it is ever worth building beside high speed is landing 18's measurement. The trip model was fitted on trains at today's speeds, so trips at 600 km/h are outside what it was checked on; landing 18 says so with its figures.

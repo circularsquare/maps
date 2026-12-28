@@ -1,6 +1,6 @@
 // Shared network buffer types, segment flag constants, and lightweight helpers shared between the
 // clock worker and the main thread. Kept free of worker-only imports so main-thread modules never
-// pull the network builder or `lineBands.ts` into the UI bundle.
+// pull the network builder into the UI bundle.
 
 import { CAR_M } from "../game/boarding";
 import type { ProfileMeta } from "./profiles";
@@ -123,9 +123,8 @@ export interface Strokes<P extends Pts = Float32Array> {
   bends?: Float32Array;
   bendGeneration?: number;
   places?: Int16Array;
-  /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
-   * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line
-   * view's band is there; -1 alone */
+  /** line strokes, per segment, at its start and end (T-6077): its place among its line's knots, 3.25 a quarter of
+   * the way from knot 3 to knot 4; -1 alone */
   knot?: Float32Array;
   count: number;
 }
@@ -341,14 +340,12 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
    * single track to 1 double, as `Strokes.lane`; absent: 1 */
   sampleLane?: Float32Array;
   /** per sample of `samples`, 2 (T-1799): its line's band's shift there, line widths left of run 0's
-   * direction, and metres from its track to its ribbon's middle (T-2132; `lineBands`); absent: 0 */
+   * direction, and metres from its track to its ribbon's middle (T-2132); absent: 0 */
   sampleBand?: Float32Array;
   /** Signed local stroke segment plus one and fraction along it. The sign follows the run's travel. */
   sampleCurve?: Float32Array;
   /** Ground metres left of the row to its rail, negated for a mirrored return. */
   sampleSide?: Float32Array;
-  /** T-6077: the Traffic view's ribbons and each line's knots (bandConstants.ts `SlotTable`, map/ribbonSlots.ts) */
-  corridor?: Float32Array;
   /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */
   turnbacks?: Strokes<P>;
   /** T-2991: one-way loops' chevrons, `CHEVRON_STRIDE` numbers each (map/oneWayMarks.ts) */

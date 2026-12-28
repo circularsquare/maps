@@ -178,14 +178,12 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // Lines sharing track are drawn over each other, the last on top (T-190); picking knows the
   // line width, and that no line strokes are drawn when the track is coloured by height, speed, profit or direction.
   rnd.slotPx = opt.paint ? 0 : wLine / dpr; // view: trackOverlay
-  // T-1799: lines sharing track side by side in the Line view, folding into one stroke as lines
-  // thin out zoomed out and as double track opens into its two tracks close in
-  // and in the Traffic view (stage 2) each band its riders' width, the shifts `a_wmul.yz`
+  // T-1799: lines sharing track side by side, onto their own tracks as double track opens into its two close in;
+  // in the Traffic view each its riders' width
   const view = rnd.trafficWidths ? "traffic" : "line"; // view: ridersWidth
   const setup = viewStrokeSetup(view, zoom, lanes, k, {
     lineBands: !!rnd.lineBands,
     paint: !!opt.paint, // view: trackOverlay
-    hasTrafficBands: !!rnd.trafficBands, // view: ridersRibbon
     hasTrafficPlaces: rnd.placeLook === 1,
     lineScale: opt.lineScale,
   });

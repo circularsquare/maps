@@ -136,8 +136,6 @@ export function uploadTrainTables(
   rnd.trainsWrote = sw === "all" || tw === "all" || stale === "all" ? "all" : new Set([...(stale ?? []), ...sw, ...tw]);
   put("lines", null, () => [slottedLineTable(n.lineTable.length ? n.lineTable : new Float32Array(4), base, rnd.sampleSlots!), "rgba32f", LINES_W]);
   if (!(rnd.phaseSlots === phasesWere && same.has("meta") && rnd.tex.meta)) rnd.putTexture("meta", slottedMeta(n.meta, rnd.phaseSlots!), "rgba32f", TEX_W);
-  // the Traffic view's bands were the last network's
-  rnd.trafficBands = null; // view: ridersRibbon
   putLane(rnd, n, names?.lane);
   rnd.trainMs = performance.now() - tt;
 }
@@ -211,7 +209,7 @@ function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers, named
       return curveTable(n, S, reuse ? prev?.rowMap ?? undefined : undefined, named?.keys);
     }
     case "lane": {
-      const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = rnd.trafficBands?.sample ?? n.sampleBand; // view: ridersRibbon
+      const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = n.sampleBand;
       return ["rgba32f", S, { srcs: [lane, band, n.sampleSide], per: [1, 2, 1], pack: (out, f, c) => packLane(out, f, c, lane, band, n.sampleSide) }];
     }
     case "fill": return ["rg32f", S, { srcs: [], per: [2], rowMap: rnd.fillSrc ?? EMPTY_FILL_ROWS, fillVal: -1 }];

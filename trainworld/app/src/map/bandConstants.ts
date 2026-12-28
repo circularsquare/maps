@@ -1,7 +1,7 @@
 import { PLACE_STRIDE, placeAt, placeRests } from "./linePlace";
 // Band layout constants, profile readers and the train samples' stroke reader shared between the clock worker
-// (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
-// worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
+// (`networkLines.ts`) and the main thread (renderer, picking). Kept free of worker-only imports, so the page's bundle
+// never takes `networkLines.ts`.
 
 import { kAtY, unitPerPxAt, type Anchor, type Pts } from "./geo";
 import { LINE_SCALE_MAX, lineRampPx, lineSpreadPx } from "./strokeWidth";
@@ -42,17 +42,9 @@ export const BAND_GAP_SHARE = 0.15;
 export const bandGapPx = (slotPx: number) => Math.min(BAND_GAP_PX, BAND_GAP_SHARE * slotPx);
 /** where a line's slot changes at a node, its shift eases over this much of the edge, m */
 export const BAND_RAMP_M = 30;
-/** a ribbon that lasts less than this along a line is smoothed over, m: a neighbour track splaying
- * round a platform (up to about 200 m long) or touching at a junction */
-export const CORRIDOR_MIN_M = 200;
 /** a band's shift is stored as a share of this many line widths (`Strokes.band`, Int16 normalised) */
 export const BAND_RANGE = 16;
-/** a ribbon wider than this (m, outermost centre lines) is a throat or yard, not a trunk: its tracks
- * are left as they are (a four-track trunk is 8 m across; the Long Island Rail Road's main line with
- * the Port Washington branch beside it at Woodside, seventeen lines on the real New York save, 58 m). It also keeps
- * a line's metres to its middle inside what `Strokes.band` stores (BAND_M_RANGE) */
-export const SPAN_M = 70;
-/** and the metres from its track to its ribbon's middle as a share of this many (SPAN_M halved, with room) */
+/** and the metres from its track to its ribbon's middle as a share of this many */
 export const BAND_M_RANGE = 64;
 const LOSS = 1 - BAND_SHARE;
 export const FAR_PITCH = pitchUnits(12);
@@ -513,21 +505,6 @@ export function knotBand(b: BandProfile, x: number, pitch?: number) {
   });
   return { ...value, fixedLoss: b[x + 7], bends: b[x + 6], recipe: b[x + 3] };
 }
-/** T-1799 stage 3's corridors: tracks side by side drawn as one ribbon. */
-export const CORRIDORS = true;
-/** "smooth": a change's length, m, for ribbons of up to two lines, and more per line beyond (all of a
- * ribbon's lines take the same length at a change, so they move together) */
-export const SMOOTH_M = 250;
-export const SMOOTH_PER_LINE_M = 50;
-export const SMOOTH_MAX_M = 800;
-/** knots per change, along its S-curve */
-export const SMOOTH_KNOTS = 9;
-/** "hold" (T-2132): a ribbon left and rejoined with the same lines is held across a gap up to this
- * long (m) while the tracks stay within HOLD_M of each other (centre lines; a ribbon is at most
- * SPAN_M across). T-6147: how far a hold looks, not whether the lines hold together: across a held gap wide enough for
- * them, lines go back to their own tracks (lineBands.ts `fitGroups`) */
-export const HOLD_RUN_M = 2000;
-export const HOLD_M = 50;
 export const ribbonMember = (count: number) => count > 0;
 
 /** Across shift of a line stroke end in px (left of its polyline): shared by STROKE_VS, oneWayMarks chevrons,
@@ -557,41 +534,6 @@ float lineShiftPx(float bandOn, float slotPx, float midPx, float lineW, float pa
   return (bandOn > 0.0 ? bandOn * (slotPx + (lineW > 0.0 ? midPx : 0.0) + 0.5 * pairEdgePx) * capScale : 0.0)
     + (doubleMidPx != 0.0 && growth < 1.0 && weight > 0.0 ? sign(doubleMidPx) * (abs(doubleMidPx) - 0.5 * lineSpreadPx(2.0 * abs(doubleMidPx), growth, loneW, 0.0)) * weight : 0.0);
 }`;
-/** numbers per recipe of a line's Traffic section (`SlotTable`): ribbon, slot, sign (+1: the ribbon's left to right is
- * left to right of the stroke's travel); the ribbon's middle from the line's track is the strokes' metres (`Strokes.band`),
- * the same in both views */
-export const RECIPE = 3;
-
-/**
- * T-6077: the Traffic view's ribbons and each line's knots (map/ribbonSlots.ts, posted as `NetworkBuffers.corridor`):
- * `[nRib, per ribbon: K, per member (line, nS, its stretches there), nLine, per line: colour, length, its section]`, a
- * section `[nRec, recipes (RECIPE each), nKnot, per knot: nr, (recipe, weight) * nr]`. A line segment's `Strokes.knot`
- * places its two ends among its line's knots.
- */
-export interface SlotTable { ribAt: Int32Array; lines: Map<number, number> }
-export function readSlotTable(t: Float32Array): SlotTable {
-  const nRib = t[0] ?? 0, ribAt = new Int32Array(nRib), lines = new Map<number, number>();
-  let o = 1;
-  for (let r = 0; r < nRib; r++) {
-    ribAt[r] = o;
-    const K = t[o++];
-    for (let m = 0; m < K; m++) o += 2 + t[o + 1];
-  }
-  for (let i = 0, n = t[o++] ?? 0; i < n; i++, o += 2 + t[o + 1]) lines.set(t[o], o + 2);
-  return { ribAt, lines };
-}
-/** the offset of each knot of the section at `s` (`readSlotTable`'s `lines`) */
-export function sectionKnots(t: Float32Array, s: number): Int32Array {
-  let o = s + 1 + t[s] * RECIPE;
-  const out = new Int32Array(t[o++]);
-  for (let k = 0; k < out.length; k++) (out[k] = o), (o += 1 + 2 * t[o]);
-  return out;
-}
-/** `TrafficBands.pick` holds a shift as a share of this many times BAND_RANGE line widths, since a
- * trunk of busy lines is wider than BAND_RANGE */
-export const TRAFFIC_PICK_DIV = 4;
-
-export interface BandEdge { id: number; a: number; b: number }
 
 /**
  * A line's bands along its path: `[n, start of each path entry's knots (n + 1), knots..., bends...]`, KNOT

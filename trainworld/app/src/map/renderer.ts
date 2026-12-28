@@ -35,15 +35,14 @@ import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
 import { netIn, platformShapeAt, stationIndexOf, type PlaceLook, type TrainLook } from "./networkEval";
-import { placeReach, placesOn } from "./linePlace";
+import { placeReach } from "./linePlace";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
 import { BOAT_CAR, BUS_CAR, BUSWAY_LOOK, carsOf, F_BLUEPRINT, F_LOOK, type NetworkBuffers, type Strokes } from "./networkTypes";
 import type { SlotLayout, SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
-import { BAND_ATTRS, bandBounds, BAND_M_RANGE } from "./bandConstants";
-import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
+import { BAND_ATTRS, bandBounds } from "./bandConstants";
 import type { Reach } from "./trackReach";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, STROKE_STATION_UNITS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
 import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickedStrokes, type PickShape, type StrokeBand, WHOLE_MAX } from "./rendererParts";
@@ -56,7 +55,7 @@ import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stat
 import { sameBytes } from "../same";
 export { reachTest, reachWork, stationReachStep, type StationReach } from "./rendererSelect";
 import { hideStations, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
-import { checkTrains, flushStaged, probe, putLane, putTrain, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
+import { checkTrains, flushStaged, probe, putTrain, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
 
 /** Every WebGL2 graphics card takes a texture this many texels a side. */
 const WEBGL2_TEXTURE_MIN = 2048;
@@ -247,28 +246,28 @@ export class NetworkRenderer {
   /** Line width easing state at the last draw (CSS px), so picking's `lineWidthEased` matches `STROKE_VS`. */
   pickEase = { lt: 0, extra: 0, t: 0, muteW: 1, selLine: -1, selLines: null as readonly number[] | null };
   /** T-1799: the bands picked against (`Strokes.band`'s layout) and CSS px a unit of their shift is
-   * drawn at the last draw; the Traffic view's own (`TrafficBands.pick`) while it is shown */
+   * drawn at the last draw */
   get pickBand() {
-    return this.trafficBands ? { band: this.trafficBands.pick } : this.net?.lines; // view: ridersRibbon
+    return this.net?.lines;
   }
   get pickBandPx(): number {
-    return this.trafficBands ? this.bandPx * TRAFFIC_PICK_DIV : this.bandPx; // view: ridersRibbon
+    return this.bandPx;
   }
-  /** per train sample, its band's shift as drawn (`NetworkBuffers.sampleBand`, or the Traffic view's) */
+  /** per train sample, its band's shift as drawn (`NetworkBuffers.sampleBand`) */
   get sampleBand(): Float32Array | undefined {
-    return this.trafficBands?.sample ?? this.net?.sampleBand; // view: ridersRibbon
+    return this.net?.sampleBand;
   }
   /** the scale the lines' stored places were last read at (`placeScale`), and how closed bundles were (`ViewStrokeSetup.closed`) */
   placeScale = 0;
   placesClosed = -1;
   /** Whose stored places the lines take (`placeAt`). Traffic's widths come only with the places laid out for them (trafficHold.ts). */
   get placeLook(): 0 | 1 {
-    return placesOn && this.trafficWidths && this.net?.placeFigures !== undefined ? 1 : 0; // view: ridersRibbon
+    return this.trafficWidths && this.net?.placeFigures !== undefined ? 1 : 0; // view: ridersRibbon
   }
-  /** The stored places the lines were last drawn at (linePlace.ts); null while they are drawn by their bands or on their track. */
+  /** The stored places the lines were last drawn at (linePlace.ts); null while they are drawn on their tracks. */
   get place(): PlaceLook | null {
     const table = this.net?.lines.places;
-    if (!placesOn || !(this.bandOn > 0) || !table) return null;
+    if (!(this.bandOn > 0) || !table) return null;
     const [closed, width] = drawsPlaces(this.lines) ? [this.placesClosed, this.bandShiftM * kAtY(0)] : [0, 0];
     return { table, scale: this.placeScale, closed, width, look: this.placeLook };
   }
@@ -286,11 +285,9 @@ export class NetworkRenderer {
     const lines = this.net?.lines;
     if (this.place) return this.placeReach * this.bandShiftM;
     if (!this.bandOn || !lines?.band) return 0;
-    const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends); // view: ridersRibbon
+    const [slot, m] = bandBounds(lines.band, lines.bends);
     return slot * this.bandShiftM + m * this.bandOn;
   }
-  trafficBands: TrafficBands | null = null; // view: ridersRibbon
-  trafficReach = 0;
   /** per line stroke segment, its width as a multiple of `slotPx` (traffic thickness), or null
    * when all are plain: picking reaches across wide lines (T-227) */
   lineWidths: Float32Array | null = null;
@@ -399,8 +396,7 @@ export class NetworkRenderer {
   trafficWidths = false; // view: ridersWidth
   gathers = new Map<StrokeVao, StrokeGather>();
   speedShown = new WeakMap<Strokes, Float32Array>();
-  /** the line strokes' demand widths (3 a segment: width, the Traffic view's band shift at its start
-   * and end) and traffic marks as last written (null: the defaults), and a count of their writes,
+  /** the line strokes' demand widths (3 a segment: width, then two zeros) and traffic marks as last written (null: the defaults), and a count of their writes,
    * which the simplified copies follow */
   linesWmul: Float32Array | null = null;
   linesFull: Float32Array | null = null;
@@ -641,18 +637,14 @@ export class NetworkRenderer {
     this.layersSrc = l;
     const lines = this.lines;
     const ok = !!l && l.lineWidth.length === lines.count;
-    const tb = ok && l.bands && l.bands.seg.length === lines.count * 2 ? l.bands : null;
     let wm: Float32Array | null = null;
     let ts = import.meta.env.DEV ? performance.now() : 0;
     // (T-4284: plain widths are known plain without a pass over them)
-    if (ok && !(l.plain && !tb)) {
+    if (ok && !l.plain) {
       wm = new Float32Array(lines.count * 3);
-      for (let i = 0; i < lines.count; i++) {
-        wm[i * 3] = l.lineWidth[i];
-        if (tb) (wm[i * 3 + 1] = tb.seg[i * 2]), (wm[i * 3 + 2] = tb.seg[i * 2 + 1]);
-      }
+      for (let i = 0; i < lines.count; i++) wm[i * 3] = l.lineWidth[i];
     }
-    // T-4262: widths all plain (the Line view's: every width 1, no band shift) are drawn as the plain widths, and
+    // T-4262: widths all plain (the Line view's: every width 1) are drawn as the plain widths, and
     // only the rows that differ from what the buffer holds are written
     if (wm && isPlainWmul(wm)) wm = null;
     ts = stepSince("layers.set.wm", ts);
@@ -663,14 +655,6 @@ export class NetworkRenderer {
     this.lineWidths = ok ? l.lineWidth : null;
     this.linesWmul = wm;
     this.trafficWidths = !!l?.traffic; // view: ridersWidth
-    // trains on their Traffic view band (T-1799 stage 2): the lane texture's band channel
-    if (tb !== this.trafficBands) { // view: ridersRibbon
-      this.trafficBands = tb; // view: ridersRibbon
-      this.trafficReach = 0;
-      if (tb) for (let i = 0; i < tb.sample.length; i += 2) this.trafficReach = Math.max(this.trafficReach, Math.abs(tb.sample[i]));
-      putLane(this, n);
-    }
-    ts = stepSince("layers.set.lane", ts);
     if (wmulChanged) this.perSegV++;
     // T-4284, T-4314: only the rows whose fill changed are written, when the last fill put is the one they changed from
     const fc = l?.fillChanged, named = fc && this.fillSrc === fc.from ? { keys: fc.keys, from: [], fromRowMap: fc.from } : null;

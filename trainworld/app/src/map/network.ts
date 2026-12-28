@@ -1,7 +1,7 @@
 // Worker-only orchestrator building `NetworkBuffers` from `ClockState` (T-025).
 // Split from the monolithic 4.6kL `network.ts` so main-thread code imports only `networkTypes.ts`,
-// `trackStrokes.ts`, and `networkEval.ts`, never pulling worker-only modules (`lineBands`,
-// `corridors`, `facilityPlace`, `buildingNet`, `terminalBays`) into the UI bundle.
+// `trackStrokes.ts`, and `networkEval.ts`, never pulling worker-only modules
+// (`facilityPlace`, `buildingNet`, `terminalBays`) into the UI bundle.
 
 import type { ClockState, LineRails } from "../workers/protocol";
 import { MARK_STRIDE } from "./markData";
@@ -9,8 +9,6 @@ import { CHEVRON_STRIDE } from "./oneWayMarks";
 import { CELL_STRIDE, SHOP_STRIDE, newEdgeBoxes, type EdgeBoxes } from "./buildingNet";
 import { LOT_STRIDE, newFacilityCache, type FacilityCache } from "./facilityPlace";
 import { anchor, anchorShift, WORLD_ANCHOR, writeLocal, worldToLocal } from "./geo";
-import { bandWork, newBandState, type BandLine, type BandState } from "./lineBands";
-import { newSlotState, type SlotState, type SlotStroke } from "./ribbonSlots";
 import {
   buildEdges,
   cutEdgeLinks,
@@ -20,7 +18,6 @@ import {
   edgeIndex,
   edgeSide,
   netLaps,
-  netSelfTest,
   netWork,
   patchSide,
   pointsSetSince,
@@ -64,12 +61,10 @@ import { strokesOfPieces } from "./strokePost";
 import { patchSplits, splitsWhole, type SplitState } from "./terminalBays";
 
 export {
-  bandWork,
   cutEdgeLinks,
   drawFrom,
   drawSetSince,
   netLaps,
-  netSelfTest,
   netWork,
   pointsSetSince,
   ptsFrom,
@@ -102,14 +97,8 @@ export interface NetCache {
   passages: Map<number, PassageEntry>;
   /** T-3803: the waiting rooms' and car parks' placement, per complex */
   facilities: FacilityCache;
-  /** T-4153: the bands' own kept work (map/lineBands.ts), this cache's alone */
-  bands: BandState;
-  /** T-6077: the lines' slots' own kept work (map/ribbonSlots.ts), this cache's alone */
-  slots: SlotState;
   /** T-4153: what the last build read of the edges alone, and of its nodes (`EdgeSide`) */
   side: EdgeSide | null;
-  bandIn: Map<number, BandLine>;
-  plans: Map<number, SlotStroke[]>;
   counts: LineCounts | null;
   /** each node's edges in the order stations take them (`waysAt`), and the edges and counts of lines that order is from */
   ways: { side: EdgeSide; counts: Map<number, number>; ways: Map<number, number[]> } | null;
@@ -148,8 +137,7 @@ export const newNetCache = (): NetCache => ({
   edges: new Map(), speeds: new Map(), trains: new Map(),
   stations: new Map(), passages: new Map(), facilities: newFacilityCache(), bldBoxes: newEdgeBoxes(),
   turnStrokes: null, outside: new Map(), stArr: null, oneWay: null, last: null,
-  bands: newBandState(), slots: newSlotState(), side: null, bandIn: new Map(), plans: new Map(),
-  counts: null, ways: null, lined: null, nodeSlots: new Map(), edgeLines: new Map(), edgeRows: new Map(),
+  side: null, counts: null, ways: null, lined: null, nodeSlots: new Map(), edgeLines: new Map(), edgeRows: new Map(),
   nodes: null, loop: null, repeats: new Map(), serial: 0,
 });
 
@@ -265,7 +253,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   ahead?.late();
   lapT = performance.now();
 
-  const lb = buildLines(s, cache, side, prevSide, kept0, diff, edgesSame, eb, counts, lap);
+  const lb = buildLines(s, cache, side, diff, edgesSame, eb, counts, lap);
   lap("lines.loop");
   yield;
   lapT = performance.now();
@@ -275,7 +263,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   yield;
   lapT = performance.now();
 
-  const srb = buildStationsRest(s, cache, side, eb, lb, sb, lap);
+  const srb = buildStationsRest(s, cache, side, eb, sb, lap);
   const mb = buildMarks(s, cache, side, nodesSame, eb, lb, sb, lap);
 
   // (the cache's own map changed in place when no piece but a fastest train did: the build is finished)
@@ -286,8 +274,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.speeds = spb.speedsSeen;
   for (const [e, t] of spb.trainNew) if (t) cache.trains.set(e, t); else cache.trains.delete(e);
   cache.stations = sb.stationsSeen;
-  cache.bandIn = lb.bandInSeen;
-  cache.plans = lb.plansSeen;
   cache.side = side;
   side.input = { rows: s.edges, parts, speedParts, rails: r.edgeRails, idx: diff?.idx ?? edgeIndex(s.edges) };
   cache.nodes = { rows: s.nodes, idx: nodesNow.idx, st: sb.st, jn: mb.jn, stationIds: sb.stationIds };
@@ -381,7 +367,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     sampleBand: lb.sampleBand.t,
     sampleCurve: lb.sampleCurve.t,
     sampleSide: lb.sampleSide,
-    corridor: lb.corridor,
     sampleStretch: lb.sampleStretch.t,
     pathTable: mb.pathTable,
     pathEntry: mb.pathEntry,

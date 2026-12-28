@@ -1,9 +1,8 @@
-// docs/architecture.md "Workers": with `placesOn` the quiet sweep checks a line's joins only once its layout is in; its other checks don't wait.
+// docs/architecture.md "Workers": the quiet sweep checks a line's joins only once its layout is in; its other checks don't wait.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/clockInvariants.test.ts
 import "../map/testLocation";
 import { newBand } from "../map/bandConstants";
 import { kAtY, WORLD_ANCHOR } from "../map/geo";
-import { setPlaces } from "../map/linePlace";
 import type { LineEntry } from "../map/networkLines";
 import type { DrawnLineRow, LineRails } from "./protocol";
 
@@ -58,7 +57,6 @@ async function sweep(): Promise<string[]> {
   return sent.flatMap((m) => m.breaks ?? []).map((b) => b.cause);
 }
 
-setPlaces(true);
 startInvariants();
 async function editedSweep(when: string) {
   cs.edited = true;
