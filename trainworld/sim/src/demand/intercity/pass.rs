@@ -300,8 +300,7 @@ impl IntercityApi {
 
         // the loads: each destination's column of every part together (crowding reads these), of
         // the commutes alone, of the longer trips' lean and touristiness (`odw`), of each everyday purpose
-        let counting = !(cfg!(test) && XFER_OFF.load(std::sync::atomic::Ordering::Relaxed));
-        let (mut all, mut com) = (DestAssign::new(g, 0, counting), DestAssign::new(g, 0, false));
+        let (mut all, mut com) = (DestAssign::new(g, 0, true), DestAssign::new(g, 0, false));
         com.fares = false;
         fn quiet<const L: usize>(g: &Graph) -> DestAssign<L> {
             let mut a = DestAssign::new(g, 0, false);
@@ -741,7 +740,7 @@ impl IntercityApi {
                     }
                 }
                 if a {
-                    all.walk(g, dst, sv, counting.then_some((ix, &mut xfer[..])));
+                    all.walk(g, dst, sv, Some((ix, &mut xfer[..])));
                 }
                 if mirrored {
                     // (each walks a column of zeros harmlessly where it took none)

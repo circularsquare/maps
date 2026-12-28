@@ -2540,8 +2540,8 @@ fn transfers_account_for_every_boarding_after_the_first() {
         }
     }
     let total: f64 = leaving.iter().sum();
-    // (the synthetic network has no stations close enough to walk between: the real network
-    // test `transfers_real_network` counts walks)
+    // (the synthetic network has no stations close enough to walk between:
+    // `complex_members_are_walking_transfers` counts walks)
     assert!(total > 0.0, "transfers {total}, walked {walked}");
     for st in 0..s {
         let want = (l.board[st] - l.entry[st]) as f64;

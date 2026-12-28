@@ -606,8 +606,7 @@ fn assign_lanes(g: &Graph, sk: &Skims, cols: &Columns, ix: &XferIndex, xfer: &mu
     let mut l = LaneLoads::zero(s, n - s);
     let np = sk.most_change_nodes();
     let mut flow = vec![ZERO; n + np];
-    let counting = !(cfg!(test) && XFER_OFF.load(std::sync::atomic::Ordering::Relaxed));
-    let mut head = if counting { vec![NONE; s + np] } else { vec![] };
+    let mut head = vec![NONE; s + np];
     let mut rec: Vec<(u32, f32, u32)> = vec![];
     let mut use_k: Vec<(u32, f32)> = vec![];
     let mut dep: Vec<(u32, f32)> = vec![];
@@ -634,10 +633,8 @@ fn assign_lanes(g: &Graph, sk: &Skims, cols: &Columns, ix: &XferIndex, xfer: &mu
         }
         if total != ZERO && slot != NONE {
             let slot = slot as usize;
-            if counting {
-                head.fill(NONE);
-                rec.clear();
-            }
+            head.fill(NONE);
+            rec.clear();
             // T-3718: as the kernel's `DestAssign::walk`, riders starting with a walk board where it ends
             // (all taken before any is put, so none walks on from a station that walks too)
             let start = &sk.start[slot];
@@ -648,9 +645,9 @@ fn assign_lanes(g: &Graph, sk: &Skims, cols: &Columns, ix: &XferIndex, xfer: &mu
                 }
             }
             if fares {
-                fare_work.spread(g, sk.strategy(slot), dst, |src| flow[src].iter().sum(), counting, &mut dep, &mut l.rn_fare_x, &mut l.rn_base_x);
+                fare_work.spread(g, sk.strategy(slot), dst, |src| flow[src].iter().sum(), true, &mut dep, &mut l.rn_fare_x, &mut l.rn_base_x);
             }
-            let mut w = LaneWalk { g, s, n, dst, bits: &sk.board[slot][..], cn: &sk.change[slot], sh: &sk.share[slot], flow: &mut flow, l: &mut l, head: &mut head, rec: &mut rec, use_k: &mut use_k, dep: &mut dep, xfer: if counting { Some((ix, &mut *xfer)) } else { None } };
+            let mut w = LaneWalk { g, s, n, dst, bits: &sk.board[slot][..], cn: &sk.change[slot], sh: &sk.share[slot], flow: &mut flow, l: &mut l, head: &mut head, rec: &mut rec, use_k: &mut use_k, dep: &mut dep, ix, xfer: &mut *xfer };
             match (&sk.next[slot], &sk.order[slot]) {
                 (NodeIds::Short(next), NodeIds::Short(order)) => w.run(next, order),
                 (NodeIds::Long(next), NodeIds::Long(order)) => w.run(next, order),
@@ -683,13 +680,14 @@ struct LaneWalk<'a> {
     rec: &'a mut Vec<(u32, f32, u32)>,
     use_k: &'a mut Vec<(u32, f32)>,
     dep: &'a mut Vec<(u32, f32)>,
-    xfer: Option<(&'a XferIndex, &'a mut [f32])>,
+    ix: &'a XferIndex,
+    xfer: &'a mut [f32],
 }
 
 impl LaneWalk<'_> {
     #[inline(always)]
     fn run<I: NodeIx>(&mut self, next: &[I], order: &[I]) {
-        let LaneWalk { g, s, n, dst, bits, cn, sh, ref mut flow, ref mut l, ref mut head, ref mut rec, ref mut use_k, ref mut dep, ref mut xfer } = *self;
+        let LaneWalk { g, s, n, dst, bits, cn, sh, ref mut flow, ref mut l, ref mut head, ref mut rec, ref mut use_k, ref mut dep, ix, ref mut xfer } = *self;
         let end = n + cn.len();
         for &v in order.iter().skip(1).rev() {
             let v = v.ix();
@@ -724,19 +722,18 @@ impl LaneWalk<'_> {
                         }
                     }
                 }
-                if head.get(hx).is_some_and(|&h| h != NONE) {
+                if head[hx] != NONE {
                     use_k.clear();
                     for &(e, b) in dep.iter() {
                         if b > 0.0 {
                             use_k.push((e - g.adj_off[st], b / sum));
                         }
                     }
-                    let x = &mut xfer.as_mut().unwrap().1;
                     let mut i = head[hx];
                     while i != NONE {
                         let (at, fin, nx) = rec[i as usize];
                         for &(k, share) in use_k.iter() {
-                            x[(at + k) as usize] += fin * share;
+                            xfer[(at + k) as usize] += fin * share;
                         }
                         i = nx;
                     }
@@ -758,11 +755,9 @@ impl LaneWalk<'_> {
                     add_lanes(&mut l.rn_alight[v - s], &f);
                     let (st, hx) = if to < s { (to, to) } else { (cn.station(to - n), s + to - n) };
                     if st != dst {
-                        if let Some((ix, _)) = xfer.as_ref() {
-                            let e = (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).find(|&e| g.adj_to[e] as usize == st).unwrap();
-                            rec.push((ix.at[e], f.iter().fold(0.0, |a, &b| a + b), head[hx]));
-                            head[hx] = (rec.len() - 1) as u32;
-                        }
+                        let e = (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).find(|&e| g.adj_to[e] as usize == st).unwrap();
+                        rec.push((ix.at[e], f.iter().fold(0.0, |a, &b| a + b), head[hx]));
+                        head[hx] = (rec.len() - 1) as u32;
                     }
                 }
             }

@@ -44,8 +44,8 @@ population's and period's by pair and answers the `transfers` message with the r
 complex, on request only (never pushed with results). The client adds the workers' answers and
 names each end by station and line, both runs together (`complexTransfers(members)`).
 Counting costs nothing measurable, so transfers are counted every round rather than on the last
-only; loads with and without counting are bit-identical (`transfers_real_network`). Costs and
-memory: notes/T-147.md.
+only; loads with and without counting are bit-identical
+(`transfers_account_for_every_boarding_after_the_first`). Costs and memory: notes/T-147.md.
 
 **The trip explorer** (T-195, `sim/src/demand/trip.rs`, the interface in [ui-trip-explorer.md](ui-trip-explorer.md)). One trip
 between two points, as the commute model decides it in each period: `DemandApi.trip(q, from, to)`
@@ -84,8 +84,7 @@ Checks: the explorer's walk to a station is the home cell's own, and with one su
 its chances equal the subzones' to 1e-4 (`t720.rs`). Over every destination subzone, an origin's rail trips from these pair choices add up to
 the solve's own for that origin subzone, and the station pairs' shares to its station-pair
 matrix, within 1e-6 (f32 summation order) on the synthetic city, free flow and crowded
-(`pair_choice_reproduces_mode_choice`), and within 6e-6 for the three origins of
-`trip_real_network` on the real New York network, and the WASM worker's answers equal the native
+(`pair_choice_reproduces_mode_choice`), and the WASM worker's answers equal the native
 ones. Timings and example answers: notes/demand-measurements.md.
 
 An everyday purpose's trip (T-586, T-201): `EverydayApi.trip(kind, q, from, to)` answers in the
