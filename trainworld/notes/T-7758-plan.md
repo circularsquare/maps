@@ -1,5 +1,7 @@
 # T-7758 plan (12-28, from reading the code)
 
+**Checked 12-28:** The check (notes/T-7758-check.md) passes the plan; its section 6 is part of the plan: `Network::fill_waiting` loses its only caller and goes.
+
 **Differs from the task's text: the missing test it asks for can't exist.** Copying a selection (T-1447, 11-27) came after v0.4.7.4, so no 0.4 game ever wrote a blueprint clip. The oldest clips are from the betas, or from now on from the version before an update.
 
 **Still worth doing**, because `paste` keeps its own list of the save's repairs and that list is already behind. It lacks `meet_old_joins`, `pair_met_ends`, `join_cut_singles`, `store_missing_ends`, `init_legacy_spreads`, `find_bundles` and `migrate_runs`. Every new save level's repair has to be added twice (T-7381 and T-5706 were that).
@@ -33,5 +35,6 @@ About 35 lines in `paste`: the calls to `store_old_side_ways`, `store_linked_end
 VERDICT: simplest (closing is defensible too)
 
 ## Production files
+- `trainworld/sim/src/track/save/migrate_runs.rs#fill_waiting`
 - `trainworld/sim/src/track/wasm/copy.rs#paste`
 - `trainworld/sim/src/track/wasm/saves.rs#load#open_save` (`open_save` is new; the name is the builder's)

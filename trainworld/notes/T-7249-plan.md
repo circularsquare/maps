@@ -1,5 +1,7 @@
 # T-7249 plan (12-28, from reading the code)
 
+**Checked 12-28:** The check (notes/T-7249-check.md) passes the plan; its section 6 is part of the plan: one assertion in `t6566_island_on_built_double_holds_until_construct` compares edge states without the held bits, and the held bits on their own. Approved.
+
 **Her yes:** a-2026-12-20-14, "yeah this would be nice. we probably should continue to draw the existing structure too since that is what is real."; and -15, "sure."
 
 **What exists today:** each half works for one kind of station only.

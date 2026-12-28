@@ -1,5 +1,7 @@
 # T-8144 plan (12-28, from reading the code)
 
+**Checked 12-28:** The check (notes/T-8144-check.md) passes the plan with fixes, all accepted: only after T-6187 is on master; no test is added to R108's row, only existing tests are extended; the repeated radius in route_op_ramped goes.
+
 **Worth doing, on top of T-6187.** That task made the ghost ask for the same smallest radius as the laid track, so both now hit this together. It shows where the design speed's curve is tighter than the kind allows: four tracks at 20 km/h (31 m), and maglev at low speeds (100 m and up).
 
 **Rule:** where the game picks the smallest radius itself, the curve it lays has at least that radius, on the piece's own tracks.

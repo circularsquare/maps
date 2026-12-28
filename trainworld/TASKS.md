@@ -272,6 +272,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
+- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed
+  - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. New modes is reading why; its findings go in the plan.
+  - Goal: An automatic ramp on maglev track doesn't slow it below what the kind and the slope allow, and the figure shown is the true one.
+- T-8159 [P2] {L:other-modes} A refused track names what really blocks it
+  - Context: Anita, 12-28, screenshot from 8800: maglev at +1 drawn over a river is refused with 'A platform blocks this track.', 'when really i think its water blocking the track'. New modes is reading why, and whether other kinds do the same.
+  - Goal: The words under a refused track name the thing that blocks it, for every kind of track.
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -457,6 +463,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
   - Context: Dale X, 12-27, probably 0.5.2.1: at Xinzhuang trains call at one platform, turn behind the station and call at the other, but leave empty and fill from the second stop (305 departures, 0 boardings). Likely the second visit an end click adds (notes/T-7911.md); T-8050 stops that for new lines. Not reproduced. notes/player-sweep-2026-12-28.md.
   - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
+- T-8160 [P2] {L:track-rework} Boarding only for one line leaves the others alone
+  - Context: Anita, 12-28: 'yeah boardong only should change juts that line.' Three players: setting it in one line's panel also changes the other lines stopping there. Two settings exist: the station's platform edges (T-3977) and the line's own stop (T-4013); see which one the panel's switch writes. Needs a short plan.
+  - Goal: Boarding only or getting off only, set for one line at a stop, leaves every other line there as it was.
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way

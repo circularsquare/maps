@@ -1,5 +1,7 @@
 # T-7720 plan (12-28, from reading the code)
 
+**Checked 12-28:** The check (notes/T-7720-check.md) passes the plan; its section 6 is part of the plan: the dead T-1607 parts in demandWorkerNet.ts and the re-export of marketsOfWorkers go too, and the doc lines it lists.
+
 **Worth doing.** T-6260 is closed (12-24), so nothing needs `?split=0` or `?split=all` any more.
 
 **Rule:** the solving workers hold what the holding plan gives them, and calculate every period of it. A phone's single worker holds everything.
@@ -41,6 +43,7 @@ Both switches, the unsplit layout, the separate market set and the non-exact sum
 VERDICT: simplest
 
 ## Production files
+- `trainworld/app/src/workers/demandWorkerNet.ts`
 - `trainworld/app/src/workers/exactSum.ts#SPLIT#SUM_FLAGS`
 - `trainworld/app/src/workers/demandClient.ts#constructor`
 - `trainworld/app/src/workers/demandClientCores.ts#poolBytes#solvingShare#marketsOfWorkers`
