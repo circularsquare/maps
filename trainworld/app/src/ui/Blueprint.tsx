@@ -47,7 +47,7 @@ function quoteSpec(row: number) {
 const LENGTH_ROW: Record<TrackSpec["name"], MessageKey> = {
   regular: "blueprint.lengthLevel", highSpeed: "blueprint.lengthLevel", tram: "blueprint.lengthLevelTram",
   streetTram: "blueprint.lengthLevelStreetTram", busway: "blueprint.lengthLevelBusway", monorail: "blueprint.lengthLevelMonorail",
-  rubberTyred: "blueprint.lengthLevelRubberTyred",
+  rubberTyred: "blueprint.lengthLevelRubberTyred", cable: "blueprint.lengthLevel",
 };
 /** the quote row of tram cars (sim `blueprint_quote`; 14 is a ferry route) */
 const TRAM_CARS = 15;

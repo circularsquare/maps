@@ -261,7 +261,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
   tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
   (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; under the next rules 75 m on tram and busway track and 86 m on
-  monorail, `NEXT_TRACK_SPECS`; rubber-tired metro track, next rules only, 60 m: 10%, 80 km/h). Shorter ramps are refused ("Not enough room to
+  monorail, `NEXT_TRACK_SPECS`; rubber-tired metro track, next rules only, 60 m: 10%, 80 km/h; a cable 20 m). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
   or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
@@ -275,6 +275,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 #### Track settings
 
+- **A cable** (T-7883; no button draws one yet) is a kind of track, always double, one track each way (R115, R116,
+  `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, crosses at most 1 km of open water (`water_span_m`), joins
+  only cable, never branches and carries one line, however many pieces it is drawn in. Its platforms are 20 m, and its price is US$7M a km on any ground.
+  Its stations take no Terminal.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually
   drawn tracks.) **Single track** is the track bar's other count (any track type, T-3352; high-speed track costs 0.9x double and upkeep 0.9x, single tram 0.6x its price): cheaper, one
@@ -1718,11 +1722,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Train kinds** (T-817; Anita 2026-10-21): **normal** (top speed 160
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram, monorail, rubber-tired metro, metro, intercity and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
+  these two, tram, monorail, rubber-tired metro, metro, intercity, the cabins of a cable and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
   does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
-  (`Network::fit_kind`); at tram stops, monorail stations and rubber-tired metro stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro and cable stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  A cable's cabins (10 riders) turn onto the other track at each end in 60 s and wait for nothing: like buses and boats
+  they hold no track or platform (`TrainSpec::holds_track`). At most 300 an hour run, one every 12 s (`TrainSpec::min_gap_s`,
+  `LineSvc::max_tph`): a shorter headway becomes 12 s and more cabins than that takes are not kept, as on full track.
   Under the next rules (T-8014) a normal train tops out at 140 km/h and carries 150 riders a car (225 packed), and a
   high-speed train accelerates at 0.8 m/s² (the bands below scale with it), stands 60 s at a stop and carries 140 a car
   (210 packed).
@@ -2525,7 +2532,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   mask in the pack (T-030), and outside every pack's mask from the world's coarse mask (T-1285).
 - **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 and up, the bridge a ground segment
   becomes included) or a cut and cover tunnel (-1) is refused over more than 30 km of unbroken
-  water (`WATER_SPAN_MAX`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
+  water, 1 km for a cable (`TrackSpec::water_span_m`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
   along the track and across edges that meet at a node in the water. Bored tunnels (-2 and down) have no
   limit, and a bored stretch ends the count. No depth is known, so there is no depth rule. Track
   already built is not refused again, but an edit touching it is checked.

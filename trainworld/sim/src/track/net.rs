@@ -947,11 +947,12 @@ pub enum Issue {
     BridgeNoRoomJunction,
     /// `BridgeNoRoom` where the water is too near the end of built track.
     BridgeNoRoomBuilt,
-    /// A viaduct or cut and cover tunnel over more than `WATER_SPAN_MAX` of unbroken water (T-1930).
+    /// A viaduct or cut and cover tunnel over more than its kind's `water_span_m` of unbroken water (T-1930).
     WaterTooLong { edge: u32 },
     Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool, ramp: u16 },
     /// T-5439: a rebuild of track (level, type or track count) that would make a flat crossing of `e1` and `e2` not
-    /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross.
+    /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross. Also any crossing of a cable
+    /// less than a level apart (`TrackSpec::ring`).
     FlatCrossing { e1: u32, e2: u32 },
     NoSuchNode { node: u32 },
     NoSuchEdge { edge: u32 },

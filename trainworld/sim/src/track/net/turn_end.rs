@@ -164,11 +164,12 @@ pub(in crate::track) fn other_platform_slot(net: &Network, station: u32, edge: u
 }
 
 impl Network {
-    /// Turn need at arrival entry `a`, pairing its track with `other_platform_slot` on the station's 2+-track piece.
+    /// Turn need at arrival entry `a`, pairing its track with `other_platform_slot` on the station's 2+-track piece. None on
+    /// a ring, whose trains change track with no crossover.
     pub(in crate::track) fn turn_need(&self, a: PathEntry) -> Option<TurnNeed> {
         let station = self.path_nodes(a).1;
         let e = self.anchor_of(station).map_or(path_edge(a), |x| x.0);
-        if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || path_edge(a) != e {
+        if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || path_edge(a) != e || self.edge_kind[e as usize].spec().ring {
             return None;
         }
         let s_in = self.edge_recs[e as usize].slot_of(path_key(a))? as usize;
