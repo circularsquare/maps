@@ -40,7 +40,8 @@ orchestrator doesn't. The orchestrator forwards it one line per report and resum
 - **A tree without sim/ changes doesn't wait for simulation work** (Anita, 12-27; notes/T-7976-plan.md). Once it is ready and not held, start its
   `finish` in the background as soon as no other `finish` is still before its commit: also while you test a sim/ tree, and while master's full
   tests run after a landing. Add no check the builder or `finish` already runs. Simulation trees still go one landing (or one `--and` round) at a time.
-- Its only command that may commit is `agent-tree.mjs finish`: no other commit, no push, publish, 8800 rebuild or code edits.
+- Its only command that may commit is `agent-tree.mjs finish`: no other commit, no publish, 8800 rebuild or code edits, and no push
+  but a `tw/` branch's for the full Rust tests ("Land and archive a tree").
 - Back to the orchestrator: lines that moved over 0.1% without a known reason, a finding that changes a rule, an expected test
   result or what a player sees beyond the plan, new player text, a refused command, and files left uncommitted.
 
@@ -66,13 +67,17 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **Before landing any other sim/ change** than those in the next point, run `agent_cargo.py test` with no test names in the rebased tree before
   `finish`, or name the run that passed on that exact code. Cover every module the change touches, even those the builder left out.
 - **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: "can run all the tests before merging changes to those";
-  twice that night the full run failed after a merge and held up every other landing): `agent_cargo.py test --full` in the rebased tree, after
-  the review. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
-- **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them. Tasks, reports and the board
-  are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
+  twice that night the full run failed after a merge and held up every other landing), after the review. Once the tree has had its
+  last rebase, push its branch once (`git push origin tw/<name>`), then run `agent_cargo.py test --full` in it: that waits for GitHub's run of the
+  same sim/ and uses cores here only when GitHub gives no pass. After another rebase push under a new name
+  (`git push origin tw/<name>:refs/heads/tw/<name>-2`), never forced. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
+- **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them, here or on
+  GitHub: `finish` pushes master to `tw/master-tests` and waits for GitHub's run first. Tasks, reports and the board are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
   Parking leaves it alone until that sim/ passes or master has a different sim/. A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
   passed: `agent_cargo.py test --full` in the main tree.
+- **GitHub runs the full Rust tests at most 10 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and
+  cancelled runs too. The limit is `MAX_RUNS_A_DAY` in `.github/workflows/sim-tests.yml` and changes only on Anita's word.
 - **Several simulation trees in one landing** (`--and`, up to four): hold the first for at most 30 minutes to collect others; app trees and a fix
   Anita waits for never wait. No tree in a group can use `--skip-checks`; send each tree's approvals with it. A failed tree is set aside: read the final failures even when
   others landed. After publication, `finish` prints what is left to do (missing ledger rows, parked changelogs, WASM, removals); a tree
