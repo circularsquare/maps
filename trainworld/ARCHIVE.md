@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save (2026-12-27): closed without code: Landed 12-27; nothing is left. The next cloud run is the first real use, after T-7592.
+- T-8033 [P3] {L:code-health} Tests hold when the city in view is calculated (2026-12-27): An app test holds that a line's fares and money history stay with it through a reload, another when the city in view may be calculated. Reads nobody used are gone. Close check (Neon): done.
+- T-6581 [P2] {L:checks} A line keeps its fares and history through a reload (2026-12-27): An app test holds that a line's fares and money history stay with it through a reload, another when the city in view may be calculated. Reads nobody used are gone. Close check (Neon): done.
 - T-8086 [P1] {L:small-fixes} Domestic long trips get their last step (2026-12-27): longhaul.json has a domestic multiplier, in at 1, which world data can set for its night run. It applies once to trips inside a country, and comparisons with real figures divide it out again. Close check (Neon): done.
 - T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (2026-12-27): When a script or stylesheet of the game fails to load, the page reloads once by itself, and if that fails too it says so with a Reload button, where before it stayed blank. Close check (Neon): done.
 - T-7734 [P3] {L:small-fixes} Drop the plainer drawing fallback for lines (2026-12-27): closed without code: not built: only a day and a half of 0.5.2 reports so far, and drawing straight onto the canvas is the likely next try for a player whose track is still gone; it saves about 12 lines.

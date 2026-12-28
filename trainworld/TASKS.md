@@ -143,7 +143,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-7993: helsinki day-97 and day-99, line 11, stops 317 and 319 off: 'left alone, and its holds moved'; day-99, line 29, stop 687 off: 'late scoped eras differ' (old way only). On master too.
   - Goal: Known whether a line keeps stale holds after such an edit; fixed if so
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
-  - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s. See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
+  - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-6613 [P3] {L:small-fixes} {waits:cloud builder 2 is building it} Moved trains reset and hold limits on the right day
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
@@ -185,7 +185,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
-- T-8078 [P1] {L:small-fixes} {after:T-8074} {waits:T-8017 and T-8074, whose code it changes; its second part Anita's answer (a-2026-12-27-44, with the track lead)} A running line stops when a drawn crossover is constructed
+- T-8078 [P1] {L:small-fixes} {after:T-8074} {waits:cloud builder 1, after its test run; draw.rs last, on a master with T-8017; Construct asks first only after that, with the track lead} A running line stops when a drawn crossover is constructed
   - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -400,7 +400,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-8092 [P1] {L:map-look} A player's track is still invisible since 0.5.2
+- T-8092 [P1] {L:map-look} {waits:the player's answer first, then the plan (notes/T-8092-plan.md) for the next release} A player's track is still invisible since 0.5.2
   - Context: Report 1798319385-5834048c (12-26 16:09, Brave, 8 GB, 6 lines): 'after the update the track isn't shown any more'. 68,246 strokes drawn from the network's own buffers, picture 4x, 0 colored pixels, no errors, so T-7650's repair doesn't cover it. A planner reads the cause; perhaps draw straight onto the canvas when the picture stays empty.
   - Goal: A computer that paints an empty picture still shows track
 
@@ -450,9 +450,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York. From T-7410: if the line-order test stays, it reads the save given with --save and its scale is checked. From T-7424: the seven tests reading the missing nyc_real_track.json are deleted or moved to a player's save; if deleted, say what still checks the trip explorer and ferries on a big network
-- T-8080 [P2] {L:releases} Speed comparisons and cloud timing runs use the typical save
-  - Context: Landing B of notes/T-7592-plan.md, split from T-7592: AWS runs and perf_compare's normal ranges use the typical player save, the fuzz run goes. tools/aws/guard.py is a safety hook and stays as it is without Anita's word (T-8040).
-  - Goal: No timing run or range is measured on New York's network
 - T-8081 [P2] {L:releases} {waits:cloud builder 2, after its docs} Rust tests that only read New York's network go
   - Context: Landing C of notes/T-7592-plan.md, split from T-7592: seven demand tests that read a missing file, nyc_day and the Woodside test go; five drawing tests take --save. No game code changes but one test-only switch.
   - Goal: No Rust test reads nyc_real_track.json or judges on New York alone
@@ -603,10 +600,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-6581 [P2] {L:checks} {waits:cloud builder 1 is building it} A line keeps its fares and history through a reload
-  - Context: Anita 12-14 asked for a small long run, since past fare bugs showed only after long play. Today fares depend on edits and reloads, not on days; four of six old bugs are caught nightly. Left: a deleted line shifts the numbers in a save, and multiples and money history must follow (0.4.7).
-  - Goal: A one-second test, run nightly, fails when a multiple or money history lands on another line after a reload
-  - Other: notes/T-6581-plan.md
 - T-6606 [P2] {L:checks} {goal:T1} {waits:T-8017, T-8050 and T-7781, which change what its rows lay} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
   - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
@@ -665,9 +658,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8093 [P1] {L:landings} Full tests run in the cloud count for a landing
   - Context: After every sim landing agent-tree.mjs finish runs the full Rust tests on this computer, unless that exact sim/ passed here; on 12-27 cores were full for over four hours. Cloud builders already run both suites on a pushed commit. A plan first: how a result is tied to the exact code, and what still runs here.
   - Goal: A landing no longer waits for cores to run tests the cloud has run on the same code
-- T-8033 [P3] {L:code-health} {waits:cloud builder 2 is building it} Tests hold when the city in view is calculated
-  - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
-  - Goal: Putting each of the three old conditions back makes a test fail
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -765,7 +755,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
 - T-8069 [P4] {L:small-fixes} {waits:cloud builder 2 is building it} Four outdated statements about demand in docs and comments
-  - Context: From shortening demand-worldwide.md, listed with the right values in notes/T-7697.md: zones.md:525 (weekend commutes), network.rs:80 (island change), enrich_medical.py:26 (decay), upgrades.ts:20 (station building change). Nothing a player sees.
+  - Context: Corrected in the docs, upgrades.ts and enrich_medical.py. Left: two Rust comments (network.rs rn_island, kernel/tests.rs), which land with T-8020.
   - Goal: Each says what the code does
 - T-8077 [P4] {L:small-fixes} {after:T-7795} Unused testing options leave the page address
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.

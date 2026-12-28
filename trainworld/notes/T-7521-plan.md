@@ -20,7 +20,7 @@ drives, as today (a 404, the tests and tools that set none).
 1. **drives.rs**: `listed` becomes `Vec<bool>`, empty with no table. `decode`: the tail must be `4 + 8n + 36` bytes and start with 0, else `bad()`;
    the branch that decodes every place's groups goes. `open` reads `listed.get(place).copied().unwrap_or(false)`. `close` always
    drops the place's detours. `heap_bytes` and the comments on `Drives`, `listed`, `decode` and `close` lose the old case.
-2. **marketRule.ts**: `detoursIn` returns a Map. No table (`drivesHead` null) gives an empty one; a first u32 other than 0 throws, which
+2. **marketRule.ts**: `detoursIn` returns a Map. No table (`drivesHead` null) gives an empty one; a tail that isn't exactly `4 + 8n + 36` bytes, or a first u32 other than 0, throws (as in drives.rs), which
    `loadDrives` already retries and then rejects. `detours` is a Map or undefined before the first download; the 404 sets an empty Map.
 3. **pack_integrity.py**: `zones_index` raises ValueError where it returned None, and always returns a dict. `drives_pair` drops its
    `is not None`. **deploy.py**: preflight's test becomes `if "market-zones.bin" not in live` after calling `served_zones_index` (keep the call:
@@ -31,7 +31,7 @@ drives, as today (a 404, the tests and tools that set none).
    - `detours_by_place_are_those_of_the_whole_table` compares the old layout with the new. Keep its second half on `two` alone: a closed place's
      detours go, a wrong block is refused, a cut table is refused. Delete `one`, `whole`, `same` and the comparison. New name: `detours_open_and_close_with_their_place`.
    - `t4199.rs` `empty`: both tables get the index (no places: `0u32`, a u32 length, 32 bytes) and differ in the 32 bytes.
-5. **Python tests**: `make_drives` (`test_freeze_carry.py`) and `drives` (`test_pack_integrity.py`) end in an all-zero index, and the fixtures write the
+5. **Python tests**: `make_drives` (`test_freeze_carry.py`; `test_freeze_moved.py` uses it too, so its index is that of an empty `b""`) and `drives` (`test_pack_integrity.py`) end in an all-zero index, and the fixtures write the
    `market-zones.bin` it names beside the table. `test_a_table_that_indexes_the_zones_file_freezes_only_with_it` then only removes and restores that file.
    In the deploy tests the stand-in index `None` becomes `{}` and the served files include `market-zones.bin`; the case `(True, None, on_r2, False)` goes.
 6. **Docs**: read the T-7520 paragraph of `docs/regional.md` (line 228) and drop any word of the older layouts.
@@ -44,8 +44,8 @@ The whole-table branch in Rust, both None cases in Python and the null case in T
 
 ## Checks
 
-Budget row "Trip figures, sim": `agent_cargo.py test intercity`, typecheck, `test_pack_integrity.py`, `test_freeze_carry.py`,
-`test_market_drives_zones.py`, and `pack_integrity.py` once on `data/packs`. No game run in the tree; the landing's figure check must show no change at all.
+Budget row "Trip figures, sim": `agent_cargo.py test intercity`, typecheck, `test_freeze_carry.py`, `test_freeze_moved.py`,
+`test_market_drives_zones.py`. A worker may not run anything in tools/ops/: `test_pack_integrity.py`, and `pack_integrity.py` once on `data/packs`, are the orchestrator's before the landing. No game run in the tree; the landing's figure check must show no change at all.
 No player text, no changelog item.
 
 ## Stop if
