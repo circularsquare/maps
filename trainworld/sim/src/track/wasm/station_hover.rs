@@ -55,7 +55,7 @@ impl TrackApi {
         let (a, b) = if swapped { (b, a) } else { (a, b) };
         let (la, lb) = (self.island_leg(a, platform), self.island_leg(b, platform));
         let lanes_a = self.w.net.lanes_around(la.piece, la.mid, la.plat).0;
-        if let Some((st, sa, sb)) = self.island_between(&la, &lanes_a, &lb) {
+        if let Some((st, sa, sb)) = self.island_between(&la, &lanes_a, &lb, false) {
             let (ia, ib) = if swapped { (1.0, 0.0) } else { (0.0, 1.0) };
             self.preview_island = vec![ia, ib, st.turned as u8 as f64, sa as f64, sb as f64, st.a0, st.a1, st.b0, st.b1];
         }
@@ -69,7 +69,7 @@ impl TrackApi {
             piece: part.piece,
             mid: part.place.mid(),
             plat: part.place.platform(platform) as f64,
-            slots: across::wedge::island_slots(net, part.piece, joined.chain(part.plats.iter().copied())),
+            slots: across::wedge::island_slots(net, part.piece, joined.chain(part.plats.iter().copied()), false),
         }
     }
 
