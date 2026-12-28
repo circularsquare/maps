@@ -183,7 +183,7 @@ Behind feature `demand` (on in the app build).
 - `busmerge.rs`: merging consecutive close bus stops
 - `cross.rs`: offline everyday outings across zone lines, border factors and commute reaches
 - `days.rs`: weekend and superholiday factors, from the purpose rows
-- `everyday.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, selections and the zone destination draw
+- `everyday.rs`, `everyday/assign.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, their assignment, selections and the zone destination draw
 - `half.rs`: scaled 16-bit half-float tables
 - `intercity.rs`, `intercity/api.rs`, `intercity/exports.rs`, `intercity/build.rs`, `intercity/setup.rs`: `IntercityApi`, `MarketPacks`, WASM exports, setup
 - `intercity/market.rs`, `intercity/pass.rs`, `intercity/logsum.rs`, `intercity/costs.rs`, `intercity/drives.rs`, `intercity/borders.rs`: solve, windowed pass, logsums, costs, drives, borders
