@@ -26,5 +26,13 @@
     "text": "New modes. You said \"idk we can keep maglev for now i'd like to see it in game first.\" It's on http://localhost:8800/ since 09:49 today (12-28). It starts turned off: tick Maglev in the Modes window, which opens with the gray plus in the track bar. From zoom 16 in, its two tracks have a pale gray fill between them; farther out it looks like regular track. With a line on it and zoomed in very close (18), the gray shows between the line's two halves. On 12-15 you had a light fill there taken out for other lines. Question: keep the look, and should the gray go where a line runs on it? I'd take it out there and keep the rest.",
     "since": "2026-12-28",
     "by": "newmodes"
+  },
+  {
+    "id": "a-2026-12-28-24",
+    "title": "Shorter texts for six more refusals when placing track",
+    "text": "Same shortening as for the ramp refusal, dropping the parts that say what to do. 1. 'This would make a new flat crossing.' (goes: Put one of the tracks on another level.) 2. 'Another track crosses here on the same level.' (goes: Move the platform or put one of the tracks on another level.) 3. 'Can't branch off a ramp.' (goes: Use a flat stretch of track.) 4. 'Too close to the end of a piece of track, or on a ramp.' (goes: Stations, junctions and branches need 5 m of track on each side.) 5. 'Viaducts and cut and cover tunnels cannot cross more than X of open water.' (goes: Use a bored tunnel.) 6. 'Not enough room to change level. Each level needs 120 m of ramp.' (was: Each level up or down needs at least 120 m of ramp.) OK?",
+    "since": "2026-12-28",
+    "by": "orch15",
+    "role": "main"
   }
 ]
