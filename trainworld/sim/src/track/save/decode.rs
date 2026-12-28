@@ -238,7 +238,7 @@ fn decide_ramps(net: &mut Network, was: &CornerLevels) {
     for e in first.into_iter().chain(last) {
         if !plan.edges.contains_key(&e) { continue; }
         let mid = &was.planned[&e];
-        let kind = net.edge_kind[e as usize];
+        let kind = net.planned_kind(&plan, e);
         let ends = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.planned_at(&plan, n).map_or(net.node_level[n as usize], |p| p.2));
         if differ(ends, mid) {
             let v = net.planned_line(&plan, e).v;

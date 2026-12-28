@@ -442,7 +442,7 @@ fn t6362_station_over_built_and_planned_track() {
     }
     assert!(notes.is_empty(), "{}", notes.join("\n"));
 
-    // 9. Type picked after a staged blueprint drag survives Construct (PlannedShape holds shape only, not kind).
+    // 9. Type picked after a staged blueprint drag survives Construct (the plan holds no type of its own).
     {
         let (mut a, _, _, _, e1, _, _) = drag_scene(true, 1000.0);
         let pis = [1000.0, 200.0, 0.0, 1800.0, 0.0, 100.0];
@@ -452,6 +452,60 @@ fn t6362_station_over_built_and_planned_track() {
         assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
         assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
         assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
+    }
+
+    // 10. Street tram track dragged by a corner no longer follows its street: planned, saved and constructed as tram track,
+    // built before the drag or not. A type picked by hand after the drag is the one constructed.
+    for built in [true, false] {
+        for pick in [None, Some(1)] {
+            let case = format!("built {built}, picked {pick:?}");
+            let mut a = api();
+            a.set_cash(1e6);
+            a.set_route_kind(TrackKind::StreetTram as u8);
+            let ends: Vec<f64> = free(0.0, 0.0).into_iter().chain(free(2000.0, 0.0)).collect();
+            assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{case}: {}", a.issues());
+            let e = edge_at(&a, 1000.0);
+            assert_eq!(a.add_station(2, e, 1000.0, 0.0, 60, "S".into()), 0, "{case}: {}", a.issues());
+            let st = station_named(&a, "S");
+            assert_eq!(if built { a.construct_all() } else { a.construct(&[], &[st]) }, 0, "{case}: {}", a.issues());
+            assert_eq!((a.w.net.edge_kind[e as usize], a.w.net.edge_built[e as usize]), (TrackKind::StreetTram, built), "{case}");
+            let start = a.save();
+            let planned = |a: &mut TrackApi| a.try_with_planned_view(false, |this| Ok(this.w.net.edge_kind[e as usize])).unwrap();
+            for y in [200.0, 300.0] {
+                assert_eq!(a.set_edge_pis(e, &[1000.0, y, 0.0]), 0, "{case}: {}", a.issues());
+                assert_eq!((a.w.net.edge_kind[e as usize], planned(&mut a)), (TrackKind::StreetTram, TrackKind::Tram), "{case}, dragged to {y}");
+            }
+            let dragged = a.save();
+            if !built {
+                let new_edge = a.w.net.alloc_edge();
+                let cut = Op::Split { edge: e, s: 400.0, node: a.w.net.alloc_node(), new_edge };
+                a.w.apply(cut).unwrap();
+                let parts = a.try_with_planned_view(false, |this| Ok([e, new_edge].map(|e| this.w.net.edge_kind[e as usize]))).unwrap();
+                assert_eq!(parts, [TrackKind::Tram; 2], "{case}: cut");
+                assert_eq!((a.undo(), a.save() == dragged), (0, true), "{case}");
+            }
+            let mut other = api();
+            assert!(other.load(&dragged) && other.save() == dragged, "{case}: {}", other.issues());
+            assert_eq!(other.discard_move_plan(), 0, "{case}: {}", other.issues());
+            assert_eq!(other.save(), start, "{case}: discarded, it follows its street again");
+            if let Some(kind) = pick {
+                let r = if built { a.rebuild_pieces(&[e], &[], f64::NAN, kind) } else { a.set_edges_kind(&[e], kind) };
+                assert_eq!(r, 0, "{case}: {}", a.issues());
+            }
+            let want = if pick.is_some() { TrackKind::Regular } else { TrackKind::Tram };
+            assert_eq!(planned(&mut a), want, "{case}");
+            let picked = a.save();
+            assert!(other.load(&picked) && other.save() == picked, "{case}: {}", other.issues());
+            let quotes = [&mut a, &mut other].map(|x| {
+                let (quote, cash) = (if built { x.move_plan_cost() } else { x.construct_cost(&[e], &[]).unwrap() }, x.cash());
+                assert_eq!(if built { x.construct_all() } else { x.construct(&[e], &[]) }, 0, "{case}: {}", x.issues());
+                assert!(!x.has_move_plan());
+                assert_eq!(x.w.net.edge_kind[e as usize], want, "{case}");
+                assert!((cash - x.cash() - quote).abs() < 0.01, "{case}: paid {} of {quote}", cash - x.cash());
+                quote
+            });
+            assert!((quotes[0] - quotes[1]).abs() < 0.01, "{case}: {quotes:?}");
+        }
     }
 }
 

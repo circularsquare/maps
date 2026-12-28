@@ -3,14 +3,15 @@
 
 use super::*;
 use crate::track::{frame::near_x, lateral::q64, tracks::BlueprintNode};
-use crate::track::net::PlannedShape;
+use crate::track::heights::LaidRamp;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A piece as one of its two places has it.
 #[derive(Clone, PartialEq)]
 struct Piece {
     ends: [(u32, f64, f64, Lv); 2],
-    shape: PlannedShape,
+    pis: Vec<Corner>,
+    ramps: Vec<LaidRamp>,
     kind: TrackKind,
     len: f64,
     /// Where along it what stands on it is, m, in order: its ends, joints, and platform edges, each by node and which.
@@ -93,7 +94,7 @@ impl Place {
         let pieces = pieces.iter().filter(|&&e| net.edge_ok(e)).map(|&e| {
             let d = net.edge_data(e).unwrap();
             let ends = [d.a, d.b].map(|n| (n, net.node_x[n as usize], net.node_y[n as usize], net.node_level[n as usize]));
-            (e, Piece { ends, shape: PlannedShape::of(&d), kind: d.kind, len: net.edge_len[e as usize], marks: marks_on(net, e) })
+            (e, Piece { ends, pis: d.pis, ramps: d.ramps, kind: d.kind, len: net.edge_len[e as usize], marks: marks_on(net, e) })
         });
         let nodes = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| {
             let i = n as usize;
@@ -202,9 +203,9 @@ impl TrackApi {
         let inv = self.w.apply_plan(Op::Batch(ops.clone()), true)?;
         let laid = Place::of(&self.w.net, &pieces, &nodes, fresh);
         for (&e, p) in &after.pieces {
-            let same = laid.pieces.get(&e).is_some_and(|l| l.shape == p.shape);
+            let same = laid.pieces.get(&e).is_some_and(|l| l.pis == p.pis && l.ramps == p.ramps);
             if !same || next.edges.contains_key(&e) {
-                next.edges.insert(e, p.shape.clone());
+                next.shape(&self.w.net, e, &p.pis, &p.ramps, p.kind);
             }
         }
         for (&n, p) in &after.nodes {
@@ -289,7 +290,7 @@ impl TrackApi {
                         continue;
                     };
                     let mut d = d.clone();
-                    if parts.contains_key(id) || before.pieces.get(id).is_some_and(|b| b.shape.pis == d.pis && b.shape.ramps == d.ramps) {
+                    if parts.contains_key(id) || before.pieces.get(id).is_some_and(|b| b.pis == d.pis && b.ramps == d.ramps) {
                         (d.pis, d.ramps) = (laid.pis, laid.ramps);
                         // (a track added here keeps the ramps it was drawn with, at the piece's old length)
                         let mut added = d.tracks.clone();
@@ -358,7 +359,7 @@ impl TrackApi {
             if ends == p.ends.map(|x| x.3) {
                 continue;
             }
-            d.ramps = heights::between(p.ends[0].3, &p.shape.ramps, ends, p.len, net.edge_ramps(e));
+            d.ramps = heights::between(p.ends[0].3, &p.ramps, ends, p.len, net.edge_ramps(e));
             placed.push(Op::Edge { id: e, data: Some(d.clone()) });
             shapes.insert(e, d);
         }
