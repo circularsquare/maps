@@ -257,7 +257,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8137} Cable stage 6: text only, Sonnet, about an hour, no plan check needed. Before 0.6. Not beside T-8181 (params.rs#CABLE_TRACK); T-8181 and T-8182 may land after it, then run wiki_build.py again. Plan: notes/T-7883-wiki-plan.md
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8180 [P2] {L:other-modes} Maglev lines look different from regular ones zoomed out (taking, 2026-12-28, agent t8180)
+- T-8180 [P2] {L:other-modes} Maglev lines look different from regular ones zoomed out
   - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
   - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
 - T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
@@ -334,7 +334,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused (taking, 2026-12-28, agent t8144)
+- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused
   - Context: Found in T-6187, on master too: a tangent curve asked at exactly the kind's smallest radius comes out 1 mm under it (tangent_arc's rounded points, then design_radii's floor, geom.rs), so preview_route says RadiusTooSmall. Second one: design_corners (stroke.rs) sets 29 m where four tracks need 31. notes/T-6187.md.
   - Goal: A curve the game itself proposes at the smallest radius can be built
 - T-8189 [P3] {L:track-drawing} {after:T-8144} Lead-ins reach the radius they are asked for
@@ -528,6 +528,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-8197 [P2] {L:landings} Fewer agents start while finished work piles up
+  - Context: Anita, 12-28: lower the agent target by itself while many things wait to go in. When over 5 finished tasks can land now, the idle line asks for 4 agents, not 6, and offers plans and reading only. Work held for a reason (world data's night) doesn't count; the board shows it apart, with the reason. startlist.py, watch.py, board/build.py, board.js.
+  - Goal: The target drops when finished work piles up and comes back once it lands; Waiting to land shows only what can land
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
