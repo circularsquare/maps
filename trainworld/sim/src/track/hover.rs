@@ -1,5 +1,6 @@
 //! What the pointer's question has worked out so far. A hover over a stop, a platform or a waypoint works for half a second
-//! at a time and stops between two places, so a click never waits for the rest of it. Asked again, it goes on from there.
+//! at a time and stops between two places, so what waits goes first. Asked again, it goes on from there. The page can also call
+//! it off at any moment, as it can the loop buttons' question, so a click waits for no search.
 
 use super::net::HopBounds;
 use std::any::Any;
@@ -8,6 +9,16 @@ use std::cell::{Cell, RefCell};
 /// How long a hover works before it lets what waits go first, ms.
 #[cfg(not(test))]
 const STRETCH_MS: f64 = 500.0;
+
+/// How long after one look at the page's sign the next comes: `LOOK_REST` times that look, within these, ms. A look waits
+/// for a busy page in some browsers.
+#[cfg(not(test))]
+const LOOK_MS: (f64, f64) = (200.0, 1000.0);
+#[cfg(not(test))]
+const LOOK_REST: f64 = 20.0;
+
+/// A search asks `Hover::called_off` when the states it has settled have none of these bits.
+pub(super) const LOOK_MASK: usize = if cfg!(test) { 0 } else { 63 };
 
 /// What is pointed at. With the network it settles the answer, and every step on the way to it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,6 +52,18 @@ struct Asking {
     paused: bool,
 }
 
+/// Whether the page may call off what runs now.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Sign {
+    /// It may not: a click, a load, or owed train work.
+    #[default]
+    None,
+    /// It may; the next look at the sign is due then, ms.
+    Up(f64),
+    /// It has, until the question ends.
+    Down,
+}
+
 /// One question's steps in the order they were asked, each with what it was asked for. They hold for the network with nothing
 /// sketched on it, so the first trial closes them.
 #[derive(Default)]
@@ -51,9 +74,28 @@ pub struct Hover {
     /// What its searches share, which each stretch would otherwise work out again.
     bounds: RefCell<Option<HopBounds>>,
     now: Cell<Asking>,
+    sign: Cell<Sign>,
 }
 
 impl Hover {
+    /// A question that changes nothing begins, which the page may call off.
+    pub(super) fn begin_question(&self) {
+        self.sign.set(Sign::Up(first_look()));
+    }
+
+    /// The end of what `begin_question` began: whether it was called off, so its answer is no answer.
+    pub(super) fn end_question(&self) -> bool {
+        self.sign.replace(Sign::None) == Sign::Down
+    }
+
+    /// Whether the running question is called off, looking at the page's sign when that is due.
+    pub(super) fn called_off(&self) -> bool {
+        if let Sign::Up(due) = self.sign.get() {
+            self.sign.set(look(due));
+        }
+        self.sign.get() == Sign::Down
+    }
+
     pub(super) fn point(&self, question: (Pointed, bool)) {
         if self.question.get() != Some(question) {
             self.forget();
@@ -64,7 +106,7 @@ impl Hover {
 
     /// The end of what `point` began: whether it paused. A finished answer needs its steps no more.
     pub(super) fn leave(&self) -> bool {
-        let paused = self.now.get().paused;
+        let paused = self.now.get().paused || self.sign.get() == Sign::Down;
         if !paused {
             self.forget();
         }
@@ -103,16 +145,17 @@ impl Hover {
         self.now.get().paused
     }
 
-    /// Whether the running hover has paused: every step from here on gives None, and nothing worked out from that may be kept.
+    /// Whether the running hover has paused or is called off: every step from here on gives None, and nothing worked out
+    /// from that may be kept.
     pub(super) fn paused(&self) -> bool {
         let now = self.now.get();
-        now.asker == Asker::Hover && now.paused
+        now.asker == Asker::Hover && now.paused || self.sign.get() == Sign::Down
     }
 
     /// Before the first trial: whether the hover pauses here. Otherwise the steps are closed until the call ends.
     pub(super) fn waits_before_trial(&self) -> bool {
         let now = self.now.get();
-        if now.asker == Asker::Hover && (now.paused || time_up(now)) {
+        if self.paused() || now.asker == Asker::Hover && time_up(now) {
             self.now.set(Asking { paused: true, ..now });
             return true;
         }
@@ -128,11 +171,12 @@ impl Hover {
         V: Clone + 'static,
     {
         let now = self.now.get();
-        if now.asker == Asker::Nobody {
-            return Some(work());
-        }
-        if now.paused {
+        if self.called_off() || self.paused() {
             return None;
+        }
+        let work = || Some(work()).filter(|_| !self.paused());
+        if now.asker == Asker::Nobody {
+            return work();
         }
         let ask = ask();
         let known = self.done.borrow().get(now.at).and_then(|x| x.downcast_ref::<(K, V)>()).filter(|x| x.0 == ask).map(|x| x.1.clone());
@@ -142,14 +186,14 @@ impl Hover {
         }
         if now.asker == Asker::Click {
             self.close();
-            return Some(work());
+            return work();
         }
         self.done.borrow_mut().truncate(now.at);
         if time_up(now) {
             self.now.set(Asking { paused: true, ..now });
             return None;
         }
-        let out = work();
+        let out = work()?;
         let mut done = self.done.borrow_mut();
         debug_assert_eq!(done.len(), now.at, "a step inside a step");
         done.push(Box::new((ask, out.clone())));
@@ -187,6 +231,24 @@ impl Hover {
 }
 
 #[cfg(not(test))]
+fn first_look() -> f64 {
+    crate::clock::now_ms() + LOOK_MS.0
+}
+
+#[cfg(not(test))]
+fn look(due: f64) -> Sign {
+    let began = crate::clock::now_ms();
+    if began < due {
+        return Sign::Up(due);
+    }
+    if crate::clock::called_off() {
+        return Sign::Down;
+    }
+    let ended = crate::clock::now_ms();
+    Sign::Up(ended + (LOOK_REST * (ended - began)).clamp(LOOK_MS.0, LOOK_MS.1))
+}
+
+#[cfg(not(test))]
 fn time_up(now: Asking) -> bool {
     now.moved_on && crate::clock::now_ms() - now.since > STRETCH_MS
 }
@@ -194,6 +256,31 @@ fn time_up(now: Asking) -> bool {
 #[cfg(test)]
 fn time_up(now: Asking) -> bool {
     now.moved_on && pauses() != Pauses::Never
+}
+
+#[cfg(test)]
+fn first_look() -> f64 {
+    0.0
+}
+
+#[cfg(test)]
+fn look(due: f64) -> Sign {
+    match LOOKS_LEFT.get() {
+        0 => Sign::Down,
+        n => {
+            LOOKS_LEFT.set(n - 1);
+            Sign::Up(due)
+        }
+    }
+}
+
+/// `f` with a question called off after `looks` looks at the sign.
+#[cfg(test)]
+pub(super) fn with_looks<T>(looks: usize, f: impl FnOnce() -> T) -> T {
+    let was = LOOKS_LEFT.replace(looks);
+    let out = f();
+    LOOKS_LEFT.set(was);
+    out
 }
 
 /// Test-only switch for when a hover pauses, which is never by the clock.
@@ -210,6 +297,7 @@ pub(super) enum Pauses {
 #[cfg(test)]
 thread_local! {
     static PAUSES: Cell<Pauses> = const { Cell::new(Pauses::Never) };
+    static LOOKS_LEFT: Cell<usize> = const { Cell::new(usize::MAX) };
 }
 
 #[cfg(test)]

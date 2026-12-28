@@ -481,9 +481,6 @@ export type ToClock =
    * started, or waiting for water masks, is answered `stale` at once (T-1039); handled outside
    * the queue */
   | { kind: "previewStale"; seq: number }
-  /** the pointer has left what the running hover question is about: nothing to do, but a hover stops for any message
-   * waiting in the queue */
-  | { kind: "pointerMoved" }
   /** T-4214: the name for the stations sent with `ticket` (workers/clockNames.ts), made in game `game` (`gameStamp`) */
   | { kind: "stationName"; ticket: number; name: string; game: number }
   /** whether `addStation` with these arguments would succeed, nothing changed (T-311, the
@@ -582,10 +579,11 @@ export type ToClock =
    * (`removal_lines`, T-859), the blueprint quote (`blueprint_quote`, US$M left unbuilt then
    * seven numbers per row) or a planned line's [build, trains, ...line_plan_info] (US$M), both prefixed by
    * 1 for complete ground or 0 for an estimate, its pieces' prices (`blueprint_piece_costs`, five a row, T-2269),
-   * or the gaps in the requested lines */
+   * or the gaps in the requested lines. `sign`: where the worker sees whether it is called off (workers/stopSign.ts) */
   | {
       kind: "query";
       seq: number;
+      sign?: string;
       q:
         /** Both dry clicks return `[tier, a, b, ...existingEdgeIds]` so the tag and path share one answer. */
         | { what: "clickPath"; line: number; station: number }
@@ -593,7 +591,8 @@ export type ToClock =
         | { what: "viaPath"; line: number; edge: number; slot: number; at: number }
         | { what: "stopTiers"; line: number }
         | { what: "markerTiers"; line: number }
-        | { what: "loopTiers"; line: number }
+        /** `clicked`: for a right click, not for a tag */
+        | { what: "loopTiers"; line: number; clicked: boolean }
         | { what: "linePlatformsAgainst"; line: number }
         | { what: "linePlatforms"; line: number }
         | { what: "linePlatformUsers"; line: number }
