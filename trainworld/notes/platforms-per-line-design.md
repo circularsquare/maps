@@ -66,11 +66,12 @@ use the bottom 2 tracks to turn. other people are probably also making this sort
   clicks never change a direction).
 - **So:** at a line's last station a track's direction doesn't matter for turning back. Every platform there gets the turn back sign, and that click is never refused for one-way track. Players don't have to
   notice the directions.
-- **Crossovers:** one X on the double, before it widens, lets trains reach all seven and get back from all seven. That is "the fewest" in D2: laid once, and more platforms cost no more crossovers. A chain of
-  crossovers between neighbours is only for stations where no such X fits within 450 m.
-- **The riskiest part is laying the crossovers** (hers, 12-28: "might be a bit hard to do. but yeah we can discuss if that turns out to be hard", "the messiest / riskiest part of it"). Crossovers a player placed are
-  used like any other ("of course"), and nothing is laid where the lit platforms already work. If "the fewest" can't be kept true, back to her with the wording that can.
-- **The price of it:** all trains go through that one X, so at some number of trains it is the limit, not the platforms. Capacity has to count that and say so.
+- **Crossovers follow the rule the game has (D1), for each platform the line turns back on.** The ones already there count, whoever laid them. New ones are planned where trains can't turn back on a platform
+  without them, or where one saves more than 20 s. Hers, 12-28: "if its technically possible for trains to run using ur placed crossovers but still would benefit a lot from laying new ones, it should suggest
+  laying new ones. we should just try to be consistent with existing crossover rules too. dont want to complicate this too much. i dont think "the fewest" is necessarily the goal. just something intuitive and
+  not clunky to play with." Before that: "this definitely seems like the messiest / riskiest part of it."
+- **In her case** one X on the double, before it widens, would let trains reach all seven and get back from all seven.
+- **The price of that X:** all trains go through it, so at some number of trains it is the limit, not the platforms. Capacity has to count that and say so.
 - **Any set of platforms can be chosen.** Hers, 12-28: "would pairing make it so that you can't choose any pair of platforms? thats slightly annoying / would be confusing to players." So a track's partner plays no
   part in turning back: not in what can be clicked, what is used together, the default, or where crossovers go.
 - **The default pair** is two free platforms side by side, sharing an island where there is one, not a track and its partner.
@@ -127,9 +128,11 @@ Hers, with "terminate" changed to "turn back", the game's word (`docs/text-style
 - **The lean, in "What the player set stays"** old: An Auto stop leans 1.5 s toward the platform fewest lines pass through without stopping, then the one fewest other lines use (Anita, 2026-12-21).
   New: the same, then: A new stop at a line's last station takes the platforms fewest other lines use, if that adds at most 60 s to the round trip.
   (Her 12-28: "i think we shouldnt do 'however many secconds that adds' that sounds like it might cause weird long detours. should probably have some limit. idk. 60s?")
-- **D2** old: A Terminal station always gets arrival-side scissors on the arrival track and its partner, whatever the cycle needs.
-  New: A Terminal station always gets the fewest crossovers that let trains turn back on every platform the line uses there, whatever the cycle needs.
-  (Approved 12-28.)
+- **D1 and D2, being reworded.** She approved a D2 with "the fewest" on 12-28, then said the fewest isn't the goal. My draft drops D2 and has D1 cover it:
+  - D1 old: The game lays new crossovers only where the line has no round trip without them, or one saves more than 20 s.
+  - D1 new, draft: The game lays new crossovers only where trains can't turn back on a platform the line uses without them, or one saves more than 20 s.
+  - D2 old, to go: A Terminal station always gets arrival-side scissors on the arrival track and its partner, whatever the cycle needs.
+  - To her once the plan has checked that nothing is lost.
 - **R67** old: Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop.
   New: the same, then: Platforms where the line turns back follow R93.
 - **R71** old: Each exact stop in `made`, ring laps too, gets a numbered row; only A or a numbered stop fills a circle.
