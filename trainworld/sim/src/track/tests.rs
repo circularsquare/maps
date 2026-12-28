@@ -539,6 +539,80 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
     assert!(!w.net.edge_ok(e2) && !w.net.edge_ok(e3) && !w.net.edge_ok(e4));
 }
 
+/// T-7549: what cutting a piece through `corners` (its ends too, automatic radii where 0) gets wrong, for each place `at` from its end: one
+/// cut there, or with `lead` a crossover's two, the first that much further from the end. Each curve keeps its radius (R7).
+pub(super) fn cuts_gone_wrong(world: impl Fn() -> TrackWorld, corners: &[Corner], at: impl Iterator<Item = f64>, lead: Option<f64>) -> Vec<String> {
+    let mut w = world();
+    let [a, b] = [corners[0], corners[corners.len() - 1]].map(|c| node(&mut w, c.x, c.y, 0));
+    let e = w.net.alloc_edge();
+    let data = EdgeData { pis: corners[1..corners.len() - 1].to_vec(), ..piece_data(a, b, &[], Tracks::new(2), true) };
+    w.apply(lay_piece(&w.net, e, data)).unwrap();
+    let whole = w.net.fit_line(&w.net.edge_line(e));
+    let mut wrong = vec![];
+    for at in at {
+        let want = whole.len - at;
+        let planned = w.net.split_plan_at(e, want).unwrap();
+        let mut parts = vec![e];
+        let mut from = 0.0;
+        let mut say = |what: String| wrong.push(format!("{at} m from the end: {what}"));
+        for s in lead.map(|l| want - l).into_iter().chain([want]) {
+            let (edge, node, new_edge) = (parts[parts.len() - 1], w.net.alloc_node(), w.net.alloc_edge());
+            let cut = w.net.split_plan_at(edge, s - from).map(|p| p.3);
+            let Err(issues) = w.apply(Op::Split { edge, s: s - from, node, new_edge }) else {
+                from += cut.unwrap();
+                parts.push(new_edge);
+                continue;
+            };
+            say(format!("cut at {s:.2} refused, {issues:?}"));
+            break;
+        }
+        if parts.len() == 2 + lead.is_some() as usize {
+            let joint = w.net.edge_a[parts[parts.len() - 1] as usize] as usize;
+            let off = (w.net.node_x[joint] - planned.0.x).hypot(w.net.node_y[joint] - planned.0.y) / w.net.k_at(planned.0.y);
+            if off > 0.002 {
+                say(format!("the joint lies {off:.4} m from its plan"));
+            }
+            let mut from = 0.0;
+            for &q in &parts {
+                let issues = w.net.validate(&[q], &[], &[]);
+                if !issues.is_empty() {
+                    say(format!("{issues:?}"));
+                }
+                let f = w.net.fit_line(&w.net.edge_line(q));
+                for (i, p) in f.pieces.iter().enumerate().filter(|(_, p)| p.k != 0.0) {
+                    let mid = from + p.s0 + p.len / 2.0;
+                    let far = |o: &geom::Piece| (o.s0 - mid).max(mid - o.s0 - o.len);
+                    let (j, _) = whole.pieces.iter().enumerate().filter(|(_, o)| o.k != 0.0).min_by(|a, b| far(a.1).total_cmp(&far(b.1))).unwrap();
+                    let [now, was] = [f.radius[f.piece_at_vertex[i] as usize], whole.radius[whole.piece_at_vertex[j] as usize]];
+                    // (`keep_radii` leaves a curve away from the joint within 1 cm; one too tight is an issue above)
+                    if now < was - 0.01 {
+                        say(format!("a curve of {was:.3} m has {now:.3} m"));
+                    }
+                }
+                from += f.len;
+            }
+            for j in 0..=400 {
+                let (x, y, _) = geom::pos_at(&whole.pieces, whole.len * j as f64 / 400.0);
+                let moved = parts.iter().map(|&q| w.net.project(q, x, y).1).fold(f64::INFINITY, f64::min);
+                if moved > 0.0025 {
+                    say(format!("the rail moved {:.1} mm", moved * 1000.0));
+                    break;
+                }
+            }
+        }
+        while parts.len() > 1 {
+            w.undo().unwrap().unwrap();
+            parts.pop();
+        }
+    }
+    wrong
+}
+
+/// Places every 0.25 m from `lo` to `hi`.
+pub(super) fn quarters(lo: f64, hi: f64) -> impl Iterator<Item = f64> {
+    (0..=((hi - lo) / 0.25 + 1e-9) as u32).map(move |i| lo + i as f64 * 0.25)
+}
+
 #[test]
 fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
     let mut w = world();
@@ -621,6 +695,30 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
         carried.radius,
         want_r2 - QUANT
     );
+
+    // T-7549: real corners where a second cut fell elsewhere than planned, or a curve lost its radius.
+    let auto = |v: &[(f64, f64)]| v.iter().map(|&(x, y)| Corner::new(x, y, 0.0)).collect::<Vec<_>>();
+    // (Acland Street: 58 m from the end, 1.35 degrees at the widest automatic radius)
+    let (sin, cos) = (0.7 + 1.35_f64.to_radians()).sin_cos();
+    let acland = auto(&[(0.0, 0.0), (130.0 * 0.7_f64.cos(), 130.0 * 0.7_f64.sin()), (130.0 * 0.7_f64.cos() + 58.0 * cos, 130.0 * 0.7_f64.sin() + 58.0 * sin)].map(|(x, y)| (quant(x), quant(y))));
+    let mut sandringham = auto(&[(4161.56, -13586.7), (4154.71, -13682.11), (4099.11, -14052.06), (4097.0, -14066.4), (4085.32, -14119.22), (4071.773, -14209.226), (4059.867, -14288.335)]);
+    let slight = sandringham.clone();
+    sandringham.remove(2);
+    let southern_cross = auto(&[(-461.352, 503.358), (-412.652, 433.274), (-403.319, 407.316), (-395.706, 386.143), (-380.482, 343.796), (-372.869, 322.623)]);
+    let (sin, cos) = 60_f64.to_radians().sin_cos();
+    let tight = [Corner::new(0.0, 0.0, 0.0), Corner::new(60.0, 0.0, 25.0), Corner::new(quant(60.0 + 60.0 * cos), quant(60.0 * sin), 0.0)];
+    let straight = 60.0 - 25.0 * 30_f64.to_radians().tan();
+    let mut wrong = vec![];
+    for (name, corners, at, lead) in [
+        ("Acland Street", &acland[..], quarters(40.0, 57.0), Some(35.0)),
+        ("Sandringham", &sandringham, quarters(200.0, 214.0), Some(40.0)),
+        ("Sandringham with its slight corner", &slight, quarters(200.0, 214.0), Some(40.0)),
+        ("Southern Cross", &southern_cross, quarters(60.0, 75.0), Some(30.0)),
+        ("25 m curve", &tight, quarters(straight + 2.1, straight + 24.0), None),
+    ] {
+        wrong.extend(cuts_gone_wrong(world, corners, at, lead).into_iter().map(|x| format!("{name}, {x}")));
+    }
+    assert!(wrong.is_empty(), "{} wrong: {wrong:#?}", wrong.len());
 }
 
 /// Y junction: trunk T-J, main J-M, branch J-Br. Line A runs T-Br, line B T-M.
