@@ -50,9 +50,7 @@ fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps):
             }
         }
     }
-    if geom::on_ramp(vert, s - 1.0, s + 1.0) {
-        return Err(Issue::SplitPoint { edge: e });
-    }
+    Network::off_ramp(vert, s, e)?;
     let piece = geom::piece_at(pieces, s);
     let at = pieces[piece].at(s - pieces[piece].s0);
     let level = heights::slice(from, ramps, s, len).0;
@@ -680,6 +678,11 @@ impl Network {
                 break;
             }
         }
+    }
+
+    /// Err: a junction at chainage `s` of piece `e`, whose heights are `vert`, would be on a ramp, and a node has one level.
+    pub(crate) fn off_ramp(vert: &[[f64; 2]], s: f64, e: u32) -> Result<(), Issue> {
+        if geom::on_ramp(vert, s - 1.0, s + 1.0) { Err(Issue::SplitPoint { edge: e }) } else { Ok(()) }
     }
 
     /// Where to split an edge at chainage `s` without changing its geometry (notes/T-008.md 4.1):

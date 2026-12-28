@@ -128,9 +128,10 @@ impl TrackApi {
     /// Each joint (node, piece, chainage and the piece's way there before the edit) put on its piece as sketched, at
     /// the point nearest where it was and at its height, with its branch moved and turned as the piece did there and
     /// climbing to it. Writes both into `next`, keeps the sketch up to date for the joints after it (`undo`), and returns
-    /// the branches reshaped.
+    /// the branches reshaped. Err: also where a joint is on a ramp, once every joint has followed (`joints_onto_track`
+    /// keeps them all).
     fn joints_follow(&mut self, joints: Vec<(u32, u32, f64, f64)>, next: &mut MovePlan, undo: &mut Vec<Op>) -> Result<Vec<u32>, Issue> {
-        let mut branches = vec![];
+        let (mut branches, mut on_ramp) = (vec![], Ok(()));
         let ends: BTreeSet<u32> = joints.iter().flat_map(|j| self.w.net.node_ports[j.0 as usize].ends()).map(|&c| c >> 1).collect();
         for (j, e, was, way) in joints {
             let net = &self.w.net;
@@ -139,6 +140,7 @@ impl TrackApi {
             let near = net.project(e, nx, ny).0;
             let near = if len > 2.0 * CUT_ROOM { near.clamp(CUT_ROOM, len - CUT_ROOM) } else { near.clamp(0.0, len) };
             let s = if (near - was).abs() <= 0.001 { was } else { (near * 1000.0).round() / 1000.0 };
+            on_ramp = on_ramp.and(Network::off_ramp(net.edge_vert(e), s, e));
             let (x, y, now) = geom::pos_at(net.edge_pieces(e), s);
             let (dx, dy, turn) = (quant(crate::track::frame::near_x(x, nx) - nx), quant(y - ny), geom::wrap(now - way));
             let (level, old) = (crate::track::cost::level_of(geom::height_at(net.edge_vert(e), s)), net.node_level[j as usize]);
@@ -195,7 +197,7 @@ impl TrackApi {
                 undo.push(inv);
             }
         }
-        Ok(branches)
+        on_ramp.map(|()| branches)
     }
 
     /// Crossover `x` with the corners its track has between its two joints, as the network has both now: dragging its
