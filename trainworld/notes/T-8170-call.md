@@ -1,6 +1,12 @@
 # T-8170: the pretend second track goes, and so does passing on it
 
-Track lead's call, 12-28, from reading (nothing run). Waits for a count, then Anita's yes. `T-8170-plan.md` is not built.
+Track lead's call, 12-28, from reading (nothing run). `T-8170-plan.md` is not built.
+
+**Settled 12-28 on counts 1, 2 and 4: do it, without count 3 and without asking Anita** (one station in 41 saves; no rule row changes, and R37, the map draws what is there, gets truer). I tell her in a line. The draft for her below is not sent.
+- Rydultowy (Polska save, line 19) is the only station where trains lose passing. The builder writes down line 19's trains an hour and round trip before and after, as its first step, and stops if the line stops running or loses over a quarter of its trains.
+- Sao Paulo's two joints (Rio Grande da Serra, Teleferico da Providencia) only lose the pretend drawing, which is the notch this task is about. `no_passing` stays as it is for them. Left as it is: two trams standing at Providencia at once may overlap on its single half, one station in one save. The builder's picture shows it.
+- Such a station can still be made by deleting one track of a double under it. Trains then wait for each other there, which is right with one track.
+- Next: my plan, after T-7911's landing 1.
 
 **Call: delete the pretend tracks everywhere, and in the same change let trains pass only where there are two tracks.**
 
