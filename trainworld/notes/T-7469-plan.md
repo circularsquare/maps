@@ -1,5 +1,10 @@
 # T-7469 plan: the card lists lines that stopped while loading, for every save
 
+**Read notes/T-7469-check3.md with this plan (orchestrator, 12-28): its corrections and file list win over the text below.** The comparison already lives in the sim
+(`load_changes`), so the work is: every save writes which lines ran, and every load hands that list over. Settled: the first line is 'Your save was updated. Trains need real track
+to turn back.'; a v0.5 save without the list names no stopped lines on its first opening, the early betas of T-7570 included; no code for T-7554's one save. Community views keep
+showing the card. T-7985 comes after this and puts its own rows on the same card: leave it one place to add them, build nothing for it. English only.
+
 Written against master 3d409d020. Nothing was run, and this isn't saved to a file (this session is read-only). Paths are under `trainworld/app/src/` unless they start with `trainworld/`.
 
 **Folded in 12-26 (T-7554, closed):** the card should also name qmdm82q3 L4, partly built. That 0.4 save has no record of which lines ran, so check first whether the rule here can cover it; one save, so no code only for it.
@@ -109,17 +114,17 @@ Unchanged. The crash copy already reads `lines_info` once per whole copy, and th
 None. The list is written with each save and used once as it opens. The crash copy's list is made with its network and replaced with it.
 
 ## 8. Production files
-- `trainworld/app/src/workers/loadStopped.ts#stoppedOnLoad#ranInV04` (`ranInV04` new)
-- `trainworld/app/src/workers/loadStopped.test.ts#*`
+
 - `trainworld/app/src/workers/saveFile.ts#SaveHeader#HEADER_FIELDS`
 - `trainworld/app/src/game/sharedSave.ts#FIELDS`
-- `trainworld/app/src/workers/clockPanic.ts#Kept#loadedLineIds#savedLines#modelNow` (`savedLines` new)
+- `trainworld/app/src/workers/clockPanic.ts#Kept#loadedLineIds#savedLines#modelNow`
 - `trainworld/app/src/workers/clockSaveOpen.ts#header#openSave`
 - `trainworld/app/src/workers/clockMain.ts#restart`
+- `trainworld/app/src/workers/protocolState.ts#FromClock`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
-- `trainworld/docs/ui-panels.md` (Save update card)
-- `trainworld/docs/architecture.md` (the header's fields)
+- `trainworld/docs/ui-panels.md`
+- `trainworld/docs/architecture.md`
 - `trainworld/changelog/next.json`
 
 ## 9. Tests and done
@@ -162,3 +167,4 @@ derived state: none
 visible: the card for every save as asked; its crossover and passing track groups also show for early v0.5 saves
 goals: none further away
 gaps: one, v0.5 saves from before this update list no stopped lines the first time they open (question for Anita)
+
