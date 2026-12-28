@@ -32,8 +32,8 @@ pub(crate) fn edit_cap(route_cap: f64, tool: TrackKind, kind: TrackKind) -> f64 
 /// than `R_CAP` where they have room, set to it. A moved auto corner is never narrowed below its
 /// pre-edit radius when `cap < R_CAP`; it still widens when `cap` asks for more.
 pub(super) fn design_corners(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], made: &[(usize, f64)], cap: f64) {
-    // T-3121: under 160 too, never under the kind's smallest curve
-    let cap = cap.max(d.kind.spec().min_radius);
+    // T-3121, T-8144: under 160 too, never under the piece's own smallest centre-line curve
+    let cap = cap.max(min_centre_radius(d.kind.spec().min_radius, d.tracks.outer_off_m()));
     if cap == R_CAP || made.is_empty() {
         return;
     }
@@ -763,17 +763,30 @@ pub(super) fn tangent_arc(x: f64, y: f64, level: Lv, level_to: Lv, dir: f64, to:
     if a > TANGENT_MAX_OFF {
         return (Err(()), Some([x + nx * r, y + ny * r, r / k]));
     }
+    let rim = r.min(rc);
+    let circle = Some([x + nx * rim, y + ny * rim, rim / k]);
+    let split = |turn: f64| (turn / (PI / 2.0) - 1e-9).ceil().max(1.0);
+    // how far a circle of `radius` turns before its tangent runs through the click
+    let turn_of = |radius: f64| {
+        let (fx, fy) = (d * a.cos(), d * a.sin() - radius); // the click from the circle's centre
+        let reach = fx.hypot(fy);
+        (fy.atan2(fx) + PI / 2.0 - (radius / reach).min(1.0).acos()).rem_euclid(2.0 * PI)
+    };
     // T-471: one round curve however far the click; at r = rc the straight is nil, so the shape
     // does not jump as the click crosses the cap
     let (radius, turn) = if r <= rc {
         (r, 2.0 * a)
     } else {
-        let (fx, fy) = (d * a.cos(), d * a.sin() - rc); // the click from the circle's centre
-        let reach = fx.hypot(fy);
-        (rc, (fy.atan2(fx) + PI / 2.0 - (rc / reach).min(1.0).acos()).rem_euclid(2.0 * PI))
+        // T-8144: what a corner rounded one grid step to the side can take from a leg of `t`: each leg gets that much
+        // more, or the cap's curve would not fit. The curve itself moves by about a millimetre.
+        let turn = turn_of(rc);
+        let half = (turn / split(turn) / 2.0).tan();
+        let t = rc * half;
+        let more = ((t * t + 2.0 * rc * QUANT).sqrt() - t) / 2.0;
+        let radius = (rc + more / half).min(r);
+        (radius, turn_of(radius))
     };
-    let circle = Some([x + nx * radius, y + ny * radius, radius / k]);
-    let n = (turn / (PI / 2.0) - 1e-9).ceil().max(1.0) as usize;
+    let n = split(turn) as usize;
     if n == 1 && r <= rc {
         let t = d / (2.0 * a.cos());
         return (Ok(vec![Pi::new(x + ux * t, y + uy * t, 0.0, level).quantised()]), circle);

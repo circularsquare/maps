@@ -1196,6 +1196,8 @@ fn t6417_a_laid_ghost_from_a_spread_end_is_the_preview_or_is_not_shown() {
         assert!(gap <= MEET_M, "spread={spread}, gap={gap} m");
         assert!(!a.preview_off_line());
     }
+    assert_tightest_tangents_are_accepted();
+    assert_clicks_inside_the_tightest_circle_are_refused();
     assert_ghost_tangent_uses_route_min_radius();
 }
 
@@ -1224,6 +1226,7 @@ fn assert_ghost_tangent_uses_route_min_radius() {
         let (tx, ty) = (x, y + dist);
         let pv = a.preview_route(&[1.0, nb as f64, x, y, 0.0, 0.0, 0.0, tx, ty, 0.0], &[], tracks, false);
         let case = format!("{kind:?} x{tracks} pitch={pitch} kmh={kmh} d={dist}");
+        assert_eq!(pv[0], 1.0, "{case}: preview refused: {}", a.issues());
         let arc = a.route_arc();
         assert!((arc[2] - expected_r).abs() < 1e-6, "{case}: worker arc radius {} != {expected_r}", arc[2]);
         let g = stroke::ghost_tangent(x, y, 0.0, tx, ty, 0.0, false, kmh, kind as u8, kind.is_hsr(), tracks, pitch, &[]);
@@ -1282,6 +1285,143 @@ fn assert_ghost_tangent_uses_route_min_radius() {
     let g = stroke::ghost_tangent(v[0], v[1], 0.0, x, y + 80.0, 0.0, false, 20.0, 0, false, 2, TRACK_PITCH_M, &rows);
     assert!(!g.is_empty(), "carried 4-track empty ghost");
     assert!((g[3] - 31.0).abs() < 1e-6, "carried 4-track ghost arc radius {} != 31.0", g[3]);
+
+    // T-8144: scaled (Mercator) frame at high latitude at the smallest radius is accepted and laid >= cap.
+    {
+        let mut a = api();
+        a.w = TrackWorld::new(Network::new(10.0, 60.0, true));
+        a.set_route_tangent(true);
+        a.set_design_speed(20.0);
+        let p = a.from_lonlat(10.0, 60.0);
+        let k = a.w.net.k_at(p[1]);
+        assert_eq!(a.add_route(&[0.0, 0.0, p[0], p[1], 0.0, 0.0, 0.0, p[0] + 200.0 * k, p[1], 0.0], &[], 4, false), 0, "{}", a.issues());
+        let nb = a.route_end();
+        let (x, y) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+        let ends = [1.0, nb as f64, x, y, 0.0, 0.0, 0.0, x, y + 80.0 * k, 0.0];
+        let pv = a.preview_route(&ends, &[], 4, false);
+        assert_eq!(pv[0], 1.0, "scaled 60N 4-track preview refused: {}", a.issues());
+        assert_eq!(a.add_route(&ends, &[], 4, false), 0, "scaled 60N 4-track add_route: {}", a.issues());
+        let ne = a.w.net.edge_count() as u32 - 1;
+        let pis = a.edge_pis(ne);
+        assert!(!pis.is_empty(), "scaled 60N 4-track has corners");
+        for row in pis.chunks_exact(EDGE_PI_N) {
+            assert!(row[3] >= 31.0 - 1e-6, "scaled 60N 4-track laid radius {} < 31 m", row[3]);
+        }
+    }
+}
+
+/// T-8144: a click that itself needs a circle tighter than the smallest radius is refused, from legs 5 mm too short for
+/// that radius on; one with less missing is laid at the smallest radius itself.
+fn assert_clicks_inside_the_tightest_circle_are_refused() {
+    for (kind, tracks) in [(TrackKind::Regular, 4), (TrackKind::HighSpeed, 2), (TrackKind::Maglev, 2)] {
+        let r = draw::route_min_radius(kind, tracks, TRACK_PITCH_M);
+        for deg in [80f64, 8.0] {
+            let mut a = api();
+            a.set_route_kind(kind as u8);
+            a.set_route_hsr(kind.is_hsr());
+            a.set_route_tangent(true);
+            a.set_design_speed(20.0);
+            let e = route(&mut a, tracks);
+            let n = a.w.net.edge_b[e as usize];
+            let (x, turn) = (a.w.net.node_x[n as usize], deg.to_radians());
+            let (mut laid, mut refused) = ((0.0, vec![]), f64::INFINITY);
+            for i in 0..25 {
+                let t = r * (turn / 2.0).tan() - 0.0005 * i as f64;
+                let (dx, dy) = (quant(t + t * turn.cos()), quant(t * turn.sin()));
+                // what the legs lack once the corner and the click are on the grid
+                let first = quant(dx.hypot(dy) / (2.0 * dy.atan2(dx).cos()));
+                let lacks = r * (dy.atan2(dx - first) / 2.0).tan() - first.min((dx - first).hypot(dy));
+                let ends = vec![1.0, n as f64, x, 0.0, 0.0, 0.0, 0.0, x + dx, dy, 0.0];
+                let pv = a.preview_route(&ends, &[], tracks, false);
+                let case = format!("{kind:?} x{tracks}, {deg} degrees, {:.2} mm short", lacks * 1000.0);
+                if lacks > 0.005 {
+                    assert!(pv[0] != 1.0 && a.issues().contains("RadiusTooSmall"), "{case}: ok {}, {}", pv[0], a.issues());
+                    refused = refused.min(lacks);
+                } else {
+                    assert_eq!(pv[0], 1.0, "{case}: {}", a.issues());
+                    assert!((pv[5 + 4 + 2] - r).abs() < 1e-6, "{case}: radius {} of {r}", pv[5 + 4 + 2]);
+                    if lacks > laid.0 {
+                        laid = (lacks, ends);
+                    }
+                }
+            }
+            assert!(laid.0 > 0.003 && refused < 0.007, "{kind:?} {deg} degrees: laid up to {}, refused from {refused}", laid.0);
+            assert_eq!(a.add_route(&laid.1, &[], tracks, false), 0, "{kind:?} {deg} degrees: {}", a.issues());
+            let pis = a.edge_pis(a.route_pieces[0]);
+            assert!(pis.len() == EDGE_PI_N && pis[3] >= r - 1e-6, "{kind:?} {deg} degrees laid at {pis:?}, not {r} m");
+        }
+    }
+}
+
+/// T-8144: every curve the tangent tool lays at the smallest radius it picks itself is accepted, and none is tighter than that.
+fn assert_tightest_tangents_are_accepted() {
+    use crate::track::wasm::test_util::{at_node, ends, free};
+    let cases = [
+        (TrackKind::Regular, 1, 20.0),
+        (TrackKind::Regular, 2, 20.0),
+        (TrackKind::Regular, 4, 20.0),
+        (TrackKind::Maglev, 2, 20.0),
+        (TrackKind::HighSpeed, 2, 20.0),
+        (TrackKind::Regular, 2, 200.0),
+    ];
+    // x, y and heading (degrees) of the track end drawn from
+    let from = [(0.0, 0.0, 0.0), (137.219, -58.447, 33.71), (-411.083, 902.366, 101.3), (73.914, 15.028, 197.77), (-8.651, -340.702, 288.05)];
+    let (mut tried, mut wrong) = (0, vec![]);
+    for (kind, tracks, kmh) in cases {
+        for scaled in [false, true] {
+            for (at, &(x, y, deg)) in from.iter().enumerate() {
+                // from the whole end, then from the rails 4 m to either side of an end two tracks wider
+                for (first, left) in [(None, 0.0), (Some(0), 4.0), (Some(2), -4.0)] {
+                    let mut a = api();
+                    if scaled {
+                        a.w = TrackWorld::new(Network::new(10.0, 60.0, true));
+                    }
+                    a.set_route_kind(kind as u8);
+                    a.set_route_hsr(kind.is_hsr());
+                    a.set_route_tangent(true);
+                    a.set_design_speed(kmh);
+                    let o = if scaled { a.from_lonlat(10.0, 60.0) } else { vec![0.0, 0.0] };
+                    let (x, y, dir) = (o[0] + x, o[1] + y, f64::to_radians(deg));
+                    let k = a.w.net.k_at(y);
+                    let base = if first.is_some() { tracks + 2 } else { tracks };
+                    let back = free(x - 400.0 * k * dir.cos(), y - 400.0 * k * dir.sin());
+                    assert_eq!(a.add_route(&ends(back, free(x, y)), &[], base, false), 0, "{kind:?} x{base}: {}", a.issues());
+                    let (e, n) = (a.route_pieces[0], a.route_end());
+                    let (len, start) = (a.w.net.edge_len[e as usize], at_node(&a, n));
+                    let (sx, sy) = (start[2] - left * k * dir.sin(), start[3] + left * k * dir.cos());
+                    let min_r = draw::route_min_radius(kind, tracks, TRACK_PITCH_M);
+                    let cap = design_radius(kmh).max(min_r);
+                    let least = if cap < R_CAP { cap } else { min_r };
+                    // 40 turns of 0.2 to 170 degrees, half of them from each place
+                    for i in (at % 2..40).step_by(2) {
+                        let turn = f64::to_radians(0.2 * 850f64.powf(i as f64 / 39.0));
+                        let side = if (i / 2 + at) % 2 == 0 { 1.0 } else { -1.0 };
+                        // round the cap's circle, then on along its tangent for three times its width
+                        let (r, on) = (cap * k, 6.0 * cap * k);
+                        let (along, across) = (r * turn.sin() + on * turn.cos(), side * (r * (1.0 - turn.cos()) + on * turn.sin()));
+                        let to = free(sx + along * dir.cos() - across * dir.sin(), sy + along * dir.sin() + across * dir.cos());
+                        if let Some(s) = first {
+                            let mid = s + tracks as usize / 2;
+                            let (s0, s1) = if tracks == 1 { (s as f64, -1.0) } else { (mid as f64 - 1.0, mid as f64) };
+                            a.set_route_pick(&[e as f64, s0, len, s1, -1.0, -1.0, f64::NAN, -1.0]);
+                        }
+                        let pv = a.preview_route(&ends(start, to), &[], tracks, false);
+                        let case = format!("{kind:?} x{tracks} {kmh} km/h scaled={scaled} at={at} first={first:?} turn={:.3} side={side}", turn.to_degrees());
+                        tried += 1;
+                        let rows: Vec<&[f64]> = pv[5..].chunks_exact(4).take(pv[3] as usize).collect();
+                        let tightest = rows.iter().map(|v| v[2]).filter(|&r| r > 0.0).fold(f64::INFINITY, f64::min);
+                        if pv[0] != 1.0 || tightest < least - 1e-6 || !tightest.is_finite() {
+                            wrong.push(format!("{case}: {tightest} of {least}, {}", a.issues()));
+                            continue;
+                        }
+                        let off = (rows[0][0] - sx).hypot(rows[0][1] - sy);
+                        assert!(off < 0.1, "{case}: starts {off} m from the rails it was to leave");
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {tried} refused or too tight:\n{}", wrong.len(), wrong[..wrong.len().min(25)].join("\n"));
 }
 
 #[test]

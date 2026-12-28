@@ -611,8 +611,7 @@ impl TrackApi {
     pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
-        let out = outer_offset_at(tracks as usize, self.route_pitch);
-        let r_min = TRACE_MIN_RADIUS + if out > TRACK_PITCH_M / 2.0 + 1e-6 { out } else { 0.0 };
+        let r_min = min_centre_radius(TRACE_MIN_RADIUS, outer_offset_at(tracks as usize, self.route_pitch));
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap, Lv::of_levels(level)) }
     }
 
@@ -1674,6 +1673,5 @@ pub(super) fn leave_away(r: &mut Resolved, from: Option<(f64, f64)>) {
 /// T-4776, T-4865: the smallest radius on the centre line of a route of `tracks` of `kind` at `pitch`: the kind's least,
 /// and where the outer tracks lie beyond a standard double's half-pitch, its inner track's (`tight_for`'s rule).
 pub(super) fn route_min_radius(kind: TrackKind, tracks: u8, pitch: f64) -> f64 {
-    let out = outer_offset_at(tracks as usize, pitch);
-    kind.spec().min_radius + if out > TRACK_PITCH_M / 2.0 + 1e-6 { out } else { 0.0 }
+    min_centre_radius(kind.spec().min_radius, outer_offset_at(tracks as usize, pitch))
 }
