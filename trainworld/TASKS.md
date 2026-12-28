@@ -48,9 +48,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
   - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
-- T-8187 [P2] {L:solve-speed} {waits:its plan check} A running line with an unbuilt stop gets no riders
-  - Context: Found on a player's shared Boston game (T-8155). Green Line A and the Orange Line run with 14 to 33 trains but have a stop or two still planned. demandPack.ts packService drops the whole line, so it never gets riders or money, and the panel stays empty with no reason. Numbers in notes/T-8155.md.
-  - Goal: A line whose trains run gets its riders at the stops that are built
+- T-8187 [P2] {L:solve-speed} {waits:its plan check} A running line at an unbuilt station gets no riders
+  - Context: A player's shared Boston game: Green Line A and the Orange Line run, but going out their trains stand at a planned station joined to the listed one. Construct and the built check cover only the way back, and packService then drops the whole line from the riders. Plan: notes/T-8187-plan.md
+  - Goal: A line whose trains run gets its riders, and its trains pass a station that isn't built
 
 ## Demand
 
@@ -124,9 +124,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} A train shows twice at a terminus, then vanishes
-  - Context: Found checking T-7911 landing 1, the same on master. At a 6 platform Terminal two trains of one line stand on one platform while the other is free. One leaves, the other stays about 25 game seconds, then vanishes in one frame: 4 trains drawn for 3 in service. Frames: artifacts/trainworld/review/t7911-double-master.png.
-  - Goal: A line draws as many trains as it runs, and none appears or vanishes at a terminus
+- T-8188 [P2] {L:small-fixes} A train is drawn twice at a big Terminal
+  - Context: At a 6 platform Terminal one train is drawn twice; the second stands 25 game seconds and vanishes. Same on master, so older than T-7911. Cause unknown: measure first.
+  - Goal: Every train at a Terminal is drawn once. Fixed before T-7911's landing 6 is published.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
