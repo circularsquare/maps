@@ -256,6 +256,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
+- T-8203 [P2] {L:other-modes} Each line stores its own mode
+  - Context: Anita 12-28: every mode check refers to an actual stored mode. A tram, monorail, maglev or cable car line's mode is worked out from the track under its stops, so with all stops removed it becomes a Train line. Place 1 and copies 5 and 7 in notes/mode-inferred-audit.md. Touches saves; needs a plan.
+  - Goal: A line keeps the mode the player gave it whatever happens to its stops, and everything reads that one
+- T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode
+  - Context: Trains drawn, held apart, heard and charted are told from buses, boats and cabins by a length number (under 1 is no train). A longer bus or shorter train would break it; none today. Also the tram speed hover, which calls raised street tram track ordinary tram track. Places 2 and 4 to 9, notes/mode-inferred-audit.md.
+  - Goal: One stored mode per line reaches the map, sound and charts, and the length number means length only
+- T-8205 [P3] {L:other-modes} Riders' side reads stored modes for stops and lines
+  - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
+  - Goal: The game sends one stored mode per stop and line, and nothing works it out again
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
