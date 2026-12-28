@@ -6,7 +6,7 @@ Written 12-27 by reading master dd9c3bbe2; nothing was run. Checked 12-27 (notes
 
 **Read again 12-28 on master e3a608b04; this wins where the text below differs.**
 - **After the cable car's drawing** (notes/T-7883-draw-plan.md) as well: it adds a look in the same map files. That landing makes the one function for the three places that read the tram bit alone, so here only maglev's look is added.
-- **The fourth bit is needed**: the cable car took 7, so maglev is 8. encode.rs writes `(kind & 7) << 5 | (kind >> 3 & 1) << 11`; decode.rs reads both parts from a new body level, 19 (18 is `RAMPS_BODY_LEVEL`), and its check of bits 10 and 11 allows 11 from there; `sim/save-levels/T-7999.level`; pipeline/readsave.py's `MAX_BODY_LEVEL`, which a test holds to it. So save.rs, encode.rs, decode.rs are in. Train type 11, family 6, join group 5, fleet 11.
+- **The fourth bit is needed**: the cable car took 7, so maglev is 8. encode.rs writes `(kind & 7) << 5 | (kind >> 3 & 1) << 11`; decode.rs reads both parts from a new body level, 19 (18 is `RAMPS_BODY_LEVEL`), and its check of bits 10 and 11 allows 11 from there; `sim/save-levels/T-7999.level`; pipeline/readsave.py twice: its `MAX_BODY_LEVEL` becomes a named constant for 19, as `RAMPS_BODY_LEVEL` is (a test holds it to the simulation's), and line 158's `kind` adds `((flags >> 11) & 1) << 3` from level 19 on, or it reads maglev as ordinary track. Checked 12-28 (notes/T-7999-check2.md): old saves load unchanged, older games refuse new ones. So save.rs, encode.rs, decode.rs are in. Train type 11, family 6, join group 5, fleet 11.
 - **New columns** since: a track row's `ring` and `water_span_m` come from `..REGULAR`; the train row has `holds_track: true` and `min_gap_s: 0`.
 - **T-8009 did part of it**: the target speed has no upper limit any more. The rows below for `DESIGN_SPEEDS` in params.rs, for ui.ts and for ToolBar.tsx fall away. Add nothing to `DESIGN_SPEEDS` in params.rs: only the flyover's 320 is still read from its end. A kind's own top speed is already where the target speed starts.
 - One table and one run of the tests, after T-7795. The Lines tab's list of types (T-8068) takes maglev by itself, from its mode row.
@@ -113,6 +113,7 @@ Changelog: none now for maglev; the new modes get their items with 0.6. One fix,
 - `trainworld/sim/src/track/save/encode.rs#*`
 - `trainworld/sim/src/track/save/decode.rs#*`
 - `trainworld/pipeline/readsave.py#*`
+- `trainworld/sim/save-levels/T-7999.level`
 - `trainworld/sim/src/track/net/aims.rs#new#table`
 - `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`
 - `trainworld/sim/src/track/wasm/edits.rs#*`
