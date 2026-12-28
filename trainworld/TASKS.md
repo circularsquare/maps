@@ -62,7 +62,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions
+- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions (taking, 2026-12-28, agent t7794)
   - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
@@ -267,9 +267,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
-- T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds
-  - Context: wiki/fares.md says 16 cars every ten minutes from Tokyo to Osaka lose money and 5 to 8 cars profit. Written before the 0.6 upkeep and train prices, so a player following it may lose money. Before 0.6. notes/T-8071.md.
-  - Goal: The advice matches the 0.6 figures, or goes
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
@@ -310,7 +307,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
+- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water (taking, 2026-12-28, agent t6944)
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
@@ -364,10 +361,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
-  - Context: Landing A is in: t1174 runs on the typical save and trips come out the same, to the trip, after each restart. The AWS timing runs moved to the typical save with T-8080. Left: check edit-size, and the Rust tests that only run on request or read New York's network (T-8081 takes those).
-  - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
-  - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York. From T-7410: if the line-order test stays, it reads the save given with --save and its scale is checked. From T-7424: the seven tests reading the missing nyc_real_track.json are deleted or moved to a player's save; if deleted, say what still checks the trip explorer and ferries on a big network
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
@@ -391,7 +384,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends (taking, 2026-12-28, agent t8050)
+- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
@@ -462,6 +455,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-17: her Terminal got no automatic crossover because passing tracks were in the way, and nothing said so (was T-6903, kept in T-7751). Also T-6898: when the game refuses a line's automatic crossovers, the player sees a different fault. Needs a plan and one new string.
   - Goal: A Terminal whose crossover can't be laid says so in a short message
   - Other: notes/T-7751.md, last part; notes/her-playtest-2026-12-17-evening.md; notes/T-8013-plan.md points 24 and 25
+- T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
+  - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
+  - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -527,7 +523,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault (taking, 2026-12-28, agent t8061)
+- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
   - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
   - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
