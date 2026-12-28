@@ -125,8 +125,12 @@ impl DemandApi {
     /// per route node, then the boardings and then the alightings per route node (riders left
     /// behind, T-188, `kernel::round_costs`); the segment loads alone price crowding only.
     pub fn crowd_with_external(&mut self, q: usize, total: &[f32]) -> bool {
-        let t = self.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        self.crowd_in(q, t.as_deref().unwrap_or(total))
+        self.crowd_in(q, &Service::in_total(&self.svc, total))
+    }
+    /// T-7916: whether `crowd_with_external` on `total` would skip its pass (`kernel::rests`).
+    pub fn rests(&self, q: usize, total: &[f32]) -> bool {
+        let Some(Some(st)) = self.per.get(q) else { return false };
+        self.sz.is_none() || rests(&st.g, &st.net, &st.p, &st.seen, st.uniform, &st.fac, &Service::in_total(&self.svc, total))
     }
     /// `crowd_with_external` on totals in the demand network's route nodes (T-4094).
     pub(crate) fn crowd_in(&mut self, q: usize, total: &[f32]) -> bool {
@@ -135,9 +139,7 @@ impl DemandApi {
         let t0 = now_ms();
         let Some(mut st) = self.per.get_mut(q).and_then(|p| p.take()) else { return false };
         if self.sz.is_some() {
-            if settled(&mut st.seen, &total[..st.g.rn_line.len()]) || (st.uniform && fac == st.fac && left == st.g.rn_left) {
-                // The period's loads have settled (T-434), or nothing is crowded enough to change a
-                // cost, so this round would solve what the round before did (T-119).
+            if settled(&mut st.seen, &total[..st.g.rn_line.len()]) || same_costs(&st.g, st.uniform, &st.fac, &fac, &left) {
                 st.round += 1;
                 st.ms = now_ms() - t0;
                 self.per[q] = Some(st);
@@ -178,8 +180,7 @@ impl DemandApi {
     /// the riders coming to each platform; those turned away go by car or on foot as the pair's
     /// other riders do. False if `q` has no solve or `total` another layout.
     pub fn cap_with_external(&mut self, q: usize, total: &[f32]) -> bool {
-        let t = self.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        self.cap_in(q, t.as_deref().unwrap_or(total))
+        self.cap_in(q, &Service::in_total(&self.svc, total))
     }
     /// `cap_with_external` on totals in the demand network's route nodes (T-4094).
     pub(crate) fn cap_in(&mut self, q: usize, total: &[f32]) -> bool {

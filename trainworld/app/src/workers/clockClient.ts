@@ -193,7 +193,7 @@ export function onNetworkSnapshot(f: (s: NetworkSnapshot) => void) {
   if (networkSnapshot.peek()) f(networkSnapshot.peek()!);
 }
 
-type StationsAheadSink = (xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
+type StationsAheadSink = (xy: Float64Array, lines: number[][], fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
 let trackAheadSink: ((net: NetworkBuffers) => void) | null = null;
 export function onTrackAhead(f: (net: NetworkBuffers) => void) {
   trackAheadSink = f;
@@ -1193,7 +1193,7 @@ export class ClockClient {
         if (!world.peek()?.save.stations.length) this.atAnchor(msg, () => trackAheadSink?.(msg.net));
         break;
       case "stationsAhead":
-        stationsAheadSink?.(msg.xy, msg.fine, msg.built, msg.home, msg.costs);
+        stationsAheadSink?.(msg.xy, msg.lines, msg.fine, msg.built, msg.home, msg.costs);
         break;
       case "home":
         home.value = msg.home;

@@ -1,8 +1,9 @@
 # Demand assumptions to recheck for cities around the world
 
 Anita's list (2026-10-12): every demand rule must hold up worldwide, so for a city with a very
-different density pattern, commute culture, car ownership or income. Each entry says what the
-game does now, why it might not carry over, and what would check it; a task that adds or changes a
+different density pattern, commute culture, car ownership or income. Each entry names the rule (the
+doc linked beside it or in its section's heading holds it; a rule with no other home is here in full), why it might
+not carry over, and what would check it; a task that adds or changes a
 demand rule updates its entry. Demand is simple on purpose (Anita, 2026-10-17, T-636): no fitted
 calibration, Anita's two ceiling tests the targets, real cities loose checks. The measurements
 behind the entries are in the notes each cites and in notes/demand-measurements.md.
@@ -408,13 +409,9 @@ notes/T-420.md has the tables.
   the packs' rail falls short of the counts where habit carries it. Check: Tokyo's and Sendai's
   station entries against the model's level.
 
-## Homes (docs/demand-sources.md 4.1)
+## Homes ([demand-sources.md](demand-sources.md) 4.1)
 
-- **People in institutions are not homes** (T-234). The US packs take the 2020 census's
-  institutional group quarters (prisons and jails, juvenile facilities, nursing homes, other
-  institutions; PL 94-171 P5 per block) off every block's population, keep dorms, military
-  quarters and other non-institutional places, and cap LODES job holders on those blocks at the
-  people left. 0.5-1.3% of each pack's people. Why it may not carry over: censuses differ in
+- **People in institutions are not homes** (T-234). Why it may not carry over: censuses differ in
   where they count these people. Some count prisoners at their home address, not the prison
   (several US states now reallocate them for redistricting, though the 2020 PL file does not);
   register-based censuses (the Nordic countries, the Netherlands) count people at their
@@ -429,41 +426,29 @@ notes/T-420.md has the tables.
   count prisoners at the prison, and is there an institutional population by small area; for one
   big prison per country, compare the population grid's cells over it with its capacity.
 
-## Commute flows (SPEC 4, docs/demand-kernel.md 4.4)
+## Commute flows ([demand-kernel.md](demand-kernel.md) 4.4)
 
 - **Distance curve shape.** Builds use d^-1 exp(-d/R km), with R from the country's
   `commute_reach_km` or `commute_reach_default_km` in `borders.json` (each country's reach and
-  source is in `data-register.md` "Commuting"). Check the reach against observed flows
+  source is in [data-register.md](data-register.md) "Commuting"). Check the reach against observed flows
   between packs where available.
 - **Older packs.** Readers use the curve in the pack header. Packs that had a flat end keep it
   until their next solve. In those packs a job in the home square weighs as much as one in
   the next square, f(d) = f(max(d, 2 km)). National reach curves have no flat end.
-- **No trips under 500 m** (T-5980, Anita 2026-12-09). Commutes and outings shorter than 500 m
-  straight line are left out of demand, after the balancing, so no farther pair gains them; for a
-  commute, the share of its zone pair's even spread under 500 m (about a sixth of the home
-  square's own commutes). Mostly walked trips, so the rail share rises a little (Tokyo about 22.7%
-  to 23.6%, notes/T-5548.md section I). Why it may not carry over: travel surveys differ on
+- **No trips under 500 m** (T-5980). Why it may not carry over: travel surveys differ on
   counting short walks (some drop trips under a few hundred metres or a few minutes, some count
   every one), so a survey's mode shares may already hold or leave out what this cuts. Check: a
   survey's share of trips under 0.5 km, and whether its mode shares include them.
-- **Border factor.** Commutes cross US state lines at factor 1 (her 12-12, notes/no-cut-plan.md; T-6814 put
-  the US on its fitted reach); the 0.23 (Washington 0.45) fitted to LODES before it is gone. The policy
-  everywhere is national borders only, weaker inside Schengen (T-181). Before the cut was removed the
-  factor kept NJ to NYC commuting (Hudson to Manhattan) near the real figure by removing the excess the
-  plain gravity produced; neither the distance curve, water or toll crossings nor a factor between metros
-  explained that gap, so in the US the effect was the state line itself, inside metros too (T-171,
-  T-185, T-198).
+- **Border factor.** Commutes are cut at national borders only ("Commutes between zones" below), never
+  at a region's or a state's.
   Check: for each new country, whether its regional
   borders show any measurable effect in its flow data, and whether a city-state (Berlin, Vienna,
-  Mexico City) behaves like DC (a weak factor) rather than a state.
-- **Doubly constrained balancing, with a pull cap** (T-1000). Every zone's jobs are filled from
-  homes, but no zone's jobs pull more than 20 times harder (or more weakly) than its pack's mean;
-  past that they stay part unfilled, or take extra workers. Holds where job counts are reliable
-  and most workers commute within the pack. Where jobs data is a proxy (GHSL, T-012; tier 0's
+  Mexico City) shows one too.
+- **Doubly constrained balancing, with a pull cap** (T-1000). Holds where job counts are reliable
+  and most workers commute within the pack. Where jobs data is a proxy (GHSL, tier 0's
   building volume) a cluster of towns can have far more jobs than workers next to one with far
   fewer, and without the cap the balance sent workers hundreds of km between them (Golmud, Lhasa).
-  The cap leaves those proxy jobs part empty instead: station counts at desert mines and oil
-  towns show commuters, not proxy jobs. Check, for a new country: the share of jobs held at the
+  Check, for a new country: the share of jobs held at the
   cap (`gravity.pull.held`), high only in thin, proxy-job country and on islands.
 - **Long commutes, a set rate** (T-1000). 1% of every zone's workers commute to jobs 50-150 km
   away, a judgement for "low" (Japan's census has 1.6% of commuters crossing a prefecture line).
@@ -474,47 +459,28 @@ notes/T-420.md has the tables.
   lumps (T-043) exist in other countries' registers too, and many countries have no workplace
   data at all (the GHSL proxy would replace it).
 
-## Mode choice
+## Mode choice ([demand-mode.md](demand-mode.md) 4.3)
 
 ### The curve, islands, damping and propensity
 
-- **The ratio curve** (T-918, docs/demand-mode.md 4.3). Rail against the car is 1 / (1 + q^3) on
-  q, rail's perceived cost over the car's, fading to nothing from 3 to 4 times either way. It has
-  no constant to fit and no unit: a ratio reads the same whatever the currency, speeds or trip
-  lengths of a country, and it spreads with the trip's length by itself. Why it may not carry over:
+- **The ratio curve** (T-918). Why it may not carry over:
   where trips are long and slow everywhere (India, Lagos), a ratio judges a 30 minute saving on a 3
   hour trip as worth little, which may undersell a fast intercity line there; the power 3 is
   Anita's choice for play, set against her two ceiling tests, not fitted to any survey. Check: a
   country's rail share by trip length against its travel survey, short and long trips apart.
-- **The long-trip power** (T-5573, docs/regional.md "Mode choice"). Longer trips (visits, business,
-  leisure between places) split among rail, the car and the plane by the ratio curve written for
-  any number of modes, steeper: each weighs 1 / (perceived cost)^8 and takes its weight over the
-  sum; the stored plane-or-car split of a place pair likewise (`LONG_POWER`, sim
-  intercity.rs; app marketRule.ts). It replaced T-495's damped logit there. Power 8 was Anita's
-  pick (2026-12-07) from powers 3 to 10 measured on the real places (notes/T-5573-stage1.md): on
-  ten published corridors its gap in log-odds of rail of rail + air is 0.92 (the logit's 0.86,
-  power 10 0.84, powers 3-6 1.07-1.39), it gives her slow line (60 km/h, New York - Philadelphia)
-  about 5% between the stations' areas, and the plane 8% of New York - Washington (5% published;
-  power 3 gives 26%). No fade: a mode 4 times dearer keeps a sliver, unlike the city curve. Rail's
-  share by train speed and distance: notes/T-5573.md. Why it may not carry over: one power for all
+- **The long-trip power** (T-5573, [regional.md](regional.md) 5.1 "Mode choice"). Longer trips split among
+  rail, the car and the plane by the ratio curve written for any number of modes, steeper: each weighs
+  1 / (perceived cost)^8 (`LONG_POWER`). Power 8 was Anita's pick (2026-12-07) from powers 3 to 10
+  measured on ten published corridors (notes/T-5573-stage1.md): lower powers gave the plane too much of
+  New York - Washington. No fade: a mode 4 times dearer keeps a sliver, unlike the city curve.
+  Why it may not carry over: one power for all
   lengths and countries, set on a lone line per corridor; no power lifts a 120 km/h line between
   New York and Philadelphia past about 40% between the stations' areas (access, wait and fare hold
   it there). Check: the same corridors on the real network, and a country's long-trip survey by
-  distance.
-- **Islands no road reaches** (T-2214, docs/demand-mode.md 4.3 "Between two land parts"). Between
-  two land parts of a pack (T-2213: land joined only by a drivable OSM way, from the pack's water
-  mask and OSM roads, the same for every country) there is no car and no walk; the player's network
-  is the only way, its share held only by the ratio curve's 3-4x fade against a car on a bridge
-  that is not there, and the rest no way serves. No constant. Car ferries count as no road, one
-  rule everywhere (Anita, 2026-11-03). The regional market takes the same rule between places on
-  two landmasses with no flight (T-2216, Anita's call 2026-11-20; Vancouver - Victoria, Singapore - Batam):
-  longer trips, commutes and outings, each against its own car's cost on that bridge. It takes it
-  too between 6 km zones on two lands (T-2216 stage 2, Anita's yes 2026-11-20; Sado in Niigata's
-  place, Okinawa's outer islands, Aegina in Athens's): a zone's land is its main part's (T-2213's
-  `zone_parts`), its place's landmass on the pack's most populous part (the landmass
-  most of that part's people live on), else the part's world landmass where the part reaches the
-  grid's edge or lies on another landmass than the main part, else an island of its own. A plane between the two places stays; there is none within a place. A
-  zone's people walk and ride only to stations on its land (a station's land is its nearest site's).
+  distance (MLIT's Inter-Regional Travel Survey, Eurostat, NEC FUTURE), at two lengths, so the slope as well
+  as the level is seen.
+- **Islands no road reaches** (T-2214, T-2216; demand-mode.md "Between two land parts", regional.md 5.1
+  for places and zones on two landmasses).
   Why it may not carry over: where road ferries are part of
   the road network (Sweden's vägfärjor, Norway's riksvei ferries, the Philippines' RoRo routes,
   Indonesia's ASDP crossings) an island keeps a real car the model takes away, and a player's
@@ -524,21 +490,14 @@ notes/T-420.md has the tables.
   its ferry's riders, notes/T-2207.md 3). Check: per country, the people on parts other than the
   first against its known car-free islands, and an island's trips
   across against its ferry's riders.
-- **Cost damping** (T-495, docs/demand-mode.md 4.3). The logit's 0.10 a perceived minute falls as
-  sqrt(60 / T) past T = 60, T the car's perceived minutes (even where no car can go), for walking's
-  share (rail against the car is the ratio curve's, longer trips the long-trip power's). The form and power follow UK WebTAG's cost damping and long-distance mode choice studies;
-  set on European and US rail-air shares, not fitted. Why it may not carry over: the car's minutes
+- **Cost damping** (T-495). It shapes walking's share only: rail against the car is the ratio curve's, longer
+  trips the long-trip power's. The form and power follow UK WebTAG's cost damping and long-distance mode choice studies. Why it may not carry over: the car's minutes
   are the US car's (speed, fuel, occupancy), so where long drives are slower (India, Lagos) a
-  trip's scale falls further than its distance warrants; tastes for long trips (luggage, families
-  driving) differ by country. Check: rail, air and car shares on a few corridors per country
-  (MLIT's Inter-Regional Travel Survey, Eurostat, NEC FUTURE) at two lengths, so the slope as well
-  as the level is seen.
-- **Rail propensity** (T-636, docs/demand-mode.md 4.3). None: `asc_rail` is 0 everywhere, so rail
-  and the car are judged on time and money alone, by the ratio curve; Anita chose a sensible and
-  clear model over fitting the real cities (DECISIONS.md, T-621). A rail constant for the
-  everyday layer exists as a parameter at 0 (`everyday_asc_rail`), and the country table
-  (`api::COUNTRY_ASC_RAIL`) is empty. The real cities' station entries are the loose check
-  (notes/T-636.md). Why it may not carry over: with no constant, habit, income, bus competition and what the car is
+  trip's scale falls further than its distance warrants. Check: a country's walk shares by distance, as
+  "Walking the whole way" below.
+- **Rail propensity** (T-636). None: `asc_rail` is 0 everywhere; Anita chose a sensible and
+  clear model over fitting the real cities.
+  Why it may not carry over: with no constant, habit, income, bus competition and what the car is
   good for show up only where time and money show them; countries where rail is the norm beyond
   its minutes (Japan, Switzerland) will look low, and where bus riders crowd the train (Seoul,
   London) high. Check: a new country's station entries against the model's level, and its census
@@ -547,26 +506,16 @@ notes/T-420.md has the tables.
 
 ### Driving and parking
 
-- **Driving alternative and parking at home** (T-854, docs/demand-mode.md 4.3).
+- **Driving alternative and parking at home** (T-854).
   Everyone can drive; drive times and costs are the US car's, and the car stands for every way of
-  getting about but rail and walking. Parking at the home end, 0.4 of the destination's paid-space
-  rule on the home zone's residents per km² of land, needs only the pack's `pop`, so it is one rule
+  getting about but rail and walking. Parking at the home end needs only the pack's `pop`, so it is one rule
   in every country, with no car-ownership data anywhere. Why it may not carry over: density
   cannot see income, so a dense poor district where few own cars (Lagos, Mumbai) drives as much as a
   dense rich one, and a city of minibuses, motorbike taxis or bicycles is priced as if those riders
   drove; car ownership's real spread between countries (Paris's 65% of households without a car
   against Houston's few) shows only through density. Check: a city's rail share by area against its
   census mode share where it has one (T-509), dense cores against suburbs.
-- **Routed drives** (T-275, docs/demand-mode.md 4.3). A local drive's road is the straight line
-  times a routed factor over OSM roads per pair of 2 km zones (within 12 km) or of supercells beyond
-  (every public road but service ways, shortest distance), times one scale, 1.3 / 1.210, that puts
-  New York's commute-weighted factor back at the 1.3 its density speeds were fitted with; the nine
-  US packs come to 1.17-1.26 before the scale. A drive between places (the regional and market
-  layers, T-279, T-2424, docs/regional.md 5.1) is routed once per pair of places on a world 1/60
-  degree lattice from GRIP4 road density, round water the lattice has no road over, times each
-  zone's own detour towards the other place, so a coastal line round a lake (Toronto to Buffalo)
-  competes with a car that goes around too, zone by zone; a car crosses water only on a fixed link
-  or a car ferry OSM maps, at a ferry's high base and per-km price. Why it
+- **Routed drives** (T-275; between places T-279, T-2424, [regional.md](regional.md) 5.1). Why it
   may not carry over: the scale ties every city to New York's speed fit; shortest-distance routes
   undercount more where drivers keep to a sparse motorway grid (Los Angeles, Houston) and less in
   old street grids (European centres); OSM's classification differs by country (rural roads
@@ -579,37 +528,19 @@ notes/T-420.md has the tables.
   commute-weighted factor the pipeline reports and the median snapping distance (US packs:
   94-213 m); a city's ACS-like car commute times against the model's, as T-090 did; the market
   drives' log of car ferry lines and pairs with a ferry.
-- **Long drives** (T-370, T-938, docs/demand-mode.md 4.3). Each end's density speeds (16.5-88 km/h)
-  last its own first 10 km of road (2 local, 8 main); anything beyond is open highway at 110 km/h.
+- **Long drives** (T-370, T-938).
   Why it may not carry over: 110 km/h assumes a motorway between the ends (US, Canada, western Europe); where long
   roads are two-lane or congested end to end (much of India, Indonesia, Lagos) the middle is far
   slower, and a sprawling metro whose dense core is wider than 10 km (Mexico City, Jakarta) is
-  slow for longer. The speeds are as fast as or faster than measured ones where checked (T-1147):
-  NHTS 2017's door-to-door car times in eight US metros at every trip length, and the published
-  average speeds of London (TomTom, the DfT), New York (TomTom) and Tokyo (the road traffic
-  census). Check: a few typical door-to-door drives of 50-130 km per new country against the
+  slow for longer. Check: a few typical door-to-door drives of 50-130 km per new country against the
   model's (notes/T-295.md has the US, Toronto and London ones), and the city's published average
   driving speed against the ceiling harness's `drive` output (notes/T-1147.md).
-- **Parking** (T-380, T-372, T-440, docs/demand-mode.md 4.3). One rule for the commute, everyday and
-  regional layers. In minutes, not money: 7 to park (T-636, T-637; with the car ownership of $2.10 a trip
-  and $0.1365 a km, T-938 and T-1755, local layers only), plus for a paid
-  space 15 x ln(d / 3,000) per one-way trip (capped at 50), d the destination zone's jobs per km²
-  of land; a share 1 / (1 + d / 8,000) parks free; congestion charges from a short list of
-  charging areas (`kernel::CORDONS`: Manhattan, central London). Checked against real prices in New
-  York, London and Toronto (within about half of each) and US and Toronto free-parking shares.
-  By income (T-2278, Anita 2026-11-03: "yes lets do parking cost scale with income. less than
-  linear"): in a country under $35,000 of GDP per head at market rates the paid space and the
-  parking at home are times (GDP / 35,000)^0.5 (Delhi 0.28, Ho Chi Minh City 0.38, Mexico City 0.63,
-  Beijing 0.63), 1 above. Colliers' 2009 CBD prices rise about in proportion to GDP below $40,000 and
-  not at all above it (notes/T-2278.md), and a dollar weighs GDP^-0.5 minutes as fares do (T-2670),
-  which leaves 1 - 0.5 (T-2677; `kernel::PARK_INCOME_E`, held to the fares' power by a test).
-  The local layers and the cross-zone outings use it (`Params::park_income`); the market's longer
-  trips keep their own parking.
+- **Parking** (T-380, T-372, T-440; by income T-2278, T-2677).
   Why it may not carry over: prices relative to wages differ (Tokyo, Hong Kong and Singapore
   dearer; much of the US Sun Belt, Africa and South Asia cheaper, with informal kerb parking),
   and free parking at work is commoner in North America than in Europe or East Asia; the 15 and
   the 8,000 are the first country knobs. Other cordons (Stockholm, Gothenburg, Singapore's ERP,
-  Milan's Area C, Durham) join the list when a pack covers them. Check: a day's parking price in
+  Milan's Area C, Durham) join the list (`kernel::CORDONS`) when a pack covers them. Check: a day's parking price in
   a city's main and secondary centres against the rule, and a free-parking-at-work survey where
   one exists.
 - **Driving to school** (T-3624, Anita 2026-11-18: "about twice", one factor and nothing else). A
@@ -618,9 +549,9 @@ notes/T-420.md has the tables.
   and makes the trip too. It is read wherever the car is weighed for a school trip: the everyday
   layer's choice against rail and walking, its share walking with no rail, the trip explorer, and
   the outings across zone lines (`intercity/pass.rs`; their walking share with no rail is made by
-  `bin/cross_everyday.rs` with the factor, and takes it at the next world run). University is its
+  `bin/cross_everyday.rs` with the factor). University is its
   own purpose and keeps 1; commutes, the longer trips and the drive to a station keep 1 too.
-  Both rail and walking gain, walking most, as school trips are short (notes/T-3624.md). Why it may not carry
+  Why it may not carry
   over: where pupils travel alone young (Japan, much of Europe) or by school bus (the US, where
   "walking" also stands for that bus), the driving parent is rarer than this; where few households
   have a car the factor matters little. Check: a country's travel survey mode shares for school trips
@@ -628,11 +559,7 @@ notes/T-420.md has the tables.
 
 ### Walking and riding to a station
 
-- **Routed walks** (T-275, T-1164). A walk to a station goes over water on a 50 m raster from the
-  pack's water mask, each metre of water counting 3 metres of walking (water too wide for that
-  within the bound is no walk), with every OSM way a person may walk on that is a bridge opened
-  at the plain cost. The 3 is one number for every place, standing for the bus, ferry and bike
-  that cross water in real cities. Why it may not
+- **Routed walks** (T-275, T-1164). Why it may not
   carry over: the water mask is OSM's everywhere but Toronto (StatCan's); OSM's `foot=` tagging
   on bridges is good in Europe and patchy elsewhere, and trunk bridges are assumed to have no
   footway unless `foot=yes`, which drops real footways in countries that tag them on the road
@@ -641,54 +568,38 @@ notes/T-420.md has the tables.
   Barriers other than water (motorways, rail yards, gated estates, rivers in deep cuttings) are
   not barriers. Check: the probes in notes/T-275.md for a few crossings per city
   (`pack_walk --probe`).
-- **Walking and riding to a station** (T-371, T-389, docs/demand-mode.md 4.3). The walk is 6 km/h on a
-  path 1.3x the straight line at weight 1.5; a commute or everyday trip of 5 km or more may
-  instead ride from home (car, bus, bike
-  or a lift, one mode) to the cheapest station of each line within 15 km, at `p_ride` 15 + 2.66 x
-  the density-model drive (twice the whole-way drive's weight, T-916) + the cheaper of parking by the station zone's job density and a
-  drop-off of 10. Nothing in it is per country: drive speeds come from density, parking from job
+- **Walking and riding to a station** (T-371, T-389; between zones regional.md 5.3). Nothing in it is per
+  country: drive speeds come from density, parking from job
   density, and nobody lacks the ride for want of a car. Why it may not carry over: `p_ride` stands
   for getting the car out and walking from the car park, a North American picture; where the ride
   is mostly a bus, a share-auto or a motorbike taxi (Mumbai, Jakarta, Lagos) its fixed cost
   includes a wait and should be larger, and where cycling is the usual way to the station (the
   Netherlands, Japan) the ride is cheaper and shorter than here. The work or activity end walks
   only; errands of 5 km or more ride like commutes, though a lift or taxi to the shops may be
-  rarer than one to work. The regional layer (T-373, docs/regional.md 5.3) uses the same rides:
+  rarer than one to work. The regional layer uses the same rides:
   commutes between zones at the home end, inter-city trips at both ends with only a drop-off
   (`d_drop`) at the far end, which stands for a taxi or a pick-up; where taxis are cheap and common
   (much of Asia and Latin America) the far end is easier than this, and where long trips end at a
-  rental car or a long walk it is harder. Its walks and rides count station by station at the
-  station choice's scale, as the local layers' do (T-3426); nothing in that is per country. The
-  weights are fitted on New York only (T-372: 53-66% of commuter rail riders ride there). Check: the share of rail riders
+  rental car or a long walk it is harder. The
+  weights are fitted on New York only (T-372). Check: the share of rail riders
   reaching the station by car or bus per sampler city (UK NTS for London, Metrolinx surveys for
   Toronto) against the model's home-end ride share (rail trips at the ride access entries, `Subzones::ride`).
-- **Where a selection's train riders are drawn** (T-1920, docs/demand-kernel.md step 5, `flows`). A
-  subzone's commuters by rail at a selection's far end go to its cells within the walk limit
-  (`pair_walk_max`, 80 perceived minutes for both ends' walks) of the selection's nearest end, or
-  to all its cells by jobs or homes when none is. Nothing in it is per country: it reads the same
-  walks and rides as mode choice. Why it may not carry over: where stations are dense (Tokyo,
+- **Where a selection's train riders are drawn** (T-1920, demand-kernel.md step 5, `flows`).
+  Why it may not carry over: where stations are dense (Tokyo,
   Paris) nearly every cell is in reach and nothing moves; where stations are far apart a far
-  subzone's riders gather on its cells nearer the station, more than in New York (notes/T-1920.md).
-- **Walking the whole way** (T-558, T-636, docs/demand-mode.md 4.3 "Walking"). A mode in the choice
-  beside rail and the car (or other), at 1.5 perceived minutes a minute at every length, with no
-  head start (`walk_bonus_min` 0 since T-3888; 10 before), one rule for commutes and everyday trips
-  and for every country. A tenth of every trip's people (`walk_tier`) never walk it whole past 800 m
-  (`walk_tier_m`) and are let off the walking rule (T-3888): about 5% of people can't walk far
-  (US ACS 6.7% with serious difficulty, fewer trips), the rest stands for those who won't. A commute
-  walks between six home and six job cells of its zones, not their 2 km centres (T-587), so its walk
-  shares by distance follow the everyday layer's. Why it may not carry over: walking tolerance
+  subzone's riders gather on its cells nearer the station, more than in New York.
+- **Walking the whole way** (T-558, T-636, T-3888, demand-mode.md "Walking"). Why it may not carry over: walking tolerance
   differs by climate, culture, street design and safety, and the share who can't walk far with age
   (people 65+ are 29% of Japan, 3% of Nigeria). Check: a country's travel survey walk shares by
   distance (NHTS, England's NTS, France's EMP, Japan's person-trip surveys) and its census
   walk-to-work share.
-- **The boarding cost** (T-3888, T-3910, T-4041). A trip pays 2 perceived minutes at its first boarding and 2 at
-  its last alighting, on a train or a tram at any level, but not at a tram stop on the street;
-  nothing on a bus or ferry, or at a change.
-  One number for every place. Why it may not carry over: the depth of stations (Moscow's or Kyiv's
-  deep stations take minutes of escalator, a street-level light rail none), lifts and escalators. Check: station access times from a travel survey or an
+- **The boarding cost** (T-3888, T-3910, T-4041). One number for every place. Why it may not carry over: the
+  depth of stations (Moscow's or Kyiv's
+  deep stations take minutes of escalator, a street-level light rail none), lifts and escalators. Check: station
+  access times from a travel survey or an
   operator's published entrance-to-platform times.
-
-- **Trams** (T-2926). A tram line is a rail line: it boards with no penalty (as every line since T-3856), each tram section counts as three quarters of a rail car in seats, rated and crush loads,
+- **Trams** (T-2926). A tram line is a rail line: it boards as any line does (the boarding cost's 2 and 2
+  not at a stop on the street), each tram section counts as three quarters of a rail car in seats, rated and crush loads,
   and a cell keeps at most 3 stops served only by tram lines among its 6 nearest stations, so a street of
   close stops does not crowd out the metro a short walk away. A stop a metro or rail line also serves is
   an ordinary station. All three are one number for every place, for commutes, everyday trips and the market
@@ -700,124 +611,62 @@ notes/T-420.md has the tables.
 
 ### Value of time, income and crowding
 
-- **Value of time and fare sensitivity** (T-1277, T-1166, T-1521, T-2670). A fare dollar costs 4.4 x
-  (GDP per head / $90,000)^-0.5 perceived minutes, by the country the trip starts in: the US 4.4, the
-  UK 5.5, Japan 7.0, China and Mexico 11.2, India 25, Nigeria 38. GDP per head in current US dollars at market rates
-  (World Bank NY.GDP.PCAP.CD, `app/src/game/countryIncome.json` `usd`, Taiwan from the IMF; game
-  dollars are US dollars). T-1521 had 0.7 (T-1277's 0.5 at PPP); T-2670 (Anita, 2026-11-06, notes/T-2668.md
-  option N: "seems like a good compromise") has 0.5 at market rates for both the minutes a dollar and
-  the fare scale. Evidence (notes/T-2668.md 2b): between countries the value of time rises with real
-  income at about 0.5-1 (Wardman et al. 2016 1.0 at PPP, 0.72 on GDP per head at market rates; Shires
-  and de Jong 2009 0.47-0.67); 0.5 at market rates is 0.32 on real income, the level of within-country
-  studies of transit riders (0.1-0.4), the low end. Real short metro fares across 46 cities scale at
-  about income^0.66 (0.56-0.75), so the default fares now sit a little under that line; Anita prefers
-  the gentler scaling. Fares are
-  the player's curve times each country's scale, by default its income over the start country's to
-  the same power (T-1906; the US's 11.6 times its income over the US's in a save from before), so at the default scales a fare
-  weighs the same everywhere and a poorer country brings in less per rider; a scale the player sets
-  moves inter-city riders from that country too (T-1286, every country's scale over its income's).
-  Train running costs follow income at the same 0.5 (T-2669). In the local layers the car's ownership money stays at 3
-  minutes a dollar everywhere; parking is counted in minutes, times its income factor at 1 minus
-  this power (Parking, above; T-2677). The regional market's longer trips split each country's people
-  into three income groups (T-1431, below). Why it may not carry over: incomes differ within a
+- **Value of time and fare sensitivity** (T-1277, T-1521, T-2670). A fare dollar costs 4.4 x
+  (GDP per head / $90,000)^-0.5 perceived minutes, by the country the trip starts in. The 0.5 at market
+  rates is the low end of the evidence (notes/T-2668.md); Anita prefers
+  the gentler scaling ("seems like a good compromise"). Why it may not carry over: incomes differ within a
   country as much as between (a Mumbai suburb against Bandra), which the local layers ignore, and
-  their car's money should scale too. Check: a country's transit fares against its income, and its
-  fare elasticity where a survey publishes one. **Starting fares** (T-1521, T-1670, T-1906, T-2670): the
-  starting curve is one straight line set once for the start country, $2.50 plus 20
-  cents a km in the US ($6.50 at 20 km, $22.50 at 100; Anita: about $2.50 in the US, $1 in Japan),
-  elsewhere times (its income over the US's)^0.5, rounded: Japan $1.55, Germany $2.05, Mexico and China
-  $1.00, India $0.45, the same in every game wherever it starts. Simple on purpose (Anita); real short
-  metro fares sit at 0.5-2x these (Tokyo $1.20, Mexico City $0.26, Mumbai $0.23, London $3.83; notes/T-2668.md). Check: a country's published fare at 50-150 km against it (notes/T-1521.md).
-  **High-speed fares** (T-1626): the fare above the base is times the player's high-speed multiplier
-  (default 1.25, from 1.5 in T-3338) by the share of the trip's km on high-speed lines, in route choice, mode choice and
-  the market alike. JR's Nozomi ticket is about 1.5 times its ordinary one (notes/T-1616.md) and Europe's
-  and China's premiums are similar; the game's default sits lower because beside a parallel local line 1.5 left
-  a high-speed line a third of the riders 1.0 did (notes/T-3310.md). Why it may not carry
+  their car's money should scale too. Check: a country's transit fares against its
+  income, and its fare elasticity where a survey publishes one.
+- **Starting fares** (T-1906, T-2670, [track-and-service.md](track-and-service.md) "Fares and the ledgers"). Simple on
+  purpose (Anita): one straight line times each country's income scale; real short
+  metro fares sit at 0.5-2x these. Check: a country's published fare at 50-150 km against it (notes/T-1521.md).
+- **High-speed fares** (T-1626, T-3338, track-and-service.md "Fares and the ledgers"). The default multiplier sits under the real premium (about 1.5)
+  because beside a parallel local line 1.5 left a high-speed line a third of the riders 1.0 did
+  (notes/T-3310.md). Why it may not carry
   over: where high-speed rail is priced near conventional rail (Spain's Avlo and other low-cost
   services) the default overcharges. Check: a country's high-speed fare a km against its ordinary one.
-  **A line's own fare multiple** (T-3567, T-3578, T-4253): 0 to 10, default 1, set in the line's panel (refused when its base fare times it is over US$1,000). It times that
-  line's multiplier above (high-speed, bus, ferry, else 1) on the fare above the base, by the trip's km on the
-  line, and it scales the base too: a trip pays one base, times the largest own multiple among the lines it
-  rides (Anita, 2026-11-17: "if a person's ride uses that line at all it gets charged the higher base"); the
-  high-speed, bus and ferry multipliers leave the base alone. It enters each station pair's route cost on its
-  strategy (`trip_base_mul`): where riders split between lines the pair takes the frequency-weighted mean of
-  each branch's largest, exact on a single route and a little under the riders' mean where a split follows a
-  line with a multiple. Mode choice, station choice, the market's income groups and the explain panel all read
-  that cost; choosing between routes inside a strategy does not see it, as with the curve's extra. Income
-  takes it as demand charged it: what the multiples add past one base (`base_extra`, below 0 under 1) goes into
-  the network's pool of base fares, which is shared between lines (T-2104) with each line's weights and its
-  cap of bases a boarding times its own multiple, and never below 0 (T-3578): a line at 0 takes no base, and no
-  line's fares go below 0. Which line's multiple set a trip's base is not traced; the pool's network-wide
-  shares stand in, as for the base itself.
-  Ferry lines take the player's Ferry multiplier (one per boat size, T-3892), bus lines the Bus multiplier (T-3028) and
-  BRT lines the BRT multiplier (T-3915) the same way (defaults 1.00, 0.80 and 1.00; Small boats 1.50; T-2195, T-3856;
-  "Ferries as lines" below).
-  **Transfer fare** (T-1801): the player's, $0 by default, paid on each change of line except one
-  inside a fare zone run (T-3784), times the
-  country's scale and weighed at its `fare_w` like the curve; the regional market changes free. At
-  $0 it is a free change everywhere; a player who sets one models a system that charges each
-  boarding.
-- **Income groups on longer trips** (T-1431, docs/regional.md 5.1). A country's travellers are three
-  equal groups by income from the World Bank's income shares by quintile (SI.DST.FRST.20 to
-  SI.DST.05TH.20, 170 countries with a survey from 1992 to 2025; the rest take their subregion's
-  median). A group weighs every mode's money (car running cost and crossings, plane fare, rail fare)
-  at the country's minutes a dollar times (its income over the mean)^-0.5 (T-1277's exponent between
-  countries at PPP; within a country prices are the same) times 0.4 (T-1521, about US DOT's value of
-  intercity over local time), and makes longer trips in proportion to (its income over the mean)^0.7, the
-  market's trip rate by income between countries. No new fitted number; the plane's base was
-  refitted with it ($30), then set to published airfares by T-1521 ($100). Not in the local layers: there it would cost about 2.4 times the solve
-  time (notes/T-1431.md). Why it may not carry over: a quintile table is a national average (cities
+- **A line's own fare multiple** (T-3567, T-3578, track-and-service.md "Fares and the ledgers"). Mode choice, station choice, the market's income groups and
+  the trip explorer read it in each station pair's cost (`trip_base_mul`): where riders split between lines the pair takes the
+  frequency-weighted mean of each branch's largest, exact on a single route and a little under the riders'
+  mean where a split follows a line with a multiple. Choosing between routes inside a strategy does not see
+  it. Income takes what the multiples add past one base (`base_extra`, below 0 under 1) into the network's
+  pool of base fares, shared between lines with each line's weights and its cap of bases a boarding times
+  its own multiple, and never below 0: a line at 0 takes no base. Which line's multiple set a trip's
+  base is not traced; the pool's network-wide shares stand in.
+- **Income groups on longer trips** (T-1431, regional.md 5.1). Not in the local layers: there it would cost
+  about 2.4 times the solve time (notes/T-1431.md). Why it may not carry over: a quintile table is a national average (cities
   are richer than the countryside), survey years differ by decades, and the trip rate by income
   within a country is taken from the one between countries. Check: a country's long-distance
   travel survey by income band.
-- **Which line riders take** (Anita 2026-11-22, T-4041). Where several lines go towards a
-  rider's stop, riders turn up at random; three quarters take whichever gets them there first
-  and a quarter the first train that comes (unless it is sure to arrive after the others would),
-  each line's wait uniform over its headway and independent of the others'; lines on one track and
-  stops with nowhere to pass are one service where their riders get off alike, waiting by the real
-  gaps between their departures (T-4050, Anita 2026-11-27, T-4514: two lines every 10 minutes wait
-  2.5 minutes evenly spaced, not 3.3, and 3.4 two and eight minutes apart), and a dearer one there, by a fare or
-  crowding, loses its riders by degrees (T-4250: of two every 10 minutes, one 5 minutes dearer keeps
-  a quarter, 7.5 none; docs/demand-kernel.md 4). One rule for every
-  place. Why it may not carry over: elsewhere real timetables also space lines that share only a
+- **Which line riders take** (T-4041, T-4050, T-4250, demand-kernel.md step 4). Why it may not carry over:
+  elsewhere real timetables also space lines that share only a
   platform or meet at a junction, and where riders check a live departure board or an app they
   know the next train, which this rule assumes they act on. Check: the split between an express and a local on
   a corridor with published line counts.
-- **Waiting and crowding penalties.** A wait counts as plain minutes, half the headway, with no
+- **Waiting and crowding penalties** (the wait and the change in demand-kernel.md step 4, the crowding curve in step 7).
+  A wait counts as plain minutes, half the headway, with no
   weight (Anita, T-585), where the literature (mostly US and European) weighs a platform wait
   1.5-2.5 times a minute aboard and a long wait at home before a known departure less. The
   crowding penalty's shape is from that literature too, but it starts only at 70% of a car's rated
   load of 160 (Anita, T-710, kept by T-2186; the literature starts it where the seats run out, 44
-  a car), counts a minute aboard 3 at the rated load and runs on, the same curve, to about 10.8 at
-  crush (240, 150% of rated); riders in Tokyo or Mumbai tolerate crowding very differently. A change costs a
+  a car); riders in Tokyo or Mumbai tolerate crowding very differently. A change costs a
   fixed 2 perceived minutes beyond its wait and walk (Anita, T-717), where the literature puts
   5-15 perceived minutes on one, wait and walk often included. Why it may not carry over: where trains are
   sparse and timetabled (rural lines; the market's inter-city trips have a planned wait, T-1430) riders plan for the departure and the half
   headway overstates the wait, while on unreliable or exposed platforms a minute feels longer.
   Check: station entries against the counts, where a wait weight shows up as too much or too
   little pull to frequent lines.
-- **Route choice by relative difference** (Anita, T-710, docs/demand-mode.md "Access and
-  egress"). Riders share station pairs by a logit whose scale is 20 over the trip's rough length
-  (25 + 3 perceived minutes a straight km, held at 60), in four distance bands. One rule
-  everywhere, set by judgement, not fitted. Why it may not carry over: the trip's length comes
+- **Route choice by relative difference** (T-710, demand-mode.md "Access and
+  egress"). Set by judgement, not fitted. Why it may not carry over: the trip's length comes
   from the straight line at an assumed rail speed, so a country with slow rail (or long access, as
   where riders ride to stations) has longer real trips than the rule assumes and gets a choice
-  slightly too sharp; where many near-equal parallel routes exist (New York, Tokyo) riders stay
-  spread, as they should. Check: the trip explorer's share on the clearly faster route of a few
+  slightly too sharp. Check: the trip explorer's share on the clearly faster route of a few
   trips with unequal options, and station entries against the counts.
-- **Crowding rounds** (T-434). At most three, and a period stops once a round moves its loads
-  under 1%. Measured on New York and Tokyo-sized grids, where the peaks still move a few percent at
-  round three; a far more crowded network (Mumbai) may need a fourth peak round.
-- **Riders left behind** (T-188, docs/demand-kernel.md step 7). A boarding's cost includes the
-  average extra wait for full trains, worked out per period with the boarding account's rule:
-  arrivals peaking mid-period at the US busiest-hour factors, trains taking riders up to crush
-  (240 a 20 m car, 150% of its rated 160, T-2186; a Standard bus 7/24 of a car, 70, T-2919, T-5950), the extra wait in plain minutes like any wait (T-585) and
-  capped at 60 minutes. Riders left behind wait at their station: nobody changes onto a line
-  back towards the stop they came from (T-575, T-4064), so nobody rides a full line the other way to
-  board upstream (Anita, T-575; a line passing a station twice may be changed onto there towards
-  other stops, T-1268, and one looping back near itself across the bend, never back towards the
-  stop walked from, T-3295), though
-  Tokyo riders do (gyaku-nori), and riding out on another line and back stays open. Why it may
+- **Crowding rounds** (T-434, demand-kernel.md step 7). At most three. Measured on New York and Tokyo-sized grids, where the
+  peaks still move a few percent at round three; a far more crowded network (Mumbai) may need a fourth peak round.
+- **Riders left behind** (T-188, demand-kernel.md step 7; T-575, step 4). Nobody rides a full line the other way to
+  board upstream, though Tokyo riders do (gyaku-nori). Why it may
   not carry over: crush loads differ (Tokyo's worst lines run at twice the rated load, 320 a car,
   and Mumbai packs more, pushers included, so "full" comes later; London and Chinese metros reach
   only about 1.3 times theirs, notes/T-2147.md; many European systems run emptier); where riders are
@@ -827,12 +676,7 @@ notes/T-420.md has the tables.
   shape within a period is US commute timing. Check: published crush capacities per car for the
   country's stock, and left-behind or platform-queue surveys where they exist (London's and Hong
   Kong's operators publish some).
-- **The trains' room, as a queue** (Anita, T-1070, T-1255, docs/demand-kernel.md step 7). After
-  the rounds riders keep their trip only if, arriving at the platform with everyone who would ride
-  if the trains had room, they would wait no longer than 30 minutes for a train with room; the rest
-  go by car or on foot. Room is the same crush everywhere, 240 a car (150% of the rated 160, as
-  Japan and Korea publish peak loads and New York's cars reach; T-2186, notes/T-2147.md), the
-  arrivals the US busiest-hour shapes, and the 30 minutes one figure everywhere. Why it may not
+- **The trains' room, as a queue** (T-1070, T-1255, demand-kernel.md step 7). Why it may not
   carry over: where a line runs past 150% for real (Tokyo's worst lines at 200%, Mumbai's peaks,
   with pushers) the cap holds rail lower than it is; where
   riders shift their trips to the peak's shoulders rather than queue, the shape overstates the
@@ -845,20 +689,17 @@ notes/T-420.md has the tables.
 
 ### Everyday trips
 
-- **Everyday trip rates and distance scales** (T-509 stage 4, `pipeline/everyday_rates.py`, the
-  pack's `everyday` block; notes/T-509.md section 12). Each country's weekday outings a resident
+- **Everyday trip rates and distance scales** (T-509, `pipeline/everyday_rates.py`, the
+  pack's `everyday` block). Each country's weekday outings a resident
   from its national travel survey: legs by purpose, the leg home under the activity it leaves,
   halved (surveys with a "return home" purpose spread those trips over the purposes first),
   errands = shopping, personal business and escorting, social = leisure, visits, meals out and
-  exercise, business left out. US (NHTS 2017) 0.577 / 0.424 / 0.044 (errands / social / medical),
-  England (NTS) 0.554 / 0.291, France (EMP 2019) 0.497 / 0.375, Germany (MiD 2017) 0.518 / 0.365,
-  Japan (Tokyo PT 2018) 0.273 / 0.122 / 0.037, Korea (KTDB 2016) 0.189 / 0.110, Brazil (Sao
-  Paulo OD 2017) 0.106 / 0.057 / 0.044; elsewhere (Canada, China, India, Nigeria) the median,
-  0.497 / 0.291 / 0.044. Every country's total is held to 0.4-1.2 outings a day, all purposes scaled alike
-  (T-7217, her 12-19): Brazil 0.207 and Korea 0.343 rise to 0.4 (0.205 / 0.110 / 0.085 and 0.220 / 0.128 / 0.051). The distance scales are one worldwide set (T-637, each `purpose.rs` row's `decay_m`;
-  a pack's block carries none; the values in demand-sources.md 4.1), set for the share of trips
+  exercise, business left out. A country with no survey in that file takes the median,
+  0.497 / 0.291 / 0.044 (errands / social / medical). Every country's total is held to 0.4-1.2 outings a day, all
+  purposes scaled alike (T-7217). The distance scales are one worldwide set (T-637;
+  [demand-sources.md](demand-sources.md) 4.1), set for the share of trips
   under 2 km, not the mean, since surveys agree on that share (about half of everyday trips in New
-  York and London alike; notes/T-637.md). Why the rates may not carry over: surveys
+  York and London alike). Why the rates may not carry over: surveys
   differ in what they count (short walks, trip chains, ages 5 or 6 and up, a weekday or the whole
   week), medical is split out only in the US, Brazil and Japan (elsewhere 0.044 is taken out of
   errands), and poorer countries' surveys (Sao Paulo 2.0 trips a resident) run far below rich
@@ -867,67 +708,49 @@ notes/T-420.md has the tables.
   New York or London. Check: a new country's national survey by purpose and its share of
   everyday trips under 2 km, and its rail share by purpose against the game's everyday rail
   share.
-- **Central destinations** (T-1092, notes/T-1092.md): a fifth of errands and social outings are
-  drawn to zones by attraction times its attraction per km² of land, at a 6 km scale, the rest by
-  the local scales above. One share and one scale everywhere, from the attraction arrays every
-  pack carries, so it needs no data of its own. Why it holds up: high-order shops and venues
-  cluster in the densest places in every city measured (OSM in Paris and London; NHTS trips up
-  the density gradient run 7-9 km against 1-2). Why it may not carry over: the density weight
+- **Central destinations** (T-1092, demand-sources.md 4.1). Why it may not carry over: the density weight
   squares the attraction, so an error in the attraction proxy (tier 0's blend of jobs and OSM
   places, an estimated jobs lump) is amplified in where long trips end; and a polycentric city
   with weak centres gets its tail spread over many small ones. Check: a country's survey share of
   everyday trips over 5 km, and which zones take the most central trips (notes/T-1092.md) for a lump that is not a real centre.
-- **Everyday samples** (T-397, T-1874; demand-sources.md 4.1). A cell's everyday trips go to a
-  few sampled cells: one per 8 trips, 2 to 16, and a school's or university's homes one per 30,
-  2 to 100, each sample's share varied by a seeded factor (uniform 0.5-1.5) and the cell's total
-  kept. Each sample is weighed by its own cells' distance at the purpose's decay, over its part's
-  (local, central) mean weight from 8 draws of its own, so each part keeps its total on average
-  and a cell's expected trips to each destination do not depend on its sample count (T-5953,
-  T-5984; not airports or attractions). Draws under 500 m count in that mean and then drop, so
-  the cut loses its share of the total instead of moving it onto longer trips (T-6031). A method with no data of its own, so it carries over as
+- **Everyday samples** (T-397, T-1874, T-5953, demand-sources.md 4.1). A method with no data of its own, so it carries over as
   it is. Why it may not: a site far bigger than New York's largest campuses still has 100 homes,
   each standing for a wider area.
 - **Social destinations** are population, leisure jobs and parks (46 / 46 / 8%, T-196). ATUS 2023
   puts only 23% of US leisure outings at someone else's home against the model's 46% population
   draw (the population draw also stands for neighbourhood leisure LODES misses), worth a look
   with any non-US survey.
-- **Everyday destinations** (T-453, notes/T-453.md and T-456.md). Errands are drawn by jobs in
+- **Everyday destinations** (T-453, T-456). Errands are drawn by jobs in
   retail and personal services, leisure by jobs in food, accommodation, arts and recreation (LODES
   CNS07 + CNS19 and CNS17 + CNS18), as relative weights scaled to 15% and 8% of the pack's jobs.
   - *Where a country publishes jobs by sector by small area* (the config's `everyday` hook): a
-    cell's jobs x its unit's sector share. Japan: the economic census 2021 500 m mesh's persons
-    employed in I, M and N, I split to retail (56-61) and N to 78-79 and 80 by the municipality's
-    table 9-1B, head-office units left out. England: BRES by LSOA, SIC 45, 47, 95, 96 and 55, 56,
-    90-93 (94 left out: professional bodies' offices in central London). Canada: the census's
-    usual place of work by census tract of work, NAICS 44-45, 81 and 71, 72.
-  - *A source is used only if plausible* (T-456 section 7): its total 8-20% of the pack's jobs for
+    cell's jobs x its unit's sector share. Head-office units are left out (Japan), as are professional
+    bodies' offices (England's SIC 94).
+  - *A source is used only if plausible*: its total 8-20% of the pack's jobs for
     errands, 4-15% for leisure; and under 5% of it in 2 km zones holding over 3 times their share
     of both residents and the purpose's OSM places (+1 a zone), skipped where OSM is under 30%
-    complete. The test runs on 2 km zones (at LSOAs it failed BRES on noise). A country's source is judged on its
+    complete. A country's source is judged on its
     best-mapped metro (Japan's on Tokyo) and its sparser packs run only the level test, since
     their OSM misses roadside malls and resort hotels. Toronto's retail and other services fail
     it (suburban business parks with retail jobs), so Toronto's errands use the fallback.
-  - *Elsewhere* (Paris, Berlin, Shanghai, Mumbai, Seoul, Sao Paulo, Lagos): per purpose, c =
+  - *Elsewhere*: per purpose, c =
     min(1, OSM places per 1,000 residents / R), R = 5 errands, 3 leisure; each 2 km zone's base =
     0.75 x its share of jobs + 0.25 x its share of residents for errands (jobs alone for leisure);
     weight = base^(1 - c/2) x (OSM places + 1)^(c/2), normalised; inside a zone by OSM places,
-    else jobs. Thin OSM (Lagos c = 0.02) leaves the base; complete OSM gives the geometric mean.
+    else jobs. Thin OSM leaves the base; complete OSM gives the geometric mean.
   - Why it may not carry over: small-area counts are rounded or suppressed; a sector table can mix
     wholesale or head offices into retail (the check catches the big cases); the fallback's base
     is the jobs proxy where a country has no workplace counts, and its OSM half follows mapping
     effort. Check: a household travel survey's shopping destinations by zone (Sao Paulo's OD 2017).
-- **Parks** (T-196). OSM parks take 8% of the social/leisure destination draw, from ATUS 2023
-  (7.6% of US leisure outings end outdoors away from home); each place draws sqrt(area) x
-  D / (D + 2,000), D the residents per km² within 2 km of its edge; nature reserves count fully only when
-  named as parks, else at a quarter. Why it may not carry over: the outdoor share depends on
+- **Parks** (T-196, demand-sources.md 4.1). Why it may not carry over: the outdoor share depends on
   climate and culture (Nordic and Australian cities likely more, hot or very dense ones less, and
   ATUS is a year's average with no season); the reserve rule reads English names ("Park",
   "Recreation Area"), so other languages need their own words or the quarter for every reserve;
   OSM tagging differs by country (UK commons and recreation grounds are counted, but whether a
   country maps its urban parks as `leisure=park` at all needs a look); the half-point of 2,000
   residents per km² is absolute (about a US inner suburb), so in dense cities (Mumbai, Dhaka,
-  Seoul) almost every park saturates and only size separates them, which is probably right; in
-  US exurbs a big state park is discounted to a tenth. The size exponent 0.5 and the 2 km reach are
+  Seoul) almost every park saturates and only size separates them, which is probably right.
+  The size exponent 0.5 and the 2 km reach are
   judgement, not fitted. Check: a national time-use survey with a location code (the UK and most
   of the EU have HETUS-style diaries) for the share; park visit counts (mobile-phone or ticketed
   parks) in one city per country for the size and population terms.
@@ -937,22 +760,20 @@ notes/T-420.md has the tables.
 - **School and university.** NCES and IPEDS are US-only. Abroad: national school registers where
   they exist, OSM school and university points with an enrolment estimate otherwise.
 - **Airport** (T-142, T-2896): FAA enplanements are US-only; OurAirports is global but needs a
-  passenger figure. Outside the hand-built US and Ontario packs the figure is a national authority's
-  published count where `pipeline/airport_passengers.csv` has one (China: CAAC's 2025 bulletin, all
-  266 airports with traffic), else Wikidata's patronage (P3872): whole years only (no month or
+  passenger figure. Outside the hand-built US and Ontario packs the figure is a published count where
+  `pipeline/airport_passengers.csv` has one (national tables for China, India and Turkey; an operator's
+  or statistics office's newer year where Wikidata's is old, T-4657), else Wikidata's patronage (P3872): whole
+  years only (no month or
   part-of-traffic figures), the newest year outside 2020-22 from 2016 on, else the newest. The newer
   of the two wins; one year in both takes the lower (her rule, 2026-11-12: at or a bit under
-  published figures, never over). Passengers / 2 are boardings. An airport in the national table is
+  published figures, never over). Passengers / 2 are boardings. An airport in that table is
   taken even where OurAirports has no scheduled service. An airport belongs to the zone whose outline covers
   it, else (T-6245) to the nearest zone of its own country within 1 km, so a few hundred metres of coast drop
   none and a foreign airport just outside stays out. Gibraltar's is Cádiz's, whose outline holds Gibraltar
   ([zones.md](zones.md) 2, "Guests"). Its terminals snap to a cell within 3 km;
   one that places nothing is warned of in the build log. The O&D share (passengers not connecting)
   is the city's config, else `enrich_airports.HUB_OD_SHARE` (1 minus the published transfer share,
-  rounded down: Istanbul and Frankfurt 0.5, Munich 0.55, Amsterdam 0.6, Doha 0.25, Dubai 0.5,
-  Singapore 0.7 by judgement), else DB1B for a US airport (Atlanta 0.45), else 1. The national table
-  also holds an operator's or statistics office's newer year where Wikidata's is old (T-4657: Doha,
-  Jeddah, Riyadh, Dammam, Kuala Lumpur, Sydney, 2024).
+  rounded down), else DB1B for a US airport, else 1.
 - **Airport staff** (T-4657, Anita 2026-11-28). Where tier 0 spreads jobs across a pack or within a district (`district_jobs`),
   each airport's land (the points within 3 km of its OurAirports point) is topped up to its staff:
   a published count in `enrich_airports.AIRPORT_STAFF` (Incheon 94,000, Hong Kong 60,000), else 800
@@ -964,38 +785,34 @@ notes/T-420.md has the tables.
   (Gibraltar's), whose published jobs count them. It is in tier 0's jobs step, so a pack gets
   it when it is built again (a world run's row, a hand pack's `build_city.py`); the light pass does
   not reach it.
-- **Airport trips across zone lines** (T-2896 item 5, Anita 2026-11-11). The pack keeps its share
+- **Airport trips across zone lines** (T-2896). The pack keeps its share
   of each airport's outings (GHSL people x exp(-d / 20 km) inside its boundary); the rest, the
-  people outside it, go to the neighbouring packs through `cross_everyday` (docs/zones.md 4a), so
-  Wuhan's airport in the Huangpi zone takes its passengers from Wuhan. Unbuilt land and sea keep
+  people outside it, go to the neighbouring packs through `cross_everyday` ([zones.md](zones.md) 4a). Unbuilt
+  land and sea keep
   their share out (never handed to the built packs). People in another country (Natural Earth's
   outlines) count at the border factor the draw gives them (`borders.json`; T-3501), so the pack
-  keeps what its neighbours cannot take: Hong Kong's people in Shenzhen weigh 0.05, and Hong Kong
-  keeps 73% of its airport's outings instead of 42%. A pack whose header has no country takes the
-  registry's in the draw (lon, par, sao, tor were read as US).
-- **Big airports reach farther** (T-3502, issue 6; everyday.rs `air_far`). An airport's O&D
+  keeps what its neighbours cannot take: Hong Kong's people in Shenzhen weigh 0.05. A pack whose header has no
+  country takes the registry's in the draw.
+- **Big airports reach farther** (T-3502; everyday.rs `air_far`). An airport's O&D
   passengers a year over 10M, kept between 1 and 3, multiply its 20 km decay and its 80 km reach,
-  the reach at most 150 km and faded over its last 40 km (today's 40-80 km at 10M and under): 20M
+  the reach at most 150 km and faded over its last 40 km (40-80 km at 10M and under): 20M
   is 40 km and 150 km, 30M and over 60 km and 150 km. Its size is its terminal cells' outings (cells
   within 4 km together) plus its sites' `outside_outings`, x 732; tier0's pack share and
   `cross_everyday`'s draw take the same decay and reach (each site's `decay_m`, `reach_m`; a site
   without them keeps 20 and 80 km), so trips from cities in other zones (Suzhou to Pudong) come
-  with the next airports step and cross_everyday; until then a pack holds only its own 80-150 km
-  (Seoul to Incheon, 50 km, is in the `seo` pack). Set on the CAA's 2023 survey of terminating
-  passengers by county and region against the rule on GHSL people (where a pack holds a band, the
-  game's share follows the kernel's: JFK 20.7% at 40-80 km against 20.6%): the share from 80-150 km comes out Heathrow
-  11% (published about 13%), Gatwick 11% (16%), Stansted 15% (17%), Manchester 18% (15%), and
-  Greater London's share Heathrow 52% (52%), Gatwick 50% (42%), Stansted 46% (47%). Why it may not
+  with the next airports step and cross_everyday; until then a pack holds only its own 80-150 km.
+  Set on the CAA's 2023 survey of terminating
+  passengers by county and region against the rule on GHSL people (notes/T-3502.md). Why it may not
   carry over: all of it is the UK, where few airports serve many people; the 10-30M ramp is
   judgement, and Birmingham (12M, about 10% from 80-150 km) stays under it. Check: an airport
   survey of where passengers start, outside the UK (Massport's Logan survey, Incheon's).
 - **Medical** (T-142, T-387; `enrich_medical.py`, numbers in `pipeline/hospital_beds.json`). OSM
   hospitals, clinics, doctors and dentists everywhere; a hospital draws 1,000 visits a year a bed.
-  Beds are OSM's `beds` where tagged; else 0.588 x the square root of the site's floor area in m²
-  (its buildings' footprint x levels, 6.34 levels where a building has neither levels nor height,
-  or 1.139 m² of floor per m² of site where the site's area gives more), between 20 and 1,500; else,
-  for a hospital mapped as a point, 45. Those numbers pool the packs where OSM tags beds well
-  (Baltimore, Boston, Philadelphia, Springfield, Washington), New York held out to check them.
+  Beds are OSM's `beds` where tagged; else 0.5755 x the square root of the site's floor area in m²
+  (its buildings' footprint x levels, 5.75 levels where a building has neither levels nor height,
+  or 1.625 m² of floor per m² of site where the site's area gives more), between 20 and 1,500; else,
+  for a hospital mapped as a point, 47. Those numbers pool the packs where OSM tags beds well
+  (`pooled_from` in that file), New York held out to check them.
   Every pack's hospitals are then scaled together to the World Bank's hospital beds per 1,000
   people (SH.MED.BEDS.ZS, the country's latest year; the world figure where the country has none,
   as for Taiwan) times the pack's population, and no site keeps more than 5% of the pack's beds or
@@ -1007,38 +824,10 @@ notes/T-420.md has the tables.
   some countries' latest World Bank year is old (Nigeria 2004, 0.5); and a national rate
   undercounts a city that holds its region's referral hospitals. Check: a national register of
   beds by hospital where one is open (Brazil's CNES, T-506).
-- **Attractions** (T-263, `pipeline/attractions_json.py`, docs/demand-sources.md 4.1). One Wikidata
-  list for the world: places of attraction classes with coordinates (5 Wikipedia editions or a figure, T-6922), sized by Wikidata's visitors a
-  year (P1174) where given, else by a budget shared by Wikipedia page views (English plus the
-  country's own editions, T-1766): 6 outings a year for each person within 25 km (GHSL), shared
-  among the places within 25 km by views^1.3 with 0.03 views a resident for places not listed, a
-  place's share s counting as s / (1 + s / 0.05), so the lone listed place of a town does not take
-  most of its people's outings (T-1905), plus
-  its country's tourists (World Bank international arrivals plus one domestic trip a resident a
-  year, each seeing 2 listed places times the square root of the country's listed weight a trip against
-  the world's) shared among that country's places by views^0.4, with 1 view a resident for places not
-  listed (T-7070: one world pool sent Rome 180M visits a year and Mecca's pilgrims elsewhere). Global
+- **Attractions** (T-263, `pipeline/attractions_json.py`, demand-sources.md 4.1). Global
   constants, except where a country's people hardly read Wikipedia: residents' outings and tourists'
   views in mainland China times 5 (blocked there) and South Korea times 2.5 (Namuwiki), observation
-  towers excepted (T-1935; Anita: per-country attraction factors are fine). Masjid al-Haram and the
-  Prophet's Mosque come from the General Authority's monthly counts, halved (500,000 and 375,000 a day).
-  Places Wikidata has demolished, or closed with no ruin class, heritage designation or later figure,
-  are left out (T-6986). No area draws more than 21 visits a year a resident within 25 km (Anita 12-18:
-  attractions never really over 10% of the city trips panel, which read 25% in Rome at 54): a place is
-  scaled down by 21 over its area's figure, the two mosques excepted. Kept
-  from 100,000; visits a day drawn half from homes and half from leisure jobs with the chance halving
-  every 5 km. An attraction's staff draw no social outings: within 1 km of it, a cell's leisure jobs
-  above 2,000, up to one per 1,000 visitors a year, leave social's weight (T-1932; a theme park's own
-  jobs otherwise drew a city's social outings as if they were restaurants). A lake, hill or island that Wikidata also tags a tourist attraction counts (West Lake;
-  in practice China's AAAAA class), and so does a park that is also a museum, zoo, cave or other counted kind
-  (Park Güell, Jurong Bird Park; T-6922); a presidential palace or headquarters counts only with a figure.
-  Waterfalls, caves, hot springs, opera houses, Ferris wheels and casinos (also hotels) count too
-  (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 16,800
-  OSM places (named `tourism` and `historic` sights within 2 km of a pack cell, 4,000 views a year for each language
-  named, residents' pool only; docs/demand-sources.md 4.1, T-2667) are added, so 13% of built people (from 31%) live
-  in a pack with no attraction. Of 33,746 Wikidata places in the file, 1,267 carry a figure; of the 1,303
-  counts before the area limit (the US 277, Italy 196, France 155, China 23, Japan 25, Nigeria none) the
-  budget is within 3x for 76%, within 2x for 54%. Why it may not
+  towers excepted (T-1935; Anita: per-country attraction factors are fine). Why it may not
   carry over: the country factors rest on few figures (China 18, Korea 7), and another country
   where Wikipedia is little read would need its own; views follow fame abroad as well as visits, so a
   famous place with no figure runs high (the Oriental Pearl Tower 5.5M against about 3.4M, Delhi's
@@ -1051,97 +840,61 @@ notes/T-420.md has the tables.
   visitors stay. Check: a national tourism board's visitor table for a country's top places,
   against the file's figures.
 
-### Timing, weekends and superholidays
+### Timing, weekends and superholidays ([demand-timing.md](demand-timing.md) 4.2)
 
 - **Trip timing.** Period shares and departure profiles come from US data (ACS B08302, NHTS).
   Work hours, siesta patterns, school hours and late evenings differ by country.
-- **Weekends** (T-260, T-262, docs/demand-timing.md 4.2). A Saturday's and a Sunday's trips per
-  weekday trip by purpose come from NHTS 2017 (Saturday, then Sunday: work 0.37 and 0.24, shopping
-  and errands 1.39 and 1.05, social and leisure 1.54 and 1.67, school 0.11 and 0.06, university
-  0.30 and 0.14, medical 0.30 and 0.18, trips of 50 miles or more 1.69 and 1.48) and TSA
-  checkpoint counts (airport 0.92 and 1.11); each day's timing is the weekday's shifted by NHTS's
-  day/weekday ratio per period. The longer trips also lean towards touristy places (T-5958, below),
-  so they are not one rate for every pair. A holiday runs as a Sunday. England's NTS 0504b gives nearly the
-  same for the weekend as a whole, so the shape holds at least for rich car-owning countries. Why
+- **Weekends** (T-260, T-262). England's NTS 0504b gives nearly the
+  same as NHTS for the weekend as a whole, so the shape holds at least for rich car-owning countries. Why
   it may not carry over: the weekend is not Saturday and Sunday everywhere, so each country's legal
-  weekend days decide which days run on these rates, its day of rest on Sunday's (T-262,
-  docs/world.md "Calendar"), but six-day working
+  weekend days decide which days run on these rates, its day of rest on Sunday's
+  ([world.md](world.md) "Calendar"), but six-day working
   weeks in parts of Asia and Africa are not in a legal calendar; where Saturday work and
   school are common (Japan's and Korea's Saturday schools until recently, retail and informal work
   everywhere) weekend work and school run higher; where shops close on Sundays (Germany, Austria,
   parts of Switzerland) Sunday shopping collapses further than the US Sunday's 1.05 while
   Saturday's rises; and where public holidays cluster (Golden Week, Chuseok, Chinese New
-  Year) the long-distance factor is a holiday matter, not a weekend one (T-264, below). The calendar's
-  game day 1 being a Monday is a game choice, not a rule. The weekend also keeps the weekday's
+  Year) the long-distance factor is a holiday matter, not a weekend one (below).
+  The weekend also keeps the weekday's
   crowded route choices, which matters more where weekday crowding is extreme (Tokyo, Mumbai), but
   runs its own trains (T-3521). Check: each new country's national travel survey by day of week and purpose (most publish it:
   MiD Germany, ENTD France, the Japanese person trip surveys, the Korean household travel survey),
   and its legal weekend days.
-- **Superholidays' days away** (T-264, docs/world.md "Calendar"): a Sunday with local outings
-  (errands, leisure, school, university, medical) at 0.7 and attractions at 1.5; work, airport and
-  longer trips a Sunday's. Found from any country's calendar by a name list, so every country the
-  `holidays` package covers has them. One strength everywhere, a game choice (Anita, 2026-10-26),
-  not a measurement. Why it may not carry over: how many leave town differs (China's and
+- **Superholidays' days away** (T-264, world.md "Calendar"). One strength everywhere, a game choice (Anita,
+  2026-10-26), not a measurement. Why it may not carry over: how many leave town differs (China's and
   Vietnam's migrant cities empty far more than New York at Thanksgiving), and where a holiday's
   name is not in the list (a national day off that people travel on) nothing happens. Check: a
   country's rail ridership over its long holiday, and whether its big holiday is in the list.
-- **Superholidays' going-out and coming-back days** (T-1373, docs/demand-market.md "A superholiday's
-  lean"): a weekday and a Sunday with the longer trips twice a weekday's, leaning towards the
-  smaller place going out and back coming back, up to 70/30, a place's size its people times the
-  square root of its people per 6 km zone. Population and density alone, from any country's
+- **Superholidays' going-out and coming-back days** (T-1373, [demand-market.md](demand-market.md) "A superholiday's
+  lean"). Population and density alone, from any country's
   zones; no birthplace table (Anita, 2026-10-26: home trips by population with a boost towards
-  rural areas, small towns and smaller cities). Anchors for the x 2, from memory: China's rail over
-  the 40 days of Spring Festival travel about 1.2 times normal with peaks near 2, JR's Obon and
-  New Year peaks 1.3-1.6 on the Shinkansen, US air on the Sunday after Thanksgiving about 1.25.
+  rural areas, small towns and smaller cities).
   Why it may not carry over: where people go home is a country's migration history, not its
   sizes (Shenzhen's go to Hunan and Guangxi, not its neighbours; a country whose cities grew from
   their own countryside has its home trips short), and one strength everywhere overstates a
   Thanksgiving next to a Spring Festival. Check: a census table of birthplace against residence
   by province or state, where a country's flows look wrong in play.
-- **Weekend, holiday and superholiday trips to touristy places** (T-1374, T-5958,
-  docs/demand-market.md "A superholiday's lean"). A zone's touristiness is its attraction visits a
-  year per resident (none below 3, fully from 30). On a Saturday, a Sunday, a public holiday and a
-  superholiday's days away, a zone pair's longer trips are times 1 + 0.5 x (touristiness of one end
-  + of the other), so up to 1.5 times for one fully touristy end and 2 times for two; the average
-  day takes the weekend's share of that (up to about 1.19 times for one end). A game choice in the
-  longer trips' purpose row (`day_tour`), the same strength as the going-out lean's. A city's and
-  the market's day totals keep the plain weekend rate, so on a weekend they read a few % under
-  what the lines carry. On a superholiday's going-out day a zone pair's longer trips lean further
-  towards the more touristy zone (up to 1.5 times on top of the places' lean, 90/10 at most),
-  coming back the other way; a weekday's and the going-out and coming-back days' trips have no
-  weekend tilt. From attractions.json (Wikidata, every country) and, in Japan, the resort towns'
-  annual counts (docs/regional.md "Holiday places"). Why it may not
+- **Weekend, holiday and superholiday trips to touristy places** (T-1374, T-5958, demand-market.md "A superholiday's
+  lean"). Why it may not
   carry over: attractions.json shares a budget by
   Wikipedia page views, so a place few read about reads as untouristy (mainland China, where
   Wikipedia is blocked, reads low); beaches, ski resorts and most lakes are not attractions there
   at all. Check: a country's top destinations by its tourism statistics against the zones that
   come out touristy.
 
-## Network and stations
+## Network and stations ([demand-kernel.md](demand-kernel.md) 4.4)
 
 - **Station merge and walking transfer distances** (100 m merge, 300 m walks). Fine for US
   stations; very large hubs (Shinjuku, Châtelet) have transfers over much longer underground walks.
   A bus stop's walks reach 150 m (`network::BUS_WALK_M`, T-4079, Anita 2026-11-23: at 300 m a dense
   bus network's connections looked "kinda silly / web-like"), against 300 m between stations.
-  A line's consecutive bus-only stops served by the same lines, within 500 m of each other, are one demand
-  station (`busmerge::MERGE_M`, T-4158, Anita 2026-11-24: "ok, lets do 500m"; 300 m in T-4094), for speed:
-  every figure is split back over the real stops. The lie: a ride between two stops of one group is lost, which
+  Merged bus stops' lie: a ride between two stops of one group is lost, which
   shows on short lines with close stops and on Auto lines (stops 400 m apart), about 1% of their riders.
-  A trip may start with the same walk it may end with (to a station within 300 m or of its
-  complex, at a walking transfer's cost, no change minutes or transfer fare; T-3718, Anita
-  2026-11-18: "let trips start with walk"), so a commute's way home (its station pair reversed)
-  can take its way out backwards, walk included, without a change its choice never saw.
-  Two stations the player kept apart (T-4048) are neither merged nor a walk unless something else (a passage, a
-  building, a third station) joins them into one complex again; the lie: riders could still walk the
+  Two stations the player kept apart (T-4048) have a lie too: riders could still walk the
   street between them, and two stations on either side of the split that the distance rule did not link
   (100-300 m apart) still are a walk.
-- **Complexes as transfer points** (T-161, with the player's links, T-197). Any two stations of a
-  complex are a walking transfer however far apart, costed like every walk between stations:
-  the distance between the platforms' centres (snapshot stations; within one demand station too,
-  T-717) x 1.3 detour at 1.2 m/s, weighted 1.39, plus the boarding's usual wait and the change's
-  fixed 2 perceived minutes (Anita, T-717: "mostly like the time it takes to walk between the
-  centers of the stations"). Set by judgement to agree with the existing walks, not fitted. Why it
-  may not carry over: in deep, crowded hubs (Shinjuku, Châtelet, Moscow's linked stations,
+- **Complexes as transfer points** (T-161, T-197, T-717, step 4). Set by judgement to agree with the existing walks, not
+  fitted. Why it may not carry over: in deep, crowded hubs (Shinjuku, Châtelet, Moscow's linked stations,
   London's Bank) a long interchange is slower than 1.2 m/s on the straight line x 1.3 (stairs,
   escalators, crowds, levels the plan view does not see), and riders weigh it more heavily. A
   change across a platform costs its wait and the fixed 2, as in a cross-platform design (Hong
@@ -1169,79 +922,41 @@ notes/T-420.md has the tables.
   `CONNECTION_MIN`. Such a place is never folded into a run of merged bus stops (`busmerge::unmerge_connected`),
   whose walks reach only 150 m. A kept stop joining two stations makes them one complex for demand, not for the
   app's complexes, as station links through a third station do.
-- **Changes inside a station building** (T-2220, Anita's yes, 2026-11-03: "changes inside it a
-  little faster"; T-2276, 2026-11-03: "reduce to 1 minute instead of 2. also it should count as a
-  waiting room"). At a station the player has drawn a building round, a change's fixed 2 perceived
-  minutes count 1, and every wait there counts as in a waiting room (0.8); the walk between
+- **Changes inside a station building** (T-2220, T-2276, step 4). The walk between
   platforms and any transfer fare are unchanged (with the walk cut too, a building that left one
   line's platforms outside swung a parallel line 83% on New York). Flat judgement figures the
   player buys; they read nothing local. Why it may not carry over: some real hubs are slow to
   change in however big their roof (Shinjuku, Chatelet, Penn Station's levels), where signage,
   stairs and crowds, not the roof, decide the time. Check: published interchange times inside a few
   big single-roof stations (Berlin Hbf, Tokyo, Grand Central) against the rule's.
-- **Island platform changes** (T-3978, T-5166, Anita's 2026-12-02 rule: 0 additional change minutes
-  for island transfers while keeping physical walking distance across or along the platform). A
-  change between two tracks sharing an island platform (adjacent tracks with facing platform edges
-  on one piece or side-by-side pieces, or a tapering wedge island; `TrackApi::demand_islands`,
-  `Network::rn_island`) adds 0 fixed perceived minutes instead of 2, both inside and outside a
-  station building; the physical walk between platform centres still counts (`platform_walk_to`).
-  Side platforms stay 2 minutes (1 inside a station building). Snapshot stations whose route nodes
-  share an island id merge into one demand station even past 100 m (`api::merge_stations`), so long
-  overhanging islands still change at one station with the real lengthwise walk. In the search the
-  expected saving over a station's pooled departures is subtracted by frequency (`platform_adj`),
-  and the trip explorer shows each route's own. Flat judgement figure; reads nothing local. Check:
+- **Island platform changes** (T-3978, T-5166, step 4). Flat judgement figure; reads nothing local. Check:
   none needed beyond the kernel test and ceiling tests unchanged.
-- **Station upgrades in demand** (T-1281, Anita's yes, 2026-10-25). A park and ride takes 10
+- **Station upgrades in demand** (T-1281). A park and ride takes 10
   perceived minutes off a ride's fixed 15 to or from that station; a waiting room counts the
-  half-headway wait there at 0.8 of its minutes, in route choice as in mode choice. Both are flat
-  judgement figures, the player's to buy, and read nothing local. Why they may not carry over: the
+  half-headway wait there at 0.8 of its minutes, in route choice as in mode choice. Why they may not carry over: the
   value of a car park depends on car ownership and parking elsewhere (in a city where few drive
   it does little, which the ride's other costs already show); the shelter discount stands for
   seats, heat and cover, worth more in harsh climates. Check: rail shares at a city's park and
   ride stations against nearby ones without.
-- **No train slower than walking** (Anita, T-1059 in metres, T-2265 in real minutes, 2026-11-03:
-  "comparing actual train time to actual walking time ... should only be to rule out ridiculous
-  train trips that are literally longer time than wlaking"; docs/demand-kernel.md step 5). Within
-  walking's 10 km reach, a pair of stations is no rail option for a trip when its real minutes
-  (the walk or drive to the first station, the waits at half the headway, the rides, the walks
-  between stations and platforms, the walk from the last) are more than walking the whole way's
-  real minutes (over water at its cost where the pack routes walks). No fare, crowding, weights or
-  fixed change minutes on either side, and a trip with any quicker pair keeps its whole share.
-  Refused pairs carrying at most 1% of a trip's station-pair weight are let be (T-2307, for speed;
-  the same everywhere). A rule of sense rather than a fitted number, and it holds anywhere: nobody takes a train that takes
-  longer than walking there. What can differ by place: straight lines stand for both walks, so where
+- **No train slower than walking** (T-1059, T-2265, T-2307; step 5). A rule of sense rather than a fitted
+  number, and it holds anywhere: nobody takes a train that takes longer than walking there. What can differ by place: straight lines stand for both walks, so where
   streets are far from straight on one side only (a station across a motorway or rail yard, a gated
   campus, hill towns with long stairs) the rule can keep or refuse a pair a real rider would not;
   and where walking stands for cycling or a short bus (Amsterdam, Tokyo's suburbs) the real
   alternative is quicker than the walk, so the rule is if anything kind to the train. Everyday
   outings across a zone line have no such check (the regional layer has no walks to compare).
   Check: in a city's trip explorer, a few short trips beside a station that the rule refuses.
-- **The service span** (T-842, docs/demand-kernel.md step 4). Riders' tolerance for the wait until
-  the next train is log-uniform from 30 minutes to 6 hours (Anita's range, 2026-10-21; the shape
-  and the median of 1.7 h are judgement, not fitted), and a stop where only a share `phi` of a
-  period's riders have a train due within it costs -ln(`phi`) / 0.10 minutes more to board. It
-  reads only the player's timetable, so it holds anywhere the other rules do. Why it may not carry
+- **The service span** (T-842, step 4). Anita's range, 2026-10-21; the shape
+  and the median of 1.7 h are judgement, not fitted. Why it may not carry
   over: the arrival shape it weighs riders by is the US one per period (the busiest-hour factors),
   and where people plan around a timetable (long-distance and rural lines, Swiss or Japanese
   regional clock-face service, a country whose last trains run past midnight) the tolerance is
   longer than a turn-up-and-go rider's; on long trips the cost ratio (4.3) already makes the
   extra minutes weigh less. Check: night and late-evening rail shares on a real network with
   service ending early (a commuter line without evening trains) against the model's.
-- **Bus corridors** (T-1464, Anita's yes to the design, 2026-10-26; docs/demand-kernel.md step 2).
-  A home within 500 m of a bus route walks its distance to the route plus 100 m to the nearest of its stops, every stop
-  the line draws (T-3924, Anita: "if people are seeing bus stops the bus stops have to be real"; Auto's about every 400 m),
-  and rides at the bus's run time (T-2904: a hop takes the
-  car's time at 85% of its speed, never under 25 km/h for a bus lane, plus 28 s for the stop; about 17 km/h at
-  400 m stops in a dense centre, 22 in open country), on the network's fare curve, bus kilometres included. Boarding a
-  bus costs what boarding a train does, the wait alone (Anita, T-3856: buses should be viable for short trips; a
-  boarding cost of 6 perceived minutes from T-1576, 4 from T-3522, was dropped). Two things set a bus apart (Anita
-  2026-11-24, T-4224, to bring bus riders down a little): each minute aboard counts 1.1 perceived minutes against 1
-  on a train or tram (`network::BUS_RIDE_WEIGHT`, crowding on top), and its wait counts at least 2 minutes however
-  often it runs (`BUS_MIN_WAIT_MIN`; the line's headway counts as at least 4 minutes, buses bunch), BRT lines
-  included. Judgement
-  figures, not fitted: 300 m and the boarding cost were first chosen so a drawn route's riders per route-km
-  land in the range of busy real routes (notes/T-1466.md); T-3856 (Anita) dropped the boarding cost and doubled the
-  reach to 600 m so buses win short, thin trips (notes/T-3856.md); T-4224 took it to 500 m (notes/T-4224.md). Why they may not carry over: bus speeds
+- **Bus corridors** (T-1464, T-3856, T-4224; reach in step 2, boarding, ride weight and least wait in step 4; the bus's
+  run time in [track-and-service.md](track-and-service.md) 6.7). Judgement
+  figures, not fitted. Why they may not carry over: bus speeds
   run from about 10 km/h in dense Asian and African centres to 25-30 in North American suburbs, and
   the model gives every dense centre a bus lane's speed (Seoul's median lanes, Anita 2026-11-09), so
   buses where traffic holds them up in reality are faster here than real ones;
@@ -1249,192 +964,113 @@ notes/T-420.md has the tables.
   the one fare curve and the free change to rail overstate the feeder; a 500 m corridor is long
   where people with cars will not walk that far to a bus, and short where blocks are huge. Check: a
   city's bus ridership per route-km against the model's on a similar drawn network.
-- **Ferries as lines** (T-2195, design notes/T-2177.md 3.6; docs/demand-kernel.md step 4). A ferry
-  line is a line like any other: its ports are stations walked to as any station, the minutes aboard
-  are the boats' run (45 km/h in open water, a Small boat 65, 10 in narrow channels, speeding up and braking at each
-  port), the wait half the headway, a change to or from it a change like any other, and no boarding cost, as
-  for any line. A boat holds its size's train cars (T-3892: Small 1,
-  Medium 2, Large 8; 240, 480 and 1,920 at crush). Its kilometres pay the one fare curve, the part above the
-  base times the player's ferry multiple for its boat size (Small 1.50, Medium and Large 1.00 by default), and
-  its trips are the network's. One rule everywhere, no constant. Why it may not
+- **Ferries as lines** (T-2195, T-3892, step 4; speeds and sizes in track-and-service.md 6.8 and 6.9, the ferry
+  multiples in its "Fares and the ledgers"). Why it may not
   carry over: real ferries are priced every which way (Staten Island's is free, NYC Ferry's and
   Sydney's apart from the metro, Istanbul's the metro's), so one curve and one multiple stand for all
   of them; a real boat holds 150 to 4,500 riders; demand's walks over water (three times a metre on
   land, standing for small ferries and bikes) stay, so a water crossing has its walk beside the
   player's ferry. Check: a drawn harbour ferry's weekday riders against the real one's at a similar
   headway (Staten Island about 70,000 a weekday before 2020 at a boat every 15-30 minutes).
-- **Ferry fans** (T-2196, Anita 2026-11-03 and 2026-11-20, T-3892; docs/demand-mode.md "Ferry fans"). 15%
-  of every everyday purpose's trips, 7.5% of airport and medical trips and of commutes (not trips between
-  zones), count each minute aboard a ferry at 0.1; everything else in their choice is anyone's. A share per
-  purpose, one weight, no country constant. Why it holds: harbour ferries carry visitors and day-trippers beside their
-  commuters wherever they run (the Staten Island ferry's tourists, Sydney's Manly ferry, Istanbul's
-  Bosphorus ferries, Hong Kong's Star Ferry), and the ride is the outing as much as the way there.
+- **Ferry fans** (T-2196, T-3892, demand-mode.md "Ferry fans"). Why it holds: harbour ferries carry visitors and
+  day-trippers beside their commuters wherever they run, and the ride is the outing as much as the way there.
   Why it may not carry over: where a ferry is a plain commuter crossing with nothing to see (a short
   river shuttle) the fans overstate its weekend riders; a sightseeing cruise that goes nowhere is no
   trip at all here; a long scenic crossing could draw fans past a direct train beside it, bounded by
   the share. Check: a harbour ferry's Sunday riders against its weekday's, where the operator
   publishes both.
 
-## Intercity
+## Intercity ([regional.md](regional.md) 5.1)
 
-- **The world market's long trips** (T-377, T-7600, docs/regional.md 5.1). All zones use the world field.
-  Income scales trips by GDP per head relative to the US, capped at 1 and raised to 0.7. The ground
-  curve (0.107 departures, onset 25-50 km, max(d, 25)^-2.37) hands over smoothly in log distance
-  over 300-700 km. Domestic ground trips take a factor of 0.9993 after counting foreign neighbours
-  at their border weights. Domestic far trips start at 5.51 per 1,000 residents a weekday times
-  income and the share of the country living far away, with that same handover. Places at least
-  250 km apart share them by attraction, density to the power 0.75, holiday draw, handover and d^-1.4.
-  Both levels fit country totals at 100-300 and over 300 km (notes/T-7600-plan.md).
-  Trips abroad follow the same curves over the world, with nearby trips at 30%.
-  Each directed country pair has a number fitted to travel counts with a lift toward
-  the trips without a border ([regional.md](regional.md) 5.1, [data-register.md](data-register.md)
-  ?Trips abroad by border?). Closed borders get only that lift for long trips.
+- **The world market's long trips** (T-377, T-7600). Both the ground and the faraway
+  levels fit country totals at 100-300 and over 300 km (notes/T-7600-plan.md).
+  Each directed country pair has a number fitted to travel counts
+  ([data-register.md](data-register.md) "Trips abroad by border").
   Check country totals against national travel surveys and cross-border counts.
   A single number for a country pair can leave trips between large neighbouring cities low.
 - **Trips within one zone** (T-3509, Anita 2026-11-18: "yes, all trips within should count"). The
   market's trips between two 6 km zones of one zone, its longer trips (25 km and more apart) and the
   long commutes that stay in their own zone (T-1000), count in that zone's Trips within, so in its
   train share and goals, with its local trips; its bubbles count them at both ends as its trips with
-  other places (ui-demand-views.md "Local trip bubbles"). New York about 2.4M legs on the average
-  day (3.5% of its local), driving unless by rail. Before a game's first line there is no market, and
+  other places (ui-demand-views.md "Local trip bubbles"). Before a game's first line there is no market, and
   the figure is the local trips alone.
-- **Holiday places** (docs/regional.md 5.1 "Holiday places"). Domestic trips go more often to
-  places with extra hotel rooms for their population. The game also uses visitor, trip and
-  flight counts from `pipeline/holiday_places.csv`. These extras change destinations within
-  the same trip total. Coverage depends on OpenStreetMap hotels. Japan's 79 listed resort
+- **Holiday places** (T-6846). Coverage depends on OpenStreetMap hotels. Japan's 79 listed resort
   towns draw nearby trips from reported visits, which prefectures count differently. Some
   count a person twice for two visits. Check a resort station's riders against the game's
   on a drawn line (Hakone-Yumoto, Atami).
 - **Attraction inside a pack** (T-377). Before holiday extras, `population + 2 x jobs` is rescaled to the pack's people, so
   a pack counts as many people as the world field around it, its jobs only moving where in it trips
-  end. Where Kontur and a pack's census differ (the Northeast's near pairs rose 2-7% on the switch
-  from the zones' own normaliser) the pack's near pairs move by the gap.
-- **A zone's stations** (T-6875, docs/regional.md 5.2 and 5.3). Each zone end keeps up to 8
-  stations: its 6 best-weighted stations, then up to 2 line slots for the best station of each of
-  the longest uncovered train lines (one station covering every line stopping there), then the next
-  best for any place left. Its rides take 6 lines the same way: the 4 cheapest, up to 2 line slots,
-  then the next cheapest for any place left. Which stations a zone keeps depends only on the lines
-  in its reach, never on how track far away joins them, so a ferry or inter-city station stays
-  listed whether linked to the metro or not. Why it may not carry over: a zone with more than two
+  end. Where Kontur and a pack's census differ the pack's near pairs move by the gap.
+- **A zone's stations** (T-6875, 5.2 and 5.3). Why it may not carry over: a zone with more than two
   uncovered long train lines each from its own separate terminus (London or Paris style) keeps the
   two longest and can still crowd out a shorter ferry or regional line. Check: the trip explorer's
   served share on a country's main inter-city pairs, against the share of trips with a station in
   reach.
-- **An inter-city trip's planned wait** (T-1430, docs/regional.md 5.1). The market's inter-city
-  trips wait at their first boarding the least of half the headway, 5 minutes plus a sixth of the
-  headway, and 30 minutes, with no tolerance penalty: a planned trip leaves on average a quarter of
-  the headway from the time wanted, weighted two thirds of a platform wait, plus a few minutes of
-  arriving early; past a train every 3 hours one leaves at another time. Changes, commutes and
-  outings across zone lines keep the half headway. Set by reasoning on Anita's call ("a 2 hour wait
+- **An inter-city trip's planned wait** (T-1430). Set by reasoning on Anita's call ("a 2 hour wait
   is fine"), not fitted (notes/T-1411.md). Why it may not carry over: where long-distance trains
   need booking days ahead, or run once a day, a 30 minute cap undersells the cost of a sparse
   timetable; where trains are late often, arriving early costs more. Check: rail's share on
   corridors served every 2 hours or less often against published shares.
-- **No car between landmasses** (T-377, T-375's fixed links). Far pairs on two landmasses whose
-  ends both have airports fly (T-378); every other pair on two landmasses has the player's network
-  as its only way, held by the islands' rule (above: all ride up to 3 times a drive over a bridge
-  that is not there, none from 4), the rest no way serves; their commutes and outings across have
-  no car and no walkers either (T-2216). A ferry is no link.
-- **Air door to door** (T-378, docs/regional.md 5.1). Between far places (250 km and more) that both
-  have airports: drives to the airports, 135 minutes there for both ends together (90 before departure and 45 after landing, Monmousseau et al. 2021; T-1564, Anita 2026-10-27), 25 minutes
-  until the flight (its frequency unmodelled: rail's planned first wait at a flight every 2 hours,
-  T-1430), 750 km/h plus 30 minutes, 60 more with no direct flight, and a fare of $100 + 5 cents a km (T-1521, published average airfares at market rates, one world fare) at each
-  income group's minutes a dollar (T-1431, above; a corridor's split between car and plane is
-  the mean of its two ways). The fare is one simple rule on purpose (Anita: predictable for the player).
-  Its base is published average airfares (T-1521); US routes run dearer (notes/T-712.md: about $108 in
-  Japan at 766 km, $200 in the US). The starting rail curve sits under real long-distance rail fares,
+- **No car between landmasses** (T-377, T-2216). A ferry is no link; "Islands no road reaches" above has why it may
+  not carry over.
+- **Air door to door** (T-378, T-1564, T-1521). The fare is one simple rule on purpose (Anita: predictable for the
+  player). The starting rail curve sits under real long-distance rail fares,
   so a player who raises long fares to real levels meets the plane.
-  Airports from OurAirports (global, public domain), their size and direct routes from FR24 (two
-  days in May 2026, offline). Why it may not carry over: fares (the US pays about twice Japan and
+  Why it may not carry over: fares (the US pays about twice Japan and
   Europe; low-cost India, subsidised routes), airport times (US security is slower than a Japanese
   domestic flight), and a single 1M-passenger floor. Check: each country's air and rail share on
   its big corridors (MLIT for Japan, Eurostat's air O-D counts, DB1B).
-- **Cars carried over water** (T-712). Where a fixed link joins two landmasses but takes no cars at
-  road prices, the car pays the crossing: the Channel (Le Shuttle or the Dover ferries) $150 a car
-  and 60 minutes beyond the straight drive, between Great Britain and anywhere else; the Tsugaru
-  Strait (the Seikan Tunnel is rail only; the Aomori-Hakodate ferry, 3 h 40) $170 and 240 minutes,
-  between Hokkaido (Japan north of 41.4°) and anywhere else; the fare shared by two like the car's
-  running cost. Toll bridges (Øresund, the Great Belt, Honshu-Shikoku) stay free like every toll
-  road (T-270). Why it may not carry over: each crossing is named by hand; a new fixed link that
-  carries no cars (a rail tunnel) needs its own entry.
-- **The longer trip's car** (T-276, T-1521). Drive 15 min + 1.25 x the great circle at 85 km/h,
-  plus the car's running cost a road km and the local parking rule at the destination, both split
-  over two occupants, the money at each income group's minutes a dollar (T-1431). The running cost
-  is the two places' countries' mean (`countryIncome.json` `car`, notes/T-1521/money_table.py):
-  gasoline at the pump (GlobalPetrolPrices, octane 95, 2026-10-19; a country without one takes its
-  subregion's median) at 8.5 litres a 100 km (IEA's world average for new cars, 7.1, plus the 20%
-  real-world gap the European Commission measures), plus the motorway toll a km where tolls go by
+- **Cars carried over water** (T-712). Toll bridges (Øresund, the Great Belt, Honshu-Shikoku) stay free like every toll
+  road (T-270). Why it may not carry over: each crossing (the Channel, the Tsugaru Strait) is named by hand; a new
+  fixed link that carries no cars (a rail tunnel) needs its own entry.
+- **The longer trip's car** (T-276, T-279, T-1521). A car's running cost a km is per country (`countryIncome.json` `car`):
+  pump price, plus the motorway toll where tolls go by
   distance on most of the network (Japan, China, Korea, Taiwan, France, Italy, Portugal, Greece,
   Croatia, Serbia, North Macedonia, Turkey, India, Mexico, Brazil); vignettes and the few tolled
-  corridors elsewhere (the US, Spain, Poland) count nothing. The US $0.10 a km, Japan $0.23, China
-  $0.19, France $0.32, Germany $0.20. Upkeep is left out (AAA: about $0.07 a km): riders weigh what
+  corridors elsewhere (the US, Spain, Poland) count nothing. Upkeep is left out: riders weigh what
   they pay on the trip. Why it may not carry over: a pump price is one day's, tolls are national
-  rates on sample routes, and motorway speeds, occupancy and car ownership vary by country too. Within 1,500 km the drive is routed (T-279,
-  docs/regional.md 5.1) on three world layers: GRIP4 road density (roads as of its 2018 release, so
-  newer motorways are missing), GEDTM30 slope and the world water
-  mask, fitted to 13,470 OSRM drives in 43 countries (6.8% off at the median, held out by region;
-  the rule 10.0%). Free flow: dense corridors come out 10-13% fast against traffic. A ferry over open
-  water, one simple price everywhere. Check: a fuel price and toll regime per country; a few routed
+  rates on sample routes, and motorway speeds, occupancy and car ownership vary by country too; GRIP4's roads are
+  its 2018 release's, so newer motorways are missing, and free flow runs 10-13% fast against traffic in dense
+  corridors. Check: a fuel price and toll regime per country; a few routed
   drives between its biggest places against OSRM's.
-- **Commutes between zones** (T-276, docs/zones.md 4). Their car, and the outings', is the local car from each
-  end's density (T-4721), so it carries over as the local car does. They walk under the local walk reach (T-4721): where the
-  zones' centres are within 10 km, walking takes its part of the logit with the local walk cost, weight and walk tier, at
-  the centre distance (a local commute walks between six home and six job cells; the walking rule is not applied to
-  them). Why that may not carry over: a straight line over water or a barrier between the zones walks more than it should,
-  as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census. One gravity over every
-  zone pack: each country takes its commute reach from `pipeline/borders.json` (`commute_reach_km`,
-  else `commute_reach_default_km` 10 km) as d^-1 exp(-d/R) without a flat near end and factor 1
-  between any two regions of its country, inside one pack or across packs, when built or jointly
-  solved. R is each country's entry in `borders.json`, and 10 km for every unlisted country. Overseas packs follow their pack country. Existing packs keep their header curve and border factor
-  until re-solved.
-  National borders default to 0.05. Open-area land borders take 0.07 except Italy–Slovenia (0.05).
-  Mexico-US takes 0.08 (T-2578), closed borders 0 (Ukraine with Russia and Belarus,
-  T-2344).
-  Checked against LODES jobs between packs (notes/T-268.md). Check cross-border flows against
+- **Commutes between zones** (T-276, T-4721, [zones.md](zones.md) 4; their car and walk in regional.md 5.1). Their car, and the outings', is the local car
+  from each end's density, so it carries over as the local car does; they walk under the local walk reach. Why that may
+  not carry over: a straight line over water or a barrier between the zones walks more than it should,
+  as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census.
+  Overseas packs follow their pack country's commute reach.
+  National borders default to 0.05, open-area land borders 0.07 except Italy–Slovenia (0.05), closed borders 0;
+  pairs with their own number (Mexico-US 0.08) and the reasons are in `pipeline/borders.json` `national`.
+  Check cross-border flows against
   published worker counts, especially around Basel, Geneva and Luxembourg.
-  **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
-  `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
-  cantons, Hong Kong, Macau; Austria's row into St. Gallen also counts its commuters to Liechtenstein, a
-  guest there; Monaco, a guest in Nice, has no row), a fixed border-commuter
-  slice places each row's one-way count from feeder zones in `from_country` within `cut_km` (150 km),
-  weighted by `o_g x f_home(d) x jobs_j` with no border damping. Cumulative outflow per feeder zone
-  across all hub rows is capped at `max_feeder_share` (0.5) of its workers by water-filling; any 6 km
-  home square with no slice pair at or above `--min` returns its workers to `ob` before `kappa` and
-  Furness balancing so worker conservation holds and every pack's balanced layer stays square. Solve-only
-  for now (hub city panels and parking stay at their proxy counts until a pack rebuild). Each sliced
-  cross-country pack pair records its blended creation factor in `slice_named`, which `market_zones.py`
-  merges into `registry.market.national.named` so sandbox open borders hold sliced pairs near 1x instead
-  of 20x while closed borders still scale them to 0. For packs in solves where no row's hub is loaded
-  (US, CA, MX, JP, and every solve outside a hub group), nothing changes to the bit.
-  **Which packs share a gravity** (T-539): those whose outlines come within 50 km of each other,
-  chained, formed by `intercity.py --group auto` (pairs more than 50 km apart carry well under 1%
-  of the commuters crossing a pack line). Why it may not carry over: two cities 50-150 km apart
-  with nothing between them exchange no one, and a pair of countries with no listed factor takes
-  0.05. Check the country's census commuting flows between the packs
-  when one is fitted.
-- **Everyday outings across zone lines** (T-1163, T-1175, docs/zones.md 4a). The everyday draw
-  (errands, social, school, university, medical) runs over the neighbouring packs' zones within
-  80 km as well as the home's own, undamped inside a country and at the national factor across a
-  border; each zone keeps its own pack's share and the rest travel in the regional layer. It uses
+  - **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
+    `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
+    cantons, Hong Kong, Macau; Austria's row into St. Gallen also counts its commuters to Liechtenstein, a
+    guest there; Monaco, a guest in Nice, has no row), a fixed border-commuter
+    slice places each row's one-way count from feeder zones in `from_country` within `cut_km` (150 km),
+    weighted by `o_g x f_home(d) x jobs_j` with no border damping. Cumulative outflow per feeder zone
+    across all hub rows is capped at `max_feeder_share` (0.5) of its workers by water-filling; any 6 km
+    home square with no slice pair at or above `--min` returns its workers to `ob` before `kappa` and
+    Furness balancing so worker conservation holds and every pack's balanced layer stays square. Solve-only
+    for now (hub city panels and parking stay at their proxy counts until a pack rebuild). Each sliced
+    cross-country pack pair records its blended creation factor in `slice_named`, which `market_zones.py`
+    merges into `registry.market.national.named` so sandbox open borders hold sliced pairs near 1x instead
+    of 20x while closed borders still scale them to 0.
+  - **Which packs share a gravity** (T-539, zones.md 4 "Groups form themselves"). Why it may not carry over: two cities 50-150 km apart
+    with nothing between them exchange no one. Check the country's census commuting flows between the packs
+    when one is fitted.
+- **Everyday outings across zone lines** (T-1163, T-1175, zones.md 4a). It uses
   only what every pack already has (its everyday attractions and rates), so it carries over as the
-  everyday layer does. Each pair chooses as the commutes across a line do, on the one walk that gives
-  its share walking with no rail, the tenth who never walk far taken off once. Why it may not carry over: a pair
+  everyday layer does. Why it may not carry over: a pair
   mixing short and long walks is only close to its one walk; walks across a line are straight lines (no pack's water
   routes span two packs), so a line along a river (much of the Pearl River delta) walks more than it
   should; where a zone line is also a hard barrier (a closed border, a sea strait between packs) the
   draw still crosses it at the national factor or 1. Check: on a line through one built-up area,
   about 25-30% of the arrivals at places within 3 km of the line come from the other side
   (Guangzhou - Foshan, notes/T-1163.md).
-- **Zones** (T-276, T-719, T-788, docs/zones.md). Non-city zones are built from a country's units
-  (US county, Canadian census division, NUTS-3), merged within their region to at least about 0.5M
-  people (Anita, 2026-10-20); the unit differs in size by country, and where admin-2 units are tiny
+- **Zones** (T-276, T-719, T-788, zones.md 2). The unit they are built from differs in size by country, and where
+  admin-2 units are tiny
   (French communes, Japanese municipalities) a coarser statistical unit is needed.
-- **Zone pairs in chunks** (T-780, docs/regional.md 5.1). The longer trips' 6 km zone pairs under
-  about 1 trip a day are dealt in chunks of that size, each zone's trips with each place kept. It
-  saves most where many small zones trade a little over long distances (all of Japan); a sparse
-  country with few zones gains little and moves little. Why it may
+- **Zone pairs in chunks** (T-780, T-2641). Why it may
   not carry over: a station fed by few small pairs (a rural stop on a long-distance line) shows the
-  sampling most, by a quarter or so of its market riders on Japan. The chunk grows with the trip's distance and place pairs
-  250 km or more apart are dealt over both places' zones (T-2641, regional.md 5.1): about 1.7-1.9 times
-  on the market's pass over North America, 1.1 on all Japan; a far city's stations get their
+  sampling most, by a quarter or so of its market riders on Japan; a far city's stations get their
   long-distance riders in lumps, a few small lines (1,000-3,000 riders a day) move 2-5%.

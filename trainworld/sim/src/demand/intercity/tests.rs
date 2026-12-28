@@ -277,6 +277,22 @@ fn intercity_uses_feeders_fares_service_and_shared_crowding() {
     a.solve(0);
     assert_eq!(a.summary(0)[2], 0.);
 }
+/// docs/demand-runtime.md "Solving clusters": `rests` ahead of a crowding round, as the commutes' and everyday trips'
+/// (`a_piece_that_rests_keeps_its_loads_in_the_next_round`), for the trips between cities
+#[test]
+fn a_market_that_rests_keeps_its_loads_in_the_next_round() {
+    let bits = |a: &IntercityApi| [a.seg(0), a.board(0), a.alight(0)].concat().iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for (load, rests) in [(0f32, true), (1e7, false)] {
+        let mut a = api();
+        network(&mut a, 6., 1.);
+        assert!(a.solve(0));
+        let (was, total) = (bits(&a), vec![load; 3 * a.seg(0).len()]);
+        assert_eq!(a.rests(0, &total), rests);
+        assert_eq!(a.rests(0, &total), rests, "asking changes nothing");
+        assert!(a.crowd_with_external(0, &total));
+        assert_eq!(bits(&a) == was, rests);
+    }
+}
 #[test]
 fn intercity_access_respects_home_and_destination_weights() {
     let header = r#"{"sites":[[0,0,100000,0,0],[4000,0,0,100000,0],[100000,0,100000,0,1],[104000,0,0,100000,1]]}"#;

@@ -47,7 +47,7 @@ Counting costs nothing measurable, so transfers are counted every round rather t
 only; loads with and without counting are bit-identical (`transfers_real_network`). Costs and
 memory: notes/T-147.md.
 
-**The trip explorer** (T-195, `sim/src/demand/trip.rs`, the interface in [ui-inspectors.md](ui-inspectors.md)). One trip
+**The trip explorer** (T-195, `sim/src/demand/trip.rs`, the interface in [ui-trip-explorer.md](ui-trip-explorer.md)). One trip
 between two points, as the commute model decides it in each period: `DemandApi.trip(q, from, to)`
 takes the cell nearest each point (within 600 m, else the point is outside the city), reads the
 trip as a commute from a home in the first to work in the second, and answers for **those two
@@ -96,7 +96,7 @@ the purpose's samples), and walking is the two cells' own no-rail share less the
 (the views' rule, T-558). The subzone pair's rail chance equals the free-flow solve's
 for one sample of every pair (`everyday_choice_reproduces_the_pass`). The answer adds the whole walk's real minutes
 and the subzone pair's trips a day. The explorer's headline is not this answer but the selection's
-far end summed over the two places (ui-inspectors.md); this answer is its representative trip.
+far end summed over the two places (ui-trip-explorer.md); this answer is its representative trip.
 
 **Trips by length** (T-2365, for the city view's trip-length graph; `sim/src/demand/lengths.rs`).
 `trip_lengths_day(day, mask)` on the commutes and on the everyday layer: a zone's trips over the

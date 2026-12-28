@@ -2,6 +2,7 @@
 
 import { IntercityApi } from "../wasm/demand/sim";
 import type { CityId } from "../game/cities";
+import type { PieceId } from "../game/loadLeft";
 import { PERIODS } from "../game/periods";
 import { EARLY_ROUND, type ClusterFacts, type DemandNetwork, type SplitPlan } from "./demandProtocol";
 import { evenOut } from "./demandPlan";
@@ -12,7 +13,7 @@ import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { auxJobs, boxes, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { auxJobs, boxes, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, isEveryday, keptIn,LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketParts, maskOf, onSide, passByRound,passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -536,7 +537,7 @@ export async function planJob(r: Prep) {
 }
 
 export function setupWork(r: Plan) {
-  const { job, sp, n, allP, mSolver, solverByCity, solvesQ, jobLocal, regional, marketQs, agreed, keptOf, citiesOf, dirty, localOf, editOf, ends, editN, early, ahead, groups, freshCities, refined, edited } = r;
+  const { job, sp, n, only, allP, mSolver, solverByCity, solvesQ, sideOf, jobLocal, regional, marketQs, agreed, keptOf, citiesOf, dirty, localOf, editOf, ends, editN, early, ahead, groups, freshCities, refined, edited } = r;
   const nodes = 2 * n.stops.length;
   state.jobNodes = nodes;
   versions.set(job.version, { clusters: state.jobClusters, stations: n.stXY.length / 2, railed: n.stXY.length > 0 && n.lineN.length > 0, nodes, rounds: job.rounds, markets: sp && mSolver ? allP.filter((q) => mSolver[q] === sp.me) : marketQs, ...(sp ? { split: { market: !!regional } } : {}) });
@@ -587,14 +588,15 @@ export function setupWork(r: Plan) {
   const books: LocalBooks = { keptOf, localExp, inView };
   const groupView = (g: number) => !ahead || g === 0;
   const planWhole = (c: JobCluster) => { for (const q of state.mine) for (let round = 0; round <= job.rounds; round++) work.plan(1, 1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round)); };
-  // (T-4343, T-4211: the later crowding rounds average `later` of the first round's time, decaying by ROUND_DECAY each round
-  // as crowding settles — NYC 1 worker: 37, 27.5, 18 s against 55 s for round 0; normalized so the total late size keeps `later`'s scale)
-  const later = job.later ?? 0.5;
-  let decayMean = 1;
-  if (job.rounds > 0) { let s = 0; for (let i = 0; i < job.rounds; i++) s += ROUND_DECAY ** i; decayMean = s / job.rounds; }
-  const sizeB = (c: JobCluster, round: number) => c.pops.length * (round === 0 ? 1 : (later * ROUND_DECAY ** (round - 1)) / decayMean);
+  // T-7916: a whole solve in step tells the page what it will calculate, for its time left (game/loadLeft.ts)
+  const tells = !!job.barrier && !only;
+  const cityOf = new Map<Population, CityId>([...cities, ...everyday].map(([id, p]) => [p, id]));
+  const numberOf = new Map(state.jobClusters.map((c, i) => [c, i]));
+  const pieceOf = (c: JobCluster, p: Population, q: number): PieceId => ({ c: numberOf.get(c)!, id: cityOf.get(p) ?? null, ev: isEveryday(p), q });
+  const piecesOf = (c: JobCluster, q: number, pops: readonly Population[]) => { const side = sideOf(c, q); return side ? pops.filter((p) => onSide(side, p) && solvesQ(p, q)).map((p) => pieceOf(c, p, q)) : []; };
   if (job.barrier) {
-    groups.forEach((late, g) => { for (const c of late) for (const q of state.units) for (let round = 0; round <= job.rounds; round++) work.plan(1, 1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0); });
+    groups.forEach((late, g) => { for (const c of late) for (const q of state.units) for (let round = 0; round <= job.rounds; round++) work.plan(1, 1, roundExp(c, q, round), groupView(g), q, roundSize(c, round)); });
+    if (tells) sendMessage({ kind: "pieces", version: job.version, pieces: groups.flatMap((late) => state.units.flatMap((q) => late.flatMap((c) => piecesOf(c, q, c.solveOrder)))), groups: dirty.map((c) => [numberOf.get(c)!, c.net.stXY.length / 2, c.net.stops.length]), ahead: ahead ? numberOf.get(dirty[0])! : null });
     work.send(false);
   }
   if (!job.barrier) {
@@ -642,5 +644,5 @@ export function setupWork(r: Plan) {
   state.stageRound = -1;
   answerWaiting(); // an older version's get nulls; this one's wait on
   const share = job.part && job.part[1] > 1 && state.mine.length ? job.part : null;
-  return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, localExp, previews, roundExp, splitExp, roundSize, splitSize, inView, books, groupView, planWhole, sizeB, keptSums, share };
+  return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, localExp, previews, roundExp, splitExp, roundSize, splitSize, inView, books, groupView, planWhole, tells, numberOf, pieceOf, piecesOf, keptSums, share };
 }

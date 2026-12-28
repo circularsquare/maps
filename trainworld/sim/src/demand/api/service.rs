@@ -492,6 +492,10 @@ impl Service {
     pub(crate) fn out_copy(&self, v: Vec<u32>) -> Vec<u32> {
         match &self.fold { Some(f) => f.out_copy(&v), None => v }
     }
+    /// Loads per route node of every population together, as a crowding round takes them.
+    pub(crate) fn in_total<'a>(svc: &Option<Service>, v: &'a [f32]) -> std::borrow::Cow<'a, [f32]> {
+        match svc.as_ref().and_then(|s| s.fold.as_ref()) { Some(f) => f.in_total(v).into(), None => v.into() }
+    }
     pub(crate) fn in_hop(&self, v: &[f32]) -> Vec<f32> {
         match &self.fold { Some(f) => f.in_hop(v), None => v.to_vec() }
     }

@@ -91,6 +91,17 @@ class Nesting(unittest.TestCase):
         self.assertEqual(self.rows(), {"timing": 4})
 
 
+class OneProgram(unittest.TestCase):
+    def setUp(self):
+        testroot.make(self)
+
+    def test_a_trees_copy_hands_over_to_the_one_beside_the_ledger(self):
+        main_copy = twpaths.ledgers()["cores"].parent / "cores.py"
+        main_copy.write_text("import sys\nprint('main copy', sys.argv[1:], __name__)\n")
+        r = cores("claim", 2, "job")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "main copy ['claim', '2', 'job'] __main__"), r.stderr)
+
+
 class Pools(unittest.TestCase):
     """T-5935: TW_CORE_POOL tags claims and enforces per-pool caps under the ledger lock."""
 

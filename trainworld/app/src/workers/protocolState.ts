@@ -950,9 +950,9 @@ export type FromClock =
   /** T-1196: "leave" done (the page may reload), or why the game in hand could not be saved */
   | { kind: "left"; error?: string }
   /** T-889: a save being loaded: its built stations' x, y in world metres, before its network is worked out;
-   * `fine` (T-1223), `built` (T-2153): the save's `demandFine` and `demandBuilt`, null where it has none;
+   * `lines` (T-7916): each line's stops as places in that list; `fine` (T-1223), `built` (T-2153): the save's `demandFine` and `demandBuilt`, null where it has none;
    * `home` (T-2395): the save's home, where the camera goes in place of the stations' fit */
-  | { kind: "stationsAhead"; xy: Float64Array; fine: string[] | null; built: string[][] | null; home?: string; costs?: Record<string, number[]> | null }
+  | { kind: "stationsAhead"; xy: Float64Array; lines: number[][]; fine: string[] | null; built: string[][] | null; home?: string; costs?: Record<string, number[]> | null }
   /** T-1539: the save being loaded: the key of its network's inputs (demandCache.ts `saveNetKey`); T-5453: `saved`,
    * the game just written's, sent when it changed */
   | { kind: "netAhead"; key: string; saved?: true }

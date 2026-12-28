@@ -2,12 +2,15 @@
 // are expected to cost, and the names of a load's items (T-243, T-1195, T-4650).
 // workers/demandProgress.ts reads it for the bar; demandClient.ts for the same estimates elsewhere.
 
-import type { CityId } from "../game/cities";
+import { getWorldFrame, type CityId } from "../game/cities";
 import { editLeftOf, editPrior } from "../game/editLeft";
-import { loadPace } from "../game/loadBar";
+import { cityMs, dealt, groupMs, loadLeft, newTally, startSpeed, type Sizes } from "../game/loadLeft";
+import { zoneAt } from "../game/zones";
 import { MARKET } from "./demandCache";
+import { marketZonesNear } from "./demandClusters";
+import { MARKET_UNIT, PERIOD_COST } from "./demandPlan";
 import { EARLY_ROUND } from "./demandProtocol";
-import type { LoadLog, Service, Solve } from "./demandClient";
+import type { DemandClient, LoadLog, Service, Solve } from "./demandClient";
 
 export { EARLY_ROUND };
 
@@ -34,38 +37,91 @@ export const READY_ROUND = 0;
  */
 export const HOLD_ROUND = EARLY_ROUND;
 /**
- * The model behind every loading bar's time left (T-243, T-1195, game/loadBar.ts) where the slot's last
- * load is not remembered, measured on Anita's desktop (notes/T-243.md, T-793, T-889): opening a city
- * pack 450 ms plus 220 ms per MB of its .bin, the market packs 20 ms per MB and one composition for them all;
- * a download's length is its own rate so far; every solve from SOLVE_FIT through the round it is waited to
- * (workers/demandProgress.ts `solveMs`, T-1479, T-6191); the solve times this browser's last game load against the
- * model (`loadPace().solve`). It stands until the solve's first pass lands (game/loadBarCore.ts `passesLeft`).
+ * What a zone opened on its own waits for before its solve (T-243, T-1195), measured on Anita's desktop (notes/T-243.md,
+ * T-793, T-889): opening a city pack 450 ms plus 220 ms per MB of its .bin, the market packs 20 ms per MB and one
+ * composition for them all; a download's length is its own rate so far. A game load's opening is game/loadLeft.ts
+ * `openingMs`, and every whole solve's time `wholeLeft`.
  */
 export const OPEN_MS_PER_MB = { city: 220, market: 20 };
-/** T-2552: a game solve shorter than this says nothing of this browser's pace on a big one, nor of its later rounds
- * against its first (a new game's empty network: 4.5 s against the model's 34 s, which then put an 81-zone save's
- * solve at a third of its time) */
+/** T-2552: a game solve shorter than this says nothing of this browser's speed on a big one (`rememberSpeed`) */
 export const PACE_SOLVE_MS = 10000;
-/** T-3876: a solve's time left by its workers' units (`editLeft`, as the status tag's hover has it), or null while
- * a worker has not said, or can't tell yet; the load model's estimate stands in then */
-export function unitsLeft(s: Solve, n: number, now: number, part: "all" | "view" = "all"): number | null {
+/** T-3876: an edit's solve's time left by its workers' units (`editLeft`, as the status tag's hover has it), or null
+ * while a worker has not said, or can't tell yet */
+export function unitsLeft(s: Solve, n: number, now: number): number | null {
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  return editLeftOf(w.slice(0, n), now, { ...editPrior, ...(s.barrier ? { tailMs: LOAD_TAIL_MS } : {}), lateRate: loadPace().lateRate || (s.barrier ? LATE_RATE_GUESS : undefined) }, part)?.ms ?? null;
+  return editLeftOf(w.slice(0, n), now, editPrior)?.ms ?? null;
 }
-/** T-4211: with no load timed here, the later rounds' units' ms a population over the first round's (New York: 1.06-1.17 on 1 worker). The first late
- * round's units alone run at about twice the first round's, so with no total in mind the rounds after it were priced at that: 2.4x the real wait at the first late unit on 3 workers */
-export const LATE_RATE_GUESS = 1.1;
-/** T-4211: a load's solve ends in its final soon after its last unit (1.1 s on the Asia save; an edit's whole figures take 2-15 s), so the
- * edit-solve tail of 5 s as a guess put the last 15 s of a load at 1.5-2x the real wait */
-export const LOAD_TAIL_MS = 1500;
-/** T-4211: this solve's later rounds' units' ms a population over the first round's, as the workers timed them (the mean of
- * the workers that ran both), or null before a unit of a later round has ended */
-export function lateRateOf(s: Solve, n: number): number | null {
-  const r: number[] = [];
-  for (let k = 0; k < n; k++) { const w = s.work?.[k]; const late = w?.sizeMsLate?.[1] ?? 0; if (w && w.sizeMs[1] > 0 && late > 0) r.push(late / w.sizeMs[1]); }
-  return r.length ? r.reduce((a, b) => a + b, 0) / r.length : null;
+
+/** T-7916: where a network's stations are and which of them each line stops at, all `loadSizes` needs: a service's, or a
+ * loading save's before its network is worked out */
+export interface Layout { stations: readonly { x: number; y: number }[]; lines: readonly (readonly number[])[] }
+const layouts = new WeakMap<Service, Layout>();
+function layoutOf(svc: Service): Layout {
+  let l = layouts.get(svc);
+  if (!l) {
+    const at = new Map(svc.stations.map((s, i) => [s.id, i]));
+    // (a line whose way back stops elsewhere is solved as two one-way lines, `packService`)
+    const lines = svc.lines.flatMap((x) => [x.stops, ...(x.backRun ? [x.backRun.stops] : [])]).filter((stops) => stops.every((s) => at.has(s)));
+    layouts.set(svc, (l = { stations: svc.stations, lines: lines.map((stops) => stops.map((s) => at.get(s)!)) }));
+  }
+  return l;
+}
+const sizesOf = new WeakMap<Layout, { zones: string; sizes: Sizes }>();
+/**
+ * T-7916: the guessed size of each piece of a whole solve of `net` covering `zones` (game/loadLeft.ts `Sizes`): a city's
+ * by the stations in it, the line stops within its riders' reach (each line from the stop before its first there to the
+ * one after its last) and the trips they can serve (`trips`), a group's by its stations and line stops. Two stations are
+ * in one group where a line stops at both or both are in one zone's reach, as the workers' clusters are (`splitClusters`).
+ */
+export function loadSizes(net: Layout, zones: Iterable<CityId>, trips: (id: CityId) => number): Sizes {
+  const ids = new Set(zones), key = [...ids].join(), had = sizesOf.get(net);
+  if (had?.zones === key) return had.sizes;
+  const lines = net.lines.filter((l) => l.length > 1);
+  const f = getWorldFrame(), stations = new Map<CityId, number>(), stops = new Map<CityId, number>();
+  const near = net.stations.map(({ x, y }) => {
+    const [lon, lat] = f.toLonLat(x, y), z = zoneAt(lon, lat);
+    if (ids.has(z)) stations.set(z, (stations.get(z) ?? 0) + 1);
+    return marketZonesNear(lon, lat).filter((id) => ids.has(id));
+  });
+  const up = net.stations.map((_, i) => i), first = new Map<CityId, number>();
+  const root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  near.forEach((zs, i) => { for (const z of zs) { const o = first.get(z); if (o === undefined) first.set(z, i); else up[root(i)] = root(o); } });
+  for (const l of lines) {
+    const reach = new Map<CityId, [number, number]>();
+    l.forEach((s, k) => {
+      if (k) up[root(s)] = root(l[k - 1]);
+      for (const z of near[s]) { const r = reach.get(z); if (r) r[1] = k; else reach.set(z, [k, k]); }
+    });
+    for (const [z, [a, b]] of reach) stops.set(z, (stops.get(z) ?? 0) + Math.min(l.length - 1, b + 1) - Math.max(0, a - 1) + 1);
+  }
+  const groups = new Map<number, { stations: number; stops: number; cities: string[] }>();
+  net.stations.forEach((_, i) => { const r = root(i), g = groups.get(r); if (g) g.stations++; else groups.set(r, { stations: 1, stops: 0, cities: [] }); });
+  for (const l of lines) groups.get(root(l[0]))!.stops += l.length;
+  for (const [z, i] of first) groups.get(root(i))!.cities.push(z);
+  const all = PERIOD_COST.reduce((a, b) => a + b, 0);
+  const sizes: Sizes = {
+    cities: new Map([...stations].map(([z, n]) => [z, cityMs(n, stops.get(z) ?? 0, trips(z))])),
+    groups: [...groups.values()].map((g) => ({ ms: groupMs(g.stations, g.stops), cities: g.cities })),
+    share: PERIOD_COST.map((x) => x / all),
+    zones: ids.size,
+    stops: lines.reduce((n, l) => n + l.length, 0),
+  };
+  sizesOf.set(net, { zones: key, sizes });
+  return sizes;
+}
+/** `loadSizes` of a service */
+export const serviceSizes = (h: DemandClient, svc: Service, zones: Iterable<CityId>) => loadSizes(layoutOf(svc), zones, (id) => h.packs.guessTrips(id, svc));
+
+/** T-7916: the time left of a whole solve in step until round `to` is in (`loadLeft`), the opening before it apart: of
+ * solve `s`, or with null one not sent yet. `only`: just the cluster solved ahead is waited for. */
+export function wholeLeft(h: DemandClient, s: Solve | null, sizes: Sizes, to: number, now: number, only = false): number {
+  const n = Math.max(1, h.computeN), tally = s?.tally ?? newTally(), sent = Array.from({ length: n }, (_, w) => tally.plans[w]);
+  const worker = (id: string | null, q: number) => h.holding?.solver(id ?? MARKET_UNIT)?.[q] ?? (id === null ? h.memCtrl.marketsOf : h.memCtrl.periodsOf).findIndex((qs, j) => j < n && qs.includes(q));
+  const guess = sent.every(Boolean) ? [] : dealt(sizes, n, worker);
+  const inAt = (r?: { published?: number; roundAt?: number[] } | null) => Array.from({ length: ROUNDS + 1 }, (_, k) => (r && k <= (r.published ?? -1) ? r.roundAt?.[k] ?? s!.sentAt : undefined));
+  return loadLeft(sizes, sent.map((p, w) => p ?? guess[w]), tally, startSpeed(), to, now, { at: inAt(s), ahead: inAt(s?.ahead && s.got.clusterRes?.get(s.ahead.key)), only });
 }
 /** T-1195: and each city pack 450 ms besides its size (China's 169 packs took three times what their
  * MB alone gave, New York's 5 and the world save's 21 matched it) */
@@ -74,23 +130,13 @@ export const OPEN_CITY_MS = 450;
  * (0.7 s for one of Japan's, 1.5 s for 45, 1.4-3.6 s for the world save's 22-39; T-889), shared out
  * among a load's market packs */
 export const OPEN_MARKET_MS = 1500;
-/** an empty network's solve (the market alone) */
-export const SOLVE_MS = { base: 1000 };
-/** T-1479 (T-890): a game load's solve stage, from its network reaching demand's packs open to the card
- * going: fitted on the real New York save (5 zones, 1,756 stops, 59 s), all-China (171, 2,363, 103 s)
- * and Japan (45, 10,320, 880 s), notes/T-1479.md: Japan's tenfold time for four times New York's stops
- * takes the square of the stops. */
-const SOLVE_FIT = { base: 34_000, perZone: 148, perStop2: 0.00788 };
-/** the solving workers those loads ran on (Auto on her desktop; the bench's New York and Tokyo, on 3, still land within 0.8-1.0 of it) */
-export const SOLVE_FIT_WORKERS = 3;
-export const solveModelMs = (stops: number, zones: number) => SOLVE_FIT.base + SOLVE_FIT.perZone * zones + SOLVE_FIT.perStop2 * stops * stops;
 /** a pack whose size is not known yet (its download has not started): about a mid-sized city */
 export const GUESS_BYTES = 6e6;
 /** T-377: a zone's market pack as a load item, "market:<zone>" */
 export const marketItem = (id: CityId) => MARKET + id;
 export const isMarket = (item: string) => item.startsWith(MARKET);
 export const marketZone = (item: string) => item.slice(MARKET.length) as CityId;
-/** The stops of every line, the size a solve's time is estimated by */
+/** The stops of every line, the size a remembered wait is told by */
 export const stopCount = (svc: Service) => svc.lines.reduce((n, l) => n + l.stops.length, 0);
 /** the newest load matching `f` (a pack can be opened, closed and opened again) */
 export const lastLoad = (loads: LoadLog[], f: (l: LoadLog) => boolean) => { for (let i = loads.length - 1; i >= 0; i--) if (f(loads[i])) return loads[i]; return undefined; };

@@ -104,7 +104,7 @@ function LoadingCard() {
     return () => window.removeEventListener("resize", onResize);
   }, [!!pos]);
 
-  // T-7937: while the game is not in, a connection gone quiet is said under the bar
+  // T-7937: while the game is not in, a connection gone quiet is said under the bar, in the time left's place
   const [quiet, setQuiet] = useState(0);
   const starting = up && !world.value;
   useEffect(() => {
@@ -157,7 +157,7 @@ function LoadingCard() {
         <BunnyTrain />
         <p class="big">{step}</p>
         <LoadBar fraction={fraction} step={step} />
-        <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{left != null ? <span>{leftText(left)}</span> : starting && quiet > 0 && <span>{quietText(quiet)}</span>}</p>
+        <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{starting && quiet > 0 ? <span>{quietText(quiet)}</span> : left != null && <span>{leftText(left)}</span>}</p>
       </div>
     </div>
   </div>;
