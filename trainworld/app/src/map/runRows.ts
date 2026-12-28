@@ -8,14 +8,14 @@
  */
 export const ROW = 7;
 
-/** Partner-platform way or past-stop platform walk, in plane coordinates (as `run_samples`). */
+/** Alternate-platform way or past-stop platform walk, in plane coordinates (as `run_samples`). */
 export interface WayPts {
   /** Which run the trip is on (0 or 1). */
   run: 0 | 1;
   /** Which end of that run (0 start, 1 end). */
   end: 0 | 1;
-  /** Platform for a walk (0 own, 1 other); undefined for a partner way. */
-  place?: 0 | 1;
+  /** Platform track key (0..15). */
+  place: number;
   /** Distance window along `run` (m) that this way or walk covers. */
   s0: number;
   s1: number;
@@ -28,8 +28,8 @@ export interface RunRows {
   mirror: boolean;
   /** trains carry on forward into the other run at the end of run 0 / run 1, instead of reversing there */
   runsOn: [boolean, boolean];
-  /** the end of run 0 / run 1 spreads its turn across its Terminal's platforms (`LineSvc::ends`) */
-  spreads: [boolean, boolean];
+  /** Platform track keys each run's turning end uses, own platform first; empty where not turning. */
+  places: [number[], number[]];
   /** why the end of run 0 / run 1 uses one platform (`END_WHY`), 0 for no reason */
   why?: [number, number];
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
@@ -39,15 +39,15 @@ export interface RunRows {
   drawing?: number[][];
   /** throat length (m) from each run's last stop back to the outermost divergence/join node; 0 where not turning */
   throat: [number, number];
-  /** partner-platform ways for spreading ends (`line_run_rows`) */
+  /** alternate-platform ways for turning ends (`line_run_rows`) */
   alt: WayPts[];
   /** platform walks past each turning stop (`line_run_rows`) */
   walks: WayPts[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways, nWalks, ...walks, ...drawing]`.
- * Flags: 1 mirror, 2/4 runs on, 8/16 spreads, then 3 bits each from 32 and 256 for `why` at the end of run 0/1; undefined
- * for none. */
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nPlaces0, ...places0, nPlaces1, ...places1,
+ * nWays, ...ways, nWalks, ...walks, ...drawing]`. Flags: 1 mirror, 2/4 runs on, then 3 bits each from 32 and 256 for
+ * `why` at the end of run 0/1; undefined for none. */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -59,26 +59,28 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   const [own, back] = [block(), block()];
   const throat: [number, number] = at + 2 <= v.length ? [v[at], v[at + 1]] : [0, 0];
   at += 2;
-  const alt: WayPts[] = [];
-  if (at < v.length) {
-    const nWays = v[at++];
-    for (let w = 0; w < nWays; w++) {
-      const run = v[at++] as 0 | 1, end = v[at++] as 0 | 1, s0 = v[at++], s1 = v[at++], n = v[at++];
+  const readPlaces = () => {
+    if (at >= v.length) return [];
+    const n = v[at++];
+    const out = Array.from({ length: n }, (_, i) => v[at + i]);
+    at += n;
+    return out;
+  };
+  const places: [number[], number[]] = [readPlaces(), readPlaces()];
+  const readWays = () => {
+    const out: WayPts[] = [];
+    if (at >= v.length) return out;
+    const count = v[at++];
+    for (let w = 0; w < count; w++) {
+      const run = v[at++] as 0 | 1, end = v[at++] as 0 | 1, place = v[at++], s0 = v[at++], s1 = v[at++], n = v[at++];
       const pts = Array.from({ length: n * 2 }, (_, i) => v[at + i]);
       at += n * 2;
-      alt.push({ run, end, s0, s1, pts });
+      out.push({ run, end, place, s0, s1, pts });
     }
-  }
-  const walks: WayPts[] = [];
-  if (at < v.length) {
-    const nWalks = v[at++];
-    for (let w = 0; w < nWalks; w++) {
-      const run = v[at++] as 0 | 1, end = v[at++] as 0 | 1, place = v[at++] as 0 | 1, s0 = v[at++], s1 = v[at++], n = v[at++];
-      const pts = Array.from({ length: n * 2 }, (_, i) => v[at + i]);
-      at += n * 2;
-      walks.push({ run, end, place, s0, s1, pts });
-    }
-  }
+    return out;
+  };
+  const alt = readWays();
+  const walks = readWays();
   const drawing: number[][] = [];
   while (at < v.length) {
     const n = v[at++] * 4;
@@ -87,7 +89,7 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   return {
     mirror: (v[0] & 1) !== 0,
     runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0],
-    spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0],
+    places,
     why: [(v[0] >> 5) & 7, (v[0] >> 8) & 7],
     own, back, throat, alt, walks, drawing,
   };

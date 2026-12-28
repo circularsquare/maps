@@ -380,7 +380,7 @@ impl LineSvc {
     }
     /// The most trains an hour it runs whatever its track takes (`TrainSpec::min_gap_s`).
     pub fn max_tph(&self) -> f64 {
-        match self.train.map_or(0, |t| t.spec().min_gap_s) { 0 => f64::INFINITY, gap => 3600.0 / gap as f64 }
+        self.train.and_then(|t| t.spec().max_tph()).unwrap_or(f64::INFINITY)
     }
     /// T-4897: number of stops on run `r` (equals `stops.len()` for every symmetric line, bus and ferry;
     /// may differ on run 1 of an asymmetric exact line).

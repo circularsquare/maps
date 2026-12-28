@@ -17,8 +17,8 @@ import { tipKeys } from "./tip";
 
 export const priceSpec = (t: TrackType) => drawingSpec(t, snapStreets.value && !snapRealTram.value);
 
-export function trackMult(l: Level, t: TrackType, tracks = 2) {
-  const spec = priceSpec(t);
+export function trackMult(l: Level, t: TrackType | TrackSpec, tracks = 2) {
+  const spec = typeof t === "object" ? t : priceSpec(t);
   return atLevel(spec.levelMult, l) * spec.priceScale * tracksShare(tracks, SINGLE_TRACK_COST);
 }
 const times = (v: number, digits = 1) => tNumber(v, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + "x";   // i18n-ignore
@@ -26,7 +26,7 @@ const times = (v: number, digits = 1) => tNumber(v, { minimumFractionDigits: dig
 const multOf = (v: number, t: TrackType) => times(v, t === "hsr" ? 2 : 1);
 export const multText = (l: Level, t: TrackType, tracks = 2) => multOf(trackMult(l, t, tracks), t);
 /** The price in US$M per shown distance unit, to a tenth. */
-export const unitPrice = (l: Level, t: TrackType, tracks = 2) => Math.round(perDistance(BASE_M_PER_KM * trackMult(l, t, tracks)) * 10) / 10;
+export const unitPrice = (l: Level, t: TrackType | TrackSpec, tracks = 2) => Math.round(perDistance(BASE_M_PER_KM * trackMult(l, t, tracks)) * 10) / 10;
 
 /** T-2676: a level's upkeep as a multiple of a viaduct's (ordinary double track at +1, the level
  * whose cost multiple is 1.0x too), high-speed track's included: 0.7x on the ground, 2.0x in cut and

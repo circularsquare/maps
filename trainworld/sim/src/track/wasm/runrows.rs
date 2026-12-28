@@ -8,13 +8,11 @@ use crate::track::service::Run;
 /// Numbers per row: piece, slot, w0, w1, dir, stretch, pair.
 pub const ROW: usize = 7;
 /// `line_run_rows`' flags: run 1 is run 0 backward on each track's partner (its rows are not sent), trains carry on
-/// forward into the next run at the end of run 0 / run 1 (else they reverse there), the end of run 0 / run 1 spreads
-/// its turn across its Terminal's platforms, and, 3 bits each, why it uses one platform (`EndWhy::code`).
+/// forward into the next run at the end of run 0 / run 1 (else they reverse there), and, 3 bits each, why an end uses
+/// one platform (`EndWhy::code`).
 pub const MIRROR: f64 = 1.0;
 pub const RUNS_ON_0: f64 = 2.0;
 pub const RUNS_ON_1: f64 = 4.0;
-pub const SPREADS_0: f64 = 8.0;
-pub const SPREADS_1: f64 = 16.0;
 pub const WHY_0: f64 = 32.0;
 pub const WHY_1: f64 = 256.0;
 
@@ -166,12 +164,12 @@ fn drawing(out: &mut Vec<f64>, net: &Network, id: u32, runs: &[Run], paths: &[Ve
 #[wasm_bindgen]
 impl TrackApi {
     /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1, throat0,
-    /// throat1, nWays, ways..., nWalks, walks..., drawing per sent run]`; `ROW` numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are
-    /// then not sent, nor are they for a line run one way round), `RUNS_ON_0` and `RUNS_ON_1` (at the end of that run,
-    /// trains carry on forward into the other run; else they reverse), `SPREADS_0` and `SPREADS_1` (the end of that
-    /// run turns across its Terminal's platforms, `LineSvc::ends`), and 3 bits from `WHY_0` and from `WHY_1` (why that
-    /// turn uses one platform, `EndWhy::code`). Each way is `(run, end, s0, s1, n, pts...)`; each
-    /// walk is `(run, end, place, s0, s1, n, pts...)` (`place` 0 own, 1 other), the platform rail past a turning stop.
+    /// throat1, nPlaces0, places0..., nPlaces1, places1..., nWays, ways..., nWalks, walks..., drawing per sent run]`;
+    /// `ROW` numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are then not sent, nor are they for a line run
+    /// one way round), `RUNS_ON_0` and `RUNS_ON_1` (at the end of that run, trains carry on forward into the other run;
+    /// else they reverse), and 3 bits from `WHY_0` and from `WHY_1` (why that turn uses one platform, `EndWhy::code`).
+    /// `places0` / `places1` are the platform track keys each turning end uses (own platform first, empty where not
+    /// turning). Each way and each walk is `(run, end, place, s0, s1, n, pts...)` with `place` the platform track key.
     /// Drawing is a count and ranges (folded entry, source 0/1 spine or 2/3 turn, raw entry, count).
     /// Empty for a line with no track run: a bus, a ferry, one not running.
     pub fn line_run_rows(&self, id: u32) -> Vec<f64> {
@@ -182,9 +180,6 @@ impl TrackApi {
         let (p0, st0) = (r0.piece_path(net), stretches(r0));
         let own = rows(net, &p0, &windows(net, r0), &st0);
         let mut flags = EndWhy::code(ls.ends[0].why) * WHY_0;
-        if ls.ends[0].spreads() {
-            flags += SPREADS_0;
-        }
         let mut back = vec![];
         if let Some(r1) = self.drawn_geom(id, 1) {
             let r1 = &r1.runs[1];
@@ -200,9 +195,6 @@ impl TrackApi {
             if ls.runs_on(net, 1) {
                 flags += RUNS_ON_1;
             }
-            if ls.ends[1].spreads() {
-                flags += SPREADS_1;
-            }
             flags += EndWhy::code(ls.ends[1].why) * WHY_1;
         }
         let mut out = vec![flags];
@@ -211,7 +203,8 @@ impl TrackApi {
         let live = ls.live_runs();
         let run_paths: [Vec<PathEntry>; 2] = [p0, if live > 1 { ls.runs[1].piece_path(net) } else { vec![] }];
         let mut throat = [0.0f64; 2];
-        let mut ways: Vec<(u8, u8, f64, f64, Vec<f64>)> = vec![];
+        let mut places: [Vec<u8>; 2] = [vec![], vec![]];
+        let mut ways: Vec<(u8, u8, u8, f64, f64, Vec<f64>)> = vec![];
         let mut walks: Vec<(u8, u8, u8, f64, f64, Vec<f64>)> = vec![];
         let track_of = |p: PathEntry| net.entry_track(p).or_else(|| net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key == path_key(p)));
         let flip = |p: PathEntry| track_of(p).map(|t| net.track_entry(t, 1 - path_dir(p)));
@@ -254,18 +247,30 @@ impl TrackApi {
             if !ls.runs_on(net, r) {
                 if let (Some(&last), Some(&stop)) = (arr_path.last(), arr.nodes.last()) {
                     let (a, b, _) = arr.window(net, arr.segs.len() - 1);
-                    push_walk(r, 1, 0, last, (a, b), stop, arr.len);
+                    push_walk(r, 1, path_key(last), last, (a, b), stop, arr.len);
                 }
                 if let (Some(&first), Some(&stop)) = (dep_path.first(), dep.nodes.first()) {
                     let (a, b, _) = dep.window(net, 0);
-                    push_walk(next_r, 0, 0, first, (a, b), stop, 0.0);
+                    push_walk(next_r, 0, path_key(first), first, (a, b), stop, 0.0);
                 }
             }
             let Some(stop) = ls.ends[r].station else {
                 continue;
             };
+            if !ls.runs_on(net, r) {
+                if let Some(own_key) = ls.ends[r].arrival_key {
+                    places[r].push(own_key);
+                    if let Some(alt) = ls.ends[r].alt {
+                        let alt_key = net.track(alt.alt_track).key;
+                        if alt_key != own_key {
+                            places[r].push(alt_key);
+                        }
+                    }
+                }
+            }
             let mut t_m = dep_throat_m(net, arr, arr_path, dep, dep_path);
             if let Some(alt) = ls.ends[r].alt {
+                let alt_key = net.track(alt.alt_track).key;
                 if !alt.way_in.is_empty() {
                     let k = alt.way_in.join_idx as usize;
                     if k < arr_path.len() && k < arr.seg_off.len() {
@@ -279,9 +284,9 @@ impl TrackApi {
                         let wins = way_windows(net, alt.way_in.as_slice(), [a, b], alt.way_in.len as usize - 1);
                         let pts = super::service::sample_path_points(net, alt.way_in.as_slice(), &wins, [join_track, None], ALT_STEP_M);
                         if !pts.is_empty() {
-                            ways.push((r as u8, 1, join_s, arr.len, pts));
+                            ways.push((r as u8, 1, alt_key, join_s, arr.len, pts));
                             if let Some(&last) = alt.way_in.as_slice().last() {
-                                push_walk(r, 1, 1, last, (a, b), stop, arr.len);
+                                push_walk(r, 1, alt_key, last, (a, b), stop, arr.len);
                             }
                         }
                     }
@@ -300,9 +305,9 @@ impl TrackApi {
                         let wins = way_windows(net, alt.way_out.as_slice(), [a, b], 0);
                         let pts = super::service::sample_path_points(net, alt.way_out.as_slice(), &wins, [None, join_track], ALT_STEP_M);
                         if !pts.is_empty() {
-                            ways.push((next_r as u8, 0, 0.0, join_s, pts));
+                            ways.push((next_r as u8, 0, alt_key, 0.0, join_s, pts));
                             if let Some(&first) = alt.way_out.as_slice().first() {
-                                push_walk(next_r, 0, 1, first, (a, b), stop, 0.0);
+                                push_walk(next_r, 0, alt_key, first, (a, b), stop, 0.0);
                             }
                         }
                     }
@@ -311,9 +316,13 @@ impl TrackApi {
             throat[r] = t_m;
         }
         out.extend(throat);
+        for p in &places {
+            out.push(p.len() as f64);
+            out.extend(p.iter().map(|&k| k as f64));
+        }
         out.push(ways.len() as f64);
-        for (run, end, s0, s1, pts) in ways {
-            out.extend([run as f64, end as f64, s0, s1, (pts.len() / 2) as f64]);
+        for (run, end, place, s0, s1, pts) in ways {
+            out.extend([run as f64, end as f64, place as f64, s0, s1, (pts.len() / 2) as f64]);
             out.extend(pts);
         }
         out.push(walks.len() as f64);

@@ -12,9 +12,17 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
 
 - **Tools**: draw track (key 1), station (2), delete (3), select (4, [below](#the-select-tool)), in a
   2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
-- **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`]:
+- **The Modes window** [T-4334, T-7981, T-8002; `game/modes.ts`, `game/modeFigures.ts`, `ui/ModesSheet.tsx`]:
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
-  type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Maglev, one for Cable car, one for Streets (Bus) and one
+  type pop-up on a phone) opens it. Three tables compare speed and capacity, cost and track limits for every mode,
+  including unticked modes. Each table scrolls sideways with the names held in place. Shading ranks the distinct displayed values
+  in each column from red (worst) to green (best), using the low end of a range and the flat part of upkeep.
+  Speeds between stops include one dwell. Hourly capacity each way and running cost use ten cars or the longest
+  train if shorter. Cabins use their minimum spacing for the hourly limit. Bus and ferry rows have no hourly limit.
+  Bus on a busway uses BRT stops. A new BRT route includes
+  the cost of the route and the lanes. Prices are before country factors, with a globe over columns that scale with
+  local income. Maglev's running cost stays the same worldwide. Fares show the player's kind multipliers. Station prices use 200 m platforms or
+  the longest if shorter. The speed table has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Maglev, one for Cable car, one for Streets (Bus) and one
   for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail, Rubber-tired metro, Maglev and Cable car are ticked by
   default, kept per browser in `saved.build.modes`. A mode's build controls are offered while its box is
   ticked or the game already has some of it (lines, track, stations or ports, blueprint included); such a box

@@ -763,22 +763,21 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   than 0.01 game seconds, it stays at its last drawn position.
   Clicks, hover tags, the train panel and following a selected train use the drawn
   place. `renderer.follow` turns it off.
-- **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); on 2+ tracks, trains use both platforms where the sim spreads the turn (`runRows.spreads`: scissors or a branch at a Terminal, T-1281, T-7007, track-and-service.md 6.2), at dead ends and through stations alike. Nothing is drawn past a line's last station (T-3053): a
+- **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); on 2+ tracks, the sim sends the platform track keys each turning end uses, own platform first (`runRows.places`: multiple keys where a Terminal spreads the turn, T-1281, T-7007, track-and-service.md 6.2), at dead ends and through stations alike. Nothing is drawn past a line's last station (T-3053): a
   train stands whole on its platform, its middle at a dead end's platform middle or at a through
   station's stop, over the line's end by up to half its length less half the platform (`endClear`;
   the place distances are sent as `-p - 1` at a through end). A dead end
-  without a terminal has one place, its arrival track's platform (`kind` 3): the next train waits
+  without a terminal has one place, its arrival track's platform (held as a single-key `places` list): the next train waits
   short of the crossover until the one there has left, and each leaves over the crossover. Lines arriving at one end along the
-  same track share its places. Each arriving train takes the place that frees first (its own track
-  on a tie); a place is free 60 s after its train leaves. The pick is worked out in the clock
+  same track share its group, with occupancy tracked by real platform track key (`0..15`, `BAY_SLOTS`). Each arriving train takes its own platform if free within 30 s, else any free listed platform, else the one that frees first (own track on a tie); a place is free 60 s after its train leaves. The pick is worked out in the clock
   worker from the timetable, with the hour before the window, so every window draws the same
   (`assignBays`, four numbers per trip sent with the trips). Drawn: a
-  train assigned to the other platform follows the sim's partner way in and out (`runRows.alt`, packed into
+  train assigned to an alternate platform follows the sim's way for that platform's track key in and out (`runRows.alt`, packed into
   `lineTail` and read by `trainRowAt` in `map/terminalBays.ts`), taking only the real track and crossovers; past a
-  turning stop, it lies on the sim's walk of that platform's track (`runRows.walks`), and `endClear` caps the overhang
+  turning stop, it lies on the sim's walk of that platform's track key (`runRows.walks`), and `endClear` caps the overhang
   at that walk's length.
-  A line ending on single track has one place
-  (null at a dead end, kind 0 through), since the sim never spreads on one track. A train standing at an end with two places holds no one on its track; one due at a place still
+  A line ending on single track has no bay pick
+  (null at a dead end, empty `places` at a through end), since the sim never spreads on one track. A train standing at an end with multiple places holds no one on its track; one due at a place still
   taken (its train standing there, or leaving and not yet off the platform, or another due there
   ahead of it and already past its own hold point; but not one standing for the single track until it
   is in) stands short of the throat (`max(platform, throat)` from `runRows.throat`), 30 m before it, until it is free, or where its timetable

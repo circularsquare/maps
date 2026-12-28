@@ -35,10 +35,10 @@ import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
 import { TRAM_MARK, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
 import { throatAt } from "./lineTails";
-import { BAY_STRIDE, bayP } from "./terminalBays";
+import { BAY_SLOTS, BAY_STRIDE, bayP } from "./terminalBays";
 
 /** T-2980, T-7086: the place a trip leaving an end starts from (same frame as arrival codes), -1 none. */
-const leftFrom = (v: number) => (v < 4 ? -1 : v);
+const leftFrom = (v: number) => (v < BAY_SLOTS ? -1 : v);
 import type { EditTouched } from "../workers/protocol";
 import { metaAt, metaLines, nextTrip, pathLength, phaseCount, phaseFirst, profileLine, profileRun, TRAIN_TIME_EPS_S, tripDrawn, tripKey, tripsByLine, tripSeconds, type ProfileMeta } from "./profiles";
 import { sameNumbers } from "../same";
@@ -633,7 +633,7 @@ export class TrainGuard {
     if (!B) return true;
     const lines = this.guardedTrack.length, cars = this.net?.lineCars;
     for (let i = 0; i < f.trips.length / 2; i++) {
-      if (B[i * BAY_STRIDE + 2] < 4) continue;
+      if (B[i * BAY_STRIDE + 2] < BAY_SLOTS) continue;
       const l = profileLine(f.trips[i * 2]);
       if (l < lines && (cars?.[l] ?? 8) >= 1) this.guardedTrack[l] = this.guardedAll[l] = 1;
     }
@@ -1130,7 +1130,7 @@ export class TrainGuard {
     });
     const leaving = (x: number) => {
       const ox = cand[x] * BAY_STRIDE;
-      return B[ox] >= 4 && cs[x] - half[x] < Math.max(bayP(B[ox + 1]), 2 * half[x] + 5);
+      return B[ox] >= BAY_SLOTS && cs[x] - half[x] < Math.max(bayP(B[ox + 1]), 2 * half[x] + 5);
     };
     const add = (m: Map<number, number[]>, k: number, c: number) => {
       const v = m.get(k);
@@ -1144,7 +1144,7 @@ export class TrainGuard {
       if (this.drop.has(cand[c])) continue;
       const o = cand[c] * BAY_STRIDE, lv = leaving(c);
       // (by one on its way in too: the nearest takes it first, below)
-      if (B[o + 2] >= 4) taken.add(B[o + 2]);
+      if (B[o + 2] >= BAY_SLOTS) taken.add(B[o + 2]);
       if (lv) taken.add(leftFrom(B[o]));
       if (this.singleWait.has(cand[c])) continue;
       if (stand[c]) add(standing, B[o + 2], c);
@@ -1159,7 +1159,7 @@ export class TrainGuard {
     const order = cand.map((_, c) => c).sort((a, b) => toEnd(a) - toEnd(b) || a - b);
     for (const c of order) {
       const i = cand[c], p = f.trips[i * 2], o = i * BAY_STRIDE, place = B[o + 2];
-      if (this.drop.has(i) || place < 4 || !taken.has(place) || stand[c]) continue;
+      if (this.drop.has(i) || place < BAY_SLOTS || !taken.has(place) || stand[c]) continue;
       const L = pathLength(meta, metaAt(meta, p)), plat = Math.max(bayP(B[o + 3]), 2 * half[c] + 5);
       const clear = Math.max(plat, throatAt(n.lineTail, profileLine(p), profileRun(p)));
       const short = L - clear - GUARD_GAP_M - half[c];
