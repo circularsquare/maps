@@ -979,8 +979,8 @@ impl TrackWorld {
             }
         }
         let lines = self.put_rates(&set);
-        self.put_phases(&set);
         self.net.rest_solved = snap.tables.rest_solved;
+        self.put_phases(&set);
         if snap.rest_none {
             self.svc_rest = None;
         }
@@ -1240,7 +1240,7 @@ impl TrackWorld {
             tph: n.line_tph[i],
             tph_rest: n.line_tph_rest.get(i).copied().unwrap_or(z),
             ask: n.schedule().ask_of(i),
-            phases: [(&n.line_phase, z), (&n.line_split, SPLIT_NONE), (&n.line_phase_rest, z), (&n.line_split_rest, SPLIT_NONE)].map(|(v, d)| v.get(i).copied().unwrap_or(d)),
+            phases: n.schedule().phases_of(i),
             kept: [net::kept_slice(&n.settle_kept, l).to_vec(), net::kept_slice(&n.settle_kept_rest, l).to_vec()],
             end_k: n.end_k_of(i),
         })
@@ -1275,17 +1275,31 @@ impl TrackWorld {
         lines
     }
 
-    /// T-3646: the departures `put_rates` left to the placing, as they were.
+    /// T-3646: the departures `put_rates` left to the placing, as they were. The weekends' only where they are settled on
+    /// their own (`rest_solved`, set before this), for every line, as `place_weekend` keeps them.
     #[deny(unused_variables)]
     pub(super) fn put_phases(&mut self, set: &[(u32, LineRates)]) {
         let count = self.net.line_count();
-        let n = &mut self.net;
-        for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
-            let i = *l as usize;
+        let set: Vec<(usize, [[f32; SLOTS]; 4])> = set.iter().filter(|e| (e.0 as usize) < count).map(|(l, r)| {
             let &LineRates { phases, tph: _, tph_rest: _, ask: _, kept: _, end_k: _ } = r;
-            for ((v, d), x) in [(&mut n.line_phase, [0.0; SLOTS]), (&mut n.line_split, SPLIT_NONE), (&mut n.line_phase_rest, [0.0; SLOTS]), (&mut n.line_split_rest, SPLIT_NONE)].into_iter().zip(phases) {
-                put_at(v, i, x, d);
-            }
+            (*l as usize, phases)
+        }).collect();
+        for &(i, [phase, split, ..]) in &set {
+            put_at(&mut self.net.line_phase, i, phase, [0.0; SLOTS]);
+            put_at(&mut self.net.line_split, i, split, SPLIT_NONE);
+        }
+        if self.clear_weekend_if_shared() {
+            return;
+        }
+        let n = &mut self.net;
+        for l in n.line_phase_rest.len()..count {
+            n.line_phase_rest.push(n.line_phase_of(l as u32));
+        }
+        for l in n.line_split_rest.len()..count {
+            n.line_split_rest.push(n.line_split_of(l as u32));
+        }
+        for (i, [_, _, phase, split]) in set {
+            (n.line_phase_rest[i], n.line_split_rest[i]) = (phase, split);
         }
     }
 
@@ -1759,12 +1773,18 @@ impl TrackWorld {
         let (seen, done, put) = prev.map_or((false, None, vec![]), |p| (p.has_settle, Some(p.svc), p.put));
         let has_settle = seen || settles;
         let restored = set.map(|(set, solved)| {
+            let own = |w: &TrackWorld| (0..w.net.line_count()).filter(|&l| w.net.runs_own_weekend(l)).map(|l| l as u32).collect::<Vec<_>>();
+            let was = if solved != self.net.rest_solved { own(self) } else { vec![] };
             let l = self.put_rates(&set);
             // weekends settled on their own or not, as before the step: where that changes, the
             // weekend service is worked out again at the next weekend settle, as after a load
             if solved != self.net.rest_solved {
                 self.net.rest_solved = solved;
                 self.svc_rest = None;
+                // T-8059: a line whose weekend departures are its weekday ones is not in `set`, yet its weekend trains are drawn
+                // from its own weekend rates on one side of the step only
+                self.svc.note_changed(&was);
+                self.svc.note_changed(&own(self));
             }
             (set, l)
         });

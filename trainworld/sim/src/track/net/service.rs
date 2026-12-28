@@ -49,6 +49,10 @@ impl LineTables {
             line_mix: &self.line_mix,
             line_tph: &self.line_tph,
             line_tph_rest: &self.line_tph_rest,
+            line_phase: &self.line_phase,
+            line_split: &self.line_split,
+            line_phase_rest: &self.line_phase_rest,
+            line_split_rest: &self.line_split_rest,
             rest_solved: self.rest_solved,
         }
     }
@@ -60,21 +64,17 @@ impl LineTables {
             was.get(l).unwrap_or(&none) != now.get(l).unwrap_or(&none)
         }
         let LineTables {
-            line_tph, line_tph_rest, line_x, line_phase,
-            line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
+            line_tph, line_tph_rest, line_x, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
             line_end_k, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
-            // (`ask_of` below)
-            line_trains: _, line_auto: _, line_weekend: _,
+            // (`ask_of` and `phases_of` below)
+            line_trains: _, line_auto: _, line_weekend: _, line_phase: _, line_split: _, line_phase_rest: _, line_split_rest: _,
         } = self;
-        let (z, half, id) = ([0.0; SLOTS], [0.5; SLOTS], l as u32);
+        let (z, id) = ([0.0; SLOTS], l as u32);
         // The rates are what an undo puts back: a list the settle writes belongs here and in `world::LineRates`.
         let rates = moved(line_tph, &n.line_tph, l, z)
             || moved(line_tph_rest, &n.line_tph_rest, l, z)
             || self.schedule().ask_of(l) != n.schedule().ask_of(l)
-            || moved(line_phase, &n.line_phase, l, z)
-            || moved(line_split, &n.line_split, l, half)
-            || moved(line_phase_rest, &n.line_phase_rest, l, z)
-            || moved(line_split_rest, &n.line_split_rest, l, half)
+            || self.schedule().phases_of(l) != n.schedule().phases_of(l)
             || moved(line_end_k, &n.line_end_k, l, [None; SLOTS])
             || kept_slice(settle_kept, id) != kept_slice(&n.settle_kept, id)
             || kept_slice(settle_kept_rest, id) != kept_slice(&n.settle_kept_rest, id);
@@ -105,6 +105,10 @@ pub(crate) struct LineSchedule<'a> {
     pub line_mix: &'a [Option<Box<Mix>>],
     pub line_tph: &'a [[f32; SLOTS]],
     pub line_tph_rest: &'a [[f32; SLOTS]],
+    pub line_phase: &'a [[f32; SLOTS]],
+    pub line_split: &'a [[f32; SLOTS]],
+    pub line_phase_rest: &'a [[f32; SLOTS]],
+    pub line_split_rest: &'a [[f32; SLOTS]],
     pub rest_solved: bool,
 }
 
@@ -218,6 +222,14 @@ impl<'a> LineSchedule<'a> {
         } else {
             self.line_tph.get(l).map_or(0.0, |t| t[lev])
         }
+    }
+    /// T-8059: line `l`'s departure values: its weekday phase and split (`line_phase`, `line_split`), then its weekend
+    /// ones, the weekdays' where none are stored.
+    #[inline]
+    pub fn phases_of(self, l: usize) -> [[f32; SLOTS]; 4] {
+        let phase = self.line_phase.get(l).copied().unwrap_or([0.0; SLOTS]);
+        let split = self.line_split.get(l).copied().unwrap_or([0.5; SLOTS]);
+        [phase, split, self.line_phase_rest.get(l).copied().unwrap_or(phase), self.line_split_rest.get(l).copied().unwrap_or(split)]
     }
     /// T-3521: a headway line's headways on weekends (`line_auto` while the weekends settle): the
     /// weekdays' at its percent (`weekend_headway`), none where its weekend counts are set by hand
@@ -355,6 +367,10 @@ impl Network {
             line_mix: &self.line_mix,
             line_tph: &self.line_tph,
             line_tph_rest: &self.line_tph_rest,
+            line_phase: &self.line_phase,
+            line_split: &self.line_split,
+            line_phase_rest: &self.line_phase_rest,
+            line_split_rest: &self.line_split_rest,
             rest_solved: self.rest_solved,
         }
     }
@@ -679,7 +695,7 @@ impl Network {
     }
     /// T-1925: a line's departure phase per level, seconds (`line_phase`; 0 where none is set).
     pub fn line_phase_of(&self, l: u32) -> [f32; SLOTS] {
-        self.line_phase.get(l as usize).copied().unwrap_or([0.0; SLOTS])
+        self.schedule().phases_of(l as usize)[0]
     }
     /// T-7192/T-7202: a line's stored whole-gap end stand per slot (`line_end_k`; `None` past the end).
     pub fn end_k_of(&self, l: usize) -> [Option<[u32; 2]>; SLOTS] {
@@ -767,15 +783,15 @@ impl Network {
     }
     /// T-2972: the share of a line's spare time stood at its last stop per level (`line_split`).
     pub fn line_split_of(&self, l: u32) -> [f32; SLOTS] {
-        self.line_split.get(l as usize).copied().unwrap_or([0.5; SLOTS])
+        self.schedule().phases_of(l as usize)[1]
     }
     /// T-3735: `line_phase_of` on weekends (`line_phase_rest`, else the weekdays').
     pub fn line_phase_rest_of(&self, l: u32) -> [f32; SLOTS] {
-        self.line_phase_rest.get(l as usize).copied().unwrap_or_else(|| self.line_phase_of(l))
+        self.schedule().phases_of(l as usize)[2]
     }
     /// T-3735: `line_split_of` on weekends (`line_split_rest`, else the weekdays').
     pub fn line_split_rest_of(&self, l: u32) -> [f32; SLOTS] {
-        self.line_split_rest.get(l as usize).copied().unwrap_or_else(|| self.line_split_of(l))
+        self.schedule().phases_of(l as usize)[3]
     }
     /// T-3735: whether line `l` runs other rates on weekends than on weekdays at some slot, so its
     /// weekend departures are laid out on their own (`Service::lattice`, `TrackWorld::place_weekend`);

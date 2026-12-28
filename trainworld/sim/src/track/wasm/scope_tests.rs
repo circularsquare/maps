@@ -594,6 +594,45 @@ fn t7314b_weekend_elsewhere_stays() {
         w.apply(Op::Line { id: ls[1], data: None }).unwrap();
         assert!(!w.net.rest_solved, "no line is left with weekends of its own (loaded: {loaded})");
     }
+
+    // T-8059: a weekend value that isn't stored reads as the weekday one, where moved lines are looked for
+    let l = ls[1] as usize;
+    let mut n = crate::track::save::decode(&bytes).unwrap();
+    let count = n.line_count();
+    (n.line_phase, n.line_split) = (vec![[60.0; SLOTS]; count], vec![[0.3; SLOTS]; count]);
+    (n.line_phase_rest, n.line_split_rest) = (vec![], vec![]);
+    let missing = n.line_tables();
+    for (phase, split, moved) in [(60.0, 0.3, false), (0.0, 0.5, true)] {
+        (n.line_phase_rest, n.line_split_rest) = (vec![[phase; SLOTS]; count], vec![[split; SLOTS]; count]);
+        assert_eq!(missing.line_moved(&n, l).0, moved, "none stored against {phase} s and {split}");
+    }
+
+    // and where an undo puts the departures back, after an edit that leaves no line weekends of its own; `apart`: the line
+    // apart runs its own weekend rate at its weekday departures, which the undo draws again though it moves none of them
+    for apart in [false, true] {
+        let (mut w, ls, other) = merge_and_apart();
+        let (l, o) = (ls[1] as usize, other as usize);
+        (w.net.line_phase[l], w.net.line_split[l]) = ([60.0; SLOTS], [0.3; SLOTS]);
+        (w.net.line_phase_rest[l], w.net.line_split_rest[l]) = ([0.0; SLOTS], [0.5; SLOTS]);
+        if apart {
+            w.net.line_phase[o] = [90.0; SLOTS];
+            (w.net.line_phase_rest[o], w.net.line_split_rest[o]) = (w.net.line_phase[o], w.net.line_split[o]);
+            w.net.line_tph_rest[o] = w.net.line_tph[o].map(|r| r * 0.5);
+            assert!(w.net.runs_own_weekend(o));
+        }
+        let departures = |w: &TrackWorld| {
+            let n = &w.net;
+            (0..n.line_count() as u32).map(|l| [n.line_phase_of(l), n.line_split_of(l), n.line_phase_rest_of(l), n.line_split_rest_of(l)]).collect::<Vec<_>>()
+        };
+        let before = departures(&w);
+        w.apply(Op::Batch(ls.map(|id| Op::Weekend { id, weekend: Weekend::default() }).to_vec())).unwrap();
+        assert!(!w.net.rest_solved && w.net.line_phase_rest.is_empty(), "no weekends are settled on their own (apart: {apart})");
+        w.svc.take_changed();
+        w.undo().unwrap().unwrap();
+        assert!(w.net.rest_solved);
+        assert_eq!(departures(&w), before, "an undo puts every line's departures back (apart: {apart})");
+        assert!(!apart || w.svc.take_changed().contains(&other), "the line apart is drawn again");
+    }
 }
 
 /// T-7462: a load runs a daily timetable's weekends as the timetable has them, whatever rate the save holds, and the first

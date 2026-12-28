@@ -140,13 +140,13 @@ impl Op {
 /// T-3646: what a settle and the departures' placing leave on one line, weekdays and weekends, as
 /// an undo or redo puts it back: re-settling from the edited state lands elsewhere, since a line's
 /// place on full track depends on the way there. A table not reaching the
-/// line reads as its default, as the code that grows it fills it.
+/// line reads as its default, a weekend departure value as the weekday one (`LineSchedule::phases_of`).
 #[derive(Clone, Debug, PartialEq)]
 struct LineRates {
     tph: [f32; SLOTS],
     tph_rest: [f32; SLOTS],
     ask: LineAsk,
-    /// phase, split, and the weekends' (`TrackWorld::phases`)
+    /// phase, split, and the weekends' (`LineSchedule::phases_of`)
     phases: [[f32; SLOTS]; 4],
     /// its `settle_kept` and `settle_kept_rest` entries
     kept: [Vec<(u32, usize, u32, u64, u32)>; 2],
@@ -238,8 +238,7 @@ impl RunSnap {
             tph: t.line_tph[i],
             tph_rest: t.line_tph_rest.get(i).copied().unwrap_or(z),
             ask: t.schedule().ask_of(i),
-            phases: [(&t.line_phase, z), (&t.line_split, SPLIT_NONE), (&t.line_phase_rest, z), (&t.line_split_rest, SPLIT_NONE)]
-                .map(|(v, d)| v.get(i).copied().unwrap_or(d)),
+            phases: t.schedule().phases_of(i),
             kept: [net::kept_slice(&t.settle_kept, l).to_vec(), net::kept_slice(&t.settle_kept_rest, l).to_vec()],
             end_k: t.line_end_k.get(i).copied().unwrap_or([None; SLOTS]),
         })
