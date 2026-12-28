@@ -98,6 +98,8 @@ pub enum EndWhy {
     /// The line's end is set to one platform (`runs::end_platform_set`).
     Set = 3,
     MissingCrossover = 4,
+    /// A leg of the Terminal's crossover is missing and has no room.
+    NoRoom = 5,
 }
 
 impl EndWhy {
@@ -436,8 +438,16 @@ impl Network {
             if (built_only && recs.recs()[slot_alt].planned) || !self.slot_has_platform(station, e_stub, slot_alt, built_only) {
                 return None;
             }
+            let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot_alt);
+            let lacks_room = || {
+                [false, true].into_iter().any(|facing| {
+                    self.throat_crossover(&need, Some(facing), Some(line), View::Planned).is_none() && !self.leg_has_room(&need, facing)
+                })
+            };
             if !self.turns_back(arrive, depart) {
-                why = Some(EndWhy::Past);
+                // reversing before it is back at the station: the turn was moved past it (a loop reverses nowhere)
+                let moved = || line[1].windows(2).take_while(|w| self.path_nodes(w[0]).1 != station).any(|w| self.turns_back(w[0], w[1]));
+                why = Some(if is_terminal && !set && moved() && lacks_room() { EndWhy::NoRoom } else { EndWhy::Past });
                 return None;
             }
             if path_edge(depart) != e_stub || path_key(depart) != path_key(arrive) {
@@ -454,7 +464,6 @@ impl Network {
             }
             let key_alt = recs.recs()[slot_alt].key;
             let alt_track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key_alt)?;
-            let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot_alt);
             let view = View::of_built(built_only);
             let (legs, branch, branch_len) = if let Some((xo_trail, xo_face, branch, branch_len)) = self.throat_scissors(&need, Some(line), view) {
                 (Some([xo_trail, xo_face]), branch, branch_len)
@@ -463,7 +472,7 @@ impl Network {
                     let missing = !built_only
                         || (self.throat_scissors(&need, Some(line), View::Planned).is_none()
                             && self.throat_branch(&need, Some(line), View::Planned).is_none());
-                    why = missing.then_some(EndWhy::MissingCrossover);
+                    why = missing.then(|| if lacks_room() { EndWhy::NoRoom } else { EndWhy::MissingCrossover });
                     return None;
                 };
                 (None, branch, branch_len)

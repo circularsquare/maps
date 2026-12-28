@@ -352,7 +352,14 @@ impl TrackApi {
             res => {
                 self.release(&laid.nodes, &laid.edges);
                 if res.is_err() { return finish(res); }
-                finish(self.commit_turnback_op(id, base_op, kind))
+                // refused both ways, the refusal with the crossovers is the cause
+                let cause = (std::mem::take(&mut self.issues), self.money_short.take());
+                let bare = finish(self.commit_turnback_op(id, base_op, kind));
+                if matches!(bare, Ok(0)) {
+                    return bare;
+                }
+                (self.issues, self.money_short) = cause;
+                res
             }
         }
     }

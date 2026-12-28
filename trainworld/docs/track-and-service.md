@@ -1431,8 +1431,12 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   gives them nothing; at a track end it is kind 15, worded "Trains reverse here." with no hint (T-7671, T-7725).
   **Why an end uses one platform** (T-7766): `Network::end_turn` gives one reason (`EndWhy`) where the end has a second
   platform, the first that holds: trains turn past the station, no Terminal (never on a tram stop), the end is set to
-  one platform, a crossover is missing. A turning resource on one platform carries the reason its turns share. The
-  turning dot, the **A** button, an open end in the exact stops list, the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`).
+  one platform, a crossover is missing. At a Terminal not set to one platform, a missing leg of its crossover that has no
+  spot (`Network::leg_has_room`) reads as no room to fit a crossover, also where trains turn past the station because
+  they reverse before they are back at it. A turning resource on one platform carries the reason its turns share. The
+  turning dot, the **A** button, an open end in the exact stops list, the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`),
+  and the notice for building a Terminal adds the no-room sentence. The hover and the notice speak for the station, so
+  they are silent where a line ending there has no reason.
   **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
   holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
   half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the

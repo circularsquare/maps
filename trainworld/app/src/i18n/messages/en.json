@@ -509,6 +509,7 @@
   "capacityKinds.heldTip": "{vehicle, select, tram {Some trams wait at the ends of the line because the track is full.} other {Some trains wait at the ends of the line because the track is full.}}",
   "endWhy.past": "{vehicle, select, tram {Trams turn past the stop, so they use one platform.} other {Trains turn past the station, so they use one platform.}}",
   "endWhy.noTerminal": "Trains turn on one platform. Build a terminal to use both.",
+  "endWhy.noRoom": "No room to fit a crossover, so trains turn back on one platform.",
   "endWhy.set": "Trains turn on one platform. Click A in Edit stops to use both.",
   "capacityMarkers.use":"{kind} at {load} of capacity",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} trams per hour} other {{now}/{max} trains per hour}}",
