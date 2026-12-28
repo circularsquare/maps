@@ -116,7 +116,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
-- T-7970 [P2] {L:edit-speed} One search lays all the crossovers a stop click needs
+- T-7970 [P2] {L:edit-speed} {waits:T-7751's second part, then a new count} One search lays all the crossovers a stop click needs
   - Context: Landing 1 is in: a trip's crossovers are laid whole from one search (Boston's line 60 at 5515 from 333 to 249 G a click). Its landing 2 (crossovers that can't be laid aren't offered) is now T-7751 landing 2, notes/T-7751-plan2.md. Left here: count 5515's trial build again after it, then close or say what is left
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
