@@ -243,7 +243,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules (taking, 2026-12-28, agent t7999)
+- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
@@ -533,9 +533,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8093 [P1] {L:landings} {waits:Anita's OK on a rule's wording} Full tests run in the cloud count for a landing
   - Context: After every sim landing agent-tree.mjs finish runs the full Rust tests on this computer, unless that exact sim/ passed here; on 12-27 cores were full for over four hours. Cloud builders already run both suites on a pushed commit. A plan first: how a result is tied to the exact code, and what still runs here.
   - Goal: A landing no longer waits for cores to run tests the cloud has run on the same code
-- T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text
+- T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text (taking, 2026-12-28, agent t8134)
   - Context: checks/agent-tree.mjs windowsProcesses got broken JSON on 12-28 and refused a landing; the next read was fine. Probably PowerShell's old console character set turning curly quotes in some command line into plain ones (not proven). Setting its output to UTF-8 should cure it.
   - Goal: A landing is never refused because some program's command line has odd characters
+- T-8136 [P2] {L:landings} A game check always runs the builder's present code (taking, 2026-12-28, agent t8136)
+  - Context: checks/dev-nowatch.mjs reads each app file once, so after an edit a builder tests old code. On 12-28 two builders lost a game run and a question each to it. play.mjs start can ask the server to forget what it read before it opens the page; open pages still never reload.
+  - Goal: play.mjs start opens the app as the tree has it now, without a restart
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
