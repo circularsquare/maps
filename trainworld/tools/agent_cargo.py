@@ -48,6 +48,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] figures [--own-rows] <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --player typical --rounds 3 --lines FILE (T-5046, T-7590);
+                                                   --player typical|big|<file.save> packs that save's network with the tree's own app code and WASM;
                                                    a relative FILE is from where you run it. After building, request just one core.
                                                    --own-rows reads this tree's app/src/game instead (the figure diff stays on master's rows).
     python trainworld/tools/agent_cargo.py [--tree <name>] cargo <args>
@@ -65,7 +66,6 @@ programs are run later, and the main tree build in their own sim/target. Logs an
 import contextlib
 from contextlib import ExitStack
 from datetime import datetime, timezone
-import gzip
 import json
 import os
 import posixpath
@@ -493,42 +493,40 @@ def master_game_json():
     return out
 
 
-FIGURE_FILE_FLAGS = ("--lines", "--meta", "--save", "--snapshot")
+FIGURE_FILE_FLAGS = ("--lines", "--network")
 
 
-def player_figures(name):
-    """`figures --player typical|big`: the flags that run demand_mem on that players' save (checks/player-saves.json), its
-    zones fine and no market. The network goes in sim/target/figures-<name>.net."""
-    with open(os.path.join(TREE, "trainworld", "checks", "player-saves.json"), encoding="utf-8") as f:
-        saves = json.load(f)
-    if name not in saves:
-        raise SystemExit(f"agent_cargo.py figures --player: {' or '.join(saves)}, not {name}")
-    art = Path(twpaths.maps()) / "artifacts" / "trainworld"
-    kept, source = art / "perfbench" / "saves" / saves[name]["file"], art / saves[name]["from"]
-    raw = gzip.decompress((kept if kept.exists() else source).read_bytes())
-    end = 8 + int.from_bytes(raw[4:8], "little")
-    header = json.loads(raw[8:end])
-    net = os.path.join(SIM, "target", f"figures-{name}.net")
+def player_figures(save):
+    """`figures --player typical|big|<file.save>`: the flags that run demand_mem on the network the game packs for that
+    save, written by the tree's own app code and track WASM (checks/figure-net.mjs) to sim/target/figures-<name>.json."""
+    if not save or save.startswith("--"):
+        raise SystemExit("agent_cargo.py figures --player: typical, big or a .save file")
+    if not wasm_current():
+        raise SystemExit("agent_cargo.py figures --player: the WASM in app/src/wasm isn't built from this sim/, so it would pack "
+                         "another build's network. Run: venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm")
+    if save.endswith(".save"):
+        save = os.path.abspath(save)
+    net = os.path.join(SIM, "target", f"figures-{Path(save).stem}.json")
     os.makedirs(os.path.dirname(net), exist_ok=True)
-    with open(net, "wb") as f:
-        f.write(raw[end:])
-    return ["--save", net, "--save-level", str(header.get("level", 0)), "--zones", ",".join(header["opened"]),
-            "--net", header["opened"][0], "--market", ","]
+    sys.stdout.flush()
+    subprocess.run(["node", os.path.join(TREE, "trainworld", "checks", "figure-net.mjs"), save, net], cwd=TREE, check=True,
+                   stdout=sys.stdout, stderr=sys.stderr, creationflags=CREATE_NO_WINDOW)
+    return ["--network", net]
 
 
 def figure_args(argv):
     """demand_mem runs in trainworld/sim, so a relative FILE is made absolute from where `figures` was run. Its --lines
-    and --meta files are written by Rust, outside the venv's write guard, so the guard's rule is asked here."""
-    if "--player" in argv:
-        i = argv.index("--player")
-        argv = argv[:i] + player_figures("".join(argv[i + 1:i + 2])) + argv[i + 2:]
+    file is written by Rust, outside the venv's write guard, so the guard's rule is asked here."""
     out, roots = list(argv), twpaths.writable()
     for i, a in enumerate(argv[:-1]):
         if a in FIGURE_FILE_FLAGS and not argv[i + 1].startswith("--"):
             out[i + 1] = os.path.abspath(argv[i + 1])
-            why = roots and a in ("--lines", "--meta") and twpaths.refusal("open", (out[i + 1], "w", os.O_WRONLY), roots)
+            why = roots and a == "--lines" and twpaths.refusal("open", (out[i + 1], "w", os.O_WRONLY), roots)
             if why:
                 raise SystemExit(f"agent_cargo.py figures: {why}")
+    if "--player" in out:
+        i = out.index("--player")
+        out[i:i + 2] = player_figures("".join(out[i + 1:i + 2]))
     return out
 
 

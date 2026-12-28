@@ -103,6 +103,22 @@ class FigureClaimTests(unittest.TestCase):
         master_json.assert_not_called()
         build.assert_not_called()
 
+    def test_player_packs_the_save_with_the_trees_own_script(self):
+        script = os.path.join(agent_cargo.TREE, "trainworld", "checks", "figure-net.mjs")
+        for save, name, given in (("typical", "typical", "typical"), ("a/mine.save", "mine", os.path.abspath("a/mine.save"))):
+            net = os.path.join(agent_cargo.SIM, "target", f"figures-{name}.json")
+            with mock.patch.object(agent_cargo, "wasm_current", return_value=True), \
+                    mock.patch.object(os, "makedirs"), mock.patch.object(subprocess, "run") as run:
+                self.assertEqual(agent_cargo.figure_args(["--player", save, "--rounds", "3"]), ["--network", net, "--rounds", "3"])
+            self.assertEqual(run.call_args.args[0], ["node", script, given, net])
+
+    def test_player_stops_on_wasm_of_another_sim(self):
+        with mock.patch.object(agent_cargo, "wasm_current", return_value=False), \
+                mock.patch.object(subprocess, "run") as run, self.assertRaises(SystemExit) as stop:
+            agent_cargo.figure_args(["--player", "typical"])
+        self.assertIn("agent_cargo.py wasm", str(stop.exception))
+        run.assert_not_called()
+
 
 class DemandTouchedTests(unittest.TestCase):
     def test_fail_safe_on_none(self):
