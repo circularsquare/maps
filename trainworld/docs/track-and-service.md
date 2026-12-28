@@ -2753,6 +2753,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the sum of its lines. Construction and trains stay at world prices, and so does upkeep but for the next rules (below).
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
+
+#### Upkeep
+
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
   whether trains run or not, draining evenly through the day: a route-km of double track US$35k
   on the ground, US$50k on a viaduct (+1 and up), US$100k in cut and cover (-1) and US$130k in a

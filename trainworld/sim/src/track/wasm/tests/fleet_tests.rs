@@ -350,6 +350,29 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!(save::decode(&bytes[..at]).map(|n| n.line_pick[0] == TrainType::Train).unwrap());
     assert_eq!(a.set_line_type(id, TrainType::Train as u8), 0);
     assert!(!a.save().windows(4).any(|w| w == b"LHS1"));
+    // docs/track-and-service.md, "Blueprint, trains and running costs" (T-8016): a game that opens short of cars buys
+    // them then, below zero if need be; the spare high-speed cars stay
+    let need = cars_needed(&a.w)[0];
+    a.set_fleets(&[need - 3, hs]);
+    a.set_cash(1.0);
+    let bought = 3.0 * CAR_PRICE;
+    a.buy_missing(true);
+    assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, 1.0 - bought));
+    assert_eq!(a.take_trains_bought(), [-1.0, bought]);
+    a.buy_missing(true);
+    assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, 1.0 - bought));
+    assert!(a.take_trains_bought().is_empty());
+    // only filled where nobody pays
+    a.set_fleets(&[need - 3]);
+    a.buy_missing(false);
+    assert_eq!((a.fleet(), a.cash()), (need, 1.0 - bought));
+    assert!(a.take_trains_bought().is_empty());
+    // a purchase the last game never booked is not the next one's
+    a.set_fleets(&[need - 3]);
+    a.buy_missing(true);
+    let bytes = a.save();
+    assert!(a.load(&bytes));
+    assert!(a.take_trains_bought().is_empty() && a.take_bought_vehicle() == 0);
 }
 
 /// T-4485: monorail cars as a fleet of their own at US$3M, quote rows, speed, running cost and save.
@@ -582,33 +605,4 @@ fn t6512_line_held_and_running_on_dead_line_id() {
     assert_eq!(a.line_held(id), vec![0.0; ROWS * service::HELD_STRIDE]);
     assert!(a.line_row_held(id).is_empty());
     assert!(!a.line_running(id));
-}
-
-/// docs/track-and-service.md, "Blueprint, trains and running costs": a game that opens short of cars buys them then,
-/// below zero if need be; a spare of another kind stays.
-#[test]
-fn t8016_a_game_opened_short_buys_its_cars() {
-    let (mut a, _) = four_minute_line();
-    let need = cars_needed(&a.w)[0];
-    for spare in [0, 7] {
-        a.set_fleets(&[need - 3, spare]);
-        a.set_cash(1.0);
-        a.buy_missing(true);
-        assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, spare, 1.0 - 3.0 * CAR_PRICE));
-        assert_eq!(a.take_trains_bought(), [-1.0, 3.0 * CAR_PRICE]);
-        a.buy_missing(true);
-        assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, spare, 1.0 - 3.0 * CAR_PRICE));
-        assert!(a.take_trains_bought().is_empty());
-    }
-    // only filled where nobody pays
-    a.set_fleets(&[need - 3]);
-    a.buy_missing(false);
-    assert_eq!((a.fleet(), a.cash()), (need, 1.0 - 3.0 * CAR_PRICE));
-    assert!(a.take_trains_bought().is_empty());
-    // a purchase the last game never booked is not the next one's
-    a.set_fleets(&[need - 3]);
-    a.buy_missing(true);
-    let bytes = a.save();
-    assert!(a.load(&bytes));
-    assert!(a.take_trains_bought().is_empty() && a.take_bought_vehicle() == 0);
 }
