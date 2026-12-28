@@ -166,7 +166,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   track starts to widen. Tracks and trains can show past its edges there (L3 gap, a-2026-12-19-7 and a-2026-12-18-12).
   Once the added spacing exceeds one track's width, a see-through gap
   opens between them (a pale middle with a thin centre line on high-speed doubles) and the crossovers its trains take
-  are drawn in its colour across it. One-track line strokes on a double, and singles within 30 m of a joint with a double, shift toward the double's middle by what the double narrows by (`lineShiftPx` in `map/bandConstants.ts`, T-7025), so splits and station approaches start flush with the double's drawn tracks while trains stay on their true rails. As spacing grows from 10 to 16 px the width narrows to 1.92 m
+  are drawn in its colour across it. As spacing grows from 10 to 16 px the width narrows to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
   between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A

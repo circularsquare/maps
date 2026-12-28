@@ -1,7 +1,7 @@
 //! What a stop costs in each place it can go, and which place wins: every one priced as the round trip its commit builds.
 
 use super::crossovers::{detour::DETOUR_TIME_S, CycleInput};
-use super::platforms::{on_track_ok, route_base, routing_base, settle_edit, unrouted, RouteMemo, SlotPrice};
+use super::platforms::{near_limit, on_track_ok, route_base, routing_base, settle_edit, unrouted, RouteMemo, SlotPrice};
 use super::*;
 use crate::track::net::{EditFrom, PathEntry};
 use crate::track::runs::Runs;
@@ -298,14 +298,31 @@ fn price_slots(
                 let place = placed(i, line);
                 let ld = &place.ld;
                 let view = from.see(net, ld);
-                let route = |limit| route_base(net, id, std::borrow::Cow::Borrowed(place.routed()), view, limit);
-                let (mut result, cut, mut seed) = route(limit);
+                let near = if auto_xo { near_limit(net, id, place.routed(), view) } else { f64::INFINITY };
+                let route = |limit, near| route_base(net, id, std::borrow::Cow::Borrowed(place.routed()), view, limit, near);
+                let (mut result, cut, mut seed) = route(limit, near);
                 let mut priced = price(ld, &result, xo_limit);
-                if cut && result.is_err() && priced.as_ref().is_some_and(|(cost, _)| !to_beat.better_than(*cost, 0.001)) {
+                // (the time a trip on existing track has to come to, to win or tie)
+                let last = priced.as_ref().map_or(limit, |(cost, _)| limit.min(cost.search_limit()));
+                // (neither one the limit cut away, nor a slower one behind a trip that waits, is known yet)
+                let unknown = cut && result.as_ref().map_or(true, |(_, trip)| RouteCost::may_hide(trip.past, limit));
+                let again = match &priced {
                     // It could win over new crossovers with its platforms free. The commit lays them from the platforms the
-                    // line stops at on existing track, so that route is needed after all, however slow.
-                    (result, _, seed) = route(f64::INFINITY);
-                    priced = price(ld, &result, xo_limit);
+                    // line stops at on existing track, so that route is needed after all, unless the commit too takes none
+                    // that slow.
+                    Some((cost, _)) if (limit < near || result.is_ok()) && !to_beat.better_than(*cost, 0.001) => Some((f64::INFINITY, near)),
+                    // New crossovers are looked for on built track first, so what they give can be slower than a way over
+                    // blueprint track that isn't near.
+                    _ if near < last && result.is_err() => Some((last, f64::INFINITY)),
+                    _ => None,
+                };
+                if let Some((limit, near)) = again.filter(|_| unknown) {
+                    let (found, _, searched) = route(limit, near);
+                    // (one that waits loses to new crossovers that give a trip that doesn't)
+                    if found.as_ref().is_ok_and(|(_, trip)| !RouteCost::may_hide(trip.past, limit)) {
+                        (result, seed) = (found, searched);
+                        priced = price(ld, &result, xo_limit);
+                    }
                 }
                 priced.map(|(cost, routed)| SlotPriced { cost, routed, route: RouteMemo { id, data: ld.clone(), result, seed } })
             })?;

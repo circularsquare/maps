@@ -11,8 +11,7 @@ import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX,
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
 import { CABLE_K, CABLE_WIDTH, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, pxPerUnitAt } from "./geo";
-import { StrokeBuilder } from "./trackStrokes";
-import { BAND_SHARE, acrossAt, bandGapPx, bandWidth, lineShiftPx, readRailOff } from "./bandConstants";
+import { BAND_SHARE, bandGapPx, bandWidth } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import rendererPartsSrc from "./rendererParts.ts?raw";
 import rendererDrawSrc from "./rendererDraw.ts?raw";
@@ -91,7 +90,7 @@ const spreadBody = /float lineSpreadPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.
 assert(widthEasedBody && growthBody && spreadBody, "STROKE_VS missing LINE_WIDTH_GLSL / LINE_SPREAD_GLSL");
 const shaderWidthEased = new Function("baseW", "lt", "muteW", "extra", "t", "cap", "mix", "min", widthEasedBody.replace(/^\s*float\s+/gm, "let ")) as (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number, mx: typeof mix, mn: typeof Math.min) => number;
 const shaderGrowth = new Function("G", "partAt", "clamp", growthBody) as (G: number, partAt: number, cl: typeof clamp) => number;
-const shaderSpread = new Function("g", "growth", "W", "ribbon", "max", spreadBody) as (g: number, growth: number, W: number, ribbon: number, max: typeof Math.max) => number;
+const shaderSpread = new Function("g", "growth", "W", "max", spreadBody) as (g: number, growth: number, W: number, max: typeof Math.max) => number;
 const twin = (name: string) => {
   const m = new RegExp(`float ${name}\\(([^)]+)\\) \\{ (return [^}]+;) \\}`).exec(STROKE_VS);
   assert(m, `STROKE_VS missing ${name}`);
@@ -100,10 +99,10 @@ const twin = (name: string) => {
 const glsl = {
   trafficWidth: twin("trafficWidth"),
   abs: Math.abs, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0,
-  StrokeEnd, lineShiftPx, int: Math.trunc,
+  StrokeEnd, int: Math.trunc,
   lineWidthEased: (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number) => shaderWidthEased(baseW, lt, muteW, extra, t, cap, mix, Math.min),
   lineGrowth: (G: number, partAt: number) => shaderGrowth(G, partAt, clamp),
-  lineSpreadPx: (g: number, growth: number, W: number, ribbon: number) => shaderSpread(g, growth, W, ribbon, Math.max),
+  lineSpreadPx: (g: number, growth: number, W: number) => shaderSpread(g, growth, W, Math.max),
 };
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
@@ -112,7 +111,7 @@ const quiet = {
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_places: false, u_place_scale: 0, vec3: () => ({ x: 0, y: 0, z: 0 }), placeAt: () => ({ z: 0 }), bandRow: (along: number) => along,
-  u_band: 0, a_rail_off: { x: 0, y: 0 },
+  u_band: 0,
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   busway: false, road: false, hsr: false,
@@ -887,7 +886,7 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
   let last: { w: number; expected: number } | undefined;
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
-    assert(Math.abs(lineGrowth(G, LANE_PART_PX) - z) < 1e-9, `lineGrowth(G, LANE_PART_PX) != laneState.grow at z=${zoom}`);
+    assert(Math.abs(glsl.lineGrowth(G, LANE_PART_PX) - z) < 1e-9, `lineGrowth(G, LANE_PART_PX) != laneState.grow at z=${zoom}`);
     const tw = kind.tram ? TRAM_WIDTH : 1;
     const ramp = lineRampPx(zoom, 1, 1), lt = share * G * tw, closed = placesClosed(ramp, G);
     const scale = (wmul: number) => sv.traffic ? trafficWidth(LINE_K * tw, wmul, closed) : LINE_K * tw * wmul;
@@ -895,7 +894,7 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
     const loneW = mix(baseW, lt * mute, t);
     const oneW = Math.min(cap || Infinity, loneW);
     const g = lane * G, growth = 1 - closed, spread = lineSpreadPx(g, growth, loneW);
-    assert(near(glsl.lineGrowth(G, loneW), lineGrowth(G, loneW)) && near(glsl.lineSpreadPx(g, growth, loneW, 0), spread), `GLSL spread twin differs at z=${zoom}`);
+    assert(near(glsl.lineSpreadPx(g, growth, loneW), spread), `GLSL spread twin differs at z=${zoom}`);
     const mk = (ln: number, bandOn = 0) => drawnOf({
       ...env({ kind: 1, traffic: sv.traffic, z, flags: 0, lane: ln, mode: 0, t, lt: share * G, G, width: ramp, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
       a_wmul: sv.wmul, u_mute: { x: mute }, u_cap: cap,
@@ -910,7 +909,7 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
     for (const bs of [0.5, 1]) {
       const rib = mk(lane, bs);
       const ribLoneW = cap > 0 ? mix(ramp * scale(1) * mute, lt * mute, t) : loneW;
-      const wantRib = lineSpreadPx(g, growth, ribLoneW, bs);
+      const wantRib = lineSpreadPx(g, growth, ribLoneW) * (1 - bs);
       assert(near(rib.pairW, wantRib), `${what}: ribbon (${bs}) pairW ${rib.pairW} != ${wantRib}`);
     }
     if (last) assert(Math.abs(pair.w - last.w - (expectedW - last.expected)) <= 0.5, `${what}: width jump`);
@@ -1171,58 +1170,3 @@ for (const len of [0, 0.01, 0.5, 2, 10]) for (const [q0, q1] of [[1, 20], [20, 1
 }
 console.log(`strokeWidth: ${taperCases} T-7027 tapered-segment exactness & joint-continuity cases; ok`);
 
-// T-7025: two one-track strokes at +-g/2 shifted by lineShiftPx cover the pair stroke's outline at every zoom,
-// without changing the pair's width (lineSpreadPx unchanged); LINE_SHIFT_GLSL matches CPU; forward and reversed
-// StrokeBuilder rows at +2 m both shift toward the piece's middle via a_rail_off.
-{
-  const shiftBody = /float lineShiftPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
-  assert(shiftBody, "STROKE_VS missing LINE_SHIFT_GLSL");
-  assert(STROKE_VS.includes("shift += lineShiftPx(railOff * 16.0 * u_band_m, shiftGrowth, loneW);"), "STROKE_VS no longer pulls a stroke by lineShiftPx");
-  const gpuShift = new Function("doubleMidPx", "growth", "loneW", "abs", "sign", "lineSpreadPx", shiftBody) as (
-    doubleMidPx: number, growth: number, loneW: number, abs: typeof Math.abs, sign: typeof Math.sign, spread: typeof lineSpreadPx,
-  ) => number;
-  let t7025Cases = 0;
-  for (let zi = 180; zi <= 400; zi++) {
-    const zoom = zi / 20, lanes = laneState(zoom), { gap: G, t, share } = lanes;
-    const width = lineRampPx(zoom, 1, 1), lt = share * G;
-    for (const k of kinds) {
-      for (const state of ["plain", "muted", "selected"] as const) {
-        const muteW = state === "muted" ? 0.45 : 1, extra = state === "selected" ? 2 : 0;
-        const lineK = LINE_K * (k.tram ? TRAM_WIDTH : 1);
-        const loneW = Math.max(1, (width * lineK * muteW + extra) * (1 - t) + lt * (k.tram ? TRAM_WIDTH : 1) * t);
-        const growth = 1 - placesClosed(width, G);
-        for (const lane of [1, 2.5, 3]) {
-          const g = lane * G;
-          const pairHalf = 0.5 * (loneW + lineSpreadPx(g, growth, loneW));
-          for (const side of [-1, 1]) {
-            const truePos = side * 0.5 * g;
-            const sCpu = lineShiftPx(-truePos, growth, loneW);
-            const sGpu = gpuShift(-truePos, growth, loneW, Math.abs, Math.sign, lineSpreadPx);
-            const what = `at z=${zoom} ${k.name} ${state} lane=${lane}`;
-            assert(near(sCpu, sGpu), `T-7025 GLSL ${sGpu} != CPU ${sCpu} ${what}`);
-            const centre = truePos + sCpu;
-            const outer = Math.abs(centre) + 0.5 * loneW;
-            assert(Math.abs(outer - pairHalf) < 1e-6, `T-7025 outline mismatch ${what}: outer=${outer} pairHalf=${pairHalf}`);
-            assert(Math.abs(centre - truePos) <= 0.5 * loneW + 1e-6, `T-7025 row misses its own rail ${what}: shift=${sCpu} halfW=${0.5 * loneW}`);
-            t7025Cases++;
-          }
-        }
-      }
-    }
-  }
-  // Sign test: a one-track row at +2 m (y = -2 in local y-down, mid = -2 m left of a->b) added forward and reversed
-  // shifts toward the piece's middle (y = 0, i.e. +y in local y-down) via a_rail_off.
-  const pts = Float64Array.from([0, -2, 0, 100, -2, 0]);
-  const across = Float32Array.from([-Math.PI / 2, -Math.PI / 2]); // unit (0, -1) = north = left of east (+x)
-  const mid = Float32Array.from([-2, -2]); // -off_at = -2 m toward middle (south = +y)
-  for (const rev of [false, true]) {
-    const sb = new StrokeBuilder(true, 0, false, true);
-    sb.add(pts, 1, 1, 0, rev, 0, 0, 0, undefined, across, mid);
-    const s = sb.build();
-    const axis = acrossAt(s.band, 0, 0, s.seg);
-    const shift = lineShiftPx(readRailOff(s.band!, 0, 0), 0, 10);
-    // axis * shift must point in +y (toward y = 0 from y = -2).
-    assert(axis.y * shift > 1.9, `T-7025 sign rev=${rev}: shift vector (${axis.x * shift}, ${axis.y * shift}) should move toward middle (+y)`);
-  }
-  console.log(`strokeWidth: ${t7025Cases} T-7025 outline & sign cases; ok`);
-}

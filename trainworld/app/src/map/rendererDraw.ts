@@ -191,7 +191,6 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.bandShiftM = rnd.bandPx / (pxPerUnitAt(zoom) * kAtY(0));
   rnd.bandOn = bandOn;
   rnd.placesClosed = setup.closed;
-  rnd.bandMPx = bandOn * pxPerUnitAt(zoom) * kAtY(0);
   rnd.pickEase = {
     lt: lanes.share * lanes.gap,
     extra: c.wSel / dpr,
@@ -483,7 +482,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, towerSizes(c), "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)
-    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, places: rnd.lines!.placeTex!.tex, placeScale: c.setup.placed ? rnd.placeScale : undefined, closed: c.setup.closed, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
+    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, places: rnd.lines!.placeTex!.tex, placeScale: c.setup.placed ? rnd.placeScale : undefined, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1 });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
     rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, places: rnd.lines!.placeTex!.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode === 5 ? 0 : c.paintCode) }); // view: trackOverlay

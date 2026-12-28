@@ -12,7 +12,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{slide_spot, Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, TurnNeed, View};
+use crate::track::net::{slide_spot, Candidate, Candidates, Cycle, CycleRuns, EditFrom, HopBounds, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, TurnNeed, View};
 use crate::track::pair_walk::placement::Walk;
 use crate::track::shunt::{FarTurn, WalkAction, XoStretch};
 use crate::track::stubturn::Passed;
@@ -138,6 +138,10 @@ fn propose_cands(mid: MidRun, closed_on_track: bool) -> Candidates {
 pub(in crate::track) type CycleSeed = (CycleInput, Option<Cycle>);
 pub(super) type Known = Option<([usize; 8], CycleInput, Option<Cycle>)>;
 
+fn crosses(trip: &Cycle, singles: &[u32]) -> bool {
+    trip.runs.iter().flatten().any(|&p| singles.contains(&path_edge(p)))
+}
+
 pub(super) fn seed_known(out: &Laid, seed: Option<CycleSeed>) -> Known {
     seed.map(|(inp, cy)| (out.mark(), inp, cy))
 }
@@ -260,6 +264,31 @@ impl TrackApi {
         let answer = self.w.net.route_cycle(&out.runs(inp));
         *known = Some((mark, inp.clone(), answer.clone()));
         answer
+    }
+
+    /// `existing_cycle` for an edit, which looks for new crossovers before a very long way round: None says only that
+    /// no trip is near (`near_limit`), which is no answer to keep where the limit cut the search short. Where a near one
+    /// waits on something unbuilt, it is `existing_cycle` after all.
+    fn existing_near(&self, inp: &CycleInput, out: &Laid, known: &mut Known) -> Option<Cycle> {
+        let mark = out.mark();
+        if known.as_ref().is_some_and(|(m, input, _)| *m == mark && input == inp) {
+            return self.existing_cycle(inp, out, known);
+        }
+        let (net, runs) = (&self.w.net, out.runs(inp));
+        let (found, cut, limit) = HopBounds::scoped(net, || {
+            let limit = net.near_limit(&runs);
+            let (found, cut) = net.route_cycle_bounded(&runs, limit);
+            (found, cut, limit)
+        });
+        let ended = found.is_none() && !cut;
+        let near = found.filter(|cy| cy.cost_s < limit);
+        if near.as_ref().is_some_and(|cy| RouteCost::may_hide(cy.past, limit)) {
+            return self.existing_cycle(inp, out, known);
+        }
+        if ended || near.is_some() {
+            *known = Some((mark, inp.clone(), near.clone()));
+        }
+        near
     }
 
     #[cfg(test)]
@@ -767,7 +796,8 @@ impl TrackApi {
     /// again. An edit (`MidRun::Lay`) lays all a found trip needs before it searches again, where each earns its place
     /// (`lay_rest`). The other modes search after each, since what they may lay changes once a cycle closes. Mid-run
     /// lane-change candidates as `mid` allows. Err with the stops either side of a candidate no room was found for when no
-    /// cycle closes without it.
+    /// cycle closes without it. Until an edit's line has a trip, only a near one stops it from laying (`existing_near`),
+    /// and it is refused only once the whole search has found none either.
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         // A crossover laid at a track end for one line of an old save moves the lines mended after it, so a load lays one
         // there only for a line nothing else could mend.
@@ -784,11 +814,16 @@ impl TrackApi {
         for _ in 0..LAY_ROUNDS {
             cands.laid_for = laid_for.iter().filter_map(|x| x.0.turn()).collect();
             let mut now = read.past_splits(&out.ops[read_at..]);
-            let mut existing = self.existing_cycle(&now, out, known);
+            let existing = if mid == MidRun::Lay && best_closed.is_none() {
+                self.existing_near(&now, out, known)
+            } else {
+                self.existing_cycle(&now, out, known)
+            };
             let since = out.singles.len() - mark_closed[5];
             if let Some(ex) = &existing {
                 let rank = self.w.net.laid_rank(&now.runs(), ex);
-                if best_closed.is_none_or(|b| rank.better_than(b, must_save(b, since))) {
+                // (cutting a piece to lay one changes a trip's seconds by rounding alone)
+                if best_closed.is_none_or(|b| rank.better_than(b, must_save(b, since)) && crosses(ex, &out.singles[mark_closed[5]..])) {
                     best_closed = Some(rank);
                     mark_closed = out.mark();
                 }
@@ -807,24 +842,20 @@ impl TrackApi {
                 p.filter(|p| !p.laid.is_empty() && p.cycle.rank().better_than(b, must_save(b, since + p.laid.len())))
             });
             let Some(p) = more.or_else(|| self.w.net.propose_cycle(&out.runs(&now), &mut cands)) else {
-                if best_closed.is_some() && out.singles.len() > mark_closed[5] {
-                    self.unlay_to(out, mark_closed);
-                }
-                if refused.is_none() && best_closed.is_none() && refuse {
-                    return self.name_short(&out.runs(&now), &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
-                }
-                if best_closed.is_some() {
+                if self.end_trip(&now, best_closed.is_some(), mark_closed, out, known) {
                     return Ok(());
+                }
+                if refused.is_none() && refuse {
+                    return self.name_short(&out.runs(&now), &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
                 }
                 return refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)));
             };
             let Some(&c) = p.laid.first() else {
-                if best_closed.is_some() && out.singles.len() > mark_closed[5] {
-                    self.unlay_to(out, mark_closed);
-                    laid_for.retain(|x| x.1 < out.singles.len());
-                    now = read.past_splits(&out.ops[read_at..]);
-                    existing = self.existing_cycle(&now, out, known);
-                }
+                // (not by `p`, which looks on built track first: the line runs its quickest trip on all it may use)
+                self.end_trip(&now, best_closed.is_some(), mark_closed, out, known);
+                laid_for.retain(|x| x.1 < out.singles.len());
+                now = read.past_splits(&out.ops[read_at..]);
+                let existing = self.existing_cycle(&now, out, known);
                 let least = best_closed.map_or(0.0, |b| must_save(b, 1)).max(crate::track::params::XO_TIE_S);
                 if let Some(after) = existing.and_then(|ex| self.lay_far_end(&now, &ex, built, least, out)) {
                     now = read.past_splits(&out.ops[read_at..]);
@@ -876,13 +907,21 @@ impl TrackApi {
                 }
             }
         }
-        if best_closed.is_some() && out.singles.len() > mark_closed[5] {
-            self.unlay_to(out, mark_closed);
-        }
-        if best_closed.is_some() {
+        if self.end_trip(&read.past_splits(&out.ops[read_at..]), best_closed.is_some(), mark_closed, out, known) {
             return Ok(());
         }
         refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)))
+    }
+
+    /// Whether the line has a trip as `lay_input` ends: one had `closed` at `mark`, or one runs now. The crossovers laid
+    /// since come off unless that one crosses any: laid when no trip was near, they can leave the long way the quicker.
+    fn end_trip(&mut self, now: &CycleInput, closed: bool, mark: [usize; 8], out: &mut Laid, known: &mut Known) -> bool {
+        let trip = if closed { None } else { self.existing_cycle(now, out, known) };
+        let runs = closed || trip.is_some();
+        if runs && out.singles.len() > mark[5] && !trip.is_some_and(|cy| crosses(&cy, &out.singles[mark[5]..])) {
+            self.unlay_to(out, mark);
+        }
+        runs
     }
 
     /// Lay what is left of trip `p` once its first crossover is there. False where the trip can't be followed to its end
@@ -905,7 +944,7 @@ impl TrackApi {
             return trip.is_some();
         }
         let now = read.past_splits(&out.ops[read_at..]);
-        let Some(all) = self.existing_cycle(&now, out, known).map(|cy| self.w.net.laid_rank(&now.runs(), &cy)) else { return false };
+        let Some(all) = self.existing_near(&now, out, known).map(|cy| self.w.net.laid_rank(&now.runs(), &cy)) else { return false };
         let at: Vec<usize> = laid_for[first..].iter().map(|x| x.1).chain([out.singles.len()]).collect();
         (0..n).all(|i| self.earns(&now, out, &out.singles[at[i]..at[i + 1]], 1, all))
             && (n == 1 || self.earns(&now, out, &out.singles[at[0]..], n, all))
@@ -979,8 +1018,10 @@ impl TrackApi {
         })
     }
 
-    fn terminal_scissors(&mut self, l: u32, built: bool, view: View, out: &mut Laid, known: &mut Known) {
-        let existing = CycleInput::line(&self.w.net, l, out.line_view(view)).and_then(|inp| self.existing_cycle(&inp, out, known));
+    /// `near`: before an edit lays the line's crossovers, which a whole search would hold up.
+    fn terminal_scissors(&mut self, l: u32, built: bool, near: bool, view: View, out: &mut Laid, known: &mut Known) {
+        let existing = CycleInput::line(&self.w.net, l, out.line_view(view))
+            .and_then(|inp| if near { self.existing_near(&inp, out, known) } else { self.existing_cycle(&inp, out, known) });
         // (a drawn leg can't stand in for the built one a running line lost, where that is built again now)
         let legs = View::of_built(view.built_only && built);
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy, legs)) {
@@ -1016,15 +1057,20 @@ impl TrackApi {
         let mut known = seed_known(out, seed);
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
-            self.terminal_scissors(l, built, view, out, &mut known);
+            self.terminal_scissors(l, built, mid == MidRun::Lay, view, out, &mut known);
         }
         let Some(inp) = CycleInput::line(&self.w.net, l, out.line_view(view)) else { return Ok(()) };
-        let before = out.singles.len();
+        let before = out.mark();
         let res = self.lay_input(&inp, built, mid, refuse, out, &mut known);
-        self.write_cycle_runs(l, force || !had_path || out.singles.len() > before, view, out, &mut known);
+        let laid = out.singles.len() > before[5];
+        self.write_cycle_runs(l, force || !had_path || laid, view, out, &mut known);
+        if laid && !self.runs_join(l) {
+            // A broken line leaves no part of a set of crossovers behind.
+            self.unlay_to(out, before);
+        }
         if !had_path && !self.w.net.line_path(l).is_empty() {
             let before_sc = out.singles.len();
-            self.terminal_scissors(l, built, view, out, &mut known);
+            self.terminal_scissors(l, built, false, view, out, &mut known);
             if out.singles.len() > before_sc {
                 self.write_cycle_runs(l, true, view, out, &mut known);
             }
@@ -1110,7 +1156,7 @@ impl TrackApi {
             if relay.running && self.runs_join(line) {
                 let mut known = seed_known(laid, None);
                 if !self.w.net.line_path(line).is_empty() {
-                    self.terminal_scissors(line, built, view, laid, &mut known);
+                    self.terminal_scissors(line, built, false, view, laid, &mut known);
                 }
                 if let Some(inp) = CycleInput::line(&self.w.net, line, laid.line_view(view)) {
                     let _ = self.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);

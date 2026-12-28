@@ -1950,9 +1950,16 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
   An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A full hop or a row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
-  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs with `route_cycle_under` on
-  existing track (bounded by the best cycle found so far) and `propose_cycle` where crossovers are needed, picking the
-  cheapest cycle in seconds (run 0 wins ties). A crossover that saves more than 20 s is laid once the place is picked,
+  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
+  picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a
+  waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
+  new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
+  crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may
+  hide a slower one on built track (`RouteCost::may_hide`), so existing track is then searched without the limit before any new crossover. Without that order, a waypoint one row off its
+  place, which makes the line double back, holds the search until it runs out of memory. A stop still weighs the first two by cost, where
+  a waypoint takes existing track first. Crossovers laid for it stay only if the line's final trip crosses one (`end_trip`), and an edit whose
+  line ends up with no trip leaves none behind (`lay_line`). With Auto-build
+  crossovers off, and when a save opens, existing track is searched without that limit first. A crossover that saves more than 20 s is laid once the place is picked,
   as for a stop (D1), so a hop that would win only with a new crossover isn't found. A waypoint on a piece that a new
   crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
   hop between the two stops it names. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches

@@ -4,7 +4,6 @@ import { PLACE_STRIDE, placeAt, placeRests } from "./linePlace";
 // worker-only imports, so the page's bundle never takes `networkLines.ts`.
 
 import { kAtY, type Anchor, type Pts } from "./geo";
-import { lineSpreadPx } from "./strokeWidth";
 
 /** Two lines side by side are this share of the line width ramp apart (Anita, 2026-10-29) */
 export const BAND_SHARE = 0.8;
@@ -26,16 +25,13 @@ export const bandGapPx = (slotPx: number) => Math.min(BAND_GAP_PX, BAND_GAP_SHAR
 
 const SCALE = 32767;
 // A segment's words: two an end (track: the vertex tangent; a line: its first place row, low then high), then a word an
-// end each of how many looks that row has (0: no place), the across axis and the rail offset.
-const END = 2, LOOKS = 2 * END, AXES = LOOKS + 2, RAIL_OFF = AXES + 2;
-/** Rail offset range stored per segment end in `a_rail_off` (Int16 normalized: ~0.5 mm steps; island doubles reach ~13 m). */
-export const RAIL_OFF_RANGE_M = 16;
-export const BAND_STRIDE = RAIL_OFF + 2;
+// end each of how many looks that row has (0: no place) and the across axis.
+const END = 2, LOOKS = 2 * END, AXES = LOOKS + 2;
+export const BAND_STRIDE = AXES + 2;
 /** All read as normalized floats: some Android phones likely misread signed 16-bit integer attributes (notes/T-7408.md). */
 export const BAND_ATTRS = [
   { name: "a_ends", offset: 0, size: 4 },
   { name: "a_looks_across", offset: LOOKS, size: 4 },
-  { name: "a_rail_off", offset: RAIL_OFF, size: 2 },
 ];
 
 const STEP = Math.PI / SCALE, MIN_NORMAL = 0.05;
@@ -53,15 +49,6 @@ export function mixAxis(a: number, b: number, t: number) {
 
 export function writeAcross(b: Int16Array, i: number, side: number, angle: number) {
   b[i * BAND_STRIDE + AXES + side] = Number.isFinite(angle) ? 1 + ((Math.round(angle / STEP) % SCALE + SCALE) % SCALE) : 0;
-}
-
-export function writeRailOff(b: Int16Array, i: number, side: number, metres: number) {
-  const clamped = Math.max(-RAIL_OFF_RANGE_M, Math.min(RAIL_OFF_RANGE_M, metres));
-  b[i * BAND_STRIDE + RAIL_OFF + side] = Math.round((clamped / RAIL_OFF_RANGE_M) * SCALE);
-}
-
-export function readRailOff(b: Int16Array, i: number, side: number) {
-  return (b[i * BAND_STRIDE + RAIL_OFF + side] / SCALE) * RAIL_OFF_RANGE_M;
 }
 
 // An axis has no sign. Turn it to each segment's left so reversing swaps passes but keeps both rail points.
@@ -192,14 +179,6 @@ export function sameBands(a: Int16Array, first: number, b: Int16Array, other: nu
   }
   return true;
 }
-
-/** How far, px, a line stroke whose double's middle is `doubleMidPx` off is pulled toward it by what the double narrows by:
- * shared by STROKE_VS, drawnJoins.ts and pick.ts. */
-export const lineShiftPx = (doubleMidPx: number, growth: number, loneW: number) =>
-  doubleMidPx !== 0 && growth < 1 ? Math.sign(doubleMidPx) * (Math.abs(doubleMidPx) - 0.5 * lineSpreadPx(2 * Math.abs(doubleMidPx), growth, loneW, 0)) : 0;
-export const LINE_SHIFT_GLSL = `float lineShiftPx(float doubleMidPx, float growth, float loneW) {
-  return doubleMidPx != 0.0 && growth < 1.0 ? sign(doubleMidPx) * (abs(doubleMidPx) - 0.5 * lineSpreadPx(2.0 * abs(doubleMidPx), growth, loneW, 0.0)) : 0.0;
-}`;
 
 /** The stroke a train rides on a piece of track: its line's segments `[first, end)`, along the shares `from` to `to` of the
  * piece (0 at its end a, 1 at b), from b to a where `rev` */

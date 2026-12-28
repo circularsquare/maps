@@ -2,7 +2,7 @@
 // T-7029, T-7148: I5's drawn join check places every stroke end where STROKE_VS draws it, with the shader's own drawn spread allowance 0.5 * |S_a - S_b| and visible gap threshold max(1 px, 0.25 * min width).
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
-import { newBand, writePlace, writeRailOff } from "./bandConstants";
+import { newBand, writePlace } from "./bandConstants";
 import { PLACE_KEYS, PLACE_SCALE, placeScale, PLACE_STRIDE } from "./linePlace";
 import { bandView, drawnEnd, drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
 import { kAtY, pxPerUnitAt, WORLD_ANCHOR } from "./geo";
@@ -10,13 +10,17 @@ import type { LineEntry } from "./networkLines";
 import { F_BLUEPRINT, LANE_ONE, type Strokes } from "./networkTypes";
 import { LINE_PAIR, LINE_STROKE } from "../workers/railPolylines";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
-import { LINE_K, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, LINE_SPREAD_GLSL, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-const closeView: BandView = { zoom: 15.7, placeScale: placeScale(15.7, 1), px: 1, line: 8.58, closed: 1, perM: 1, G: 4 };
+const growthBody = /float lineGrowth\([^{]+\{([\s\S]*?)\n\}/.exec(LINE_SPREAD_GLSL)?.[1];
+assert(growthBody, "LINE_SPREAD_GLSL missing lineGrowth");
+const lineGrowth = (G: number, partAt: number) => (new Function("G", "partAt", "clamp", growthBody) as (g: number, p: number, clamp: (x: number, a: number, b: number) => number) => number)(G, partAt, (x, a, b) => Math.min(b, Math.max(a, x)));
+
+const closeView: BandView = { zoom: 15.7, placeScale: placeScale(15.7, 1), px: 1, line: 8.58, closed: 1, G: 4 };
 /** An end drawn `metres` along its axis from its stroke. */
 const end = (y: number, lane: number, metres: number, lineK = LINE_K): DrawnEnd => ({
   x: 0,
@@ -26,8 +30,8 @@ const end = (y: number, lane: number, metres: number, lineK = LINE_K): DrawnEnd 
     const width = v.line * lineK;
     const growth = lineGrowth(v.G, width);
     return {
-      shift: metres * v.perM,
-      spread: lineSpreadPx(lane * v.G, growth, width, 0),
+      dy: metres * v.px,
+      spread: lineSpreadPx(lane * v.G, growth, width),
       width,
     };
   },
@@ -63,8 +67,8 @@ const g7 = joinGapPx(end(0, 0, 0, LINE_K * TRAM_WIDTH), end(1.5, 0, 0, LINE_K * 
 assert(g7.threshold === 1 && Math.abs(g7.gap - 1.5) < 1e-9 && g7.gap > g7.threshold, `1.5 px step on 4 px tram line should hit 1 px floor, got ${g7.gap} / ${g7.threshold}`);
 
 // 8. T-7147 at growth 0.5: single pulled to S_pair / 2 from a pair's middle reads 0 px.
-const halfGrowthView: BandView = { ...closeView, zoom: 16.8, px: 2.09, perM: 2.09, G: 8.36 };
-const sPair = lineSpreadPx(1 * halfGrowthView.G, lineGrowth(halfGrowthView.G, halfGrowthView.line * LINE_K), halfGrowthView.line * LINE_K, 0);
+const halfGrowthView: BandView = { ...closeView, zoom: 16.8, px: 2.09, G: 8.36 };
+const sPair = lineSpreadPx(1 * halfGrowthView.G, lineGrowth(halfGrowthView.G, halfGrowthView.line * LINE_K), halfGrowthView.line * LINE_K);
 const g8 = joinGapPx(end(0, 1, 0), end(-0.5 * sPair / halfGrowthView.px, 0, 0), halfGrowthView);
 assert(Math.abs(g8.gap) < 1e-9, `single at S_pair / 2 from pair middle at growth 0.5 should read 0, got ${g8.gap}`);
 
@@ -88,7 +92,6 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     const before = makeRow(0, 0, 23, 0, 0, 0, [0, y, 0, 100 * k, y, 0]);
     const after = makeRow(0, 1, 23, 0, -1, 0, [100 * k, y, 0, 200 * k, y, 0]);
     const band = newBand(2);
-    writeRailOff(band, 1, 0, side * 3.5);
     const lane = Math.round(1.75 * LANE_ONE);
     const line = { key, rows: [before, after], strokes: [pair] };
     const cut = {
@@ -99,8 +102,6 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
       },
     } as unknown as LineEntry;
     const check = () => drawnJoinBreaks(new Map([[1, line]]), new Map([[1, cut]]), Uint32Array.of(1));
-    const gaps = check();
-    assert(!gaps.length, `lone member at 7 m cut: ${JSON.stringify(gaps)}`);
 
     // An empty path entry between the rows must not hide a displaced stroke.
     after.entry = 2;
@@ -175,8 +176,8 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
       }
       const open = bandView(k, 17.2);
       for (const e of [a, b]) {
-        const { shift, dx, dy } = e.at(open);
-        assert(Math.abs(shift) + Math.abs(dx!) + Math.abs(dy!) === 0, "each end is on its own track once bundles are open");
+        const { dx, dy } = e.at(open);
+        assert(Math.abs(dx!) + Math.abs(dy!) === 0, "each end is on its own track once bundles are open");
       }
       assert(Math.abs(joinGapPx(a, b, open).gap - 12 * k * open.px) < 1e-2, "ends 12 m apart are drawn 12 m apart once bundles are open");
     }

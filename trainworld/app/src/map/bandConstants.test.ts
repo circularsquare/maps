@@ -1,11 +1,10 @@
 // The band record and the widths of lines side by side (T-5398). Run with: npm run test:ts --prefix trainworld/app src/map/bandConstants.test.ts
-import { acrossAt, BAND_SHARE, BAND_STRIDE, bandGapPx, bandWidth, copyBands, joinBand, newBand, placeRow, readRailOff, sameBands, sameEnd, sampleOnStroke, strokeWalk, writeAcross, writePlace, writeRailOff, writeTrackTangent } from "./bandConstants";
+import { acrossAt, BAND_SHARE, BAND_STRIDE, bandGapPx, bandWidth, copyBands, joinBand, newBand, placeRow, sameBands, sameEnd, sampleOnStroke, strokeWalk, writeAcross, writePlace, writeTrackTangent } from "./bandConstants";
 import { PLACE_COPY_SCALE, PLACE_SCALE, PLACE_STRIDE, placeAt, placeScale } from "./linePlace";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { STROKE_VS } from "./rendererShaders";
-import oneWayMarksSrc from "./oneWayMarks.ts?raw";
-import { LINE_K, lineRampPx, lineWidthEased, TRACK_K, trafficWidth, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, lineRampPx, TRACK_K, trafficWidth, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -70,14 +69,6 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   assert(!sameBands(b, 0, b, 1, 1), "a changed axis is redrawn");
   joinBand(merged, 0, b, 0, 1);
   assert(near(acrossAt(merged, 0, 0, seg).x, 1) && acrossAt(merged, 0, 1, seg).y < -0.99999, "merged stroke keeps outer axes");
-  const ro = newBand(2);
-  const s = { count: 2, band: ro, seg: Float32Array.of(0, 0, 1, 0, 1, 0, 2, 0), colour: new Uint32Array(2), edge: new Uint32Array(2),
-    stretch: new Float32Array(2), level: new Float32Array(2), flags: new Float32Array(2), dist: new Float32Array(2) };
-  assert(!runBreak(s, 1), "equal zero rail_off does not break simplification");
-  writeRailOff(ro, 1, 1, 2);
-  assert(runBreak(s, 1) && !sameBands(ro, 0, ro, 1, 1), "changed rail_off breaks simplification so LOD never stretches a ramp");
-  joinBand(merged, 0, ro, 0, 1);
-  assert(Math.abs(readRailOff(merged, 0, 0)) < 1e-4 && Math.abs(readRailOff(merged, 0, 1) - 2) < 1e-3, "joinBand keeps outer rail_off");
 }
 
 // The words as the GPU hands them over (normalized 16-bit in 32-bit floats), through the shader's own `bandRow`.
@@ -97,7 +88,7 @@ for (const row of [0, 1, 0x7fff, 0x8000, 0x8001, 0xffff, 0x10000, 0x1ffff, 2 ** 
   assert(b.every((v) => v >= 0), `row ${row} has a negative word`);
 }
 {
-  assert(BAND_STRIDE === 10, "a segment's record is 20 bytes");
+  assert(BAND_STRIDE === 8, "a segment's record is 16 bytes");
   const track = newBand(1);
   writeTrackTangent(track, 0, 0, -0.6, 0.8);
   writeTrackTangent(track, 0, 1, 0.8, 0.6);
@@ -118,23 +109,6 @@ for (const kind of kinds) {
     assert(Math.min(kind, BAND_SHARE) - 1e-9 <= w && w <= Math.max(kind, BAND_SHARE) + 1e-9, `easing in stays between alone and band (kind ${kind})`);
   }
 }
-assert(oneWayMarksSrc.includes("nrm * lineShiftPx(a_along * u_band_m, 1.0 - u_place_closed, loneW)"), "a line's one-way chevrons are pulled as its stroke is");
-
-// T-7025 finding A: one-way arrows' loneW expression matches STROKE_VS's loneW and double shift (rail & tram, plain & selected).
-const arrowWExpr = /float loneW = (lineWidthEased\([^;]+\));/.exec(oneWayMarksSrc)?.[1];
-assert(arrowWExpr, "oneWayMarks missing loneW = lineWidthEased(...)");
-const arrowLoneW = new Function("u_line", "a_more", "u_ease", "extra", "lineWidthEased", "LINE_K", `return ${arrowWExpr.replace(/\$\{LINE_K\.toFixed\(\d+\)\}/g, "LINE_K")};`) as (
-  u_line: number, a_more: { z: number }, u_ease: { x: number; y: number; z: number }, extra: number, fn: typeof lineWidthEased, lineK: number,
-) => number;
-for (const tw of [1, TRAM_WIDTH]) {
-  for (const [wLine, G, t, extra] of [[10.6, 8, 0.33, 0], [10.6, 8, 0.33, 2], [8.58, 5, 0, 0], [12, 9.5, 0.83, 2]]) {
-    const lt = 0.6 * G;
-    const strokeW = lineWidthEased(wLine * tw * LINE_K, lt * tw, 1, extra, t, 0);
-    const arrowW = arrowLoneW(wLine, { z: tw }, { x: lt, y: extra, z: t }, extra, lineWidthEased, LINE_K);
-    assert(near(arrowW, strokeW), `oneWayMarks loneW ${arrowW} != STROKE_VS ${strokeW} (tw=${tw}, wLine=${wLine}, G=${G})`);
-  }
-}
-
 // T-5464: in the Traffic view a ribbon's slots are its lines' riders' widths side by side, and
 // each line's colour fills its slot less the casing's pixel (BAND_GAP_PX) whatever its track (tram, rail, high speed):
 // no bare track down the middle of thin tram bands, no high-speed band over its neighbours. Read from STROKE_VS's own

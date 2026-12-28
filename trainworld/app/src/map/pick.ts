@@ -19,7 +19,7 @@ import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
-import { acrossAt, BAND_SHARE, bandCount, lineShiftPx, placeRow, RAIL_OFF_RANGE_M, readRailOff } from "./bandConstants";
+import { acrossAt, BAND_SHARE, bandCount, placeRow } from "./bandConstants";
 import { placeAt } from "./linePlace";
 import { LINE_K, lineWidthEased, trafficWidth } from "./strokeWidth";
 import { floorAt } from "./buildingFloors";
@@ -169,15 +169,13 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const source = line ? net.lines : !bands && net?.track.seg === seg ? net.track : undefined;
   const rails = line ? ov.renderer.stationStyle.halfPitchPx : source ? ov.renderer.laneOffPx : 0;
   const lane = source?.lane;
-  const bandOn = ov.renderer.bandOn ?? 0, closed = ov.renderer.placesClosed ?? 0;
-  const G = line ? 2 * (ov.renderer.stationStyle?.halfPitchPx ?? 0) : 0;
-  const rawMPx = G > 0 ? G / (2 * LANE_HALF_M) : (bandOn > 0 ? ov.renderer.bandMPx / bandOn : 0);
+  const closed = ov.renderer.placesClosed ?? 0;
   const lineW = ov.renderer.slotPx, pe = ov.renderer.pickEase;
   const traffic = ov.renderer.trafficWidths; // view: ridersWidth
   const thins = line && traffic;
   const place = line && bands ? ov.renderer.place : null;
   // the most any segment is moved, CSS px
-  let maxShift = (place ? ov.renderer.placeReach * ov.renderer.bandPx : 0) + (bands ? RAIL_OFF_RANGE_M * rawMPx : 0);
+  let maxShift = place ? ov.renderer.placeReach * ov.renderer.bandPx : 0;
   let near: Int32Array | null = null, nearCount = 0;
   // T-3420: what the player hid is passed over
   const skip = pickSkip.get(seg);
@@ -218,10 +216,6 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const a = rails && lane ? rails * lane[2 * i] / LANE_ONE : rails;
     const b = rails && lane ? rails * lane[2 * i + 1] / LANE_ONE : rails;
     const reach = half + 1 + (line ? Math.max(a, b) : 0);
-    const growth = !line || (!place && (flags & F_BLUEPRINT) !== 0) ? 1 : 1 - closed;
-    const o0 = bands ? lineShiftPx(readRailOff(bands, i, 0) * rawMPx, growth, loneW) : 0;
-    const o1 = bands ? lineShiftPx(readRailOff(bands, i, 1) * rawMPx, growth, loneW) : 0;
-    const om = Math.max(Math.abs(o0), Math.abs(o1));
     let ax = seg[i * 4], ay = seg[i * 4 + 1], bx = seg[i * 4 + 2], by = seg[i * 4 + 3];
     // how far each end is narrowed into a slot there, 0-1
     let share0 = 0, share1 = 0;
@@ -231,21 +225,16 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
       share0 = m0[2] * place.closed, share1 = m1[2] * place.closed;
     }
     if (at) {
-      const rl = (reach + om) * perPx;
+      const rl = reach * perPx;
       if ((ax > lx + rl && bx > lx + rl) || (ax < lx - rl && bx < lx - rl) || (ay > ly + rl && by > ly + rl) || (ay < ly - rl && by < ly - rl)) continue;
     }
     ov.toScreenInto(ax, ay, p, 0);
     ov.toScreenInto(bx, by, p, 2);
     let x0 = p[0], y0 = p[1], x1 = p[2], y1 = p[3];
-    const r = reach + om;
-    if ((x0 > px + r && x1 > px + r) || (x0 < px - r && x1 < px - r) || (y0 > py + r && y1 > py + r) || (y0 < py - r && y1 < py - r)) continue;
+    if ((x0 > px + reach && x1 > px + reach) || (x0 < px - reach && x1 < px - reach) || (y0 > py + reach && y1 > py + reach) || (y0 < py - reach && y1 < py - reach)) continue;
     // square to the track itself, as the stroke shader parts its rails
     if (place) ov.toScreenInto(seg[i * 4], seg[i * 4 + 1], p, 0), ov.toScreenInto(seg[i * 4 + 2], seg[i * 4 + 3], p, 2);
     const dx = p[2] - p[0], dy = p[3] - p[1];
-    if (om) {
-      const u = acrossAt(bands!, i, 0, seg, dx, dy), v = acrossAt(bands!, i, 1, seg, dx, dy);
-      x0 += u.x * o0, y0 += u.y * o0, x1 += v.x * o1, y1 += v.y * o1;
-    }
     const d = segD2(px, py, x0, y0, x1, y1);
     if (!line && !(d < Math.max(best, half * half))) continue;
     // T-5460: parted double track is still hit anywhere across its pair, but ranks by its nearer drawn track, so a
