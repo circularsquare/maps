@@ -271,10 +271,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
   - Context: {after:T-8158} Anita, 12-28: 'if i put it near the water, it's like assuming something about how i want the ramp and then saying a platform blocks it.' The river is closer than the 750 m ramp, so the game lifts the piece laid before into Fitler Square's platform. Replayed on her save; fix about 40 lines, notes/T-7581-maglev-ramps.md.
   - Goal: A lifted piece that hits something is dropped, shorter ramps are tried, and otherwise it says 'Not enough space for bridge ramps'.
-- T-8180 [P2] {L:other-modes} {waits:New modes' new pictures with a light gray middle (Anita's pick, 12-28), then T-7883 stage 4 on master} Maglev lines look different from regular ones zoomed out
+- T-8180 [P2] {L:other-modes} {waits:T-7883 stage 4 on master} Maglev lines look different from regular ones zoomed out
   - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
   - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
-- T-8181 [P2] {L:other-modes} {waits:New modes' plan, then T-7883 stage 4 on master} A cable runs straight between its towers and stations
+- T-8181 [P2] {L:other-modes} {waits:T-7883 stage 4 on master} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
