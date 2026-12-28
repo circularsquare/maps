@@ -1,5 +1,7 @@
 # T-8126 plan: a stop's station choices follow a new station nearby
 
+**Call made mid-build, 12-28 13:46 (orchestrator, answering t8126's question 1):** Option A, by the way that works today: hand back now with Fate: left: the game look. I resume you at once, and the runner opens a fresh game on your present code, on the port it tells you. Question: "The T-8126 edits, typecheck, stateRows.test.ts, and gates are all green. For the Done game run on :6114, play.mjs reload keeps the pre-edit Vite module cache (fetch /src/workers/clockQueries.ts returns the old file without lineStopPicks), and play.mjs stop/start are disallowed. Can you restart :6114 or allow a way to pick up the app edits in the open game? Option A: you restart :6114 and I run the probe and screenshot. Option B: report done with stateRows.test.ts and skip the live screenshot. I would pick Option A so we verify the UI fix live."
+
 **The check's three fixes, which win over the text below** (notes/T-8126-check.md): (1) `lineStopPicks` goes in
 `POLL_READS`, like `lineMarks`. (2) The query answers a `Float64Array`, so `stopPicksOf` converts with
 `Array.from(v.subarray(k, k + n), String)`. (3) The test cites `docs/ui-inspectors.md "Stops"`, which is a heading.
