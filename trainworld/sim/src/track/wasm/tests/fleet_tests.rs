@@ -3,12 +3,12 @@ use super::*;
 #[test]
 fn t7299_owned_fleets_replace_all_counts() {
     let mut a = api();
-    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     a.set_fleets(&[12, 11]);
-    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11, 12]);
-    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11]);
+    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11, 12, 13]);
+    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11, 12]);
     a.set_fleets(&[]);
     assert_eq!(a.fleets(), [0; FLEETS]);
 }
