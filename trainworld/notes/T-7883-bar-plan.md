@@ -57,6 +57,7 @@ Check that nothing keeps the mode bits in a byte: 256 is the ninth.
 
 - **Station: US$10M at any level**, over water too (mine, 12-26). `station_flat` can't say "the same at every level": `None` for the share adds the train station's steps. Replace the pair of options by one enum with a case for each of today's three answers (train formula, flat plus its steps, share of a train station) and a fourth, flat everywhere. The other kinds' prices stay to the bit.
 - **Track**: US$10M a km, towers included, one number in place of 7.0 in `CABLE_TRACK`. Anita's yes, 12-28.
+- **Upkeep** (added 12-28 after the pictures; this plan had left it out): US$10k a km at every level (`upkeep: 0.2` of the viaduct's 50k, `upkeep_cut` 0), a station US$2k plus US$10 a rider, as a port. Hers, 12-24 ("okay upkeep seems fine"), notes/T-7581-plan.md "Upkeep by use" and the sheet.
 - `trackSpecs.ts` is written by `write_track_specs`; if the app prices a station itself anywhere, it takes the same case.
 
 ## 5. Refusals
