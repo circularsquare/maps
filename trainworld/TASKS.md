@@ -531,18 +531,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8094 [P2] {L:real-networks} One station per place when OSM names each platform
   - Context: Found by T-8073's trial builds: Sydney gets 119 stations too many at 75 places and Melbourne 286 at 211 (Central is 15 stations), and 11 of 37 and 23 of 171 lines repeat another. With platforms joined, Melbourne's trains are one station off the real count. notes/T-8073.md in tree t8073.
   - Goal: Sydney and Melbourne build within a few stations of the real count, and no shipped city changes for the worse
-- T-8101 [P2] {L:real-networks} A route's tagged interval isn't run once per pattern
+- T-8101 [P2] {L:real-networks} {after:T-8094} Frankston and Belgrave trains run about as often as they really do
   - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
-  - Goal: Five routes checked against real timetables run within a third of their real peak
-- T-8102 [P2] {L:real-networks} {after:T-8094} The network builder leaves room to turn at line ends
+  - Goal: Frankston and Belgrave run within a third of their timetables' peak, and no other route changes
+  - Other: Plan: notes/T-8101-plan.md; five looked-up routes showed that no general rule fits
+- T-8102 [P1] {L:real-networks} {after:T-8094} The network builder leaves room to turn at line ends
   - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
-  - Goal: Chicago's three left-out lines build and run, and no shipped city runs fewer lines on a rebuild
+  - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
+  - Other: Plan: notes/T-8102-plan.md; diagnosis notes/T-8105.md
 - T-8103 [P2] {L:real-networks} {after:T-8094} A refused turnback says why, and another one is tried
   - Context: notes/T-7549-ends.md, fix 3: mend.rs cycle_line lays one crossover, throws the refusal away and drops the line. Leave that turn out, search again, return the reason. Look first at one RadiusTooSmall and one NodeHeading case. 7 trial lines, and about 35 of the shipped cities' on a rebuild. Opus.
   - Goal: No line is left out while its end has another place to turn, and each one left out has its reason in the report
-- T-8105 [P2] {L:real-networks} Lines ending on a city loop find their way back
-  - Context: Built with one station per place (T-8094), Sydney's T2 and T3 end at Museum on the City Circle and are left out: NoWayBack, with no turnback refused. With platforms as separate stations they ran. Melbourne tram 11 gives the same reason. Builds: scratch/t8073/realnet (before) and realnet-t8094b (after).
-  - Goal: Sydney T2 and T3 and Melbourne 11 run in a trial build
+  - Other: Plan: notes/T-8103-plan.md, after T-7751 landing 2 (same files)
 
 ## Held features
 

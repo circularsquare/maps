@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8105 [P2] {L:real-networks} Lines ending on a city loop find their way back (2026-12-27): closed without code: covered by T-8102: the loop isn't the cause, Museum keeps two stops 102 m apart on one track (notes/T-8105.md)
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens (2026-12-27): closed without code: measured: colors come from estimates after 52 s on the smoke's save, final trips after 158 s; the smoke now fails when they come only with the final trips (05f17e497)
 - T-8070 [P2] {L:other-modes} Statistics split metro and intercity from other trains (2026-12-27): Station departures with their filter, the transit share bars and the trip explorer go by a line's type, so Metro and Intercity stand apart from Train under the 0.6 rules. The map's Show, owned cars and achievements still count both as trains. Close check (Neon): done.
 - T-8069 [P4] {L:small-fixes} Four outdated statements about demand in docs and comments (2026-12-27): The last two of the four outdated statements, in network.rs and kernel/tests.rs, are corrected. Close check (Neon): done.
