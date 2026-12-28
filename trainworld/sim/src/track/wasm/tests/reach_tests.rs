@@ -678,21 +678,39 @@ fn t6934_unrouted_new_line_no_turnback_room_refuses_no_room() {
     assert_eq!(a.line_stops(l), vec![st_a, st_b]);
 
     use crate::track::wasm::{crossovers::turns::turns_tests::split_singles_scene, stubturn_tests::propose};
-    for platform in [false, true] {
+    // A 400 m platform on the single at `y`, high speed track on the upper and the lower single, and whether a turn fits.
+    let cases = [
+        (None, [false, false], true),
+        // from right past the split: what is left of the throat beyond the platform is too short for a crossover
+        (Some((400.0, -10.0)), [false, false], false),
+        // 31 m past the split: room for regular track's curves, which a crossover onto a regular single has, not high speed's
+        (Some((431.0, 10.0)), [false, false], true),
+        (Some((431.0, 10.0)), [true, false], true),
+        (Some((431.0, 10.0)), [false, true], true),
+        (Some((431.0, 10.0)), [true, true], false),
+    ];
+    for (platform, fast, fits) in cases {
         let (mut a, w, e) = split_singles_scene([0, 0]);
-        if platform {
-            // 400 m from right past the split: what is left of the throat beyond it is too short for a crossover.
-            let leg = scenes::piece_near(&a, 400.0, -10.0);
-            assert_eq!(a.w.net.edge_tracks[leg as usize], 1);
-            assert_eq!(a.add_station_as(3, leg, 400.0, -10.0, 400, "S".into(), scenes::TEMPLATE_SINGLE, 1, 400.0, -20.0), 0, "{}", a.issues());
+        let single = |a: &TrackApi, e: u32| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1;
+        if let Some((x, y)) = platform {
+            let leg = scenes::piece_near(&a, x, y);
+            assert!(single(&a, leg));
+            assert_eq!(a.add_station_as(3, leg, x, y, 400, "S".into(), scenes::TEMPLATE_SINGLE, 1, x, 2.0 * y), 0, "{}", a.issues());
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
-        assert_eq!(propose(&a, &[w, e]).is_none(), platform, "a turn past the split is offered only where it fits");
+        let pieces: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| single(&a, e) && fast[usize::from(crate::track::wasm::test_util::mid_of(&a, e).1 < 0.0)])
+            .collect();
+        if !pieces.is_empty() {
+            assert_eq!(a.rebuild_pieces(&pieces, &[], 99.0, 2), 0, "{}", a.issues());
+        }
+        let case = format!("platform {platform:?}, high speed {fast:?}");
+        assert_eq!(propose(&a, &[w, e]).is_some(), fits, "a turn past the split is offered only where it fits: {case}");
         a.set_auto_crossovers(true);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Split".into()), 0, "{}", a.issues());
         assert_eq!([a.add_stop(l, w), a.add_stop(l, e)], [0, 0], "{}", a.issues());
-        assert_eq!(a.line_broken(l), platform);
+        assert_eq!(a.line_broken(l), !fits, "{case}");
         assert_eq!(a.line_stops(l), vec![w, e]);
     }
 }

@@ -922,9 +922,8 @@ impl Network {
             }
             let pcs: Vec<f64> = self.fit_shape(&self.edge_vertices(seg_a.edge)).pieces.iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
             let a_key = self.edge_recs[seg_a.edge as usize].recs()[0].key;
-            let a_fam = self.edge_kind[seg_a.edge as usize].spec().family;
+            let a_kind = self.edge_kind[seg_a.edge as usize];
             let a_v = self.v_cap(seg_a.edge);
-            let a_rmin = self.edge_kind[seg_a.edge as usize].spec().min_radius;
             for (fa, fb) in free {
                 let (a, b) = (fa.max(w0), fb.min(w1));
                 if b - a <= 1e-6 {
@@ -943,7 +942,7 @@ impl Network {
                         let best = chain_b
                             .iter()
                             .enumerate()
-                            .filter(|(_, sb)| self.edge_kind[sb.edge as usize].spec().family == a_fam)
+                            .filter(|(_, sb)| self.edge_kind[sb.edge as usize].spec().family == a_kind.spec().family)
                             .filter_map(|(bi, sb)| {
                                 let (s_b, _) = self.project(sb.edge, ax, ay);
                                 let b_key = self.edge_recs[sb.edge as usize].recs()[0].key;
@@ -956,11 +955,11 @@ impl Network {
                         proj.set(Some((best.0, best.1)));
                         let sb = &chain_b[best.0];
                         let v_cap = a_v.min(self.v_cap(sb.edge));
-                        let r_min = a_rmin.max(self.edge_kind[sb.edge as usize].spec().min_radius);
+                        let r_min = a_kind.slower(self.edge_kind[sb.edge as usize]).spec().min_radius;
                         let want = geom::s_len(best.2, AUTO_XO_V.min(v_cap));
-                        let least = fit.least_len(best.2, r_min);
-                        // (`s_cap` can hold a single joining two doubles under `S_LEAST_V`; a tight fit's least is its radius)
-                        Some((if fit == Fit::Normal { least.min(want) } else { least }, want))
+                        let tight = Fit::Tight.least_len(best.2, r_min);
+                        // (`s_cap` can hold a single joining two doubles under `S_LEAST_V`, even under what `r_min` allows)
+                        Some((if fit == Fit::Normal { fit.least_len(best.2, r_min).min(want).max(tight) } else { tight }, want))
                     },
                     |tlo, thi, least| {
                         let (bi, s_b) = proj.get()?;

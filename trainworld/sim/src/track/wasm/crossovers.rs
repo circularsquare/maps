@@ -185,7 +185,7 @@ impl TrackApi {
             offs,
             way,
             built,
-            kind: if ka.spec().v_cap_kmh <= kb.spec().v_cap_kmh { ka } else { kb },
+            kind: ka.slower(kb),
             ramp: 0,
             shift: Default::default(),
         };
