@@ -38,6 +38,10 @@ def _fake_graph(chains):
     return g
 
 
+def length(p):
+    return float(np.hypot(*np.diff(p, axis=0).T).sum())
+
+
 class RealTramTests(unittest.TestCase):
     def test_platform_len_by_kind(self):
         self.assertEqual(realshared.platform_len(1, tram=True), 20)
@@ -83,18 +87,35 @@ class RealTramTests(unittest.TestCase):
         self.assertEqual([model["nodes"][2]["level"], model["nodes"][3]["level"]], [-1, -1])
 
     def test_a_line_end_has_room_to_turn(self):
-        """docs/architecture.md, "Real networks": the end 73 m from the next stop runs on, the other stays."""
-        xs = [0.0, 73.0, 1000.0]
-        polys = [np.array([[a, 0.0], [(a + b) / 2, 0.0], [b, 0.0]]) for a, b in zip(xs, xs[1:])]
-        doc = {"pieces": [{"id": i, "pairs": 1, "ends": [i, i + 1]} for i in range(2)],
-               "lines": [{"path": [[0, 1, 0], [1, 1, 0]], "stops": [0, 1, 2], "tph": [6, 6, 6]}]}
-        net = {"lines": [{"kind": "tram", "cars": 2, "stops": [0, 1, 2], "feed": "osm", "name": "11"}],
-               "stations": [{"name": n, "key": n} for n in "abc"]}
-        model = realshared.track_model(doc, polys, net)
-        self.assertEqual([n["xy"][0] for n in model["nodes"]], [-17.0, 73.0, 1000.0])
-        self.assertEqual([(m["nodes"], m["m"]) for m in model["moved_ends"]], [([0], 17.0)])
-        for e in model["edges"]:
-            self.assertTrue(np.all(np.diff(reallevels.edge_line(model, e)[:, 0]) > 0))
+        """docs/architecture.md, "Real networks": an end short of room runs on by all that is missing, the others stay, and
+        the track keeps the real curve's length (T-8135)."""
+        def straight(a, b):
+            return np.array([a, np.add(a, b) / 2, b], float)
+        # the stop stands at the start of 300 m of curve; then 200 m straight to the next one
+        t, go = np.linspace(0, 1, 61), np.array([np.cos(1), np.sin(1)])
+        bend = 300 * np.column_stack([np.sin(t), 1 - np.cos(t)])
+        curve = np.vstack([bend, bend[-1] + go * np.linspace(5, 200, 40)[:, None]])
+        ahead = straight(curve[-1], curve[-1] + 1000 * go)
+        for what, polys, kind, cars, moved in [
+            ("by less than half a platform", [straight([0, 0], [73, 0]), straight([73, 0], [1000, 0])], "tram", 2, {"a": 17.0}),
+            ("by more", [straight([0, 0], [45, 0]), straight([45, 0], [1000, 0])], "tram", 2, {"a": 45.0}),
+            ("both ends of a line of two stops", [straight([0, 0], [73, 0])], "tram", 2, {"a": 18.5, "b": 18.5}),
+            ("on a curve", [curve, ahead], "metro", 20, {"a": 130.0}),
+            ("on a curve, at the piece's far end", [ahead[::-1], curve[::-1]], "metro", 20, {"c": 130.0}),
+        ]:
+            with self.subTest(what):
+                n = len(polys)
+                doc = {"pieces": [{"id": i, "pairs": 1, "ends": [i, i + 1]} for i in range(n)],
+                       "lines": [{"path": [[i, 1, 0] for i in range(n)], "stops": list(range(n + 1)), "tph": [6, 6, 6]}]}
+                net = {"lines": [{"kind": kind, "cars": cars, "stops": list(range(n + 1)), "feed": "osm", "name": "11"}],
+                       "stations": [{"name": c, "key": c} for c in "abc"]}
+                model = realshared.track_model(doc, polys, net)
+                nodes = model["nodes"]
+                self.assertEqual({nodes[m["nodes"][0]]["station"]["name"]: m["m"] for m in model["moved_ends"]}, moved)
+                laid = [reallevels.edge_line(model, e) for e in model["edges"]]
+                self.assertAlmostEqual(sum(map(length, laid)), sum(map(length, polys)) + sum(moved.values()), delta=1.0)
+                if "curve" not in what:
+                    self.assertTrue(all(np.all(np.diff(p[:, 0]) > 0) for p in laid))
 
 
 if __name__ == "__main__":

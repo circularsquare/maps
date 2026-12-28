@@ -9,7 +9,7 @@ platform tracks than one (PLAT_LOAD: a terminus fed by one pair, London Bridge, 
 Junction); where more than one end or platform meets on a side, a junction node stands past the
 platforms' end, as the drawing tool puts one (nearer, where the next node that side is closer).
 A line end with under TURN_CLEAR between its platform and the next node or platform, where trains
-turn, stands farther out by what is missing, half its platform at most, its track running on past the stop.
+turn, stands farther out by what is missing, its track running on past the stop (T-8135).
 A group with no stops is one
 plain or junction node. Every node gets a heading from its ends, and every edge leaves it along
 that heading through a lead point, as `realsave` does for a station. A line changing pair at a
@@ -453,7 +453,8 @@ def track_model(doc, polys, net):
     def one_sided(g):
         return len(set(g_side[g][1].values())) == 1
 
-    # line ends short of room to turn, moved out before any edge is laid: an edge's leads start at its nodes
+    # line ends short of room to turn, moved out before any edge is laid: an edge's leads start at its nodes. All are
+    # measured before any moves: the two ends of a line of two stops share the room between them, so each moves by half
     moved_ends = []
     for g, (chain, sids) in g_chain.items():
         if not sids or not one_sided(g):
@@ -462,7 +463,7 @@ def track_model(doc, polys, net):
         e = groups[g][0]
         inward = hv if side[e] == 1 else -hv
         at = np.array(nodes[sids[0]]["xy"])
-        plat = nodes[sids[0]]["station"]["platform"]
+        shared = False
         if chain:
             free = float((np.array(nodes[chain[0][1]]["xy"]) - at) @ inward)
         else:
@@ -471,13 +472,15 @@ def track_model(doc, polys, net):
             line = LineString(pair_poly[e[:2]])
             free = abs(line.project(Point(b["xy"])) - line.project(Point(at)))
             if b["station"]:
-                free -= platform_reach(b["station"]["platform"], one_sided(find(far)))
-        out = min(TURN_CLEAR - (free - platform_reach(plat, True)), plat / 2)
-        if not out >= 1.0:  # nan on a piece of no length
-            continue
+                shared = one_sided(find(far))
+                free -= platform_reach(b["station"]["platform"], shared)
+        want = TURN_CLEAR - (free - platform_reach(nodes[sids[0]]["station"]["platform"], True))
+        if want >= 1.0:  # nan on a piece of no length
+            moved_ends.append((sids, at, (want / 2 if shared else want) * inward))
+    for sids, _, by in moved_ends:
         for n in sids:
-            nodes[n]["xy"] = (np.array(nodes[n]["xy"]) - out * inward).round(3).tolist()
-        moved_ends.append({"nodes": sids, "m": round(out, 1), "from": at.tolist()})
+            nodes[n]["xy"] = (np.array(nodes[n]["xy"]) - by).round(3).tolist()
+    moved_ends = [{"nodes": sids, "m": round(float(np.hypot(*by)), 1), "from": at.tolist()} for sids, at, by in moved_ends]
     st["line ends moved out"] = len(moved_ends)
 
     def add_edge(a, b, ha, da, hb, db, poly):
@@ -487,8 +490,9 @@ def track_model(doc, polys, net):
         la, lb = A + lead * da * ha, B + lead * db * hb
         seg = np.hypot(*np.diff(poly, axis=0).T)
         cum = np.concatenate([[0.0], np.cumsum(seg)])
-        lo = np.hypot(*(A - poly[0])) + lead + 10
-        hi = cum[-1] - (np.hypot(*(B - poly[-1])) + lead + 10)
+        # how far along the piece each lead ends: a node moved out past the piece's end takes nothing off it
+        lo = (A - poly[0]) @ (da * ha) + lead + 10
+        hi = cum[-1] - ((B - poly[-1]) @ (db * hb) + lead + 10)
         inner = [p for p in poly[(cum > lo) & (cum < hi)]]
         # points that would turn the track sharply off a lead (a node away from the piece's end,
         # a short piece) go: the trace would fit them with the tightest curve and trains crawl

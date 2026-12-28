@@ -226,12 +226,45 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
     assert!(s.own.iter().chain(&s.back).all(|r| r[6] == -1.0), "single track is drawn alone");
 }
 
+/// X - M - Y has four tracks between double approaches. From the left looking east: two-way, two-way, east, west (the east and west pair keeping left, against the
+/// running side). Three lines: L0 W to E on slot 0, L1 E to W on slot 1 (its path runs b to a), L2 W to E east on
+/// slot 2 (and back on its partner, slot 3), so every track carries a line. Built and running. Returns the api, the two four-track pieces and the lines.
+fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::api_no_auto;
+    use crate::track::wasm::test_util::scenes::{chain_with_tracks, piece_between, Chain};
+    // Automatic crossovers would split the pieces whose track slots the test checks.
+    let Chain { mut a, nodes: [w, x, _, y, e], stations: [st_w, st_e], xm, my } = chain_with_tracks(api_no_auto(), [2, 4, 4, 2], None);
+    let quads = [xm, my];
+    let both = WAY_AB | WAY_BA;
+    // T-6150: fan (two-way approaches so all 4 tracks of `quads` reach W/E through Auto's 4x2 fan).
+    for p in [piece_between(&a, w, x), piece_between(&a, y, e)] {
+        assert_eq!(a.set_tracks_way(&[p, p], &[0, 1], &[both, both]), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_tracks_way(&[xm; 4], &[0, 1, 2, 3], &[both, both, WAY_AB, WAY_BA]), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let colours = [0xe6b800, 0x3a7bd5, 0xc2185b];
+    let lines = [0, 1, 2].map(|k| {
+        let l = a.new_line_id();
+        let stops = if k == 1 { [st_e, st_w] } else { [st_w, st_e] };
+        assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
+        assert_eq!(a.add_line_via(l, xm, k as u32, 0.5), 0, "{}", a.issues());
+        if k < 2 {
+            assert_eq!(a.add_line_via_at(l, xm, k as u32, 0.5, 1, 0, -1, -1, None), 0, "{}", a.issues());
+        }
+        l
+    });
+    // The return rows come from services, which the last waypoint edit can leave pending.
+    a.settle_owed();
+    (a, quads, lines)
+}
+
 /// T-4814 (T-4951): on a piece drawn track by track (4 tracks), a return run on another track (partner slot 3 vs slot 2)
-/// is not collapsed into `MIRROR`, so the app gets its track index from `back` rows without needing `line_back_tracks`;
+/// is not collapsed into `MIRROR`, so the app gets its slot from `back` rows;
 /// a line using the same two-way track both ways stays a mirror.
 #[test]
 fn t4814_by_track_return_sends_back_rows() {
-    let (a, quads, [l0, l1, l2]) = super::trackdraw_tests::four_tracks();
+    let (a, quads, [l0, l1, l2]) = four_tracks();
     for (line, slot) in [(l0, 0.0), (l1, 1.0)] {
         let s = sent(&a, line);
         for &q in &quads {

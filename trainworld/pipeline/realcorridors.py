@@ -1189,9 +1189,13 @@ def build(city, out_dir, avoid=None):
     picture(city, o, pieces, lines, os.path.join(out_dir, f"{city}_corridors.png"))
 
 
+# a line end moved out by more than this is flagged
+FAR_END_M = 100.0
+
+
 def print_moved_ends(model):
-    """Each line end `track_model` ran on past its stop, to look at: on the surface it may stand in
-    water, which the pipeline doesn't know."""
+    """Each line end `track_model` ran on past its stop, to look at: on the surface it may stand in water, which the
+    pipeline doesn't know, and one over FAR_END_M is far from its real stop."""
     from shapely.geometry import LineString
     from shapely.strtree import STRtree
     nodes, edges = model["nodes"], model["edges"]
@@ -1201,8 +1205,8 @@ def print_moved_ends(model):
         crossed = any(not {edges[j]["a"], edges[j]["b"]} & set(end["nodes"]) and geoms[j].intersects(new)
                       for new in [LineString([end["from"], nodes[end["nodes"][0]]["xy"]])] for j in tree.query(new))
         n = nodes[end["nodes"][0]]
-        print(f"  end moved out: {n['station']['name']} {end['m']:.0f} m, {len(end['nodes'])} platform tracks, "
-              f"{'on the surface' if n['level'] == 0 else 'level %d' % n['level']}{', across other track' if crossed else ''}")
+        print(f"  {'FAR ' if end['m'] > FAR_END_M else ''}end moved out: {n['station']['name']} {end['m']:.0f} m, "
+              f"{len(end['nodes'])} platform tracks, {'on the surface' if n['level'] == 0 else 'level %d' % n['level']}{', across other track' if crossed else ''}")
 
 
 # Pieces the graph cannot tell apart, split by hand (T-1305 stage 2): stacked lines both in tunnel

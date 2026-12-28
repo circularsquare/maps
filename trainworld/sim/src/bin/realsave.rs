@@ -2,8 +2,8 @@
 //!
 //!   cargo run --release --features demand --bin realsave -- [--dir data/work/realnet] [--city nyc] [--out DIR] [--shared] [--left]
 //!
-//! `--left` (T-3297): the network keeps left (a city whose metro runs on the left, `pipeline/realauto.json`'s
-//! `left`, `realnet.py`'s `LEFT`).
+//! `--left` (T-3297): the network keeps left (a city whose metro runs on the left; `pipeline/realauto.py`'s `side`
+//! says which of its cities do).
 //!
 //! `--shared` (T-1305) builds instead the network `pipeline/realcorridors.py` laid out in
 //! `<city>_real_corridors.json` ("model": lines sharing track, one or two pairs a piece, junctions
@@ -50,6 +50,121 @@ const RAMP_SLACK_M: f64 = 20.0;
 
 const PALETTE: [u32; 10] = [0xd7263d, 0x1b998b, 0x2e86de, 0xf46036, 0x7d3c98, 0x2ca02c, 0xe1a100, 0x8c564b, 0x17becf, 0xe377c2];
 
+/// The line's real colour ("#rrggbb", `pipeline/realcolour.py`), else a palette colour that all lines of its name
+/// share; `named` is the names given one so far.
+fn line_colour(l: &Value, name: &str, named: &mut Vec<String>) -> u32 {
+    if let Some(c) = l["colour"].as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()) {
+        return c;
+    }
+    let i = named.iter().position(|n| n == name).unwrap_or_else(|| {
+        named.push(name.to_string());
+        named.len() - 1
+    });
+    PALETTE[i % PALETTE.len()]
+}
+
+fn dist_m(a: (f64, f64), b: (f64, f64)) -> f64 {
+    (b.0 - a.0).hypot(b.1 - a.1) / merc_k((a.1 + b.1) * 0.5)
+}
+
+fn max_off_m(line: &[(f64, f64)], pieces: &[geom::Piece]) -> f64 {
+    if pieces.is_empty() {
+        return 0.0;
+    }
+    let mut worst = 0.0f64;
+    let mut check = |(x, y): (f64, f64)| {
+        let d = geom::project(pieces, x, y).1 / merc_k(y);
+        if d > worst {
+            worst = d;
+        }
+    };
+    check(line[0]);
+    for w in line.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let n = (dist_m(a, b) / 10.0).ceil().max(1.0) as usize;
+        for s in 1..=n {
+            let t = s as f64 / n as f64;
+            check((a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1)));
+        }
+    }
+    worst
+}
+
+#[derive(Default)]
+struct TraceStats {
+    traced: usize,
+    refused: usize,
+    untraced: usize,
+    worst_fit: f64,
+    max_short_m: f64,
+    max_short_pct: f64,
+    trace_s: f64,
+}
+
+impl TraceStats {
+    /// Trace `line` (`[lead_a, inner..., lead_b]`) as real track, refusing a trace that strays
+    /// over twice `TRACE_TOL_M` (the bound `trace`'s own `ease` uses when widening a curve).
+    /// On refusal or failure, keeps the inner points of `line` over 30 m from the last kept point
+    /// and `lead_b`, checks the fallback's curves against `kind.spec().min_radius`, and records
+    /// fit distance and shortening for whichever shape is laid.
+    fn lay(&mut self, line: &[(f64, f64)], kind: TrackKind, level: Lv, label: &str) -> Vec<Pi> {
+        let (r_min, design) = kind.trace_radii();
+        let t = std::time::Instant::now();
+        let raw = trace::trace(line, true, TRACE_TOL_M, r_min, design, level);
+        self.trace_s += t.elapsed().as_secs_f64();
+        let (la, lb) = (line[0], *line.last().unwrap());
+        let (pis, worst, fit_len) = match raw {
+            Some(tr) if tr.worst <= 2.0 * TRACE_TOL_M => {
+                self.traced += 1;
+                let mut verts = Vec::with_capacity(tr.pis.len() + 2);
+                verts.push(Pi::new(la.0, la.1, 0.0, level).quantised());
+                verts.extend_from_slice(&tr.pis);
+                verts.push(Pi::new(lb.0, lb.1, 0.0, level).quantised());
+                let fit_len = geom::fit_in(&verts, true).len;
+                (tr.pis, tr.worst, fit_len)
+            }
+            _ => {
+                self.refused += 1;
+                let mut kept = vec![];
+                let mut last = la;
+                for &p in &line[1..line.len() - 1] {
+                    if dist_m(p, last) > 30.0 && dist_m(p, lb) > 30.0 {
+                        kept.push(Pi::new(p.0, p.1, 0.0, level).quantised());
+                        last = p;
+                    }
+                }
+                let mut verts = Vec::with_capacity(kept.len() + 2);
+                verts.push(Pi::new(la.0, la.1, 0.0, level).quantised());
+                verts.extend_from_slice(&kept);
+                verts.push(Pi::new(lb.0, lb.1, 0.0, level).quantised());
+                let min_r = kind.spec().min_radius;
+                let fit = geom::fit_min(&verts, true, R_CAP, min_r);
+                let tight = fit
+                    .issues
+                    .iter()
+                    .filter_map(|g| match *g {
+                        geom::GeomIssue::RadiusTooSmall(j) => Some(fit.radius[j]),
+                        _ => None,
+                    })
+                    .min_by(|a, b| a.total_cmp(b));
+                if let Some(r) = tight {
+                    eprintln!("fallback curve too tight on {label}: radius {r:.1} m < {min_r:.1} m");
+                }
+                let worst = max_off_m(line, &fit.pieces);
+                (kept, worst, fit.len)
+            }
+        };
+        self.worst_fit = self.worst_fit.max(worst);
+        let real_m: f64 = line.windows(2).map(|w| dist_m(w[0], w[1])).sum();
+        let short_m = (real_m - fit_len).max(0.0);
+        if short_m > self.max_short_m {
+            self.max_short_m = short_m;
+            self.max_short_pct = if real_m > 0.0 { 100.0 * short_m / real_m } else { 0.0 };
+        }
+        pis
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
@@ -74,7 +189,7 @@ fn main() {
     if route_j.is_none() && !args.iter().any(|a| a == "--shared") {
         eprintln!("no {city}_real_route.json: every hop from its shape or straight (realnet.py route lays them on real track)");
     }
-    let (mut n_traced, mut n_untraced, mut worst_fit, mut trace_s) = (0usize, 0usize, 0f64, 0f64);
+    let mut trace_stats = TraceStats::default();
     // T-1773: level changes by how their ramp was placed (the kinds in the edge loop, in order)
     let mut ramps_by_how = [0usize; 5];
     let pack_name = net_j["pack"].as_str().unwrap_or(&city).to_string();
@@ -91,7 +206,6 @@ fn main() {
         let (lon, lat) = local_frame.to_lonlat(x, y);
         merc_frame.from_lonlat(lon, lat)
     };
-    let dist_m = |a: (f64, f64), b: (f64, f64)| (b.0 - a.0).hypot(b.1 - a.1) / merc_k((a.1 + b.1) * 0.5);
     let mut placed: Vec<(f64, f64)> = vec![];
     // per line: its node ids; per node: the station key it stands for
     let mut node_key: Vec<String> = vec![];
@@ -99,6 +213,7 @@ fn main() {
     // (network line index, track line id)
     let mut line_ids: Vec<(usize, u32)> = vec![];
     let mut n_lines_ok = 0;
+    let mut palette_names: Vec<String> = vec![];
     // T-1305: `--shared` builds the network `realcorridors.py` laid out (lines sharing track, one
     // or two pairs a piece) from `<city>_real_corridors.json` instead of a track per line
     let shared = args.iter().any(|a| a == "--shared");
@@ -147,7 +262,6 @@ fn main() {
         let mut refused = 0;
         for (ei, ed) in m["edges"].as_array().unwrap().iter().enumerate() {
             let kind = TrackKind::of_real_line(on_hsr[ei] && !on_other[ei] && !on_tram[ei], on_tram[ei] && !on_other[ei] && !on_hsr[ei]);
-            let (r_min, design) = kind.trace_radii();
             let (a, b) = (ed["a"].as_u64().unwrap() as u32, ed["b"].as_u64().unwrap() as u32);
             let mut pis = vec![];
             let node_level = |n: u32| Lv::of(m["nodes"][n as usize]["level"].as_i64().unwrap() as i8);
@@ -181,32 +295,13 @@ fn main() {
                     best.1
                 };
                 let runs: Vec<(f64, f64, Lv)> = ed["levels"].as_array().map(|r| r.iter().map(|x| (x[0].as_f64().unwrap(), x[1].as_f64().unwrap(), Lv::of(x[2].as_i64().unwrap() as i8))).collect()).unwrap_or_default();
-                let mut line = vec![la];
-                line.extend(inner.iter().copied());
-                line.push(lb);
-                let t = std::time::Instant::now();
-                let r = if inner.is_empty() { None } else { trace::trace(&line, true, TRACE_TOL_M, r_min, design, lv_a) };
-                trace_s += t.elapsed().as_secs_f64();
-                let mid: Vec<Pi> = match r {
-                    Some(t) => {
-                        n_traced += 1;
-                        worst_fit = worst_fit.max(t.worst);
-                        t.pis
-                    }
-                    None => {
-                        if !inner.is_empty() {
-                            n_untraced += 1;
-                        }
-                        let mut v = vec![];
-                        let mut last = la;
-                        for &p in &inner {
-                            if dist_m(p, last) > 30.0 && dist_m(p, lb) > 30.0 {
-                                v.push(Pi::new(p.0, p.1, 0.0, lv_a).quantised());
-                                last = p;
-                            }
-                        }
-                        v
-                    }
+                let mid: Vec<Pi> = if inner.is_empty() {
+                    vec![]
+                } else {
+                    let mut line = vec![la];
+                    line.extend(inner.iter().copied());
+                    line.push(lb);
+                    trace_stats.lay(&line, kind, lv_a, &format!("edge {ei}"))
                 };
                 // every corner on its stretch's level (pipeline/reallevels.py's `levels`, [from m, to
                 // m, level] along a, lead a, line, lead b, b, and `flat`, the metres level at each end).
@@ -338,7 +433,7 @@ fn main() {
             let id = net.alloc_line();
             let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
             let name = names::tidy_line(&name, "").unwrap_or(name);
-            let colour = l["colour"].as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).unwrap_or(PALETTE[li % PALETTE.len()]);
+            let colour = line_colour(l, &name, &mut palette_names);
             let loop_kind = net.lap_kind(&stops, &path);
             // (a new line has no waypoints)
             let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
@@ -364,7 +459,6 @@ fn main() {
         let tram = l["kind"].as_str() == Some("tram");
         let hsr = !tram && l["hsr"].as_bool().unwrap_or(false);
         let kind = TrackKind::of_real_line(hsr, tram);
-        let (r_min, design) = kind.trace_radii();
         let cars = TrainType::of_line(tram as u8, if hsr { TrainType::HighSpeed } else { TrainType::Train }).line_cars(l["cars"].as_u64().unwrap());
         let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
         let (pmin, pmax) = kind.spec().platform;
@@ -415,7 +509,7 @@ fn main() {
             let mut pis = vec![Pi::new(lead_a.0, lead_a.1, 0.0, level).quantised()];
             // T-1303: the real line between the two leads, traced as the track tool traces a snap
             let real = route.and_then(|r| r["hops"][k].as_array()).map(|h| h.iter().map(xy).collect::<Vec<_>>());
-            let traced = real.and_then(|h| {
+            if let Some(h) = real {
                 let mut line = vec![lead_a];
                 let (mut at, total) = (0.0, h.windows(2).map(|w| dist_m(w[0], w[1])).sum::<f64>());
                 for (i, &p) in h.iter().enumerate() {
@@ -427,25 +521,13 @@ fn main() {
                     }
                 }
                 line.push(lead_b);
-                let t = std::time::Instant::now();
-                // the design radius at 160 km/h, 320 for high-speed track (T-1290), or 75 for tram track (T-3514)
-                let r = trace::trace(&line, true, TRACE_TOL_M, r_min, design, level);
-                trace_s += t.elapsed().as_secs_f64();
-                r
-            });
-            match traced {
-                Some(t) => {
-                    n_traced += 1;
-                    worst_fit = worst_fit.max(t.worst);
-                    pis.extend(t.pis);
-                }
-                None => {
-                    n_untraced += 1;
-                    for p in g["hops"][k].as_array().unwrap() {
-                        let (x, y) = xy(p);
-                        if dist_m((x, y), (ax, ay)) > lead + 30.0 && dist_m((x, y), (bx, by)) > lead + 30.0 {
-                            pis.push(Pi::new(x, y, 0.0, level).quantised());
-                        }
+                pis.extend(trace_stats.lay(&line, kind, level, &format!("line {li} hop {k}")));
+            } else {
+                trace_stats.untraced += 1;
+                for p in g["hops"][k].as_array().unwrap() {
+                    let (x, y) = xy(p);
+                    if dist_m((x, y), (ax, ay)) > lead + 30.0 && dist_m((x, y), (bx, by)) > lead + 30.0 {
+                        pis.push(Pi::new(x, y, 0.0, level).quantised());
                     }
                 }
             }
@@ -458,8 +540,7 @@ fn main() {
         let id = net.alloc_line();
         let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
         let name = names::tidy_line(&name, "").unwrap_or(name);
-        // the line's real colour ("#rrggbb", `pipeline/realcolour.py`), else the palette
-        let colour = l["colour"].as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).unwrap_or(PALETTE[li % PALETTE.len()]);
+        let colour = line_colour(l, &name, &mut palette_names);
         let loop_kind = net.lap_kind(&nodes, &path);
         // (a new line has no waypoints)
         let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops: nodes.clone(), path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
@@ -570,7 +651,10 @@ fn main() {
     eprintln!("reload check: {check_active}/{} active, {check_mended} mended", check_live.len());
     eprintln!("terminals given to {terminals} dead-end stations");
     eprintln!("save: {} bytes, {} nodes, {} lines set ({} ok); load + derive {:.0} ms", bytes.len(), node_key.len(), lines.len(), n_lines_ok, t0.elapsed().as_secs_f64() * 1000.0);
-    eprintln!("hops traced on real track {n_traced} (fit within {worst_fit:.1} m), from a shape or straight {n_untraced}; traced in {:.0} ms", trace_s * 1000.0);
+    eprintln!(
+        "hops traced on real track {} (fit within {:.1} m, shortened up to {:.1} m / {:.1}%, {} refused), from a shape or straight {}; traced in {:.0} ms",
+        trace_stats.traced, trace_stats.worst_fit, trace_stats.max_short_m, trace_stats.max_short_pct, trace_stats.refused, trace_stats.untraced, trace_stats.trace_s * 1000.0
+    );
     eprintln!("level changes: {} ramps with a new corner at each end, {} with one new corner, {} between existing corners, {} with one new corner near a curve, {} with corners anyway (no room)", ramps_by_how[0], ramps_by_how[1], ramps_by_how[2], ramps_by_how[3], ramps_by_how[4]);
     let issues = w.net.validate(&(0..w.net.edge_count() as u32).collect::<Vec<_>>(), &(0..w.net.node_count() as u32).collect::<Vec<_>>(), &[]);
     let mut kinds = std::collections::BTreeMap::new();
