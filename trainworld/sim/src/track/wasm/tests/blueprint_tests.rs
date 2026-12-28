@@ -483,6 +483,13 @@ fn t6362_station_over_built_and_planned_track() {
                 let parts = a.try_with_planned_view(false, |this| Ok([e, new_edge].map(|e| this.w.net.edge_kind[e as usize]))).unwrap();
                 assert_eq!(parts, [TrackKind::Tram; 2], "{case}: cut");
                 assert_eq!((a.undo(), a.save() == dragged), (0, true), "{case}");
+                // so do those of a branch drawn from it past its corner
+                let drawn = [[2.0, e as f64, 1800.0, 60.0, 0.0], [0.0, 0.0, 2600.0, 500.0, 0.0]].concat();
+                assert_eq!(a.add_route(&drawn, &[], 2, false), 0, "{case}: {}", a.issues());
+                let parts = a.try_with_planned_view(false, |this| Ok([e, new_edge].map(|e| this.w.net.edge_kind[e as usize]))).unwrap();
+                assert_eq!(a.w.net.edge_vertices(new_edge).len(), 2, "{case}: past the corner's curve");
+                assert_eq!(parts, [TrackKind::Tram; 2], "{case}: branched");
+                assert_eq!((a.undo(), a.save() == dragged), (0, true), "{case}");
             }
             let mut other = api();
             assert!(other.load(&dragged) && other.save() == dragged, "{case}: {}", other.issues());

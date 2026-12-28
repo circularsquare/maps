@@ -219,7 +219,7 @@ impl TrackApi {
         let inv = self.w.apply_plan(Op::Batch(ops.clone()), true)?;
         let laid = Place::of(&self.w.net, &pieces, &nodes);
         for (&e, p) in &after.pieces {
-            let same = laid.pieces.get(&e).is_some_and(|l| l.pis == p.pis && l.ramps == p.ramps);
+            let same = laid.pieces.get(&e).is_some_and(|l| l.pis == p.pis && l.ramps == p.ramps && l.kind == p.kind);
             if !same || next.edges.contains_key(&e) {
                 next.shape(&self.w.net, e, &p.pis, &p.ramps, p.kind);
             }
