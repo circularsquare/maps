@@ -115,6 +115,12 @@ by the rules touched (R33, D1, R63), two change, below. **The full suite was not
 The search promises that a crossover by the stop saves 58 s (519.3 to 461.7), so it is laid. The trip then takes 515.6 s, and `lay_input`
 keeps it, because the first crossover of a round only has to save 0.001 s, not D1's 20 s. Why the promise is 54 s off wasn't traced. Own task.
 
+## From the plan check (Neon, 12-27: simplest; notes/T-8078-check.md)
+
+Take these in for landing 1: `apply_removal` also cleans up the crossover laid for a deleted single; the other callers of
+`needed_crossovers` and the comparison in `turns_tests.rs` follow the new mark; extend an existing track test where the test cap is met; R33's
+words stay as they are. Part 5 as a refusal is dropped: landing 2 asks the player, once Anita has answered.
+
 ## Production files
 
 - `trainworld/sim/src/track/pair_walk.rs#single_links`
