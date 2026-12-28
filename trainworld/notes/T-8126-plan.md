@@ -1,5 +1,9 @@
 # T-8126 plan: a stop's station choices follow a new station nearby
 
+**The check's three fixes, which win over the text below** (notes/T-8126-check.md): (1) `lineStopPicks` goes in
+`POLL_READS`, like `lineMarks`. (2) The query answers a `Float64Array`, so `stopPicksOf` converts with
+`Array.from(v.subarray(k, k + n), String)`. (3) The test cites `docs/ui-inspectors.md "Stops"`, which is a heading.
+
 Read-only plan, 2026-12-28, against master 8cf8e8382. Nothing was run. [R] = read in the code, [I] = inferred, check it first. App paths are under `trainworld/app/src/`, Rust paths under `trainworld/sim/src/track/`.
 
 ## Say first
