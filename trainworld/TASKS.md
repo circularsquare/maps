@@ -486,6 +486,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
   - Context: Landing 2 (2a to 2d): a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes, before 20:00 on 12-28. Plan: notes/T-8145-plan.md
   - Goal: Mumbai, Kuala Lumpur, Jakarta, Stockholm, Rome, Lisbon and Brussels can ship with true colors and sides
+- T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
+  - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
+  - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 
 ## Held features
 
