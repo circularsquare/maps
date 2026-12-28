@@ -220,6 +220,12 @@ pub const WATER_SURCHARGE: f64 = 2.5;
 /// The most unbroken water a viaduct or a cut and cover tunnel may cross, m (T-1930): Hangzhou Bay's
 /// rail bridge is 29 km. Bored tunnels have no limit. A cable's is its own (`TrackSpec::water_span_m`).
 pub const WATER_SPAN_MAX: f64 = 30_000.0;
+/// The farthest apart a cable's towers are drawn, m: a guess, real ones stand 150 to 300 m apart.
+pub const TOWER_GAP_M: f64 = 300.0;
+/// No tower stands this close to a station's stop, m.
+pub const TOWER_STATION_M: f64 = 15.0;
+/// How far each side of a stop its cabins are drawn creeping, m: half a cable's platform.
+pub const CABIN_CREEP_M: f64 = 10.0;
 /// The lowest level the terrain surcharge applies to: bored tunnels (-2 and down) cost the same anywhere.
 pub const TERRAIN_MIN_LEVEL: i8 = -1;
 /// Terrain sampling step along track, m: under a quarter of the class grid's ~115 m cell (T-1854).

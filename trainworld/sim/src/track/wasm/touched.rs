@@ -146,19 +146,20 @@ impl TrackApi {
     /// long line's stamp (276,000 floats on her Asia save)
     fn stamp_phases(&self, l: u32, h: &mut StampHash) {
         let Some(ls) = self.svc_geom(l) else { return h.add(0) };
-        let mut one = |p: &crate::track::profile::Profile| {
-            h.add(p.phases.len() as u64);
-            for x in &p.phases {
+        let mut one = |r: usize, p: &crate::track::profile::Profile| {
+            let phases = ls.drawn_phases(r, p);
+            h.add(phases.len() as u64);
+            for x in phases.iter() {
                 h.add((x.t as f32).to_bits() as u64 | ((x.s as f32).to_bits() as u64) << 32);
                 h.add((x.v as f32).to_bits() as u64 | ((x.a as f32).to_bits() as u64) << 32);
             }
         };
         for r in 0..2 {
             for k in 0..SLOTS {
-                one(&ls.runs[r].prof[k]);
+                one(r, &ls.runs[r].prof[k]);
                 if self.w.net.slot_worked(k) {
                     for x in ls.runs[r].vars[k].iter() {
-                        one(&x.prof);
+                        one(r, &x.prof);
                     }
                 }
             }

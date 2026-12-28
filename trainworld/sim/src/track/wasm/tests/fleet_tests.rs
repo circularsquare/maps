@@ -437,6 +437,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
 #[test]
 fn t7883_cabins_go_round_at_both_ends() {
     use crate::track::wasm::service::{HELD_CAP, HELD_LIMIT};
+    use crate::track::wasm::test_util::meta_phases;
     let up = |x: f64, y: f64| [0.0, 0.0, x, y, 1.0];
     for shape in ["inside the piece", "at the piece's ends", "at a joint"] {
         let mut a = api();
@@ -505,6 +506,80 @@ fn t7883_cabins_go_round_at_both_ends() {
         let held = a.line_row_held(id);
         assert_eq!((held[HELD_LIMIT], held[HELD_CAP]), (12.0, n as f64), "{shape}: the panel's limits");
     }
+
+    // what is drawn: the towers of a 1,000 m piece with a corner at 400 m and another joined to its end, and cabins that
+    // creep through the station between and round both ends
+    let mut a = api();
+    a.set_cash(1e6);
+    assert!(a.cable_towers().is_empty());
+    a.set_route_kind(TrackKind::Cable as u8);
+    let (c, s) = (40f64.to_radians().cos(), 40f64.to_radians().sin());
+    let along = |m: f64| (400.0 + m * c, m * s);
+    let ((bx, by), (ex, ey)) = (along(600.0), along(1300.0));
+    assert_eq!(a.add_route(&[up(0.0, 0.0), up(bx, by)].concat(), &[400.0, 0.0, 50.0, 1.0], 2, false), 0, "{}", a.issues());
+    let e = live_edges(&a)[0];
+    let nodes = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+    assert_eq!(a.add_route(&[[1.0, nodes[1] as f64, bx, by, 1.0], up(ex, ey)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let f = live_edges(&a).into_iter().find(|&f| f != e).unwrap();
+    let len = a.w.net.edge_len[e as usize];
+    let towers = |a: &TrackApi, built: f64| {
+        let mut at: Vec<f64> = a
+            .cable_towers()
+            .chunks(5)
+            .map(|t| {
+                assert_eq!((t[3], t[4]), (built, 1.0));
+                let (on, from) = if a.w.net.project(e, t[0], t[1]).1 < 0.1 { (e, 0.0) } else { (f, len) };
+                from + a.w.net.project(on, t[0], t[1]).0
+            })
+            .collect();
+        at.sort_by(f64::total_cmp);
+        at
+    };
+    let planned = towers(&a, 0.0);
+    let corner = a.w.net.fit_shape(&a.w.net.edge_vertices(e)).vert_s[1];
+    assert!(planned.iter().any(|s| (s - corner).abs() < 0.1), "no tower at {corner} among {planned:?}");
+    assert!(planned.windows(2).all(|w| w[1] - w[0] < TOWER_GAP_M + 0.1), "{planned:?}");
+    assert!(planned[0] <= TOWER_GAP_M / 2.0 && len + 700.0 - planned[planned.len() - 1] <= TOWER_GAP_M / 2.0 + 0.1, "{planned:?}");
+    assert_eq!(planned.len(), 7, "{planned:?}");
+
+    let (mx, my) = along(950.0);
+    assert_eq!(a.add_station_as(2, f, mx, my, 20, "Mid".into(), crate::track::wasm::draw::TEMPLATE_SIDE, 2, mx, my), 0, "{}", a.issues());
+    let mid = a.last_stations()[0];
+    let end = [a.w.net.edge_a[f as usize], a.w.net.edge_b[f as usize]].into_iter().find(|&n| n != nodes[1]).unwrap();
+    let stops = [tool_station(&mut a, nodes[0], 20, "West"), mid, tool_station(&mut a, end, 20, "East")];
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let left: Vec<f64> = planned.into_iter().filter(|s| (s - len - 350.0).abs() > 1.0).collect();
+    let built = towers(&a, 1.0);
+    assert!(built.len() == 6 && built.iter().zip(&left).all(|(x, y)| (x - y).abs() < 0.1), "a tower at the station: {built:?}, {left:?}");
+
+    let ls = &a.w.svc.lines[id as usize];
+    for r in 0..2 {
+        let (run, p) = (&ls.runs[r], &ls.runs[r].prof[0]);
+        let d = ls.drawn_phases(r, p);
+        let at = |t: f64| {
+            let x = d.iter().rev().find(|x| x.t <= t + 1e-6).unwrap();
+            x.s + x.v * (t - x.t) + 0.5 * x.a * (t - x.t).powi(2)
+        };
+        let h = CABIN_CREEP_M;
+        let near = |t: f64, s: f64| assert!((at(t) - s).abs() < 1e-3, "run {r}: at {t} s drawn at {} and not {s}", at(t));
+        assert!(d.windows(2).all(|w| w[0].t <= w[1].t && w[0].s <= w[1].s + 1e-6), "run {r}: {d:?}");
+        near(0.0, h);
+        near(p.arr[1] - 1e-6, run.stop_s[1] - h);
+        near(p.arr[1], run.stop_s[1] - h);
+        near(p.dep[1] - 1e-6, run.stop_s[1] + h);
+        near(p.dep[1], run.stop_s[1] + h);
+        near(p.arr[2] - 1e-6, run.len - h);
+        near(p.arr[2] + 60.0, run.len + h);
+        assert_eq!((d.last().unwrap().s, d.last().unwrap().v), (run.len + h, 0.0));
+    }
+    assert_eq!(a.phases().len() / 4, meta_phases(&a.profile_meta()));
+
+    let (b, l) = four_minute_line();
+    let ls = &b.w.svc.lines[l as usize];
+    assert!(matches!(ls.drawn_phases(0, &ls.runs[0].prof[0]), std::borrow::Cow::Borrowed(p) if std::ptr::eq(p, &ls.runs[0].prof[0].phases[..])));
+    assert!(b.cable_towers().is_empty());
 }
 
 /// T-7691, docs/track-and-service.md "Trains and lines": what each type of train has, in numbers.

@@ -647,6 +647,8 @@ export interface ClockState {
   /** where two tracks cross at one height (T-629), 5 numbers each: x, y (world units), kind (0
    * flat, 1 bad, 2 flat with a line on one of its tracks only: T-2761, 3 inactive flat: T-5245), level, built (1 when both tracks are) */
   crossings?: Float64Array;
+  /** cable towers, 5 numbers each: x, y (world units), heading along the cable (rad), built (1/0), level */
+  towers?: Float64Array;
   /** T-1966: the flat crossings and crossing junction moves trains are held at on screen
    * (`TrackApi.guard_conflicts`) */
   conflicts?: Float64Array;

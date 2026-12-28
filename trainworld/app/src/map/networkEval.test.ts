@@ -7,6 +7,7 @@ import { placeAt, placeScale } from "./linePlace";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt } from "./networkEval";
+import { goneS, turnAt } from "./trainEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
@@ -177,18 +178,20 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     .replace(/\bmin\(/g, "Math.min(")
     .replace(/(\w+)\s*\/\s*(\d+)(?=\s*;|\s*\))/g, "Math.trunc($1 / $2)")
     .replace(/return false;/g, "return { ok: false };")
-    .replace(/return true;/g, "return { ok: true, L, d, line, runLen, own: g_own };");
+    .replace(/= (\(lo \+ hi \+ 1\) \/ 2);/g, "= Math.trunc($1);")
+    .replace(/\b(sin|abs)\(/g, "Math.$1(")
+    .replace(/return true;/g, "return { ok: true, L, d, line, runLen, own: g_own, turn: g_turn };");
   const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
   const gpuTrainDist = new Function(
     "a_trip", "a_end", "a_lag", "u_time", "u_back_base", "metaTex", "phaseTex", "lineTex", "clamp",
-    "let L, d, line, runLen, g_stand = -1, g_own = false;\n" + distBody,
+    "let L, d, line, runLen, g_stand = -1, g_own = false, g_turn = 1;\n" + distBody,
   ) as (
     aTrip: { x: number; y: number }, aEnd: number, aLag: number, uTime: number, backBase: number,
     mTex: (i: number) => { x: number; y: number; z: number; w: number },
     pTex: (i: number) => { x: number; y: number; z: number; w: number },
     lTex: (i: number) => { x: number; y: number; z: number; w: number },
     cl: typeof clamp,
-  ) => { ok: boolean; L?: { x: number; y: number; z: number; w: number }; d?: number; line?: number; runLen?: number; own?: boolean };
+  ) => { ok: boolean; L?: { x: number; y: number; z: number; w: number }; d?: number; line?: number; runLen?: number; own?: boolean; turn?: number };
 
   const texels = new Float32Array(meta.buffer);
   const mTex = (i: number) => ({ x: texels[i * 4], y: texels[i * 4 + 1], z: texels[i * 4 + 2], w: texels[i * 4 + 3] });
@@ -207,9 +210,34 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
         const s = profileS(net, prof, tau);
         const f = trainFrame(net, prof, s);
         assert(g.ok && near(g.d!, f.d) && (g.own ? backBase : 0) === f.geo, `trainDist parity (${label} prof=${prof} tau=${tau}): gpu=${JSON.stringify(g)} cpu=${JSON.stringify(f)}`);
+        assert(g.turn === 1 && turnAt(net, prof, tau) === 1, `a train keeps to its own rail (${label} prof=${prof} tau=${tau})`);
       }
     }
   }
+
+  // 200 m at 5 m/s, then 10 m before the end to 10 m past it in 20 s: a cabin goes round; a train that stands at its run's
+  // very end doesn't
+  const round = new Float32Array([0, 10, 4.5, 0, 40, 190, 1, 0, 60, 210, 0, 0]), stands = new Float32Array([0, 10, 4.75, 0, 40, 200, 0, 0]);
+  const at = (phases: Float32Array, tau: number) => {
+    const count = phases.length / 4, m = packMeta(1, [[p0, 0, count, 100, 200], [p1, 0, count, 100, 200]]), tex = new Float32Array(m.buffer);
+    const net = { phases, meta: m, lineTable: sharedTable } as unknown as NetworkBuffers;
+    const vec = (t: Float32Array) => (i: number) => ({ x: t[i * 4], y: t[i * 4 + 1], z: t[i * 4 + 2], w: t[i * 4 + 3] });
+    const g = gpuTrainDist({ x: p0, y: 0 }, -1e9, 0, tau, 0, vec(tex), vec(phases), vec(sharedTable), clamp), s = profileS(net, p0, tau), turn = turnAt(net, p0, tau);
+    assert(g.ok && near(g.d!, s) && near(g.turn!, turn), `going round at ${tau} s: gpu=${JSON.stringify(g)} cpu=${s}, ${turn}`);
+    // which stop it is at goes by how far it has got: on to the run's end, never back
+    const gone = goneS(net, p0, tau);
+    assert(turn === 1 ? gone === s : gone >= s && gone >= goneS(net, p0, tau - 1) && (turn > 0 || gone === 200), `${tau} s into its run a train has got ${gone} m, drawn at ${s}, turn ${turn}`);
+    return [s, turn];
+  };
+  for (const [tau, s, turn] of [[20, 100, 1], [40, 190, 1], [45, 195, 1], [50, 198.43, 0], [55, 195, -1], [60, 190, -1], [90, 190, -1]]) {
+    const got = at(round, tau);
+    assert(near(got[0], s) && near(got[1], turn), `a cabin ${tau} s into its run is at ${got}, not ${s}, ${turn}`);
+  }
+  for (let tau = 40; tau < 60; tau += 0.25) {
+    const [s, turn] = at(round, tau), [s1, turn1] = at(round, tau + 0.25), step = Math.hypot(s1 - s, 2 * (turn1 - turn));
+    assert(step > 0.17 && step < 0.27, `a cabin going round moves ${step} m in a quarter second at ${tau} s, at 1 m/s`);
+  }
+  for (const tau of [0, 39, 40, 90]) assert(at(stands, tau)[1] === 1, "a train standing at its run's end keeps to its own rail");
 }
 
 // 7. Numeric parity: otherRow + trainRowAt (walks past both ends, partner platforms, reversed runs gr=0/1, runs-on continuations)
@@ -453,14 +481,14 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     const sample = new Function("i", "texelFetch", "tc", "u_curve", "placeBetween", "u_place_scale", glslBody(TRAIN_VS, "vec3 placeSample(")) as
       (i: number, fetch: (table: Float32Array, i: number) => object, tc: (i: number) => number, curve: Float32Array, between: typeof glsl.placeBetween, z: number) => number[];
     const placeSample = (i: number) => sample(i, (table, k) => ({ xyz: { x: table[k * 4], y: table[k * 4 + 1], z: table[k * 4 + 2] } }), (k) => k, refs, glsl.placeBetween, scale);
-    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_place_closed", glslBody(TRAIN_VS, "float shiftAt(")) as
-      (lb: { y: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, closed: number) => number;
+    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_place_closed", "g_turn", glslBody(TRAIN_VS, "float shiftAt(")) as
+      (lb: { y: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, closed: number, turn: number) => number;
     const d = gr ? len - s : s;
     const [p, b, f] = [d, d - 5, d + 5].map((x) => {
       const [X, Y, side] = lineAt(n, 0, x), at = Math.max(0, Math.min(len, x)) / STEP_M, i = Math.min(Math.floor(at), count - 2);
       const [mx, my, share] = mix(placeSample(i), placeSample(i + 1), at - i);
       const m = mix(n.sampleBand![i], n.sampleBand![i + 1], at - i);
-      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ y: m }, share, side, kAtY(Y) * px, gr, mix, look.closed) };
+      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ y: m }, share, side, kAtY(Y) * px, gr, mix, look.closed, 1) };
     });
     // main's steps with a camera looking straight down: x right, y up
     const chord = { x: f.x - b.x, y: f.y - b.y }, l = Math.hypot(chord.x, chord.y), dir = [chord.x / l, -chord.y / l], nrm = [-dir[1], dir[0]];

@@ -26,6 +26,8 @@ export const M_REPEAT = 7;
 export const M_RAMPEND = 8;
 /** T-2761: a built flat crossing where a line runs on one of its two tracks only; drawn as the crossing's X in amber */
 export const M_LOOSE = 9;
+/** A cable's tower, a bar from one cable to the other. `angle` is along the cable. No pointer finds it. */
+export const M_TOWER = 10;
 
 import { fifths, LEVEL_M } from "../game/types";
 

@@ -39,7 +39,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
   const run = profileRun(profile);
   const stops = runStops(l.stops, st.backRun, run);
   const stopS = st.stopS[run] ?? [];
-  const next = at ? stopS.findIndex((s) => s > at.s + 1) : -1;
+  const next = at ? stopS.findIndex((s) => s > at.gone + 1) : -1;
   const head = stops.length - 1;
   return (
     <>
@@ -67,7 +67,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
         <p class="muted">{t("trainInspector.finished", { vehicle: vehicleOf(st) })}</p>
       )}
       {/* keyed by the train's departure day, so that midnight changes nothing in it */}
-      {at && <OnBoard key={`${l.id}:${Math.floor((dep + (st.shift ?? 0)) / 86400)}`} line={l} run={run} s={at.s} stopS={stopS} cars={vehicleCars(st)} what={vehicleOf(st)} profile={profile} dep={dep} />}
+      {at && <OnBoard key={`${l.id}:${Math.floor((dep + (st.shift ?? 0)) / 86400)}`} line={l} run={run} s={at.gone} stopS={stopS} cars={vehicleCars(st)} what={vehicleOf(st)} profile={profile} dep={dep} />}
     </>
   );
 }

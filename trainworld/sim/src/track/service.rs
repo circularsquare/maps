@@ -4,6 +4,7 @@
 //!
 //! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends` and `tripkey`.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ use super::geom;
 use super::moves::{self, Move, MoveKind, Moves, Pair, Train};
 use super::net::{path_dir, path_edge, LoopKind, Network, PlatformId};
 use super::params::*;
-use super::profile::{self, Hold, Profile};
+use super::profile::{self, Hold, Phase, Profile};
 use super::timing::GroupKey;
 
 pub mod bends;
@@ -549,6 +550,44 @@ impl LineSvc {
             0 => &r.prof[level],
             v => r.vars[level].get(v as usize - 1).map_or(&r.prof[level], |x| &x.prof),
         }
+    }
+    /// The phases of `p`, a profile of run `run`, as the page draws them. Cabins are closer together than their stands
+    /// are long, so they creep through each stop, from `h` before it to `h` past it, and round an open line's last stop
+    /// to `h` past the run's end, which is the next trip's start on the other cable. Times are the profile's own.
+    pub fn drawn_phases<'a>(&self, run: usize, p: &'a Profile) -> Cow<'a, [Phase]> {
+        if self.train != Some(TrainType::Cabin) || p.phases.is_empty() {
+            return Cow::Borrowed(&p.phases);
+        }
+        let r = &self.runs[run];
+        let (last, open) = (r.stop_s.len() - 1, !self.is_loop());
+        let leave = |j: usize| r.stop_s[j] + r.jump[j];
+        let hop = |j: usize| r.stop_s[j + 1] - leave(j);
+        let h = (0..last).map(|j| hop(j) / 4.0).fold(CABIN_CREEP_M, f64::min);
+        // where a cabin is as it arrives at a stop and as it leaves
+        let places = |j: usize| match (j == 0, j == last) {
+            (true, _) if open => (h, h),
+            (_, true) if open => (r.len - h, r.len + h),
+            (false, false) => (r.stop_s[j] - h, leave(j) + h),
+            _ => (r.stop_s[j], leave(j)),
+        };
+        let creep = |j: usize, secs: f64| {
+            let (from, to) = places(j);
+            (secs > 0.0).then(|| Phase { t: p.arr[j], s: from, v: (to - from) / secs, a: 0.0 })
+        };
+        let mut out = vec![];
+        for j in 0..last {
+            out.extend(creep(j, p.dep[j] - p.arr[j]));
+            let from = places(j).1;
+            let k = (places(j + 1).0 - from) / hop(j);
+            let on_hop = p.phases.iter().filter(|x| x.t >= p.dep[j] && x.t < p.arr[j + 1]);
+            out.extend(on_hop.map(|x| Phase { t: x.t, s: from + (x.s - leave(j)) * k, v: x.v * k, a: x.a * k }));
+        }
+        if open {
+            let turn = self.close_stand(run);
+            out.extend(creep(last, turn));
+            out.push(Phase { t: p.arr[last] + turn, s: places(last).1, v: 0.0, a: 0.0 });
+        }
+        Cow::Owned(out)
     }
     /// T-7202: stored whole-gap overtake wait at run `r`'s end in slot `lev` (s), at the slot's
     /// weekday rate (`Network::weekday_tph`); exactly 0.0 when none is stored or the rate is 0.

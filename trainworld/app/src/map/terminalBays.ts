@@ -263,7 +263,7 @@ function walkLen(rr: RunRows | undefined, run: 0 | 1, end: 0 | 1, place: 0 | 1):
 
 /**
  * Per line, the end of each run (run 0 ends at its last stop, run 1 at its first), null where
- * nothing is drawn differently (a bus, no platform, a circle).
+ * nothing is drawn differently (a bus, a cable car, no platform, a circle).
  */
 export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockNode[], lines: readonly ClockLine[], look?: EndLook): Map<number, [TerminalEnd | null, TerminalEnd | null]> {
   let edgeOf: { get(id: number): ClockEdge | undefined }, nodeOf: { get(id: number): ClockNode | undefined };
@@ -280,7 +280,7 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
   const addLine = (l: ClockLine) => {
     const loop = l.loopKind === 2;
     const last = l.stops.length - 1;
-    if (!l.ok || last < 1 || !l.path.length || (!loop && l.stops[0] === l.stops[last])) return;
+    if (l.type === "cabin" || !l.ok || last < 1 || !l.path.length || (!loop && l.stops[0] === l.stops[last])) return;
     const at = (run: 0 | 1): TerminalEnd | null => {
       // (T-4811: where the trains carry on round into the other run, none stands in a bay;
       // T-4816: still mark the end so the train shader continues the consist along the other run's row)

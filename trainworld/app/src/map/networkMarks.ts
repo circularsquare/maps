@@ -5,7 +5,7 @@ import { repeatedEdge } from "../game/repeatTrack";
 import { LEVEL_M } from "../game/types";
 import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal, WORLD_ANCHOR } from "./geo";
-import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
+import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, M_TOWER, MARK_STRIDE } from "./markData";
 import { railLane, type EdgeEntry, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
 import { NO_WINDOWS, trackOf, winFrom, winTo, type LinesBuildResult } from "./networkLines";
@@ -196,7 +196,7 @@ function buildOneWayTrack(
     }
   }
   for (let k = 0; k < marks.length; k += MARK_STRIDE) {
-    if (marks[k + 2] !== M_RAMPEND) clearFlat.push(marks[k], marks[k + 1]);
+    if (marks[k + 2] !== M_RAMPEND && marks[k + 2] !== M_TOWER) clearFlat.push(marks[k], marks[k + 1]);
   }
 
   // Incremental path when the previous cache matches the scale and handedness and `buildEdges` produced a diff.
@@ -456,6 +456,9 @@ export function buildMarks(
     const tier = (cx[k + 4] === 1 ? 0 : 1) + (kind === 3 ? 2 : 0);
     marks.push(cx[k], cx[k + 1], shape, 0, tier, cx[k + 3]);
   }
+  // (a heading runs from east to north, a mark's angle to the south as local y does)
+  const tw = s.towers;
+  if (tw) for (let k = 0; k + 4 < tw.length; k += 5) marks.push(tw[k], tw[k + 1], M_TOWER, -tw[k + 2], tw[k + 3] === 1 ? 0 : 1, tw[k + 4]);
   // T-3562: a loop at the first piece a line's run goes over twice in the same direction, at the piece's middle
   // (T-3966: looked for again only on a line whose row changed)
   const repeatsSeen = new Map<number, RepeatCacheEntry>();

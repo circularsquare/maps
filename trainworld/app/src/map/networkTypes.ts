@@ -7,6 +7,7 @@ import type { ProfileMeta } from "./profiles";
 import type { BuildingDraw } from "./buildingNet";
 import type { Anchor, Pts } from "./geo";
 import type { BendRange, StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
+import { CABLE_WIDTH, TRAM_WIDTH } from "./strokeWidth";
 
 export { levelAtStart, levelCode } from "./levelCode";
 
@@ -17,6 +18,16 @@ export const BUS_CAR = [0.6, 0.9] as const;
 /** T-2194: a ferry line's: below 0, a boat of this many train cars' 20 m, drawn as one pointed hull; T-3892: per
  * boat size, Small 25 m, Medium 35 m, Large 90 m (`ferry::Boat::len_m`). */
 export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;
+/** A cable car line's: a cabin 3 m long. */
+export const CABIN_CAR = 0.15;
+/** Between a cabin and the shortest bus. */
+export const CABIN_BELOW = 0.3;
+/** Whether line `line`'s trains are drawn at this zoom, as TRAIN_VS has it: cabins only where trains show their cars
+ * (`detailed`, the renderer's `detailedTrains`). */
+export const trainsDrawn = (n: Pick<NetworkBuffers, "lineCars">, line: number, detailed: boolean) => {
+  const raw = n.lineCars?.[line] ?? 8;
+  return detailed || raw < 0 || raw >= CABIN_BELOW;
+};
 
 /** One 4 m pitch in a stroke byte. A double spread around an island needs up to 26 m. */
 export const LANE_ONE = 36;
@@ -50,6 +61,14 @@ export const F_MONORAIL = F_BUSWAY;
 export const F_RUBBER = F_HSR | F_BUSWAY;
 export const F_LOOK = F_HSR | F_TRAM | F_BUSWAY;
 export const BUSWAY_LOOK = F_TRAM | F_BUSWAY;
+export const F_CABLE = F_HSR | F_TRAM | F_BUSWAY;
+/** The share of a train line's width a line with this look is drawn at. */
+export const lookWidth = (flags: number) => {
+  const look = flags & F_LOOK;
+  return look === F_CABLE ? CABLE_WIDTH : look === F_TRAM || look === BUSWAY_LOOK ? TRAM_WIDTH : 1;
+};
+/** What a line's strokes take of the look of the track under them. High speed is the line's own setting. */
+export const lineLook = (flags: number) => flags & ((flags & F_LOOK) === F_CABLE ? F_LOOK : F_TRAM);
 /** T-6137: Direction-view track looks packed into bits 16-21 of `a_flags` (above `F_HOLE`, float32-exact below 2^24):
  * two 3-bit looks, L (bits 16-18) and R (bits 19-21), each way (1 a to b, 2 b to a, 3 both) plus 4 when player-set; 0 none. */
 export const LOOK_SHIFT = 16;

@@ -12,6 +12,8 @@ import type { Selection } from "../game/types";
 import { toLngLat } from "./geo";
 import { live } from "./live";
 import { tripAt } from "./networkEval";
+import { trainsDrawn } from "./networkTypes";
+import { profileLine } from "./profiles";
 import { BAY_STRIDE } from "./terminalBays";
 
 export const following = signal(false);
@@ -29,7 +31,7 @@ const onMoveStart = (e: { originalEvent?: Event }) => {
 /** The followed train's place as longitude and latitude, null when it is not drawn. */
 function whereIs(s: Train): [number, number] | null {
   const ov = live.overlay, r = ov?.renderer, n = r?.net;
-  if (!r || !n || r.trainsHidden || !display.peek().trains) return null;
+  if (!r || !n || r.trainsHidden || !display.peek().trains || !trainsDrawn(n, profileLine(s.profile), r.detailedTrains)) return null;
   const i = r.tripIndex(s.profile, s.dep - r.tripsEpoch);
   if (i < 0) return null;
   // drawn where the guard holds it (T-1965), as the panel and the picking place it
