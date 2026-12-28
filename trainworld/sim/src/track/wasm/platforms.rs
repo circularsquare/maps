@@ -847,11 +847,11 @@ pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: b
 }
 
 /// `cand` with `station` served by one run only: as its track splits it, or each way in turn where the player may pick
-/// (`can_one_stop`). None where it is an end or on a loop.
+/// (`can_one_stop`). None where it is an end or on a loop run one way.
 pub(super) fn one_way_variants(net: &Network, cand: &Runs, station: u32) -> Vec<Runs> {
     let at = [0, 1].map(|r| cand[r].iter().position(|s| s.serves == station || s.node == station));
     let is_end = [0, 1].iter().any(|&r| at[r].is_some_and(|i| i == 0 || i + 1 == cand[r].len()));
-    if is_end || exact_closed(&cand[0]) {
+    if is_end || (exact_closed(&cand[0]) && cand[1].is_empty()) {
         return vec![];
     }
     match at {
