@@ -30,7 +30,7 @@ use trainworld_sim::demand::api::{release_skims, DemandApi};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::intercity::{world_json, IntercityApi, MarketPacks};
-use trainworld_sim::demand::network::{hash_words, GameNet, RealNet, PERIODS};
+use trainworld_sim::demand::network::{hash_words, GameNet, LineKind, RealNet, PERIODS};
 use trainworld_sim::demand::pack;
 use trainworld_sim::track::frame::Frame;
 
@@ -156,7 +156,10 @@ fn main() {
         }
     };
     let GameNet { ll, bus_ll, line_n, stops, times, tph, cars, hop_km, .. } = &game_net;
-    let ferry = &game_net.extra.ferry;
+    let kinds = &game_net.extra.kind;
+    let ferry: Vec<u8> = if kinds.contains(&(LineKind::Ferry as u8)) {
+        kinds.iter().map(|&k| (k == LineKind::Ferry as u8) as u8).collect()
+    } else { vec![] };
     println!("network: {} stations, {} lines, {} stops, {} bus stretch points", ll.len() / 2, line_n.len(), stops.len(), bus_ll.len() / 2);
     st.mark("network read");
     for (id, a, e) in pops.iter_mut() {
@@ -171,12 +174,12 @@ fn main() {
             }
         }
         a.set_network(&xy, line_n, stops, times, tph, cars, net_in()).unwrap();
-        a.set_ferry(ferry).unwrap();
+        a.set_ferry(&ferry).unwrap();
         a.set_fares(1.5, 0.1, hop_km).unwrap();
         st.mark(&format!("{id}: commutes set_network"));
         if let Some(e) = e {
             e.set_network(&xy, line_n, stops, times, tph, cars, net_in()).unwrap();
-            e.set_ferry(ferry).unwrap();
+            e.set_ferry(&ferry).unwrap();
             e.set_fares(1.5, 0.1, hop_km).unwrap();
             st.mark(&format!("{id}: everyday set_network"));
         }

@@ -9,7 +9,7 @@ import { curveKnots, FARE_LIMIT, scaledKnots, transferFare } from "../game/fareC
 import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
-import { allNamed, comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
+import { allNamed, comeMax, LineKind, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
 import { clusterView } from "./demandClusters";
 import { applyWindow } from "./marketWindow";
@@ -68,7 +68,7 @@ const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof D
  * named, so a new one fails the typecheck here until it is passed on or set with the others. */
 export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
   const {
-    complex, ups, passages, apart, catchN, tram, ferry, streetStops, back, on, span, gaps, islands,
+    complex, ups, passages, apart, catchN, kind, streetStops, back, on, span, gaps, islands,
     // passed or read by `setUpPops` itself
     stXY, lineN, stops, times, tph, cars, hopKm, catchXY, fare, borders, fz, fzDist, fzPassOff, fzPass, fareW, baseW, fareS, baseS,
     ...rest
@@ -79,7 +79,7 @@ export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
   // each set by its name; `satisfies`: a field of `NetIn` left out or misspelt fails the typecheck
   return Object.assign(NetIn.none(), {
     complex, ups: u8(ups), passages: u32(passages), apart: u32(apart), bus_n: u32(catchN), bus_pts: busPoints,
-    tram: u8(tram), ferry: u8(ferry), street: u8(streetStops), back: u32(back), on: u32(on), span: f32(span), gaps: f32(gaps), islands: u32(islands),
+    kind: u8(kind), street: u8(streetStops), back: u32(back), on: u32(on), span: f32(span), gaps: f32(gaps), islands: u32(islands),
   } satisfies Omit<NetIn, "free">);
 }
 
@@ -139,7 +139,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
       const busPoints = mapPairs(m.catchXY ?? [], (x, y) => { const w = worldToCity(x, y, city); return [w.x, w.y]; });
       ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars, netIn(m, busPoints));
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
-      p.set_ferry(m.ferry ?? new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
+      p.set_ferry(m.kind?.includes(LineKind.Ferry) ? m.kind.map((k) => Number(k === LineKind.Ferry)) : new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
     p.set_fare_limit(FARE_LIMIT.base, FARE_LIMIT.perKm);
     p.set_fares(rounded ? rounded.base : m.fare.base * scale, rounded ? rounded.perKm : m.fare.perKm * scale, m.hopKm);

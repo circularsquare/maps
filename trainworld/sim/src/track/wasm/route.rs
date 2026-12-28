@@ -966,8 +966,6 @@ impl TrackApi {
         let b = self.end_join(shifted[1].as_ref().map_or(&rb, |s| &s.2), &ra, &out, (picks[1], toward_b), count, quad);
         let joins = [a, b];
         let aside = if quad { [0.0; 2] } else { joins.each_ref().map(EndJoin::aim) };
-        let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
-        let r_min = r_min.max(self.route_kind_of(tracks).spec().min_radius + if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_m } else { 0.0 });
         let how = StrokeHow {
             scaled,
             cap: self.route_cap.max(r_min),
@@ -1073,6 +1071,7 @@ impl TrackApi {
         self.route_line = Some(line);
         let mut express = None;
         if quad {
+            let outer_m = outer_offset_at(2, self.route_pitch);
             let offset = beside::pair_gap(self.route_pitch, outer_m, outer_m);
             // T-423: the express pair's own ends, at a loose quad end or (through points) open ground
             let mut own = |at: usize, beside: Option<(u32, f64)>, r: &Resolved, ops: &mut Vec<Op>, nodes: &mut Vec<u32>| -> Option<(u32, (f64, f64), bool)> {

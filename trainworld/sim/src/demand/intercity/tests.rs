@@ -2883,7 +2883,7 @@ fn longer_trips_see_the_tram_lines_as_commutes_do() {
     }
     let open = |tram: bool| {
         let mut a = api();
-        let net = NetIn { tram: if tram { vec![1, 0] } else { vec![] }, ..Default::default() };
+        let net = NetIn { kind: if tram { vec![crate::demand::network::LineKind::Tram as u8, 0] } else { vec![] }, ..Default::default() };
         a.set_network(&xy, &n, &stops, &times, &[1., 1., 1., 6., 6., 6.], &[3., 4.], net).unwrap();
         a.set_fares(0., 0., &[0.; 18]).unwrap();
         a

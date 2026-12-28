@@ -109,7 +109,7 @@ is already off (`Params::walk_for_no_rail`).
 **The boarding cost** (Anita, 2026-11-20, T-3888; every level 2026-11-20, T-3910): a trip pays 2
 perceived minutes at its first boarding (`train_in_min`) and 2 where its last ride leaves
 (`train_out_min`), on a train or a tram, whatever the station's level; never at a change (which keeps
-its fixed 2), never on a bus or ferry, and not at a tram stop on the street (Anita 2026-11-22, T-4041:
+its fixed 2), never on a bus, ferry or cable car, and not at a tram stop on the street (Anita 2026-11-22, T-4041:
 "we can also drop 2+2 boarding cost for street stops"; `Network::pays_ends`, the snapshot's
 `SnapshotStation.street`: a stop on street tram track at ground). The minutes are each
 station pair's expected over the departures its strategy takes, by their shares

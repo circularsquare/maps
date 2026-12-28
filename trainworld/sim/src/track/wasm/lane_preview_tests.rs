@@ -175,6 +175,30 @@ fn t5858_previews_draw_the_trial_rails() {
     let spread = ys.iter().copied().fold(f64::NEG_INFINITY, f64::max) - ys.iter().copied().fold(f64::INFINITY, f64::min);
     assert!(spread > 3.0 * TRACK_PITCH_M + 1.0, "reshape pushes drawn at x=2000: spread={spread:.2}");
 
+    // 1b. T-8144: reshaping a four-track piece at 20 km/h keeps its centre-line radius >= 31 m
+    let (mut a, main) = blueprint_four_track();
+    a.set_design_speed(20.0);
+    let pv = a.preview_edge(main, &[2000.0, 200.0, 0.0]);
+    assert_eq!(pv[0], 1.0, "4-track 20 km/h reshape preview: {}", a.issues());
+    assert_eq!(a.set_edge_pis(main, &[2000.0, 200.0, 0.0]), 0, "4-track 20 km/h reshape commit: {}", a.issues());
+    let pis = a.edge_pis(main);
+    assert!(pis[3] >= 31.0 - 1e-6, "4-track 20 km/h reshape radius {} < 31 m", pis[3]);
+    // a right angle whose legs lack 3 mm for 31 m takes it, one whose legs lack 7.5 mm is refused
+    for (across, fits) in [(43.836, true), (43.83, false)] {
+        let mut a = api();
+        a.set_design_speed(20.0);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(across, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let e = alive(&a)[0];
+        let pis = [across / 2.0, across / 2.0, 0.0];
+        assert_eq!(a.preview_edge(e, &pis)[0] == 1.0, fits, "reshape preview {across} m across: {}", a.issues());
+        assert_eq!(a.set_edge_pis(e, &pis) == 0, fits, "reshape {across} m across: {}", a.issues());
+        if fits {
+            assert!((a.edge_pis(e)[3] - 31.0).abs() < 1e-6, "reshape {across} m across is laid at {} m", a.edge_pis(e)[3]);
+        } else {
+            assert!(a.issues().contains("RadiusTooSmall"), "reshape {across} m across: {}", a.issues());
+        }
+    }
+
     // 2. Node drag preview vs committed move_node, followed by refused drag
     let (mut a, main) = blueprint_four_track();
     let east = a.w.net.end_node(main, 1);

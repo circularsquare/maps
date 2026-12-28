@@ -381,6 +381,7 @@ impl TrackApi {
         edges.extend(net.back_only_edges(line));
         edges.extend(self.line_crossovers(line));
         let mut stops = net.line_stops(line).to_vec();
+        stops.extend(crate::track::runs::run_nodes(net.line_runs(line), net.line_stops(line), 0));
         if let Some((back_stops, _)) = net.back_run(line) {
             stops.extend(back_stops);
         }

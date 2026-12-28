@@ -66,6 +66,11 @@ pub const PAIR_COVER_M: f64 = 1.75 * TRACK_PITCH_M;
 pub fn outer_offset_at(n: usize, pitch: f64) -> f64 {
     (n.max(1) as f64 - 1.0) / 2.0 * pitch
 }
+/// Smallest centre-line radius for a piece whose innermost track needs `min_r` and whose outermost
+/// track lies `outer_off_m` from the centre line (`validate::inside_tight`'s rule).
+pub fn min_centre_radius(min_r: f64, outer_off_m: f64) -> f64 {
+    min_r + if outer_off_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_off_m } else { 0.0 }
+}
 /// Across a node, the gap between the outer tracks of two neighbouring piece ends, m (T-3444 05-sim
 /// "Node positions"): two double ends' centres 8 m apart, so their tracks never interleave.
 pub const END_GAP_M: f64 = 4.0;

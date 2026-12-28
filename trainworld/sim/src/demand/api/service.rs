@@ -2,6 +2,7 @@
 //! carried over to the demand stations, and which periods a new snapshot leaves as they were.
 
 use super::*;
+use crate::demand::network::LineKind;
 
 /// One demand station for snapshot stations within `merge_m` of each other (single linkage), or
 /// sharing a non-zero island platform id (`islands`, T-5166: long overhanging islands whose centres
@@ -248,15 +249,14 @@ pub(crate) struct Service {
     /// `Network::catches` and `Network::st_bus` (`demand_catches`, T-1464).
     pub(crate) catches: Vec<Catch>,
     pub(crate) st_bus: Vec<bool>,
-    /// `Network::st_tram` (`NetIn::tram`, T-2926).
+    /// `Network::st_tram` (`NetIn::kind`, T-2926).
     pub(crate) st_tram: Vec<bool>,
     /// `Network::back_stops` (`NetIn::back`, T-3348), demand stations; empty where every
     /// reverse stop is the listed stop's.
     pub(crate) back: Vec<u32>,
     /// `Network::line_on` (`NetIn::on`, T-6632); empty where no run carries on.
     pub(crate) on: Vec<[u32; 2]>,
-    /// `Network::line_pier` and `Network::stop_street` (`NetIn::ferry` and `street`, T-3888, T-4041).
-    pub(crate) pier: Vec<bool>,
+    pub(crate) kind: Vec<LineKind>,
     pub(crate) street: Vec<bool>,
     /// T-4094: the bus stops merged along lines (`busmerge`); None where nothing merged, and the demand
     /// network is the snapshot's.
@@ -286,10 +286,8 @@ pub struct NetIn {
     /// Those points' x, y after one another, in the units of the call's stations: the pack's plane, or longitude and
     /// latitude (`set_network_ll`).
     pub bus_pts: Vec<f64>,
-    /// Per line, 1 on tram track (T-2926): a station only tram lines serve is a tram stop (`access::TRAM_SLOTS`).
-    pub tram: Vec<u8>,
-    /// Per line, 1 for a ferry, which never pays the stairs (T-3888, `Params::train_in_min`). A bus never pays them.
-    pub ferry: Vec<u8>,
+    /// LineKind codes, empty for all trains.
+    pub kind: Vec<u8>,
     /// Per stop, 1 where its platform is at grade, which pays no stairs either (T-4041).
     pub street: Vec<u8>,
     /// Per stop, the station the line's reverse run stops at, the stop's own where it is the same (T-3348). Empty:
@@ -319,13 +317,14 @@ impl NetIn {
 impl NetIn {
     /// Any length but none or the network's is an error, since the page's copy of a field for a view that misses an
     /// item would otherwise be read as none (T-3903).
-    pub(crate) fn check(&self, stations: usize, lines: usize, stops: usize) -> Result<(), String> {
+    pub(crate) fn check(&self, stations: usize, off: &[u32]) -> Result<Vec<LineKind>, String> {
+        let lines = off.len() - 1;
+        let stops = off[lines] as usize;
         let mut bad: Vec<String> = [
             ("complexes", self.complex.len(), stations, "station"),
             ("upgrades", self.ups.len(), stations, "station"),
             ("bus stretches", self.bus_n.len(), stops, "stop"),
-            ("tram lines", self.tram.len(), lines, "line"),
-            ("ferry lines", self.ferry.len(), lines, "line"),
+            ("line kinds", self.kind.len(), lines, "line"),
             ("stops at grade", self.street.len(), stops, "stop"),
             ("back stops", self.back.len(), stops, "stop"),
             ("runs on", self.on.len(), 2 * lines, "line and direction"),
@@ -354,26 +353,37 @@ impl NetIn {
                 seen[v as usize] = true;
             }
         }
-        if bad.is_empty() { Ok(()) } else { Err(format!("network inputs disagree ({})", bad.join("; "))) }
+        if !bad.is_empty() {
+            return Err(format!("network inputs disagree ({})", bad.join("; ")));
+        }
+        let kind = self.kind.iter().map(|&code| LineKind::from_code(code).ok_or_else(|| format!("unknown line kind {code}"))).collect::<Result<Vec<_>, _>>()?;
+        if !self.bus_n.is_empty() {
+            for (l, ends) in off.windows(2).enumerate() {
+                if kind.get(l) != Some(&LineKind::Bus) && self.bus_n[ends[0] as usize..ends[1] as usize].iter().any(|&n| n >= 2) {
+                    return Err(format!("bus stretch on non-bus line {l}"));
+                }
+            }
+        }
+        Ok(kind)
     }
 }
 
 impl Service {
-    /// The demand network of a snapshot (checked), `bus_pts` being `net`'s bus points in the frame of `st_xy`:
+    /// The demand network of a snapshot, `bus_pts` being `net`'s bus points in the frame of `st_xy`:
     /// stations within `merge.0` one place, a line's runs of bus places within `merge.1` one station (T-4094,
     /// `busmerge`; its stops weighed equally until `Fold::weigh`).
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn build(st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], net: &NetIn, bus_pts: &[f32], merge: (f32, f32)) -> Service {
+    pub(crate) fn build(st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], net: &NetIn, bus_pts: &[f32], merge: (f32, f32)) -> Result<Service, String> {
+        let kind = net.check(st_xy.len() / 2, &line_off)?;
         // every field by name, so a new one doesn't compile until it is read
-        let NetIn { complex, ups, passages, apart, bus_n, bus_pts: _, tram, ferry, street, back, on, span, gaps, islands } = net;
+        let NetIn { complex, ups, passages, apart, bus_n, bus_pts: _, kind: _, street, back, on, span, gaps, islands } = net;
         let nl = line_off.len() - 1;
         let nstops = stops.len();
-        let tram = flags_for(tram, nl);
         let (px, py, places) = merge_stations(st_xy, &line_off, stops, merge.0, apart, back, islands);
         let ok = if merge.1 > 0.0 && !bus_n.is_empty() {
             let n = px.len();
             let (_, bus) = demand_catches(&places, n, stops, bus_n, bus_pts);
-            let tram = tram_stops(&places, n, stops, &line_off, &tram, ups);
+            let tram = tram_stops(&places, n, stops, &line_off, &kind, ups);
             let mut ok = busmerge::places_ok(&places, n, &line_off, stops, &bus, &tram, &demand_ups(&places, n, ups), back, span);
             busmerge::unmerge_connected(&mut ok, &places, complex);
             ok
@@ -394,13 +404,13 @@ impl Service {
             None => (back, street, span, gaps, islands),
         };
         let (catches, st_bus) = demand_catches(&st_map, n, stops, bus_n, bus_pts);
-        Service {
+        Ok(Service {
             catches,
             st_bus,
-            st_tram: tram_stops(&st_map, n, stops, &line_off, &tram, ups),
+            st_tram: tram_stops(&st_map, n, stops, &line_off, &kind, ups),
             back,
             on,
-            pier: flags_for(ferry, nl),
+            kind,
             street,
             group: demand_groups(&st_map, n, complex),
             ups: demand_ups(&st_map, n, ups),
@@ -419,11 +429,11 @@ impl Service {
             gaps,
             islands,
             fold,
-        }
+        })
     }
 }
 
-/// One flag per line or stop from a `NetIn` byte array, or none where it has another length or no item is flagged.
+/// One flag per stop from a `NetIn` byte array, or none where it has another length or no item is flagged.
 pub(crate) fn flags_for(flags: &[u8], n: usize) -> Vec<bool> {
     if flags.len() == n && flags.iter().any(|&f| f != 0) { flags.iter().map(|&f| f != 0).collect() } else { vec![] }
 }
@@ -479,7 +489,7 @@ impl Service {
             && self.st_tram == o.st_tram
             && self.back == o.back
             && self.on == o.on
-            && self.pier == o.pier
+            && self.kind == o.kind
             && self.street == o.street
             && self.islands == o.islands
             && match (&self.fold, &o.fold) {
@@ -597,15 +607,15 @@ pub(crate) fn demand_back(st_map: &[u32], stops: &[u32], back: &[u32]) -> Vec<u3
 /// Per merged station, whether only tram lines serve it (`Service::st_tram`); empty with no tram lines and no
 /// BRT station. T-3378: a stop at a BRT station (`upgrades::BRT_STATION` in `ups`, per snapshot station) counts
 /// as a tram line's, so a station of BRT stations alone takes a tram stop's slot.
-pub(crate) fn tram_stops(st_map: &[u32], n: usize, stops: &[u32], line_off: &[u32], tram_line: &[bool], ups: &[u8]) -> Vec<bool> {
+pub(crate) fn tram_stops(st_map: &[u32], n: usize, stops: &[u32], line_off: &[u32], kind: &[LineKind], ups: &[u8]) -> Vec<bool> {
     let brt = |s: u32| ups.get(s as usize).is_some_and(|&u| u & crate::shared::BRT_STATION != 0);
     let nl = line_off.len().saturating_sub(1);
-    if !tram_line.iter().any(|&t| t) && !stops.iter().any(|&s| brt(s)) {
+    if !kind.contains(&LineKind::Tram) && !stops.iter().any(|&s| brt(s)) {
         return vec![];
     }
     let (mut tram, mut other) = (vec![false; n], vec![false; n]);
     for l in 0..nl {
-        let t = tram_line.get(l).copied().unwrap_or(false);
+        let t = kind.get(l) == Some(&LineKind::Tram);
         for &s in &stops[line_off[l] as usize..line_off[l + 1] as usize] {
             let m = st_map[s as usize] as usize;
             if t || brt(s) { tram[m] = true } else { other[m] = true }

@@ -524,25 +524,27 @@ pub fn at_least(mut f: Fit, r_min: f64) -> Fit {
     f
 }
 
-/// T-817: at a design radius `cap` above `R_CAP`, each auto corner of `verts` named in `made`
-/// whose curve under that cap is wider than `R_CAP` gets that radius set, since every later fit
-/// caps an auto radius at `R_CAP`. Floored to the millimetre and eased like `stroke_pieces` where
-/// the scale at the arc's middle leaves it a hair too long for its legs. T-2927: under `R_CAP` (a
-/// street tram's), each one the cap narrows gets its capped radius set, for the same reason.
+/// T-817: the auto corners of `verts` named in `made`, laid out for the design radius `cap`, get their radius set, since
+/// every later fit takes an auto corner up to `R_CAP`. One with room for the cap's own curve gets the cap; at a cap
+/// above `R_CAP`, one with less gets what it has room for, if that is above `R_CAP` too, floored to the millimetre and
+/// eased where the scale at the arc's middle leaves it a hair too long for its legs.
 pub fn design_radii<V: Vertex>(verts: &mut [V], made: &[usize], cap: f64, scaled: bool) {
     if cap == R_CAP || made.is_empty() {
         return;
     }
     let f = fit_shape(verts, scaled, cap);
-    let wide = if cap < R_CAP { Some(fit_shape(verts, scaled, R_CAP)) } else { None };
     let mut set = vec![];
     for &i in made {
-        let over = match &wide {
-            Some(w) => f.radius[i] > 0.0 && w.radius[i] > f.radius[i] + 1e-6,
-            None => f.radius[i] > R_CAP,
-        };
-        if verts[i].corner().radius == 0.0 && over {
-            verts[i] = verts[i].with_radius((f.radius[i] / QUANT).floor() * QUANT);
+        let (c, r) = (verts[i].corner(), f.radius[i]);
+        if c.radius != 0.0 || r == 0.0 {
+            continue;
+        }
+        // T-8144: a leg rounded to the grid, or moved onto the rails it leaves, is a hair short for the curve it was
+        // laid for. Half the overrun the fit allows a set radius, as two corners can share a leg.
+        let lacks = f.tangent[i] * (cap / r - 1.0);
+        let room = lacks <= FIT_TOL / 2.0 * if scaled { merc_k(c.y) } else { 1.0 };
+        if room || r > R_CAP {
+            verts[i] = verts[i].with_radius(floor_mm(if room { cap } else { r }));
             set.push(i);
         }
     }

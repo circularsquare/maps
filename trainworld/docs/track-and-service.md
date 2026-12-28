@@ -1806,7 +1806,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (including another platform of the same multi-track station). Clicking a one-way station adds only that station; click
   the station on the other track to stop there too. A stand-in already stored (from an older save or picked in the stop
   list's track chip) stays while that station is still in the complex, still serves the way and is no other stop's
-  stand-in; clicking a stored stand-in turns it into its own stop in that run. A run has to pass only the stops it makes
+  stand-in; clicking a stored stand-in turns it into its own stop in that run. On a constructed line, a run goes past
+  a stand-in that isn't built yet, and Construct on the line builds it. A run has to pass only the stops it makes
   itself: one only the other run makes may lie on track it never takes (`match_rows`). Both runs keep a one-way middle
   stop where both already stand at its own node (saved detours are left as they are until edited), while `resplit` drops
   a run's copy if its stored path still runs but no longer stands there (track just made one way). On load of an older
@@ -3490,8 +3491,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (T-5565, Anita 12-06, `bus::BusSize`): each bus line has one, chosen on its panel (the Bus row, Standard or
   Articulated, as a ferry's Boat row), any bus line, BRT included; a new line starts Standard. An Articulated bus is
   18 m, half a train car: 80 at the rated load, 120 at crush; same speed and stops. Choosing a size is one undoable
-  edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. Demand tells a bus line
-  by its vehicle holding no more than the largest bus (`Network::bus_line`); the
+  edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. The game marks both sizes as buses for demand. The
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
   waiting each way, or 667 for a BRT line at a bus station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a

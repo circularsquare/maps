@@ -122,8 +122,25 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let mut stopped: Vec<_> = at.iter().map(Option::is_some).collect();
     let stop_at = net.place_passed(&run.nodes, stops, &reversals, at);
     net.apply_end_once(stops, net.line_ones(l), &psegs, &stop_at, &mut stopped);
+    if on.built {
+        for (j, stop) in stopped.iter_mut().enumerate() {
+            if !net.station_built(stops[j]) {
+                *stop = false;
+            }
+        }
+    }
     run.stop_idx = stop_at.into_iter().map(|k| k as u32).collect();
-    run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
+    let listed = net.line_stops(l);
+    run.away = stopped
+        .iter()
+        .enumerate()
+        .filter(|x| !*x.1)
+        .map(|(j, _)| {
+            let row = if row_of.is_empty() { j } else { row_of[j] };
+            let st = if on.built && !rev && !net.station_built(stops[j]) { listed[row] } else { stops[j] };
+            (j as u32, st)
+        })
+        .collect();
     if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
         run.pass = net.run_passes_as(&psegs, &run.stop_idx, on.kind == LoopKind::Circle, on.built);
         for &(j, _) in &run.away {
@@ -196,10 +213,19 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     if let Some((k, s)) = &mut run.end_back { *s = run.node_s[*k as usize]; }
     let node_s: Vec<f64> = run.stop_idx.iter().map(|&i| run.node_s[i as usize]).collect();
     // where it turns back at a stop it stands its turnaround there; anywhere else (a track end, T-797 B3, T-3595) too, as no stop
-    let bare: Vec<usize> = reversals.iter().copied().filter(|&k| !visits.entries().any(|i| i as usize == k)).collect();
+    let bare: Vec<usize> = reversals
+        .iter()
+        .copied()
+        .filter(|&k| !stopped.iter().zip(&run.stop_idx).any(|(&stop, &i)| stop && i as usize == k))
+        .collect();
     // Where trains stand still, in path order: a reversal's train takes at most half the gap to
     // its neighbours on each side.
-    let mut marks: Vec<f64> = node_s.iter().copied().chain(bare.iter().map(|&k| run.node_s[k])).chain(run.end_back.map(|(_, s)| s)).collect();
+    let mut marks: Vec<f64> = node_s
+        .iter()
+        .copied()
+        .chain(bare.iter().filter(|&&k| !run.stop_idx.contains(&(k as u32))).map(|&k| run.node_s[k]))
+        .chain(run.end_back.map(|(_, s)| s))
+        .collect();
     marks.sort_by(f64::total_cmp);
     let room = |at: f64| {
         let i = marks.partition_point(|&m| m < at);
@@ -404,7 +430,13 @@ fn check_visits(net: &Network, c: &CycleRuns, l: u32, r: usize, paths: [&[PathEn
         let visits = [0, 1].map(|r| run_visits(net, c, r, paths[r]));
         priced = net.own_turns(c, paths, visits.each_ref()).0[r].0.clone();
     }
-    let mut stood: Vec<_> = bare.iter().map(|&k| (k, true)).chain(run.end_back.map(|(k, _)| (k as usize, false))).collect();
+    let mut stood: Vec<_> = bare
+        .iter()
+        .copied()
+        .filter(|&k| !walk.entries().any(|i| i as usize == k))
+        .map(|k| (k, true))
+        .chain(run.end_back.map(|(k, _)| (k as usize, false)))
+        .collect();
     stood.sort_unstable();
     assert_eq!(stands, stood, "line {l} run {r}, priced vs simulated stands between stops, walk {walk:?}");
     assert!(rows.iter().cloned().flatten().eq(0..c.runs[r].len()),

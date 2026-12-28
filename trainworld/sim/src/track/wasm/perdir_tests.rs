@@ -134,6 +134,48 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_ne!(r_nodes(0).contains(&click), r_nodes(0).contains(&other), "each run stops at its own leg");
             assert_eq!(a.remove_line(l), 0, "{}", a.issues());
         }
+        // T-8187 (docs/track-and-service.md "Per-direction stops and smart allocation", R44):
+        // on a constructed line, an unbuilt outward stand-in is passed (SPAN_PASS, empty line_fwd_stops,
+        // shorter trip out) until Construct on the line builds it.
+        let (mut a, p, q, n, s) = split_world(right_hand, 2);
+        assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(l, n), 0, "{}", a.issues());
+        a.settle_owed();
+        let (th, at, _) = chip_row(&a, l);
+        let (click, other, th) = if at[0].is_none() {
+            (n, s, th)
+        } else {
+            assert_eq!(a.set_stops(l, &[p, s, q]), 0, "{}", a.issues());
+            a.settle_owed();
+            let (th, at, _) = chip_row(&a, l);
+            assert!(at[0].is_none(), "right hand {right_hand}: other leg must be outward pass");
+            (s, n, th)
+        };
+        // Construct everything the line currently uses (p, click, q, and both legs), leaving `other` planned.
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.w.svc.lines[l as usize].running, "right hand {right_hand}: line runs before stand-in pick");
+        assert!(!a.w.net.station_built(other), "right hand {right_hand}: stand-in starts planned");
+        assert_eq!(a.set_stop_pick(l, click, th, other), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.w.svc.lines[l as usize].running, "right hand {right_hand}: line still runs with planned stand-in");
+        assert!(!a.w.net.station_built(other), "right hand {right_hand}: stand-in still planned");
+        assert!(a.line_fwd_stops(l).is_empty(), "right hand {right_hand}: planned stand-in omitted from fwd stops");
+        let span = a.line_span(l);
+        let ls = &a.w.svc.lines[l as usize];
+        assert!(ls.runs[0].passes(1), "right hand {right_hand}: outward run passes planned stand-in");
+        assert_eq!(span[ls.span_slot(0, 0, 1)], crate::shared::SPAN_PASS, "right hand {right_hand}: span marks pass");
+        let trip_pass = ls.runs[0].free.duration;
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.w.net.station_built(other), "right hand {right_hand}: construct_line builds outward stand-in");
+        let ls = &a.w.svc.lines[l as usize];
+        assert!(!ls.runs[0].passes(1), "right hand {right_hand}: outward run stops once built");
+        assert_eq!(a.line_fwd_stops(l), vec![p, other, q], "right hand {right_hand}: built stand-in in fwd stops");
+        let trip_stop = ls.runs[0].free.duration;
+        assert!(trip_pass < trip_stop, "right hand {right_hand}: pass ({trip_pass}) shorter than stop ({trip_stop})");
     }
 }
 

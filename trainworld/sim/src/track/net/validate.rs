@@ -313,15 +313,16 @@ impl Network {
         let min_r = self.edge_kind[e as usize].spec().min_radius;
         // (stored in cm, as the single will have it)
         let off = LineOff::from_cm(off.cm()).own_line_m();
-        let tight = |p: &geom::Piece| {
-            let r = p.ground_radius();
+        let tight = |p: &geom::Piece, r: f64| {
             p.k != 0.0 && p.turn() >= MIN_TURN && (r < min_r - 1e-6 || inside_tight(r, off * p.k.signum(), min_r))
         };
-        // (cut only where the piece has such a curve there: legal track mostly has none)
-        self.edge_pieces(e).iter().any(|p| p.s0 < hi && p.s0 + p.len > lo && tight(p))
+        // (cut only where the piece has such a curve there: legal track mostly has none; laid pieces keep no fitted
+        // radius, so this first look takes their mean, some 0.01 mm off it)
+        self.edge_pieces(e).iter().any(|p| p.s0 < hi && p.s0 + p.len > lo && tight(p, p.ground_radius()))
             && self.stretch_plan(e, lo, hi).is_ok_and(|line| {
                 let f = geom::at_least(self.fit_shape(&line.v), min_r);
-                f.issues.iter().any(|i| matches!(i, GeomIssue::RadiusTooSmall(_))) || f.pieces.iter().any(tight)
+                f.issues.iter().any(|i| matches!(i, GeomIssue::RadiusTooSmall(_)))
+                    || f.pieces.iter().enumerate().any(|(i, p)| tight(p, f.radius[f.piece_at_vertex[i] as usize]))
             })
     }
 
@@ -335,7 +336,7 @@ impl Network {
             if p.k != 0.0 && p.turn() >= MIN_TURN {
                 let j = f.piece_at_vertex[i] as usize;
                 if !f.issues.contains(&GeomIssue::RadiusTooSmall(j)) {
-                    let (sign, r) = (p.k.signum(), p.ground_radius());
+                    let (sign, r) = (p.k.signum(), f.radius[j]);
                     let tight = recs.iter().any(|rec| {
                         let mut inward = self.track_laid_at(e, rec.key, s0).own_line_m() * sign;
                         if has_eases {
