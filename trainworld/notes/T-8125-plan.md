@@ -25,15 +25,16 @@ So a trip that must go past the waypoint and come back is thought to turn right 
 
 ## The change
 
-All in `net/aims.rs`, about 35 lines:
+All in `net/aims.rs`, about 45 lines:
 
-1. One function, `may_reverse(net, n, lent)`: `turn_end(n)`, or some entry into `n` has a shunt (`shunts_from`), or, where `lent`, some entry into `n` is a `turn_point`. `Pass::into_node` lists the entries; make it the network's, so there is one copy.
-2. `SideTable::time`: a step that leaves node `m` by the side it arrives on is pushed only where `may_reverse(m)`. `lent` is a hop whose `turn` is 0 (`end_turns`): keep it as a field of its own, since two hops may differ in it alone, and put it in `TableKey`.
+1. One function, `may_reverse(net, n, lent, shunt_m)`: `turn_end(n)`, or a node where some entry has a shunt (`shunts_from`) lies within `shunt_m` of `n` along the track, taken either way, `n` itself included; or, where `lent`, some entry into `n` is a `turn_point`.
+   Why within `shunt_m`: a shunting train passes waypoints on every leg it runs in on (`Pass::search`, `past_vias` over `shunt_path`), and turns partway along the last. The estimate counts such a waypoint at the nodes of its piece, which can be past the switch. The short walk is looser than the shunt's own, so it only errs towards "may". `Pass::into_node` lists the entries; make it the network's, so there is one copy.
+2. `SideTable::time`: a step that leaves node `m` by the side it arrives on is pushed only where `may_reverse(m)`. `lent` is a hop whose `turn` is 0 (`end_turns`): keep it as a field of its own, since two hops may differ in it alone, and put it and `shunt_m` in `TableKey`. `shunt_m` is the search's own (`Network::shunt_m` over the trip's runs).
 3. The answer for a node is kept in `HopBounds` with the tables and dropped with them. It is asked only when a reversal is about to be pushed.
 
 The turn at a hop's own stop stays where it is, in `build_aims`' seeds. `leaving` and `nodes_on` don't change.
 
-**Before coding, list every way `Pass::search` can turn a train round** (`Leaves::Back`, `Leaves::Beyond`, `into_cands`, stub steps, planned junctions) with the node it does it at, and check each against `may_reverse`. One left out makes the estimate too high, and the search then misses trips. A lent turn is covered: `can_lend` needs the hop's `lends` to be set, and `end_turns` is true for every such hop.
+**Before coding, list every way `Pass::search` can turn a train round** (`Leaves::Back`, `Leaves::Beyond`, `into_cands`, stub steps, planned junctions) with the node it does it at, and check each against `may_reverse`. One left out makes the estimate too high, and the search then misses trips. A shunt is one step to its way back into the switch, arriving from the other side, so the turn stands at the switch's node, or further in for a waypoint on its legs (point 1). A lent turn is covered: `can_lend` needs the hop's `lends` to be set, and `end_turns` is true for every such hop.
 
 ## One answer can move
 
@@ -50,6 +51,7 @@ Pointing a waypoint far from the line, and adding one out of order, answers soon
 
 - trainworld/sim/src/track/net/aims.rs#*
 - trainworld/sim/src/track/net/cycle.rs#into_node
+- trainworld/sim/src/track/wasm/vias_tests.rs
 - trainworld/changelog/next.json
 
 ## Order of work
@@ -62,6 +64,7 @@ Pointing a waypoint far from the line, and adding one out of order, answers soon
 
 - The suite already asserts that the estimate never passes a real step (`rest_here` in `Pass::search`) and that floors never pass a trip (`price_vias`), and `Bound::Check` compares with and without limits. All must hold with no expected result changed. `agent_cargo.py test --full`.
 - Against master in the same run, with a counter taken out before the landing: 227 on 5248 at most a fifteenth of master's work; the four slow row clicks (227 rows 48 and 49, 35 rows 78 and 79) at most half in total. Same line in all, but for "One answer can move".
+- One new scene in the waypoint tests: a waypoint on the second piece of a shunt, with one-way track going away behind it. The line takes it with limits on and off (`Bound::Check`).
 - The four own-way hovers of `t7777/hover2.mjs`: no more than 10% over master's.
 - `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work than the tool allows.
 - Changelog, one item, area performance, only if the limits are met.
