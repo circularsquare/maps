@@ -271,6 +271,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
   - Context: {after:T-8158} Anita, 12-28: 'if i put it near the water, it's like assuming something about how i want the ramp and then saying a platform blocks it.' The river is closer than the 750 m ramp, so the game lifts the piece laid before into Fitler Square's platform. Replayed on her save; fix about 40 lines, notes/T-7581-maglev-ramps.md.
   - Goal: A lifted piece that hits something is dropped, shorter ramps are tried, and otherwise it says 'Not enough space for bridge ramps'.
+- T-8180 [P2] {L:other-modes} Maglev lines look different from regular ones zoomed out
+  - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
+  - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -448,7 +451,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
-- T-8175 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan (its test run is in, notes/T-8175.md: nothing refused, nothing overlaps)} A single drawn alongside other track stays its own track
+- T-8175 [P3] {L:track-rework} {goal:T8} {waits:Anita: dropping rule R70 (a-2026-12-28-54); then the track lead's plan} A single drawn alongside other track stays its own track
   - Context: One shape is turned into an extra track of the old piece (drawn_added_track, from T-6186). Since T-7617 that may not be needed. First run T-6186's two shapes with it off; if they are refused or overlap, close this and keep R70.
   - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
   - Other: notes/T-6334-candidates.md, section G
