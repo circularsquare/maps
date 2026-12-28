@@ -1630,15 +1630,16 @@ impl TrackWorld {
                         ((p[0] - q[0]).hypot(p[1] - q[1]) / net.k_at(p[1]), format!("{g:?} at {}", at(q)))
                     }).collect();
                     near.sort_by(|a, b| a.0.total_cmp(&b.0));
-                    let verdict = if near.first().is_some_and(|n| n.0 <= 1.0) { "THERE BEFORE" } else { "NEW" };
+                    let long = net.edge_len.get(host as usize).copied().filter(|_| net.edge_ok(host)).unwrap_or(0.0);
+                    let verdict = if long == 0.0 { "CAN'T TELL" } else if near.first().is_some_and(|n| n.0 <= 1.0) { "THERE BEFORE" } else { "NEW" };
                     let tracks = net.built_tracks(host);
                     let list: Vec<String> = near.iter().take(3).map(|(d, g)| format!("{g}, {d:.3} m away")).collect();
-                    eprintln!("LOOK {verdict}: piece {edge} {issue:?} at {}; cut from piece {host} ({tracks} constructed tracks, {:.0} m), which had {} of that kind: [{}]", at(p), net.edge_len.get(host as usize).copied().unwrap_or(0.0), near.len(), list.join("; "));
+                    eprintln!("LOOK {verdict}: piece {edge} {issue:?} at {}; cut from piece {host} ({tracks} constructed tracks, {:.0} m), which had {} of that kind: [{}]", at(p), long, near.len(), list.join("; "));
                 }
                 Issue::GroundOverWater { edge, .. } => {
                     let host = from(edge);
                     let had = net.validate_only(&[host], &[], &[]).iter().any(|b| matches!(b, Issue::GroundOverWater { edge, .. } if *edge == host));
-                    eprintln!("LOOK {}: {i:?}; cut from piece {host}", if had { "THERE BEFORE" } else { "NEW" });
+                    eprintln!("LOOK {}: {i:?}; cut from piece {host}", if had { "THERE BEFORE" } else if net.edge_ok(host) { "NEW" } else { "CAN'T TELL" });
                 }
                 _ => {
                     let had: Vec<Issue> = self.recheck_issues(std::slice::from_ref(i)).into_iter().filter(|b| same(b)).collect();
@@ -1696,7 +1697,7 @@ impl TrackWorld {
         }
         if !issues.is_empty() {
             #[cfg(feature = "track-api")]
-            if !trial { self.look_at_refused(&issues, &look, &t.cuts); }
+            if !trial { self.look_at_refused(&issues, &look, &[&t.op_cuts[..], &t.cuts].concat()); }
             return Err(issues);
         }
         self.apply_rerouted_inner(again, checked, trial, &drawn_xos, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))

@@ -346,6 +346,7 @@ impl TrackWorld {
                 issues.push(Issue::MoveKeepsTrack);
             }
         }
+        t.op_cuts = op_cuts;
         Ok((inv, t, der, issues, rows))
     }
 
