@@ -63,7 +63,7 @@ function queueError(err: unknown, what: string) {
 }
 
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
-bindSlots({ api: () => cs.api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(() => cs.api ? f() : undefined).catch((err) => queueError(err, "slot"))), isPanic, panicLater, openFailed: failInPlace });
+bindSlots({ api: () => cs.api, drawings: () => cs.drawings, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(() => cs.api ? f() : undefined).catch((err) => queueError(err, "slot"))), isPanic, panicLater, openFailed: failInPlace });
 
 addEventListener("error", (e) => {
   if (!isPanic(e.error)) return;
@@ -1047,6 +1047,10 @@ const MESSAGE_HANDLERS: MessageHandlers = {
         sendMoney();
       }
     }
+  },
+  drawings: (msg) => {
+    cs.drawings = msg.lines;
+    markEdited();
   },
   guide: (msg) => {
     // T-1835: Settings can start the guide in a game saved without one

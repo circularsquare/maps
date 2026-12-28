@@ -1178,6 +1178,18 @@ On the map and diagram, daily riders and money stay visible under one “calcula
   train, a mark, an airport badge and the station ridership circles light nothing; build tools light
   nothing. It is a uniform in the shaders: a change redraws once and rebuilds nothing.
 
+## Drawings
+
+The pencil beside search draws freehand lines on the ground under the network (3 px, 70% opacity).
+The preview and finished line round corners alike, keeping both endpoints fixed. The eraser follows the visible curve.
+Drag with one finger or the left button. Two fingers or the right or middle button move the map.
+Choose a color with the line picker. It starts red and remembers the last choice in this browser.
+The eraser removes whole lines within 8 px. Clear removes all. While the pencil is active, Ctrl+Z
+and Ctrl+Y undo and redo drawing changes, including Clear, up to 50 steps in this session.
+Esc cancels a drag first, then closes the tool. Settings → Show → Drawings hides both pencil and
+lines without deleting them. They stay in the game and in exported files, outside Community and
+the schematic. Drawings cost nothing and have no effect on service. [T-3654]
+
 ## Picking
 
 Track not built yet that a pending move bends is drawn, marked and picked only at its planned place (T-7546,

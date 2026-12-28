@@ -991,6 +991,7 @@ export type FromClock =
   | { kind: "hiddenLines"; lines: string[] }
   /** T-3409: the game's schematic cities, on a load */
   | { kind: "diagramCities"; cities: string[] }
+  | { kind: "drawings"; lines: number[][] }
   /** T-7505: the inactive cities of the game being opened, before anything of its network */
   | { kind: "inactiveCities"; ids: string[] }
   /** T-2395: the home of the game in hand (`SaveHeader.home`), sent with "opened" */

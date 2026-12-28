@@ -9,7 +9,7 @@ import { ideographFont, loadBasemap } from "./basemap";
 import { language } from "../i18n";
 import { styleUp } from "./styleReady";
 import { initialView, rememberView } from "../game/cities";
-import { display, tool } from "../game/ui";
+import { display, ownsMapDrag, tool } from "../game/ui";
 import { watchGraphics } from "../game/loading";
 import { effect } from "@preact/signals";
 import { mapBearing } from "./live";
@@ -118,7 +118,7 @@ function followRotation(map: maplibregl.Map) {
   effect(() => {
     const on = display.value.rotateMap;
     const t = tool.value;
-    if (on && t !== "blueprint" && t !== "bus" && t !== "ferry" && t !== "building" && t !== "fares") map.dragRotate.enable();
+    if (on && !ownsMapDrag(t) && t !== "bus" && t !== "ferry" && t !== "building") map.dragRotate.enable();
     else map.dragRotate.disable();
     if (!on && map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 300 });
   });

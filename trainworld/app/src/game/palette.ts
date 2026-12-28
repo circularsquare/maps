@@ -349,6 +349,7 @@ export function legibleOn(hex: string, dark: boolean, target = dark ? 0.14 : 0.4
 /** T-2284: each click mode's colour, for the aura round the map and the descriptor's square; plain
  * selecting has none. Chosen against every colour the game draws, in both shades (notes/T-2267.md 3.7). */
 export const CLICK_MODE_COLOURS = {
+  draw: LINE_PALETTE[0],
   track: "#0a819d",
   station: "#8d71b1",
   delete: "#d63f73",
