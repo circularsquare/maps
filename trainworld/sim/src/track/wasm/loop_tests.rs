@@ -155,6 +155,32 @@ fn stops_by_hand_on_a_route_that_loops_back_serve_the_way_out_both_ways() {
     assert_eq!(places(&a, b), vec![(0, 0), (3000, 400), (0, 0)]);
     assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, false), 0);
     assert_eq!(places(&a, b), vec![(0, 0), (3000, 400), (0, 0)], "the last stop between stays");
+
+    // T-8112: the same way out and back only for the first 1,000 m, then 10 m apart as far as the loop
+    let parted = [
+        0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 4000.0, 0.0, 1.0, 4000.0, 1000.0, 1.0, 3000.0, 1000.0, 1.0, 3000.0, 10.0, 1.0, 1010.0, 10.0, 1.0, 1000.0, 0.0, 1.0,
+        0.0, 0.0, 1.0,
+    ];
+    for at_station in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 1500.0, 60.0, 0.0, 0.0, 0.0, 2500.0, 60.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, 0, 2000.0, 60.0, 200, "S".into()), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let b = a.new_line_id();
+        assert_eq!(a.set_bus_line(b, &parted, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_stop(b, 4000.0, 400.0, true), 0, "{}", a.issues());
+        let before = places(&a, b);
+        assert_eq!(before.iter().filter(|p| **p == (4000, 400)).count(), 1, "on the loop: once");
+        let r = if at_station { a.set_bus_stop_at(b, 2000.0, 0.0, st) } else { a.set_bus_stop_exact(b, 2000.0, 0.0) };
+        assert_eq!(r, 0, "{}", a.issues());
+        let road: Vec<(f64, i64)> = stops(&a, b).iter().filter(|c| (c[1] - 2000.0).abs() < 1.0).map(|c| (c[3], c[5] as i64)).collect();
+        let want = if at_station { st as i64 } else { -1 };
+        assert!(road.len() == 2 && road.iter().all(|x| x.1 == want), "one click, a stop each way (at the station {at_station}): {road:?}");
+        assert!(road[0].0 < 2500.0 && road[1].0 > 9000.0, "out and back: {road:?}");
+        assert_eq!(a.set_bus_stop(b, 2000.0, 0.0, false), 0, "{}", a.issues());
+        assert_eq!(places(&a, b), before, "one click takes both off");
+    }
 }
 
 fn port(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {

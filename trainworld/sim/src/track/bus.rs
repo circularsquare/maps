@@ -600,7 +600,7 @@ type Place = (f64, u8, Option<u32>);
 
 /// Every pass of a route within `STATION_REACH_M` of a station, in road order.
 /// `built_only`: constructed stations only for stopping (unbuilt BRT stations remain for skip notes). `sep`: minimum road metres between two passes of one station (`REPASS_M` for Manual, infinity
-/// otherwise; a route that loops back keeps `project_passes`).
+/// otherwise; a route that loops back has `project_passes`, and with a finite `sep` its other passes too).
 fn passes(net: &Network, poly: &Poly, built_only: bool, sep: f64) -> Vec<Pass> {
     let bb = poly.bbox();
     let pad = STATION_REACH_M * net.k_at(0.5 * (bb[1] + bb[3])) * 1.1 + 1.0;
@@ -619,11 +619,16 @@ fn passes(net: &Network, poly: &Poly, built_only: bool, sep: f64) -> Vec<Pass> {
         if x < bb[0] - pad || x > bb[2] + pad || y < bb[1] - pad || y > bb[3] + pad {
             continue;
         }
-        let passes = if loops_back {
-            poly.project_passes(net, x, y).into_iter().filter(|&(_, d)| d <= STATION_REACH_M).collect()
-        } else {
-            poly.passes_within(net, x, y, STATION_REACH_M, sep)
-        };
+        let mut passes = if loops_back { poly.project_passes(net, x, y) } else { poly.passes_within(net, x, y, STATION_REACH_M, sep) };
+        if loops_back {
+            passes.retain(|p| p.1 <= STATION_REACH_M);
+            // T-8112: on a Manual line the loop can pass the station more than once too
+            if sep.is_finite() {
+                let mut more = poly.passes_within(net, x, y, STATION_REACH_M, sep);
+                more.retain(|p| passes.iter().all(|k| road_gap(k.0, p.0, poly.road_len(), true) >= sep));
+                passes.append(&mut more);
+            }
+        }
         for (g, d) in passes {
             st.push((g, n, d, unbuilt));
         }
@@ -720,17 +725,10 @@ pub fn loop_back_at(pts: &[[f64; 2]]) -> Option<usize> {
 /// (T-3210).
 pub const NEAR_PASS_M: f64 = 25.0;
 
-/// T-3109, T-3131: where a point lies along a route, once per pass over it: road metres. A route that loops back has
-/// its three passes (`Poly::project_passes`); any other route has one per run of its stretches within
-/// `NEAR_PASS_M` of the place's nearest one, so a hand stop lands on both ways of a route drawn out and back by hand.
-/// Used by hand stops only: the automatic stops at stations still take the one nearest pass.
+/// T-3131, T-8112: where a point lies along a route, once per pass over it, whatever the route's shape: road metres, one
+/// per run of its stretches within `NEAR_PASS_M` of the place's nearest one. Used by hand stops only: the automatic stops at stations still take the one nearest pass.
 pub fn on_route_at(poly: &Poly, net: &Network, x: f64, y: f64) -> Vec<f64> {
-    if loop_back_at(poly.pts).is_none() {
-        return poly.near_passes(net, x, y);
-    }
-    let passes = poly.project_passes(net, x, y);
-    let best = passes.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
-    passes.into_iter().filter(|p| p.1 <= best + 1.0).map(|p| p.0).collect()
+    poly.near_passes(net, x, y)
 }
 
 /// Whether a route's points make a route at all: two or more, finite, inside the world, not too
