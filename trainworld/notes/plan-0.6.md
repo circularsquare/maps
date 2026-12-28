@@ -15,22 +15,24 @@ stops (T-7998), hidden behind the next rules. Four timing rules (T-8024), stops 
 
 ## Still wanted in it
 
-| Task | For players | State 12-27 18:00 |
+| Task | For players | State 12-28 13:10 |
 |---|---|---|
-| T-7997 | Track upkeep follows trains | reviewed, last full runs, landing |
-| T-7883 | Cable cars | building |
-| T-7999 | Maglev | after T-7997 |
-| T-8002 | The Modes window shows every mode's figures | after T-7999 |
-| T-8016 | An old game short of cars buys them when it opens | after T-7883, T-7302, T-8006 |
-| T-8004 | The modes' numbers judged on the new long trips | after T-7997 |
-| T-7985 | Old lines offered Metro on first load | waits for the New modes session's plan |
-| T-8017, T-8050, T-8054 | Waypoints work like stops, lines have no ends | T-8017 building |
-| T-7751 | Trains turn where there is room | second landing building |
-| T-7302 | The old line drawing goes | first landing building |
-| T-7916 | The loading card's time left | landing |
-| T-8006 | A click doesn't wait behind a slow hover | building |
+| T-7997 | Track upkeep follows trains | done |
+| T-7883 | Cable cars | stage 4 in last checks |
+| T-7999 | Maglev | done |
+| T-8002 | The Modes window shows every mode's figures | ready, in the landing line |
+| T-8016 | An old game short of cars buys them when it opens | done |
+| T-8004 | The modes' numbers judged on the new long trips | done |
+| T-7985 | Old lines offered Metro on first load | planned, after T-7469 |
+| T-8017, T-8050, T-8054 | Waypoints work like stops, lines have no ends | done |
+| T-7751 | Trains turn where there is room | done |
+| T-7302 | The old line drawing goes | done |
+| T-7916 | The loading card's time left | done |
+| T-8006 | A click doesn't wait behind a slow hover | done |
 | T-7723 | Driving in the hills | with a world data pack run |
 | T-7559 | Europe's open borders at 10% | world data, night of 12-28 |
+| T-7911 | Click the platforms a line turns back on | six landings, approved 12-28; publish none of landings 3 to 5 without 6 |
+| T-3850 | Friends | server part built, game part building; needs the server deploy first |
 
 ## Before publishing
 
