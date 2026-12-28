@@ -21,4 +21,4 @@ Expected -1, got **1**.
 without a route and no track joins the new stop to the one before or after it (`unjoined`), else -1. E is the test's station on track that joins nothing, so 1 is right by that rule.
 The test's other stations before E in its list passed. Line 158 would then expect 1 for E and -1 for the rest.
 
-The test stops at E, the last in the list. After line 158 it still checks the click on E itself, and those checks did not run. Nothing was changed here.
+The test stops at E, the last in the list. What comes after line 158 did not run: the click on E itself, the previews of taking a stop out, and a line with one stop. So another failure may hide there. Nothing was changed here.
