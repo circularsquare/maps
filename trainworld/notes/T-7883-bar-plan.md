@@ -88,11 +88,11 @@ issues.ts takes both `JoinsOwnOnly:Cable` and `KeepsKind:Cable` to `issues.cable
 | Use exact stops | LineInspector.tsx, `ExactToggle` | `set_line_exact` (wasm/lines.rs) refuses it as it does a bus |
 | The train length row (always 1 cabin) | LineInspector.tsx `TrainLength` | nothing, one cabin is already the most |
 | Terminal, in the station panel and in the bulk list | upgradeRules.ts `upgradeCellState`: ineligible on cable | refuses it already |
-| Passing tracks, the same two places | the same function: ineligible on cable | quotes a price for them today; `can_add_track` (addtrack.rs) and `passing_candidate` (passing.rs) refuse a `ring` kind where they refuse a busway |
+| Passing tracks, the same two places | the same function: ineligible on cable | quotes a price for them today; `can_add_track` (addtrack.rs) and `passing_candidate` (passing.rs) refuse a `ring` kind |
 
 The first two ask one question: does the line hold track? Buses, ferries and cables don't. It is the type's own `holds_track` column, read in both places, never a list of kinds:
 
-- Simulation: `Network::line_holds_track` beside `line_type` (net/edit.rs), called from the three edits in the table in place of their bus and ferry tests. `LineSvc::holds_track` can't answer here: a line with no route may have no train there.
+- Simulation: `Network::line_holds_track` beside `line_type` (net/edit.rs), called from the three edits in the table in place of their bus and ferry tests. It answers for a bus first: a bus line has no train type, and `line_type` must not be asked for one. `LineSvc::holds_track` can't answer here: a line with no route may have no train there.
 - App: `holdsTrack` goes into the generated table (app_tables.rs), with one helper in trainTypes.ts for both panels.
 
 Reading a save stays as it is: no save has an exact cable line, and the edits no longer make one. Waiting room and park and ride stay.
