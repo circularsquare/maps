@@ -127,14 +127,14 @@ fn crowding(meets: &[Meet], h: f64, phase: f64, shift: f64, share: f64) -> f64 {
 pub fn beside(net: &Network, svc: &Service, lines: &[u32]) -> Vec<u32> {
     let mine = line_flags(net.line_count(), lines);
     let near = svc.cap.resources_of_lines(lines.iter().copied(), false);
-    let mut out: Vec<u32> = near.into_iter().flat_map(|r| svc.cap.users_of(r as usize)).map(|u| u.line).filter(|&o| runs_on_rail(svc, o) && !mine[o as usize]).collect();
+    let mut out: Vec<u32> = near.into_iter().flat_map(|r| svc.cap.users_of(r as usize)).map(|u| u.line).filter(|&o| takes_track(svc, o) && !mine[o as usize]).collect();
     out.sort_unstable();
     out.dedup();
     out
 }
 
-pub fn runs_on_rail(svc: &Service, l: u32) -> bool {
-    svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus())
+pub fn takes_track(svc: &Service, l: u32) -> bool {
+    svc.lines.get(l as usize).is_some_and(|x| x.running && x.holds_track())
 }
 
 /// Place the departures of `lines` (any order; placed in id order, each against the phases as
@@ -198,7 +198,7 @@ fn other_lines_on_end<'a>(net: &'a Network, svc: &'a Service, l: u32, r: usize, 
     let path = net.line_path(l);
     let edge = if r == 0 { path.last() } else { path.first() }.map(|&p| path_edge(p));
     edge.into_iter().flat_map(move |e| {
-        net.lines_on_edge(e).iter().copied().filter(move |&o| o != l && runs_on_rail(svc, o) && net.line_tph[o as usize][lev] > 0.0)
+        net.lines_on_edge(e).iter().copied().filter(move |&o| o != l && takes_track(svc, o) && net.line_tph[o as usize][lev] > 0.0)
     })
 }
 
@@ -255,7 +255,7 @@ fn share_range(net: &Network, svc: &Service, split: &[[f32; SLOTS]], l: u32, lev
 /// preferred share (`seed_share` when only one end is shared, else where it stands now). True when
 /// any slot moved.
 fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) -> bool {
-    if !runs_on_rail(svc, l) || net.daily_of(l as usize).is_some() {
+    if !takes_track(svc, l) || net.daily_of(l as usize).is_some() {
         return false;
     }
     let mut moved = false;
@@ -282,7 +282,7 @@ fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) 
 /// half its spare time at each end, within their room.
 fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; SLOTS]>, split: &mut Vec<[f32; SLOTS]>, split_only: bool) -> Vec<u32> {
     let cap = &svc.cap;
-    let mut todo: Vec<u32> = lines.iter().copied().filter(|&l| runs_on_rail(svc, l)).collect();
+    let mut todo: Vec<u32> = lines.iter().copied().filter(|&l| takes_track(svc, l)).collect();
     todo.sort_unstable();
     todo.dedup();
     if todo.is_empty() {

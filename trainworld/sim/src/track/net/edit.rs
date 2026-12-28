@@ -107,7 +107,7 @@ impl Network {
         let kind = |c: &u32| self.edge_kind[(c >> 1) as usize];
         ends.iter().map(kind).find(|k| k.spec().family == 0).or_else(|| ends.first().map(kind)).unwrap_or(TrackKind::Regular)
     }
-    /// The track family of a station stop (0 rail or not a track station, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro).
+    /// The track family of a station stop (0 rail or not a track station, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable).
     pub fn stop_family(&self, n: u32) -> u8 {
         if self.node_ok(n) && self.platform_len(n) > 0 && self.station_berth(n).is_none() {
             self.node_kind(n).spec().family

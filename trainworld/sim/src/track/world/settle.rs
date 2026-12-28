@@ -334,7 +334,7 @@ impl TrackWorld {
             direct.dedup();
             // (a line the edit took off its track shares none with its old neighbours after it)
             let mut beside = spacing::beside(&self.net, &self.svc, &direct);
-            beside.extend(was_sharing.iter().copied().filter(|&l| spacing::runs_on_rail(&self.svc, l)));
+            beside.extend(was_sharing.iter().copied().filter(|&l| spacing::takes_track(&self.svc, l)));
             self.place_departures(&direct, &beside);
             #[cfg(test)]
             crate::track::scans::lap(&mut t_step, "tw.place_week");
@@ -457,11 +457,30 @@ impl TrackWorld {
         rho > 2.0 - FULL_RHO
     }
 
+    /// `Capacity::bottlenecks_of` the lines `ids`, one near the most its type runs (`LineSvc::max_tph`) being as full
+    /// as track would be.
+    fn fullest(&self, ids: &[u32]) -> Vec<[(f64, u32); SLOTS]> {
+        let mut worst = self.svc.cap.bottlenecks_of(self.net.line_count(), ids);
+        for l in ids.iter().map(|&l| l as usize) {
+            for lev in self.net.slots() {
+                let full = self.net.line_tph[l][lev] as f64 / self.svc.lines[l].max_tph();
+                if full > worst[l][lev].0 { worst[l][lev] = (full, u32::MAX); }
+            }
+        }
+        worst
+    }
+
+    /// Line `l`'s track limits `most` (`Capacity::line_limits`) with the most its type runs, which no resource gives.
+    pub(crate) fn with_max_tph(&self, l: usize, most: [(f64, u32); SLOTS]) -> [(f64, u32); SLOTS] {
+        let max = self.svc.lines.get(l).map_or(f64::INFINITY, |s| s.max_tph());
+        most.map(|m| if max < m.0 { (max, u32::MAX) } else { m })
+    }
+
     /// T-7499: no line starts a settle on over-full track, whose queue would lengthen the round trip its trains are
     /// counted from: the rates there are cut to what it carries (`Capacity::fill`). Returns the lines it moved.
     fn cut_to_capacity(&mut self) -> Vec<u32> {
         let ids: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.settled_line(l as usize)).collect();
-        let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &ids);
+        let worst = self.fullest(&ids);
         let over: [bool; SLOTS] = std::array::from_fn(|lev| ids.iter().any(|&l| Self::over_full(worst[l as usize][lev].0)));
         if !over.contains(&true) { return vec![]; }
         let was = self.rates_of(&ids);
@@ -480,15 +499,15 @@ impl TrackWorld {
         self.net.trains_of(l).map_or(true, |t| ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().any(|&k| t[k] <= 1))
     }
 
-    /// The most whole trains each row takes on `day` (`WEEKDAYS` or `WEEKEND`), with what limits it.
-    pub(crate) fn count_caps(&self, l: usize, day: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS]) -> Vec<Option<(u32, u32)>> {
+    /// The most whole trains each row takes on `day` (`WEEKDAYS` or `WEEKEND`); None where nothing limits it.
+    pub(crate) fn count_caps(&self, l: usize, day: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS]) -> Vec<Option<u32>> {
         let trip = self.drawn_trip(l);
         let each = if self.svc.lines[l].paired() { 2 } else { 1 };
         rows.iter().map(|(_, slots)| slots.iter().filter_map(|&s| {
-            let (tph, r) = if paired[s].1 != u32::MAX { paired[s] } else { most[s] };
-            if r == u32::MAX || trip[s] <= 0.0 { return None; }
+            let tph = if paired[s].0.is_finite() { paired[s].0 } else { most[s].0 };
+            if tph.is_infinite() || trip[s] <= 0.0 { return None; }
             let run_s = Self::limit_s(tph);
-            Some((whole_trains(trip[s] / run_s, each, run_s, self.net.line_tph_on(l, day, s) > 0.0).min(MAX_VEHICLES), r))
+            Some(whole_trains(trip[s] / run_s, each, run_s, self.net.line_tph_on(l, day, s) > 0.0).min(MAX_VEHICLES))
         }).min()).collect()
     }
 
@@ -548,7 +567,7 @@ impl TrackWorld {
     /// An inactive line runs nothing and keeps what it is set to.
     fn snap_once(&mut self) -> Vec<u32> {
         let lines: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.settled_line(l as usize) && !self.svc.lines[l as usize].inactive()).collect();
-        let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &lines);
+        let worst = self.fullest(&lines);
         let mut changed = vec![];
         for &id in &lines {
             let l = id as usize;
@@ -647,7 +666,7 @@ impl TrackWorld {
     /// occupancies. The kept weekday limits where no line runs other trains on weekends (its rates are the weekdays').
     pub(crate) fn weekend_limits(&self, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
         let cap = &self.svc.cap;
-        match (self.net.rest_solved && self.net.line_tph_rest.len() == self.net.line_count(), lone) {
+        let limits = match (self.net.rest_solved && self.net.line_tph_rest.len() == self.net.line_count(), lone) {
             (true, _) => {
                 let (mut line_trains, mut line_x) = (self.net.line_trains.clone(), self.net.line_x.clone());
                 for (l, c) in self.weekend_own() {
@@ -658,7 +677,8 @@ impl TrackWorld {
             }
             (false, true) => cap.line_limits(&self.net),
             (false, false) => cap.line_limits_lone(&self.net, false),
-        }
+        };
+        limits.into_iter().enumerate().map(|(l, most)| self.with_max_tph(l, most)).collect()
     }
 
     /// `Network::weekend_auto`.
@@ -912,10 +932,10 @@ impl TrackWorld {
         moved
     }
 
-    /// `Capacity::fill` on the rates of `ids` in the levels `active`; `probe`: to see how round trips answer, for which
-    /// every line starts level (each one's part of the change is read from its own growth, so all grow alike). Otherwise a
-    /// headway line's part goes by the headway it is set to (`overtake::pattern_tph`), not by the hair more its whole trains
-    /// run, so lines set to the same headway get the same one.
+    /// `Capacity::fill` on the rates of `ids` in the levels `active`, none over what its type runs (`LineSvc::max_tph`);
+    /// `probe`: to see how round trips answer, for which every line starts level (each one's part of the change is read
+    /// from its own growth, so all grow alike). Otherwise a headway line's part goes by the headway it is set to
+    /// (`overtake::pattern_tph`), not by the hair more its whole trains run, so lines set to the same headway get the same one.
     fn fill_rates(&mut self, ids: &[u32], active: &[bool; SLOTS], probe: bool) {
         for lev in (0..SLOTS).filter(|&lev| active[lev]) {
             let want: Vec<(u32, f64)> = ids.iter().map(|&id| (id, self.net.line_tph[id as usize][lev] as f64)).collect();
@@ -925,7 +945,7 @@ impl TrackWorld {
                 want.iter().map(|&(id, w)| if self.net.mixed(id as usize, lev).is_some() { w } else { w.max(super::overtake::pattern_tph(&self.net, id, lev) as f64) }).collect()
             };
             for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, &ask, &base, &next, lev)) {
-                self.net.line_tph[id as usize][lev] = got as f32;
+                self.net.line_tph[id as usize][lev] = got.min(self.svc.lines[id as usize].max_tph()) as f32;
             }
         }
     }
@@ -989,7 +1009,7 @@ impl TrackWorld {
             keep.iter_mut().for_each(|k| *k = [false; SLOTS]);
             #[cfg(test)]
             let mut tr = crate::track::scans::start();
-            let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &ids);
+            let worst = self.fullest(&ids);
             #[cfg(test)]
             crate::track::scans::lap(&mut tr, "sc.bottlenecks");
             // The probe must use the fullness before any rates move.

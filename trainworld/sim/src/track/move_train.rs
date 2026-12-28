@@ -123,7 +123,7 @@ impl TrackWorld {
     fn range_on(&self, line: u32, run: u8, dep: f64, row: Option<usize>) -> Result<Range, Refused> {
         let net = &self.net;
         let l = line as usize;
-        let ls = self.svc.lines.get(l).filter(|x| x.ok && x.running && !x.is_bus() && x.kind != LoopKind::Circle && (run as usize) < x.live_runs());
+        let ls = self.svc.lines.get(l).filter(|x| x.ok && x.running && x.holds_track() && x.kind != LoopKind::Circle && (run as usize) < x.live_runs());
         let ls = match ls {
             Some(x) if net.line_ok(line) && !net.is_ferry(line) && net.daily_of(l).is_none() => x,
             _ => return Err(none(Why::NoTimetable)),
@@ -267,7 +267,7 @@ impl TrackWorld {
             if by.abs() < MIN_MOVE_S {
                 return Ok(None);
             }
-            let Some(ls) = self.svc.lines.get(line as usize).filter(|x| x.ok && x.running && !x.is_bus() && (run as usize) < x.live_runs()) else {
+            let Some(ls) = self.svc.lines.get(line as usize).filter(|x| x.ok && x.running && x.holds_track() && (run as usize) < x.live_runs()) else {
                 return Err(none(Why::NoTimetable));
             };
             let Some(lat) = self.svc.lattice(&self.net, line as usize) else {

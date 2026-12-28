@@ -99,7 +99,7 @@ export function cleanNewHeadways(v: unknown): NewHeadways {
 /** Owned counts in money.rs FLEET_ROWS order. Absent fields mean zero. */
 export const FLEET_FIELDS = [
   "fleet", "fleetFast", "fleetBus", "fleetFerry", "fleetTram", "fleetFerrySmall", "fleetFerryLarge", "fleetBusArt", "fleetMonorail",
-  "fleetRubber",
+  "fleetRubber", "fleetCable",
 ] as const;
 type FleetField = typeof FLEET_FIELDS[number];
 

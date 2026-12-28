@@ -544,7 +544,7 @@ impl TrackWorld {
     /// Line `l`'s own part of `comp_key`.
     fn line_words(&self, l: usize, out: &mut Vec<u64>) {
         let (net, svc) = (&self.net, &self.svc);
-        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { return out.push(0) };
+        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && ls.holds_track()) else { return out.push(0) };
         let Some(lat) = svc.lattice(net, l) else { return out.push(1) };
         out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64]);
         lat_words(&lat, out);
@@ -677,7 +677,7 @@ impl TrackWorld {
         let ref_day = first_day_of_row(super::timing::DAY_REF, row);
         for &l in lines {
             let l = l as usize;
-            let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
+            let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && ls.holds_track()) else { continue };
             let n = ls.stops.len();
             let shared = |r: usize, k: usize| Some((ls.stop_node(r, k)?, ls.stop_node(r, k + 1)?)).filter(|h| hops.get(h) == Some(&SHARED));
             if !paired.contains(&(l as u32)) && !(0..2).any(|r| (0..n.saturating_sub(1)).any(|k| shared(r, k).is_some())) {
@@ -890,7 +890,7 @@ fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
     let (mut on, mut in_pair) = (vec![false; n], vec![false; n]);
     let mut owner: HashMap<(u32, u32), u32> = HashMap::new();
     for l in 0..n {
-        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
+        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && ls.holds_track()) else { continue };
         for r in 0..2 {
             for k in 0..ls.stops.len().saturating_sub(1) {
                 let (Some(a), Some(b)) = (ls.stop_node(r, k), ls.stop_node(r, k + 1)) else { continue };
@@ -934,7 +934,7 @@ fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
 fn shared_lines(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Vec<u32> {
     (0..svc.lines.len())
         .filter(|&l| {
-            let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { return false };
+            let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && ls.holds_track()) else { return false };
             (0..2).any(|r| {
                 (0..ls.stops.len().saturating_sub(1))
                     .any(|k| matches!((ls.stop_node(r, k), ls.stop_node(r, k + 1)), (Some(a), Some(b)) if hops.get(&(a, b)) == Some(&SHARED)))

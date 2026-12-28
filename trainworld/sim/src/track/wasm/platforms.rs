@@ -1027,7 +1027,7 @@ impl TrackApi {
                     | Issue::StopTwice { .. }
                     | Issue::PlatformTwice { .. }
                     | Issue::OneWayReach { .. }
-            )) => code,
+            ) || matches!(*i, Issue::Tracks { edge } if self.w.net.edge_kind[edge as usize].spec().ring)) => code,
             Err(why @ (PlatReach::Tram | PlatReach::OneWay)) => self.refuse_reach(id, why),
             Ok(_) | Err(_) => {
                 if !settle_edit(&self.w.net, id, &mut d, keep_kind) {

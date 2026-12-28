@@ -488,7 +488,8 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     let built = net.line_constructed(l);
     let d = net.line_data(l).unwrap();
     let path = net.line_path(l);
-    let mut ls = LineSvc::default();
+    let ty = net.line_type(l);
+    let mut ls = LineSvc { train: Some(ty), ..Default::default() };
     ls.stops = net.line_stops(l).to_vec();
     if ls.stops.len() < 2 { return ls; }
     let stops = ls.stops.as_slice();
@@ -504,7 +505,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
         // T-3348: the platforms each run stops at
         let run_nodes_used = net.line_runs(l).iter().flatten().filter(|rs| stops.contains(&rs.serves)).map(|rs| rs.node);
         let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
-        let spec = net.line_type(l).spec();
+        let spec = ty.spec();
         let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied())).min(spec.max_cars as u32);
         let want = net.line_cars[l as usize] as u32;
         ls.cars = if want == 0 { fit } else { want.min(fit) };
@@ -697,7 +698,8 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
 /// the line's dwell at the ports between its ends, with no capacity holds.
 fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> LineSvc {
     use crate::track::ferry;
-    let mut ls = LineSvc::default();
+    let ty = net.line_type(l);
+    let mut ls = LineSvc { train: Some(ty), ..Default::default() };
     let ports = net.line_stops(l);
     let plan = ferry::plan(net, ports, r);
     if plan.stops.len() < 2 {
@@ -711,7 +713,7 @@ fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> Li
     let dw: Vec<f64> = (0..n).map(|i| if i == 0 || i + 1 == n { 0.0 } else { dwell }).collect();
     let fwd = ferry::limits(r, &plan.cum);
     let rev = ferry::reversed(&fwd, len);
-    let spec = net.line_type(l).spec();
+    let spec = ty.spec();
     let motion = spec.motion();
     let make = |s: Vec<f64>, iv: &[(f64, f64, f64)]| {
         let limits: Vec<[f64; 2]> = iv.iter().map(|x| [x.0, x.2]).collect();
@@ -759,7 +761,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
         stand: _, cars: _, car_crush: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
-        brt: _, timed: _, only: _,
+        brt: _, train: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
         let Run {
@@ -771,7 +773,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
     a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_stops == b.dwell_stops
-        && a.stand == b.stand && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
+        && a.stand == b.stand && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && a.train == b.train && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
 /// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.

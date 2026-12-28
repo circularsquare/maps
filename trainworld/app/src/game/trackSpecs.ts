@@ -22,6 +22,9 @@ export const TRACK_SPECS = {
   rubberTyred: { id: 6, name: "rubberTyred", family: 4, joinGroup: 3, lowestLevel: -30, vCapKmh: 80, minRadius: 25,
     priceScale: 1, levelMult: [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], terrain: 1, water: 1, upkeep: 1, upkeepCut: 0,
     platform: [40, 200], quoteRows: [11, 14] },
+  cable: { id: 7, name: "cable", family: 5, joinGroup: 4, lowestLevel: 1, vCapKmh: 21.6, minRadius: 12,
+    priceScale: 1, levelMult: [0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334, 0.09333333333333334], terrain: 0, water: 0, upkeep: 1,
+    platform: [20, 20], quoteRows: [12, 15] },
 } as const;
 
 export const TRAIN_TYPES = {

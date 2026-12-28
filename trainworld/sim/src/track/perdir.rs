@@ -186,16 +186,18 @@ impl Network {
         if self.leg_heading(s).is_some() {
             return true;
         }
-        let paired = |e: u32| {
-            let tracks: Vec<TrackId> = self.piece_tracks(e).collect();
-            let [t, u] = tracks[..] else { return false };
-            let (a, b) = (self.track(t), self.track(u));
-            matches!((a.way, b.way), (WAY_AB, WAY_BA) | (WAY_BA, WAY_AB)) && a.partner == Some(u) && b.partner == Some(t)
-        };
         self.serves_way(s, true) != self.serves_way(s, false) && match self.anchor_of(s) {
-            Some((e, _)) => paired(e),
-            None => self.node_ports[s as usize].ends().iter().all(|&c| paired(c >> 1)),
+            Some((e, _)) => self.one_each_way(e),
+            None => self.node_ports[s as usize].ends().iter().all(|&c| self.one_each_way(c >> 1)),
         }
+    }
+
+    /// Whether piece `e` is two tracks, one each way, each the other's partner.
+    pub(crate) fn one_each_way(&self, e: u32) -> bool {
+        let tracks: Vec<TrackId> = self.piece_tracks(e).collect();
+        let [t, u] = tracks[..] else { return false };
+        let (a, b) = (self.track(t), self.track(u));
+        matches!((a.way, b.way), (WAY_AB, WAY_BA) | (WAY_BA, WAY_AB)) && a.partner == Some(u) && b.partner == Some(t)
     }
 
     /// Whether trains heading `th` (radians, world frame) through station `m` stop at its platform on their own track.

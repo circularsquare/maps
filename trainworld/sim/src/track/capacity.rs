@@ -390,7 +390,7 @@ fn push_res(cap: &mut Capacity, kind: ResKind, x: f64, y: f64, node: u32, edge: 
 
 /// The running rail and tram lines of `cand`.
 fn running<'a>(lines: &'a LineSvcs, cand: &'a [u32]) -> impl Iterator<Item = (u32, &'a LineSvc)> {
-    cand.iter().map(|&l| (l, &lines[l as usize])).filter(|(_, ls)| ls.running && !ls.is_bus())
+    cand.iter().map(|&l| (l, &lines[l as usize])).filter(|(_, ls)| ls.running && ls.holds_track())
 }
 
 /// piece, dir, line, run, seg index, track
@@ -791,7 +791,7 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
 
 /// Whether rail line `l` is actively running (constructed, ok, not broken, non-bus, with tph > 0 in some slot).
 pub fn line_active_rail(net: &Network, l: usize, ls: &LineSvc) -> bool {
-    ls.ok && ls.running && !ls.is_bus()
+    ls.ok && ls.running && ls.holds_track()
         && !net.line_broken.get(l).copied().unwrap_or(false)
         && (net.line_tph.get(l).is_some_and(|t| t.iter().any(|&v| v > 0.0))
             || net.line_tph_rest.get(l).is_some_and(|t| t.iter().any(|&v| v > 0.0)))
@@ -1008,12 +1008,12 @@ struct Chain {
 
 fn stretches(net: &Network, lines: &LineSvcs, f: u32) -> [Vec<Stretch>; 2] {
     let mut out: [Vec<Stretch>; 2] = Default::default();
-    let Some(fs) = lines.get(f as usize).filter(|l| l.running && !l.is_bus()) else { return out };
+    let Some(fs) = lines.get(f as usize).filter(|l| l.running && l.holds_track()) else { return out };
     // the lines on its track, indexed by path entry
     let mut seen: Vec<u32> = vec![];
     for &p in &fs.runs[0].segs {
         for &l in net.lines_on_edge(net.d_piece(p.edge())) {
-            if l != f && !seen.contains(&l) && lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus()) {
+            if l != f && !seen.contains(&l) && lines.get(l as usize).is_some_and(|x| x.running && x.holds_track()) {
                 seen.push(l);
             }
         }

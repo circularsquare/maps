@@ -299,6 +299,7 @@ const strokeLooks: Record<number, number> = {
   [TRACK_SPECS.busway.id]: BUSWAY_LOOK,
   [TRACK_SPECS.monorail.id]: F_MONORAIL,
   [TRACK_SPECS.rubberTyred.id]: F_RUBBER,
+  [TRACK_SPECS.cable.id]: 0,
 } satisfies Record<TrackSpec["id"], number>;
 export const strokeLook = (kind: number) => strokeLooks[kind];
 

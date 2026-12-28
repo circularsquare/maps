@@ -252,7 +252,7 @@ impl<'a> Pass<'a> {
         let net = self.net;
         let (e, part, dir) = (path_edge(p), path_part(p), path_dir(p));
         let (Some(t1), Some(d)) = (net.entry_track(p), net.entry_d(p)) else { return vec![] };
-        if net.edge_tracks[e as usize] < 2 {
+        if net.edge_tracks[e as usize] < 2 || net.edge_kind[e as usize].spec().ring {
             return vec![];
         }
         let recs = &net.edge_recs[e as usize];

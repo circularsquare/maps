@@ -25,8 +25,8 @@ impl TrackApi {
         let (mut ops, mut built, mut quoted) = (vec![], false, 0.0);
         for node in self.stop_nodes(nodes) {
             let Some(mut d) = self.w.net.station_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
-            // T-3332: a one-track station has no terminal
-            if on && d.one != 0 && bit == upgrades::TERMINAL {
+            // T-3332: a one-track station has no terminal, nor a cable's, whose cabins need no other platform to turn
+            if on && bit == upgrades::TERMINAL && (d.one != 0 || self.w.net.node_kind(node).spec().ring) {
                 return self.refuse(Issue::OneTrackHere { node });
             }
             // T-3419: a port takes the waiting room and nothing else
