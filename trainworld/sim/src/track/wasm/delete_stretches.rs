@@ -164,46 +164,71 @@ fn rows_for_mode(
         *uniq.last_mut().unwrap() = len;
     }
 
+    let stops = |i: u32| {
+        let node = cuts[i as usize].0;
+        mode_slot.is_none_or(|slot| {
+            net.host_at(node, e).is_some() || plats.iter().any(|p| p.node == node && p.has_slot(net, e, slot as usize))
+        })
+    };
+    let stretch_end = |mut hi: u32| {
+        while hi < cuts.len() as u32 && !stops(hi) {
+            hi += 1;
+        }
+        hi
+    };
     let mut out: Vec<StretchRow> = vec![];
     for w in uniq.windows(2) {
         let (a, b) = (w[0], w[1]);
         let mid = 0.5 * (a + b);
 
         let kept = base_subs.iter().find(|sp| sp.s0 <= mid && mid <= sp.s1).is_some_and(|sp| sp.drop.len() < slots.len());
-        let station = if kept {
-            keepers
-                .iter()
-                .min_by(|x, y| (x.1 - mid).abs().total_cmp(&(y.1 - mid).abs()).then(x.0.cmp(&y.0)))
-                .map(|x| x.0)
-        } else {
-            None
+        let nearest = |x: &&(u32, f64), y: &&(u32, f64)| {
+            (x.1 - mid).abs().total_cmp(&(y.1 - mid).abs()).then(x.0.cmp(&y.0))
         };
+        let mut station = if kept { keepers.iter().min_by(nearest).map(|x| x.0) } else { None };
 
-        let (part_lo, part_hi) = if !has_anchor {
+        let (part_lo, mut part_hi) = if !has_anchor {
             (WHOLE, WHOLE)
         } else {
             let k = cuts.iter().filter(|c| c.1 < mid).count() as u32;
-            match mode_slot {
-                None => (k, k),
-                Some(slot) => {
-                    let stops = |i: u32| {
-                        let node = cuts[i as usize].0;
-                        net.host_at(node, e).is_some() || plats.iter().any(|p| p.node == node && p.has_slot(net, e, slot as usize))
-                    };
-                    let (mut lo, mut hi, m) = (k, k, cuts.len() as u32);
-                    while lo > 0 && !stops(lo - 1) {
-                        lo -= 1;
-                    }
-                    while hi < m && !stops(hi) {
-                        hi += 1;
-                    }
-                    if lo == 0 && hi == m { (WHOLE, WHOLE) } else { (lo, hi) }
-                }
+            let mut lo = k;
+            while lo > 0 && !stops(lo - 1) {
+                lo -= 1;
             }
+            let hi = stretch_end(k);
+            if lo == 0 && hi == cuts.len() as u32 { (WHOLE, WHOLE) } else { (lo, hi) }
         };
 
-        // Match `oneway::through_station` for one-track rows on a station's kept span.
         let mut plan_parts: Option<Vec<u32>> = if part_lo == WHOLE { None } else { Some((part_lo..=part_hi).collect()) };
+        // Two cuts can leave too little room even outside the whole piece's platform spans.
+        // Between branches take the next stretch too. Only an adjacent station can own a short gap.
+        let mut partial = None;
+        if !kept {
+            if let Some(parts) = &mut plan_parts {
+                let left = part_lo.checked_sub(1).map(|i| cuts[i as usize].0);
+                let branch = |m| net.host_at(m, e).is_some();
+                loop {
+                    let subs = links::plan_piece_removal(net, e, &slots, Some(parts), &[], cuts, plats, None);
+                    let right = cuts.get(part_hi as usize).map(|c| c.0);
+                    if subs.iter().any(|sp| !sp.drop.is_empty()) {
+                        partial = Some(subs);
+                        break;
+                    }
+                    if !left.is_some_and(branch) || !right.is_some_and(branch) {
+                        station = keepers.iter()
+                            .filter(|&&(m, s)| left.map_or(s <= 0.0, |l| m == l) || right.map_or(s >= len, |r| m == r))
+                            .min_by(nearest).map(|x| x.0);
+                        partial = Some(subs);
+                        break;
+                    }
+                    let next = part_hi + 1;
+                    part_hi = stretch_end(next);
+                    parts.extend(next..=part_hi);
+                }
+            }
+        }
+
+        // Match `oneway::through_station` for one-track rows on a station's kept span.
         let mut takes_platform = false;
         let mut dropped_platform = None;
         if let (Some(slot), Some(at)) = (mode_slot, station) {
@@ -230,13 +255,10 @@ fn rows_for_mode(
             }
         }
 
-        let owned_subs;
-        let subs = if plan_parts.is_none() && dropped_platform.is_none() {
-            &base_subs
-        } else {
-            owned_subs = links::plan_piece_removal(net, e, &slots, plan_parts.as_deref(), &[], cuts, plats, dropped_platform);
-            &owned_subs
-        };
+        if dropped_platform.is_some() || (kept && plan_parts.is_some()) {
+            partial = Some(links::plan_piece_removal(net, e, &slots, plan_parts.as_deref(), &[], cuts, plats, dropped_platform));
+        }
+        let subs = partial.as_ref().unwrap_or(&base_subs);
 
         let any_change = subs.iter().any(|sp| !sp.drop.is_empty());
         let (spans, metres, why) = if !any_change {

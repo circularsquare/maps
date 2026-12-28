@@ -13,41 +13,11 @@ import { deleteRun, noteDelete } from "./deleteHint";
 import { ask, selection } from "./ui";
 import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
-import type { WorldView } from "./types";
 import { edgeOf } from "./worldDiff";
 import { leaveAtConfirm } from "./blueprintPick";
 
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
 export type Removable = { kind: "track"; edge: number } | { kind: "station"; node: number } | { kind: "flyover"; node: number } | { kind: "bus"; line: number } | { kind: "building"; id: number };
-
-/** Same platform margin as the removal planner in track/addtrack.rs. */
-export const STATION_TRIM_MARGIN_M = 4;
-
-/** Only the owning piece splits into selectable parts, even when its platform crosses joints. */
-let anchored: { nodes?: WorldView["nodes"]; edges?: WorldView["edges"]; on: Map<number, number[]> } = { on: new Map() };
-export function anchorsOn(w: WorldView): Map<number, number[]> {
-  if (anchored.nodes !== w.nodes || anchored.edges !== w.edges) {
-    const on = new Map<number, number[]>();
-    for (const n of w.nodes.values()) if (n.anchor !== undefined && n.platform > 0 && !n.bus && !n.port) on.set(n.anchor, [...(on.get(n.anchor) ?? []), n.id]);
-    anchored = { nodes: w.nodes, edges: w.edges, on };
-  }
-  return anchored.on;
-}
-
-/** T-2797: the station whose short end piece this is, or null: a piece from a station to a bare end
- * that a removal would only lay back. The track model's `holds_station` (links.rs) is the same rule. */
-export function stationStub(edge: number): number | null {
-  const w = clickWorld();
-  const e = w && edgeOf(w, edge);
-  if (!w || !e || e.a === e.b) return null;
-  const bare = (id: number) => {
-    const n = w.nodes.get(id);
-    return n?.ports === 1 && !(n.platform > 0);
-  };
-  const id = bare(e.b) ? e.a : bare(e.a) ? e.b : -1, st = w.nodes.get(id);
-  if (!st || !(st.platform > 0) || st.bus || st.port) return null;
-  return e.lengthM <= (st.ports <= 1 ? st.platform : st.platform / 2) + 11 ? id : null;
-}
 
 /** T-1649: a delete of more than this much track, or more than a tenth of the network's, whichever
  * is less, asks first, blueprint or built. The floor keeps a young network's small deletes quiet. */
