@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-28 11:18. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-28 17:25. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -12,17 +12,11 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
 Complete enough for a fresh session; times agreed with trainworld orchestrator 15, now orchestrator 11 (told 12-28 11:15). Anita chose both: T-7559 option A 12-27 ("uh, lets just use aA i think"), the 1.2 ("oh yes, want"; "also dont want the 1.2x to be applied twice for abroad").
 Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/t7559.
 
-**Moved to the afternoon**: Anita to orchestrator 11, 12-28 16:41: "you can just start the run whenever.theres no real reason to do it overnight. its not like i have significantly more use of the computer in the daytime." So start about 18:00, 6 cores (min 4). Agreed terms, sent to orchestrator 11 about 17:00:
-
-**Before**
-1. Orchestrator 11 lands two rounds (T-8151 among them) and T-8111, makes one 8800 build, then lands t7559 (tree commit e519d5c05, HELD until then; checked, no full Rust run needed; r-d8e25586) with `--left T-7559 "<what is left>"`: keep China to Hong Kong 48% over (from T-5549), Donegal 28% (from T-932), the number per direction, everyday trips and the country view. It tells me when t7559 is on master. From then on nothing else may be built from borders.json until the run is synced or undone.
-2. Checked about 17:00: queue empty, no file in data/packs/real newer than the newest freeze, 64 GB free. **Go back to freeze 20261228-075035** (check again for a newer real file at the start; if so freeze first). Backup started 17:00, log S/backup-1228.log: read its end before the start.
-3. The start needs: no landing.lock, no snapbuild.lock, no claim waiting in `cores.py list`, 4 or more cores free. Orchestrator 11 starts nothing between t7559's landing and my "started".
-4. `venv\Scripts\python.exe trainworld/tools/rebuildq.py add S/job.json` (id t7559-europe, 28 countries, 538 zones, 6 cores, min 4, about 380 min; 8-9 h on 4), then the runner: `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/country/start_hidden.ps1 artifacts/trainworld/scratch/orchestrator/rebuildq-run.cmd`; read the end of data/work/rebuildq/runner-stdout.log. Once its first steps run, write "started" to orchestrator 11. Look again 5 minutes and 2 hours in. The runner is its own process: once started, the run doesn't need this session.
+**RUNNING since 12-28 17:18**: queue job t7559-europe, batch 20261228-171947, 5 cores, 28 countries, 538 zones; t7559 is on master as e10ea72fb (17:17). Expected end between about 00:00 and 01:30. Log: artifacts/trainworld/rebuildq/t7559-europe-20261228-171846.log; steps in artifacts/trainworld/world_run/20261228-171947. Started in the daytime on Anita's word (to orchestrator 11, 16:41 and 16:50: "ok yeah feel free to start the run whenever."). **Go back to freeze 20261228-075035**, undo copy data/work/pre-T7559. Backup 16:43, disk and Drive ok. The runner is its own process; `rebuildq` messages the world session when the job ends. Orchestrator 11 has "started" (17:25); it waits for "synced" or "undone".
 
 **What stands still** until I write "synced" or "undone" after the 1.2: pipeline/ except .md, countryIncome.json, the five checks in rebuildq.py `JOB_CHECKS` (the landing tool refuses these only while the run is live), and sim changes to commute solving or market_pack (the 1.2 is checked to the digit). Everything else may land once it has started, and 8800 may be built on freeze 20261228-075035. **The run freezes and syncs master by itself at its end**: no 8800 build from then until I have judged it.
 
-**Stop rules**: a claim still waiting an hour after the job was added: tell orchestrator 11 its name. Nothing else is queued, and nothing goes into data/packs, until the run is synced or undone. A failure: diagnosis first, no blind rerun.
+**Stop rules**: Nothing else is queued, and nothing goes into data/packs, until the run is synced or undone. A failure: diagnosis first, no blind rerun.
 
 **After the run**
 6. Judge by "Done when" in notes/T-7559-plan.md: (a) the 15 "border slice" lines in the run's log each place at least 99%; (b) `venv/Scripts/python.exe artifacts/trainworld/scratch/t7559/after.py trainworld/app/src/game/market-rows.json` (China to Hong Kong should stay 37,481); (c) fit board: no country passing in the run's fit-before.json fails now. **A miss in 1 or 5 of the plan means undo (step 7, Bad), since the run has synced itself; in 2, 3 or 4 it is reported with its figure, not rerun.**
