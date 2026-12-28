@@ -1,5 +1,7 @@
 # T-8058 plan: workers no longer stop for each other between rounds
 
+**Closed, 12-27, not built.** The stop is T-327's: a click or hover during a load is answered at the next round because every worker stands at the same one. The check (T-8058-check.md) shows it would wait for the final again. About 3 s of 40 isn't worth that.
+
 The count is in notes/T-8058.md (0.5.2.1, 2 workers): waiting between rounds is 17% of the slowest worker's time on the typical save and 11% on New York. The goal
 says drop it when it is over 5%. The largest part is `goAllows`: a worker may not start round r before every worker has finished round r - 1 and the page has
 said so. The loads a worker really needs from the others have a wait of their own (`loads(round - 1)`), so this one is a second stop.
