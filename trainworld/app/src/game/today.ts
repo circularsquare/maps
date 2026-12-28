@@ -144,11 +144,11 @@ export function periodLoad(v: ArrayLike<number>, p: number, stops: number): numb
  * peak, a bar of the stretches between their stations, and each period's load where the level has
  * several. T-2661: `flip` (`lineReversed`) draws the bar last stretch first, so it reads west to east.
  * Null when the level runs no trains. */
-export function crowdLevel(v: ArrayLike<number>, d: Demand, stops: number, flip = false, ends?: readonly [string, string], vehicle: Vehicle = "train"): { fill: string; peak: number; tip: string } | null {
-  return crowdIn(v, PERIODS.flatMap((p, i) => (p.demand === d ? [i] : [])), stops, flip, ends, vehicle);
+export function crowdLevel(v: ArrayLike<number>, d: Demand, stops: number, vehicle: Vehicle, flip = false, ends?: readonly [string, string]): { fill: string; peak: number; tip: string } | null {
+  return crowdIn(v, PERIODS.flatMap((p, i) => (p.demand === d ? [i] : [])), stops, vehicle, flip, ends);
 }
 /** T-3542: `crowdLevel` over periods `periods` (a row's, indices into `PERIODS`). */
-export function crowdIn(v: ArrayLike<number>, periods: readonly number[], stops: number, flip = false, ends?: readonly [string, string], vehicle: Vehicle = "train"): { fill: string; peak: number; tip: string } | null {
+export function crowdIn(v: ArrayLike<number>, periods: readonly number[], stops: number, vehicle: Vehicle, flip = false, ends?: readonly [string, string]): { fill: string; peak: number; tip: string } | null {
   const at = peaksAt(v, stops), s = stops - 1;
   if (at < 0) return null;
   let trains = 0, peak = 0;
@@ -182,9 +182,9 @@ ${flip ? tipEnds(ends[1], ends[0]) : tipEnds(ends[0], ends[1])}` : "")
 /** T-5406: a schedule row's dot. A row that runs vehicles (`runs`) always has one: its crowding (`crowdIn`) once the
  * line's figures `v` count departures in its periods, else "waiting" (grey in the same place) while figures are still
  * to come (`coming`); a row that runs none has none. `v`: null while the line has no figures. */
-export function rowDot(runs: boolean, coming: boolean, v: ArrayLike<number> | null, periods: readonly number[], stops: number, flip = false, ends?: readonly [string, string], vehicle: Vehicle = "train"): { fill: string; peak: number; tip: string } | "waiting" | null {
+export function rowDot(runs: boolean, coming: boolean, v: ArrayLike<number> | null, periods: readonly number[], stops: number, vehicle: Vehicle, flip = false, ends?: readonly [string, string]): { fill: string; peak: number; tip: string } | "waiting" | null {
   if (!runs) return null;
-  return (v && crowdIn(v, periods, stops, flip, ends, vehicle)) || (coming ? "waiting" : null);
+  return (v && crowdIn(v, periods, stops, vehicle, flip, ends)) || (coming ? "waiting" : null);
 }
 
 /** T-2337: the hover's plot of the line's load by hour of the day (the last `HOURS` of `v`), the hours of `periods`

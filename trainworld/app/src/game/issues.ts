@@ -165,7 +165,7 @@ export function noRoomForCrossovers(fromId: number, toId: number): string {
 }
 
 /** What a refused edit would have bought (T-1696): the money refusal names it. */
-export type Buys = "trains" | "construction";
+export type Buys = Vehicle | "construction";
 
 /** T-6067: what a platform short of room meets (`Meets` in sim/src/track/net.rs); an unnamed joint is `platformJoint` */
 const MEETS: Record<string, (tram: boolean) => string> = {
@@ -188,14 +188,13 @@ function platformRoom(kind: string, station: boolean, spec?: TrackSpec): string 
   return `${what} ${how}`;
 }
 
-export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "train", station = false, spec?: TrackSpec): string {
+export function describeIssue(kind: string, buys?: Buys, station = false, spec?: TrackSpec): string {
   if (kind.startsWith("PlatformRoom:")) return platformRoom(kind, station, spec);
   if (kind.startsWith("Money:")) {
     const [, need, have] = kind.split(":").map(Number);
     const cost = t("issues.moneyCost", { need: money(need * 1e6), have: money(have * 1e6) });
-    if (buys === "trains") return t("issues.moneyTrains", { cost, vehicle });
     if (buys === "construction") return t("issues.moneyBuild", { cost });
-    return t("issues.moneyOther", { cost });
+    return buys ? t("issues.moneyTrains", { cost, vehicle: buys }) : t("issues.moneyOther", { cost });
   }
   // T-5049: deleting a crossover still needed by a line, or no room for auto-crossovers
   if (kind.startsWith("NeedCrossovers:")) return t("issues.needCrossovers", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
@@ -225,9 +224,9 @@ export function roomMarks(kinds: string[]): number[] {
 }
 
 /** `station`: the issues of a station trial, which draws no track: a too-tight curve there is one the split piece keeps from the track (an imported curve) */
-export function describeIssues(kinds: string[], buys?: Buys, vehicle: Vehicle = "train", station = false, spec?: TrackSpec): string {
+export function describeIssues(kinds: string[], buys?: Buys, station = false, spec?: TrackSpec): string {
   if (station) kinds = kinds.map((k) => (k === "Geom:RadiusTooSmall" ? "StationCurveTight" : k));
   const room = roomPick(kinds);
-  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(kindName(k)) || k === room).map((k) => describeIssue(k, buys, vehicle, station, spec).trim()).filter(Boolean))];
+  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(kindName(k)) || k === room).map((k) => describeIssue(k, buys, station, spec).trim()).filter(Boolean))];
   return parts.map((s, i) => (i < parts.length - 1 && !/[.!?。！？؟…]$/.test(s) ? `${s}.` : s)).join(" ");
 }

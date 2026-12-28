@@ -42,7 +42,7 @@ import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, MoreRows, n
 import { normalise } from "../game/nameMatch";
 import { linesCalculating, linesPending, pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
-import { vehicleOf } from "../game/vehicle";
+import { vehicleOf, type Vehicle } from "../game/vehicle";
 import { lineTypeRank, typeOfLines } from "../game/placeLineOrder";
 import { MODES } from "../game/modes";
 import type { TransitMode } from "../game/transitModes";
@@ -109,12 +109,12 @@ function MoneyToday({ l, d, net, run, up, st }: Pick<Figures, "d" | "net" | "run
 /** T-472, T-1677, T-1684, T-2236: a line's trains now, coloured by its load past the rated load in
  * the period now, graded over its stretches (T-2279) from `v`, its own kind of day's numbers, and
  * hovered with that day's figures for the level now as the line panel's dot is (`crowdLevel`). */
-function TrainsNow({ d, n, period, at, bus, ferry, tram, v, lev, stops, flip, ends }: { d?: LineToday; n: number; period: string; at: number; bus?: boolean; ferry?: boolean; tram?: boolean; v?: Float64Array; lev: Demand; stops: number; flip: boolean; ends?: [string, string] }) {
+function TrainsNow({ d, n, period, at, vehicle, v, lev, stops, flip, ends }: { d?: LineToday; n: number; period: string; at: number; vehicle: Vehicle; v?: Float64Array; lev: Demand; stops: number; flip: boolean; ends?: [string, string] }) {
   const load = d && (v ? periodLoad(v, at, stops) ?? d.crowdLoad : d.crowdLoad);
   const cls = d && n > 0 ? crowdClass(load!) : "";
   // T-2919: a bus or boat line's cell is a train line's; until its crowding is in, its vehicles
-  const make = () => (v && n > 0 ? crowdLevel(v, lev, stops, flip, ends, tram ? "tram" : "train")?.tip : undefined)
-    ?? (bus ? t("linesTab.vehiclesTip", { period, vehicles: ferry ? boatsText(n) : busesText(n) }) : undefined);
+  const make = () => (v && n > 0 ? crowdLevel(v, lev, stops, vehicle, flip, ends)?.tip : undefined)
+    ?? (vehicle === "bus" || vehicle === "boat" ? t("linesTab.vehiclesTip", { period, vehicles: vehicle === "boat" ? boatsText(n) : busesText(n) }) : undefined);
   return <LazyTip class={"val w-trains " + (cls || "muted")} make={make}>{n}</LazyTip>;
 }
 
@@ -421,7 +421,7 @@ const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, 
         <>
           {riders && <RidersToday line={l.id} d={d} k={k} pending={pending} />}
           {money && <MoneyToday l={l} d={d} net={net} run={run} up={up} st={st} />}
-          {showTrains && <TrainsNow d={d} n={trains} period={PERIODS[at]?.name ?? ""} at={at} bus={!!st.bus} ferry={!!st.bus?.ferry} tram={!!st.tram} v={v} lev={lev} stops={l.stops.length} flip={flip} ends={start !== undefined && end !== undefined ? [start, end] : undefined} />}
+          {showTrains && <TrainsNow d={d} n={trains} period={PERIODS[at]?.name ?? ""} at={at} vehicle={vehicleOf(st)} v={v} lev={lev} stops={l.stops.length} flip={flip} ends={start !== undefined && end !== undefined ? [start, end] : undefined} />}
         </>
       )}
       {kind && <TypeCell rank={lineTypeRank(st)} />}

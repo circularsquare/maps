@@ -6,6 +6,7 @@ import { purposeWords, type PurposeFilter, type PurposeKey } from "./purposes";
 import type { TripLeg } from "./trip";
 import { wholePeople } from "./ridden";
 import { lineVehicle } from "./world";
+import type { Vehicle } from "./vehicle";
 
 /** `v` to a fixed number of decimals in the language's digits, with no thousands separator (these are
  * minutes and weights, never counts). */
@@ -97,7 +98,7 @@ const TERM_KEYS: Record<string, MessageKey> = {
   flight: "tripText.termFlight",
   stairs: "trip.stairs",
 };
-export const termLabel = (id: string, vehicle: string = "train"): string => (TERM_KEYS[id] ? t(TERM_KEYS[id], { vehicle }) : id);
+export const termLabel = (id: string, vehicle: Vehicle | "ride" = "ride"): string => (TERM_KEYS[id] ? t(TERM_KEYS[id], { vehicle }) : id);
 
 /** One term of an effective time equation: "walk 8 × 1.5", "wait 3", "fare $2.90 × 3". `label` is
  * already worded (`termLabel`). */

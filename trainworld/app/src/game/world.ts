@@ -249,16 +249,20 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
 
 /** A refused edit's issues in plain words, as its notice says them (T-5237: and a tag at the pointer). */
 export function refusalText(op: EditOp, issues: string[]): string {
-  return describeIssues(issues, buysOf(op), lineVehicle((op as { line?: number }).line), false, refusalSpec(op));
+  return describeIssues(issues, buysOf(op), false, refusalSpec(op));
 }
 
-/** What a refused-for-money edit would have paid for: line edits cost trains only, track edits construction. */
-const buysOf = (op: EditOp): Buys | undefined => TRAITS[op.op].buys;
+/** What a refused-for-money edit would have paid for: line edits cost vehicles only, track edits construction. An edit
+ * that names no line names no vehicle. */
+function buysOf(op: EditOp): Buys | undefined {
+  const buys = TRAITS[op.op].buys, line = (op as { line?: number }).line;
+  return buys !== "trains" ? buys : line === undefined ? undefined : lineVehicle(line);
+}
 
 const num = (id: LineId) => Number(id);
 
 /** What a line runs, by its id or number (a train where it is unknown), for words that name its vehicle. */
-export const lineVehicle = (line: LineId | number | undefined): Vehicle => { const st = line === undefined ? undefined : world.peek()?.lineStats[String(line)]; return st ? vehicleOf(st) : "train"; };
+export const lineVehicle = (line: LineId | number): Vehicle => { const st = world.peek()?.lineStats[String(line)]; return st ? vehicleOf(st) : "train"; };
 
 // ---- T-3521: weekend trains (`RowFigs.weekend`): a percent of the weekdays' or counts set by
 // hand; the sim settles weekends on the track on their own and buys what the busier kind of day needs.
@@ -370,7 +374,7 @@ let carBuyCheck: ((id: LineId, more: number) => { need: number; have: number } |
 export function setCarBuyCheck(f: typeof carBuyCheck) {
   carBuyCheck = f;
 }
-const sayShort = (id: LineId, short: { need: number; have: number }) => say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
+const sayShort = (id: LineId, short: { need: number; have: number }) => say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], lineVehicle(id)), true); // i18n-ignore
 
 /** T-1526: a line's train length asked for but not yet in `world`, folded like the train counts: a
  * click counts from it, not from the old length. `to` is the cars shown, `cap` what the line's

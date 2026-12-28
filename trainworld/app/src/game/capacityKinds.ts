@@ -71,22 +71,23 @@ KINDS[17] = kind("single", "near", "both", "track", false);
 
 /** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied;
  * `why`: `END_WHY`. */
-export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false, cross = false, why = 0): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross, why);
+export const capacityKind = (kind: number, vehicle: Vehicle, terminal = false, cross = false, why = 0): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross, why);
 
 /** Whether a kind is tied to one station (a platform, or any turning there): "at" it, where the others are "near" one. */
-export const atStation = (kind: number) => capacityKind(kind).prep === "at";
+// `prep` is the same for every vehicle, so any one serves
+export const atStation = (kind: number) => capacityKind(kind, "train").prep === "at";
 
 /** A resource's name with its station, for a sentence about it: "Turning at Nerul Village", "Turning" with no station to name. */
-export function spotName(kind: number, place: string, vehicle: Vehicle = "train"): string {
+export function spotName(kind: number, place: string, vehicle: Vehicle): string {
   const k = capacityKind(kind, vehicle);
   return place ? t("troubleList.spot", { name: k.title, prep: k.prep, place }) : k.title;
 }
 
 /** "Turning at Nerul Village is full" */
-export const fullTitle = (kind: number, place: string, vehicle: Vehicle = "train") => { const p = fullParts(kind, place, vehicle); return p.head + place + p.tail; };
+export const fullTitle = (kind: number, place: string, vehicle: Vehicle) => { const p = fullParts(kind, place, vehicle); return p.head + place + p.tail; };
 
 /** `fullTitle` around the station's name, so a panel can make the name a link. */
-export function fullParts(kind: number, place: string, vehicle: Vehicle = "train"): { head: string; tail: string } {
+export function fullParts(kind: number, place: string, vehicle: Vehicle): { head: string; tail: string } {
   const k = capacityKind(kind, vehicle);
   if (!place) return { head: t("capacityKinds.fullNoPlace", { title: k.title }), tail: "" };
   // the message is made with a stand-in for the place and cut there, so a language puts the name where it likes
@@ -95,7 +96,7 @@ export function fullParts(kind: number, place: string, vehicle: Vehicle = "train
 }
 
 /** The hover of a full resource: what limits it, how many trains an hour it takes, what helps. */
-export function fullTip(kind: number, most: number, vehicle: Vehicle = "train", terminal = false, cross = false, why = 0): string {
+export function fullTip(kind: number, most: number, vehicle: Vehicle, terminal = false, cross = false, why = 0): string {
   const k = capacityKind(kind, vehicle, terminal, cross, why);
   // `help` is the message's last line in every language: without one, its line break goes too
   return t("capacityKinds.tip", { cause: k.cause, ways: k.ways || "none", most: Math.round(most), help: k.help ?? "", vehicle }).trimEnd();

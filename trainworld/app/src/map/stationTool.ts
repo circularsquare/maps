@@ -126,7 +126,7 @@ export function roadCheck(tk: Tools, at: RoadStationAt): { ok: boolean | null; w
   if (roadAsked !== key) {
     roadAsked = key;
     tk.client.checkStation(at, 0, (ok, issues) => {
-      roadAns = { key, kind: at.kind, ver, x: at.x, y: at.y, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace") };
+      roadAns = { key, kind: at.kind, ver, x: at.x, y: at.y, ok, why: ok ? "" : describeIssues(issues, undefined, true) || tr("tools.cannotPlace") };
       if (tool.peek() === "station") tk.place();
     });
   }
@@ -192,7 +192,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
     const r = await shown.send(() => edit({ op: "addBrtStation", x: b.x, y: b.y, heading: b.heading, name: "", ticket: naming.ticket }, true, true, "click"));
     naming.placed(r.ok);
     if (r.ok) placedSay(tk, toLngLat(b.lx, b.ly), naming.name);
-    else if (r.issues.length) say(describeIssues(r.issues, undefined, undefined, true), true);
+    else if (r.issues.length) say(describeIssues(r.issues, undefined, true), true);
     return;
   }
   // T-3999: on open ground the first click is the platform's first end and the second its direction
@@ -238,7 +238,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   if (!r.spot) shown.drop();
   naming.placed(!!r.spot);
   if (r.spot) placedSay(tk, toLngLat(r.spot.lx, r.spot.ly), naming.name);
-  else if (r.issues.length) say(describeIssues(r.issues, undefined, undefined, true), true);
+  else if (r.issues.length) say(describeIssues(r.issues, undefined, true), true);
 }
 
 /** the name the hover worked out for the click's spot, if it is the one clicked */
@@ -912,7 +912,7 @@ function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Ver
   };
   const target=g.spot??spots[0];
   const pe=target?pickEntryAt(target):undefined;
-  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,boxes:pe?.boxes,island:pe?.island,...(g.spot?{}:markOf(g.issues))};
+  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,boxes:pe?.boxes,island:pe?.island,...(g.spot?{}:markOf(g.issues))};
   if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
     // Keep a prior refusal red while sliding along an unconfirmed spot so the ghost does not flicker blue-red between worker replies.
     if (guess.ok && g.spot && likely(g.spot)===undefined && was && !was.ok && nearShown(PICK_KEEP_PX)) {
@@ -964,7 +964,7 @@ export function checkGhost(tk: Tools) {
     // T-4870, T-5163: even when a newer pointer move arrived while the worker was running, the callback has updated
     // `tried` — refresh the active guess immediately so the ghost snaps and highlights tracks while sliding
     if (stale()) return void refreshGuess(tk);
-    const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
+    const why=spot?"":describeIssues(issues,undefined,true)||tr("tools.cannotPlace");
     const ansSpot=spot??(guess.held?spots[0]:guess.spot);
     const entry=ansSpot?tried.get(id(ansSpot)):undefined;
     tk.answer={key,spot:ansSpot,ok:!!spot,why,pick:entry?.pick,boxes:entry?.boxes,island:entry?.island,...(spot?{}:markOf(issues))};

@@ -6,6 +6,7 @@ import type { ComponentChild, ComponentChildren } from "preact";
 import { distance, levelLabel, moneyShort, speed } from "../game/format";
 import { bulletChip } from "../game/bullet";
 import { shapeOf } from "../game/lineShapeState";
+import type { Vehicle } from "../game/vehicle";
 import { describeIssues } from "../game/issues";
 import { idleLines } from "../game/lineRunning";
 import { sortLines } from "../game/placeLineOrder";
@@ -125,7 +126,7 @@ export function speedFact(kmh: number): HTMLSpanElement {
 
 /** The Speed view's train speed (T-1271): words, since the chip beside it is a limit; a bus or ferry
  * line's says its own vehicle (T-2452). */
-export function trainSpeedFact(kmh: number, vehicle = "train"): HTMLSpanElement {
+export function trainSpeedFact(kmh: number, vehicle: Vehicle): HTMLSpanElement {
   const s = document.createElement("span");
   s.className = "tag-fact";
   s.append(...kids(tRich("trackTagRows.fastest", { vehicle, speed: chip(speed(kmh), speedColour(kmh)) as unknown as ComponentChild })));

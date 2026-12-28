@@ -12,6 +12,7 @@ import { PERIODS } from "../../game/periods";
 import { transitParts, tripTransit } from "../../game/transitModes";
 import { purposeName, purposeWords, type PurposeFilter } from "../../game/purposes";
 import { WALK_KMH } from "../../game/walks";
+import type { Vehicle } from "../../game/vehicle";
 import { baseFareOf, cityMinPerUsd, openRoute, pairCost, routeCrowding, roomVehicle, routeLabel, routeTerms, routeTotals, routeVehicle, stationName, tripOpenedFrom, tripPeriod, tripView, type TripMix, type TripPeriod, type TripRoute } from "../../game/trip";
 import { countedPeople, wholePeople } from "../../game/ridden";
 import { purposeFilter, selection, shownDayPhrase } from "../../game/ui";
@@ -264,7 +265,7 @@ function RouteDetail({ t, r }: { t: TripPeriod; r: TripRoute }) {
   );
 }
 
-const termLabelCap = (id: string, vehicle?: string) => capitalise(termLabel(id, vehicle));
+const termLabelCap = (id: string, vehicle: Vehicle | "ride") => capitalise(termLabel(id, vehicle));
 
 /** The main route's group, up to four other routes and the many small ones left (T-709), with
  * their shares of the train riders: in whole riders when `riders` (T-911; the small ones together

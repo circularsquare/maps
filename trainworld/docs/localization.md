@@ -213,7 +213,8 @@ diagnostics (`game/currency.ts`, `saveState.ts`, `crashCount.ts`, `freezeTrace.t
 is a fault and never reads as "train": a text names all but one of every kind, or of one group in
 `game/vehicleKinds.ts` (rail, the bus and ferry panel). Six trip texts, listed in the check, are also shown for a
 trip over several kinds: they name every kind and their `other` is "ride". In dev the game also logs a console error
-when a text is shown for a vehicle it wasn't worded for.
+when a text is shown for a vehicle it wasn't worded for. A function that words a vehicle has no "train" default: the
+caller names the vehicle, or the typecheck fails.
 
 To add a kind of vehicle, add it to `VEHICLES`, and to the rail group if it runs on track. The check then lists
 every text that needs words and the typecheck the tables. `--vehicles` prints the texts worded by vehicle, those

@@ -133,7 +133,7 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
   if (asked !== p.key) {
     asked = p.key;
     tk.client.checkStation(p.stationAt, p.plat, (ok, issues, cost, _pick, _boxes, drawn) => {
-      ans = { key: p.key, plat: p.plat, ver, tracks: p.stationAt.tracks, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace"), cost, drawn };
+      ans = { key: p.key, plat: p.plat, ver, tracks: p.stationAt.tracks, ok, why: ok ? "" : describeIssues(issues, undefined, true) || tr("tools.cannotPlace"), cost, drawn };
       if (first) tk.place();
     });
   }
@@ -175,5 +175,5 @@ export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (px: num
   if (r.ok) {
     tk.lastPlaced = toLngLat(p.mid.lx, p.mid.ly);
     void naming.name.then((name) => say(tr("tools.blueprintStation", { name })));
-  } else if (r.issues.length) say(describeIssues(r.issues, undefined, undefined, true), true);
+  } else if (r.issues.length) say(describeIssues(r.issues, undefined, true), true);
 }

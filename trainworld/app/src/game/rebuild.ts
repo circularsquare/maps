@@ -76,7 +76,7 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live
     changed: Array.from(d.subarray(changedAt, end), Number),
     stations: d[2],
     refused,
-    why: kinds.length ? describeIssues(kinds, undefined, undefined, false, refusalSpec({ op: "rebuild", ...op })) : "",
+    why: kinds.length ? describeIssues(kinds, undefined, false, refusalSpec({ op: "rebuild", ...op })) : "",
     beyond,
     looks,
     v,

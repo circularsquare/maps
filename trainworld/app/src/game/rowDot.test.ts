@@ -32,7 +32,7 @@ for (const n of [3, 4, 5]) {
       ["mine", figures(mine), true], ["all", figures(all), true],
     ];
     for (const [name, v, counted] of shapes) for (const runs of [false, true]) for (const coming of [false, true]) {
-      const d = rowDot(runs, coming, v, mine, STOPS);
+      const d = rowDot(runs, coming, v, mine, STOPS, "train");
       const at = `n=${n} row ${r} figures=${name} runs=${runs} coming=${coming}: got ${JSON.stringify(d)}`;
       if (!runs) assert(d === null, `${at}; a row with no vehicles has no dot`);
       else if (counted) assert(d !== null && d !== "waiting", `${at}; counted departures give the coloured dot`);

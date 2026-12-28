@@ -490,7 +490,7 @@ export class FerryDraw implements DrawTool {
     if (!this.busy && this.portAsked !== key) {
       this.portAsked = key;
       checkStation(at, 0, (ok, issues) => {
-        this.portAns = { key, ver, lng: landing.lng, lat: landing.lat, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
+        this.portAns = { key, ver, lng: landing.lng, lat: landing.lat, ok, why: ok ? "" : describeIssues(issues, undefined, true) || t("tools.cannotPlace") };
         if (this.active) this.place();
       });
     }
@@ -518,7 +518,7 @@ export class FerryDraw implements DrawTool {
       this.portWait = cancel;
       this.portAsked = key;
       if (!checkStation(at, 0, (ok, issues) => {
-        const ans = { key, ver, lng: landing.lng, lat: landing.lat, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
+        const ans = { key, ver, lng: landing.lng, lat: landing.lat, ok, why: ok ? "" : describeIssues(issues, undefined, true) || t("tools.cannotPlace") };
         this.portAns = ans;
         finish(ans);
       })) finish({ ok: true, why: "" });
@@ -1110,7 +1110,7 @@ export class FerryDraw implements DrawTool {
       if (line === null) {
         const a = await edit({ op: "addFerryLine", ports, route, name: "", colour: this.colour }, true);
         if (!a.ok || a.line === undefined) {
-          say((a.issues.length && describeIssues(a.issues, undefined, undefined, true)) || t("ferryDraw.addFailed"), true);
+          say((a.issues.length && describeIssues(a.issues, undefined, true)) || t("ferryDraw.addFailed"), true);
           return;
         }
         say(t("ferryDraw.added", { distance: distance(r.m), cost: moneyShort(cost * 1e6) }));
@@ -1120,7 +1120,7 @@ export class FerryDraw implements DrawTool {
       } else {
         const a = await edit({ op: "ferryRoute", line, ports, route }, true);
         if (!a.ok) {
-          say((a.issues.length && describeIssues(a.issues, undefined, undefined, true)) || t("ferryDraw.changeFailed"), true);
+          say((a.issues.length && describeIssues(a.issues, undefined, true)) || t("ferryDraw.changeFailed"), true);
           return;
         }
         say(t("ferryDraw.changed", { distance: distance(r.m) }));
