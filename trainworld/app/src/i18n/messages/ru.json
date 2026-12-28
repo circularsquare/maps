@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "поездов в час, ожидание на поезд",
   "junctionInspector.saves": "Экономия ожидания",
   "junctionInspector.savesFigure": "{time} на поезд, спрос: {demand}",
-  "junctionInspector.sub": "{flying, select, true {Уровень {level}, путей сходится: {ports}, есть путепровод} other {Уровень {level}, путей сходится: {ports}}}",
   "junctionInspector.title": "Развилка",
   "junctionInspector.wait": "Здесь поезда ждут друг друга на пересечении",
   "keepDot.behindLabel": "Пока не в вашем аккаунте",

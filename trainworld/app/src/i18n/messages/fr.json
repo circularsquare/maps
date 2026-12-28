@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "trains par heure, attente par train",
   "junctionInspector.saves": "Attente évitée",
   "junctionInspector.savesFigure": "{time} par train, demande {demand}",
-  "junctionInspector.sub": "{flying, select, true {Niveau {level}, {ports} voies se rejoignent, avec un saut-de-mouton} other {Niveau {level}, {ports} voies se rejoignent}}",
   "junctionInspector.title": "Bifurcation",
   "junctionInspector.wait": "Les trains attendent ici pour se croiser",
   "keepDot.behindLabel": "Pas encore sur votre compte",

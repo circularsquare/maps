@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "kereta per jam, tunggu per kereta",
   "junctionInspector.saves": "Waktu tunggu yang dihemat",
   "junctionInspector.savesFigure": "{time} per kereta pada permintaan {demand}",
-  "junctionInspector.sub": "{flying, select, true {Level {level}, {ports} rel bertemu, dengan flyover} other {Level {level}, {ports} rel bertemu}}",
   "junctionInspector.title": "Persimpangan",
   "junctionInspector.wait": "Kereta saling menunggu untuk menyeberang di sini",
   "keepDot.behindLabel": "Belum ada di akunmu",

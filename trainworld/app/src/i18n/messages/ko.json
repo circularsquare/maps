@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "시간당 열차 수, 열차당 대기",
   "junctionInspector.saves": "줄어드는 대기 시간",
   "junctionInspector.savesFigure": "{demand} 수요에서 열차당 {time}",
-  "junctionInspector.sub": "{flying, select, true {레벨 {level}, 선로 {ports}개 합류, 입체교차 있음} other {레벨 {level}, 선로 {ports}개 합류}}",
   "junctionInspector.title": "분기",
   "junctionInspector.wait": "여기서 열차가 교차하려고 서로 기다려요",
   "keepDot.behindLabel": "아직 계정에 없음",

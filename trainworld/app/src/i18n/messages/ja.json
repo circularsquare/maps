@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "毎時の本数、1本あたりの待ち時間",
   "junctionInspector.saves": "減る待ち時間",
   "junctionInspector.savesFigure": "{demand}需要時に1本あたり{time}",
-  "junctionInspector.sub": "{flying, select, true {高さ{level}、{ports}本の線路が集まる、立体交差あり} other {高さ{level}、{ports}本の線路が集まる}}",
   "junctionInspector.title": "分岐",
   "junctionInspector.wait": "ここでは列車が互いの通過を待ちます",
   "keepDot.behindLabel": "まだアカウントに保存されていません",

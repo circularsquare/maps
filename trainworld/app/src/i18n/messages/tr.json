@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "saatte tren, tren başına bekleme",
   "junctionInspector.saves": "Kazanılan bekleme",
   "junctionInspector.savesFigure": "{demand} talepte tren başına {time}",
-  "junctionInspector.sub": "{flying, select, true {Seviye {level}, {ports} ray birleşiyor, üst geçitli} other {Seviye {level}, {ports} ray birleşiyor}}",
   "junctionInspector.title": "Kavşak",
   "junctionInspector.wait": "Trenler burada kesişmek için birbirini bekliyor",
   "keepDot.behindLabel": "Henüz hesabında yok",

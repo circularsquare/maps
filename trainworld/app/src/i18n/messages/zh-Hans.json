@@ -1334,7 +1334,6 @@
   "junctionInspector.routesCols": "每小时班次，每列等待",
   "junctionInspector.saves": "可节省的等待时间",
   "junctionInspector.savesFigure": "{demand}需求时每列{time}",
-  "junctionInspector.sub": "{flying, select, true {层级{level}，{ports}条轨道交汇，有立交} other {层级{level}，{ports}条轨道交汇}}",
   "junctionInspector.title": "分岔",
   "junctionInspector.wait": "列车在这里交叉时要互相等待",
   "keepDot.behindLabel": "还没同步到账号",
