@@ -758,7 +758,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   Once clear, a train that reaches a stand its own timetable has (a hold at a merge, which the timetable
   charges to it already) leaves it when the timetable says, the stand cut by the lag [T-2199]: else the
   trains queued behind one standing out a merge wait each stand a copy of it, and the lag grows down the queue.
-  A train still held when its next trip is due takes that trip late by the rest, and so on down its
+  A train still late when its next trip is due takes that trip as late as it is, and so on down its
   train's later trips not started yet, so no train is drawn twice. At most 20 minutes behind: a train
   that would be held later (a timetable that cannot be drawn, such as an express with nowhere to pass
   its local) is dropped instead of drawn through the train it waits for, at single track too, and so

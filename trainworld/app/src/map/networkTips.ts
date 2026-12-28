@@ -89,7 +89,7 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   const i = r.tripIndex(profile, dep - r.tripsEpoch);
   // a train standing at a terminal for its next departure is drawn past its trip (T-206), and one
   // the guard holds behind its timetable (T-1965)
-  const at = tripAt(net, profile, dep + r.tripLag(i), clock.now(), i >= 0 && r.board && r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity);
+  const at = tripAt(net, profile, dep, clock.now(), i >= 0 && r.board && r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, undefined, undefined, 0, r.tripLag(i));
   if (!at || !st) return [name];
   const run = profileRun(profile);
   const stopS = st.stopS[run] ?? [];

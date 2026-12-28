@@ -163,7 +163,9 @@ bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
   runLen = M.w;
   float tau = u_time - a_trip.y - a_lag;
   const float eps = float(${TRAIN_TIME_EPS_S});
-  if (M.y < 0.5 || tau < -eps || (tau > M.z + eps && u_time > a_end + eps)) return false;
+  // (profiles.ts shownSeconds)
+  float lasts = a_end > a_trip.y ? min(M.z, a_end - a_trip.y) : M.z;
+  if (M.y < 0.5 || tau < -eps || (tau > lasts + eps && u_time > a_end + eps)) return false;
   int lo = int(M.x), hi = int(M.x + M.y) - 1;
   for (int k = 0; k < 18; k++) {
     if (lo >= hi) break;

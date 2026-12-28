@@ -2508,7 +2508,8 @@ Greedy on
   left); only trains of lines the edit noted or whose pattern moved, and whose profile or path
   then differs, are worked out again (T-4133). At each terminal trains are handed over (`Service::hand_over`): a train that has finished
   its run and turnaround takes the next departure from there if it comes within that departure's
-  headway (an hour at most). Its stand ends when that departure leaves, even if moved earlier.
+  headway (an hour at most). Its stand ends when that departure leaves, even if moved earlier, and so does its
+  trip on the map (`shownSeconds` in map/profiles.ts): one train is never drawn on two trips.
   An empty terminal starts a train only if the line has room in its set fleet. Otherwise that
   departure does not run. A train that finds another already waiting, or no departure
   soon enough, leaves service at the end of its turnaround. A train standing at a terminal when a

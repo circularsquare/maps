@@ -505,12 +505,12 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       if (k < r.tripCount && i === first) continue;
       // drawn where the guard holds it (T-1965); the selection keeps the timetable's departure, which its readers find
       // the trip by and add the lag to
-      const prof = trips[i * 2], sel = trips[i * 2 + 1] + r.tripsEpoch, dep = sel + r.tripLag(i);
-      if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
+      const prof = trips[i * 2], dep = trips[i * 2 + 1] + r.tripsEpoch, lag = r.tripLag(i);
+      if (marked && !tripMayBeNear(n, marked, prof, dep + lag, t)) continue;
       const owner = profileLine(prof);
       if (hidden.lines.has(owner)) continue; // T-3420
       if (!trainsDrawn(n, owner, r.detailedTrains)) continue;
-      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, look, r.tripBays ?? undefined, i * BAY_STRIDE);
+      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, look, r.tripBays ?? undefined, i * BAY_STRIDE, lag);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
         for (let car = 0; car < at.count; car++) {
@@ -520,7 +520,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
           const u = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / (len * len)));
           const d = (x0 + u * dx - px) ** 2 + (y0 + u * dy - py) ** 2;
           if (d < best) {
-            return { kind: "train", line: String(owner), profile: prof, dep: sel };
+            return { kind: "train", line: String(owner), profile: prof, dep };
           }
         }
         continue;
@@ -528,7 +528,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       const [x, y] = ov.toScreen(at.x, at.y);
       const d = (x - px) ** 2 + (y - py) ** 2;
       if (d < best) {
-        return { kind: "train", line: String(owner), profile: prof, dep: sel };
+        return { kind: "train", line: String(owner), profile: prof, dep };
       }
     }
   }

@@ -7,7 +7,7 @@
 
 import type { Selection } from "../game/types";
 import type { NetworkRenderer } from "./renderer";
-import { metaAt, nextTrip, tripSeconds } from "./profiles";
+import { metaAt, nextTrip, shownSeconds, tripSeconds } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 
 /** The selection after following the selected train through any hand-overs up to game time `t`;
@@ -22,8 +22,9 @@ export function followTrain(r: NetworkRenderer, sel: Selection, t: number): Sele
     if (i < 0) break;
     // a train the guard holds (T-1965) is still on its way until it has caught its timetable up; one it
     // dropped (T-3264) is gone at once
-    const lag = r.tripLag(i), late = lag > 0 && r.net ? dep + tripSeconds(r.net.meta, metaAt(r.net.meta, profile)) + lag : -Infinity;
-    const end = lag >= LAG_DROPPED ? -Infinity : Math.max(r.tripEnds[i] + epoch, late);
+    const lag = r.tripLag(i), leaves = r.tripEnds[i] + epoch;
+    const late = lag > 0 && r.net ? dep + shownSeconds(tripSeconds(r.net.meta, metaAt(r.net.meta, profile)), dep, leaves) + lag : -Infinity;
+    const end = lag >= LAG_DROPPED ? -Infinity : Math.max(leaves, late);
     if (t < end) break;
     const j = nextTrip(trips, r.tripEnds, r.tripNexts, i);
     if (j < 0) break;

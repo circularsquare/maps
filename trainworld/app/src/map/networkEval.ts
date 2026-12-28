@@ -5,7 +5,7 @@
 import { placeAlong, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { carsOf, vehicleLengthM, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { metaAt, pathLength, phaseArriveS, phaseCount, phaseFirst, profileLine, profileRun, tripDrawn, tripSeconds, type ProfileMeta } from "./profiles";
+import { metaAt, pathLength, phaseArriveS, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, tripDrawn, tripSeconds, type ProfileMeta } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { otherRow, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
@@ -226,11 +226,12 @@ export function strokeSpans(n: Pick<NetworkBuffers, "lineTable" | "sampleStrokeB
  * local units a stored line width is drawn at (`closed` in it). `look`: whose of a point's rows (`placeAt`), Line view's when absent. */
 export interface PlaceLook { table: Int16Array; scale: number; closed: number; width: number; look?: 0 | 1 }
 
-/** A trip's state at game time `t` (`dep` absolute): null if it is not on the track. `dx, dy`:
+/** A trip's state at game time `t` (`dep`, its timetabled departure, absolute; `lag`: the seconds the guard draws it late): null if
+ * it is not on the track. `dx, dy`:
  * row direction there. `s`: where along its run it is drawn; `gone`: how far it has got (`goneS`). No `place`: on its own rail. */
-export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: number, end = -Infinity, place?: PlaceLook | null, bay?: ArrayLike<number>, bayAt = 0) {
-  const tau = t - dep;
-  const at = metaAt(n.meta, profile), tripS = tripSeconds(n.meta, at);
+export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: number, end = -Infinity, place?: PlaceLook | null, bay?: ArrayLike<number>, bayAt = 0, lag = 0) {
+  const tau = t - dep - lag;
+  const at = metaAt(n.meta, profile), tripS = shownSeconds(tripSeconds(n.meta, at), dep, end);
   // `end`: drawn until then, standing at the terminal for its next departure (T-206)
   if (!tripDrawn(tau, tripS, t, end) || !phaseCount(n.meta, at)) return null;
   const line = profileLine(profile), run = profileRun(profile);

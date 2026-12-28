@@ -23,7 +23,11 @@ export const PROFILES_PER_LINE = 2 * PROFILES_PER_RUN;
 export const PHASE_EPS_S = 1 / 32;
 /** Allow for the same float32 rounding at both ends of a trip. */
 export const TRAIN_TIME_EPS_S = 0.01;
-/** As in trainDist, a train may stand past its run until its next departure. */
+/** How long a trip lasts on screen, s: its timetabled run and turnaround `seconds`, or up to when its train leaves on its next
+ * trip (`end`, on the clock of its timetabled departure `dep`) where that is sooner: past it the train would be drawn twice.
+ * A list with no ends has them far before any departure. A late trip (the guard's lag) lasts as long, later. As in trainDist. */
+export const shownSeconds = (seconds: number, dep: number, end = -Infinity): number => (end > dep ? Math.min(seconds, end - dep) : seconds);
+/** As in trainDist, a train may stand past its trip (`duration`: `shownSeconds`) until its next departure. */
 export function tripDrawn(tau: number, duration = Infinity, time = Infinity, end = -Infinity) {
   return tau >= -TRAIN_TIME_EPS_S && (tau <= duration + TRAIN_TIME_EPS_S || time <= end + TRAIN_TIME_EPS_S);
 }

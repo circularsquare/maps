@@ -35,9 +35,9 @@ function whereIs(s: Train): [number, number] | null {
   const i = r.tripIndex(s.profile, s.dep - r.tripsEpoch);
   if (i < 0) return null;
   // drawn where the guard holds it (T-1965), as the panel and the picking place it
-  const at = tripAt(n, s.profile, s.dep + r.tripLag(i), clock.now(), r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity,
+  const at = tripAt(n, s.profile, s.dep, clock.now(), r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity,
     // (a band's shift is left out: a followed train's rail stays in the middle)
-    r.place, r.tripBays ?? undefined, i * BAY_STRIDE);
+    r.place, r.tripBays ?? undefined, i * BAY_STRIDE, r.tripLag(i));
   return at ? toLngLat(at.x, at.y) : null;
 }
 

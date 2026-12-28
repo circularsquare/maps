@@ -7,7 +7,9 @@ import { placeAt, placeScale } from "./linePlace";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt } from "./networkEval";
+import type { LocalCamera } from "./gl";
 import { goneS, turnAt } from "./trainEval";
+import { LAG_DECAY, TrainGuard } from "./trainGuard";
 import type { NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
@@ -238,6 +240,55 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     assert(step > 0.17 && step < 0.27, `a cabin going round moves ${step} m in a quarter second at ${tau} s, at 1 m/s`);
   }
   for (const tau of [0, 39, 40, 90]) assert(at(stands, tau)[1] === 1, "a train standing at its run's end keeps to its own rail");
+
+  // docs/track-and-service.md "Trains on a running line": a train whose next trip leaves 34 s before its full turnaround
+  // is over is one train, on time and held a second by the guard, in the shader and in `tripAt` (T-8188)
+  const run = new Float32Array([0, 0, 10, 0, 90, 900, 10, -0.5]), FULL = 290, LEAVES = FULL - 34, LAST = LEAVES + FULL;
+  const ends = new Float32Array([LEAVES, LAST]), trips = new Float32Array([p0, 0, p1, LEAVES]);
+  const turns = {
+    phases: run, meta: packMeta(1, [[p0, 0, 2, FULL, 1000], [p1, 0, 2, FULL, 1000]]), lineTable: sharedTable, lineCars: new Float32Array([2]),
+    samples: new Float32Array([0, 0, 250, 0, 500, 0, 750, 0, 1000, 0]),
+    pathTable: new Float64Array([0, 1]), pathEntry: new Float64Array([0]), pathFrom: new Float64Array([0]), pathLen: new Float64Array([1000]),
+  } as unknown as NetworkBuffers;
+  const turnMeta = new Float32Array(turns.meta.buffer), vec4 = (t: Float32Array) => (i: number) => ({ x: t[i * 4], y: t[i * 4 + 1], z: t[i * 4 + 2], w: t[i * 4 + 3] });
+  for (const heldAt of [NaN, LEAVES - 0.5]) {
+    const guard = new TrainGuard();
+    guard.setNetwork(turns);
+    const frame = { epoch: 0, trips, ends, nexts: new Float32Array([p1, NaN]), bays: new Float32Array([BAY_SLOTS, 80, BAY_SLOTS + 1, 80, BAY_SLOTS + 1, 80, BAY_SLOTS, 80]), project: null, w: 0, h: 0 };
+    const camera = { m: [], globe: [], plane: [], at: [] } as unknown as LocalCamera;
+    // (not at the second it leaves, when both trips are there within the shader's rounding)
+    for (let t = 0.5; t < LAST; t++) {
+      // (its next trip still 40 s late from when the train was, before it made that up at a stop)
+      if (t === heldAt) guard.lag.set([1 + LAG_DECAY, 40]);
+      guard.draw({ ...frame, time: t }, camera, 0);
+      if (t === heldAt) assert(near(guard.lag[0], 1) && near(guard.lag[1], 1, 1e-3), `held 1 s, its next trip leaves ${guard.lag[1]} s late`);
+      const drawn = [0, 1].filter((i) => {
+        const cpu = tripAt(turns, trips[i * 2], trips[i * 2 + 1], t, ends[i], undefined, undefined, 0, guard.lag[i]);
+        const gpu = gpuTrainDist({ x: trips[i * 2], y: trips[i * 2 + 1] }, ends[i], guard.lag[i], t, 0, vec4(turnMeta), vec4(run), vec4(sharedTable), clamp);
+        assert(gpu.ok === !!cpu, `trip ${i} at ${t} s: the shader ${gpu.ok ? "draws" : "leaves out"} it, tripAt doesn't agree`);
+        return gpu.ok;
+      });
+      assert(drawn.length === 1, `one train is drawn ${drawn.length} times at ${t} s${heldAt === heldAt ? ", held a second" : ""}`);
+    }
+  }
+  // its next trip already due as this one ends a second late, and held at its start by a train 20 m out on its track:
+  // the hold stays (both are drawn for 0.01 s, and the next trip comes first in the list, so its own hold is worked out first)
+  {
+    const guard = new TrainGuard();
+    guard.setNetwork(turns);
+    const frame = {
+      epoch: 0, trips: new Float32Array([p1, LEAVES, p0, 0, p1, LEAVES - 1]), ends: new Float32Array([LAST, LEAVES, LAST - 1]), nexts: new Float32Array([NaN, p1, NaN]),
+      bays: new Float32Array([BAY_SLOTS + 1, 80, BAY_SLOTS, 80, BAY_SLOTS, 80, BAY_SLOTS + 1, 80, BAY_SLOTS + 2, 80, BAY_SLOTS + 2, 80]), project: null, w: 0, h: 0,
+    };
+    const camera = { m: [], globe: [], plane: [], at: [] } as unknown as LocalCamera;
+    const due = LEAVES + 1.005;
+    guard.draw({ ...frame, time: due - 0.5 }, camera, 0);
+    guard.lag.set([1 + LAG_DECAY / 2, 1 + LAG_DECAY / 2]);
+    guard.draw({ ...frame, time: due }, camera, 0);
+    assert(guard.lag[0] >= 1.005, `due and held by the train ahead, its delay is lowered to ${guard.lag[0]} s`);
+    guard.draw({ ...frame, time: due + 1 }, camera, 0);
+    assert(guard.lag[0] > 1.9, `held a second longer, its delay is ${guard.lag[0]} s`);
+  }
 }
 
 // 7. Numeric parity: otherRow + trainRowAt (walks past both ends, partner platforms, reversed runs gr=0/1, runs-on continuations)

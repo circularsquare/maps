@@ -4,7 +4,7 @@
 
 import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
 import { carsOf, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
-import { metaAt, phaseCount, tripDrawn, tripsByLine, tripSeconds } from "./profiles";
+import { metaAt, phaseCount, shownSeconds, tripDrawn, tripsByLine, tripSeconds } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { kAtY, type Anchor } from "./geo";
 import { CameraKey, InstanceGather, viewPlanes, type FloatAttr, type LocalCamera, type ViewPlanes } from "./gl";
@@ -214,7 +214,7 @@ export class TrainIndex {
         const row = metaAt(meta, prof);
         const tau = uTime - dep - lagI;
         const endT = ends ? ends[i] : -1e9;
-        if (!phaseCount(meta, row) || !tripDrawn(tau, tripSeconds(meta, row), uTime, endT)) continue;
+        if (!phaseCount(meta, row) || !tripDrawn(tau, shownSeconds(tripSeconds(meta, row), dep, endT), uTime, endT)) continue;
 
         trainFrameInto(n, prof, profileS(n, prof, Math.max(0, tau)), frame);
         const geo = frame.geo;

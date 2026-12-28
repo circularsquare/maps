@@ -34,7 +34,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
   const st = w.lineStats[l.id];
   // a train standing at a terminal for its next departure is drawn past its trip (T-206)
   const ren = live.overlay!.renderer, ti = ren.tripIndex(profile, dep - ren.tripsEpoch);
-  const at = tripAt(net, profile, dep + ren.tripLag(ti), clock.now(), ti >= 0 && ren.tripEnds ? ren.tripEnds[ti] + ren.tripsEpoch : -Infinity);
+  const at = tripAt(net, profile, dep, clock.now(), ti >= 0 && ren.tripEnds ? ren.tripEnds[ti] + ren.tripsEpoch : -Infinity, undefined, undefined, 0, ren.tripLag(ti));
   void ren.tripHour.value; // and when another hour's loads arrive, paused or not
   const name = stationNames(w);
   const run = profileRun(profile);
