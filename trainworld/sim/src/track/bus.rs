@@ -859,10 +859,11 @@ fn served_stations(net: &Network, poly: &Poly, built_only: bool, sep: f64, ends:
     ServedStations { every, reach, kept, fixed }
 }
 
-/// What a route's ends are at now (`BusRoute::ends`); a loop's second is the street's.
-pub fn end_stations(net: &Network, r: &BusRoute) -> [HandAt; 2] {
+/// What a route's ends are at now (`BusRoute::ends`), among constructed stations only or blueprint ones too; a loop's
+/// second is the street's.
+pub fn end_stations(net: &Network, r: &BusRoute, built_only: bool) -> [HandAt; 2] {
     let poly = Poly::new(net, &r.points, &r.kinds);
-    let fixed = served_stations(net, &poly, r.built, r.rule().sep(), &r.ends).fixed;
+    let fixed = served_stations(net, &poly, built_only, r.rule().sep(), &r.ends).fixed;
     let at = |p: Option<&Place>| p.and_then(|p| p.2).map_or(HandAt::Near, HandAt::Station);
     [at(fixed.first()), if is_closed(&r.points) { HandAt::Near } else { at(fixed.last()) }]
 }
@@ -878,10 +879,11 @@ pub fn redrawn_ends(old: &BusRoute, pts: &[[f64; 2]]) -> [Option<HandAt>; 2] {
     [here(pts.first(), 0), if is_closed(pts) { Some(HandAt::Near) } else { here(pts.last(), 1) }]
 }
 
-/// Saves from before a route's ends were stored: each is stored at the station it is at, which moves no stop.
+/// Saves from before a route's ends were stored: each is stored at the station it is at, which moves no stop. Such a
+/// save doesn't say what the player drew to, so a constructed route looks among constructed stations only.
 pub fn store_end_stations(net: &mut Network) {
     for l in net.bus_lines() {
-        if let Some(ends) = net.line_bus[l as usize].as_ref().map(|r| end_stations(net, r)) {
+        if let Some(ends) = net.line_bus[l as usize].as_ref().map(|r| end_stations(net, r, r.built)) {
             net.line_bus[l as usize].as_mut().unwrap().ends = ends;
         }
     }

@@ -3367,7 +3367,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   constructed route: constructed stations only), whatever is built nearer; a train station within 100 m of it along the
   road, and any station past it, then gets no stop by itself. Deleting the station makes the end a street one in the same edit; an end
   drawn to the street takes the station near it, one built later too. A redraw keeps an end left at its point and
-  stores one drawn somewhere new afresh (`redrawn_ends`, `end_stations`). The Save keeps them (`LBY1`); a save from
+  stores one drawn somewhere new afresh (`redrawn_ends`, `end_stations`). An end drawn to a blueprint station is
+  stored too, and a constructed route ends there once it is constructed. The Save keeps them (`LBY1`); a save from
   before it has each end stored at the station it is at once on load, none moving. Demand sees every stop (T-3924). Each stop's `cover` runs half way to the stops
   either side. A constructed route stops at constructed stations and crosses constructed routes; a
   planned one previews all.
