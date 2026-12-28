@@ -1,5 +1,7 @@
 # T-8206: The map never draws the whole network after an edit
 
+**Call made mid-build, 12-28 18:31 (orchestrator, to t8206):** Neon's review: PASS, no findings. The 11.6 percent is accepted by the orchestrator: the 10 percent in the plan was a rough guess, and 6.19 to 0.72 million pieces is the result we wanted. Nothing to change in the code, and don't gather ranges any further. In notes/T-8206.md replace 'Stopped at the check' by the accepted result in one line, with the cost beside it: the first draw after an edit on the big save goes from about 64 to 96 ms. Run nothing again unless you change code. Then report with Fate: done, the same changelog line and strings: none.
+
 Written 12-28 from reading only; nothing was run. App paths are under `trainworld/app/src/`.
 
 ## Rule
