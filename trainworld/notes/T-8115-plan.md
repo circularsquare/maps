@@ -192,7 +192,7 @@ The last row is the one that proves the full search still happens. If the game f
 
 ## Production files
 
-- `trainworld/sim/src/track/net/cycle.rs#near_limit` (new)
+- `trainworld/sim/src/track/net/cycle.rs#route_cycle_bounded` (only the new `near_limit` beside it)
 - `trainworld/sim/src/track/wasm/vias.rs#ViaAsk#price_vias#via_slot#try_via`
 - `trainworld/sim/src/track/wasm/turns.rs#existing_near#lay_input#lay_rest#terminal_scissors#lay_line` (`existing_near` is new)
 - `trainworld/sim/src/track/wasm/slot_price.rs#price_slots`
