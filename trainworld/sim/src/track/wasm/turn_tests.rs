@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
+use crate::track::wasm::test_util::{ends, free, mid_of};
 use crate::track::wasm::test_util::scenes::{self, TeardropShape, TeardropTail, TEMPLATE_SIDE};
 
 fn api(w: TrackWorld) -> TrackApi {
@@ -85,6 +86,44 @@ fn t6677_second_turn_keeps_one_way() {
     assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
     assert_eq!(a.turn_end(id, b), 0, "{}", a.issues());
     assert!(a.line_one_way(id) && a.w.net.line_back[id as usize].is_none());
+
+    // A waypoint on the way back's track between two stops of the loop, whose last leg only runs back: no turn passes it,
+    // so none is offered, until the line is set to One way and the waypoint comes off.
+    let (s, b) = teardrop();
+    let (mut a, m, k) = (s.a, s.mid, s.k);
+    let at = scenes::piece_near(&a, 3900.0, 400.0);
+    let (x, y) = mid_of(&a, at);
+    assert_eq!(a.add_station_as(3, at, x, y, 60, "North".into(), TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    // (a spur, for the leg's way to end at)
+    let (x, y) = mid_of(&a, s.loop_back);
+    assert_eq!(a.add_route(&ends([2.0, s.loop_back as f64, x, y, 0.0], free(x + 600.0, y - 500.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (leg, arc) = (scenes::piece_near(&a, x - 100.0, y + 40.0), scenes::piece_near(&a, 3870.0, 180.0));
+    let north = scenes::station_named(&a, "North");
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s.first, b, m, north, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let before = a.save();
+    assert_eq!(a.set_tracks_way(&[leg, leg], &[0, 1], &[2, 2]), 0, "{}", a.issues());
+    assert_eq!(tier_of(&a, id, m), 7, "premise: a turn, which only goes round one way");
+    assert_eq!(a.add_line_via_at(id, arc, 0, 0.3, 1, 0, k as i32, north as i32, None), 0, "{}", a.issues());
+    assert!(!a.line_broken(id));
+    assert_eq!(tier_of(&a, id, m), 0);
+    assert_ne!(a.turn_end(id, m), 0);
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    assert!(a.w.net.line_one_way[id as usize] && !a.line_broken(id) && a.w.net.line_vias(id).is_empty());
+
+    // Turned both ways, then set to One way: a waypoint of the way back on the stem goes over to the way out, which passes it.
+    assert!(a.load(&before));
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    let stem = scenes::piece_near(&a, 1900.0, 0.0);
+    let vias = |a: &TrackApi| a.w.net.line_vias(id).iter().map(|v| (v.run, v.hop)).collect::<Vec<_>>();
+    let slot = (0..2).find(|&slot| a.w.net.slot_ways(stem)[slot as usize] == 2).unwrap();
+    assert_eq!(a.add_line_via_at(id, stem, slot, 0.5, 1, 5, m as i32, b as i32, None), 0, "{}", a.issues());
+    assert_eq!(vias(&a), [(1, (m, b))]);
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    assert_eq!(vias(&a), [(0, (m, b))]);
+    assert!(a.w.net.line_one_way[id as usize] && !a.line_broken(id));
 }
 
 /// T-5233: a medium loop (~7 km, slower than a 180 s turnaround but within the old 120 s slack) is no longer

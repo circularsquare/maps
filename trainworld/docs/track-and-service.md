@@ -1953,14 +1953,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line's stops are written (`Circuit::set_runs`): a change at one place moves no waypoint, and a stop put in between the
   same two stops goes on the side of it that adds least straight distance, unless the click named the row. Where the stops
   come in a new order, a waypoint between P and Q goes where its own run has P and later Q, else where the other run
-  does, else (on track that runs both ways) where its run has Q right before P, else beside whichever of the two is left.
+  does, right after P or right before Q if stops come between them. Else it goes where its run has Q right before P, two
+  of them in reverse order, else right after P, else right before Q, else after the nearest stop before it that is left.
+  No edit is refused over the way a waypoint faces: where no train passes it so, the line stops and says why.
   Its place never comes from the line's route: only a waypoint whose track is gone is dropped, and a live one
   its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
   span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
-  the run's own stops, after its own. A reorder that leaves a waypoint on one-way track with its two stops the other way round
-  is refused, unless the other run has them in order (T-6040). Setting a loop One way is never refused over a waypoint: the way
-  back's waypoints that also work forward move to the forward run and the rest come off, those that moved too when the
-  loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
+  the run's own stops, after its own. A loop the player set to One way, and a line set so that then closes, has no way
+  back (`Circuit::run_once`): the way back's waypoints that also work forward move to the forward run and the rest come off.
+  On setting it, those that moved come off too when the loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
   (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run

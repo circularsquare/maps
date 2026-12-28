@@ -96,9 +96,7 @@ impl TrackApi {
             }
             if d.circuit.runs()[1].is_empty() || !CycleInput::on_track(net, l, &mut d, view) {
                 d = saved;
-                if !super::lines::single_lap(net, &mut d) {
-                    continue;
-                }
+                super::lines::single_lap(net, &mut d);
                 let saved_lap_runs = {
                     let rr = d.run_rules(net);
                     net.check_route_with(l, &d.stops, &d.path, true, None, d.rules(&rr, l), d.circuit.runs()).is_ok()

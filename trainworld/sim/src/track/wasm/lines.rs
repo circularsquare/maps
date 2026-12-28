@@ -45,16 +45,17 @@ pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
         return;
     }
     let mut one = d.clone();
-    if single_lap(net, &mut one) && crate::track::net::CycleInput::route(net, id, &one, crate::track::net::View::Planned).is_some() {
+    single_lap(net, &mut one);
+    if crate::track::net::CycleInput::route(net, id, &one, crate::track::net::View::Planned).is_some() {
         *d = one;
     }
 }
 
-pub(super) fn single_lap(net: &Network, d: &mut LineData) -> bool {
+/// Run a loop one way because its track goes round only so: every waypoint of the way back goes over to the way out.
+pub(super) fn single_lap(net: &Network, d: &mut LineData) {
     d.one_way = true;
     d.circuit.update_runs(net, |runs| runs[1].clear());
     d.back = None;
-    net.vias_fit(d)
 }
 
 /// The `LineData` `set_stops` commits, shared with `close_offer` (R36).
@@ -68,7 +69,13 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
     if closing {
         d.loop_kind = LoopKind::Circle;
     }
-    d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &order, d.one_way, PathHint::Search(view)));
+    let runs = crate::track::runs::autofill(net, d.circuit.runs(), &order, d.one_way, PathHint::Search(view));
+    if closing && d.one_way {
+        let [lap, _] = runs;
+        d.circuit.run_once(net, lap);
+    } else {
+        d.circuit.set_runs(net, runs);
+    }
     if closing {
         close_way(net, id, &mut d);
     }
@@ -876,9 +883,9 @@ impl TrackApi {
                 let mut rest = d.clone();
                 rest.circuit.retain_vias(|r, v| r == 0 || !net.via_live(v));
                 for line in [&mut d, &mut rest] {
-                    line.circuit.update_runs(net, |runs| runs[1].clear());
+                    let [lap, _] = line.circuit.runs().clone();
+                    line.circuit.run_once(net, lap);
                 }
-                d.circuit.retain_vias(|r, v| r == 0 || !net.via_live(v));
                 unmoved = (rest.circuit != d.circuit).then_some(rest);
             } else if d.circuit.runs()[1].is_empty() {
                 d.circuit.update_runs(&self.w.net, |runs| runs[1] = crate::track::runs::return_lap(&self.w.net, &runs[0], &[], &d.path));
@@ -1259,9 +1266,7 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option
         settled
     } else if let Some((l, mut d)) = line.filter(has_vias).and_then(|l| left.cloned().or_else(|| net.line_data(l)).map(|d| (l, d))) {
         d.circuit.set_runs(net, crate::track::runs::autofill_in(net, d.circuit.runs(), &stops, d.one_way, PathHint::Search(view), cx));
-        if !super::platforms::settle_edit(net, l, &mut d, false) {
-            return None;
-        }
+        super::platforms::settle_edit(net, l, &mut d, false);
         prepared = d.circuit;
         Some(&prepared)
     } else {

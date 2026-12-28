@@ -237,7 +237,7 @@ impl LineData {
                     after[next].extend(&vias[before..]);
                 }
                 let vias = after.into_iter().zip(&left).flat_map(|(vias, &(r, hop))| vias.into_iter().map(move |v| (r, hop, v)));
-                self.circuit.relaid(laps_with(&runs, vias))
+                Circuit::of(laps_with(&runs, vias))
             }
         };
         LineData { circuit, only, ..self.clone() }

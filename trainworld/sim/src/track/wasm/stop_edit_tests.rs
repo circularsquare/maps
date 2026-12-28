@@ -347,7 +347,7 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(places.floors(), None, "{tag}: floors come from the runs");
         let from = net.edit_from(s.line);
         for i in 0..places.orders.len() {
-            let floor = super::slot_price::Placed::new(net, s.line, places.line(i).unwrap(), &from).unwrap().floor(net, s.line, &from);
+            let floor = super::slot_price::Placed::new(net, s.line, places.line(i).unwrap(), &from).floor(net, s.line, &from);
             let price = super::slot_price::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i).unwrap()), true, None).map(|c| c.1.cost.secs);
             assert!(floor > 0.0 && price.is_none_or(|p| floor <= p + 0.001), "{tag}: place {i}, floor {floor}, price {price:?}");
         }
