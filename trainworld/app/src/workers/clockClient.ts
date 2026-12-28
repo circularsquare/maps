@@ -26,7 +26,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool } from "../game/ui";
+import { reshapeSettings, display, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -1610,16 +1610,16 @@ export class ClockClient {
 
   /** What giving blueprint track new PIs would do (T-064); shares the one-in-flight queue. */
   previewEdge(edge: number, pis: CornerInput[], cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, ...reshapeSettings() }), cb);
   }
 
   /** What moving a blueprint node to pack metres (x, y) would do (T-093); the same queue. */
   previewNode(node: number, x: number, y: number, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewNode", seq, node, x, y, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewNode", seq, node, x, y, ...reshapeSettings() }), cb);
   }
 
   previewNodes(nodes: number[], dx: number, dy: number, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewNodes", seq, nodes, dx, dy, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewNodes", seq, nodes, dx, dy, ...reshapeSettings() }), cb);
   }
 
   /** Whether a station could be placed here (T-311): the worker tries `addStation` and rolls it

@@ -180,7 +180,7 @@ export const TRAITS: Record<OpName, Traits> = {
   fareCityScale: FARE,
   fareByCity: FARE,
   fareRef: { ownState: true, journal: "unjournalled", history: "off", demand: "neutral" },
-  fareHsr: FARE,
+  fareRail: FARE,
   fareFerry: FARE_NARROW,
   fareBus: FARE_NARROW,
   fareLine: FARE,

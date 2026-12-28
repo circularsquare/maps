@@ -112,7 +112,7 @@ export function stationModes(w: WorldView): Map<string, number> {
   let m = stationModeMemo.get(w);
   if (m) return m;
   m = new Map();
-  const { nodes, edges } = trackModes(w), rail = MODE_BIT.train | MODE_BIT.hsr | MODE_BIT.monorail | MODE_BIT.rubberTyred;
+  const { nodes, edges } = trackModes(w), rail = MODE_BIT.train | MODE_BIT.hsr | MODE_BIT.monorail | MODE_BIT.rubberTyred | MODE_BIT.maglev;
   // (a station inside a piece of track ends none, T-4037: its piece says the kind)
   for (const s of w.save.stations) m.set(s.id, ownStationMode(s) || (nodes.get(s.num) ?? edges.get(w.nodes.get(s.num)?.anchor ?? -1) ?? 0) & rail || MODE_BIT.train);
   for (const l of w.save.lines) {

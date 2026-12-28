@@ -113,7 +113,7 @@ type TableKey = (StopNodes, Vec<(u32, [u64; 2])>, u64);
 
 /// What searches on one unchanged network share: hop tables, and the lines at each station's platforms.
 pub struct HopBounds {
-    v_top: f64,
+    v_top: [f64; crate::track::params::TRACK_KINDS],
     tables: HashMap<TableKey, Rc<RefCell<SideTable>>>,
     plats: HashMap<u32, Rc<PlatUses>>,
 }
@@ -124,13 +124,23 @@ thread_local! {
 
 impl HopBounds {
     fn new(net: &Network) -> Self {
-        let v_top = net.edge_kind.iter().map(|k| k.spec().v_cap_kmh).fold(TrackKind::Regular.spec().v_cap_kmh, f64::max) / 3.6;
+        // R109 keeps a search in its join group, even when another group has much faster track.
+        let mut v_top = [TrackKind::Regular.v_cap(); crate::track::params::TRACK_KINDS];
+        for kind in &net.edge_kind {
+            let top = &mut v_top[kind.spec().join_group as usize];
+            *top = top.max(kind.v_cap());
+        }
         Self { v_top, tables: HashMap::new(), plats: HashMap::new() }
     }
 
     fn table(&mut self, net: &Network, from: StopNodes, to: &[Seed], turn: f64) -> Rc<RefCell<SideTable>> {
         let key = (from, to.iter().map(|&(n, s)| (n, s.map(f64::to_bits))).collect(), turn.to_bits());
-        Rc::clone(self.tables.entry(key).or_insert_with(|| Rc::new(RefCell::new(SideTable::new(net, from, to, turn, self.v_top)))))
+        Rc::clone(self.tables.entry(key).or_insert_with(|| {
+            // The backward search can visit any seed's group, even when the origin is disconnected.
+            let top = to.iter().map(|&(n, _)| self.v_top[net.node_kind(n).spec().join_group as usize])
+                .fold(TrackKind::Regular.v_cap(), f64::max);
+            Rc::new(RefCell::new(SideTable::new(net, from, to, turn, top)))
+        }))
     }
 
     /// The lines at the platforms of every station `layers` may stop at with no pick, stand-ins included.

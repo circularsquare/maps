@@ -73,8 +73,7 @@ export interface SnapshotLine {
   hopS: number[][][];
   /** Actual track km per segment, in each run's travel order. Legacy snapshots omit it. */
   hopKm?: number[][];
-  /** T-1626: high-speed trains, whose fares are times the high-speed multiplier */
-  fast?: boolean;
+  railFare?: import("../game/fareCurve").RailFare;
   /** T-3758: its rides pay the distance fare where the game has fare zones; only while the fares have areas */
   fareDist?: boolean;
   /** T-3758: per run and hop (as `hopKm`), the fare zone codes of the stations it passes without stopping; only

@@ -12,7 +12,7 @@ use super::blocks::{self, CornerLevels, DecodeCtx};
 use super::{
     file_tracks, is_newer_magic, is_old_model, join_in, tracks_in, where_on, BLOCKS, R, BODY_LEVEL, BRANCH_BIT,
     BRANCH_BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT,
-    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, RAMPS_BODY_LEVEL, SET_BIT,
+    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, KIND_BODY_LEVEL, RAMPS_BODY_LEVEL, SET_BIT,
     SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
 
@@ -509,7 +509,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32, corne
         prev_a = a;
         let fl = r.u()?;
         *unknown += (fl >> 12 != 0) as usize;
-        let kind = TrackKind::from_u8((fl >> 5 & 7) as u8).unwrap_or_else(|| {
+        let kind_hi = if level >= KIND_BODY_LEVEL as u64 { fl >> 11 & 1 } else { 0 };
+        let kind = TrackKind::from_u8(((fl >> 5 & 7) | kind_hi << 3) as u8).unwrap_or_else(|| {
             *unknown += 1;
             TrackKind::Regular
         });
@@ -606,7 +607,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32, corne
                 }
             }
             joins = vec![[join_in(raw[0], unknown), join_in(raw[1], unknown)]];
-        } else if level >= 4 && fl >> 10 & 3 != crossover as u64 {
+        } else if level >= 4 && fl >> 10 & 3 != (crossover as u64 | kind_hi << 1) {
             *unknown += 1;
         }
         for (s, (((((t, j), &p), &h), i), &st)) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets).enumerate() {

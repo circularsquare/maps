@@ -5,12 +5,12 @@
 // it as one undoable edit, Escape puts the square back. Constructed track cannot be reshaped (SPEC
 // 6.4).
 
-import { kindOf } from "../game/trackKinds";
+import { kindOf, specOf } from "../game/trackKinds";
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { describeIssues } from "../game/issues";
-import { designSpeed, highSpeed, selection, tool } from "../game/ui";
+import { reshapeSettings, selection, tool } from "../game/ui";
 import { edit, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
@@ -175,7 +175,7 @@ export class EdgeEditor {
     if (d.moved && edge >= 0) {
       const pv = this.preview, e = world.peek()?.edges.find((x) => x.id === edge);
       const strokes = pv?.ok && pv.pts.length >= 6 ? edgePreviewStrokes(pv, false, e) : null;
-      await dragAhead(strokes, e?.built ? [] : [edge], () => edit({ op: "edgePis", edge, pis: this.pis.map(toInput), design: designSpeed.peek(), hsr: highSpeed.peek() }));
+      await dragAhead(strokes, e?.built ? [] : [edge], () => edit({ op: "edgePis", edge, pis: this.pis.map(toInput), ...reshapeSettings() }));
     }
     this.endPreview();
   }
@@ -220,9 +220,9 @@ export class EdgeEditor {
     const labels: CurveLabel[] = !on
       ? []
       : pv
-        ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts))
+        ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts, specOf(ed).vCapKmh))
         : slowestFirst(this.pis
-            .filter((c) => curveLabelled(c.used, c.kmh))
+            .filter((c) => curveLabelled(c.used, c.kmh, specOf(ed).vCapKmh))
             .map((c) => {
               const [x, y] = this.local({ x: c.mx, y: c.my });
               return { x, y, kmh: c.kmh };

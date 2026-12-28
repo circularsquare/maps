@@ -9,7 +9,7 @@ import { FareLimitNote } from "./MoneyText";
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { brtFare, busFare, fareAt, HSR_FARE, hsrFare, isCustomCurve, passesLimit, MAX_NODES, NODE_KM, scaleNodes, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
+import { brtFare, busFare, fareAt, isCustomCurve, passesLimit, MAX_NODES, NODE_KM, scaleNodes, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
 import { chargedPrices, MAX_ZONES } from "../game/fareZones";
 import { newArea, removeArea, renameArea, setAreaOff, setZonePrice, startPainting, topZone } from "../game/fareZonePaint";
 import { roundTo } from "../game/currency";
@@ -27,7 +27,7 @@ import { tipKeys } from "./tip";
 import type { StationInput } from "../game/types";
 import { useModalDialog, useOutsideClose } from "./Modal";
 import { advancedFares, fareAdding, FareButtons, FareGraph, FareNodeRows } from "./FareGraph";
-import { BusFareRow, chargedAt, fareCity, FareEffect, fareKindsInUse, fareRef, FerryFareRows, HsrFareRow, placeMultiple, placeName, stepMultiple, TransferFareRow } from "./MoneyTab";
+import { BusFareRow, chargedAt, fareCity, FareEffect, fareKindsInUse, fareRef, FerryFareRows, RailFareRow, placeMultiple, placeName, stepMultiple, TransferFareRow } from "./MoneyTab";
 import { Check, Icon, Segmented, Stepper } from "./widgets";
 import { composing } from "../game/keys";
 
@@ -155,7 +155,8 @@ function KindFareRows({ f, transfer }: { f: Fares; transfer: ComponentChildren }
   if (!w) return null;
   const k = fareKindsInUse(w);
   const left = <>
-    {k.fast && <HsrFareRow mul={hsrFare(f)} own={hsrFare(f) !== HSR_FARE} />}
+    {k.fast && <RailFareRow kind="hsr" fares={f} />}
+    {k.maglev && <RailFareRow kind="maglev" fares={f} />}
     {k.bus && <BusFareRow mul={busFare(f)} />}
     {k.brt && <BusFareRow mul={brtFare(f)} brt />}
   </>;

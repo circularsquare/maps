@@ -16,7 +16,7 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
-import { designSpeed, highSpeed, selection, tool } from "../game/ui";
+import { reshapeSettings, selection, tool } from "../game/ui";
 import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
@@ -25,7 +25,7 @@ import { drawTangent, endHeading } from "./curveCircle";
 import { toLocal } from "./geo";
 import { live } from "./live";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { previewStrokes } from "./trackStrokes";
+import { dragTrack, previewStrokes } from "./trackStrokes";
 import type { Overlay } from "./overlay";
 import { suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX } from "./touch";
 import { marksLayer, placeAt } from "./screenPlace";
@@ -61,7 +61,7 @@ export class NodeDrag {
   private labels: CurveLabelPool;
   private press: (Hit & { px: number; py: number; pointerId: number }) | null = null;
   /** `x, y`: where the node goes, pack metres (node + `ox, oy` from the pointer); `lx, ly`: the pointer, local */
-  private drag: { node: number; x: number; y: number; lx: number; ly: number; ox: number; oy: number } | null = null;
+  private drag: { track: ReturnType<typeof dragTrack>; node: number; x: number; y: number; lx: number; ly: number; ox: number; oy: number } | null = null;
   private preview: PreviewAnswer | null = null;
 
   constructor(private map: MlMap, private overlay: Overlay, private client: ClockClient) {
@@ -170,7 +170,7 @@ export class NodeDrag {
           [ox, oy] = [pos.x - at.x, pos.y - at.y];
         }
       }
-      this.drag = { node: p.node, x: 0, y: 0, lx: 0, ly: 0, ox, oy };
+      this.drag = { track: dragTrack(world.peek()?.edges ?? [], [p.node]), node: p.node, x: 0, y: 0, lx: 0, ly: 0, ox, oy };
       setGrabbing(true);
       live.edgeEditor?.place(); // its squares hide while a node moves
       this.map.triggerRepaint(); // and map/endMarkers.ts' marks, placed on map frames, which a paused game has none of
@@ -183,7 +183,7 @@ export class NodeDrag {
     this.client.previewNode(d.node, d.x, d.y, (a) => {
       if (this.drag !== d) return;
       this.preview = a;
-      this.overlay.renderer.setPreview(previewStrokes(a, !!world.peek()?.edges.some((x) => x.hsr && (x.a === d.node || x.b === d.node))));
+      this.overlay.renderer.setPreview(previewStrokes(a, d.track));
       this.overlay.invalidate();
       this.place();
     });
@@ -199,10 +199,10 @@ export class NodeDrag {
     if (e.pointerType === "touch") suppressTap();
     this.client.dropPreview();
     const w = world.peek(), pv = this.preview, touching = w?.edges.filter((x) => x.a === d.node || x.b === d.node) ?? [];
-    const strokes = pv?.ok ? previewStrokes(pv, touching.some((x) => x.hsr)) : null;
+    const strokes = pv?.ok ? previewStrokes(pv, d.track) : null;
     const nd = w?.nodes.get(d.node), st = nd && nd.platform > 0 ? stationsByNum(w!).get(d.node) : undefined;
     const usesPlan = !!(nd && (nd.builtPorts > 0 || st?.built || isNodeInMovePlan(w?.movePlan, d.node)));
-    const a = await dragAhead(strokes, usesPlan ? [] : touching.map((x) => x.id), () => edit({ op: "moveNode", node: d.node, x: d.x, y: d.y, design: designSpeed.peek(), hsr: highSpeed.peek() }));
+    const a = await dragAhead(strokes, usesPlan ? [] : touching.map((x) => x.id), () => edit({ op: "moveNode", node: d.node, x: d.x, y: d.y, ...reshapeSettings() }));
     if (!a.ok && !a.issues.length) say(t("nodeDrag.cannotMoveThis"), true);
     this.clear();
     if (a.ok) live.tools?.nodeMoved(d.node);
@@ -246,7 +246,7 @@ export class NodeDrag {
       this.tag.style.display = "none";
     }
     this.placeTangent(d, pv);
-    this.labels.place(pv ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts)) : [],(x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
+    this.labels.place(pv && d ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts, d.track.vCapKmh)) : [],(x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
   }
 
   /** T-2765: dragging a loose end (the only track at the node), the line on from where the track arrives

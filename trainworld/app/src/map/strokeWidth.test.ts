@@ -5,7 +5,7 @@
 // track lies at its true offset at every zoom, a double's two 2 m either side of its middle, drawn exactly as two single
 // tracks there would be. The rule is run from the shader's own source, not a copy.
 // Run with: npx vite-node src/map/strokeWidth.test.ts
-import { BUSWAY_LOOK, F_BLUEPRINT, F_CABLE, F_HSR, F_MONORAIL, F_PAIR_XO, F_RUBBER, F_TRAM, LANE_ONE, lineLook, lookWidth } from "./networkTypes";
+import { BUSWAY_LOOK, F_BLUEPRINT, F_CABLE, F_HSR, F_MONORAIL, F_PAIR_XO, F_RUBBER, F_MAGLEV, F_TRAM, LANE_ONE, lineLook, lookWidth } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, placesClosed, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
@@ -58,7 +58,7 @@ const marksClean = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe\.x = [^;]+;/g, "")
   .replace(/v_stripe\.z = /g, "v_stripe_z = ")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; period: number; fade: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
+type Drawn = { alpha: number; core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; period: number; fade: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
 const packFade = /int packWireFade\([^{]+\{([^}]+)\}/.exec(STROKE_VS)?.[1];
 const unpackFade = /float unpackWireFade\([^{]+\{([^}]+)\}/.exec(STROKE_FS)?.[1];
 assert(packFade && unpackFade, "missing wire fade packing");
@@ -69,12 +69,12 @@ let ${sliceSets.join(", ")};
 function strokeEnd(${endParams}) {
 ${endBody}
 }
-let v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0;
+let v_alpha = 1, v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0;
 ${body}
 let u = typeof u_override === "number" ? u_override : along;
 let e = along < 0.5 ? e0 : e1;
 ${marksClean}
-return { core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, period: v_wire_dash, fade: unpackWireFade(v_stroke_flags), flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
+return { alpha: v_alpha, core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, period: v_wire_dash, fade: unpackWireFade(v_stroke_flags), flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -108,14 +108,14 @@ const glsl = {
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
-  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, rubber: false, cable: false, u_pillar: 0,
+  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, rubber: false, maglev: false, cable: false, u_pillar: 0,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_places: false, u_place_scale: 0, vec3: () => ({ x: 0, y: 0, z: 0 }), placeAt: () => ({ z: 0 }), bandRow: (along: number) => along,
   u_band: 0, a_rail_off: { x: 0, y: 0 },
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
-  striped: false, busway: false, road: false, hsr: false,
+  busway: false, road: false, hsr: false,
 };
 // the ghost's least width across its rails and its outline (rendererDraw `strokeUniforms`, dpr 1)
 const ghostMin = { x: GHOST_MIN_PX, y: 2 * GHOST_OUTLINE_PX };
@@ -133,7 +133,7 @@ const env = (o: { kind: number; traffic: number; z: number; flags: number; lane:
   u_place_closed: placesClosed(o.width ?? 8.58, o.G ?? 4),
   blueprint: !!o.blueprint || !!o.ghost, tram: !!o.tram, bpTrack: !!o.blueprint && o.kind === 0,
   // (high speed: `o.hsr` is its one-stroke multiple, u_hsr.x)
-  hsr: o.hsr !== undefined, striped: o.hsr !== undefined, u_hsr: { x: o.hsr ?? 1, y: HSR_STRIPE_PX[0], z: HSR_STRIPE_PX[1] },
+  hsr: o.hsr !== undefined, u_hsr: { x: o.hsr ?? 1, y: HSR_STRIPE_PX[0], z: HSR_STRIPE_PX[1] },
   ghost: !!o.ghost, placement: !!o.ghost, u_ghost_layer: o.ghost ? 1 : -1, u_ghost_min: ghostMin,
 });
 
@@ -633,6 +633,13 @@ assert(partedStripe({ traffic: 1, kind: 1 }) === 0, "lines paint no stripe in co
 for (const opts of [{ overlay: true }, { blueprint: true }, { ghost: true, kind: 2 }]) {
   assert(partedStripe(opts) === 0.8, `unexpected stripe change for ${JSON.stringify(opts)}`);
 }
+const maglevStroke = (mode: number, lane: number, width = 2) => drawnOf({
+  ...env({ kind: 0, traffic: 0, z: 1, flags: F_MAGLEV, lane, mode, G: 10, t: 1, lt: width }), maglev: true,
+});
+const gapFill = maglevStroke(1, 1);
+assert(gapFill && near(gapFill.stripe, 4) && near(gapFill.alpha, 0.35), "maglev fills the eight pixels between two 2 px rails at 10 px centres");
+assert(maglevStroke(1, 0) === null && maglevStroke(2, 1, 5)?.wire === 0, "only the space between paired rails gets a stripe");
+assert(maglevStroke(2, 0, 4)?.wire === 1 && maglevStroke(2, 0)?.wire === 0, "a single maglev keeps one pixel on each side");
 for (const zoom of [12, 14, 16, 18]) {
   const k = kAtLat(40.78), m = pxPerUnitAt(zoom) * k;
   const { gap: G, t, grow: z, share } = laneState(zoom, k);
@@ -673,7 +680,7 @@ for (let i = 180; i <= 400; i++) {
 }
 // The page's readers of a line's width take it by its whole look: the cable's holds the tram's bit.
 for (const [look, width, line] of [
-  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, 0], [F_RUBBER, 1, 0], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
+  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, 0], [F_RUBBER, 1, 0], [F_MAGLEV, 1, 0], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
 ]) assert(lookWidth(look | F_BLUEPRINT) === width && lineLook(look | F_BLUEPRINT) === line, `look ${look}: width ${lookWidth(look)}, on its lines ${lineLook(look)}`);
 // T-6968: bare track (built, any kind) draws the same in Line and Traffic view at every zoom and lane mode.
 for (const k of kinds) for (let zi = 18; zi <= 40; zi++) {
@@ -1093,7 +1100,7 @@ const corner = new Function("env", "delta", "along", "side", "q0", "q1", `with (
   const point = (() => { ${cornerBody.replace(/^\s*(float|vec2)\s+/gm, "let ")} })();
   return { ...point, u, ua: v_cap[0], we: 2 * v_cap[3] };
 }`).bind(null, {
-  ...glsl, vec2, vec4: Array.of, length: lengthOf,
+  ...glsl, joined: false, vec2, vec4: Array.of, length: lengthOf,
   normalize: (v: Vec) => vec2(v.x / lengthOf(v), v.y / lengthOf(v)),
 }) as (delta: Vec, along: number, side: number, q0: number, q1: number) => Vec & { u: number; ua: number; we: number };
 for (const slope of [0, 0.5, 2, 5]) for (const along of [0, 1]) for (const side of [-1, 1]) {

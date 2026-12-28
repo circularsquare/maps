@@ -195,6 +195,7 @@ pub const MONORAIL_ROW: u8 = 10;
 pub const RUBBER_ROW: u8 = 11;
 /// and for a cable, likewise
 pub const CABLE_ROW: u8 = 12;
+pub const MAGLEV_ROW: u8 = CABLE_ROW + SINGLE_ROW_OFFSET + 1;
 pub const WATER_COST: f64 = 2.0;
 /// 200 m station with two platform tracks: the part every station has wherever it is (platforms,
 /// halls, systems), plus its structure's part by level, -5 to +5 (`at_level`): 50 + 25 a level down,
@@ -255,6 +256,8 @@ pub const HS_CAR_PRICE: f64 = 3.75;
 pub const MONORAIL_CAR_PRICE: f64 = 3.0;
 /// A rubber-tyred metro car's price, US$M.
 pub const RUBBER_CAR_PRICE: f64 = 2.5;
+/// Guess, US$M.
+pub const MAGLEV_CAR_PRICE: f64 = 10.0;
 /// A cable car's price, US$M.
 pub const CABIN_PRICE: f64 = 0.1;
 /// Upkeep a day, real US$ (US$35k, 50k, 100k, 130k, 10k and 40k a game day at `ECONOMY`), charged
@@ -383,9 +386,10 @@ pub enum TrackKind {
     Monorail = 5,
     RubberTyred = 6,
     Cable = 7,
+    Maglev = 8,
 }
 
-pub const TRACK_KINDS: usize = 8;
+pub const TRACK_KINDS: usize = 9;
 
 /// T-3378: what a busway's price per level is over off-road tram track's (Anita 11-21: US$25M a km at ground, as
 /// BRT lanes in town are two thirds of street tram track's).
@@ -424,7 +428,7 @@ pub const TRAM_TERRAIN: f64 = 0.25;
 
 /// Everything that differs between kinds of track. How a train runs is its type's (`TrainSpec`).
 pub struct TrackSpec {
-    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable cars). A line runs its stops' highest family's (`TrainType::of_line`).
+    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable cars, 6 maglev). A line runs its stops' highest family's (`TrainType::of_line`).
     pub family: u8,
     /// R109 allows joins and retyping within a group.
     pub join_group: u8,
@@ -662,12 +666,36 @@ const CABLE_TRACK: TrackSpec = TrackSpec {
     ..REGULAR
 };
 
+// Apart from 600 km/h the figures are guesses. Below ground the price is three times high speed's.
+const MAGLEV_TRACK: TrackSpec = TrackSpec {
+    family: 6,
+    join_group: 5,
+    v_cap_kmh: 600.0,
+    min_radius: 100.0,
+    level_mult: {
+        let mut m = scaled(LEVEL_MULT, 4.5);
+        let mut i = 6;
+        while i < LEVELS {
+            m[i] = 2.667 + (i - 6) as f64 * 0.5;
+            i += 1;
+        }
+        m
+    },
+    terrain_mult: 4.5,
+    water_mult: 4.5,
+    price_scale: 4.5,
+    upkeep: 3.0,
+    platform: (40, 320),
+    quote_rows: (MAGLEV_ROW, MAGLEV_ROW + 1),
+    ..REGULAR
+};
+
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
-    REGULAR, HIGH_SPEED_TRACK, STREET_TRAM_TRACK, TRAM_TRACK, BUSWAY_TRACK, MONORAIL_TRACK, RUBBER_TRACK, CABLE_TRACK,
+    REGULAR, HIGH_SPEED_TRACK, STREET_TRAM_TRACK, TRAM_TRACK, BUSWAY_TRACK, MONORAIL_TRACK, RUBBER_TRACK, CABLE_TRACK, MAGLEV_TRACK,
 ];
 
 impl TrackKind {
-    pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail, TrackKind::RubberTyred, TrackKind::Cable];
+    pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail, TrackKind::RubberTyred, TrackKind::Cable, TrackKind::Maglev];
 
     pub fn spec(self) -> &'static TrackSpec {
         &TRACK_SPECS[self as usize]
@@ -745,6 +773,7 @@ pub enum TrainType {
     LargeBoat,
     RubberTyred,
     Cabin,
+    Maglev,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -795,6 +824,7 @@ pub struct TrainSpec {
     /// 4-car one 12. Under real figures so fares can cover it at 100x (research/running-costs.md).
     pub run_train_km: f64,
     pub run_car_km: f64,
+    pub run_world_prices: bool,
     /// What it pays towards the track's upkeep per train-km, real US$, worked out by the app from the line's running cost
     /// (`wearShare`, app/src/game/runningCost.ts).
     pub wear_train_km: f64,
@@ -817,6 +847,7 @@ const TRAIN: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.0,
+    run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 0,
 };
@@ -834,6 +865,7 @@ const HIGH_SPEED: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 5.0,
     run_car_km: 3.0,
+    run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 1,
 };
@@ -851,6 +883,7 @@ const TRAM: TrainSpec = TrainSpec {
     new_cars: Some(2),
     run_train_km: 4.0,
     run_car_km: 2.0,
+    run_world_prices: false,
     wear_train_km: 0.25,
     fleet: 4,
 };
@@ -868,6 +901,7 @@ const MONORAIL: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.0,
+    run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 8,
 };
@@ -885,6 +919,7 @@ const METRO: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.5,
+    run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 0,
 };
@@ -902,6 +937,7 @@ const INTERCITY: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.0,
+    run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 0,
 };
@@ -919,6 +955,7 @@ const RUBBER_TYRED: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 3.5,
+    run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 9,
 };
@@ -937,6 +974,7 @@ const CABIN: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 0.3,
     run_car_km: 0.0,
+    run_world_prices: false,
     wear_train_km: 0.0,
     fleet: 10,
 };
@@ -956,6 +994,7 @@ const SMALL_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 30.0,
     run_car_km: 0.0,
+    run_world_prices: false,
     wear_train_km: 0.0,
     fleet: 5,
 };
@@ -973,6 +1012,7 @@ const MEDIUM_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 30.0,
     run_car_km: 0.0,
+    run_world_prices: false,
     wear_train_km: 0.0,
     fleet: 3,
 };
@@ -990,16 +1030,37 @@ const LARGE_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 75.0,
     run_car_km: 0.0,
+    run_world_prices: false,
     wear_train_km: 0.0,
     fleet: 6,
 };
 
 /// Every type of train and boat, in `TrainType`'s order.
-pub static TRAIN_TYPES: [TrainSpec; 11] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT, RUBBER_TYRED, CABIN];
+// Apart from speed, dwell and world prices these are guesses.
+const MAGLEV: TrainSpec = TrainSpec {
+    top_kmh: 600.0,
+    accel: 1.4,
+    brake: BRAKE,
+    pull: TRAIN_PULL,
+    dwell_s: 90.0,
+    turnaround_s: DEFAULT_TURNAROUND_S,
+    holds_track: true,
+    min_gap_s: 0,
+    riders_scale: 0.625,
+    max_cars: 16,
+    new_cars: None,
+    run_train_km: 10.0,
+    run_car_km: 5.0,
+    run_world_prices: true,
+    wear_train_km: 0.1,
+    fleet: 11,
+};
+
+pub static TRAIN_TYPES: [TrainSpec; 12] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT, RUBBER_TYRED, CABIN, MAGLEV];
 impl TrainType {
-    pub const ALL: [TrainType; 11] = [
+    pub const ALL: [TrainType; 12] = [
         TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail, TrainType::Metro, TrainType::Intercity,
-        TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat, TrainType::RubberTyred, TrainType::Cabin,
+        TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat, TrainType::RubberTyred, TrainType::Cabin, TrainType::Maglev,
     ];
     /// The types a player may pick for a line of train stations (`LineData::pick`).
     pub const PICKS: [TrainType; 4] = [TrainType::Train, TrainType::Metro, TrainType::Intercity, TrainType::HighSpeed];
@@ -1012,6 +1073,7 @@ impl TrainType {
             3 => TrainType::Monorail,
             4 => TrainType::RubberTyred,
             5 => TrainType::Cabin,
+            6 => TrainType::Maglev,
             _ => pick,
         }
     }
@@ -1292,7 +1354,7 @@ mod kind_tests {
         for kind in TrackKind::ALL {
             let s = kind.spec();
             let expected = match kind {
-                TrackKind::Regular | TrackKind::HighSpeed => (false, 120.0, 160.0),
+                TrackKind::Regular | TrackKind::HighSpeed | TrackKind::Maglev => (false, 120.0, 160.0),
                 TrackKind::StreetTram | TrackKind::Tram | TrackKind::Busway => (true, 75.0, 100.0),
                 TrackKind::Monorail => (false, 86.0, 135.0),
                 TrackKind::RubberTyred => (false, 60.0, 100.0),
@@ -1418,6 +1480,12 @@ mod kind_tests {
         }
         assert!(line_net([Cable, Cable], Lv::of(1)).validate(&[0, 1], &[0, 1, 2], &[]).is_empty());
         assert!(matches!(check([Busway, Regular]).as_slice(), [Issue::JoinsOwnOnly { node: 1, kind: Busway }]));
+        for other in TrackKind::ALL.into_iter().filter(|&k| k != Maglev) {
+            for pair in [[other, Maglev], [Maglev, other]] {
+                assert!(check(pair).iter().any(|i| matches!(i, Issue::JoinsOwnOnly { node: 1, .. })), "{pair:?}");
+            }
+        }
+        assert!(check([Maglev, Maglev]).is_empty());
         assert!(check([Regular, Tram]).is_empty());
     }
 

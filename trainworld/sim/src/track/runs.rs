@@ -427,8 +427,6 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Circuit, new: &Circuit) -> b
         let stops = line.runs();
         let mut c = exact_platform_counts(line);
         if !exact_closed(&stops[0]) && !stops[0].is_empty() && !stops[1].is_empty() {
-            let r0_end = stops[0].len() - 1;
-            let r1_end = stops[1].len() - 1;
             let mut seen_dead: Vec<(u32, u8, Option<u8>)> = vec![];
             for (i, es) in stops[0].iter().enumerate() {
                 if !es.is_pinned() || line.arrival(0, i) != (0, i) {
@@ -443,7 +441,7 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Circuit, new: &Circuit) -> b
                     continue;
                 }
                 let in_r1_interior = stops[1].iter().enumerate().any(|(j, b)| {
-                    b.is_pinned() && line.arrival(1, j) == (1, j) && b.plat_key() == k && !(i == 0 && j == r1_end) && !(i == r0_end && j == 0)
+                    b.is_pinned() && line.arrival(1, j) == (1, j) && b.plat_key() == k
                 });
                 if in_r1_interior {
                     seen_dead.push(k);
@@ -497,38 +495,24 @@ pub fn has_plat(net: &Network, runs: &Runs, station: u32, side: u8, place: u32, 
     runs[0].iter().chain(&runs[1]).any(|s| matches_plat(net, s, station, side, place, first_place))
 }
 
-/// The twin of stop `runs[r][idx]` where it is a shared end: the other run's copy on an open line,
-/// the same lap's closing/first copy on a balloon, or the first (leave) copy for a ring lap's closing copy.
+/// The other copy of stop `runs[r][idx]` where it is a loop's end: the lap's closing or first copy on a balloon, or the
+/// first (leave) copy for a ring lap's closing copy. None on an open line, whose runs share an end (`Circuit::arrival`).
 pub fn end_twin(runs: &Runs, r: usize, idx: usize, balloon: bool) -> Option<(usize, usize)> {
-    let node = runs[r].get(idx)?.node;
-    if exact_closed(&runs[r]) {
-        let last = runs[r].len() - 1;
-        let j = if balloon && idx == 0 {
-            last
-        } else if idx == last {
-            0
-        } else {
-            return None;
-        };
-        return (runs[r][j].node == node).then_some((r, j));
-    }
-    let o = 1 - r;
-    if runs[0].len() < 2 || runs[1].len() < 2 || exact_closed(&runs[0]) {
+    if !exact_closed(&runs[r]) {
         return None;
     }
-    let j = if idx + 1 == runs[r].len() { 0 } else if idx == 0 { runs[o].len() - 1 } else { return None };
-    (runs[o][j].node == node).then_some((o, j))
+    let last = runs[r].len() - 1;
+    if balloon && idx == 0 { Some((r, last)) } else { (idx == last).then_some((r, 0)) }
 }
 
-/// Remove stop `(run, idx)`, also removing its closing twin on a closed loop or its shared-terminus twin
-/// in the other run. Returns false if out of bounds.
+/// Remove stop `(run, idx)` of a loop, with its closing twin, or of a line without a way back. Returns false if out of
+/// bounds.
 pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     let r = run.min(1);
     if idx >= runs[r].len() {
         return false;
     }
     let was_closed = exact_closed(&runs[r]);
-    let twin = (!was_closed).then(|| end_twin(runs, r, idx, false)).flatten();
     runs[r].remove(idx);
     if was_closed && idx == 0 {
         runs[r].pop();
@@ -538,8 +522,6 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
             runs[r].remove(0);
         }
         reclose_exact_loop(&mut runs[r], true);
-    } else if let Some((o, j)) = twin {
-        runs[o].remove(j);
     }
     // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
     if runs[0].is_empty() {
