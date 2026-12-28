@@ -561,7 +561,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} Dublin and 24 other airports get airport trips (taking, 2026-12-28, agent t8110)
+- T-8110 [P2] {L:airports} Dublin and 24 other airports get airport trips
   - Context: The pack builder skips an airport with no passenger count. Counts with sources for Dublin (T-5640's plan, with its 0.95) and nine others are in scratch/orchestrator/t8110; four more wait for Anita's download OK, three have a rough figure, eight none. Left: the rows in airport_passengers.csv, then one airports pass, after the border run.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
@@ -575,7 +575,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
-- T-7559 [P2] {L:borders} {goal:D6} Commute and everyday border multipliers for each border (taking, 2026-12-28, agent t7559)
+- T-7559 [P2] {L:borders} {goal:D6} Commute and everyday border multipliers for each border
   - Context: First step built (notes/T-7559-plan.md), runs the night of 12-28. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows long trip multipliers beside trips that include commutes. Her 12-23: a lot of work before showing it. China to Hong Kong is 48% over; Donegal moved 28% when Britain was solved alone.
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
