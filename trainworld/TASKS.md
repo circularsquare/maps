@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} {waits:its numbers (notes/T-8188.md), the track lead's word, and part 1 of T-7911 on master} A train is drawn twice at a big Terminal
+- T-8188 [P2] {L:small-fixes} {waits:the track lead's word on the fix (numbers are in notes/T-8188.md)} A train is drawn twice at a big Terminal
   - Context: At a 6 platform Terminal one train is drawn twice; the second stands 25 game seconds and vanishes. Same on master, so older than T-7911. Cause unknown: measure first.
   - Goal: Every train at a Terminal is drawn once. Fixed before T-7911's landing 6 is published.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -254,7 +254,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind
+- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind (taking, 2026-12-28, agent t8151)
   - Context: Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. T-7883's test line (Central Park, 3 stops, 0.8 km) gets about 34,700 rides a day, too many: report them before and after. After T-8043.
   - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
   - Other: Plan: notes/T-7883-trips-plan.md
