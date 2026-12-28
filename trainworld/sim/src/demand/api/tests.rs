@@ -70,10 +70,7 @@ fn the_service_span_prices_stops_with_no_train_due() {
     let nr = 68;
     let run = |span: Option<Vec<f32>>| {
         let (mut api, xy, n, stops, times, tph, cars) = small();
-        if let Some(s) = &span {
-            api.set_span(s);
-        }
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { span: span.clone().unwrap_or_default(), ..Default::default() }).unwrap();
         assert!(api.solve(0) && api.solve(1));
         let b = |q: usize| -> f64 { api.board(q)[nr / 2..].iter().map(|&v| v as f64).sum() };
         (api.board(0), api.board(1), b(1), api.summary(1)[2])
@@ -90,9 +87,8 @@ fn the_service_span_prices_stops_with_no_train_due() {
     assert!(none.3 < half.3 && half.3 < base.3);
     // T-124: only the midday is forgotten when b's midday span moves
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
-    api.set_span(&with_b(0.5));
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { span: with_b(0.5), ..Default::default() }).unwrap();
     assert_eq!(api.same, (1 << PERIODS) - 1 - 2);
 }
 
@@ -102,15 +98,13 @@ fn the_service_span_prices_stops_with_no_train_due() {
 fn gaps_reach_the_period_networks() {
     let nr = 68;
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 1).gap_f.is_empty());
     let g: Vec<f32> = (0..PERIODS * nr).map(|i| if i / nr == 1 && i % nr == 3 { 1.4 } else { 1.0 }).collect();
-    api.set_gaps(&g);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { gaps: g.clone(), ..Default::default() }).unwrap();
     assert_eq!(api.same, (1 << PERIODS) - 1 - 2);
     assert_eq!(DemandApi::period_net(api.svc.as_ref().unwrap(), 1).gap_f, g);
-    api.set_gaps(&[1.2; 5]);
-    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { gaps: vec![1.2; 5], ..Default::default() }).is_err());
 }
 
 /// T-3978: island platform ids reach each period's network, invalidate cached periods on change,
@@ -119,17 +113,15 @@ fn gaps_reach_the_period_networks() {
 fn islands_reach_the_period_networks() {
     let nr = 68;
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).rn_island.is_empty());
     let mut isl = vec![0u32; nr];
     isl[1] = 7;
     isl[4] = 7;
-    api.set_islands(&isl);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { islands: isl.clone(), ..Default::default() }).unwrap();
     assert_eq!(api.same, 0);
     assert_eq!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).rn_island, isl);
-    api.set_islands(&[1u32; 5]);
-    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { islands: vec![1; 5], ..Default::default() }).is_err());
 }
 
 /// T-4048: stations within the merge distance are one demand station, unless the player separated them.
@@ -182,16 +174,14 @@ fn complexes_follow_merged_stations() {
     // the two ends of line a, 16 km apart, as one complex
     let mut complex: Vec<u32> = (0..xy.len() as u32 / 2).collect();
     complex[16] = 0;
-    api.set_complexes(&complex);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { complex: complex, ..Default::default() }).unwrap();
     assert!(api.solve(0));
     let st = api.period(0).unwrap();
     let (a, b) = (api.station_map()[0], api.station_map()[16]);
     assert_eq!(st.net.st_group[a as usize], st.net.st_group[b as usize]);
     let g = &st.g;
     let walks = (0..g.adj_to.len()).filter(|&e| g.adj_seg[e] == u32::MAX && g.adj_to[e] < g.n_st as u32).count();
-    api.set_complexes(&[]);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(api.solve(0));
     let g = &api.period(0).unwrap().g;
     let plain = (0..g.adj_to.len()).filter(|&e| g.adj_seg[e] == u32::MAX && g.adj_to[e] < g.n_st as u32).count();
@@ -207,18 +197,17 @@ fn layout_kept_through_renumbered_complexes() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
     let mut complex: Vec<u32> = (0..xy.len() as u32 / 2).map(|i| 100 + i).collect();
     complex[16] = 100;
-    api.set_complexes(&complex);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    let net = |add: u32| NetIn { complex: complex.iter().map(|c| c + add).collect(), ..Default::default() };
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, net(0)).unwrap();
     assert!(!api.layout_kept(), "a first network is a new layout");
-    api.set_complexes(&complex.iter().map(|c| c + 7).collect::<Vec<_>>());
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, net(7)).unwrap();
     assert!(api.layout_kept(), "the same grouping under other numbers");
     let slower: Vec<f32> = times.iter().map(|t| t * 1.1).collect();
-    api.set_network(&xy, &n, &stops, &slower, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &slower, &tph, &cars, net(7)).unwrap();
     assert!(api.layout_kept(), "run times are no part of the layout");
     let mut moved = xy.clone();
     moved[2] += 50.0;
-    api.set_network(&moved, &n, &stops, &slower, &tph, &cars).unwrap();
+    api.set_network(&moved, &n, &stops, &slower, &tph, &cars, net(7)).unwrap();
     assert!(!api.layout_kept(), "a station moved");
 }
 
@@ -226,7 +215,7 @@ fn layout_kept_through_renumbered_complexes() {
 #[test]
 fn shown_answers_survive_a_new_network() {
     let (mut api, mut xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(api.solve(0));
     let cells: Vec<_> = api.cell_xy().chunks_exact(2).enumerate()
         .filter(|(_, p)| p[0].hypot(p[1]) < 2000.0).map(|(i, _)| i as u32).collect();
@@ -247,7 +236,7 @@ fn shown_answers_survive_a_new_network() {
         if !same {
             xy.extend([500.0, 500.0]);
         }
-        api.set_network(&xy, &n, &stops, &slower, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &slower, &tph, &cars, NetIn::default()).unwrap();
         assert_eq!(api.layout_kept(), same);
         assert!(api.solve(1));
         assert_eq!(api.shown_sig(), "first");
@@ -277,7 +266,7 @@ fn shared_crowding_uses_complete_loads_without_overwriting_own_assignment() {
     let (mut external, ..) = small();
     let (mut legacy, ..) = small();
     for api in [&mut own, &mut external, &mut legacy] {
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         assert!(api.solve(0));
     }
     let loads = own.seg(0);
@@ -317,7 +306,7 @@ fn searching_only_the_egress_stations_changes_nothing() {
     times[at..].copy_from_slice(&[0.0, 240.0, 0.0, 240.0, 0.0, 240.0]);
     tph.extend([6.0, 6.0, 6.0]);
     cars.push(8.0);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(api.want.iter().any(|&w| !w) && api.want.iter().any(|&w| w), "some stations searched, some not");
     assert!(!api.want[far as usize] && !api.want[far as usize + 1]);
     api.solve(0);
@@ -371,7 +360,7 @@ fn trips_home_end_at_stations_people_drive_to() {
     times[at..].copy_from_slice(&[0.0, 240.0, 0.0, 240.0, 0.0, 240.0]);
     tph.extend([6.0, 6.0, 6.0]);
     cars.push(8.0);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let sz = api.sz.as_ref().unwrap();
     let far = far as usize;
     assert!((0..sz.n).all(|u| sz.walk(u).all(|k| sz.acc_st[k] as usize != far)), "nobody walks to it");
@@ -399,7 +388,7 @@ fn trips_home_end_at_stations_people_drive_to() {
 #[test]
 fn uncrowded_rounds_repeat_the_estimate_exactly() {
     let (mut api, xy, n, stops, times, tph, _) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &[400.0, 400.0]).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &[400.0, 400.0], NetIn::default()).unwrap();
     api.solve(0);
     let (seg, rail, sums) = (api.seg(0), api.summary(0)[2], api.sub_sums());
     for r in 1..=3 {
@@ -411,7 +400,7 @@ fn uncrowded_rounds_repeat_the_estimate_exactly() {
     }
     // a skipped round is the pass it replaces: the same network crowded the legacy way gives the same
     let (mut crowded, xy, n, stops, times, tph, cars) = small();
-    crowded.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    crowded.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     crowded.solve(0);
     let free = crowded.seg(0);
     crowded.crowd(0);
@@ -427,7 +416,7 @@ fn a_piece_that_rests_keeps_its_loads_in_the_next_round() {
         ($api:expr, $cars:expr, $times:expr, $rests:expr) => {{
             let mut api = $api;
             let (_, xy, n, stops, times, tph, _) = small();
-            api.set_network(&xy, &n, &stops, &times, &tph, $cars).unwrap();
+            api.set_network(&xy, &n, &stops, &times, &tph, $cars, NetIn::default()).unwrap();
             assert!(!api.rests(0, &[]), "nothing solved yet");
             assert!(api.solve(0));
             let was = vec![api.seg(0), api.board(0), api.alight(0)];
@@ -472,24 +461,24 @@ fn periods_an_edit_did_not_touch_are_kept_exactly() {
     };
     let (mut api, xy, n, stops, times, tph, cars) = small();
     let km = |api: &DemandApi| vec![0.5f32; 2 * api.svc.as_ref().unwrap().stops.len()];
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let hop = km(&api);
     api.set_fares(2.0, 0.1, &hop).unwrap();
     solve(&mut api, 0b11111);
     let mut high = tph.clone();
     high[0] *= 0.5; // line a's high level
-    api.set_network(&xy, &n, &stops, &times, &high, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &high, &cars, NetIn::default()).unwrap();
     api.set_fares(2.0, 0.1, &hop).unwrap();
     let kept = api.solved_mask();
     assert_eq!(kept, 0b11000, "the medium and low periods are kept");
     solve(&mut api, 0b11111 & !kept);
     let (mut fresh, ..) = small();
-    fresh.set_network(&xy, &n, &stops, &times, &high, &cars).unwrap();
+    fresh.set_network(&xy, &n, &stops, &times, &high, &cars, NetIn::default()).unwrap();
     fresh.set_fares(2.0, 0.1, &hop).unwrap();
     solve(&mut fresh, 0b11111);
     assert_eq!(figures(&api), figures(&fresh));
     // the same network again keeps everything; another fare, or cars, nothing
-    api.set_network(&xy, &n, &stops, &times, &high, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &high, &cars, NetIn::default()).unwrap();
     api.set_fares(2.0, 0.1, &hop).unwrap();
     assert_eq!(api.solved_mask(), 0b11111);
     api.set_fares(2.5, 0.1, &hop).unwrap();
@@ -497,7 +486,7 @@ fn periods_an_edit_did_not_touch_are_kept_exactly() {
     solve(&mut api, 0b11111);
     let mut more = cars.clone();
     more[1] += 1.0;
-    api.set_network(&xy, &n, &stops, &times, &high, &more).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &high, &more, NetIn::default()).unwrap();
     api.set_fares(2.5, 0.1, &hop).unwrap();
     assert_eq!(api.solved_mask(), 0);
 }
@@ -518,7 +507,7 @@ fn a_line_with_too_few_trains_loses_riders_to_the_wait() {
         // line a with room to spare (with rides to stations, T-371, 20 cars leave riders
         // behind mid-peak on this city)
         cars[0] = 40.0;
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         api.solve(0);
         for _ in 0..3 {
             assert!(api.crowd(0));
@@ -565,7 +554,7 @@ fn riders_are_held_to_the_trains_room() {
         tph[3] = tph_b;
         cars[1] = cars_b;
         cars[0] = 40.0;
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         api.solve(0);
         for _ in 0..3 {
             assert!(api.crowd(0));
@@ -604,7 +593,7 @@ fn riders_are_held_to_the_trains_room() {
 #[test]
 fn left_behind_waits_grow_with_the_overload() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     api.solve(0);
     let st = api.period(0).unwrap();
     let (g, net, p) = (&st.g, &st.net, &st.p);
@@ -641,7 +630,7 @@ fn left_behind_waits_grow_with_the_overload() {
 #[test]
 fn fares_change_ridership_and_preserve_legacy_price() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let mut km = vec![];
     for &count in &n { for _ in 0..2 { for k in 0..count { km.push(if k + 1 == count { 0.0 } else { 1.0 }); } } }
     api.solve(0);
@@ -678,7 +667,7 @@ fn fares_change_ridership_and_preserve_legacy_price() {
 #[test]
 fn the_fare_sensitivity_matches_a_dearer_base_fare() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let mut km = vec![];
     for &count in &n { for _ in 0..2 { for k in 0..count { km.push(if k + 1 == count { 0.0 } else { 1.0 }); } } }
     api.set_fares(1.5, 0.1, &km).unwrap();
@@ -696,7 +685,7 @@ fn the_fare_sensitivity_matches_a_dearer_base_fare() {
 #[test]
 fn a_bent_fare_curve_loses_long_riders_and_counts_its_extra() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let mut km = vec![];
     for &count in &n { for _ in 0..2 { for k in 0..count { km.push(if k + 1 == count { 0.0 } else { 1.0 }); } } }
     api.set_fares(1.5, 0.1, &km).unwrap();
@@ -724,7 +713,7 @@ fn a_bent_fare_curve_loses_long_riders_and_counts_its_extra() {
 #[test]
 fn a_fare_multiplier_on_one_line_loses_its_riders_and_scales_its_fares() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let mut km = vec![];
     for &count in &n { for _ in 0..2 { for k in 0..count { km.push(if k + 1 == count { 0.0 } else { 1.0 }); } } }
     api.set_fares(1.5, 0.1, &km).unwrap();
@@ -765,7 +754,7 @@ fn a_fare_multiplier_on_one_line_loses_its_riders_and_scales_its_fares() {
 fn a_lines_own_base_multiplier_reaches_the_solve_and_the_fares() {
     for bent in [false, true] {
         let (mut api, xy, n, stops, times, tph, cars) = small();
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         let mut km = vec![];
         for &count in &n { for _ in 0..2 { for k in 0..count { km.push(if k + 1 == count { 0.0 } else { 1.0 }); } } }
         api.set_fares(1.5, 0.1, &km).unwrap();
@@ -831,7 +820,7 @@ fn a_lines_own_base_multiplier_reaches_the_solve_and_the_fares() {
 #[test]
 fn fare_distances_follow_each_runs_track_and_base_is_once() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let mut km = vec![0.0; 2 * stops.len()];
     // First line: 2 km forward segments and 3 km reverse segments.
     km[..16].fill(2.0);
@@ -882,7 +871,7 @@ fn short_commutes_walk_unless_the_train_is_better() {
     assert!(baseline > 0.8, "same-zone trips overwhelmingly walk: {baseline}");
     api.params_mut().asc_rail = 20.0;
     let times = [10.0,0.0,10.0,0.0,10.0,0.0,0.0,10.0,0.0,10.0,0.0,10.0];
-    api.set_network(&[0.0,0.0,600.0,0.0], &[2], &[0,1], &times, &[60.0;3], &[4.0]).unwrap();
+    api.set_network(&[0.0,0.0,600.0,0.0], &[2], &[0,1], &times, &[60.0;3], &[4.0], NetIn::default()).unwrap();
     api.set_fares(0.0, 0.0, &[0.6,0.0,0.0,0.6]).unwrap();
     for q in 0..5 {
         api.solve(q);
@@ -902,7 +891,7 @@ fn short_commutes_walk_unless_the_train_is_better() {
 #[test]
 fn periods_solve_and_add_up() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let info = api.info();
     assert!(info[3] > 0.0 && info[3] < 0.5, "walk share with no rail {}", info[3]);
     let mut day_trips = 0.0;
@@ -936,7 +925,7 @@ fn periods_solve_and_add_up() {
 fn views_with_no_network() {
     // T-099: no running line means no rail, not no answer
     let (mut api, ..) = small();
-    api.set_network(&[], &[], &[], &[], &[], &[]).unwrap();
+    api.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
     let mut walk = 0.0;
     for q in 0..PERIODS {
         api.solve(q);
@@ -959,7 +948,7 @@ fn views_with_no_network() {
 #[test]
 fn views_add_up() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let (mut rail, mut walk) = (0.0, 0.0);
     for q in 0..PERIODS {
         api.solve(q);
@@ -1008,7 +997,7 @@ fn views_add_up() {
 #[test]
 fn flows_add_up() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     for q in 0..PERIODS {
         api.solve(q);
         api.crowd(q);
@@ -1061,7 +1050,7 @@ fn flows_add_up() {
 #[test]
 fn far_rail_stays_within_reach() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     for q in 0..PERIODS {
         api.solve(q);
     }
@@ -1125,7 +1114,7 @@ fn nyc_day() {
     let tph: Vec<f32> = net.line_headway_min.iter().flat_map(|h| [60.0 / h[0], 60.0 / h[1], 60.0 / h[4]]).collect();
     // cars from the crush load (seats per car differ by kind in network.rs; here one car fits all)
     let cars: Vec<f32> = net.line_crush.iter().map(|c| (c / CRUSH_PER_CAR).round()).collect();
-    let ms = api.set_network(&xy, &n, &net.line_stops, &times, &tph, &cars).unwrap();
+    let ms = api.set_network(&xy, &n, &net.line_stops, &times, &tph, &cars, NetIn::default()).unwrap();
     println!("set_network {ms:.0} ms ({} stations, {} lines)", net.n_stations(), net.n_lines());
     let (mut trips, mut rail, mut walk) = (0.0, 0.0, 0.0);
     for q in 0..PERIODS {
@@ -1163,7 +1152,7 @@ fn walking_transfers_and_merged_stations() {
         for i in 17..xy.len() / 2 - 1 {
             xy[2 * i] = gap;
         }
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         api.solve(0);
         let entries: f64 = api.entries(0).iter().map(|&v| v as f64).sum();
         let boards: f64 = api.board(0).iter().map(|&v| v as f64).sum();
@@ -1183,7 +1172,7 @@ fn walking_transfers_and_merged_stations() {
 #[test]
 fn transfers_in_sums_the_pairs_by_boarding_node() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     api.solve(0);
     assert!(api.crowd_with_external(0, &api.seg(0)));
     let into = api.transfers_in(0);
@@ -1208,7 +1197,7 @@ fn transfers_in_sums_the_pairs_by_boarding_node() {
 #[test]
 fn transfer_fare_costs_changes_and_is_income() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let run = |api: &mut DemandApi| {
         api.solve(0);
         let into: f64 = api.transfers_in(0).iter().map(|&x| x as f64).sum();
@@ -1253,9 +1242,9 @@ fn transfers_real_network() {
     let mut runs = vec![];
     for off in [true, false] {
         kernel::XFER_OFF.store(off, std::sync::atomic::Ordering::Relaxed);
-        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();
-        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         e.set_fares(2.9, 0.1, &hop_km).unwrap();
         let mut ms = vec![];
         for &q in &periods {
@@ -1409,8 +1398,7 @@ fn complexes_real_network() {
     // how many pairs of demand stations in one complex are beyond the walk limit: the walks
     // the complexes add
     {
-        a.set_complexes(&complex);
-        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn { complex: complex.clone(), ..Default::default() }).unwrap();
         let svc = a.svc.as_ref().unwrap();
         let lim = a.base.xfer_walk_m;
         let (mut pairs, mut beyond, mut far) = (0, 0, 0.0f32);
@@ -1439,11 +1427,10 @@ fn complexes_real_network() {
     let mut runs: Vec<Run> = vec![];
     for with in [false, true] {
         let c: &[u32] = if with { &complex } else { &[] };
-        a.set_complexes(c);
-        e.set_complexes(c);
-        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        let net = || NetIn { complex: c.to_vec(), ..Default::default() };
+        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, net()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();
-        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, net()).unwrap();
         e.set_fares(2.9, 0.1, &hop_km).unwrap();
         let t0 = now_ms();
         for q in 0..PERIODS {
@@ -1564,11 +1551,10 @@ fn left_behind_real_network() {
     for on in [false, true] {
         a.params_mut().left_behind = on;
         e.params_mut().left_behind = on;
-        a.set_complexes(&complex);
-        e.set_complexes(&complex);
-        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        let net = || NetIn { complex: complex.clone(), ..Default::default() };
+        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, net()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();
-        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, net()).unwrap();
         e.set_fares(2.9, 0.1, &hop_km).unwrap();
         let t0 = now_ms();
         for q in 0..PERIODS {
@@ -1635,12 +1621,12 @@ fn empty_network_is_all_road_and_walk() {
     let (mut api, ..) = small();
     assert!(api.warm_up() > 0.0);
     assert!(api.summary(0).is_empty() && !api.solve(0));
-    api.set_network(&[], &[], &[], &[], &[], &[]).unwrap();
+    api.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
     assert!(api.solve(0));
     let s = api.summary(0);
     assert_eq!(s[2], 0.0);
     assert!(s[3] > 0.0);
-    assert!(api.set_network(&[0.0, 0.0], &[2], &[0, 1], &[0.0; 12], &[1.0, 1.0, 1.0], &[1.0]).is_err());
+    assert!(api.set_network(&[0.0, 0.0], &[2], &[0, 1], &[0.0; 12], &[1.0, 1.0, 1.0], &[1.0], NetIn::default()).is_err());
 }
 
 /// T-2195: a ferry line comes as a line of two cars (`BOAT_DEMAND_CARS` in the app): two cars'
@@ -1649,7 +1635,7 @@ fn empty_network_is_all_road_and_walk() {
 fn a_boat_is_two_cars_and_no_bus() {
     let (mut api, xy, n, stops, times, tph, mut cars) = small();
     cars[1] = 2.0;
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (2.0 * SEATS_PER_CAR, 2.0 * RATED_PER_CAR, 2.0 * CRUSH_PER_CAR));
     assert!(!net.bus_line(1));
@@ -1664,7 +1650,7 @@ fn trip_lengths_add_up_to_the_summary() {
     let (mut api, xy, n, stops, times, mut tph, mut cars) = small();
     tph[3] = 3.0;
     cars[1] = 12.0;
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     for q in 0..PERIODS - 1 {
         assert!(api.solve(q));
     }
@@ -1728,7 +1714,7 @@ fn t2365_commute_lengths_of_real_packs() {
 }
 
 
-/// T-3348: the reverse runs' stops (`set_back_stops`) reach the kernel: line 0's reverse run stops at
+/// T-3348: the reverse runs' stops (`NetIn::back`) reach the kernel: line 0's reverse run stops at
 /// a platform of its own 150 m off its stop 10, and riders board it there; none given, the graph is
 /// as before.
 #[test]
@@ -1738,8 +1724,7 @@ fn reverse_stops_reach_the_graph() {
     xy.extend([2000.0, 150.0]);
     let mut back = stops.clone();
     back[10] = beside;
-    api.set_back_stops(&back);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { back: back, ..Default::default() }).unwrap();
     let svc = api.svc.as_ref().unwrap();
     let b = svc.st_map[beside as usize];
     let net = DemandApi::period_net(svc, 0);
@@ -1750,14 +1735,13 @@ fn reverse_stops_reach_the_graph() {
     assert!(api.solve(0));
     let (board, rail) = (api.board(0), api.summary(0)[2]);
     assert!(board[17 + 6] > 0.0 && board[10] > 0.0, "{} {}", board[10], board[17 + 6]);
-    api.set_back_stops(&[]);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).back_stops.is_empty());
     assert!(api.solve(0));
     println!("rail trips, period 0: {rail:.1} with the platform beside, {:.1} without", api.summary(0)[2]);
 }
 
-/// T-6632 (docs/demand-kernel.md "Access and station-to-station times"): `set_runs_on` reaches the
+/// T-6632 (docs/demand-kernel.md "Access and station-to-station times"): `NetIn::on` reaches the
 /// kernel, refuses a length or target mismatch, and marks a layout changed when only a continuation
 /// changes.
 #[test]
@@ -1765,18 +1749,15 @@ fn runs_on_reaches_the_graph_and_checks_length() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
     let nl = n.len();
     // length mismatch refused
-    api.set_runs_on(&[u32::MAX; 1]);
-    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { on: vec![u32::MAX; 1], ..Default::default() }).is_err());
     // out-of-range target refused
     let mut bad = vec![u32::MAX; 2 * nl];
     bad[0] = (2 * nl) as u32;
-    api.set_runs_on(&bad);
-    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { on: bad, ..Default::default() }).is_err());
     // valid continuation on line 0 (run 0 -> run 1) reaches the kernel
     let mut on = vec![u32::MAX; 2 * nl];
     on[0] = 1;
-    api.set_runs_on(&on);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { on: on.clone(), ..Default::default() }).unwrap();
     let svc = api.svc.as_ref().unwrap();
     let net = DemandApi::period_net(svc, 0);
     assert_eq!(net.line_on[0], [1, u32::MAX]);
@@ -1784,12 +1765,51 @@ fn runs_on_reaches_the_graph_and_checks_length() {
     let l0 = n[0] as usize;
     assert_eq!(g.rn_next[l0 - 1], (g.n_st + l0) as u32);
     // same_layout is true with the same continuation, false when cleared
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { on: on, ..Default::default() }).unwrap();
     assert!(api.layout_same);
-    api.set_runs_on(&[]);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(!api.layout_same);
     assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).line_on.is_empty());
+}
+
+/// T-8034 (docs/demand-kernel.md "Access and station-to-station times"): every field of a `NetIn` reaches its own field
+/// of the network built from it.
+#[test]
+fn every_network_input_reaches_its_field() {
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    let (ns, nstops) = (xy.len() / 2, stops.len());
+    let complex: Vec<u32> = (0..ns as u32).map(|i| if i == 8 { 2 } else { i }).collect();
+    let mut ups = vec![0u8; ns];
+    ups[3] = 1;
+    let mut bus_n = vec![0u32; nstops];
+    bus_n[5] = 2;
+    let mut street = vec![0u8; nstops];
+    street[7] = 1;
+    let mut back = stops.clone();
+    back[10] = 20;
+    let on = vec![1, u32::MAX, u32::MAX, u32::MAX];
+    let mut span = vec![1.0f32; PERIODS * 2 * nstops];
+    span[11] = 0.5;
+    let mut gaps = vec![1.0f32; PERIODS * 2 * nstops];
+    gaps[12] = 1.4;
+    let mut islands = vec![0u32; 2 * nstops];
+    islands[13] = 9;
+    let net = NetIn { complex, ups, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], tram: vec![0, 1], ferry: vec![1, 0], street, back, on, span: span.clone(), gaps: gaps.clone(), islands: islands.clone() };
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, net).unwrap();
+    let svc = api.svc.as_ref().unwrap();
+    let at = |s: usize| svc.st_map[s];
+    assert!(svc.group[at(8) as usize] == svc.group[at(2) as usize] && svc.group[at(3) as usize] != svc.group[at(2) as usize]);
+    assert_eq!(svc.ups[at(3) as usize], 1);
+    assert_eq!(svc.passages, vec![[at(0).min(at(22)), at(0).max(at(22))]]);
+    assert_eq!(svc.apart, vec![[at(1).min(at(23)), at(1).max(at(23))]]);
+    assert_eq!(svc.catches.len(), 1);
+    assert_eq!((svc.catches[0].st, svc.catches[0].pts.clone()), (at(stops[5] as usize), vec![[1.0, 2.0], [3.0, 4.0]]));
+    assert_eq!(svc.cars, vec![cars[0], cars[1] * TRAM_CARS]);
+    assert_eq!(svc.pier, vec![true, false]);
+    assert_eq!(svc.street.iter().position(|&v| v), Some(7));
+    assert_eq!(svc.back[10], at(20));
+    assert_eq!(svc.on, vec![[1, u32::MAX], [u32::MAX, u32::MAX]]);
+    assert_eq!((&svc.span, &svc.gaps, &svc.islands), (&span, &gaps, &islands));
 }
 
 fn bits(v: &[f32]) -> Vec<u32> {
@@ -1813,7 +1833,7 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
     drop(api0);
     let solve = |ferry: &[u8], crowd: bool| {
         let (mut api, ..) = small();
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         api.set_ferry(ferry).unwrap();
         for q in 0..PERIODS {
             assert!(api.solve(q));
@@ -1857,7 +1877,7 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
 #[test]
 fn commute_fans_are_the_mix_of_two_choices() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     api.set_ferry(&[0, 1]).unwrap();
     assert!(api.solve(0));
     let st = api.per[0].as_ref().unwrap();
@@ -1950,7 +1970,7 @@ fn commute_fans_go_back_by_stations_searched_to() {
     times.extend(two(60.0));
     tph.extend([30.0; 6]);
     cars.extend([2.0, 8.0]);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let p = api.svc.as_ref().unwrap().st_map[port as usize] as usize;
     assert!(!api.want[p], "the port is searched to by no strategy");
     let flags = [false, false, true, false];
@@ -1986,7 +2006,7 @@ fn commute_fans_go_back_by_stations_searched_to() {
 #[test]
 fn no_trips_are_dropped_on_the_small_city() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     for q in 0..PERIODS {
         assert!(api.solve(q));
         assert_eq!(api.dropped(q), 0.0, "period {q}");
@@ -1999,7 +2019,7 @@ fn no_trips_are_dropped_on_the_small_city() {
 #[test]
 fn trips_towards_an_unsearched_station_are_counted() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let all = api.want.len();
     assert!(all > 1, "the network wants a search of stations");
     api.want = (0..all).map(|i| i == 0).collect();
@@ -2092,7 +2112,7 @@ fn total_pop_counts_pack_residents_not_commute_home() {
 #[test]
 fn fare_limit_skips_ordinary_networks() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let len = 2 * stops.len();
     api.set_fare_limit(500., 5.);
     api.set_base_mul(&vec![10.; len]).unwrap();

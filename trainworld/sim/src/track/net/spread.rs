@@ -310,19 +310,24 @@ pub(crate) fn split_parts(op: &Op) -> (Vec<(u32, Vec<u32>)>, Vec<TrackRemap>) {
         match op {
             Op::Batch(v) => v.iter().for_each(|o| walk(o, out, joins)),
             Op::JoinSpread { target, parts } => joins.push(TrackRemap::Join { onto: *target, parts: parts.clone() }),
-            Op::Split { edge, new_edge, .. } => {
-                let i = out.iter().position(|x| x.1.contains(edge)).unwrap_or_else(|| {
-                    out.push((*edge, vec![*edge]));
-                    out.len() - 1
-                });
-                out[i].1.push(*new_edge);
-            }
+            Op::Split { edge, new_edge, .. } => add_part(out, *edge, *new_edge),
             _ => {}
         }
     }
     let (mut splits, mut joins) = (vec![], vec![]);
     walk(op, &mut splits, &mut joins);
     (splits, joins)
+}
+
+/// Lists `half`, cut off the far end of `edge`, among the parts of the piece `edge` is or is part of, in order along it.
+pub(crate) fn add_part(splits: &mut Vec<(u32, Vec<u32>)>, edge: u32, half: u32) {
+    let i = splits.iter().position(|x| x.1.contains(&edge)).unwrap_or_else(|| {
+        splits.push((edge, vec![edge]));
+        splits.len() - 1
+    });
+    let parts = &mut splits[i].1;
+    let at = parts.iter().position(|&q| q == edge).map_or(parts.len(), |at| at + 1);
+    parts.insert(at, half);
 }
 
 #[derive(Clone, Copy)]

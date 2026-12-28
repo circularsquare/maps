@@ -1,4 +1,5 @@
 use super::*;
+use crate::demand::api::NetIn;
 use crate::demand::network::{route_nodes, RealNet, PERIODS};
 use crate::demand::everyday::KIND_COUNT;
 use crate::demand::purpose::{ev, ERRANDS, MEDICAL, SCHOOL};
@@ -11,7 +12,7 @@ fn small() -> (DemandApi, Vec<f32>) {
     // T-854: parking at home from none to most, cell by cell
     api.params_mut().home_dens = Some(std::sync::Arc::new((0..n).map(|c| (c % 5) as f32 * 10_000.0).collect()));
     let (xy, stops, times, km) = small_net();
-    api.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0]).unwrap();
+    api.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn::default()).unwrap();
     api.set_fares(2.9, 0.1, &km).unwrap();
     (api, xy)
 }
@@ -42,7 +43,7 @@ fn small_everyday_with(more: &[(&'static str, fn(usize) -> f32)]) -> EverydayApi
     let mut e = EverydayApi::new(&h.to_string(), &b).unwrap();
     e.params_mut().home_dens = Some(std::sync::Arc::new((0..n).map(|c| (c % 5) as f32 * 10_000.0).collect()));
     let (xy, stops, times, km) = small_net();
-    e.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0]).unwrap();
+    e.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn::default()).unwrap();
     e.set_fares(2.9, 0.1, &km).unwrap();
     e
 }
@@ -359,7 +360,7 @@ fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: 
     stops.extend(ends);
     times.extend(hops.concat());
     api.params_mut().ride_lines = 0;
-    api.set_network(&xy, &[17, 17, 2, 2], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0], &[10.0, 8.0, 2.0, 8.0]).unwrap();
+    api.set_network(&xy, &[17, 17, 2, 2], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0], &[10.0, 8.0, 2.0, 8.0], NetIn::default()).unwrap();
     let port = api.svc.as_ref().unwrap().st_map[port] as usize;
     assert!(!api.want[port], "the port is searched to by no strategy");
     assert!(api.solve(0));
@@ -508,7 +509,7 @@ fn trip_real_network() {
     let names: Vec<String> = j["stations"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect();
     let lines: Vec<String> = j["lines"].as_array().unwrap().iter().map(|l| format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap())).collect();
     let (rn_st, _, hop_km) = route_nodes(&st_xy, &line_n, &stops);
-    a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     a.set_fares(2.9, 0.1, &hop_km).unwrap();
     a.solve(0);
     // lon/lat to the pack's equirectangular frame (origin -73.985, 40.758)

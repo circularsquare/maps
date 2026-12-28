@@ -47,7 +47,7 @@ fn network(api: &mut IntercityApi, freq: f32, slow: f32) {
             }
         }
     }
-    api.set_network(&xy, &n, &stops, &times, &[12., 12., 12., freq, freq, freq, 12., 12., 12.], &[4., 4., 4.]).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &[12., 12., 12., freq, freq, freq, 12., 12., 12.], &[4., 4., 4.], NetIn::default()).unwrap();
     api.set_fares(0., 0., &[1., 0., 0., 1., 59., 59., 0., 0., 59., 59., 1., 0., 0., 1.]).unwrap();
 }
 /// T-3928: no trip of the market is skipped on the small fixture, in any period. (Every intercity test also fails on a
@@ -305,7 +305,7 @@ fn intercity_access_respects_home_and_destination_weights() {
             times[(3 + lev) * 4 + k + 1] = sec;
         }
     }
-    a.set_network(&[0., 0., 4000., 0., 100000., 0., 104000., 0.], &[4], &[0, 1, 2, 3], &times, &[6., 6., 6.], &[4.]).unwrap();
+    a.set_network(&[0., 0., 4000., 0., 100000., 0., 104000., 0.], &[4], &[0, 1, 2, 3], &times, &[6., 6., 6.], &[4.], NetIn::default()).unwrap();
     a.solve(0);
     let e = a.entries(0);
     let x = a.exits(0);
@@ -329,7 +329,7 @@ fn two_lines(api: &mut IntercityApi, which: [bool; 2]) {
         tph.extend([6f32, 6., 6.]);
     }
     let cars = vec![4f32; n.len()];
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     api.set_fares(1., 0.1, &vec![30.; 2 * stops.len()]).unwrap();
 }
 #[test]
@@ -607,7 +607,7 @@ fn intercity_station_places_equal_entries_and_exits() {
 #[test]
 fn intercity_no_stations_and_invalid_input_are_safe() {
     let mut a = api();
-    a.set_network(&[], &[], &[], &[], &[], &[]).unwrap();
+    a.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
     assert!(a.solve(0));
     assert_eq!(a.summary(0)[2], 0.);
     assert!(a.seg(0).is_empty());
@@ -627,7 +627,7 @@ fn expanded_markets_route_boston_and_washington_and_keep_flow_layouts() {
             times[(lev + 3) * 5 + k + 1] = 1200.;
         }
     }
-    a.set_network(&[0., 0., 60000., 0., 120000., 0., 180000., 0., 240000., 0.], &[5], &[0, 1, 2, 3, 4], &times, &[6., 6., 6.], &[8.]).unwrap();
+    a.set_network(&[0., 0., 60000., 0., 120000., 0., 180000., 0., 240000., 0.], &[5], &[0, 1, 2, 3, 4], &times, &[6., 6., 6.], &[8.], NetIn::default()).unwrap();
     solve_all(&mut a);
     let nz = a.zone_count();
     let selected = a.selection_flows(3, &[180000., 0.], &[1.]);
@@ -989,7 +989,7 @@ fn world_lines_timed(a: &mut IntercityApi, with_far: bool, across_sea: bool, tim
         // from place 0's centre to place 3, joined to the first line at its first station
         add(&[0., 50., 0., 49.]);
     }
-    a.set_network_ll(&ll, &n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network_ll(&ll, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let k = 2 * stops.len();
     a.set_fares(2., 0.1, &vec![20.; k]).unwrap();
 }
@@ -1524,7 +1524,7 @@ fn places_not_open_answer_by_place() {
     assert_eq!(some.zone_count(), full.zone_count());
     assert_eq!(some.m.cw.daily, full.m.cw.daily);
     for a in [&mut full, &mut some] {
-        a.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+        a.set_network_ll(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
         solve_all(a);
     }
     let (f, s) = (full.selection_flows(0, &[0., 0.], &[1.]), some.selection_flows(0, &[0., 0.], &[1.]));
@@ -1568,7 +1568,7 @@ fn air_packs(island: bool) -> Vec<String> {
 fn far_line(a: &mut IntercityApi, hours: f32) {
     let s = hours * 3600.;
     let times = [s, 0., s, 0., s, 0., 0., s, 0., s, 0., s];
-    a.set_network_ll(&[0., 50., 11., 50.], &[2], &[0, 1], &times, &[6., 6., 6.], &[8.]).unwrap();
+    a.set_network_ll(&[0., 50., 11., 50.], &[2], &[0, 1], &times, &[6., 6., 6.], &[8.], NetIn::default()).unwrap();
     a.set_fares(2., 0.15, &[900., 0., 900., 0.]).unwrap();
 }
 /// T-1849: a corridor's modes worked out once for its two ways (`pair_ways`, the direct flights from
@@ -1777,7 +1777,7 @@ fn intercity_real_network_outputs() {
         [lon, lat]
     }).collect();
     let t = now_ms();
-    a.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     a.set_fares(2.9, 0.1, &hop_km).unwrap();
     eprintln!("set_network and fares {:.0} ms; pairs served and place pairs {:?}, zones served {}", now_ms() - t, a.pair_counts(), a.served.len());
     let t = now_ms();
@@ -1863,7 +1863,7 @@ fn real_far_lines_share_rail_with_air() {
         for &h in hours {
             let s = h * 3600.;
             let times = [s, 0., s, 0., s, 0., 0., s, 0., s, 0., s];
-            api.set_network_ll(&[sa.0, sa.1, sb.0, sb.1], &[2], &[0, 1], &times, &[2., 2., 2.], &[16.]).unwrap();
+            api.set_network_ll(&[sa.0, sa.1, sb.0, sb.1], &[2], &[0, 1], &times, &[2., 2., 2.], &[16.], NetIn::default()).unwrap();
             api.set_fares(1.5, 0.1, &[km, 0., 0., km]).unwrap();
             assert!(api.solve(1));
             let cs = api.corridor_summary(1);
@@ -1903,7 +1903,7 @@ fn a_streamed_pass_is_the_pass_to_the_bit() {
         }
         times.extend(t);
     }
-    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.]).unwrap();
+    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.], NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 18]).unwrap();
     assert!(api.solve(0));
     let per = api.per(0).unwrap();
@@ -1968,7 +1968,7 @@ fn the_window_keeps_every_trip() {
         }
         times.extend(t);
     }
-    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.]).unwrap();
+    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.], NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 18]).unwrap();
     assert!(api.solve(0));
     let per = api.per(0).unwrap();
@@ -2005,7 +2005,7 @@ fn a_window_keeps_its_pairs_trips() {
         times.extend(t);
     }
     let (line_n, stops, tph, cars) = ([4, 5], [0, 1, 2, 3, 4, 0, 5, 6, 7], [12., 12., 12., 8., 8., 8.], [10., 10.]);
-    api.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 18]).unwrap();
     assert!(api.solve(0));
     let whole = {
@@ -2026,7 +2026,7 @@ fn a_window_keeps_its_pairs_trips() {
     assert!(!zones.is_empty() && zones.len() < api.m.zones.len() / 2, "{} of {} zones", zones.len(), api.m.zones.len());
     let mut sub = api.beside();
     sub.set_window(&mask, &[], 0., 1., 0);
-    sub.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    sub.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     sub.set_fares(1.5, 0.1, &[8.; 18]).unwrap();
     assert_eq!(sub.window_zones(), zones);
     let inw = |z: u32| zones.contains(&z);
@@ -2062,8 +2062,8 @@ fn a_window_keeps_its_pairs_trips() {
             (0..3).flat_map(move |lev| (0..n).map(move |k| if lev == 0 && k + 1 < n { 600f32 } else { 0. })).chain((0..3 * n).map(move |k| if k % n > 0 { 600f32 } else { 0. }))
         }).collect();
         match part {
-            Some(p) => w.set_network_ll_beside(p, ll, line_n, stops, &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.]).unwrap(),
-            None => w.set_network_ll(ll, line_n, stops, &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.]).unwrap(),
+            Some(p) => w.set_network_ll_beside(p, ll, line_n, stops, &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.], NetIn::default()).unwrap(),
+            None => w.set_network_ll(ll, line_n, stops, &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.], NetIn::default()).unwrap(),
         };
         w
     };
@@ -2110,7 +2110,7 @@ fn t1760_window_express_estimate() {
     };
     let times = make_times(&[(&[900., 900., 900.], 4), (&[1200.], 2)]);
     let (line_n, stops, tph, cars) = ([4, 2], [0, 5, 6, 7, 0, 7], [20., 20., 20., 4., 4., 4.], [10., 10.]);
-    api.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 12]).unwrap();
     assert!(api.solve(0));
     let whole_b = api.board(0);
@@ -2122,7 +2122,7 @@ fn t1760_window_express_estimate() {
     mask[7] = 1;
     let mut sub = api.beside();
     sub.set_window(&mask, &[], 0., 1., 0);
-    sub.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    sub.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     sub.set_fares(1.5, 0.1, &[8.; 12]).unwrap();
     assert!(sub.solve(0));
     let sub_b = sub.board(0);
@@ -2142,7 +2142,7 @@ fn t1760_window_express_estimate() {
     // Demand-weighted window with reach > 0 expands within budget without exceeding it
     let mut w_reach = api.beside();
     w_reach.set_window(&mask, &[], 180., 0., 4);
-    w_reach.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    w_reach.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     assert!(w_reach.window_zones().len() >= sub.window_zones().len());
 }
 /// T-2878: components join the same zones when only their numbers differ (or a component serves
@@ -2176,7 +2176,7 @@ fn fare_factors_weigh_trips_by_their_origin() {
         }
         times.extend(t);
     }
-    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.]).unwrap();
+    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.], NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 18]).unwrap();
     api.set_fare_curve(&[0., 1.5, 10., 2.5, 100., 8.]).unwrap();
     let figures = |api: &mut IntercityApi| {
@@ -2242,7 +2242,7 @@ fn the_explorer_counts_commutes_as_the_selection() {
             t[(3 + lev) * 5 + k + 1] = 600.;
         }
     }
-    api.set_network_ll(&ll, &[5], &[0, 1, 2, 3, 4], &t, &[12., 12., 12.], &[10.]).unwrap();
+    api.set_network_ll(&ll, &[5], &[0, 1, 2, 3, 4], &t, &[12., 12., 12.], &[10.], NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 10]).unwrap();
     solve_all(&mut api);
     let m = api.m.clone();
@@ -2496,7 +2496,7 @@ fn sampled_selection_rail_stays_within_trips() {
         }
         times.extend(t);
     }
-    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.]).unwrap();
+    api.set_network_ll(&ll, &[4, 5], &[0, 1, 2, 3, 4, 0, 5, 6, 7], &times, &[12., 12., 12., 8., 8., 8.], &[10., 10.], NetIn::default()).unwrap();
     api.set_fares(1.5, 0.1, &[8.; 18]).unwrap();
     solve_all(&mut api);
     let m = &api.m;
@@ -2596,7 +2596,7 @@ fn an_unlinked_inter_city_station_gets_a_slot() {
     }
     let tph = vec![12f32; 3 * n.len()];
     let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let zone_at = |x: f32, y: f32| {
         let g = &a.m.groups[0];
         let c = (0..g.city.len()).min_by(|&i, &j| ((g.city.x[i] - x).powi(2) + (g.city.y[i] - y).powi(2)).total_cmp(&((g.city.x[j] - x).powi(2) + (g.city.y[j] - y).powi(2)))).unwrap();
@@ -2640,7 +2640,7 @@ fn a_linked_inter_city_station_keeps_its_slot() {
     }
     let tph = vec![12f32; 3 * n.len()];
     let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let zone_at = |x: f32, y: f32| {
         let g = &a.m.groups[0];
         let c = (0..g.city.len()).min_by(|&i, &j| ((g.city.x[i] - x).powi(2) + (g.city.y[i] - y).powi(2)).total_cmp(&((g.city.x[j] - x).powi(2) + (g.city.y[j] - y).powi(2)))).unwrap();
@@ -2682,7 +2682,7 @@ fn a_ride_reaches_unlinked_track_past_the_cheapest_lines() {
     }
     let tph = vec![12f32; 3 * n.len()];
     let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let svc = a.svc.as_ref().unwrap();
     let h = svc.st_map[10] as usize;
     let g = &a.m.groups[0];
@@ -2717,7 +2717,7 @@ fn a_ride_reaches_a_linked_inter_city_station_past_the_cheapest_lines() {
     }
     let tph = vec![12f32; 3 * n.len()];
     let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let svc = a.svc.as_ref().unwrap();
     let h = svc.st_map[10] as usize;
     let g = &a.m.groups[0];
@@ -2760,7 +2760,7 @@ fn a_ferry_keeps_its_slot_once_rail_joins_the_long_way_around() {
         }
         let tph = vec![12f32; 3 * n.len()];
         let cars = vec![6f32; n.len()];
-        a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         let svc = a.svc.as_ref().unwrap();
         let port = svc.st_map[10] as usize;
         let g = &a.m.groups[0];
@@ -2815,7 +2815,7 @@ fn rides_keep_a_line_past_the_cheapest() {
         tph[9 * 3 + q] = 0.;
     }
     let cars = vec![6f32; 12];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let svc = a.svc.as_ref().unwrap();
     let net = DemandApi::period_net(svc, 0);
     let first = |line: usize| svc.st_map[2 * line];
@@ -3033,10 +3033,8 @@ fn longer_trips_see_the_tram_lines_as_commutes_do() {
     }
     let open = |tram: bool| {
         let mut a = api();
-        if tram {
-            a.set_tram_lines(&[1, 0]);
-        }
-        a.set_network(&xy, &n, &stops, &times, &[1., 1., 1., 6., 6., 6.], &[4., 4.]).unwrap();
+        let net = NetIn { tram: if tram { vec![1, 0] } else { vec![] }, ..Default::default() };
+        a.set_network(&xy, &n, &stops, &times, &[1., 1., 1., 6., 6., 6.], &[4., 4.], net).unwrap();
         a.set_fares(0., 0., &[0.; 18]).unwrap();
         a
     };
@@ -3090,7 +3088,7 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     let ((x0, y0), (x1, y1)) = (lonlat_of(&a.m.zones[h].u), lonlat_of(&a.m.zones[w].u));
     let km = a.m.zone_km(&a.m.zones[h], &a.m.zones[w]) as f32;
     let s = km / 40. * 3600.;
-    a.set_network_ll(&[x0, y0, x1, y1], &[2], &[0, 1], &[s, 0., s, 0., s, 0., 0., s, 0., s, 0., s], &[6., 6., 6.], &[4.]).unwrap();
+    a.set_network_ll(&[x0, y0, x1, y1], &[2], &[0, 1], &[s, 0., s, 0., s, 0., 0., s, 0., s, 0., s], &[6., 6., 6.], &[4.], NetIn::default()).unwrap();
     a.set_fares(1.5, 0.1, &[km, 0., 0., km]).unwrap();
     assert!(a.cpairs.len() == 1 && a.epairs.len() == 1, "{} commutes, {} outings", a.cpairs.len(), a.epairs.len());
     let p = commute_params();
@@ -3238,7 +3236,7 @@ fn selection_split_matches_direct_and_spreads_sampled_rail() {
             solve_all(a);
         }
         unserved.set_chunk(chunk);
-        unserved.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+        unserved.set_network_ll(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
         solve_all(&mut unserved);
         let (_, sel_z) = IntercityApi::selected_weights(&part.m, 0, &[0., 0.], &[1.]);
         assert_eq!(sel_z.len(), 1);

@@ -119,7 +119,7 @@ levels:
    every edit (counts and timings: notes/T-720.md, notes/T-090.md).
 4. **Station-to-station times**: one reverse strategy search per destination station over station
    nodes plus one node per stop per direction per line (T-069). Where the train carries on at an
-   end without turning back (T-6632, `Network::line_on`, set via `set_runs_on`; a circle line,
+   end without turning back (T-6632, `Network::line_on`, from `NetIn::on`; a circle line,
    T-798, carries on into its own first stop), that direction's last node rides on to the first
    node of the run it carries on into, costing the stand at that end, and nobody boards at the
    last: a rider stays aboard through the end without changing; on a one-way loop (T-2981) run 1
@@ -198,7 +198,7 @@ levels:
    their tolerance, rounded to hundredths (`TrackApi.line_span`, worked out again only when a
    line's departure pattern or stop times change). It is 1 wherever a train is never more than
    30 minutes away, and the snapshot carries it only for lines where it is not
-   (`SnapshotLine.span`; `DemandApi.set_span`, every population alike, riders between cities
+   (`SnapshotLine.span`; `NetIn::span`, every population alike, riders between cities
    too). Boarding a route node with `phi` below 1 costs -ln(`phi`) / 0.10 perceived minutes more
    (`Graph::rn_span`, added with the wait for full trains: 0.9 adds 1.1, 0.5 adds 6.9, 0.1 adds 23,
    0.01 adds 46), the logit's own form for an option open to that share of riders; a stop whose
@@ -301,7 +301,7 @@ levels:
    **Station complexes are transfer points** (T-161):
    the clock worker sends each constructed station's complex with the snapshot (the track model's rule,
    `Network::complexes`, over constructed stations only, with the player's links, T-197, the pairs the player separated, T-4048, and station buildings;
-   `TrackApi::demand_stations`, T-3962; `DemandApi.set_complexes`), and
+   `TrackApi::demand_stations`, T-3962; `NetIn::complex`), and
    a rider leaving a train at one may walk to any other demand station of the same complex however
    far, at the same cost as any walking transfer: from the platform left to the other station's
    position, x 1.3 detour at 1.2 m/s, weighted 1.39, then the boarding's usual wait and the
@@ -331,7 +331,7 @@ levels:
    teleport, and transfers stay counted platform to platform for the complex map (T-176). The
    trip explorer shows such a change as a walk between the two stations. The 100 m merge is single
    linkage, so a chain of platforms is one demand station (two stations the player kept apart, T-4048,
-   `DemandApi::set_apart`, are never merged, not even through a third station near both, nor given the 300 m
+   `NetIn::apart`, are never merged, not even through a third station near both, nor given the 300 m
    walk); complexes add the walks between members the 300 m walk does not give: members more than 300 m apart
    (long platforms end to end, a long chained complex the player builds, linked stations; the real New York
    save has none, notes/T-161.md), and a pair kept apart that a passage, a building or a third station joins

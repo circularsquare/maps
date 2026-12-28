@@ -33,8 +33,7 @@ fn with_line(n: usize, x0: f32, y: f32, step: f32, cars: f32) -> (DemandApi, Vec
 fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     // five tram stops 150 m apart across the centre, 100 m north of it
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
-    api.set_tram_lines(&[0, 0, 1]);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     let trams: Vec<usize> = (0..net.st_x.len()).filter(|&s| net.tram_only(s)).collect();
     assert_eq!(trams.len(), 5, "only the five new stops are tram-only");
@@ -52,7 +51,7 @@ fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     assert!(near_centre > 0);
     // without the flags the same stops are ordinary and fill the list
     let (mut plain, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
-    plain.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+    plain.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let net = DemandApi::period_net(plain.svc.as_ref().unwrap(), 0);
     assert!((0..net.st_x.len()).all(|s| !net.tram_only(s)));
 }
@@ -62,13 +61,11 @@ fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
 #[test]
 fn tram_sections_are_three_quarters_of_a_car() {
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
-    api.set_tram_lines(&[0, 0, 1]);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
     assert_eq!(api.svc.as_ref().unwrap().cars, vec![10.0, 8.0, 1.5]);
     // another tram line through a metro station makes that station an ordinary one
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 0.0, 150.0, 2.0);
-    api.set_tram_lines(&[0, 0, 1]);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((0..net.st_x.len()).filter(|&s| net.tram_only(s)).count(), 4, "the stop merged into the metro station is not tram-only");
 }
@@ -82,17 +79,14 @@ fn a_tram_carries_at_least_the_bus_it_replaces() {
     let load = |tram: bool, boarding: bool| {
         let cars = if tram { 2.0 } else { crate::demand::network::BUS_CARS };
         let (mut api, xy, counts, stops, times, tph, c) = with_line(8, -3500.0, 600.0, 1000.0, cars);
-        if tram {
-            api.set_tram_lines(&[0, 0, 1]);
-        }
         if !boarding {
             api.base.train_in_min = 0.0;
             api.base.train_out_min = 0.0;
         }
         // (T-4041: its stops on the street, as a bus's, pay no boarding cost; the metro's do)
         let street: Vec<u8> = (0..stops.len()).map(|k| (k >= stops.len() - 8) as u8).collect();
-        api.set_stairs(&[], &street);
-        api.set_network(&xy, &counts, &stops, &times, &tph, &c).unwrap();
+        let net = NetIn { tram: if tram { vec![0, 0, 1] } else { vec![] }, street, ..Default::default() };
+        api.set_network(&xy, &counts, &stops, &times, &tph, &c, net).unwrap();
         assert!(api.solve(0));
         // the third line's route nodes are the last 16
         let b = api.board(0);
@@ -111,15 +105,11 @@ fn a_tram_carries_at_least_the_bus_it_replaces() {
 #[test]
 fn a_per_line_input_of_the_wrong_length_is_an_error() {
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
-    api.set_tram_lines(&[1, 0]);
-    let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap_err();
+    let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![1, 0], ..Default::default() }).unwrap_err();
     assert!(err.contains("tram lines: 2 entries, one per line wants 3"), "{err}");
-    api.set_tram_lines(&[]);
-    api.set_stairs(&[], &[1, 0]);
-    let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap_err();
+    let err = api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { street: vec![1, 0], ..Default::default() }).unwrap_err();
     assert!(err.contains("stops at grade"), "{err}");
-    api.set_stairs(&[], &[]);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
 }
 
 /// T-3909: the everyday layer, given the tram flags as the worker gives both populations, solves on the network the
@@ -141,12 +131,9 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     let open = |tram: bool| {
         let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
         let mut ev = EverydayApi::beside_with(&api, &h, &b, &[]).unwrap();
-        if tram {
-            api.set_tram_lines(&[0, 0, 1]);
-            ev.set_tram_lines(&[0, 0, 1]);
-        }
-        api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
-        ev.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+        let net = || NetIn { tram: if tram { vec![0, 0, 1] } else { vec![] }, ..Default::default() };
+        api.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();
+        ev.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();
         (api, ev)
     };
     let (api, mut ev) = open(true);
@@ -172,8 +159,8 @@ fn a_brt_station_takes_a_tram_stops_slot_and_a_waiting_rooms_wait() {
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
     let n = xy.len() / 2;
     // the new line's five stops are BRT stations
-    api.set_upgrades(&(0..n).map(|s| if s >= n - 5 { BRT_STATION } else { 0 }).collect::<Vec<u8>>());
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
+    let ups = (0..n).map(|s| if s >= n - 5 { BRT_STATION } else { 0 }).collect();
+    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { ups, ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     let brt: Vec<usize> = (0..net.st_x.len()).filter(|&s| net.tram_only(s)).collect();
     assert_eq!(brt.len(), 5, "the five BRT stations take tram stops' slots");

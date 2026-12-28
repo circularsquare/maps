@@ -27,7 +27,7 @@
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use trainworld_sim::demand::api::DemandApi;
+use trainworld_sim::demand::api::{DemandApi, NetIn};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{RealNet, PERIODS};
@@ -105,19 +105,16 @@ fn main() {
     let hop_km = real.hop_km();
     let RealNet { st_xy, line_n, stops, times, tph, cars } = real;
     // T-3888: `--levels`: a JSON list of each network station's level (0 at grade), for the stairs
-    if let Some(p) = get("--levels") {
+    let grade: Vec<u8> = get("--levels").map_or(vec![], |p| {
         let lv: Vec<i64> = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
         assert_eq!(lv.len(), st_xy.len() / 2, "--levels: one per station");
-        let grade: Vec<u8> = stops.iter().map(|&s| (lv[s as usize] == 0) as u8).collect();
-        api.set_stairs(&[], &grade);
-        if let Some(e) = ev.as_mut() {
-            e.set_stairs(&[], &grade);
-        }
-    }
+        stops.iter().map(|&s| (lv[s as usize] == 0) as u8).collect()
+    });
+    let net_in = || NetIn { street: grade.clone(), ..Default::default() };
     let t1 = now_ms();
-    api.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+    api.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, net_in()).unwrap();
     if let Some(e) = ev.as_mut() {
-        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, net_in()).unwrap();
     }
     let fares: Option<(f32, f32)> = if has("--no-fares") {
         None

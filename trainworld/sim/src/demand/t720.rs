@@ -1,7 +1,7 @@
 //! T-720: access subzones split by walk bands, and the trip explorer's answer for the two cells'
 //! own trip, on the synthetic city with one sparse line.
 
-use super::api::DemandApi;
+use super::api::{DemandApi, NetIn};
 use super::kernel::*;
 use super::trip::{HEAD, PAIR_LEN};
 use super::{pack, synth};
@@ -29,7 +29,7 @@ fn sparse(band: f32) -> DemandApi {
         }
     }
     let km: Vec<f32> = (0..2).flat_map(|_| (0..n).map(move |k| if k + 1 == n { 0.0 } else { 2.0 })).collect();
-    api.set_network(&xy, &[n as u32], &[0, 1, 2], &times, &[12.0, 8.0, 4.0], &[8.0]).unwrap();
+    api.set_network(&xy, &[n as u32], &[0, 1, 2], &times, &[12.0, 8.0, 4.0], &[8.0], NetIn::default()).unwrap();
     api.set_fares(2.9, 0.1, &km).unwrap();
     api.solve(0);
     api

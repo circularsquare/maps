@@ -1785,7 +1785,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stations; a stop served both ways this way has no half dot.
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
   `TrackApi::line_fwd_stops`, `backStops` from `line_back_stops`), demand's route node stands at that station
-  (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the
+  (`demand::Network::back_stops`, `NetIn::back`), so its riders board and alight there and it counts as the
   line's station for access; the figures credit each run's riders to its own station. The map draws the return
   run's station as a stop of the line.
 - **Stations on one-way track** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`): a station on
@@ -2323,7 +2323,9 @@ Greedy on
   (`Network::line_phase_rest`, `line_split_rest`), placed the same way among every line's weekend trains
   (`TrackWorld::place_weekend`: the lines an edit changes, its weekend-only edits' too, with the weekend
   rates and headways swapped in). Every other line runs its weekday departures on weekends too,
-  so the weekday pattern of every line is left to the bit. A quieter weekend track cannot shorten
+  so the weekday pattern of every line is left to the bit. A line with no weekend phase or share stored uses its
+  weekday ones everywhere (`LineSchedule::phases_of`): in the timetable, in an undo and in finding which lines an
+  edit moved. A quieter weekend track cannot shorten
   the round trip used to set a count line's headway (`TrackWorld::drawn_trip`). The run times are the weekdays': weekend
   trains run their slot's timetable (6.2), and the weekend service's run times differ only where the
   holds do (DECISIONS 2026-11-20). Saved in a trailing
@@ -3523,7 +3525,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   A loop is a circle (T-798): its service kind is
   `LoopKind::Circle`, so everything a train circle does follows: one way or both ways (6.3, T-2981; a new bus
   line one way), both ways a bus each way on an even fleet (the stepper moves by 2), a lap with the line's dwell standing at the first stop, both ways the round trip twice the
-  longer lap, demand riding on through the first stop (`set_runs_on`) and the boarding account carrying who
+  longer lap, demand riding on through the first stop (`NetIn::on`) and the boarding account carrying who
   stays aboard. Run 1 is the same ring the other way. Its stops are placed as an open route's with these
   changes: the first and the closing stop are one stop (the same id, at road metres 0 and the full length),
   the station the end is stored at, else the nearest, within `STATION_REACH_M` of the closing point (none: a plain stop, kind

@@ -327,7 +327,6 @@ impl TrackWorld {
         if let Some((set, _)) = &restored {
             // History omits unchanged lines, so placing them again would lose their original slots.
             self.put_phases(set);
-            self.clear_weekend_if_shared();
         } else {
             let mut direct = lines.clone();
             direct.extend_from_slice(&t.schedules);

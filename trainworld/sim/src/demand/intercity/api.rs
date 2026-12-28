@@ -23,8 +23,10 @@ impl IntercityApi {
         vec![self.pairs.len() as f64, self.m.cw.place_pairs as f64]
     }
     /// The network with stations in the pack's plane (an old single pack).
-    pub fn set_network(&mut self, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32]) -> Result<f64, String> {
-        self.set_network_in(st_xy, line_n, stops, times, tph, cars, None)
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_network(&mut self, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn) -> Result<f64, String> {
+        let bus_pts = net_in.bus_pts.iter().map(|&v| v as f32).collect();
+        self.set_network_in(st_xy, line_n, stops, times, tph, cars, net_in, bus_pts, None)
     }
     /// As `DemandApi::transfers` (T-176): this market's transfers over the periods held.
     pub fn transfers(&self, sel: &[u8]) -> Vec<f32> {
@@ -249,28 +251,6 @@ pub struct IntercityApi {
     /// T-1286: per zone, its country's fare factor less 1 (`set_fare_factors`); empty while every
     /// factor is 1.
     pub(super) zone_fx: Vec<f32>,
-    pub(super) complex_in: Vec<u32>,
-    /// `DemandApi::set_upgrades` (T-1281).
-    pub(super) ups_in: Vec<u8>,
-    /// The passages of the next `set_network` (`set_passages`, T-1281).
-    pub(super) passages_in: Vec<u32>,
-    pub(super) apart_in: Vec<u32>,
-    /// `DemandApi::set_span` (T-842).
-    pub(super) span_in: Vec<f32>,
-    /// `DemandApi::set_gaps` (T-4514).
-    pub(super) gaps_in: Vec<f32>,
-    /// `DemandApi::set_islands` (T-3978).
-    pub(super) islands_in: Vec<u32>,
-    /// set_bus (T-1464)
-    pub(super) bus_in: (Vec<u32>, Vec<f32>),
-    /// `DemandApi::set_back_stops` (T-3348).
-    pub(super) back_in: Vec<u32>,
-    /// `DemandApi::set_runs_on` (T-6632).
-    pub(super) on_in: Vec<u32>,
-    /// `DemandApi::set_stairs` (T-3888).
-    pub(super) pier_in: (Vec<u8>, Vec<u8>),
-    /// `DemandApi::set_tram_lines` (T-3919).
-    pub(super) tram_in: Vec<u8>,
     /// T-409: per served zone, the track components its stations lie in.
     pub(super) served_comp: Vec<Vec<u32>>,
     pub(super) st_pat: StPattern,

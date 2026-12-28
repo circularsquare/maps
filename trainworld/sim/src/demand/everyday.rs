@@ -2,7 +2,7 @@
 //! Coarse destination gravity is integrated by deterministic stratified cell samples. Endpoint
 //! distances, the exclusion under `MIN_TRIP_KM`, walking and regional overlap use the actual sampled cells.
 use super::{
-    api::{fare_extra_usd, fare_x_usd, scale_triples, DemandApi, Service, PEAK_HOUR_FACTOR},
+    api::{fare_extra_usd, fare_x_usd, scale_triples, DemandApi, NetIn, Service, PEAK_HOUR_FACTOR},
     clock::now_ms,
     days::{day_rate, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
     kernel::*,
@@ -1873,38 +1873,6 @@ impl EverydayApi {
     pub fn attractions(&self) -> Vec<f32> {
         self.attractions.iter().flat_map(|&(i, c, v)| [i as f32, c as f32, v]).collect()
     }
-    /// The station complexes of the networks `set_network` is given from now on (T-161), as
-    /// `DemandApi::set_complexes`.
-    pub fn set_complexes(&mut self, complex: &[u32]) {
-        self.engine.set_complexes(complex);
-    }
-    /// `DemandApi::set_upgrades` (T-1281).
-    pub fn set_upgrades(&mut self, ups: &[u8]) {
-        self.engine.set_upgrades(ups);
-    }
-    /// `DemandApi::set_passages` (T-1281).
-    pub fn set_passages(&mut self, pairs: &[u32]) {
-        self.engine.set_passages(pairs);
-    }
-    /// `DemandApi::set_apart` (T-4048).
-    pub fn set_apart(&mut self, pairs: &[u32]) {
-        self.engine.set_apart(pairs);
-    }
-    /// `DemandApi::set_span` (T-842), `set_gaps` (T-4514), `set_islands` (T-3978), `set_bus` (T-1464), `set_back_stops` (T-3348), `set_runs_on` (T-6632).
-    pub fn set_span(&mut self, span: &[f32]) { self.engine.set_span(span); }
-    pub fn set_gaps(&mut self, gaps: &[f32]) { self.engine.set_gaps(gaps); }
-    pub fn set_islands(&mut self, islands: &[u32]) { self.engine.set_islands(islands); }
-    pub fn set_bus(&mut self, catch_n: &[u32], catch_xy: &[f32]) { self.engine.set_bus(catch_n, catch_xy); }
-    pub fn set_back_stops(&mut self, back: &[u32]) { self.engine.set_back_stops(back); }
-    pub fn set_runs_on(&mut self, on: &[u32]) { self.engine.set_runs_on(on); }
-    /// `DemandApi::set_stairs` (T-3888).
-    pub fn set_stairs(&mut self, ferry_lines: &[u8], street_stops: &[u8]) {
-        self.engine.set_stairs(ferry_lines, street_stops);
-    }
-    /// `DemandApi::set_tram_lines` (T-2926, T-3909).
-    pub fn set_tram_lines(&mut self, flags: &[u8]) {
-        self.engine.set_tram_lines(flags);
-    }
     pub fn set_network(
         &mut self,
         xy: &[f32],
@@ -1913,10 +1881,11 @@ impl EverydayApi {
         times: &[f32],
         tph: &[f32],
         cars: &[f32],
+        net_in: NetIn,
     ) -> Result<f64, String> {
         let t = now_ms();
         self.engine
-            .set_network(xy, line_n, stops, times, tph, cars)?;
+            .set_network(xy, line_n, stops, times, tph, cars, net_in)?;
         // T-124: as the engine, the periods whose inputs did not change are kept
         let svc = self.engine.svc.as_ref().unwrap();
         for (q, v) in self.per.iter_mut().enumerate() {

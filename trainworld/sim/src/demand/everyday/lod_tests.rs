@@ -114,8 +114,8 @@ fn small_zone() -> (String, Vec<u8>, RealNet) {
 }
 
 fn day_of(a: &mut DemandApi, e: &mut EverydayApi, net: &RealNet) -> (Vec<f64>, Vec<f64>) {
-    a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars).unwrap();
-    e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars).unwrap();
+    a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
+    e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
     let hop_km = net.hop_km();
     a.set_fares(2.9, 0.1, &hop_km).unwrap();
     e.set_fares(2.9, 0.1, &hop_km).unwrap();
@@ -208,8 +208,8 @@ fn parts_against_whole(h: &str, b: &[u8], net: &RealNet, n: u32, from: usize) ->
     let setup = || {
         let mut a = DemandApi::new(h, b).unwrap();
         let mut e = EverydayApi::beside_with(&a, h, b, &[]).unwrap();
-        a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars).unwrap();
-        e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars).unwrap();
+        a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
+        e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();
         e.set_fares(2.9, 0.1, &hop_km).unwrap();
         (a, e)
@@ -324,8 +324,8 @@ fn estimate_keeps_trips_and_solve_replaces_it() {
     let setup = || {
         let mut a = DemandApi::new(&h, &b).unwrap();
         let mut e = EverydayApi::beside_with(&a, &h, &b, &[]).unwrap();
-        a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars).unwrap();
-        e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars).unwrap();
+        a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
+        e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();
         e.set_fares(2.9, 0.1, &hop_km).unwrap();
         (a, e)

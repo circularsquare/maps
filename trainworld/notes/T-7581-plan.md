@@ -320,9 +320,20 @@ Upkeep by country stays as it is. Running costs go up only if every save earns m
 **Domestic long trips in B to E are a sixth below what 0.6 will have** (the orchestrator, 12-27; a step left out by mistake, put in by T-8086 around the night of 12-28). Trips abroad and short trips are right. B, C, D and E share the fault, so they compare soundly with each other. Every comparison with A is a little too dark for lines with domestic long trips, which would push towards softer numbers. So each count against A is read twice from the same JSONs: as measured, and with every line's fares raised by a fifth of its share of boardings on longer trips. That second reading is a rough upper end: it raises trips abroad too, but counts by boardings, while a long trip pays more than a short one. If both give the same setting, no game is run again. If they differ, the saves that decide it are counted again after T-8086, before any figure goes to Anita as a proposal.
 
 **Too hard** means any of these. They are my guesses to stop on, not limits of the game, and she sees them with the figures:
-- fewer than half of the lines that lost riders earn as much as in A;
+- fewer than half of the lines that lost riders earn as much as in A. **Changed 12-27 after the first four saves:** only lines that lost over 1% of their riders from A to B count, and a save with fewer than five such lines says nothing here. As first written it counted losses of a few riders in a hundred thousand, and by those alone it called $10 a rider too hard in Italy (2 of 9) and Asia (0 of 1);
 - a save's profit falls by more than a quarter from A, or a save goes to a loss;
 - a small save can't pay for the cars it is short of. No upkeep number mends that one: it goes to the orchestrator's rule for old games short of cars (landing 7).
+
+**The first four saves, 12-27** (Italy, US, Lisbon, Japan-Korea-China; the worker's note is T-8004.md): profit from A to C is -5.7%, -9.9%, +12.8% and -10.2%. One line in all four lost over 1% of its riders to the new trips, so they can't answer her hope; typical and big have to. By the other two limits C passes as it is, with the $10 a rider she called "pretty reasonable" (12-24), so nothing is softened on these four. Raising fares for the missing long trips changes no count and at most 0.2% of a save's profit, so none of them is run again. High speed lines with close stops, switched (E, 3 lines): riders 1.60 to 2.47 million and their profit 184 to 333 million, the network's -0.2%. Taking the Metro offer costs a save up to 5% of its profit or earns it 1.5%, for 1.5 to 5% more riders on those lines.
+
+**The typical save, 12-27**: C is 7.7% below A; no line lost over 1% of its riders to the new trips, so it can't answer her hope either. Of 50 rail lines 35 earn at least as much in C as in A, and the best lines pay for it. **The proposal tells her this with both lines' profit, not only the total** (the orchestrator's point):
+
+| US High speed line | Riders, A to C | Fares | Running | Upkeep | Profit | Fares over costs |
+|---|---|---|---|---|---|---|
+| 42 km, 13 stops | 1.88M to 1.75M | 754.6M to 703.4M | 104.3M to 85.2M | 4.4M to 52.3M | 646.0M to 565.8M (-12%) | 695% to 511% |
+| 10 km, 8 stops | 1.03M to 0.91M | 177.9M to 158.4M | 23.8M to 18.6M | 1.0M to 25.7M | 153.1M to 114.1M (-25%) | 717% to 357% |
+
+Upkeep looks 12 and 25 times higher because today a line pays almost nothing for its riders. The rider part (47.3M and 24.6M) is 7% and 16% of their fares: the shorter the trip, the larger. About as much again is lost in fares, as the new High speed numbers cost them 7% and 12% of their riders. Both have close stops, so run E gives those riders back (1.91M as Train, 1.07M as Metro), with profit at 568.5M and 124.3M. That is a reason of its own for a yes to question 5. The Tokaido Shinkansen, with stops far apart, goes from 13.7M to 43.0M.
 
 If step 4 is still too hard, the proposal says so and shows her the closest setting.
 

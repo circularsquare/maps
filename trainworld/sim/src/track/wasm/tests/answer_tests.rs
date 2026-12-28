@@ -1212,7 +1212,11 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
     let l_t = t6710_branch_line(&mut twin);
     assert_eq!(l_a, l_t);
     assert_merged_routes(&a, l_a, &twin, l_t);
-    assert_eq!(a.line_summary(l_a), twin.line_summary(l_t));
+    // (within rounding: equal to the bit on Windows, a last digit apart on Linux)
+    let same_summary = |a: Vec<f64>, b: Vec<f64>| {
+        assert!(a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x == y || (x - y).abs() <= 1e-12 * x.abs().max(y.abs())), "{a:?} {b:?}");
+    };
+    same_summary(a.line_summary(l_a), twin.line_summary(l_t));
 
     // Construct equals the split twin (routes, runs and cash).
     for api in [&mut a, &mut twin] {
@@ -1222,7 +1226,7 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
     assert_eq!(a.cash(), twin.cash());
     for line in [0, l_a] {
         assert_eq!(routes(&a, line), routes(&twin, line));
-        assert_eq!(a.line_summary(line), twin.line_summary(line));
+        same_summary(a.line_summary(line), twin.line_summary(line));
         for (run, other) in a.w.svc.lines[line as usize].runs.iter().zip(&twin.w.svc.lines[line as usize].runs) {
             assert_eq!((&run.node_s, &run.stop_s, &run.turn), (&other.node_s, &other.stop_s, &other.turn));
         }
