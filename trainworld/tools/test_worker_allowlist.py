@@ -832,6 +832,7 @@ class RerunCap(unittest.TestCase):
             mock.patch.object(agent_cargo, "SIM", sim),
             mock.patch.object(agent_cargo, "TREE", str(root.parent)),
             mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]),
+            mock.patch.object(agent_cargo, "master_base", return_value=None),
             mock.patch.object(agent_cargo, "stamp_matches", return_value=True),
             mock.patch.object(agent_cargo, "sim_tree", return_value="tested"),
             mock.patch.object(agent_cargo, "build_folder") as folder,
