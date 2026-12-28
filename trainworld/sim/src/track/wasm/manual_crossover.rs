@@ -67,12 +67,16 @@ impl ManualCrossoverReq {
     }
 }
 
-/// Refuses a single along `len` m of `segs` that has no room to cross between tracks `offs` apart at the kinds' tightest
-/// curve, or no gap to cross.
+/// The kind a single along `segs` is laid as and must fit: the slowest it lies along.
+fn laid_kind(net: &Network, segs: &[ChainSeg]) -> TrackKind {
+    segs.iter().map(|s| net.edge_kind[s.edge as usize]).reduce(TrackKind::slower).expect("a crossover lies along a piece")
+}
+
+/// Refuses a single along `len` m of `segs` that has no room to cross between tracks `offs` apart at the tightest curve
+/// of the kind it is laid as, or no gap to cross.
 pub(in crate::track::wasm) fn xo_room(net: &Network, segs: &[ChainSeg], offs: [f64; 2], len: f64) -> Result<(), Issue> {
     let d = (offs[1] - offs[0]).abs();
-    let r_min = segs.iter().map(|s| net.edge_kind[s.edge as usize].spec().min_radius).fold(0.0f64, f64::max);
-    if d <= 0.5 || len < min_radius_s_len(d, r_min) - 1e-6 {
+    if d <= 0.5 || len < min_radius_s_len(d, laid_kind(net, segs).spec().min_radius) - 1e-6 {
         return Err(Issue::NoRoomForCrossover { edge: segs[0].edge });
     }
     Ok(())
@@ -234,7 +238,7 @@ fn wire_crossover_end(
 
 impl TrackApi {
     /// T-5121 Stage 3: plan a manually drawn crossover (adjacent, non-adjacent, multi-piece, existing-node, or scissors)
-    /// along `req.segs`. Tightness is bounded only by the track kind's minimum curve radius (`min_radius`), reusing
+    /// along `req.segs`. Tightness is bounded only by the minimum curve radius of the kind it is laid as (`laid_kind`), reusing
     /// `NoRoomForCrossover`, and the single is centred at its two linked tracks' midpoint (`TrackRec::off`).
     pub(in crate::track::wasm) fn plan_manual_crossover(&mut self, req: &ManualCrossoverReq, built: bool) -> Result<PlannedCrossover, Issue> {
         let net = &self.w.net;
@@ -399,13 +403,7 @@ impl TrackApi {
             offs,
             way: req.way,
             built,
-            // the slowest host kind (one family, step 1), so a crossover off mixed HSR/regular track stays regular
-            kind: req
-                .segs
-                .iter()
-                .map(|s| net.edge_kind[s.edge as usize])
-                .min_by(|x, y| x.spec().v_cap_kmh.total_cmp(&y.spec().v_cap_kmh))
-                .unwrap_or(net.edge_kind[e_first as usize]),
+            kind: laid_kind(net, &req.segs),
             ramp: net.edge_ramp[e_first as usize],
             shift: [0, 1].map(|k| {
                 let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
