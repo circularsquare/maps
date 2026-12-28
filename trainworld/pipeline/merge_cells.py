@@ -329,7 +329,7 @@ def _floor(a, e, h3, head, nx, ny, floor):
 
 
 def merge(header, a, threshold=THRESHOLD, child=None, floor=None):
-    """The merged pack's cell arrays {name: array} and a summary. Three rules (docs/demand.md 4.1):
+    """The merged pack's cell arrays {name: array} and a summary. Three rules (docs/demand-runtime.md "The cells"):
     a res-8 parent under `threshold` trip ends merges its children within each zone (T-044);
     in a busier parent, children under `child` trip ends that touch merge among themselves
     (T-466), the merged cell keeping the index of its busiest child; such a child left alone

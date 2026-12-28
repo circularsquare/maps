@@ -71,14 +71,11 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   ("Track cannot be built within 5 degrees of a pole or across the 180th meridian."). Decided,
   not open.
 - **Running side** [T-3297]. One side per save, for trains, trams and buses alike: `right_hand`, one flag per
-  network, in every save's network bytes (every save before T-3297 is right-hand). A new game takes the side
+  network, in every save's network bytes (every save before T-3297 is right-hand). An empty game takes the side
   the new game sheet works out without asking (`NewGameSpec.rightHand`; ui-windows.md "The new game sheet"; T-3367): the side its start country's railways keep to (`game/runningSide.ts`: where roads keep left, but
   Indonesia, whose railways keep right; and where railways kept left though roads keep right, British-built
   networks, Sweden, mainland China and South Korea's mainlines), on the world map the player's own country's side (browser time zone), else right; `?new=1` is right
-  unless `&side=left`. A real network keeps its metro's side: the saves of London, Tokyo, Osaka, Sendai, Hong
-  Kong, Singapore, Madrid, Cairo and New Delhi are left-hand (`realauto.json` `left`, `realsave --left`,
-  `pipeline/realside.py`), Paris, Seoul, Taipei, São Paulo and mainland China's right although their mainlines
-  keep left. `TrackApi::set_right_hand` sets an empty network's side. The sim reads it only through `compile.rs`
+  unless `&side=left`. A real network keeps the side stored in its shipped save, even where the metro and mainline railways run on different sides. `TrackApi::set_right_hand` sets an empty network's side. The sim reads it only through `compile.rs`
   and `ways.rs` (which track carries which way, the way a joined single track runs, flyover legs); the map through
   `ClockState.rightHand`, `NetworkBuffers.keep` and the `rightHand` signal (trains' track, picking,
   platform sides, one-way stop dots). A left-hand game is the mirror image of a right-hand one.
@@ -92,7 +89,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   same stops where it can be, and a line that was running takes built track first (R33); rates are settled again; the undo history is dropped. Reported, each a click from its
   place: pieces turned around and lines moved (fixed), lines left broken, junctions whose moves now cross flat where
   they did not and one-way track no train can use (to fix). The clock worker goes on as after a rebuilt model
-  (`restart(.., "rebuilt")`). A real network started on the other side is switched the same way as it opens.
+  (`restart(.., "rebuilt")`).
 
 ### Save format
 
@@ -274,7 +271,7 @@ player is looking.
   rides and points settle at that kind's rates, each line's by its own local time and country.
   Each line's running costs follow the trains it runs that day in its own country (weekday or weekend ones). The demand views' Today follows the view
   centre's country, the line inspector its line's. Saturday, Sunday and a superholiday's days are
-  worked out from the weekday's solve ([demand-timing.md](demand-timing.md)); the going-out and
+  worked out from the weekday's solve ([demand-runtime.md](demand-runtime.md) "Kinds of day"); the going-out and
   coming-back days need the market's one more column, the longer trips' lean. A superholiday's
   days have their own boarding account only while one is within 8 days in a country the player
   has built in, and their fares and points only within 21; until then the account, fares and points

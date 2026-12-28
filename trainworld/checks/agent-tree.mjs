@@ -509,37 +509,35 @@ foreach ($p in $all) {
   }
 }
 if ($stopped.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject @($stopped) -Compress }`;
+// Without UTF-8 (no BOM), IBM437 turns curly quotes in a command line into plain " and breaks JSON.parse.
+function psJson(script, env) {
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+    `[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; ${script}`], {
+    encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, ...(env && { env }),
+  });
+  if (r.status !== 0) throw new Error((r.error?.message || r.stderr || `exit ${r.status}`).trim());
+  const out = (r.stdout || '').trim();
+  return out ? [JSON.parse(out)].flat() : [];
+}
 export function stopTreeProcesses(dir) {
   if (process.platform !== 'win32') return [];
   const rule = treeProcessRule(dir);
-  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', STOP_TREE_PS], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 28,
-    windowsHide: true,
-    env: {
+  let stopped;
+  try {
+    stopped = psJson(STOP_TREE_PS, {
       ...process.env,
       TW_STOP_TREE_RE: rule.reSource,
       TW_STOP_TARGET: rule.targetPrefix,
       TW_STOP_NAMES: [...STOP_EXE_NAMES].join(','),
       TW_STOP_SELF: String(process.pid),
       TW_STOP_PPID: String(process.ppid),
-    },
-  });
-  if (r.status !== 0) {
-    warn(`stopping processes for ${dir} failed: ${(r.error?.message || r.stderr || `exit ${r.status}`).trim()}`);
-    return [];
-  }
-  let stopped;
-  try { stopped = (r.stdout || '').trim() ? [JSON.parse(r.stdout.trim())].flat() : []; }
-  catch (e) { warn(`stopping processes for ${dir} returned invalid output: ${e.message}`); return []; }
+    });
+  } catch (e) { warn(`stopping processes for ${dir} failed: ${e.message}`); return []; }
   for (const p of stopped) say(`stopped pid ${p.ProcessId} ${p.Name}: ${(p.CommandLine || '').slice(0, 160)}`);
   return stopped;
 }
 function windowsProcesses() {
-  const r = spawnSync('powershell', ['-NoProfile', '-Command',
-    'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
-  if (r.status !== 0) throw new Error(r.error?.message || r.stderr || `exit ${r.status}`);
-  return [JSON.parse(r.stdout)].flat();
+  return psJson('Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress');
 }
 export function holders(dir, hint = true, listProcesses = process.platform === 'win32' && windowsProcesses) {
   const rule = treeProcessRule(dir);

@@ -1,5 +1,5 @@
 """OSM places for the attractions list where Wikidata has none (T-2667, notes/T-2667.md,
-docs/demand-sources.md 4.1). Used by attractions_json.py.
+docs/data-register.md "Destinations"). Used by attractions_json.py.
 
 The public Overpass servers answer a 1 degree tile in 40 s or not at all (2026-11-29), 9,500 tiles for
 the built world, so the places come from the Geofabrik extracts the packs were built from: each is

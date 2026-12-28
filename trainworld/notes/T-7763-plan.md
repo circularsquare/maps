@@ -1,5 +1,7 @@
 # T-7763 plan
 
+**Call made before the build (12-28):** the store of answers (ask once per key and world version, one question in flight with the newest next, a click waits, nothing on an empty answer) goes in its own file, trainworld/app/src/map/askSim.ts, with the question passed in, instead of inside toolDelete.ts. T-7748 (bus stop hover) uses it next.
+
 **From the check (12-28, notes/T-7763-check.md, PASS WITH FIXES); these count over the text below:**
 - **The red never waits on track without a station inside the piece.** The whole piece is drawn red at once, as today, and the list's answer narrows it when it comes. Only the click waits for the list. So section 2's "one loss" goes; the old red staying until an answer is for pieces with a station inside.
 - **One track through a station with several platforms:** the shared per-piece function gets the platform that goes along (station and slot), since today `track_plan` sketches `through_station`'s `pre` before `plan_removal` looks. Without it the row would keep the station's stub. The test has such a row.
@@ -142,6 +144,7 @@ Everything here is from reading master at b43a4602c. I ran no game, build or tes
 - `trainworld/app/src/workers/clockEdits.ts#removalSpansAnswer`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts#CLOCK_MSG_CLASS`
 - `trainworld/app/src/map/toolDelete.ts#removalAt#hasStation#inParts#withParts#stationHolding#heldAt#deleteHoverNow#nameParts#hoverRemoval#showRemoval#drawGone#deleteClick`
+- `trainworld/app/src/map/askSim.ts` (new)
 - `trainworld/app/src/game/remove.ts#anchorEnds#nearStation#plannedGoneM#removeThing`
 - `trainworld/checks/lib/edit-steps.mjs#runCity`
 - `trainworld/checks/t5495-clock-msg-table.mjs#isRemoval`

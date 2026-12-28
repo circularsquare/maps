@@ -12,6 +12,8 @@
 // gently with income (notes/T-2668.md). The income scale is anchored on the US's T-1521 figure, 11.6, so
 // every saved curve charges the US what it did.
 
+import { TRAIN_TYPES } from "./trackSpecs";
+import type { TrainType } from "./trainTypes";
 import table from "./countryIncome.json";
 import fareBits from "./fareBits.json";
 
@@ -57,6 +59,10 @@ export function runFactorOf(shares: readonly [string, number][] | undefined, cou
   let f = 0, t = 0;
   for (const [z, s] of shares) { f += s * scale(z ? countryOf(z) : null); t += s; }
   return t > 0 ? f / t : 1;
+}
+
+export function lineRunFactorOf(type: TrainType | undefined, shares: Parameters<typeof runFactorOf>[0], countryOf: Parameters<typeof runFactorOf>[1]): number {
+  return type && TRAIN_TYPES[type].runWorldPrices ? 1 : runFactorOf(shares, countryOf);
 }
 
 // T-4199: JS `**` gives other last bits in other engines (Chrome and Node differ on a few hundred market rows),

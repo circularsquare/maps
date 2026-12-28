@@ -243,7 +243,7 @@ CITIES = {
     },
     # T-277: the first pack outside the US, built by pipeline/canada.py from Statistics Canada's
     # 2021 census. "counties" are census divisions (4 digits): the Greater Toronto and Hamilton
-    # Area. One province, so one region and no border factor (SPEC 4, "Borders outside the US").
+    # Area. One province, so one region and no border factor (docs/demand-rules.md M8).
     "tor": {
         "country": "ca",
         "origin": (-79.3832, 43.6534),  # Toronto City Hall

@@ -1398,13 +1398,18 @@ fn t7155_turn_stop_removal_keeps_runs_joined() {
     let n = RunStop::pinned(3, 1, Some(2));
     let m = RunStop::pinned(4, 1, Some(0));
     let a_back = RunStop::pinned(1, 1, Some(0));
+    // (off a normal line: an exact one keeps a station's two platforms as two stops)
+    let without = |runs: Runs, run: usize, idx: usize| {
+        let ring = crate::track::ring::ring(&crate::track::net::Circuit::new(runs)).unwrap();
+        let gone = ring.places[run][idx];
+        let edit = ring.without(false, |i| i != gone);
+        crate::track::ring::cut(&edit.stops, edit.ends).0
+    };
 
     // Asymmetric line: way out [A, T], way back [T, N, M, A], T stored on different sides.
     // Removing T by either copy keeps runs joined at N and preserves N's pick.
     for (run, idx) in [(0, 1), (1, 0)] {
-        let mut r = [vec![a, t_out], vec![t_back, n, m, a_back]];
-        assert!(remove_at(&mut r, run, idx));
-        let r = crate::track::net::Circuit::new(r).runs().clone();
+        let r = without([vec![a, t_out], vec![t_back, n, m, a_back]], run, idx);
         assert_eq!(r[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 3], "remove ({run}, {idx}) way out");
         assert_eq!(r[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![3, 4, 1], "remove ({run}, {idx}) way back");
         assert_eq!((r[0][1].side, r[0][1].place, r[0][1].pin, r[0][1].one), (1, Some(2), Pin::Pinned, false), "N arriving copy keeps pick");
@@ -1416,8 +1421,7 @@ fn t7155_turn_stop_removal_keeps_runs_joined() {
     let b1 = RunStop::pinned(2, 1, Some(0));
     let c0 = RunStop::pinned(3, 0, Some(0));
     let c1 = RunStop { pin: Pin::Auto, ..c0 };
-    let mut sym = [vec![a, b0, c0], vec![c1, b1, a_back]];
-    assert!(remove_at(&mut sym, 0, 2));
+    let sym = without([vec![a, b0, c0], vec![c1, b1, a_back]], 0, 2);
     assert_eq!(sym[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 2]);
     assert_eq!(sym[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![2, 1]);
 

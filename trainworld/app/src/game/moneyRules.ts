@@ -13,7 +13,7 @@ import { atStop, runsFit, runsOf } from "./lineRuns";
 import { cityById, cityNear, isCity, zoneCountry, type CityId } from "./cities";
 import { upkeepScale } from "./income";
 import { isInactive } from "./inactiveCities";
-import { faresFor, faresOf, lineFareMul, ownLineFare, type Fares } from "./fareCurve";
+import { faresFor, faresOf, lineFareMul, railFareOf, ownLineFare, type Fares } from "./fareCurve";
 import { boatOf } from "./boats";
 import { cityFareScales, cityScale, meanScale } from "./fareDefault";
 import { lineFares } from "./fareInEffect";
@@ -147,7 +147,7 @@ export function incomeFor(w: WorldView | null, m: MoneyTerms | null, dv: DemandV
 }
 /** `lineFareMul` of a line from its figures: high speed's own fare goes by the type of train. */
 export const fareMulOf = (id: string, st: LineStats, f: Parameters<typeof lineFareMul>[1]): number =>
-  lineFareMul({ id, fast: st.type === "highSpeed", ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, f);
+  lineFareMul({ id, railFare: railFareOf(st.type), ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, f);
 /** A line's income terms on one kind of day (its money still to be made at its part of the base fares: `ownMoney`). */
 function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyTerms, prev: Income | undefined): IncomeLine | null {
   const st = w.lineStats[l.id];

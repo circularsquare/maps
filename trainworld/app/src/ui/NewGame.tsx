@@ -164,7 +164,6 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
   // T-3225: the real networks by name, for the sandbox's list
   const realCities = useMemo(() => [...REAL_NETWORKS].filter((id) => isCity(id)).map((id) => cityById(id))
     .sort((a, b) => shown(a).localeCompare(shown(b))), []);
-  const rightHand = startRightHand(startId, realOffered && real, home);
   const pick = (id: string | null) => {
     asked.current++;
     setHere("idle");
@@ -193,7 +192,7 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
   };
   const go = async () => {
     if (busy) return;
-    const spec: NewGameSpec = { mode, start: startId ?? undefined, rightHand };
+    const spec: NewGameSpec = { mode, start: startId ?? undefined };
     if (realOffered && real) {
       setBusy(true);
       try {
@@ -203,6 +202,8 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
         setError(t("newGame.downloadFailed", { city: shown(city!) }));
         return;
       }
+    } else {
+      spec.rightHand = startRightHand(startId, home);
     }
     setStartAt(located ? { center: located.at, zoom: city ? city.zoom : LOCATED_WORLD_ZOOM } : null);
     // T-1441: a new game opens with the Destinations bubbles on; T-2685: Homes for the tutorial's

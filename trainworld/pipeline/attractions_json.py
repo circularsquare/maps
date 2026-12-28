@@ -1,4 +1,4 @@
-"""Attractions for the game's attractions purpose (T-263 stage 2, notes/T-263.md, docs/demand-sources.md).
+"""Attractions for the game's attractions purpose (T-263 stage 2, notes/T-263.md, docs/demand-rules.md M31).
 
 Writes app/src/game/attractions.json from Wikidata through QLever (qlever.dev; query.wikidata.org
 rate-limits and times out on queries this size). An attraction is an item that is an instance of

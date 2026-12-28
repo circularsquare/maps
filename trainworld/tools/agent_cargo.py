@@ -13,7 +13,8 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    --full runs `check` (below) before it claims cores; a filtered run doesn't: its own
                                                    build finds the same errors
                                                    --full is skipped when it passed on this sim/ before: a worker's by its tree's stamp
-                                                   tw-sim-tested, others (the demand build, whatever changed) by master_tests.py's record
+                                                   tw-sim-tested, others (the demand build, whatever changed) by master_tests.py's
+                                                   record or a pass on GitHub, which they wait for while it runs
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [--ignored] [--nocapture] [--secs N]
                                                    Astra runs a command with a bare -- inside the sandbox. Pass test flags directly.
                                                    a filtered run (names: letters, digits, _ and :: only)
@@ -95,9 +96,10 @@ BUILD_FOLDERS = 10   # as many trees as usually build at once, so each keeps its
 FOLDER_GB, KEEP_FREE_GB = 7.5, 60   # no new folder that would leave the disk under KEEP_FREE_GB free
 # What `check` compiles: the track module's features with every target (lib, tests, bins), then the demand module's, then the
 # demand-only build (lib and pipeline bins, proving no pipeline binary reaches into track).
+# .github/workflows/sim-tests.yml repeats these and bin_tests: a change here goes there too.
 CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--bins", "--no-default-features", "--features", "demand"])
 # Paths whose edits affect demand tests and the demand WASM build (single source of truth).
-DEMAND_PATHS = ("trainworld/sim/src/demand", "trainworld/sim/src/shared", "trainworld/sim/Cargo.toml")
+DEMAND_PATHS = ("trainworld/sim/src/demand", "trainworld/sim/src/shared", "trainworld/sim/fixtures/market", "trainworld/sim/Cargo.toml")
 # A check is mostly one crate's front end, seconds long: unclaimed, it shares the CPU rather than queueing behind full builds.
 CHECK_JOBS = 2
 TESTED, CHECKED = "tw-sim-tested", "tw-sim-checked"   # stamps: the sim/ hash the last passing full test / check ran on
@@ -1485,7 +1487,8 @@ def _execute(cmd, rest, cleanup):
         else:
             if full:
                 tested_on = sim_tree()
-                if tested_on and (stamp_matches(TESTED, tested_on) if twpaths.worker_run() else master_tests.passed(tested_on)):
+                if tested_on and (stamp_matches(TESTED, tested_on) if twpaths.worker_run()
+                                  else master_tests.passed(tested_on) or master_tests.from_github(tested_on)):
                     print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
                     sys.exit(0)
             elif key == "(changed)":

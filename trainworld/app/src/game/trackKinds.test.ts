@@ -19,6 +19,9 @@ same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorai
 setModeChecked("rubberTyred", true);
 same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "rubberTyred", "busway"], "types with Rubber-tired metro ticked too");
 
+setModeChecked("maglev", true);
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "rubberTyred", "maglev", "busway"], "types with Maglev ticked too");
+
 // the level a type moves is put back by the next type
 buildLevel.value = -2;
 const levels = [buildLevel.peek()];

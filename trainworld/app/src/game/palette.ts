@@ -35,7 +35,7 @@ export const levelColour = (l: number): string => rampColour(LEVEL_STOPS, l);
 /** The Speed display's colours by km/h, one ramp for trains, trams, buses and ferries (T-3013);
  * the stroke shader is built from the same stops. Maroon to red, orange, yellow (a tram's top speed), yellow-green,
  * green, blue-green, blue, indigo and purple at high-speed track's 320. */
-export const SPEED_STOPS: [number, string][] = [[1, "#8a2232"], [20, "#d85b4b"], [40, "#e2922e"], [60, "#d9b92e"], [80, "#a3c23c"], [110, "#4aa850"], [160, "#4e9d95"], [200, "#397bc1"], [260, "#5b4fc9"], [320, "#a03fc2"]];
+export const SPEED_STOPS: [number, string][] = [[1, "#8a2232"], [20, "#d85b4b"], [40, "#e2922e"], [60, "#d9b92e"], [80, "#a3c23c"], [110, "#4aa850"], [160, "#4e9d95"], [200, "#397bc1"], [260, "#5b4fc9"], [320, "#a03fc2"], [600, "#d6409a"]];
 
 /** Each stop list's colours as numbers, parsed once. */
 const STOP_RGB = new WeakMap<[number, string][], [number, number, number][]>();
@@ -381,6 +381,7 @@ export const MODE_ICON_COLOURS = {
   tram: "#469bcb",
   monorail: "#2f9a8f",
   rubberTyred: "#2d7f96",
+  maglev: "#7481d6",
   bus: "#7c55b0",
   brt: "#9158ad",
   ferry: "#1f736d",
@@ -398,6 +399,7 @@ export const TRACK_TYPE_COLOURS = {
   tram: MODE_ICON_COLOURS.tram,
   monorail: MODE_ICON_COLOURS.monorail,
   rubberTyred: MODE_ICON_COLOURS.rubberTyred,
+  maglev: MODE_ICON_COLOURS.maglev,
 } as const;
 
 /** Letter colour on a line chip: dark on light lines (yellow), white on the rest. */

@@ -32,7 +32,7 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   metro area (OMB, BLS's list, StatCan's CMA) trimmed or widened by judgement to whole units; no
   study. Whole units are also docs/zones.md's unit for non-city zones. **No unit may belong to
   another pack**: compare with every `CITIES[*]["counties"]` in `build_city.py`.
-- **A national border** inside the extent needs a factor (SPEC 4, "Borders outside the US") and
+- **A national border** inside the extent needs a factor (docs/demand-rules.md M9) and
   a water mask that knows the other side is land (OSM's does; Canada's adapter adds the US states
   to StatCan's).
 - **Id.** Three lowercase letters, unused.
@@ -118,7 +118,7 @@ It needs the sim crate to compile (`pack_walk`), or `TW_SIM_DIR`. Its log gives 
 median drive factor (1.3-1.5 in the US packs) and the snapping distance (a median cell over about
 300 m from a road means the region's OSM roads are thin).
 
-Last, merge the sparse cells (T-044, docs/demand-sources.md 4.1): `venv\Scripts\python.exe
+Last, merge the sparse cells (T-044, docs/demand-runtime.md "The cells"): `venv\Scripts\python.exe
 trainworld\pipeline\merge_cells.py wor`, seconds. It keeps the res-9 pack in
 `data/built/res9/wor.json/.bin` and writes the merged one to `data/packs`: sparse res-8 parents
 become one cell, in busier parents the sparse children that touch merge among themselves (T-466), and

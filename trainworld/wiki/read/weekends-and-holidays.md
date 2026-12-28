@@ -27,5 +27,5 @@ More of the weekend's long trips go to touristy places, ones with many attractio
 
 So a line from a big city out to the country fills one way first, and the other way a few days later.
 
-Exact rule: `docs/demand-timing.md` "Time of day" for the rates, `docs/demand-market.md` "A superholiday's lean and the zone pairs" for the holiday rush, `docs/world.md` "Calendar" for which days. The table has a row for commutes, each everyday trip and trips between cities.
+Exact rule: `docs/demand-rules.md` "Calendar" for the rates, `docs/demand-market.md` "A superholiday's lean and the zone pairs" for the holiday rush, `docs/world.md` "Calendar" for which days. The table has a row for commutes, each everyday trip and trips between cities.
 In the code: **main** `sim/src/demand/days.rs` `day_rate`, `tour_tilt`, `RUSH_LONGER` `sim/src/demand/purpose.rs` `TABLE` `sim/src/demand/intercity/costs.rs` `LEAN`, `LEAN_MAX` `app/src/game/holidays.ts`

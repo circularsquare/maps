@@ -347,7 +347,7 @@ class CodexAgentTests(unittest.TestCase):
         rules_seen = []
         env_seen = {}
 
-        def fake_run_until(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
+        def fake_run_until(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt", **kwargs):
             rules_path = Path(_tree) / codex_agent.RULES_REL
             rules_seen.append(rules_path.read_text(encoding="utf-8") if rules_path.is_file() else "")
             env_seen.update(_env)
@@ -415,7 +415,7 @@ class CodexAgentTests(unittest.TestCase):
             '{"type":"turn.failed","error":{"message":"You have reached your usage limit. Try again in 2 hours."}}',
         ]) + "\n"
 
-        def fake_limit_run(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
+        def fake_limit_run(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt", **kwargs):
             (rdir / out_name).write_text(limit_events, encoding="utf-8")
             (rdir / err_name).write_text("", encoding="utf-8")
             return 1, None
@@ -454,7 +454,7 @@ class CodexAgentTests(unittest.TestCase):
         brief = Path(self.tmp.name) / "brief.md"
         brief.write_text("Task T-6231.\nKind: Tooling.\n", encoding="utf-8")
 
-        def fake_timeout(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
+        def fake_timeout(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt", **kwargs):
             (rdir / out_name).write_text(f'{{"type":"thread.started","thread_id":"{SEEN_THREAD_ID}"}}\n', encoding="utf-8")
             (rdir / err_name).write_text("", encoding="utf-8")
             return None, True
@@ -522,6 +522,89 @@ class CodexAgentTests(unittest.TestCase):
         self.assertIn("RULES:", out)
         self.assertIn("PROMPT:", out)
         self.assertIn("agent_cargo.py", out)
+
+    def test_turn_finished_requires_turn_completed_and_nonempty_last_md(self):
+        log = Path(self.tmp.name) / "codex.jsonl"
+        last = Path(self.tmp.name) / "last.md"
+        self.assertFalse(codex_agent._turn_finished(log, last))
+        log.write_text(SEEN_EVENTS, encoding="utf-8")
+        self.assertFalse(codex_agent._turn_finished(log, last))
+        last.write_text("   \n", encoding="utf-8")
+        self.assertFalse(codex_agent._turn_finished(log, last))
+        last.write_text("Done.\nEND OF REPORT\n", encoding="utf-8")
+        self.assertTrue(codex_agent._turn_finished(log, last))
+        log.write_text(SEEN_EVENTS.splitlines()[0] + "\n" + SEEN_EVENTS.splitlines()[2] + "\n", encoding="utf-8")
+        self.assertFalse(codex_agent._turn_finished(log, last))
+        log.write_text('{"type":"turn.failed","error":{"message":"limit"}}\n', encoding="utf-8")
+        self.assertFalse(codex_agent._turn_finished(log, last))
+
+    def test_extra_games_closed_before_job_end_and_named_in_report_and_last_md_reset(self):
+        _make_fake_tree(self.maps, "extra")
+        brief = Path(self.tmp.name) / "brief.md"
+        brief.write_text("Task T-8139.\nKind: Tooling.\n", encoding="utf-8")
+        call_n = []
+        close_calls = []
+        last_existed_at_start = []
+
+        def fake_prepare(a, tr, rdir, st, spath, say):
+            st["game"] = {"port": 6104, "vite_pid": 999999, "vite_born": 1}
+            return "Task", ""
+
+        def fake_run_until(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl",
+                           err_name="codex-stderr.txt", done_check=None, grace=None,
+                           on_grace_end=None, before_end_job=None):
+            call_n.append(1)
+            last_p = Path(cmd[cmd.index("-o") + 1])
+            last_existed_at_start.append(last_p.exists())
+            self.assertEqual(grace, codex_agent.TURN_EXIT_GRACE_S)
+            (rdir / out_name).write_text(SEEN_EVENTS, encoding="utf-8")
+            self.assertFalse(done_check())
+            last_p.write_text("All done.\nFate: done\nEND OF REPORT\n", encoding="utf-8")
+            self.assertTrue(done_check())
+            if len(call_n) == 1:
+                (rdir / "messages.jsonl").write_text('{"text":"PEAR"}\n', encoding="utf-8")
+            else:
+                on_grace_end(30.4)
+            before_end_job()
+            return 0, None
+
+        def fake_close_other(tr, skip_port, say):
+            close_calls.append(skip_port)
+            if len(close_calls) == 1:
+                return [(6161, True)]
+            if len(close_calls) == 2:
+                return [(6162, False)]
+            return []
+
+        with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
+             mock.patch.object(claude_agent, "run_until", side_effect=fake_run_until), \
+             mock.patch.object(codex_audit, "read_rollout_stats", return_value=None), \
+             mock.patch.object(gemini_agent, "prepare_run", side_effect=fake_prepare), \
+             mock.patch.object(gemini_agent, "close_game") as close_hosted, \
+             mock.patch.object(gemini_agent, "close_other_games", side_effect=fake_close_other), \
+             mock.patch.object(gemini_agent, "report_held", return_value=None), \
+             mock.patch.object(gemini_agent, "release_cores"), \
+             mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
+            rc = codex_agent.run(self._args(name="extra", brief_path=brief, task="T-8139", tree="extra"))
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(last_existed_at_start, [False, False])
+        self.assertEqual(close_calls, [6104, 6104, 6104])
+        close_hosted.assert_called_once()
+        rec = reports.Box(str(self.tw)).all()[-1]
+        self.assertIn("closed game port :6161", rec["text"])
+        self.assertIn("could not close game port :6162", rec["text"])
+        run_dir = next(codex_agent.runs_dir().glob("extra-*"))
+        self.assertIn("codex stayed alive 30 s after turn.completed and last.md",
+                      (run_dir / "runner.txt").read_text(encoding="utf-8"))
+
+    def test_stop_cleans_rules_and_closes_other_games(self):
+        tree = self.maps / ".tw-trees" / "s1"
+        with mock.patch.object(codex_agent, "cleanup_rules") as clean, \
+             mock.patch.object(gemini_agent, "close_other_games") as close_other:
+            codex_agent._on_stop(tree)
+        clean.assert_called_once_with(tree)
+        close_other.assert_called_once_with(tree, None, print)
 
 
 if __name__ == "__main__":

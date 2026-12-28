@@ -140,7 +140,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   slows only as far as its legs make it, and is wide again once they have room. A corner the edit
   adds (a new PI or lead-in) with an auto radius is laid out for the Build tab's target max speed,
   as a drawn corner is (`design_radii`; each of these edits, and the drag's preview, carries
-  `design` and `hsr`), when the Build tab lays that kind of rail track; otherwise for the edited
+  `design` and `track`), when the Build tab lays that kind of track (both tram kinds count as one); otherwise for the edited
   track's own top speed (T-4701, `edit_cap`: high-speed track edited with ordinary track picked
   keeps its 320). A moved auto corner (a dragged PI, or the PI moving with a node) is never laid
   narrower than the radius it had before the edit, even when the Build tab speed is lower; it
@@ -248,7 +248,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
   most its 160's 200 m, tram and busway track 100 m, monorail 135 m,
-  rubber-tired metro track 100 m), stored as 0 where it is 200 m off high-speed track.
+  rubber-tired metro track 100 m), stored as 0 for 200 m only on track capped at 160 km/h or less.
   Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
@@ -1744,11 +1744,16 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Train kinds** (T-817; Anita 2026-10-21): **normal** (top speed 140
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram, monorail, rubber-tired metro, metro, intercity, the cabins of a cable and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
+  these two, tram, monorail, rubber-tired metro, maglev, metro, intercity, the cabins of a cable and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
   does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
-  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro and cable stations the stops alone give the type. The line panel's choices are `picksFor` in app/src/game/trainPicks.ts.
+  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro, maglev and cable stations the stops alone give the type. The line panel's choices are `picksFor` in app/src/game/trainPicks.ts.
+  Maglev trains reach 600 km/h, accelerate at 1.4 m/s² and stand for 90 s at stops. Up to 16 cars carry 100 riders
+  each at rated load and 150 full. Maglev track joins only its own kind (R109). Its minimum radius is 100 m,
+  with about 25.3 km needed for 600 km/h. Full speed needs 750 m of ramp per level.
+  Double track costs US$168.75M a km at ground level and about US$200M at +1, then US$37.5M more per level.
+  Below ground and for terrain and water it costs 4.5 times regular track.
   A cable's cabins (10 riders) turn onto the other track at each end in 60 s and wait for nothing: like buses and boats
   they hold no track or platform (`TrainSpec::holds_track`). At most 300 an hour run, one every 12 s (`TrainSpec::min_gap_s`,
   `LineSvc::max_tph`): a shorter headway becomes 12 s and more cabins than that takes are not kept, as on full track.
@@ -2729,7 +2734,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   (`EditMode::charged`), as is removing a constructed bus route (no track to put back): they clear the undo
   history, so undo never builds anything for free.
 - **Trains** (T-028): a 20 m car costs US$2.5M, a high-speed car US$3.75M (T-817), a tram car US$2M, a monorail
-  car US$3M, a rubber-tired metro car US$2.5M. The network owns cars of
+  car US$3M, a rubber-tired metro car US$2.5M, a maglev car US$10M. The network owns cars of
   each kind apart, and spares of one kind never serve another: a line switched to high-speed
   trains buys its cars beyond the spare high-speed ones, and its ordinary cars stay as spares (and
   the same the other way). The running lines need
@@ -2747,7 +2752,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the cash going below zero if need be, so no later edit is refused for them; the same notice says what
   they cost once the loading card is gone. A sandbox game, a new game from a real network and a shared
   game only looked at pay nothing. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
-  cars, tram cars, monorail cars, rubber-tired metro cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
+  cars, tram cars, monorail cars, rubber-tired metro cars, maglev cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
   not in use (the same, faded), needed only at other hours or by a line not running, an inactive city's too; spare (tan),
@@ -2760,12 +2765,13 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   times 4 + 2 x cars: a 4-car train US$12 a train-km, 9 cars US$22, 12 cars US$28; under real
   figures so fares can cover it, T-805, T-807, real figures in research/running-costs.md;
   each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3 a car-km,
-  T-817, T-867). **Running costs follow the country** (T-2669, Anita 2026-11-06,
+  T-817, T-867). Maglev trains pay US$10 per train-km plus US$5 per car-km worldwide. Their distance fare above the base starts at 1.5 times the usual fare.
+  **Other running costs follow the country** (T-2669, Anita 2026-11-06,
   notes/T-2668.md option N): these are US prices; a country's are them times (its GDP per head over
   the US's)^0.5 to a hundredth (`runScale`, game/income.ts: Mexico 0.39x, India 0.17x, Japan 0.63x;
   1 outside every zone), since running trains is mostly wages. A line pays the mean of its km's
   countries, each stretch between stops half to each stop's (its `run` shares, the same split as the
-  region ledgers; `runFactorOf`, `lineRunFactor` in game/regionMoney.ts), and so does a bus or ferry
+  region ledgers; `lineRunFactorOf`, `lineRunFactor` in game/regionMoney.ts), and so does a bus or ferry
   line. The track model gives each line's running cost an hour in each period, on weekdays and on
   weekends, at world prices (`TrackApi::line_run_rates`, with the trains that finish after service
   ends, "Fares and the ledgers"). The charge and every profit figure (line panel, Lines tab, Profit
@@ -2848,13 +2854,13 @@ rate is the ground, viaduct, cut and cover or bored one times the kind's factor,
 | Track | Cut a km a day | A km of double track on the ground, on a viaduct, in cut and cover, bored |
 |---|---|---|
 | Train, monorail, rubber-tired metro | US$20k | US$15k, 30k, 80k, 110k |
+| Maglev | US$20k | US$85k, 130k, 280k, 370k |
 | High-speed | US$20k | US$32.5k, 55k, 130k, 175k |
 | Tram, off street | US$10k | US$25k, 40k, 90k, 120k |
 | Tram, on streets | US$10k | US$11k, 20k, 50k, 68k |
 | Busway | none | US$35k, 50k, 100k, 130k |
 
-A train pays US$50 a km and a tram US$25, a bus and a boat nothing, so 400 trains a day, both ways together, make up for a
-kind's cut. The trains' part is a share of the line's running cost at world prices, by the cars its
+A maglev train pays US$10 a km, other trains US$50 and a tram US$25. Buses and boats pay nothing. The trains' part is a share of the line's running cost at world prices, by the cars its
 trains run (`wearShare`, game/runningCost.ts), at its countries' upkeep prices. The clock charges it evenly within the hour
 as running cost, into the ledgers' `upkeep`, by region where the line runs; `lineWearADay` is the page's figure for a day.
 It is on top of the flat part: `MoneyState.upkeep`, the track model's figures and a piece of track's own have none of it.
@@ -3196,7 +3202,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
 
 - **Input**: per line, direction, stop and period, demand's boardings and alightings (transfers
   included), each run on its own stops (T-6957), sent by the main thread with each demand result, and each period's busiest-hour
-  factor (docs/demand-timing.md). One set per kind of day (T-260): a weekday's and a weekend's riders
+  factor (docs/demand-rules.md M42). One set per kind of day (T-260): a weekday's and a weekend's riders
   make two accounts of the same trains. A train reads the day whose timetable it runs, to its last
   stop (`Trip::day`: a night's first trains leave before its midnight), a platform the hour's (`day_kind_at`; a kind with no riders yet reads the
   weekday's). A line's panel shows the day chosen in the top bar.

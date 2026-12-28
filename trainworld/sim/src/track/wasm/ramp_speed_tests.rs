@@ -27,6 +27,8 @@ fn slowest_preview(a: &TrackApi) -> f64 {
 
 #[test]
 fn high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed() {
+    assert_eq!(super::bridges::stored_ramp(200, TrackKind::Regular), 0);
+    assert_eq!(super::bridges::stored_ramp(200, TrackKind::Maglev), 200);
     // T-8009: a target over the track's top speed lays the same ramp
     for kmh in [320.0, 1000.0] {
         let mut a = api();
@@ -60,6 +62,24 @@ fn high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed() {
     assert!(longer > long + 1000.0, "long legs: {long} m at 320, {longer} m at 1000");
     let (short, same) = (widest(320.0, 1000.0), widest(1000.0, 1000.0));
     assert!((same - short).abs() < 1e-6, "short legs: {short} m at 320, {same} m at 1000");
+
+    // A full-speed maglev ramp and a short one use the same fourth kind bit in a save.
+    for (kmh, length) in [(160.0, 200), (600.0, 750)] {
+        let mut a = api();
+        a.set_route_kind(TrackKind::Maglev as u8);
+        a.set_design_speed(kmh);
+        let route = ends(&a, 0.0, 2000.0, 0, 1);
+        assert_eq!(a.add_route(&route, &[], 2, false), 0, "{}", a.issue_kinds());
+        let bytes = a.save();
+        let mut b = api();
+        assert!(b.load(&bytes));
+        assert_eq!(TrackApi::save_unread(&bytes), 0);
+        assert_eq!(b.w.net.edge_kind[alive(&b)[0] as usize], TrackKind::Maglev);
+        let (speed, ramps) = built(&b);
+        assert_eq!(ramps, vec![length]);
+        assert!((speed - kmh).abs() < 1e-6);
+        assert_eq!(b.save(), bytes);
+    }
 }
 
 #[test]

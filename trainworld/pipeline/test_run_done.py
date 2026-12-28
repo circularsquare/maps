@@ -54,8 +54,12 @@ class RunEnd(unittest.TestCase):
                     with self.assertRaises(SystemExit):
                         report.kill_tree(100, "2026-12-15")
                     invoke.assert_called_once()
+                    self.assertIn("New-Object Text.UTF8Encoding $false", invoke.call_args.args[0][-1])
+                    self.assertEqual(invoke.call_args.kwargs.get("encoding"), "utf-8")
                 else:
                     report.kill_tree(100, "2026-12-15")
+                    self.assertEqual(invoke.call_args_list[0].kwargs.get("encoding"), "utf-8")
+                    self.assertIn("New-Object Text.UTF8Encoding $false", invoke.call_args_list[0].args[0][-1])
                     self.assertEqual(invoke.call_args.args[0], ["taskkill", "/PID", "100", "/T", "/F"])
 
     def test_stop_between_solve_units_skips_market_and_freeze(self):

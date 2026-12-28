@@ -303,6 +303,22 @@ class CodexAuditTests(unittest.TestCase):
         self.assertIn(("codex_audit.py", "Astra review"), handoff.AUDITS)
         self.assertIn("codex_audit.py", worker_allowlist.REFUSED_SCRIPTS)
 
+    def test_read_events_tracks_turn_completion(self):
+        events = self.work / "events.jsonl"
+        events.write_text('{"type":"turn.started"}\n{"type":"item.completed","item":{"type":"agent_message","text":"hi"}}\n',
+                          encoding="utf-8")
+        self.assertFalse(codex_audit.read_events(events)["completed"])
+        events.write_text(SEEN_EVENTS, encoding="utf-8")
+        self.assertTrue(codex_audit.read_events(events)["completed"])
+        events.write_text(SEEN_EVENTS + '{"type":"turn.started"}\n', encoding="utf-8")
+        self.assertFalse(codex_audit.read_events(events)["completed"])
+        events.write_text(SEEN_EVENTS + '{"type":"turn.failed","error":{"message":"boom"}}\n', encoding="utf-8")
+        info = codex_audit.read_events(events)
+        self.assertFalse(info["completed"])
+        self.assertEqual(info["errors"], ["boom"])
+        events.write_text('{"type":"turn.completed"}\n', encoding="utf-8")
+        self.assertTrue(codex_audit.read_events(events)["completed"])
+
 
 if __name__ == "__main__":
     unittest.main()

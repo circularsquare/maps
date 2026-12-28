@@ -1,4 +1,4 @@
-[Back to the spec](../SPEC.md) | [Demand index](demand.md)
+[Back to the spec](../SPEC.md) | [Demand rules](demand-rules.md)
 
 # Demand: the kernel (4.4)
 
@@ -15,28 +15,18 @@ notes/demand-measurements.md; how this design was reached: notes/demand-kernel-h
 levels:
 
 1. **Gravity between 2 km square zones, once per city.** Doubly constrained, commuting residents to
-   commuting jobs (4.1), decay by distance: **f(d) = d^-1 x exp(-d / R km), x k between zones in
-   different first-level regions** (the pack's curve, carried in its gravity block). R is the country's
-   commute reach (`commute_reach_km`, else `commute_reach_default_km`); the US's is 25 km, Anita's round number near the sweep's 26 km (California's 17 packs'
-   commutes between packs: 3.10 per 100 residents at 26 km against the ACS's 3.12; T-6814,
-   notes/T-6293-us.md). k is the pack's `border_factor`, **1 for every US pack**: state lines weigh
-   nothing (her 12-12; the 0.23 fitted on New York and Philadelphia LODES OD, T-162, T-198, and
-   Washington's 0.45, T-181, are gone). The pack's regions are still its states (a cell's state is the
-   one holding most of its census blocks' people and jobs), and a square a state line cuts is still one
-   zone per state, both at the square's position. The fits and the alternatives tested before
-   (T-171): notes/T-159.md, T-162.md, T-171.md, T-181.md, T-198.md.
+   commuting jobs, decay by distance: **f(d) = d^-1 x exp(-d / R km), x k between zones in
+   different first-level regions** (the pack's curve, carried in its gravity block). The rules are rows of
+   [demand-rules.md](demand-rules.md): R the commute reach (M6), k the borders (M8 to M10), the pull cap (M7) and the
+   trips left out under 500 m (M11); this section is how they are computed. A pack's regions are its states, provinces or
+   prefectures (a cell's is the one holding most of its people and jobs), and a square a region line cuts is one
+   zone per region, both at the square's position. The fits and the alternatives tested before:
+   notes/T-159.md, T-162.md, T-171.md, T-181.md, T-198.md, T-6293-us.md.
 
-   **Borders outside the US**. National borders default to 0.05. Open European land borders
-   take 0.07 except Italy–Slovenia, which keeps the default (see
-   [demand-worldwide.md](demand-worldwide.md) "Commutes between zones"). First-level regions
-   (states, provinces, prefectures, Länder) inside a pack get none, factor 1. Between packs the joint gravity takes its factors from `pipeline/border_pairs.json`,
-   a hand list of named pairs of packs (T-2984: Gaza with each West Bank pack 0, West Jerusalem and
-   the Ramallah pack 0.2; it also sets those packs' everyday outings and airport trips in
-   `demand/cross.rs`), else from `pipeline/borders.json`:
-   the pack's own where a fixed pack holds both regions, else 1 within any country (every country has a
-   commute reach in `commute_reach_km` or `commute_reach_default_km` 10 km; solved packs also take
-   factor 1 inside the pack and write it to their header).
-   National borders take `national` for the pair or `national_default`.
+   **Which border factor** a pair of regions takes in the joint gravity, first that holds: the hand list of named pairs of
+   packs (`pipeline/border_pairs.json`, which also sets those packs' everyday outings and airport trips in
+   `demand/cross.rs`); the pack's own `border_factor` where a fixed pack holds both; else `pipeline/borders.json`
+   (`cross::border`). A solved pack writes factor 1 to its header.
 
    **4 km blocks in thin country** (T-852, `zone_size`). A pack may join an aligned 2x2 block of
    squares (even `gx`, `gy` at its lower-left) into one zone when at least two of its zones of one
@@ -52,10 +42,9 @@ levels:
    between cells, walking with no rail) are those with squares within reach of each other; the
    routes' windows go by each zone's lower-left square. A pack without `zone_size` is all squares.
 
-   **The curve** (T-6814; before it T-198's d^-0.8 exp(-d / 30 km), notes/T-185.md, notes/T-198.md): d^-1
-   exp(-d / R km), one R per country. It does not depend on the network, so edits never rerun it.
+   **The curve** (T-6814) does not depend on the network, so edits never rerun it.
    **The flat near end**. A curve on a country's commute reach (`commute_reach_km`, else
-   `commute_reach_default_km` 10 km) has none. Packs not solved since still carry a 2 km one (`kernel::Curve`),
+   `commute_reach_default_km`) has none. Packs not solved since still carry a 2 km one (`kernel::Curve`),
    so a job in the home square (its own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
    A pack carries its value in its gravity block (`decay_flat_km`,
    absent, none), and every reader of the curve takes it from there: the runtime's table
@@ -65,33 +54,29 @@ levels:
    the header curve by default. A 4 km block's pairs take
    the mean over their squares of the flat curve, so a block's own pair is 3/4 at 2 km and 1/4 on
    the diagonal. The pull cap is measured against the pack's own pulls under the same curve.
-   **Trips under 500 m** (T-5980, Anita 2026-12-09; `lengths::MIN_TRIP_KM`) are left out after the
-   balancing, at every open (`Gravity::drop_short`): a pair's commutes are spread evenly over its
-   two squares' points, and the share of those point pairs under 500 m goes (`1 - LenKernel::kept`:
+   **The short trips** go after the balancing, at every open (`Gravity::drop_short`): a pair's commutes are spread evenly over its
+   two squares' points, and the share of those point pairs under the limit goes (`1 - LenKernel::kept`:
    about 0.16 of a 2 km square's own pair, about 0.01 of the next square's, none further). The
-   decay table's entries are multiplied by what is kept, the city's total and each zone's
-   `home_k`, `work_k` drop by what goes, and no other pair gains it. Cut before the balancing, the
+   decay table's entries are multiplied by what is kept, and the city's total and each zone's
+   `home_k`, `work_k` drop by what goes. Cut before the balancing, the
    short trips would move to farther pairs; packs ship the uncut factors. The walk between cells
-   (`set_walk_fine`) leaves out its cell pairs under 500 m; a pair with only such cells walks
+   (`set_walk_fine`) leaves out its short cell pairs; a pair with only such cells walks
    between zone centres.
    The pipeline solves it (Furness, the sim crate's own code run natively) and ships a zone id per
    cell and two factors per zone in the pack (notes/T-004.md); opening a city rebuilds zone trips
-   from them rather than solving. **The pull cap** (T-1000, `kernel::PULL_CAP`): every worker
-   commutes (rows exact), and each zone's jobs are filled from homes, but a zone's pull (its column
-   factor over its jobs: how much harder its jobs draw workers than their count and distance alone)
-   is held within 20 times the pack's job-weighted geometric mean pull, either way. A zone whose jobs
+   from them rather than solving. **Balancing under the pull cap** (T-1000, `kernel::PULL_CAP`): every worker
+   commutes (rows exact), and each zone's jobs are filled from homes. A zone's pull is its column
+   factor over its jobs, held against the pack's job-weighted geometric mean pull, either way. A zone whose jobs
    would need more pull keeps some unfilled; one with more workers than jobs nearby takes the
    surplus anyway. The zones inside the band share what the held ones leave or take over, all at
-   one fill of their jobs (the header's `gravity.pull`: band, fill, share of jobs held). On China's
-   countryside curve a pull of 20 is worth bringing the jobs about 50 km closer, so jobs past that
-   draw no one in from the far side of a desert; ordinary places never reach the cap. Zone trips spread to cells by commuters at each end. **Joint
+   one fill of their jobs (the header's `gravity.pull`: band, fill, share of jobs held).
+   Zone trips spread to cells by commuters at each end. **Joint
    gravity** (T-276, docs/zones.md 4): the shipped factors are those of one solve over every zone
    pack (`bin/joint_gravity.rs`, run by pipeline/intercity.py), so a pack's zone trips are the part
    of each commute that stays in it; `zone_home` and `zone_work` (per zone, the trips kept) let
    cells count their commuters per zone (`DemandApi::home_k`, `work_k`) instead of the pack's total
-   over its people. Each pack's homes send as many commuters as it has jobs, scaled per pack as
-   alone (scaled to the union, packs with net commuting from outside every zone would balance
-   through their neighbours). The balance (T-297) runs per group of packs joined by any pair within
+   over its people. Each pack is scaled to its own jobs (M1), not the union's: packs with net commuting from outside every zone would balance
+   through their neighbours. The balance (T-297) runs per group of packs joined by any pair within
    the cut, to a tolerance on every column (rows exact) with Anderson mixing, the pull capped against
    each pack's own mean and each pack's fill its own, so a pack's net exchange stays nil. The joint
    solve also adds the long commutes (docs/zones.md 4): 1% of every zone's workers to jobs 50-150 km
@@ -498,7 +483,7 @@ levels:
    It runs inside the solve, never read back from the clock worker's account: the same rule on
    the same trains, except that demand uses even headways, each period stands alone (no queue
    carried in from the period before) and nobody goes another way (the account's T-1067). Per period, not per hour; weekdays only, the weekend keeping
-   the weekday's waits with its route and mode choices (4.2). Why, and the effect on the real New
+   the weekday's waits with its route and mode choices (demand-rules.md M48). Why, and the effect on the real New
    York save: notes/T-188.md.
 
    **The trains' room, as a queue** (Anita, T-1070, T-1255; `kernel::capacity_fit`,

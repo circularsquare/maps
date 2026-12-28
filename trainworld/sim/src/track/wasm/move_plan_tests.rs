@@ -25,6 +25,11 @@ fn built_straight_line() -> (TrackApi, u32, u32, u32, u32) {
 
 #[test]
 fn t4864_reshape_built_curve_overlay_undo_discard_and_construct() {
+    use TrackKind::{Maglev, Regular, StreetTram, Tram};
+    let radius = crate::track::params::design_radius;
+    assert_eq!(edit_cap(radius(160.0), Regular, Maglev), radius(600.0));
+    assert_eq!(edit_cap(radius(75.0), Tram, Regular), radius(160.0));
+    assert_eq!(edit_cap(radius(75.0), Tram, StreetTram), radius(75.0));
     let (mut a, e, w, ea, l) = built_straight_line();
     let laid_len = a.w.net.edge_len[e as usize];
     let laid_cost = a.w.net.edge_cost[e as usize];

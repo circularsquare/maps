@@ -583,7 +583,7 @@ impl TrackApi {
                 (k, floor)
             })
             .collect();
-        let cap = edit_cap(self.route_cap, self.route_hsr, d.kind);
+        let cap = edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind);
         design_corners(net, &mut d, &moved, &made, cap);
         let line = relaid(net, id, &mut d, &moved);
         let (tracks, kind) = (d.tracks.n(), d.kind);
@@ -1095,7 +1095,7 @@ impl TrackApi {
                 let leave = if ports.side[k] == 1 { h } else { h + PI };
                 // which of `v` this edit placed or moved, with its pre-edit radius (0 for new lead-ins)
                 let mut made: Vec<Option<f64>> = vec![None; v.len()];
-                let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_hsr, d.kind));
+                let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind));
                 if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
                     let (ox, oy) = (v[0].x - net.node_x[i], v[0].y - net.node_y[i]);

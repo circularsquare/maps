@@ -323,7 +323,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let held = |s: usize| d.tracks.holds(s);
         let auto_xo = level >= 4 && auto_xos.contains(&e);
         let crossover = level as u64 >= XO_BODY_LEVEL && d.tracks.is_crossover();
-        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8 | (auto_xo as u64) << 9 | (crossover as u64) << 10);
+        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (d.sep as u64) << 4 | (d.kind as u64 & 7) << 5 | (d.kind as u64 >> 3 & 1) << 11 | (joined as u64) << 8 | (auto_xo as u64) << 9 | (crossover as u64) << 10);
         let ways = file_tracks(&d.tracks, net.right_hand);
         w.count(recs.iter().zip(ways).enumerate(), |w, (s, (t, (way, partner)))| {
             w.u(way as u64 | (offset(t).is_some() as u64) << 4 | partner.map_or(0, |p| p as u64 + 1) << 5);

@@ -1,0 +1,4 @@
+# T-8136 plan
+
+**Call made mid-build, 12-28 08:07 (orchestrator, to t8136):** Good proof, and refusing while a game runs is right. One round to make it smaller: freshCaches reaches into seven private maps of Vite, which the next Vite update can break silently. Cut it to moduleGraph.invalidateAll() per environment (public) and run your proof again, with one case more: a file added after the first load and imported by an edited one. Only if a case fails without it, add back the single thing that case needs, with a comment naming the case. Then trim what no caller needs: the 405 answer and its test, and refreshDevServer's separate message for 409 (pass on the server's own text). Keep the 409, the 404 for older servers and the shared PLAY_DIR. Same checks, gates. In the report: lines before and after. Fate: done.
+

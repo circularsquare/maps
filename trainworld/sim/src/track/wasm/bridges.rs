@@ -277,9 +277,9 @@ pub(super) fn ramp_tries(kmh: f64, kind: TrackKind) -> Vec<u16> {
     out
 }
 
-/// T-3027: what a drawn piece stores for ramps of `m` per level: 0 for 200 m off high-speed track,
+/// T-3027: what a drawn piece stores for ramps of `m` per level: 0 for 200 m on track capped at 160 km/h or less,
 /// where old track's 200 m ramps (no limit) and new ones (160 km/h) run alike under the track's
 /// cap, so a save with none of the other kinds is as it was.
 pub(super) fn stored_ramp(m: u16, kind: TrackKind) -> u16 {
-    if m == RAMP_PER_LEVEL as u16 && !kind.is_hsr() { 0 } else { m }
+    if m == RAMP_PER_LEVEL as u16 && kind.v_cap() <= TrackKind::Regular.v_cap() { 0 } else { m }
 }

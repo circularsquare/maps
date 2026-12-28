@@ -776,8 +776,8 @@ export function setFareRef(country: string) {
   return edit({ op: "fareRef", country });
 }
 /** T-1626: the fare multiplier on high-speed lines. */
-export function setFareHsr(mul: number) {
-  return edit({ op: "fareHsr", mul });
+export function setRailFare(railFare: import("./fareCurve").RailFare, mul: number) {
+  return edit({ op: "fareRail", railFare, mul });
 }
 /** T-2194: the fare multiplier on ferry lines; T-3892: on those of one boat size (Medium unless given). */
 export function setFareFerry(mul: number, boat: 0 | 1 | 2 = 1) {

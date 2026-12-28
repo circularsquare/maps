@@ -1,7 +1,7 @@
 //! T-4720, T-4759: the trip explorer's and a selection's far-end longer trips between places from `NEAR_KM` apart are
 //! their corridor's.
 
-use super::tests::{have_packs, real_world, solve_all};
+use super::tests::{fixture_world, solve_all};
 use super::*;
 
 /// Duluth and Wausau, 312 km apart (a player's pair, Discord 11-28): nearly all their 6.6 million zone pairs are under
@@ -9,11 +9,7 @@ use super::*;
 /// weekday, both ways, within 1%.
 #[test]
 fn far_explorer_and_bubble_trips_are_the_corridors() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    if !have_packs(root, &["suo", "mtn"]) {
-        return;
-    }
-    let mut a = IntercityApi::new(&real_world(root, Some(&["suo", "mtn"]))).unwrap();
+    let mut a = IntercityApi::new(&fixture_world(&["suo", "mtn"])).unwrap();
     a.set_chunk(MARKET_CHUNK);
     a.set_network_ll(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
     solve_all(&mut a);

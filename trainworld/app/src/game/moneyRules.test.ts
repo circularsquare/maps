@@ -202,7 +202,7 @@ const { TRACK_SPECS } = await import("./trackSpecs");
 const { wearShare } = await import("./runningCost");
 const rates = { economy: 100, upkeepTrackKm: 350, upkeepViaductKm: 500, upkeepCutKm: 1000, upkeepBoredKm: 1300, upkeepSingle: 0.6 };
 const uncut = [35, 50, 100, 130], cut = [15, 30, 80, 110];
-const kindRates = { regular: cut, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: uncut, monorail: cut, rubberTyred: cut, cable: uncut };
+const kindRates = { regular: cut, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: uncut, monorail: cut, rubberTyred: cut, cable: uncut, maglev: [85, 130, 280, 370] };
 for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((level, k) => {
   for (const [tracks, share] of [[2, 1], [1, 0.6]]) {
     const got = edgeUpkeepAt({ built: true, tracks, kind: TRACK_SPECS[name as keyof typeof TRACK_SPECS].id, lengthM: 1000, levelMin: level, levelMax: level }, rates) / 1000;
@@ -211,6 +211,11 @@ for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((le
 });
 {
   const [lng, lat] = CITIES.find((c) => c.country === "IN")!.center, india = stationZone({ ...stations[0], lng, lat } as never)!;
+  // docs/track-and-service.md "Blueprint, trains and running costs"
+  const { lineRunFactorOf, runFactorOf } = await import("./income");
+  const shares: [string, number][] = [[india, 1]], country = () => "IN";
+  assert(lineRunFactorOf("maglev", shares, country) === 1, "maglev uses world prices");
+  assert(lineRunFactorOf("train", shares, country) === runFactorOf(shares, country), "ordinary trains use local prices");
   // trains of 8 cars at $4 a km and $2 a car-km, day money, by the hour
   const km = 100 * 10, anHour = km * (4 + 2 * 8) * 100 / 24;
   for (const [type, perKm] of [["train", 50], ["tram", 25], [undefined, 0]] as const) {

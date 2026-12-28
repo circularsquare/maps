@@ -7,7 +7,7 @@
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
-//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] (after restarting your Vite)
+//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] (same Vite cache; stop and start after edits)
 //   node trainworld/checks/play.mjs status | stop
 //
 // `--port` is your Vite's; leave it out when this tree has one game open. Quoting: from Git Bash the calls in
@@ -66,9 +66,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { alive, gameProcess, playStates } from './lib/play-state.mjs';
+import { PLAY_DIR, alive, gameProcess, playStates } from './lib/play-state.mjs';
 import { randomBytes } from 'node:crypto';
-import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
@@ -79,7 +78,7 @@ import { openTask } from './twpaths.mjs';
 
 const ME = fileURLToPath(import.meta.url);
 const TREE = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
-const DIR = join(tmpdir(), 'tw-play');
+const DIR = PLAY_DIR;
 const { statePath, readState, removeState, game, games } = playStates(DIR);
 const logPath = (port) => join(DIR, `${port}.log`);
 const OUT_CAP = 3000;
@@ -161,6 +160,24 @@ function checkBannerTask(opt) {
 
 // ---- the commands
 
+export async function refreshDevServer(port, fetchFn = fetch) {
+  if (port === 8800) return { ok: true, skipped: true };
+  let r;
+  try {
+    r = await fetchFn(`http://localhost:${port}/__fresh`, {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (e) {
+    return { ok: false, error: `dev server refresh on :${port} failed: ${e.message}` };
+  }
+  if (r.status === 404) return { ok: true, skipped: true };
+  if (r.ok) return { ok: true };
+  const body = await r.json().catch(() => null);
+  return { ok: false, error: body?.error ?? `dev server refresh on :${port} failed: HTTP ${r.status}` };
+}
+
 async function start({ pos, opt }) {
   const env = { ...process.env };
   if ('ready' in opt) {
@@ -185,6 +202,10 @@ async function start({ pos, opt }) {
   // the page ("New York could not load", each ghost waiting on a mask that never comes)
   if (base && port !== 8800) fail(`--base is for 8800's build; a Vite on :${port} serves the game at its root`);
   try { await fetch(url, { signal: AbortSignal.timeout(5000) }); } catch { fail(`no Vite on :${port}: node trainworld/checks/dev-nowatch.mjs ${port}`); }
+  if (port !== 8800) {
+    const fresh = await refreshDevServer(port);
+    if (!fresh.ok) fail(fresh.error);
+  }
   mkdirSync(DIR, { recursive: true });
   const fd = openSync(logPath(port), 'w');
   const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30), bannerTask };

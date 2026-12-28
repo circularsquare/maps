@@ -267,7 +267,7 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// Level 18 (T-7959): a piece's corners have no levels, and after them come its ramps (`EdgeData::ramps`): a count, then per
 /// ramp where it starts and its length in 0.1 mm and the level it reaches; the planned pieces of `LMP1` the same. Below it a
 /// load places the ramps from the corners' levels, once (`decide_ramps`).
-pub const BODY_LEVEL: u32 = RAMPS_BODY_LEVEL;
+pub const BODY_LEVEL: u32 = KIND_BODY_LEVEL;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -309,6 +309,7 @@ const BRANCH_BIT: u32 = OPEN_BIT + 2;
 const _: () = assert!(BODY_LEVEL as u64 >= BRANCH_BODY_LEVEL);
 /// The body level from which a piece's ramps are stored where they lie (T-7959).
 const RAMPS_BODY_LEVEL: u32 = 18;
+const KIND_BODY_LEVEL: u32 = 19;
 const _: () = assert!(BODY_LEVEL >= RAMPS_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.

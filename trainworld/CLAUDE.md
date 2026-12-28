@@ -42,7 +42,7 @@ Everything else you decide. Say in your report what you chose and why when someo
 | File | Holds | Who edits |
 |---|---|---|
 | `SPEC.md` | What the game is and how it works, **as of now**, in summary | agents, rewritten in place |
-| `docs/` | The spec in detail, one file per area (indexes: `interface.md`, `demand.md`); `adding-a-country.md`, `world-run.md`, `data-register.md`, `code-map.md`, `code-tour.md` (the parts and how data moves) | agents |
+| `docs/` | The spec in detail, one file per area (indexes: `interface.md`, `demand-rules.md`); `adding-a-country.md`, `world-run.md`, `data-register.md`, `code-map.md`, `code-tour.md` (the parts and how data moves) | agents |
 | `wiki/` | Pages for a curious player; how to edit: `wiki/RULES.md` | agents |
 | `TASKS.md` | Open work, by priority | orchestrators |
 | `LINES.md` | Anita's lines: the conceptual units tasks group into, by area | orchestrators |
@@ -142,7 +142,7 @@ Everything else you decide. Say in your report what you chose and why when someo
 - **The whole world**, a low-fidelity global build (tier 0) everywhere first; tailoring country by country later,
   popular countries first.
 - **Demand is simple on purpose**: sensible and fun over fitting real cities. Before demand work read "Principles" at the top of
-  `docs/demand.md`; a demand task states its "done when" before the first run and stops when it is met.
+  `docs/demand-rules.md`; a demand task states its "done when" before the first run and stops when it is met.
 - **A save that is still loading is a game in use** (Anita 12-26): the loading card doesn't cover the map. The player sees the map around it,
   pans it, and can close the card to build while trips calculate. On a big save that lasts minutes. Never hold back, skip or leave broken
   something on the map because the card is up.

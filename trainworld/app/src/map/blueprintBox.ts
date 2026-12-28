@@ -20,7 +20,7 @@ import type { PickShape } from "./rendererParts";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
 import { pointClick } from "./toolPoint";
-import { designSpeed, display, highSpeed, selection, selectMode, tool } from "../game/ui";
+import { reshapeSettings, display, selection, selectMode, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
@@ -29,7 +29,7 @@ import { dragAhead } from "../game/pieceAhead";
 import { effect } from "@preact/signals";
 import { kAtY, simplifyLine, toLocal } from "./geo";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { drawnEach, midOf, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
+import { drawnEach, midOf, dragTrack, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Tools } from "./tools";
@@ -78,7 +78,7 @@ export class BlueprintBox {
   private pan: { x0: number; y0: number; x: number; y: number; moved: boolean; right: boolean } | null = null;
   /** T-475: a press on a picked node or picked track moves every movable node of the pick; `px, py`
    * the pointer, `preview` the last answer (T-1869: its curve speeds and why not are shown) */
-  private move: { x0: number; y0: number; nodes: number[]; at: { x: number; y: number }; dx: number; dy: number; moved: boolean; ok: boolean; issues: string[]; px?: number; py?: number; preview?: PreviewAnswer } | null = null;
+  private move: { x0: number; y0: number; nodes: number[]; at: { x: number; y: number }; dx: number; dy: number; moved: boolean; ok: boolean; issues: string[]; px?: number; py?: number; preview?: PreviewAnswer; track?: ReturnType<typeof dragTrack> } | null = null;
   /** T-1869: a square on every movable node of the pick, following a drag; the curves' speeds and
    * why it cannot be moved while dragging */
   private marks: HTMLDivElement;
@@ -149,7 +149,7 @@ export class BlueprintBox {
     }
     for (let i = k; i < this.squares.length; i++) this.squares[i].style.display = "none";
     const pv = m?.preview;
-    this.labels.place(pv ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts)) : [],(x, y) => this.overlay.toScreen(x, y), cw, ch);
+    this.labels.place(pv ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts, m.track!.vCapKmh)) : [],(x, y) => this.overlay.toScreen(x, y), cw, ch);
     if (m && pv && !pv.ok && m.px !== undefined) {
       this.tag.textContent = describeIssues(pv.issues) || t("blueprintBox.cannotMove");
       this.tag.style.display = "";
@@ -441,7 +441,10 @@ export class BlueprintBox {
 
   private moveTo(m: NonNullable<BlueprintBox["move"]>, x: number, y: number) {
     if (!m.moved && Math.hypot(x - m.x0, y - m.y0) < CLICK_PX) return;
-    if (!m.moved) setGrabbing(true);
+    if (!m.moved) {
+      setGrabbing(true);
+      m.track = dragTrack(world.peek()?.edges ?? [], m.nodes);
+    }
     m.moved = true;
     const ll = this.map.unproject([x, y]);
     const p = lngLatToPack(ll.lng, ll.lat);
@@ -454,7 +457,7 @@ export class BlueprintBox {
       m.ok = a.ok;
       m.issues = a.issues;
       m.preview = a;
-      this.overlay.renderer.setPreview(previewStrokes(a, !!world.peek()?.edges.some((x) => x.hsr && (m.nodes.includes(x.a) || m.nodes.includes(x.b)))));
+      this.overlay.renderer.setPreview(previewStrokes(a, m.track!));
       this.overlay.invalidate();
       this.place();
     });
@@ -472,13 +475,13 @@ export class BlueprintBox {
       } else {
         this.client.dropPreview();
         const w = world.peek(), touching = w?.edges.filter((x) => m.nodes.includes(x.a) || m.nodes.includes(x.b)) ?? [];
-        const strokes = m.preview?.ok ? previewStrokes(m.preview, touching.some((x) => x.hsr)) : null;
+        const strokes = m.preview?.ok ? previewStrokes(m.preview, m.track!) : null;
         const stByNum = w ? stationsByNum(w) : null;
         const usesPlan = !!w && m.nodes.some((id) => {
           const nd = w.nodes.get(id);
           return !!(nd && (nd.builtPorts > 0 || stByNum?.get(id)?.built || isNodeInMovePlan(w.movePlan, id)));
         });
-        const a = await dragAhead(strokes, usesPlan ? [] : touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek(), hsr: highSpeed.peek() }));
+        const a = await dragAhead(strokes, usesPlan ? [] : touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, ...reshapeSettings() }));
         if (!a.ok && !a.issues.length) say(m.issues.length ? describeIssues(m.issues) : t("blueprintBox.cannotMoveThis"), true);
         this.endMove();
         return;

@@ -32,6 +32,7 @@ export const TRACK_TYPES = {
   tram: { type: "tram", mode: "tram", name: "toolBar.tram", priceTip: "toolBar.priceTipTram", icon: "tram", colour: "tram", kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false },
   monorail: { type: "monorail", mode: "monorail", name: "toolBar.monorail", priceTip: "toolBar.priceTipMonorail", icon: "monorail", colour: "monorail", kind: TRACK_SPECS.monorail, look: "monorail", snaps: "rail", real: null, plain: false },
   rubberTyred: { type: "rubberTyred", mode: "rubberTyred", name: "toolBar.rubberTyred", priceTip: "toolBar.priceTipRubberTyred", icon: "rubberTyred", colour: "rubberTyred", kind: TRACK_SPECS.rubberTyred, look: "rubberTyred", snaps: "rail", real: null, plain: false },
+  maglev: { type: "maglev", mode: "maglev", name: "toolBar.maglev", priceTip: "toolBar.priceTipMaglev", icon: "maglev", colour: "maglev", kind: TRACK_SPECS.maglev, look: "maglev", snaps: "rail", real: null, plain: false },
   busway: { type: "busway", mode: "bus", name: "toolBar.busway", priceTip: "toolBar.priceTipBusway", icon: "brt", colour: "brt", kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true },
 } as const satisfies Record<PropertyKey, {
   type: PropertyKey; mode: TransitMode; name: MessageKey; priceTip: MessageKey; icon: keyof typeof Icon; colour: keyof typeof MODE_ICON_COLOURS;
@@ -45,7 +46,7 @@ export const drawingSpec = (type: TrackType, street = false) =>
 const rows = byId.map(spec => Object.values(TRACK_TYPES).find(row => row.kind === spec)
   ?? (spec.family === TRACK_SPECS.tram.family ? TRACK_TYPES.tram : TRACK_TYPES[2]));
 export const trackLook = (e: Piece) => rows[specOf(e).id].look;
-export const trackMode = (e: Piece): TransitMode => rows[specOf(e).id].mode;
+export const trackMode = (e: Piece) => rows[specOf(e).id].mode;
 
 /** T-4711: a table by level's value (-5 to +5, index level + 5) at any level: past its ends its outermost step again for
  * each level further (sim `at_level`). */

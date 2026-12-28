@@ -1,4 +1,4 @@
-// Kinds of day (T-260, T-262, docs/demand-timing.md): weekday, Saturday and Sunday. The calendar is
+// Kinds of day (T-260, T-262, docs/demand-rules.md "Calendar"): weekday, Saturday and Sunday. The calendar is
 // `day_kind_at` in sim/src/track/params.rs (the boarding account reads it); this is its copy for
 // the main thread and the clock worker. Game day 1, a new game's first, is a Monday, so days 6 and
 // 7 of each week are Saturday and Sunday where a place's country says nothing else (its holidays

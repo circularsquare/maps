@@ -26,6 +26,7 @@
    - its platforms need the tracks pushed apart, and another track or platform is in the way
    - it sits where more than two tracks meet, or where tram track meets rail
    - there is already a station there
+   - the track there has a move that isn't constructed or discarded yet
    - the track is the wrong kind for it: train stations go on train and high-speed track, tram stops on tram track, bus stations on busways
    - an island platform on single track, or a platform where every track already has one
    - platform on a slope or across another track, track curves too tightly, platform shorter or longer than its kind allows, ground station over water, not enough money

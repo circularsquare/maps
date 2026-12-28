@@ -10,9 +10,10 @@ import { weekdayCost } from "./runningCost";
 import { lineGeo, type Income, type LineMoney } from "./moneyRules";
 import { PERIOD_HOURS, PERIODS } from "./periods";
 import type { Shares } from "./regionRules";
-import { runFactorOf } from "./income";
+import { lineRunFactorOf } from "./income";
 import { stopsById } from "./stops";
 import { zonesIn } from "./zonePlace";
+import type { TrainType } from "./trainTypes";
 import type { LineInput, WorldView } from "./types";
 
 export const POINTS_PER_TRIP = 20;
@@ -151,21 +152,22 @@ export function coverFor(w: WorldView, inc: Income, dv: DemandView | null | unde
   const cover = new Map<number, number>();
   const next = new Map<string, CoverLine>();
   for (const l of w.save.lines) {
-    if (w.lineStats[l.id]?.status !== "running") continue;
+    const st = w.lineStats[l.id];
+    if (st?.status !== "running") continue;
     const money = inc.lines.get(l.id), dm = dv?.lines.get(l.id), runShares = shares.get(l.num)?.run;
     let e = last?.get(l.id);
-    if (!e || e.money !== money || e.dm !== dm || e.l !== l || e.runShares !== runShares) e = coverLine(l, money, dm, runShares);
+    if (!e || e.money !== money || e.dm !== dm || e.l !== l || e.runShares !== runShares || e.type !== st.type) e = coverLine(st.type, l, money, dm, runShares);
     next.set(l.id, e);
     cover.set(l.num, e.cover);
   }
   return { cover, next };
 }
-export type CoverLine = { l: LineInput; money: LineMoney | undefined; dm: LineDemand | undefined; runShares: Shares | undefined; cover: number };
-function coverLine(l: LineInput, money: LineMoney | undefined, dm: LineDemand | undefined, runShares: Shares | undefined): CoverLine {
+export type CoverLine = { type: TrainType | undefined; l: LineInput; money: LineMoney | undefined; dm: LineDemand | undefined; runShares: Shares | undefined; cover: number };
+function coverLine(type: TrainType | undefined, l: LineInput, money: LineMoney | undefined, dm: LineDemand | undefined, runShares: Shares | undefined): CoverLine {
   let fares = 0;
   money?.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
-  const run = weekdayCost(dm?.runCost ?? l.runCost, runFactorOf(runShares, zoneCountry));
-  return { l, money, dm, runShares, cover: run > 0 ? Math.max(0, Math.min(1, fares / run)) : 1 };
+  const run = weekdayCost(dm?.runCost ?? l.runCost, lineRunFactorOf(type, runShares, zoneCountry));
+  return { type, l, money, dm, runShares, cover: run > 0 ? Math.max(0, Math.min(1, fares / run)) : 1 };
 }
 
 /** Every running line's points per game hour, `[region, perHour[dayKind][period]]` by line number. */
