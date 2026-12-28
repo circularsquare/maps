@@ -1575,8 +1575,9 @@ covers), every train of that run and slot stands whole gaps more at that end, as
 train misses by (stored once per line, slot and end in `Network::line_end_k`, converted to seconds at the slot's weekday
 rate by `LineSvc::gaps_s`, over the reference weekday; a departure whose
 next is in another stretch of the day is left out, as the fleet changes there anyway, and so is a moved
-train, which fits its move into its own stand or runs the slot's timetable (the floor below), so moving one never changes
-the line's stand, round trip or fleet, T-5536; a run and slot whose every departure is moved has none to size it on and
+train, which fits its move into its own stand or runs the slot's timetable (the floor below), so its own waits never
+change the line's stand, round trip or fleet, T-5536, though the longer wait a move gives a neighboring train can add a
+gap; a run and slot whose every departure is moved has none to size it on and
 stands none, and its moved trains go through the per-train floor below). A whole gap
 moves no departure, so the waits stand: `LineSvc::round_trip_at` adds `k * gap` (on a headway slot, where
 the settle buys the trains: at 10/30, 11 trains to 12, and at an express phase where both directions miss, a gap at each
@@ -1591,10 +1592,13 @@ rate its stored wait made, so searching again can give another wait. Letting cou
 need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
-does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is
-moved, whose own version leaves it less than that at its last stop before the departure it really takes next (without
-counting stand a move adds, matching `hand_over`'s unmoved pairing) runs the slot's timetable alone (T-4546;
-`LineSvc::stand_left`, the same test as a move's range); every moved train is checked,
+does a pair of lines only one of which runs its own weekends. On any line, a moved train, one whose next departure is
+moved, or one timed to wait for or follow a train the player moved, whose own version leaves it less than that at its last stop
+before the departure it really takes next (without counting stand a move adds, matching `hand_over`'s unmoved pairing)
+runs the slot's timetable alone (T-4546, T-8028; `LineSvc::stand_left`, the same test as a move's range). A train no
+move touches keeps its own version. The one exception is a train beside a moved one, on a headway line, that the
+end-wait search of the same pass is sure to add a gap for (more gaps needed than are stored): the new wait has the line
+timed once more, which checks it again. Every moved train is checked,
 one moved earlier too, as `line_end_k` is sized without its own waits. `line_end_k` is in `timing::cluster_key`, so the second timing pass after a search
 times the moved trains on it. The lie (DECISIONS 2026-11-19): riders
 choose, and fleets are sized, on the averages, so in a direction whose phase is not the plan's best the
