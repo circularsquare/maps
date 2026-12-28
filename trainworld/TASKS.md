@@ -51,9 +51,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too (taking, 2026-12-28, agent t7241)
-  - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
-  - Goal: A city the lines reach settles without waiting for the whole save
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: T-7302's later landings free about 16 of the band record's 44 bytes per segment. First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
@@ -62,14 +59,17 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions (taking, 2026-12-28, agent t7794)
-  - Context: Step 1 is done (12-28): perf_bench shows our own arrays apart from the browser's memory. On the typical save arrays are 167 MB and the browser's own 461 MB of what was called native (628 MB), so the growth of December (about 581 to 750 MB, r-75fff466) sits mostly in the browser's own part. notes/T-7794.md.
+- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions (taking, 2026-12-28, agent t7794b)
+  - Context: Step 1 is in: perf_bench shows our arrays (167 MB on the typical save) apart from the browser's own memory. Two runs of one build gave 461 and 555 MB for the browser's own, so first see whether December's growth (581 to 750 MB, r-75fff466) is more than the spread between runs: three runs each of two builds. notes/T-7794.md.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-8085 [P3] {L:loading} {after:T-7302} Keep less of the drawn network in memory
   - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
+- T-8127 [P2] {L:loading} The city you look at shows figures while loading
+  - Context: {goal:P3} Measured for T-7241 on the big save: a city the lines reach shows no trips for about 140 s after panning there while the save loads; one they don't reach shows in 1.5 s. The first round holds everything back (canEstimateZone in demandClient.ts is off while loading). Players use the map then. notes/T-7241.md.
+  - Goal: While a save loads, the city on screen gets an estimate within seconds, marked as calculating, and the save isn't ready later
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -301,8 +301,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
-  - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
+- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water (taking, 2026-12-28, agent t6944b)
+  - Context: Looked at 12-28: Cadiz's isthmus, 200 m wide, is one piece in the pack, but the old town floats off in the schematic with water. Fukuoka's and Toronto's outer spits are already cut in the packs. Where the join is lost isn't proven: notes/T-6944.md. From anson-ryea's PR 54; skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
 - T-7628 [P1] {L:map-look} {waits:12-28 evening, two days after 0.5.2 went out} Count lost map graphics after the next release
@@ -490,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
+- T-7323 [P3] {L:checks} {waits:Anita's yes to delete both extra reads} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
