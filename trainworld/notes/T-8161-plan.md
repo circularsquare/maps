@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 11:15 (orchestrator, to t8161):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8161-T-8161-code-written-20261228111318790513-opus.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-28 11:27 (orchestrator, to t8161):** Only your report was refused, for length: 6,131 characters, the limit is 6,000. Change no code and run nothing again that passed on this exact code. Put the detail in notes/T-8161.md and send the report again in 10 to 30 short lines without file links: the rule, what changed, every check with its result, every string old -> new, anything left, Fate.
+
 **Decided 12-28 (orchestrator), these count over the text below:**
 - Two landings. This task is A; B is T-8166 (notes/T-8166-plan.md).
 - Add point says "A point needs 5 m of track on each side." and "Can't place a point on a ramp.": what is placed is named, as she asked. So `what` has five: station, junction, branch,

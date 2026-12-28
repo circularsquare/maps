@@ -118,9 +118,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
-- T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence
-  - Context: Anita, 12-28, on issues.crossing (three sentences): 'also this rejection is too verbose. we dont need to say all this.' It becomes 'One track is still on its ramp where they cross.' Other refusals of track and stations run as long or say what to do: a list old to new goes to her first (docs/text-style.md example 28).
-  - Goal: Every refusal says what is in the way in one short sentence, in all languages, and nothing about what to do.
 - T-8168 [P3] {L:small-fixes} Edit stops and the station panel name the same platform
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
@@ -240,7 +237,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6 (taking, 2026-12-28, agent t7883b)
+- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6
   - Context: Stages 1 to 3 are in: the simulation, towers and the drawing. Left (notes/T-7883.md): 4 button, words and prices; 5 trips; 6 docs and wiki.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
@@ -370,14 +367,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs
-  - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
-  - Goal: One function repairs old track for a save and for a paste
-  - Other: notes/T-7746-saves.md family 2
-- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
-  - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
-  - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
-  - Other: notes/T-7746-app-rest.md
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
@@ -446,17 +435,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
   - Context: Written by a cloud builder (d92ea18db, d2845985d on origin/claude/busy-meitner-43a701); its review says FIX 1 (artifacts/trainworld/review/cloud-T-8108-code-written-neon.md). A joint dropped on a built ramp is accepted and Construct then refuses. joints_follow refuses it with SplitPoint, as net/paths.rs does, plus a test. New tree once T-8057 is on master, Neon.
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
-- T-8126 [P3] {L:track-rework} {waits:T-8160 on master, which edits the lines beside it} A stop's station choices follow a new station nearby
+- T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby (taking, 2026-12-28, agent t8126)
   - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
   - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
 - T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
   - Context: Dale X, 12-27, read from his save: where trains turn past the station they stand at the arrival platform, then at the other. Boarding marks are read at the arrival platform only, so 'disembarking only' there closes the departure too: 14 ends. The fix opens 13; line 5 at Xinzhuang keeps a mark from T-8160's bug. Plan: notes/T-8157-plan.md
   - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
-- T-8160 [P2] {L:track-rework} Boarding only for one line leaves the others alone
-  - Context: Anita, 12-28: 'yeah boardong only should change juts that line.' Three players: setting it in one line's panel also changes the other lines stopping there. Two settings exist: the station's platform edges (T-3977) and the line's own stop (T-4013); see which one the panel's switch writes. Needs a short plan.
-  - Goal: Boarding only or getting off only, set for one line at a stop, leaves every other line there as it was.
 - T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing
-  - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' {after:T-8161} Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Landing B of notes/T-8161-plan.md, about 50 minutes, Neon.
+  - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Plan: notes/T-8166-plan.md, about 50 minutes, Neon.
   - Goal: Track that is already there can change to a level where it crosses other track flat, and the price has the crossing in it.
 - T-8174 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} Single tracks keep the direction they were laid with
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
@@ -474,6 +460,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
+  - Context: Anita, 12-28: 'it shows both the blueprinted double track like pre putting the station and post putting the station so it looks like theres 4 blueprinted tracks despite me only ever wanting to put 2'. Constructing gives the right result. In the live version too, since T-7230 (12-20).
+  - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
+  - Other: notes/T-8179-plan.md
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
