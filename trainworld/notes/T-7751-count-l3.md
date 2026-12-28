@@ -1,0 +1,48 @@
+# T-7751 landing 3: count first, then plan
+
+Track lead, 12-28 night, by reading master d5cd9ee98. Nothing was run. **This is a count, not a plan: no production code changes and nothing lands.** Paths are under `trainworld/sim/src/track/`.
+
+## Why a count
+
+Landing 3 was to give a line the crossover a stop click would lay, after track is drawn or constructed (T-7769, the rest of T-7406). By reading, much of the reason for it may be gone:
+
+- A stop click already lays a crossover that saves over 20 s (D1), so a line made with automatic crossovers on has one before anyone draws track past its end.
+- Landing 1 gives a line the crossover when a drawing connects it. T-8078 plans the one a line needs when something is drawn across its turn. T-7960 moves a line onto a shorter way when its track is built.
+- The three players behind T-7769 (12-24) were on 0.5 or before. Why the London line had no crossover was never found: kept from 0.4, no room, or the setting off (`two-way-stations-2026-12-24.md`, last part).
+
+So first: **how many lines in real saves would still gain a crossover, and why don't they have it?**
+
+## What to count
+
+One throwaway tree on current master, a temporary function and prints, taken out again. Every save in `artifacts/trainworld/held-saves/saves/` and the two players' saves. Work on copies in memory; write no save. Anything over 2 cores claims them first.
+
+**1. What a stop click would give each line.** `check_detour_offer` (`wasm/detour.rs`) already does this for one line: the round trip now, the trip the search promises with crossovers, and the trip after laying them on a sketch. Run its middle part for every rail and tram line that has a route: skip its two early tests (hops changed, `is_detour`), set no offer, and undo the sketch. Automatic crossovers on. Print a row where crossovers were laid, or were promised and refused:
+
+`save | version the save was started on, if it says | line | running or planned | exact stops | auto crossovers in the save | seconds now | seconds promised | seconds after laying | crossovers laid | where: at an end, or partway | does the line now turn past its last stop, and how many metres past | refused: which stop`
+
+Then the sums: lines gaining over 20 s for each crossover laid; of those, how many turn past their last stop now; how many are on saves started before 0.5; how many saves.
+
+**2. The promise against the result.** From the same rows: every line where the trip after laying is over 20 s slower than promised. `T-8078-plan.md` section 4 has one (461.7 s promised, 515.6 s real), and its cause was never traced. For the worst two, name the part of the trip that differs.
+
+**3. Cases by name.** Say for each what the search offers now, and if nothing, which question says no:
+- C19 L19 (18.4 m free, needs 19.6), C19 L42, ifh2gg37 L7, S29 L29 (20 m free, needs 28), from `T-7960.md`. Landing 2 asks for a tight fit first, so some may be cured.
+- Warsaw line 4 (day 357 and day 378 saves): its round trip is 36.0 km where 20.0 would do (`T-8078-trial.md`, on `origin/claude/exciting-mccarthy-omjkke`). In that trial, setting stops again hit the test-only check `assert_price` in both Warsaw saves and Sao Paulo, on master's code too: skip that check in the tree and say where it hits.
+- world-sandbox line 4 (`T-7960.md`).
+
+**4. Lines that Construct would stop.** On each save with something planned: construct everything, and list running lines that had a route and have none after. Once with automatic crossovers as the save has them, once with them off. For each line: what was constructed across its turn, and why no crossover came along. This is for T-8078 landing 2 (Construct asks first): I won't ask Anita before I know how often it still happens.
+
+**5. T-7970.** `artifacts/trainworld/scratch/t7970/count.mjs` with its five clicks, on master as it is: laying, whole click, number of searches. For 60:5515:1:0 and 0:3 also what the largest three parts of the rest are. Its goal is 173 -> about 77 G for the trial build; landing 1 left the laying at 83.3 and 33.6 G.
+
+Order: 5 and 3 first (quick), then 1 with 2, then 4. If a save takes over 5 minutes in part 1, print what is there, skip to the next and name it.
+
+## What I do with it
+
+- **Part 1 finds lines on saves started on 0.5 or later that gain over 20 s**: I plan landing 3 for exactly that shape, under D1 as it stands: an edit that moves a line onto new track gives it what a stop click would. Laid without asking, as a stop click does, and no new window.
+- **Only old saves, or only lines whose player turned the crossovers off or took one away**: nothing is built. T-7751 closes with this table as the reason, and T-7769 with it.
+- **Part 2 finds more than a stray case**: that comes first, since a wrong promise lays crossovers nobody needs.
+- **Part 4 finds none**: T-8078's landing 2 is dropped as a proposal of mine, and Anita isn't asked. Some: I ask her with a real line as the example.
+- **Part 5**: close T-7970, or say what is left.
+
+Not part of this: T-6903's message for a Terminal and T-6898 (honest reasons, small, their own landing), T-7338 (until a player meets it).
+
+Report: the tables in `notes/T-7751-count-l3-result.md`, and the sums in the report. No opinion needed on what to build.
