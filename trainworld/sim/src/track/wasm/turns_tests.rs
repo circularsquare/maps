@@ -613,7 +613,7 @@ fn check_saved_detours(mut a: TrackApi) {
         let mut d = a.w.net.line_data(l).unwrap();
         d.circuit.retain_vias(|_, _| false);
         if l == 1 {
-            d.circuit.restand(|runs| runs[0][1].pin = crate::track::runs::Pin::Pinned);
+            d.circuit.change_stop(0, 1, |s| s.pin = crate::track::runs::Pin::Pinned);
         }
         a.w.net.set_line(l, Some(d)).unwrap();
     }

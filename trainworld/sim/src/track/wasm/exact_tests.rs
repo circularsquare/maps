@@ -68,7 +68,7 @@ fn picks_survive_stop_list_edits() {
                 assert_eq!(run[0], RunStop { pin: crate::track::runs::Pin::Auto, ..*arriving });
             }
             for (i, s) in old.iter().enumerate().filter(|(_, s)| s.is_pinned()) {
-                // R22 gives a new departing end the arriving run's platform.
+                // A run starts at the platform the other one ends at.
                 if super::platforms::leave_copy(old, i, false) || (open && run[0].node == s.node) {
                     continue;
                 }
@@ -103,7 +103,7 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
     }
     d.circuit.update_runs(net, |runs| runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect());
     if !crate::track::net::CycleInput::on_track(net, id, &mut d, crate::track::net::View::Planned) { return 1; }
-    d.circuit.restand(|runs| for rs in &mut runs[1] {
+    d.circuit.update_runs(&t.w.net, |runs| for rs in &mut runs[1] {
         rs.pin = crate::track::runs::Pin::Pinned;
     });
     t.run(Op::Line { id, data: Some(d) })
@@ -540,7 +540,7 @@ fn a_part_built_asymmetric_exact_line_waits_for_construct() {
     assert_eq!(run1_path, stored_path, "return path matches stored return");
 }
 
-/// T-6017 (R22, R48): a station click (`add_stop`) on an exact line pins the new stop at the side and platform it
+/// T-6017 (R48): a station click (`add_stop`) on an exact line pins the new stop at the side and platform it
 /// first runs at; making another platform cheaper moves a non-exact copy but keeps the exact stop fixed; removing the
 /// way into that platform breaks the exact line instead of moving it.
 #[test]
@@ -612,7 +612,7 @@ fn others_kept(before: &crate::track::runs::Runs, after: &crate::track::runs::Ru
     }
 }
 
-/// T-6019 (R22, audit row 1): on an exact line on a double with no room for crossovers, clicking the other track's
+/// T-6019 (audit row 1): on an exact line on a double with no room for crossovers, clicking the other track's
 /// platform at East keeps West and both East picks even when there is no route between them.
 #[test]
 fn t6019_exact_end_click_keeps_far_end() {
@@ -641,7 +641,7 @@ fn t6019_exact_end_click_keeps_far_end() {
     assert!(after.iter().flatten().any(|s| s.is_pinned() && s.plat_key() == (east, east_r0.side, Some(other_place))));
 }
 
-/// T-6030 (R22), T-7864: extending an exact line past a shared end leaves the former end the one stop it was, on the way
+/// T-6030, T-7864: extending an exact line past a shared end leaves the former end the one stop it was, on the way
 /// to East, with its side, place and pin; both shared ends store their departing copy as Auto.
 #[test]
 fn t6030_shared_end_pin_stored_once() {
@@ -669,7 +669,7 @@ fn t6030_shared_end_pin_stored_once() {
     assert!(!runs[1][0].is_pinned(), "run 1's first (departing copy) is Auto");
 }
 
-/// T-6019 (R22, audit row 4): on an exact line, clicking a mid stop's other platform when existing track reaches it
+/// T-6019 (audit row 4): on an exact line, clicking a mid stop's other platform when existing track reaches it
 /// only by reversing partway takes the click directly (no refusal or crossover offer), keeps all other stops fixed, and
 /// increases partway reversals.
 #[test]
@@ -1191,9 +1191,9 @@ fn t7152_facing_stand_by_axis_and_side_set_kept() {
 
     // A pinned stop with side already set (even without place) keeps its side and pin.
     let kept = RunStop::pinned(mid, from_e.0, None);
-    let mut runs = [vec![RunStop::auto(west), kept], vec![]];
-    let _ = crate::track::runs::fill_exact_blanks(&a.w.net, &mut runs, false);
-    assert_eq!(runs[0][1], kept, "side-set pinned stop is never overwritten");
+    let mut line = crate::track::net::Circuit::new([vec![RunStop::auto(west), kept], vec![]]);
+    let _ = crate::track::runs::fill_exact_blanks(&a.w.net, &mut line, false);
+    assert_eq!(line.runs()[0][1], kept, "side-set pinned stop is never overwritten");
 }
 
 /// T-7162: stop clicks never refuse for no route — `+ after` on an unrouted exact line with no track between commits
@@ -1277,9 +1277,9 @@ fn t7198_duplicate_platform_names_its_reason() {
     assert_eq!(s.a.set_line_exact(s.line, true), 0);
     let mut d = s.a.w.net.line_data(s.line).unwrap();
     let mid = RunStop::pinned(s.mid, 0, Some(0));
-    d.circuit.restand(|runs| for run in runs {
-        run[1] = mid;
-    });
+    for r in 0..2 {
+        d.circuit.change_stop(r, 1, |s| *s = mid);
+    }
     let failed = Err(super::platforms::PlatReach::NoRoute);
     assert_ne!(s.a.finish_line_edit(s.line, d, false, false, super::crossovers::EditKind::Add, failed), 0);
     assert_eq!(s.a.issue_kinds(), "PlatformTwice");
@@ -1353,13 +1353,13 @@ fn laps(d: &LineData) -> Vec<Vec<crate::track::runs::RunStop>> {
 }
 
 /// Fails unless a click left every other stop of an exact line where it was: it put in, moved or took off one stop, or on a
-/// whole station (`station`) only that one's. The runs must meet already, so that `share_ends` finds nothing to add.
+/// whole station (`station`) only that one's. The runs must meet already, with nothing left to add at an end.
 pub(crate) fn only_clicked_changed(before: &LineData, after: &LineData, station: Option<u32>) {
     use crate::track::runs::{exact_closed, share_ends, RunStop};
     if !before.exact || !after.exact || exact_closed(&before.circuit.runs()[0]) != exact_closed(&after.circuit.runs()[0]) {
         return;
     }
-    let mut shared = after.circuit.runs().clone();
+    let mut shared = crate::track::net::Circuit::new(after.circuit.runs().clone()).runs().clone();
     share_ends(&mut shared, after.loop_kind);
     assert_eq!(&shared, after.circuit.runs(), "the runs don't meet, before {:?}", before.circuit.runs());
 

@@ -71,7 +71,7 @@ fn ring_run(n: usize, [a, b]: [usize; 2], i: usize) -> usize {
 }
 
 /// The two runs of a ring of stops with its `ends` as the line's, and the run and index each stop is left from. An end's
-/// pin is stored on its arriving copy (R22). An end open to any platform that is one no longer keeps the platform it had.
+/// pin is stored on its arriving copy. An end open to any platform that is one no longer keeps the platform it had.
 pub fn cut(stops: &[RunStop], ends: [usize; 2]) -> (Runs, Vec<(usize, usize)>) {
     let (n, a) = (stops.len(), ends[0]);
     if n == 0 {
@@ -252,7 +252,14 @@ impl LineData {
 
     /// Take off every stop `keep(run, index, stop)` refuses, an end asked for by its arriving copy. Returns whether any went.
     pub(crate) fn drop_stops(&mut self, net: &Network, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
-        let Some(ring) = ring(&self.circuit) else { return self.circuit.update_runs(net, |runs| drop_stops_where(runs, self.exact, keep)) };
+        let Some(ring) = ring(&self.circuit) else {
+            let was = self.circuit.clone();
+            let keep = |r: usize, i: usize, _: &RunStop| {
+                let (r, i) = was.arrival(r, i);
+                keep(r, i, &was.runs()[r][i])
+            };
+            return self.circuit.update_runs(net, |runs| drop_stops_where(runs, self.exact, keep));
+        };
         let edit = ring.without(self.exact, |i| keep(ring.at[i].0, ring.at[i].1, &ring.stops[i]));
         *self = self.recut(net, &ring, &edit, None);
         edit.stops.len() < ring.stops.len()

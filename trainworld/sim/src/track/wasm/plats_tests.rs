@@ -1089,7 +1089,7 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
         let balloon = d.balloon();
         for r in 0..2 {
             for i in 0..d.circuit.runs()[r].len() {
-                if exact_stop_blank(d.circuit.runs(), r, i, balloon) {
+                if exact_stop_blank(&d.circuit, r, i, balloon) {
                     assert!(
                         a.w.net.facing_stand(d.circuit.runs()[r][i].node, i.checked_sub(1).map(|k| d.circuit.runs()[r][k].node), (i + 1 < d.circuit.runs()[r].len()).then(|| d.circuit.runs()[r][i + 1].node)).is_none(),
                         "line {l} run {r}[{i}] still blank despite competing side: {:?}",

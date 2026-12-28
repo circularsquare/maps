@@ -1447,7 +1447,7 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
         assert_eq!(a.set_line_exact(line, true), 0, "{}", a.issues());
         assert_eq!(a.remove_exact_stop(line, 0, 1), 0, "{}", a.issues());
         let mut d = a.w.net.line_data(line).unwrap();
-        d.circuit.restand(|runs| runs[1][1].one = true);
+        d.circuit.change_stop(1, 1, |s| s.one = true);
         a.w.apply(Op::Line { id: line, data: Some(d) }).unwrap();
         assert_eq!(a.w.net.line_stops(line), [west, mid, east], "premise: the list has the way back's stop");
         let key = a.w.net.line_path(line).iter().copied().find(|&p| path_edge(p) == main).map(path_key).unwrap();
@@ -1608,7 +1608,7 @@ fn waypoints_keep_their_place() {
     // The line, its stops after the edit, and where its waypoints are then: none where no train can pass one.
     for (two_way, before, after, want) in [
         (both, ["AvBCDEAB", "BAEDCBA"], ["AXBCDEAB", "BAEDCBA"], Some(["AvXBCDEAB", "BAEDCBA"])),
-        (both, ["AvB", "BCAB"], ["AXB", "BCAB"], Some(["AvXB", "BCAB"])),
+        (both, ["AvB", "BCABA"], ["AXB", "BCABA"], Some(["AvXB", "BCABA"])),
         (both, ["AvBCA", "ACBA"], ["AXBCA", "ACBA"], Some(["AvXBCA", "ACBA"])),
         (both, ["OAvB", "BAO"], ["OB", "BO"], Some(["OvB", "BO"])),
         (both, ["OAvB", "BAO"], ["OA", "AO"], Some(["OvA", "AO"])),
