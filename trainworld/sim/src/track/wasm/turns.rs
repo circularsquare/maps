@@ -12,8 +12,9 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, TurnNeed, View};
-use crate::track::shunt::WalkAction;
+use crate::track::net::{slide_spot, Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, TurnNeed, View};
+use crate::track::pair_walk::placement::Walk;
+use crate::track::shunt::{FarTurn, WalkAction, XoStretch};
 use crate::track::stubturn::Passed;
 use crate::track::throat::BRANCH_CLEAR;
 use crate::track::world::TrackRemap;
@@ -174,8 +175,7 @@ pub(super) fn crossing_at(net: &Network, all: &[PathEntry], c: Candidate) -> Opt
 /// What a proposal asks for, so that it is known again once laying another crossover has split its piece.
 #[derive(Clone, Copy, PartialEq)]
 enum Asked {
-    /// A turn at a stop: the station, the side trains arrive by, the keys of the candidate's tracks, and whether it is past the stop.
-    Turn(u32, u8, [u8; 2], bool),
+    Turn(StopTurn),
     Other(Candidate),
 }
 
@@ -184,9 +184,13 @@ impl Asked {
         let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
         crossing_at(net, &all, c)
             .map(|i| (all[i], all[(i + 1) % all.len()]))
-            .filter(|&(p, q)| reverses(p, q) && net.platform_len(net.path_nodes(p).1) > 0)
-            .and_then(|(p, _)| Some(Self::Turn(net.path_nodes(p).1, net.arrive_side(p)?, [c.a_key, c.b_key], c.past_stop())))
-            .unwrap_or(Self::Other(c))
+            .filter(|&(p, q)| reverses(p, q))
+            .and_then(|(p, _)| c.turn_at(net, p))
+            .map_or(Self::Other(c), Self::Turn)
+    }
+
+    fn turn(self) -> Option<StopTurn> {
+        if let Self::Turn(t) = self { Some(t) } else { None }
     }
 }
 
@@ -489,7 +493,7 @@ impl TrackApi {
                     };
                     #[cfg(test)]
                     let pre_fits = (!c.past_stop() &&crate::track::net::bound_mode() == crate::track::net::Bound::Check)
-                        .then(|| self.w.net.turn_room(need.station, need.edge, need.dir_in, [need.slot_in, need.slot_out]).fits(facing, need.is_terminal));
+                        .then(|| self.w.net.turn_has_spot(&need, facing));
                     let line = (!c.past_stop()).then_some([all.as_slice(), &[][..]]);
                     let ok = self.lay_turn(&need, start, facing, built, cap, turn, &walks, line, out);
                     #[cfg(test)]
@@ -497,7 +501,7 @@ impl TrackApi {
                         if let Some(fits) = pre_fits {
                             assert!(
                                 fits,
-                                "lay_turn laid a crossover failing turn_room.fits(facing={facing}, terminal={}) at station {} edge {} dir {} slots [{}, {}]",
+                                "lay_turn laid a crossover failing turn_has_spot(facing={facing}, terminal={}) at station {} edge {} dir {} slots [{}, {}]",
                                 need.is_terminal, need.station, need.edge, need.dir_in, need.slot_in, need.slot_out
                             );
                         }
@@ -531,7 +535,7 @@ impl TrackApi {
         // On the approach the platform is at the exit of p. Past it the platform is at the entrance.
         let near_hi = (path_dir(p) == 1) ^ (turn && shunt.is_none());
         let spot = Fit::ORDER.into_iter().find_map(|fit| {
-            self.spot_on_piece(e, (w0, w1), slots, near_hi, None, None, shunt, fit).map(|s| (s, fit))
+            self.w.net.spot_on_piece(e, (w0, w1), slots, near_hi, None, None, shunt, fit).map(|s| (s, fit))
         });
         let Some(([lo, hi], fit)) = spot else { return false };
         #[cfg(test)]
@@ -666,7 +670,7 @@ impl TrackApi {
         let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), line, View::Planned);
         // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
         let nearest = |api: &Self| walks.iter().find_map(|&walk| {
-            Fit::ORDER.into_iter().find_map(|fit| api.spot_on_side(need.station, e, s, fwd, slots, cap, turn, fit, walk))
+            Fit::ORDER.into_iter().find_map(|fit| api.w.net.spot_on_side(need.station, e, s, fwd, slots, cap, turn, fit, walk))
         });
         let out_to = |edge: u32, span: [f64; 2]| net.walk_turnback_side(e, s, fwd, slots, Walk::Throat, |x| {
             if x.edge == edge { WalkAction::Take(x.dist + (span[usize::from(!x.fwd)] - x.start_s).abs()) } else { WalkAction::Continue }
@@ -704,7 +708,7 @@ impl TrackApi {
     fn lay_past_split(
         &mut self, station: u32, e: u32, s: f64, fwd: bool, slots: [usize; 2], trip: Option<&[PathEntry]>, built: bool, out: &mut Laid,
     ) -> bool {
-        let Some(spot) = Fit::ORDER.into_iter().find_map(|fit| self.spot_past_split(station, e, s, fwd, slots, trip, fit)) else {
+        let Some(spot) = Fit::ORDER.into_iter().find_map(|fit| self.w.net.spot_past_split(station, e, s, fwd, slots, trip, fit)) else {
             return false;
         };
         let net = &self.w.net;
@@ -768,6 +772,7 @@ impl TrackApi {
         // The seconds `n` more crossovers must save on closed cycle `b` to stay.
         let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { ((LAST_TRY_SAVES.0 * b.secs).min(LAST_TRY_SAVES.1) * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
+            cands.laid_for = laid_for.iter().filter_map(|x| x.0.turn()).collect();
             let mut now = read.past_splits(&out.ops[read_at..]);
             let mut existing = self.existing_cycle(&now, out, known);
             let since = out.singles.len() - mark_closed[5];

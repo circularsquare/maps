@@ -508,11 +508,12 @@ export type ToClock =
   /** T-531: how edit `seq`'s charge divides between regions */
   | { kind: "chargeShares"; seq: number; build: [string, number][]; trains: [string, number][] }
   /** demand's riders for the boarding account (T-164): `TrackApi.set_riders`'s packing, built by
-   * game/boarding.ts `packRiders` from the demand result, for one kind of day (T-260) */
-  | { kind: "riders"; packed: Float32Array; day: number; /** T-1255: `TrackApi.set_arrivals`'s packing, `packArrivals` */ arrive?: Float32Array }
+   * game/boarding.ts `packRiders` from the demand result, for one kind of day (T-260). `game`: the `gameStamp` whose line
+   * numbers it is in; another game's is dropped */
+  | { kind: "riders"; game: number; packed: Float32Array; day: number; /** T-1255: `TrackApi.set_arrivals`'s packing, `packArrivals` */ arrive?: Float32Array }
   /** `platformTransfers` for the solve shown (T-554), packed for `TrackApi.set_transfers`
-   * with line, run, stop and station node at each end, then daily riders */
-  | { kind: "transfers"; packed: Float32Array }
+   * with line, run, stop and station node at each end, then daily riders; `game` as for `riders` */
+  | { kind: "transfers"; game: number; packed: Float32Array }
   | TrafficWidths
   /** write the autosave now if anything changed (the page is being hidden or closed) */
   | { kind: "flush"; finalizeLine?: number }

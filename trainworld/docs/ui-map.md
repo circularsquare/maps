@@ -1261,11 +1261,9 @@ Below zoom 2.5 (`CITY_MARKS_MIN_ZOOM`: the whole world) there are no circles, no
 overview city bubbles [T-1046, T-1048, T-1049]. Shade and circles are hidden behind the start menu,
 and so are the city bubbles: the start menu's world map is blank. So is the map while a game opens
 (`mapBlank` in `game/loading.ts`): no shade, circles, zone outlines, outside shade, loading grey, city bubbles or labels
-over the basemap; they all arrive in one step, with no fade [T-1051]. The first game opened in a tab is on the map once its
+over the basemap; they all arrive in one step, with no fade [T-1051]. A game is on the map once its
 own network is [T-7914]: while trips calculate behind the card its bubbles are gray
-([demand-runtime.md](demand-runtime.md#the-first-drawing)), an opened city's in the zoomed out view too. A game opened
-after another in the same tab waits until the zone in view's first figures are in, a cached result, a rough solve's or an
-estimate [T-1533], or else until the card goes, since what the page holds until then is the last game's. The card
+([demand-runtime.md](demand-runtime.md#the-first-drawing)), an opened city's in the zoomed out view too. The card
 and the held clock stay until the final [T-347], or go with a cached result of the game's own network once that network is in [T-2560].
 
 ## Globe

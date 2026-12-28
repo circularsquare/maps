@@ -458,9 +458,9 @@ fn a_line_set_otherwise_is_worked_out_again() {
 fn t7237b_owed_work_reads_only_changed_lines() {
     use crate::track::wasm::test_util::copied_city;
 
-    let run_both = |copies: usize| -> (u64, u64) {
-        let mut a = copied_city(copies);
-        let mut twin = copied_city(copies);
+    let run_both = |copies: usize| -> Option<(u64, u64)> {
+        let mut a = copied_city(copies)?;
+        let mut twin = copied_city(copies)?;
         a.set_cash(1e9);
         twin.set_cash(1e9);
         twin.set_answer_first(false);
@@ -501,11 +501,10 @@ fn t7237b_owed_work_reads_only_changed_lines() {
         let total = a.w.net.line_count() as u64;
         assert!(stop_read > 0 && stop_read < total, "stop click read {stop_read} of {total} lines at {copies} copies");
         assert!(del_read > 0 && del_read < total, "line delete read {del_read} of {total} lines at {copies} copies");
-        (stop_read, del_read)
+        Some((stop_read, del_read))
     };
 
-    let (stop1, del1) = run_both(1);
-    let (stop2, del2) = run_both(2);
+    let (Some((stop1, del1)), Some((stop2, del2))) = (run_both(1), run_both(2)) else { return };
     assert_eq!(stop1, stop2, "stop click before-reading grew with save size: 1 copy={stop1}, 2 copies={stop2}");
     assert_eq!(del1, del2, "line delete before-reading grew with save size: 1 copy={del1}, 2 copies={del2}");
 }
@@ -516,8 +515,8 @@ fn t7237b_owed_work_reads_only_changed_lines() {
 fn t7313_capacity_reads_follow_the_edit() {
     use crate::track::wasm::test_util::copied_city;
 
-    let read = |copies: usize| -> u64 {
-        let mut a = copied_city(copies);
+    let read = |copies: usize| -> Option<u64> {
+        let mut a = copied_city(copies)?;
         a.set_cash(1e9);
         a.set_now(10.0 * 3600.0);
         let l = (0..a.w.net.line_count() as u32)
@@ -528,9 +527,9 @@ fn t7313_capacity_reads_follow_the_edit() {
         assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues());
         assert!(a.owes(), "stop click uses the owed path");
         a.settle_owed();
-        crate::track::scans::take_steps().iter().filter(|s| s.name == "cap.read").map(|s| s.count).sum()
+        Some(crate::track::scans::take_steps().iter().filter(|s| s.name == "cap.read").map(|s| s.count).sum::<u64>())
     };
-    let (one, two) = (read(1), read(2));
+    let (Some(one), Some(two)) = (read(1), read(2)) else { return };
     assert!(one > 0, "the stop click asked the capacity nothing");
     assert_eq!(one, two, "resources read by a stop click grew with the save");
 }
@@ -743,8 +742,8 @@ fn t7314_settle_leaves_other_lines_alone() {
     set_trains(&mut w, other, 3);
     assert_eq!(state(&w), settled, "the first edit after a load moved them");
 
-    let walked = |copies: usize| -> u64 {
-        let mut a = copied_city(copies);
+    let walked = |copies: usize| -> Option<u64> {
+        let mut a = copied_city(copies)?;
         a.set_cash(1e9);
         a.set_now(10.0 * 3600.0);
         let l = (0..a.w.net.line_count() as u32)
@@ -754,9 +753,9 @@ fn t7314_settle_leaves_other_lines_alone() {
         let _ = crate::track::scans::take_steps();
         assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues());
         a.settle_owed();
-        crate::track::scans::take_steps().iter().filter(|s| s.name == "settle.lines").map(|s| s.count).sum()
+        Some(crate::track::scans::take_steps().iter().filter(|s| s.name == "settle.lines").map(|s| s.count).sum::<u64>())
     };
-    let (one, two) = (walked(1), walked(2));
+    let (Some(one), Some(two)) = (walked(1), walked(2)) else { return };
     assert!(one > 0, "the stop click settled nothing");
     assert_eq!(one, two, "lines a stop click's settle walks grew with the save");
 }

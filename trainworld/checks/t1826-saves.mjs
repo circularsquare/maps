@@ -9,7 +9,8 @@
 //   node trainworld/checks/t1826-saves.mjs [url] [picture of its row, .png]     (from the maps root; default localhost:6189)
 // Prints PASS or FAIL lines and exits 1 on a failure. About six minutes.
 import { readFile } from 'node:fs/promises';
-import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, buildLine, ANGLE, NOISE } from './lib.mjs';
+import { join } from 'node:path';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, buildLine, ANGLE, NOISE, SAVES } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6189/';
 const NEWER = 'This game was saved on a newer game version. Reload the page to update.';
@@ -186,7 +187,7 @@ try {
   report('the save check calls a newer level "other"', checks === 'other', `(${checks})`);
 
   // T-7333: a tab still on 0.4 can hold the lease without converting its slot.
-  const tokyo = await readFile(new URL('./fixtures/t3302-tokyo-day60.save', import.meta.url));
+  const tokyo = await readFile(join(SAVES, 't3302-tokyo-day60.save'));
   const seed = async (key, mode, facts = { at: 1000 }) => {
     await b.evaluate(async ({ key, mode, facts, bytes }) => {
       const sf = await import('/src/workers/saveFile.ts');

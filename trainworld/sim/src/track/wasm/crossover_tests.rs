@@ -1197,8 +1197,7 @@ enum Across {
 
 /// T-8078 (R33): a line turning back past the join it came in by keeps running when a crossover, a branch or a station
 /// built there takes that turn away: its crossover at the join is planned when the thing is drawn and built along with it.
-#[test]
-fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
+pub(super) fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
     let things = [Across::Station, Across::Crossover([0, 1]), Across::Crossover([1, 0]), Across::Branch(0, 900.0), Across::Branch(1, -900.0)];
     // (the last with a station just behind the join too)
     let things = things.map(|t| (t, false)).into_iter().chain([(Across::Crossover([1, 0]), true)]);
@@ -1278,8 +1277,7 @@ fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
 
 /// T-8078 (R33): where something is drawn across a line's turn at both its ends, Construct at one end brings the crossover
 /// it needs there and leaves the other end's planned.
-#[test]
-fn t8078_construct_at_one_end_leaves_the_other_planned() {
+pub(super) fn t8078_construct_at_one_end_leaves_the_other_planned() {
     for slots in [[0, 1], [1, 0]] {
         let mut a = double_road(false, &[]);
         a.set_auto_crossovers(true);
@@ -1311,8 +1309,7 @@ fn t8078_construct_at_one_end_leaves_the_other_planned() {
 
 /// T-8078 (R33): a planned branch across a running line's turn takes nothing away when a later edit lays crossovers on the
 /// same piece, which makes the branch's junction real before the branch is built.
-#[test]
-fn t8078_a_planned_branch_takes_no_turn_once_its_junction_is_real() {
+pub(super) fn t8078_a_planned_branch_takes_no_turn_once_its_junction_is_real() {
     let mut a = double_road(true, &[]);
     crate::track::wasm::test_util::auto_off(&mut a);
     let end = stop_on(&mut a, [2500.0, 0.0]);

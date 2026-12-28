@@ -153,13 +153,13 @@ import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/Start
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
+import { ClockClient, clockWorkerStatus, manageSaveSlot, onLinesNumbered, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
 import { openingFrom, switchNow, type GameChoice } from "./workers/clockSaves";
 import { setStartFiles } from "./workers/startFiles";
 import { askWorkerFiles, clockTookMs, scriptAgain } from "./workers/workerWarm";
 import type { FileFailed } from "./workers/wholeFiles";
 import { language, t } from "./i18n";
-import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
+import { demandQuietWhat, demandStuckSince, linesNumbered, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
 import { modeColours } from "./game/palette";
@@ -1032,6 +1032,7 @@ render(h(ToolNotes, null), document.getElementById("tools-root")!);
 
 // ---- demand (the pool started at the top, or with the pick) ----
 onNetworkSnapshot(submitNetwork);
+onLinesNumbered(linesNumbered);
 onSaveRoom(saveRoom); // T-3869
 onTrackAhead((net) => {
   renderer.netVersion = -1;

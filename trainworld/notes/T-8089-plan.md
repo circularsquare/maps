@@ -54,6 +54,14 @@ Turned down: the average waits (above: more code and half the trips), holding th
 - **`a_moved_express_costs_its_local_no_trip`** asserts that some unmoved local went back to the average waits because of the move (`put_back > 0`). Fewer locals are late now. Then pick phases where some still are.
   If there are none, say so in the report: T-8028's part would be unneeded on count lines, and the track lead decides. Leave it in.
 
+## Settled after the build (track lead, 12-28 night; by reading)
+A late local that leaves a station before the train ahead on its own line (big save 27 -> 78 of 6,380, typical 0) is accepted, with no guard. The map
+never draws it past: `trainGuard.ts` holds a train behind the one ahead on its track, whatever the timetables say, on every line that shares track with another, and the lines this
+rule touches all do. It is drawn a little late and catches up, and its trip still runs. In the timetable two trains of one line swap places. A rule against it would have to work
+the trains out in order, each against the one before, for about 1 in 100.
+**Count before landing:** the longest time such a train leaves ahead of the other. Both wait for the same express, so it should be about one gap, a minute or two. Over 3 minutes: send that case to the
+track lead first.
+
 ## Report
 - Both saves before and after: late trains, trips lost, trains per line (must not change), how many locals leave under 60 s behind an express, and the most timetables a run and slot has.
 - **Stop and report** if the big save still loses over 260 trips, if any run and slot reaches 255 timetables, or if a train per line changes.

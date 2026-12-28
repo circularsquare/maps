@@ -1,6 +1,7 @@
 // docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, that figures with a hole
 // in them never reach the page, that a city left alone solves nothing by itself (T-7621), and when an edit held behind
-// a whole solve, a load's too (T-7944), goes and has its zone refined aside (T-7656); and when the map shows a game being opened (T-7914).
+// a whole solve, a load's too (T-7944), goes and has its zone refined aside (T-7656); "Whose figures
+// they are" (T-7920); and when the map shows a game being opened (T-7914).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
 
 import type { PopView } from "./demandClusters";
@@ -684,10 +685,138 @@ const clockAt = await import("../game/clock");
   }
 }
 
-// the first game opened in a tab is on the map from its own state, its figures still to come; for a later one the page still
-// holds the last game's, so the map waits for its figures (T-7914)
+// whose figures they are (docs/demand-runtime.md)
 {
-  const { choosing, gameLoadSeq, gameStateIn, holdForGameLoad, loadComplete, mapBlank, startGameWait, takeGameLoadHold, viewFiguresIn } = await import("../game/loading");
+  const { DemandClient } = await import("./demandClient");
+  const { demandByDay } = await import("../game/demand");
+  const { keyOf,serviceFromSnapshot } = await import("./demandClientCores");
+  type Snap = Parameters<InstanceType<typeof DemandClient>["submitNetwork"]>[0];
+  const snap = (base: number) => ({ version: 1, city: zone, stations: [], lines: [], fare: { base, perKm: 0.1 } }) as unknown as Snap;
+  const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const { submitNetwork, send, setAlone, linesNumbered } = DemandClient.prototype as unknown as { submitNetwork(s: Snap): void; send: unknown; setAlone: unknown; linesNumbered(repair: boolean): void };
+  const empty = () => demandByDay.peek().every((d) => !d.view && !d.cities.size);
+  /** (a busy machine takes longer than one `settled`) */
+  const until = async (done: () => boolean) => { for (let k = 0; k < 100 && !done(); k++) await settled(); };
+  /** a page showing the finished figures of `snap(1)`, one solve sent */
+  const opened = async () => {
+    const p = page(false), { h, result } = p;
+    const client = Object.assign(h, { submitNetwork, send, setAlone, linesNumbered, lastKey: "", pauseHolds: no });
+    Object.assign(h.packs, { ensure: () => h.solver.flush() });
+    h.packs.opened.add(zone);
+    const submit = (base: number) => client.submitNetwork(snap(base)), number = (repair = false) => client.linesNumbered(repair);
+    const rounds = (from: number, to: number, version = h.version) => { for (let r = from; r <= to; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: { [zone]: row(r) } }, version); };
+    submit(1);
+    rounds(0, ROUNDS);
+    await until(() => !!h.pub.settled);
+    assert(h.pub.days[0].view!.final && h.pub.settled, "the game's figures are finished");
+    return { ...p, submit, number, rounds, shown: demandByDay.peek() };
+  };
+  {
+    const { asked, submit, number, shown } = await opened();
+    number();
+    assert(empty(), "no figures show under a new numbering before its network comes");
+    submit(1);
+    assert(demandByDay.peek() === shown && asked() === 1, "the same network brings them back and is not solved again");
+  }
+  {
+    const { h, asked, submit, number, rounds } = await opened();
+    submit(2);
+    const { version } = h;
+    number();
+    rounds(0, ROUNDS);
+    await until(() => h.pub.settled?.version === version);
+    assert(empty(), "nor does what their solve ends with meanwhile");
+    submit(2);
+    assert(demandByDay.peek()[0].view?.version === version && asked() === 2, "which shows once that network comes");
+  }
+  {
+    const { h, asked, solves, result, submit, number, rounds, shown } = await opened();
+    submit(2);
+    assert(demandByDay.peek() === shown && asked() === 2,"an edit's solve leaves the figures");
+    const old = h.version;
+    rounds(0, 1, old);
+    number();
+    submit(3);
+    assert(empty() && !h.pub.settled, "another network empties them");
+    assert(asked() === 4 && solves[2].only?.length === 0 && !solves[3].only, "the workers stop the solve before it and start its own");
+    result(0, HOLE, old);
+    rounds(2, ROUNDS, old);
+    await settled();
+    assert(empty() && asked() === 4, "what the solve before it sends late shows nothing and starts nothing");
+    rounds(0, ROUNDS);
+    await until(() => !!h.pub.settled);
+    assert(demandByDay.peek()[0].view?.version === h.version,"the new network's own figures show");
+  }
+  {
+    // a publish under way as the new network comes: its days are being worked out
+    const { h, submit, number, rounds } = await opened(), { inSums } = h.queries as unknown as { inSums: (...a: unknown[]) => Promise<unknown> };
+    submit(2);
+    let go!: () => void, begun = false;
+    const wait = new Promise<void>((r) => { go = r; });
+    Object.assign(h.queries, { inSums: async (...a: unknown[]) => { begun = true; await wait; return inSums(...a); } });
+    rounds(0, ROUNDS);
+    await until(() => begun);
+    assert(begun, "the last solve's days are being worked out");
+    number();
+    submit(3);
+    go();
+    await settled();
+    assert(empty(), "they are not shown once done");
+  }
+  {
+    // a load's kept result ahead of its network
+    const { CACHE_FORMAT, canonical, DEMAND_KEY, toStored } = await import("./demandCache");
+    const { holdForGameLoad, loadComplete } = await import("../game/loading");
+    const { SPLIT } = await import("./exactSum");
+    /** a load begins over the game of `opened`, the kept result of `snap(base)` found; what then shows */
+    const ahead = async (p: Awaited<ReturnType<typeof opened>>, base: number) => {
+      const { h, shown } = p, svc = serviceFromSnapshot(snap(base));
+      Object.assign(h.packs, { nearOf: () => ({ near: [] }), wantsMarket: () => [], aheadHold: { release: none } });
+      const stored = { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: 1, flags: SPLIT === "plan" ? "" : `split=${SPLIT}`, packs: {}, at: 0, round: ROUNDS, days: toStored(shown, [], canonical(svc)) };
+      holdForGameLoad();
+      Object.assign(h.cache, { early: { svc, key: keyOf(svc) }, aheadDue: true });
+      await h.cache.tryCache(svc, stored as unknown as Parameters<typeof h.cache.tryCache>[1]);
+      return demandByDay.peek();
+    };
+    {
+      const p = await opened(), { h, asked, submit, number, rounds } = p;
+      submit(2);
+      rounds(0, ROUNDS);
+      const kept = await ahead(p, 3), sent = asked();
+      assert(h.cache.cacheShown() && demandUpdating.peek(), `it shows, still to be solved (${h.cache.cacheLog?.miss})`);
+      await settled();
+      assert(demandByDay.peek() === kept, "the last game's solve puts nothing in it");
+      number();
+      assert(demandByDay.peek() === kept, "it stays as its lines are numbered");
+      submit(3);
+      assert(demandByDay.peek() === kept && asked() === sent + 1, "and as its network comes, which is solved");
+    }
+    for (const [repair, what] of [[false, "a second load"], [true, "a repair"]] as const) {
+      const p = await opened(), { h, submit, number } = p;
+      await ahead(p, 3);
+      assert(h.cache.cacheShown(), "a first load's shows");
+      if (!repair) number();
+      number(repair);
+      assert(empty() && !h.cache.early, `${what} before its network came drops it`);
+      submit(4);
+      assert(empty(), "and it stays gone");
+    }
+    {
+      const p = await opened(), { h, asked, submit, number, shown } = p;
+      assert(!demandUpdating.peek(), "a finished game calculates nothing");
+      await ahead(p, 1);
+      assert(demandByDay.peek() === shown && h.cache.cacheLog?.miss === "in hand", "the kept result of the network in hand is not shown over its figures");
+      number();
+      submit(1);
+      assert(demandByDay.peek() === shown && asked() === 1 && !demandUpdating.peek(), "opened again, that game has its figures and calculates nothing");
+    }
+    loadComplete();
+  }
+}
+
+// a game is on the map from its own state, its figures still to come (T-7914)
+{
+  const { choosing, gameLoadSeq, gameStateIn, holdForGameLoad, loadComplete, mapBlank, startGameWait, takeGameLoadHold } = await import("../game/loading");
   holdForGameLoad(); // (as a page starts: held, no game picked yet)
   gameLoadSeq.value = 0;
   startGameWait("a");
@@ -703,10 +832,9 @@ const clockAt = await import("../game/clock");
   takeGameLoadHold();
   loadComplete();
   holdForGameLoad("b");
+  assert(mapBlank.peek(), "nor before a second game's");
   gameStateIn();
-  assert(mapBlank.peek(), "a second game stays off the map while its figures are not in");
-  viewFiguresIn();
-  assert(!mapBlank.peek(), "and shows with them");
+  assert(!mapBlank.peek(), "a second game shows from its state too");
 }
 
 console.log("demandKept.test.ts: ok");

@@ -22,8 +22,7 @@ import { isInactive } from "../game/inactiveCities";
 import { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame, focusMissing, sameResult, type BubbleAsk, type PurposeCells } from "../game/cityBubbles";
 import { DEMAND_DAY_PHRASE } from "../game/days";
 import { numberedAt } from "../workers/clockSaves";
-import { cellModes, cityCells, demandAskTurn, demandUpdating, flows, legsKey, retryStale, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
-import { gameDemandView } from "./gameDemand";
+import { cellModes, cityCells, demandAskTurn, demandUpdating, demandView, flows, legsKey, retryStale, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
 import { count, wholeDistance } from "../game/format";
 import { BUBBLE_ALPHA, bubbleSchemeKey, purposeColour3, purposeSchemeOn, setBubbleColours, setBubbleShade, shareUnknown } from "../game/palette";
 import { dealFlows } from "../game/farChunks";
@@ -62,7 +61,7 @@ export const commuterPick = signal<{ sel: Selection; totals: [number, number, nu
 
 /** T-1493: Homes or Destinations is on over a zone with figures whose bubbles are not drawn yet
  * (being asked for or built): the status tag says it is loading, as it does for the figures. */
-export const bubblesWaiting = computed(() => focusMissing.value && !cityOverview.value && !!gameDemandView.value);
+export const bubblesWaiting = computed(() => focusMissing.value && !cityOverview.value && !!demandView.value);
 /** T-1216, T-2523: a bubble selection whose far end is still to come; never where demand or the zone failed to
  * load, which leaves the answer never coming */
 export const farWaiting = computed(() => {
@@ -292,7 +291,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   function buildRest(b: Built, w: Worker, live: () => boolean) {
     void (async () => {
       for (const e of ENDS) {
-        if (!live() || !gameDemandView.peek()?.final) return;
+        if (!live() || !demandView.peek()?.final) return;
         if (!b.ends.has(e)) await endBubbles(b, e, w);
       }
     })();
@@ -470,7 +469,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     }
     anchorVersion.value; // the bubbles are measured from the draw anchor (T-317): again when it moves
     const d = display.value;
-    const dv = gameDemandView.value;
+    const dv = demandView.value;
     const updating = demandUpdating.value;
     const sel = selection.value;
     const overview = cityOverview.value;
@@ -522,7 +521,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const ids = nearbyZones.value;
     const focus = activeCity.value;
     const d = display.value;
-    const dv = gameDemandView.value;
+    const dv = demandView.value;
     const updating = demandUpdating.value;
     const settled = !!dv?.final;
     const purpose = purposeFilter.value;
@@ -621,7 +620,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const { base: { bubbles: b, modes: all }, end, purpose, src } = s;
     const had = purpInflight.get(b);
     if (had) return had;
-    const dv = gameDemandView.peek();
+    const dv = demandView.peek();
     if (all.first || !dv || !sameResult(all, dv)) return Promise.resolve(false);
     if (b.levels[0]?.purp) return Promise.resolve(false);
     const run = (async () => {
@@ -1171,7 +1170,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
    * on show stay, and the result's final asks again (`refreshPick`) */
   const regionalRows = async (sel: Extract<Selection, { kind: "commuters" }>, f: Flows, parts: Parts | undefined): Promise<PurposeTrips[] | null> => {
     for (let tries = 0; tries < 5; tries++) {
-      if (!gameDemandView.peek()?.final || demandUpdating.peek()) return null;
+      if (!demandView.peek()?.final || demandUpdating.peek()) return null;
       const ms = await Promise.all(PURPOSES.map(({ key }) => cellModes(key)));
       const first = ms[0];
       if (selection.peek() !== sel) return f.purposes;
@@ -1224,8 +1223,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     commuterStats.selectMs = performance.now() - t0;
     // the far end: asked again when the selection or the demand result changes, and summed
     // again for another purpose filter from the answer in hand (T-158)
-    const dv = gameDemandView.peek();
-    if (!dv) return; // (a far end now would be the last game's)
+    const dv = demandView.peek();
+    if (!dv) return;
     const key = [sel, dv, purpose, anchor().version, flowRetry.peek(), m.noShare]; // the far end is summed again at a new draw anchor (T-317)
     if ((lastFlowKey as unknown[] | null)?.every((v, i) => v === key[i])) return;
     lastFlowKey = key;
@@ -1287,7 +1286,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   };
   effect(() => {
     const sel = selection.value;
-    gameDemandView.value;
+    demandView.value;
     anchorVersion.value;
     flowRetry.value;
     if (sel?.kind !== "commuters") {

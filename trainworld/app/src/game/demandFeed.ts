@@ -5,8 +5,7 @@
 
 import { batch, computed, effect, signal, type ReadonlySignal } from "@preact/signals";
 import { awayNear, DAY_KINDS, kindMade, rushRun } from "./days";
-import { demandByDay, figuresKept,marketWaiting, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
-import { loadFailure, tripsOff } from "./loading";
+import { demandByDay, marketWaiting, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
 import { linesPending, pendingFirst } from "./lineFigures";
 import { moneyState, moneyWorld } from "./money";
 import { railTripsByRegion, type LinePoints } from "./pointsRules";
@@ -41,22 +40,19 @@ export const workedPoints = signal<LinePoints>([]);
 /** The worker's last answer had points before cover in some region (`WorkedFigures.beforeCover`). */
 export const workedBeforeCover = signal(false);
 
-/** The feed's hooks for a game's `"loaded"`: `forget` before `gameStamp` moves (the next feed is whole, and waits for
- * the new game's world and figures), `resend` after it on `"rebuilt"` (the figures held are this game's still). */
-export interface DemandFeedHooks { onWorked: (msg: WorkedFigures) => void; forget: () => void; resend: () => void }
+/** `forget`: for a game's `"loaded"`, before `gameStamp` moves (the next feed is whole, and waits for the new game's world). */
+export interface DemandFeedHooks { onWorked: (msg: WorkedFigures) => void; forget: () => void }
 
 export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: ReadonlySignal<number>): DemandFeedHooks {
   stamp = gameStamp;
   let sentViews: (DemandView | null | undefined)[] = [], sentRail: [unknown, unknown][] = [], sentStars: unknown = null;
-  /** after a load, the figures, world and `figuresKept` held then (the last game's) */
-  let stale: { days: unknown; world: unknown; kept: number } | null = null;
+  /** after a load, the world held then (the last game's) */
+  let stale: { world: unknown } | null = null;
   const rerun = signal(0);
   effect(() => {
     void rerun.value;
     const days = demandByDay.value, pend = linesPending.value, near = awayNear.value, rush = rushRun.value;
-    // A feed after a load is the new game's: its world, and figures published since, or those in hand once demand keeps
-    // them for its network, or once none will come (trips off, demand stopped)
-    if (stale && (world.value === stale.world || (days === stale.days && figuresKept.value === stale.kept && !tripsOff.value && !loadFailure.value))) return;
+    if (stale && world.value === stale.world) return;
     stale = null;
     const game = gameStamp.peek(), avg = settledDemand.value ?? undefined, starsWait = marketWaiting(avg);
     // (each game's count starts again; fed updates synchronously so moneyCaughtUp stays false until the worker answers)
@@ -103,7 +99,6 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
   return {
     onWorked,
     // (run again at once: only a run while stale listens for what ends it)
-    forget: () => { laterTask("demandFeed", null); sentViews = []; sentRail = []; sentStars = null; stale = { days: demandByDay.peek(), world: world.peek(), kept: figuresKept.peek() }; rerun.value++; },
-    resend: () => { stale = null; rerun.value++; },
+    forget: () => { laterTask("demandFeed", null); sentViews = []; sentRail = []; sentStars = null; stale = { world: world.peek() }; rerun.value++; },
   };
 }

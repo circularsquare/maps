@@ -107,34 +107,31 @@ def drives_table(b):
 
 def zones_index(b):
     """T-7520: {zone id: (offset, length)} of its block in market-zones.bin, zones with none left out, from a
-    market-drives.bin; None for a table that holds every zone's detours itself. The table's tail is then a u32 0, the
-    offset and length of each id (u32s), and the zones file's u32 length and SHA-256."""
+    market-drives.bin. Raises ValueError unless the table's tail is a u32 0, the offset and length of each id (u32s), and
+    the zones file's u32 length and SHA-256."""
     ids, tail = drives_table(b)
-    if len(tail) <= 4 or struct.unpack("<I", tail[:4])[0]:
-        return None
-    if len(tail) != 4 + 8 * len(ids) + 36:
-        raise ValueError("its index of market-zones.bin is cut")
+    if len(tail) != 4 + 8 * len(ids) + 36 or struct.unpack("<I", tail[:4])[0]:
+        raise ValueError("it doesn't end in the index of market-zones.bin")
     return {k: at for k, at in zip(ids, struct.iter_unpack("<II", tail[4:4 + 8 * len(ids)])) if at[1]}
 
 
 def drives_pair(path):
     """(the zone ids the market-drives.bin at `path` lists, why the market-zones.bin beside it is not the one it indexes:
-    None when it is, or when the table holds the detours itself). (None, None) when there is no table. Raises ValueError
-    as `drives_table`."""
+    None when it is). (None, None) when there is no table. Raises ValueError as `zones_index`."""
     path = Path(path)
     try:
         b = path.read_bytes()
     except OSError:
         return None, None
+    zones_index(b)  # refuses a table with no index
     ids, why = set(drives_table(b)[0]), None
-    if zones_index(b) is not None:
-        try:
-            z = path.with_name("market-zones.bin").read_bytes()
-        except OSError:
-            z = None
-        if z is None or struct.pack("<I", len(z)) + hashlib.sha256(z).digest() != b[-36:]:
-            why = (f"market-zones.bin is {'missing' if z is None else 'not the one market-drives.bin indexes'}: "
-                   "pipeline/market_drives.py build writes both")
+    try:
+        z = path.with_name("market-zones.bin").read_bytes()
+    except OSError:
+        z = None
+    if z is None or struct.pack("<I", len(z)) + hashlib.sha256(z).digest() != b[-36:]:
+        why = (f"market-zones.bin is {'missing' if z is None else 'not the one market-drives.bin indexes'}: "
+               "pipeline/market_drives.py build writes both")
     return ids, why
 
 

@@ -22,6 +22,7 @@ import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal } from "./geo";
 import { cameraFrom, clipToCss, errorsTaken, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
 import { hidden } from "./visibility";
+import { checkStrokes } from "./rendererStrokes";
 import { cameraMoving } from "../game/ui";
 
 /** Frame interval while the window is visible but does not have focus. */
@@ -272,11 +273,15 @@ export class Overlay {
     const picked = o.selEdges.length ? "track" : o.selLines?.length ? "a line group" : o.selTrain ? "a train" : o.selLine >= 0 ? "one line" : o.selStation >= 0 ? "a station" : "nothing"; // i18n-ignore
     try {
       takeErrors(gl);
+      const { track, lines } = r.mapStrokesFrom;
+      // (a lost context reads back zeros)
+      const bad = track === "whole" && !gl.isContextLost() ? checkStrokes(r, "track", r.track, r.net.track) : null;
+      const buffers = !bad ? "" : bad.length ? `, buffers differ in ${bad.join(", ")}` : ", buffers right"; // i18n-ignore
       return [
         `view ${o.paint ?? (r.trafficWidths ? "traffic" : "line")}, zoom ${this.map.getZoom().toFixed(1)}, ${picked} selected${(o.dimOthers ?? 1) < 1 ? ", the rest faded" : ""}`, // i18n-ignore // view: ridersWidth
         `hidden: ${hidden.lines.size} lines, ${bits(hidden.levels)} levels, ${bits(hidden.modes)} kinds${hidden.blueprints ? ", blueprints" : ""}`, // i18n-ignore
         `ahead hides ${a.lines.size + a.hideLines.size} lines, ${a.edges.size + a.hideEdges.size} track`, // i18n-ignore
-        `strokes ${r.mapStrokes} from ${r.mapStrokesFrom.track ?? "none"} (track), ${r.mapStrokesFrom.lines ?? "none"} (lines)${r.strokeCheck.wholeOnly ? ", second set failed" : ""}`, // i18n-ignore
+        `strokes ${r.mapStrokes} from ${track ?? "none"} (track)${buffers}, ${lines ?? "none"} (lines)${r.strokeCheck.wholeOnly ? ", second set failed" : ""}`, // i18n-ignore
         // (a lost context reads back as an empty picture)
         gl.isContextLost() ? "graphics lost" : this.pictureReport(o), // i18n-ignore
         `WebGL errors ${errorsTaken()}`, // i18n-ignore
