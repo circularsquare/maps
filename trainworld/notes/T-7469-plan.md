@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-28 12:50 (orchestrator, answering t7469's question 2):** My mistake, keep to your brief. Hand back now with Fate: left: the game check. I resume you at once, and the runner then opens the game afresh on your present code. Question: "The launch brief explicitly prohibits me from running play.mjs stop or start and says use only do, sim, edits, reload or status. Can you run the stop and start on 6109 yourself and let me verify savedLines and repeat the probe once? Otherwise I will hand back the game check as left."
 
+**Call made mid-build, 12-28 12:52 (orchestrator, to t7469):** The game on 6109 should now be freshly opened on your present code. First check that http://localhost:6109/src/workers/clockSaveOpen.ts has savedLines; if it doesn't, hand back at once and say so. Then repeat your probe once, finish the remaining checks, and report.
+
 **Read notes/T-7469-check3.md with this plan (orchestrator, 12-28): its corrections and file list win over the text below.** The comparison already lives in the sim
 (`load_changes`), so the work is: every save writes which lines ran, and every load hands that list over. Settled: the first line is 'Your save was updated. Trains need real track
 to turn back.'; a v0.5 save without the list names no stopped lines on its first opening, the early betas of T-7570 included; no code for T-7554's one save. Community views keep
