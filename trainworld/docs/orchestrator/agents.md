@@ -42,8 +42,7 @@ second run, consider whether it was sized wrong, and tell her which.
 
 - **"Like it is now"**: when Anita says something should stay as it is, the task says "unchanged from today", never a number. Compare a picture
   with her own words before she sees it.
-- **Below the target**, the board watch's idle line names the top task that can start now, with its command. Heavy agents (Rust builds, big saves) can fill the
-  machine with fewer; start one when its work is ready, not to fill a slot.
+- **Below the target**, the board watch's idle line names every task that can start now, with its command. Fill the free places from the top of the list.
 - **Start a planned task** with `venv\Scripts\python.exe trainworld/tools/brief.py T-123`. It saves the brief in
   `artifacts/trainworld/scratch/orchestrator/brief-t123.md`, runs `tasks.py launch` and starts the worker on success.
   For a Claude builder, make the printed Agent call. Use `--no-start` for just the brief and resolved file list.

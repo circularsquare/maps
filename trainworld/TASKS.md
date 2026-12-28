@@ -790,6 +790,9 @@ Short fields; the full context is in each task's notes file.
 - T-8082 [P4] {L:small-fixes} Four more texts say train for buses and ferries
   - Context: Neon, reviewing T-8060: tripInspector.crowdingTip ('Once a train is 70% full'), marketTrip.averageTip, marketTrip.noTrain, and upgrades.waitingDoesAll (tram or train only). A player with a crowded bus or ferry route sees them.
   - Goal: Each names what the ride is, with the words T-8060 uses
+- T-8088 [P4] {L:small-fixes} {after:T-8049} A small logo on the blank page while scripts load
+  - Context: Anita 12-27, asked if she wants it on slow connections: 'uhh.... sure maybe'. From T-8049's plan: the page is blank until the scripts arrive. In index.html itself, no script and no new download; no text. After T-8049.
+  - Goal: On a slow line the page has the logo at once, and it goes when the game draws
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
   - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
