@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-28 08:27 (orchestrator, answering t8127's question 1):** Yes, a fresh Vite of your own through startVite in one probe script is fine, on port 6188 (nobody uses it). Leave 6173 and 6187 alone: 6187 is the other builder's. Stop what you start in the same script, and delete the probe at the end. Question: "Your message says another builder stopped my game on 6173 and it moved to 6187. Which port is mine and serving current code after my edit? I recommend a single t8127-probe.mjs using checks/lib.mjs startVite and launchChrome as the resumed brief says own dev-nowatch, since this tree still has old play.mjs and cached code on an existing Vite."
 
+**Call made mid-build, 12-28 08:33 (orchestrator, answering t8127's question 2):** Yes, use pickFreePort at runtime. Question: "Port 6188 was already in use when the probe claimed its cores. No game opened. I recommend using checks/lib.mjs pickFreePort at runtime before startVite so the single setup retry can use a free port. OK?"
+
 Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
 **From the check (12-28, notes/T-8127-check.md, passed with these fixes; they win over the text below):**
