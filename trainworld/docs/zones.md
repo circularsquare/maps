@@ -498,7 +498,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   home packs, kept while its size and modified time hold; T-1976). A country's
   join so costs its own solve only, however long the chain of covered countries; a neighbour's
   own commutes and factors stay as its last solve left them until it is solved again. National
-  borders use the pair's factor in `borders.json`, including 0.07 on open European land borders
+  borders use the pair's factor in `borders.json`, including 0.10 on open European land borders
   except Italy–Slovenia, which keeps the default 0.05.
   A fixed neighbour's rows are not rebalanced, so one whose factors predate the pull cap (no
   `gravity.pull` block) can pour workers into capped zones across the line that its own solve had

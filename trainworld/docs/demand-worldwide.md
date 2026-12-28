@@ -1038,19 +1038,23 @@ notes/T-420.md has the tables.
   not carry over: a straight line over water or a barrier between the zones walks more than it should,
   as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census.
   Overseas packs follow their pack country's commute reach.
-  National borders default to 0.05, open-area land borders 0.07 except Italy–Slovenia (0.05), closed borders 0;
+  National borders default to 0.05, Europe's open-area land borders 0.10 except Italy–Slovenia (0.05),
+  India–Nepal 0.07, closed borders 0;
   pairs with their own number (Mexico-US 0.08) and the reasons are in `pipeline/borders.json` `national`.
   Check cross-border flows against
   published worker counts, especially around Basel, Geneva and Luxembourg.
   - **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
-    `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
-    cantons, Hong Kong, Macau; Austria's row into St. Gallen also counts its commuters to Liechtenstein, a
-    guest there; Monaco, a guest in Nice, has no row), a fixed border-commuter
-    slice places each row's one-way count from feeder zones in `from_country` within `cut_km` (150 km),
+    `bin/joint_gravity.rs`): where the border factor can't reach a published cross-border worker count
+    (into Luxembourg, Switzerland, Hong Kong and Macau; from Hungary and Slovakia into Austria, Sweden
+    into Denmark, Czechia and Poland into Germany; Austria's row into St. Gallen also counts its commuters
+    to Liechtenstein, a guest there; Monaco, a guest in Nice, has no row), a fixed border-commuter
+    slice, one row per receiving zone, places each row's one-way count from feeder zones in `from_country` within `cut_km` (150 km),
     weighted by `o_g x f_home(d) x jobs_j` with no border damping. Cumulative outflow per feeder zone
     across all hub rows is capped at `max_feeder_share` (0.5) of its workers by water-filling; any 6 km
     home square with no slice pair at or above `--min` returns its workers to `ob` before `kappa` and
-    Furness balancing so worker conservation holds and every pack's balanced layer stays square. Solve-only
+    Furness balancing so worker conservation holds and every pack's balanced layer stays square. The rows
+    into Austria, Denmark and Germany come on top of what the border factor gives by itself, so their
+    `workers` is the total aimed at minus that share. Solve-only
     for now (hub city panels and parking stay at their proxy counts until a pack rebuild). Each sliced
     cross-country pack pair records its blended creation factor in `slice_named`, which `market_zones.py`
     merges into `registry.market.national.named` so sandbox open borders hold sliced pairs near 1x instead

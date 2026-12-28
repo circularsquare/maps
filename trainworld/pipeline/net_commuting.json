@@ -1,5 +1,5 @@
 {
-  "note": "Published cross-border worker counts placed as a fixed border-commuter slice in sim/src/bin/joint_gravity.rs (docs/demand-worldwide.md). Each row names hub pack ids, from_country (ISO-2), to_country (ISO-2, checked against every loaded hub pack), workers (one-way daily cross-border commuters), year, source, url, definition, and optional max_km (defaults to joint_gravity's cut_km, 150 km). Feeder zones in from_country within max_km send at most max_feeder_share (0.5) of their workers cumulatively across all rows, water-filling when the cap binds. Monaco stays inside Nice (no Monaco row). Swiss rows are BFS cantons summed to packs; pairs under 1,000 workers and countries with no pack are left out (notes/T-4053.md, Part B Step 3).",
+  "note": "Published cross-border worker counts placed as a fixed border-commuter slice in sim/src/bin/joint_gravity.rs (docs/demand-worldwide.md). Each row names hub pack ids, from_country (ISO-2), to_country (ISO-2, checked against every loaded hub pack), workers (one-way daily cross-border commuters), year, source, url, definition, and optional max_km (defaults to joint_gravity's cut_km, 150 km). Feeder zones in from_country within max_km send at most max_feeder_share (0.5) of their workers cumulatively across all rows, water-filling when the cap binds. Monaco stays inside Nice (no Monaco row). Swiss rows are BFS cantons summed to packs; pairs under 1,000 workers and countries with no pack are left out (notes/T-4053.md, Part B Step 3). The rows into Austria, Denmark and Germany from Hungary, Slovakia, Sweden, Czechia and Poland come on top of what the border factor gives by itself (T-7559): `workers` is the total aimed at minus that share, one row per receiving zone, placed in this order (each row uses up its home zones before the next).",
   "max_feeder_share": 0.5,
   "rows": [
     {
@@ -201,6 +201,156 @@
       "source": "DSEC Employment survey for May - July 2026 (released 2026-08-28): 'an average of about 112,000 Macao SAR residents and non-resident workers worked in the Macao SAR but lived outside the territory'",
       "url": "https://www.gov.mo/en/news/407350/",
       "definition": "Macao residents and non-resident workers who worked in Macao but lived outside it, May-July 2026 average, DSEC preliminary estimate from border movement records, published rounded ('about'); live-in domestic workers live in Macao so are not in it; the release does not say where outside Macao they live, all taken as mainland (Macao's only land neighbour)"
+    },
+    {
+      "hubs": ["nrd"],
+      "from_country": "HU",
+      "to_country": "AT",
+      "workers": 13000,
+      "year": 2024,
+      "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)",
+      "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en",
+      "definition": "Published: 60,000 (Labour Force Survey 2024; counts the self-employed and weekly or seasonal workers). Aimed at 29,900 in all: Hungary's 2022 census has about 40,000 people of the three border counties working abroad, mostly in Austria and not all daily (KSH Korfa 2024/4); weekly and seasonal commuters are left out. This row places 13,000; with the border number's share about 18,900 here. All of Burgenland (20% of its employees live abroad, Foresight 2024)."
+    },
+    {
+      "hubs": ["vie"],
+      "from_country": "HU",
+      "to_country": "AT",
+      "workers": 6800,
+      "year": 2024,
+      "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)",
+      "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en",
+      "definition": "Published: 60,000 (Labour Force Survey 2024; counts the self-employed and weekly or seasonal workers). Aimed at 29,900 in all: Hungary's 2022 census has about 40,000 people of the three border counties working abroad, mostly in Austria and not all daily (KSH Korfa 2024/4); weekly and seasonal commuters are left out. This row places 6,800; with the border number's share about 7,000 here. Vienna had 8,380 from Hungary in 2021, weekly and monthly included (Stadt Wien)."
+    },
+    {
+      "hubs": ["moi"],
+      "from_country": "HU",
+      "to_country": "AT",
+      "workers": 1800,
+      "year": 2024,
+      "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)",
+      "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en",
+      "definition": "Published: 60,000 (Labour Force Survey 2024; counts the self-employed and weekly or seasonal workers). Aimed at 29,900 in all: Hungary's 2022 census has about 40,000 people of the three border counties working abroad, mostly in Austria and not all daily (KSH Korfa 2024/4); weekly and seasonal commuters are left out. This row places 1,800; with the border number's share about 2,000 here. No count for the Wiener Neustadt side: a judged split."
+    },
+    {
+      "hubs": ["grx"],
+      "from_country": "HU",
+      "to_country": "AT",
+      "workers": 2000,
+      "year": 2024,
+      "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)",
+      "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en",
+      "definition": "Published: 60,000 (Labour Force Survey 2024; counts the self-employed and weekly or seasonal workers). Aimed at 29,900 in all: Hungary's 2022 census has about 40,000 people of the three border counties working abroad, mostly in Austria and not all daily (KSH Korfa 2024/4); weekly and seasonal commuters are left out. This row places 2,000; with the border number's share about 2,000 here. No count for Graz: a judged split."
+    },
+    {
+      "hubs": ["vie"],
+      "from_country": "SK",
+      "to_country": "AT",
+      "workers": 5400,
+      "year": 2024,
+      "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)",
+      "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en",
+      "definition": "Published: 19,000 (Labour Force Survey 2024; counts the self-employed and weekly or seasonal workers). Aimed at 8,600 in all: a 2013 border survey counted 6,700 work trips a workday (BRAWISIMO); weekly and monthly commuters are left out. This row places 5,400; with the border number's share about 6,950 here. Vienna had 8,564 in 2021, weekly and monthly included (Stadt Wien)."
+    },
+    {
+      "hubs": ["nrd"],
+      "from_country": "SK",
+      "to_country": "AT",
+      "workers": 1450,
+      "year": 2024,
+      "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)",
+      "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en",
+      "definition": "Published: 19,000 (Labour Force Survey 2024; counts the self-employed and weekly or seasonal workers). Aimed at 8,600 in all: a 2013 border survey counted 6,700 work trips a workday (BRAWISIMO); weekly and monthly commuters are left out. This row places 1,450; with the border number's share about 1,600 here. Burgenland."
+    },
+    {
+      "hubs": ["cop"],
+      "from_country": "SE",
+      "to_country": "DK",
+      "workers": 16000,
+      "year": 2024,
+      "source": "Region Skane, Oresundspendling report 2026 (SCB and Danmarks Statistik), read from search snippets (the PDF refused the fetch)",
+      "url": "https://utveckling.skane.se/siteassets/publikationer/2026-rapport-oresundspendling.pdf",
+      "definition": "Published: 20,998 residents of Skane working in East Denmark (2024). Aimed at 18,000 in all, 14% under, as not everyone registered crosses daily. This row places 16,000; with the border number's share about 18,000 here. Copenhagen."
+    },
+    {
+      "hubs": ["rge"],
+      "from_country": "CZ",
+      "to_country": "DE",
+      "workers": 9400,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: about 40,000 social-insurance employees working in Germany and living in Czechia (2024). Aimed at 24,700 in all, about 10% under the districts in reach: June 2019 district figures (IAB Kurzbericht 9/2020, IAB Sachsen 3/2020) scaled to 40,000; those working far from the border, not commuting daily, are left out. This row places 9,400; with the border number's share about 9,950 here. Bavarian district figures list all foreign commuters, taken as Czech at this line."
+    },
+    {
+      "hubs": ["pss"],
+      "from_country": "CZ",
+      "to_country": "DE",
+      "workers": 3200,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: about 40,000 social-insurance employees working in Germany and living in Czechia (2024). Aimed at 24,700 in all, about 10% under the districts in reach: June 2019 district figures (IAB Kurzbericht 9/2020, IAB Sachsen 3/2020) scaled to 40,000; those working far from the border, not commuting daily, are left out. This row places 3,200; with the border number's share about 3,240 here. Bavarian district figures list all foreign commuters, taken as Czech at this line."
+    },
+    {
+      "hubs": ["ere"],
+      "from_country": "CZ",
+      "to_country": "DE",
+      "workers": 2500,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: about 40,000 social-insurance employees working in Germany and living in Czechia (2024). Aimed at 24,700 in all, about 10% under the districts in reach: June 2019 district figures (IAB Kurzbericht 9/2020, IAB Sachsen 3/2020) scaled to 40,000; those working far from the border, not commuting daily, are left out. This row places 2,500; with the border number's share about 3,000 here. Rests partly on a split of Saxon districts the report gives no figures for."
+    },
+    {
+      "hubs": ["zwi"],
+      "from_country": "CZ",
+      "to_country": "DE",
+      "workers": 1100,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: about 40,000 social-insurance employees working in Germany and living in Czechia (2024). Aimed at 24,700 in all, about 10% under the districts in reach: June 2019 district figures (IAB Kurzbericht 9/2020, IAB Sachsen 3/2020) scaled to 40,000; those working far from the border, not commuting daily, are left out. This row places 1,100; with the border number's share about 1,800 here. Rests partly on a split of Saxon districts the report gives no figures for."
+    },
+    {
+      "hubs": ["bmb"],
+      "from_country": "CZ",
+      "to_country": "DE",
+      "workers": 1000,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: about 40,000 social-insurance employees working in Germany and living in Czechia (2024). Aimed at 24,700 in all, about 10% under the districts in reach: June 2019 district figures (IAB Kurzbericht 9/2020, IAB Sachsen 3/2020) scaled to 40,000; those working far from the border, not commuting daily, are left out. This row places 1,000; with the border number's share about 1,730 here. Bamberg."
+    },
+    {
+      "hubs": ["drd"],
+      "from_country": "CZ",
+      "to_country": "DE",
+      "workers": 600,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: about 40,000 social-insurance employees working in Germany and living in Czechia (2024). Aimed at 24,700 in all, about 10% under the districts in reach: June 2019 district figures (IAB Kurzbericht 9/2020, IAB Sachsen 3/2020) scaled to 40,000; those working far from the border, not commuting daily, are left out. This row places 600; with the border number's share about 2,470 here. Rests partly on a split of Saxon districts the report gives no figures for."
+    },
+    {
+      "hubs": ["ber"],
+      "from_country": "PL",
+      "to_country": "DE",
+      "workers": 2500,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: 98,000 social-insurance employees working in Germany and living in Poland (2024). Aimed at 19,300 in all: in June 2019 the border districts had 14,400 of 68,902 (IAB Berlin-Brandenburg 1/2020, IAB Sachsen 3/2020); the rest, Berlin and Potsdam included, are beyond reach or not daily and are left out. This row places 2,500; with the border number's share about 3,500 here. Berlin-Brandenburg."
+    },
+    {
+      "hubs": ["mcn"],
+      "from_country": "PL",
+      "to_country": "DE",
+      "workers": 700,
+      "year": 2024,
+      "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation",
+      "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html",
+      "definition": "Published: 98,000 social-insurance employees working in Germany and living in Poland (2024). Aimed at 19,300 in all: in June 2019 the border districts had 14,400 of 68,902 (IAB Berlin-Brandenburg 1/2020, IAB Sachsen 3/2020); the rest, Berlin and Potsdam included, are beyond reach or not daily and are left out. This row places 700; with the border number's share about 3,700 here. Uckermark and Vorpommern-Greifswald."
     }
   ],
   "pairs_note": "Published workers across open European borders by country pair, one way (residents of from_country working in to_country). Not placed by any solve: the targets the national border factors (borders.json) are checked against (T-5549). Register counts preferred to the EU Labour Force Survey, which also counts the self-employed and weekly or seasonal workers and runs higher; weak: survey-only or a rounded figure. Pairs with a hub row above are left out. Fit and other readings: notes/T-6174.md.",
@@ -222,16 +372,11 @@
     {"from_country": "IT", "to_country": "SI", "workers": 954, "year": 2023, "source": "SURS, in GreenPATH D1.1.2 (Interreg Central Europe, 2026-03), Table 14", "url": "https://www.interreg-central.eu/wp-content/uploads/2026/03/GreenPATH_D1.1.2_TriesteFUA_cross-border_commuting.pdf", "definition": "residents of Italy working in Slovenia"},
     {"from_country": "SI", "to_country": "IT", "workers": 1867, "year": 2023, "source": "SURS, in GreenPATH D1.1.2 (Interreg Central Europe, 2026-03), Table 14", "url": "https://www.interreg-central.eu/wp-content/uploads/2026/03/GreenPATH_D1.1.2_TriesteFUA_cross-border_commuting.pdf", "definition": "residents of Slovenia, health-insured in Slovenia, working in Italy; SURS says not every Slovenia resident working in Italy"},
     {"from_country": "IT", "to_country": "AT", "workers": 3000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Italy working in Austria, thousands, low reliability", "weak": true},
-    {"from_country": "PL", "to_country": "DE", "workers": 98000, "year": 2024, "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation", "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html", "definition": "social-insurance employees working in Germany living in Poland, all nationalities; a third work in transport, where the employer's seat is a weak guide to the work place"},
-    {"from_country": "CZ", "to_country": "DE", "workers": 40000, "year": 2024, "source": "BBSR Fachbeitrag 'Einpendelnde Personen aus den Nachbarlaendern' (2025-11-13), from a BA special evaluation", "url": "https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/raumentwicklung/europaeisch-international/einpendelnde-aus-nachbarlaendern/01-start.html", "definition": "social-insurance employees working in Germany living in Czechia, all nationalities ('fast 40.000')"},
     {"from_country": "AT", "to_country": "DE", "workers": 30000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Austria working in Germany, thousands", "weak": true},
     {"from_country": "DE", "to_country": "AT", "workers": 30000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Germany working in Austria, thousands", "weak": true},
-    {"from_country": "SK", "to_country": "AT", "workers": 19000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Slovakia working in Austria, thousands", "weak": true},
-    {"from_country": "AT", "to_country": "SK", "workers": 4000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Austria working in Slovakia, thousands, low reliability", "weak": true},
-    {"from_country": "HU", "to_country": "AT", "workers": 60000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Hungary working in Austria, thousands", "weak": true},
+    {"from_country": "AT", "to_country": "SK", "workers": 4000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Austria working in Slovakia, thousands, low reliability; a 2013 border survey (BRAWISIMO) counted 1,630", "weak": true},
     {"from_country": "SI", "to_country": "AT", "workers": 14000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Slovenia working in Austria, thousands", "weak": true},
     {"from_country": "HR", "to_country": "SI", "workers": 8000, "year": 2024, "source": "European Commission, Annual report on intra-EU labour mobility 2025, Annex B.1 Table 33 (EU-LFS)", "url": "https://employment-social-affairs.ec.europa.eu/annual-report-intra-eu-labour-mobility_en", "definition": "Labour Force Survey: employed people living in Croatia working in Slovenia, thousands", "weak": true},
-    {"from_country": "SE", "to_country": "DK", "workers": 20998, "year": 2024, "source": "Region Skane, Oresundspendling report 2026 (SCB and Danmarks Statistik), read from search snippets (the PDF refused the fetch)", "url": "https://utveckling.skane.se/siteassets/publikationer/2026-rapport-oresundspendling.pdf", "definition": "people registered in Skane working in East Denmark; about 1,200 more between the rest of Sweden and Denmark, both ways, not split", "weak": true},
     {"from_country": "DK", "to_country": "SE", "workers": 910, "year": 2024, "source": "Region Skane, Oresundspendling report 2026 (SCB and Danmarks Statistik), read from search snippets (the PDF refused the fetch)", "url": "https://utveckling.skane.se/siteassets/publikationer/2026-rapport-oresundspendling.pdf", "definition": "people registered in East Denmark working in Skane", "weak": true}
   ]
 }

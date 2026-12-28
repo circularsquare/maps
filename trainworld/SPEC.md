@@ -124,7 +124,7 @@ line** is counted inside a pack, commute or outing [T-5980].
   header until re-solved. On their next solve or build, every country's packs take its commute reach
   (`pipeline/borders.json` `commute_reach_km`, else `commute_reach_default_km` 10 km) with power 1,
   no flat near end, and factor 1 between any two domestic regions, inside one pack or across packs.
-  National borders default to 0.05, with 0.07 on open European land borders except Italy–Slovenia.
+  National borders default to 0.05, with 0.10 on open European land borders except Italy–Slovenia.
 - **Everyday outings cross zone lines** [T-1163, T-1175]: errands, social, school, university and
   medical are drawn offline over the neighbouring packs' zones too; each zone keeps its own pack's
   share of them (`everyday_kept_<purpose>`, its budget times it) and the rest travel in the regional

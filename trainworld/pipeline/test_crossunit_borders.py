@@ -268,9 +268,15 @@ class UnifiedBordersTests(unittest.TestCase):
         self.assertEqual(borders.national("MX", "US", b), 0.08)
         self.assertEqual(borders.national("MY", "SG", b), 0.5)
         self.assertEqual(borders.national("CN", "HK", b), 0.05)
-        self.assertEqual(borders.national("FR", "DE", b), 0.07)
-        self.assertEqual(borders.national("GB", "IE", b), 0.07)
-        self.assertEqual(borders.national("CH", "FR", b), 0.07)
+        self.assertEqual(borders.national("FR", "DE", b), 0.10)
+        self.assertEqual(borders.national("GB", "IE", b), 0.10)
+        self.assertEqual(borders.national("CH", "FR", b), 0.10)
+        for a, c, factor in (("AT", "HU", 0.10), ("AT", "SK", 0.10), ("CZ", "DE", 0.10), ("DE", "PL", 0.10), ("DK", "SE", 0.05)):
+            self.assertEqual(
+                borders.national(a, c, b), factor,
+                f"{a}|{c}: its rows in net_commuting.json are net of {factor} and must be worked out again "
+                "(notes/T-7559-plan.md section 2)")
+        self.assertEqual(borders.national("IN", "NP", b), 0.07)
         self.assertEqual(borders.national("IT", "SI", b), 0.05)
         self.assertEqual(borders.national("JP", "KR", b), 0.05)
         self.assertEqual(borders.national("US", "US", b), 1.0)
