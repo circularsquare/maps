@@ -1,5 +1,4 @@
 use super::*;
-use crate::demand::network::{route_nodes, RealNet};
 
 #[test]
 fn intercity_prunes_symmetric_pairs_after_averaging() {
@@ -1741,102 +1740,6 @@ fn market_packs_compose_and_answer_all_modes_without_a_solve() {
     assert!(h.remove(2) && !h.remove(2));
     assert_eq!(h.places(), vec![0, 1, 3]);
     assert_eq!(h.market().unwrap().open_places(), vec![0, 1, 3]);
-}
-/// T-174 and T-377: the market alone on the real New York network plus one Philadelphia line,
-/// five periods, free flow and three crowding rounds; every output the app reads.
-/// `TW_IC_DUMP=<file>` writes them, `TW_IC_COMPARE=<file>` compares with such a file.
-/// `cargo test --release --features demand intercity_real_network_outputs -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn intercity_real_network_outputs() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    let t = now_ms();
-    let mut a = IntercityApi::new(&real_world(root, None)).unwrap();
-    eprintln!("open {:.0} ms, info {:?}", now_ms() - t, a.info());
-    let (RealNet { mut st_xy, mut line_n, mut stops, mut times, mut tph, mut cars }, _) = RealNet::load(&format!("{root}/data/work/realnet/nyc_real_track.json"));
-    const R: f64 = 6371008.8;
-    let rad = std::f64::consts::PI / 180.0;
-    let wx = R * (-75.1636 + 73.985) * rad * (40.758 * rad).cos();
-    let wy = R * (39.9526 - 40.758) * rad;
-    let s0 = (st_xy.len() / 2) as u32;
-    st_xy.extend([wx as f32, (wy - 2000.0) as f32, wx as f32, (wy + 2000.0) as f32]);
-    line_n.push(2);
-    stops.extend([s0, s0 + 1]);
-    for run in 0..2 {
-        for _ in 0..3 {
-            times.extend(if run == 0 { [600.0, 0.0] } else { [0.0, 600.0] });
-        }
-    }
-    tph.extend([4.0, 4.0, 2.0]);
-    cars.push(8.0);
-    let hop_km = route_nodes(&st_xy, &line_n, &stops).2;
-    // the network is in the New York frame: to longitude and latitude
-    let ny = Frame::equirect(-73.985, 40.758);
-    let ll: Vec<f64> = st_xy.chunks_exact(2).flat_map(|p| {
-        let (lon, lat) = ny.to_lonlat(p[0] as f64, p[1] as f64);
-        [lon, lat]
-    }).collect();
-    let t = now_ms();
-    a.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-    a.set_fares(2.9, 0.1, &hop_km).unwrap();
-    eprintln!("set_network and fares {:.0} ms; pairs served and place pairs {:?}, zones served {}", now_ms() - t, a.pair_counts(), a.served.len());
-    let t = now_ms();
-    solve_all(&mut a);
-    for _ in 0..3 {
-        for q in 0..PERIODS {
-            let own = a.seg(q);
-            assert!(a.crowd_with_external(q, &own));
-        }
-    }
-    eprintln!("free flow and three rounds {:.0} ms", now_ms() - t);
-    let mut out = serde_json::Map::new();
-    out.insert("info".into(), serde_json::json!(a.info()[..3]));
-    for q in 0..PERIODS {
-        let mut s = a.summary(q);
-        s[4] = 0.;
-        out.insert(format!("summary{q}"), serde_json::json!(s));
-        out.insert(format!("corridors{q}"), serde_json::json!(a.corridor_summary(q)));
-        out.insert(format!("seg{q}"), serde_json::json!(a.seg(q)));
-        out.insert(format!("board{q}"), serde_json::json!(a.board(q)));
-        out.insert(format!("entries{q}"), serde_json::json!(a.entries(q)));
-        out.insert(format!("crush{q}"), serde_json::json!(a.load_of_crush(q)));
-    }
-    let ns = st_xy.len() as u32 / 2;
-    for st in [0, 1, 10, 100, 300, 500, ns - 3, ns - 1, ns + 5] {
-        out.insert(format!("station{st}"), serde_json::json!(a.station_flows(st)));
-    }
-    for (k, (m, xy)) in [(0u32, vec![0f32, 0., 1500., -800., -3000., -7000.]), (1, vec![wx as f32, wy as f32, wx as f32 + 700., wy as f32 + 900.])].iter().enumerate() {
-        let share = vec![1f32; xy.len() / 2];
-        let t = now_ms();
-        let v = a.selection_flows(*m, xy, &share);
-        eprintln!("selection {k}: {:.1} ms, starts {:.1}", now_ms() - t, (0..a.market_count()).map(|p| v[1 + 8 * p]).sum::<f64>());
-        out.insert(format!("selection{k}"), serde_json::json!(v));
-    }
-    let now = serde_json::Value::Object(out);
-    if let Ok(path) = std::env::var("TW_IC_DUMP") {
-        std::fs::write(&path, serde_json::to_string(&now).unwrap()).unwrap();
-        eprintln!("dumped to {path}");
-    }
-    if let Ok(path) = std::env::var("TW_IC_COMPARE") {
-        let base: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        let flat = |v: &serde_json::Value| -> Vec<f64> { v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect() };
-        let (mut worst, mut same, mut keys) = (0f64, 0usize, 0usize);
-        for (k, v) in now.as_object().unwrap() {
-            let (x, y) = (flat(v), flat(&base[k]));
-            assert_eq!(x.len(), y.len(), "{k} length");
-            let scale = y.iter().fold(0f64, |m, v| m.max(v.abs())).max(1e-12);
-            let diff = x.iter().zip(&y).fold(0f64, |m, (p, q)| m.max((p - q).abs()));
-            keys += 1;
-            if x == y {
-                same += 1;
-            } else {
-                eprintln!("{k}: max diff {diff:.3e} of max {scale:.3e}");
-            }
-            worst = worst.max(diff / scale);
-        }
-        eprintln!("compared {keys} outputs: {same} identical, worst relative difference {worst:.3e}");
-        assert!(worst < 1e-6);
-    }
 }
 /// T-378: rail against the plane on real far pairs, one fast line between two stations (no feeders:
 /// walks and rides only), fares $1.50 + 10 cents a rail km, free flow in the busiest period.

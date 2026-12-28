@@ -87,14 +87,8 @@ pub fn assign(g: &Graph, sk: &Skims, od: &[f32]) -> Loads {
 /// are `assign`'s to the bit: the transfers are counted beside them, never mixed in.
 pub fn assign_with_transfers(g: &Graph, sk: &Skims, od: &[f32], ix: &XferIndex, xfer: &mut [f32]) -> Loads {
     debug_assert_eq!(xfer.len(), ix.len);
-    if cfg!(test) && XFER_OFF.load(std::sync::atomic::Ordering::Relaxed) {
-        return assign(g, sk, od);
-    }
     assign_inner(g, sk, od, Some((ix, xfer)))
 }
-
-/// Test switch (T-176's cost measurement): `assign_with_transfers` counts nothing.
-pub static XFER_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Where transfers are counted (T-176): one slot per (arriving edge, departure) pair a rider can
 /// change between. An arriving edge is a route node's edge to a station: alighting at its own

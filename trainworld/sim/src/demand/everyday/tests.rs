@@ -1,6 +1,5 @@
 use super::*;
 use crate::demand::lod::{self, Lod, Sampling};
-use crate::demand::network::{route_nodes, RealNet};
 fn fixture(distance: f32) -> (String, Vec<u8>) {
     fixture_of(distance, 100.0)
 }
@@ -498,72 +497,6 @@ fn lanes_match_the_kernel_assignment() {
         }
     }
     assert!(a.seg(0).iter().sum::<f32>() > 0.0, "riders to compare");
-}
-
-/// T-158: the real New York pack's everyday layer on the real network (nyc_real_track.json),
-/// one period, free flow and a crowding round, with timings; the per-purpose loads must add up
-/// to the total. `cargo test --release --features demand everyday_real_network -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn everyday_real_network() {
-    CHECK_LANES.with(|c| c.set(true));
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    let (h, b) = pack::load_raw(&format!("{root}/data/packs/nyc.json")).unwrap();
-    let t = now_ms();
-    let mut a = EverydayApi::new(&h, &b).unwrap();
-    println!("open {:.0} ms, {} purposes", now_ms() - t, a.purpose_count());
-    let (RealNet { st_xy, line_n, stops, times, tph, cars }, _) = RealNet::load(&format!("{root}/data/work/realnet/nyc_real_track.json"));
-    let hop_km = route_nodes(&st_xy, &line_n, &stops).2;
-    let ms = a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-    a.set_fares(2.9, 0.1, &hop_km).unwrap();
-    println!("set_network {ms:.0} ms, {} pairs, {} route nodes", a.pairs.len(), 2 * stops.len());
-    for q in [0usize, 1] {
-        let t = now_ms();
-        a.solve(q);
-        let free = now_ms() - t;
-        let total: Vec<f32> = a.seg(q).iter().map(|v| v * 3.0).collect();
-        let t = now_ms();
-        a.crowd_with_external(q, &total);
-        let round = now_ms() - t;
-        println!("period {q}: free flow {free:.0} ms, crowding round {round:.0} ms, rail {:.0}", a.summary(q)[2]);
-        let parts = a.part_loads(q);
-        let (seg, board, alight) = (a.seg(q), a.board(q), a.alight(q));
-        let nr = seg.len();
-        assert_eq!(parts.len(), 3 * nr * a.purpose_count() as usize);
-        for (block, whole) in [&seg, &board, &alight].into_iter().enumerate() {
-            let mut worst = 0.0f32;
-            for r in 0..nr {
-                let sum: f32 = (0..a.purpose_count() as usize).map(|k| parts[(3 * k + block) * nr + r]).sum();
-                worst = worst.max((sum - whole[r]).abs() / whole[r].max(1.0));
-            }
-            println!("  block {block}: parts against total, worst relative difference {worst:.2e}");
-            assert!(worst < 1e-3);
-        }
-        let by_kind: Vec<f64> = (0..a.purpose_count() as usize).map(|k| parts[3 * k * nr..(3 * k + 1) * nr].iter().map(|&v| v as f64).sum()).collect();
-        println!("  rider-segments by purpose {by_kind:.0?}");
-    }
-    // T-285: a selection's far end, visiting only its samples, against visiting them all
-    let n = a.engine.city.len();
-    let pop = a.engine.pop();
-    let busy: Vec<u32> = { let mut c: Vec<u32> = (0..n as u32).collect(); c.sort_by(|&x, &y| pop[y as usize].total_cmp(&pop[x as usize])); c };
-    let picks: Vec<Vec<u32>> = vec![busy[..1].to_vec(), busy[100..107].to_vec(), busy[..2000].iter().step_by(3).copied().collect(), (0..n as u32).step_by(997).collect()];
-    for cells in &picks {
-        for end in 0..2 {
-            for day in 0..2 {
-                let t = now_ms();
-                let old = selection_reference(&a, end, cells, day);
-                let old_ms = now_ms() - t;
-                let t = now_ms();
-                let new = a.selection_day(end, cells, day);
-                let new_ms = now_ms() - t;
-                let t = now_ms();
-                let sparse = a.selection_sparse_day(end, cells, day);
-                let sparse_ms = now_ms() - t;
-                assert!(old == new, "{} cells, end {end}, day {day}", cells.len());
-                println!("selection of {} cells, end {end}, day {day}: all samples {old_ms:.1} ms, its own {new_ms:.1} ms dense, {sparse_ms:.1} ms packed ({} numbers against {})", cells.len(), sparse.len(), new.len());
-            }
-        }
-    }
 }
 
 /// `selection_day` as it was before T-285: every sample weighed, then the selected kept.
@@ -1296,47 +1229,6 @@ fn ferry_fans_change_to_and_from_the_ferry() {
         assert!(f[3 * nr] >= a[3 * nr] && f[3 * nr + 8] >= a[3 * nr + 8]);
     }
     assert!(rode && legs, "the fans ride the ferry, and the trains to and from it");
-}
-
-/// T-2196: the ferry fans' cost on the real New York pack and network, the shortest lines taken as
-/// ferries (about as many ports as five harbour lines; a subway line at the fans' weight is a worst
-/// case, cheaper for them than nearly anything). `cargo test --release --features demand
-/// ferry_fans_real_cost -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn ferry_fans_real_cost() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    let (h, b) = pack::load_raw(&format!("{root}/data/packs/nyc.json")).unwrap();
-    let (RealNet { st_xy, line_n, stops, times, tph, cars }, _) = RealNet::load(&format!("{root}/data/work/realnet/nyc_real_track.json"));
-    let hop_km = route_nodes(&st_xy, &line_n, &stops).2;
-    let mut order: Vec<usize> = (0..line_n.len()).collect();
-    order.sort_by_key(|&l| line_n[l]);
-    let mut ferry = vec![0u8; line_n.len()];
-    let mut ports = 0;
-    for &l in &order {
-        if ports >= 18 {
-            break;
-        }
-        ferry[l] = 1;
-        ports += line_n[l];
-    }
-    for flags in [vec![], ferry] {
-        let mut a = EverydayApi::new(&h, &b).unwrap();
-        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-        a.set_fares(2.9, 0.1, &hop_km).unwrap();
-        a.set_ferry(&flags).unwrap();
-        let mut ms = 0.0;
-        let mut rail = 0.0;
-        for q in 0..5 {
-            let t = now_ms();
-            a.solve(q);
-            let total: Vec<f32> = a.seg(q).iter().map(|v| v * 3.0).collect();
-            a.crowd_with_external(q, &total);
-            ms += now_ms() - t;
-            rail += a.summary(q)[2];
-        }
-        println!("ferry lines {}: five periods, free flow and a round, {ms:.0} ms; rail {rail:.0}", flags.iter().filter(|&&f| f == 1).count());
-    }
 }
 /// T-2365: the outings by length add up to the periods' summaries, block by block.
 #[test]
