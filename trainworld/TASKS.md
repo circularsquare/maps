@@ -73,9 +73,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7916 [P2] {L:loading} The loading card's time left doesn't jump
-  - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her: notes/load-time-left-plan.md, may go ahead whenever (hers, 12-26 evening). Step A first; if the starting number isn't within 2x, back to her before anything is built. The bar still stops at half while the time is an estimate.
-  - Goal: The time left on the loading card falls steadily and ends near zero
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
   - Context: Step 1 is in (typical save: colors at 43 s where master took 63, the final at 61 s on both). Left: the smoke's color limit on a first opening (measured 41 s on 3 cores), then step 2 of notes/T-7919.md if its numbers call for it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
@@ -402,7 +399,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7628 [P1] {L:map-look} Count lost map graphics after the next release
+- T-7628 [P1] {L:map-look} {waits:12-28 evening, two days after 0.5.2 went out} Count lost map graphics after the next release
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
@@ -491,7 +488,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops (taking, 2026-12-27, agent t8017)
   - Context: Anita 12-27: a waypoint should be just like a stop. Landing B of T-8011's plan, after A (T-8011: one type holds a line's stops and waypoints). Opus, about 3 h. Its check (notes/T-8011-check2.md) found loading, pasting and five carry cases to settle first. Plan to come: notes/T-8017-plan.md.
   - Goal: A waypoint is an entry among a line's stops, and edits keep it where the player put it
-- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
+- T-8050 [P1] {L:track-simplify} {waits:T-8017, whose code it changes} A line is one circle of stops, with no ends
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
@@ -533,7 +530,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
+- T-7549 [P2] {L:track-rework} {goal:S1} {waits:T-7751, which may fix part} Every line runs on the premade real networks
   - Context: 6 of 1,838 lines stop when a new game opens (12-26; 30 on 12-23): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9. Built again from today's sources more stop, since the builder adds a turnback and then refuses it for a curve too tight. After T-7751, which may fix part.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
@@ -593,7 +590,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
-  - Context: The reviews of 12-24 think about 30% of the text can go without losing a rule: history, repeats, quoted game texts. The track doc splits into seven files, and the interface principles get a short page of their own.
+  - Context: Step 1 is in: demand-worldwide.md is a third shorter. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc) and steps 2 to 5 (ui-inspectors is T-8063; then ui-panels, ui-map, demand-runtime and architecture; ui-building and code-map; last track-and-service, which splits into seven files).
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-8063 [P3] {L:cleanup} The inspectors doc is a third shorter
@@ -608,7 +605,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7696 [P2] {L:code-health} Correct the last four reviewed docs
+- T-7696 [P2] {L:code-health} Correct the last four reviewed docs (taking, 2026-12-27, agent t7696)
   - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
   - Goal: No statement the reviews marked wrong is left in those four
   - Other: notes/docs-review/*.md
@@ -671,7 +668,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8033 [P3] {L:code-health} {after:T-7916} Tests hold when the city in view is calculated
+- T-8033 [P3] {L:code-health} Tests hold when the city in view is calculated
   - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
   - Goal: Putting each of the three old conditions back makes a test fail
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
