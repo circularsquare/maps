@@ -363,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
-- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
+- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops (taking, 2026-12-28, agent t7763)
   - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
@@ -385,7 +385,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
   - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
   - Goal: The row's + always adds the stop next to its row, waypoint or not
-- T-8148 [P2] {L:track-simplify} A look at one way loops with waypoints
+- T-8148 [P2] {L:track-simplify} A look at one way loops with waypoints (taking, 2026-12-28, agent stack21)
   - Context: The game look T-8106 landing A owes before it lands with T-8115 and T-7302 in tree stack21. No code.
   - Goal: Turning a one way loop past a waypoint and editing the waypoints works in the game
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
