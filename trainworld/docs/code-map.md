@@ -370,7 +370,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `calendar.ts`, `nativeNames.ts`: localized calendar and language names
 - `places.ts`, `place-names.json`, `place-names-zones.json`: localized city/zone names
 - `context.json`, `glossary.json`: translator notes and glossary
-- `hanziround.css`, `huninn.css`: CJK webfont slices
+- `hanziround.css`, `huninn.css`, `parastoo.css`: CJK webfont slices, the Arabic webfont
 - `messages/*.json`, `sources/*.json`: bundled `en.json`, fetched translations, English snapshots
 
 ### src/map/

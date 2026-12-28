@@ -190,7 +190,8 @@ Gothic completed to GB2312) cut into 12 woff2 slices, `public/fonts/HanziRound-4
 Characters; the font's Reserved Font Name forbids keeping its name in a cut, so the family is renamed inside the
 files and in CSS, and the licence text is `public/fonts/OFL-HanziRound.txt`. Slice 0 is punctuation, slice 1 the
 hanzi the zh-Hans messages and place names use, then GB2312 in 500-650 character pieces. Fallback: PingFang SC,
-Hiragino Sans GB, Microsoft YaHei, Noto Sans SC, Source Han Sans SC (for the rare hanzi outside GB2312). Korean: Pretendard, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, Source Han Sans K. Chinese never falls into Zen Maru, which lacks a third of common Simplified hanzi and draws
+Hiragino Sans GB, Microsoft YaHei, Noto Sans SC, Source Han Sans SC (for the rare hanzi outside GB2312). Korean: Pretendard, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, Source Han Sans K. Arabic: Parastoo (SIL OFL; Google Fonts' Arabic
+subset, regular to bold in one 22 KB file, `public/fonts/Parastoo-arabic.woff2`, `i18n/parastoo.css`), then Geeza Pro, Segoe UI, Tahoma, Noto Sans Arabic. Chinese never falls into Zen Maru, which lacks a third of common Simplified hanzi and draws
 Japanese glyph shapes. In Japanese and Chinese the page sets `text-autospace` (the small gap between hanzi or kana
 and Latin letters or digits, so messages carry no space for it); Japanese lines break between phrases
 (`word-break: auto-phrase`). The line height is the page's fixed 1.45 in every language. MapLibre's own CJK/Korean

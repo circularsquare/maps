@@ -48,8 +48,8 @@
 /* T-2889: Korean takes the system's hangul face after Nunito; lines break between words, not inside one */
 [lang]:lang(ko) { --font: "Nunito", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Source Han Sans K", system-ui, sans-serif; }
 :root:lang(ko) body { word-break: keep-all; }
-/* T-3398: Arabic takes a clean modern Arabic face after Nunito (so Latin and digits stay Nunito's) */
-[lang]:lang(ar) { --font: "Nunito", "Cairo", "IBM Plex Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, sans-serif; }
+/* T-3398: Arabic takes Parastoo (i18n/parastoo.css, Anita's pick) after Nunito (so Latin and digits stay Nunito's) */
+[lang]:lang(ar) { --font: "Nunito", "Parastoo", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, sans-serif; }
 /* Element-scoped [lang] nodes resolve their own --font instead of inheriting body's resolved font-family */
 [lang]:is(:lang(ja), :lang(zh), :lang(ko), :lang(ar)):not(:root) { font-family: var(--font); }
 /* T-2680: Huninn and Hanzi Round have no bold, and the browser's made-up bold fills in dense hanzi (圓圈, 顯); a system bold face
