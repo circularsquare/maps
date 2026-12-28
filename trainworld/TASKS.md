@@ -451,7 +451,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out
+- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out (taking, 2026-12-28, agent t8184)
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
@@ -503,8 +503,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
-  - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
+- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners
+  - Context: The walk (checks/walk.mjs) has not run since 12-15: its guard against newer commits stops it on nearly every build. Fix that, and let it read the drawing banners on three held saves. Simpler form from notes/T-7182-check.md, about 40 lines. Would not have caught T-8185. Plan: notes/T-7182-plan.md
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
