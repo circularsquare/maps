@@ -1,5 +1,7 @@
 # T-6906: snap beside the nearest track, passing tracks included
 
+**Changed while building (orchestrator, 12-28, after Neon's first review):** the run, the side and the stretch are worked out once (`beside_lie`) and the gap, the start and the laid track all take them from there; a start with no piece of its own begins its stretch at the run's piece nearest the start; pieces that aren't connected use the whole run; `besideAt` ranks by the signed distance to the outer track (not "at least 0") and turns metres into pixels with `kAtY` and `tk.pxPerMetre`.
+
 Read on master, 2026-12-28, by code; not run. Anita, 12-17: "i'd like to be able to snap next to any single track. really.
 including like passing tracks." T-6905 made the gap clear the outermost track. Three things are left.
 
