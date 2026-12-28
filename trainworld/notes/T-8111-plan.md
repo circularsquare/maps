@@ -1,5 +1,7 @@
 # T-8111: a build waiting for its folder holds no cores
 
+**Call made mid-build, 12-28 03:51 (orchestrator, to t8111):** Review: PASS, no blocking findings. One sentence to correct in agent_cargo.py's docstring, lines 41-42: check 'claims no cores and so never waits for them' becomes 'claims no cores, but can wait for a build that has its folder'. Nothing else; run ruff and the unit tests once, report in three lines, Fate: done. It lands only after world data's night run, on my word.
+
 Found 12-28 01:22: T-7795's `test write_track_specs` (00:48) waited 35 minutes for its own tree's build folder, which its own
 `figures --next --player big --rounds 3` (00:40) had, and held 2 of 14 cores. It looked stuck: the waiting line names nobody.
 
