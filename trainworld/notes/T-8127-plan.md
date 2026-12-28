@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-28 07:55 (orchestrator, answering t8127's question 3):** A fresh server for your tree runs on port 6162 with your present files: use --port 6162 for the typical and the big worker load. After your page edits ask again with one line and I start another on a new port; make all page edits first, so that one restart is enough. Question: "Typical diagnostic confirmed all three dispatches sent looks true but all three Vite responses for demandWorkerSolve.ts lacked my probe group marker and none printed it. The hosted Vite on 6178 serves stale files. Can you restart it now for my typical and big worker loads, and again later after page edits, or advise how to refresh the Vite module cache within our rules? I recommend restarting it."
 
+**Call made mid-build, 12-28 08:08 (orchestrator, answering t8127's question 4):** Port 6163 serves your present files; leave 6162. The worker half is accepted. For the record in your note: on typical the looks took 10 and 18% of round zero's pass time; say in seconds how much later the last trips arrive there, since a small save should not load slower for this. Go on with the page half. Question: "Page edits ready, please start fresh Vite and tell me port. Big worker passes matched all 965, all 96 looks, busiest 0.34% and other 1.52%. Typical worker diagnostic matched all 40 with all three looks, 10.1% and 18.4% of round zero pass time there. Applying section 7 threshold to big as approved. Both named tests passed."
+
 Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
 **From the check (12-28, notes/T-8127-check.md, passed with these fixes; they win over the text below):**
