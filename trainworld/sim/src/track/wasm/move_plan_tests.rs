@@ -355,11 +355,23 @@ fn t7546_a_branch_follows_its_moved_track() {
         assert_eq!(climbs(&a.w.net, on), ground);
         let start = a.save();
         if dragged {
+            let (low, high) = a.w.net.ramp_spans(e)[0];
+            for on_ramp in [low + 1.0, (low + high) / 2.0, high + 0.5] {
+                assert_ne!(a.move_node(j, on_ramp, 0.0), 0, "a joint goes on the ramp at {on_ramp}");
+                assert!(matches!(a.issues[..], [Issue::SplitRamp { edge, what: Placing::Junction }] if edge == e), "{}", a.issues());
+                assert_eq!(a.save(), start);
+            }
             assert_eq!(a.move_node(j, 3600.0, 0.0), 0, "{}", a.issues());
         } else {
-            let mut d = a.w.net.edge_data(e).unwrap();
-            d.ramps = vec![heights::LaidRamp::new(400.0, 600.0, Lv::of(1))];
-            let op = crate::track::wasm::test_util::lay_piece(&a.w.net, e, d);
+            let ramp_at = |a: &TrackApi, from: f64| {
+                let mut d = a.w.net.edge_data(e).unwrap();
+                d.ramps = vec![heights::LaidRamp::new(from, from + 200.0, Lv::of(1))];
+                crate::track::wasm::test_util::lay_piece(&a.w.net, e, d)
+            };
+            // (the joint stays at the level it had)
+            let under = ramp_at(&a, 990.0);
+            assert!(matches!(a.merge_op_into_plan(&under, &[]), Err(Issue::SplitRamp { edge, what: Placing::Junction }) if edge == e));
+            let op = ramp_at(&a, 400.0);
             let next = a.merge_op_into_plan(&op, &[]).unwrap();
             a.w.apply(Op::MovePlan(next)).unwrap();
         }
