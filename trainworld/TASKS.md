@@ -179,7 +179,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting (taking, 2026-12-27, agent t8062)
+- T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting
   - Context: 13 phone rows in 0.5.2, none in 0.5.1.1: 'page setup threw: undefined is not an object'. Likely in-app browsers' own scripts: the start's error listener takes any window error, and since 0.5.2 the start waits once. notes/phone-setup-error-2026-12-27.md. LoadingScreen.tsx: after T-8049.
   - Goal: Only the game's own errors stop a start, and a crash row says where its error came from
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
@@ -400,7 +400,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-8092 [P1] {L:map-look} {waits:the player's answer first, then the plan (notes/T-8092-plan.md) for the next release} A player's track is still invisible since 0.5.2
+- T-8092 [P3] {L:map-look} A player's track is still invisible since 0.5.2
   - Context: Report 1798319385-5834048c (12-26 16:09, Brave, 8 GB, 6 lines): 'after the update the track isn't shown any more'. 68,246 strokes drawn from the network's own buffers, picture 4x, 0 colored pixels, no errors, so T-7650's repair doesn't cover it. A planner reads the cause; perhaps draw straight onto the canvas when the picture stays empty.
   - Goal: A computer that paints an empty picture still shows track
 
@@ -648,9 +648,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
   - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
   - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
-- T-8091 [P2] {L:checks} Master's copy in a tree isn't a change
-  - Context: checks/overlap.mjs counts a file a tree changed against its merge base, also when its text is master's now (12-27: agent_cargo.py copied into ten trees held back T-8043 and made clash notices all evening). A changed or untracked file whose text equals master's is nobody's change, in launch, clashes and Up next.
-  - Goal: A copy of master's file in a tree holds nothing back
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working

@@ -1,18 +1,18 @@
 [
   {
-    "id": "a-2026-12-27-47",
-    "title": "Reply to the player whose track is invisible",
-    "text": "A Japanese player on Brave wrote on 12-26 that their track isn't drawn since the update. OK to send this, in Japanese? 'thank you for the picture, it helped a lot. your track is still there, it just isn't being drawn. could you try these, one at a time? 1. turn off Brave's Shields for anita.garden and reload. 2. close Brave completely and open it again. 3. open the game in Chrome or Edge and sign in, your synced saves are there. please tell me which one brings the track back, and if none does, which graphics card you have. Brave hides it from us.' Every step is a guess; none touches the save.",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-27-48",
     "title": "may GitHub run the Rust tests of the",
     "text": "Ask Anita: may GitHub run the Rust tests of the public maps repo on its own machines, with each landing that changes the simulation pushing master so they start? Runs and logs would be public, like the code. I believe it's free for public repos, but that is from memory: check GitHub's pricing page before building. (from r-29ba55d7 plans: eight small tasks, report)",
     "since": "2026-12-27",
     "by": "plans: eight small tasks",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-52",
+    "title": "Drawing on the map: OK as designed",
+    "text": "Build drawing on the map as designed (notes/T-3654-plan.md)? Freehand lines in four colors, no text at first; the pencil is there from the start with a checkbox to hide it; saved with the game, left out when a network is shared to Community.",
+    "since": "2026-12-27",
+    "by": "orch15",
     "role": "main"
   }
 ]
