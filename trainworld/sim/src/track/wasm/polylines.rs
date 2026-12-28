@@ -6,7 +6,7 @@
 use super::*;
 use crate::track::compile::{HostSpan, TrackId};
 use crate::track::derived::DEntry;
-use crate::track::drawn::{spaced, Lead, Rail, SAME_S};
+use crate::track::drawn::{lead_len, spaced, Lead, Rail, SAME_S};
 use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_key, with_part, LoopKind, PathEntry};
@@ -80,14 +80,13 @@ fn sample_mid(net: &Network, a: &LineRow, b: &LineRow, mut ss: Vec<f64>, backwar
     ss.len()
 }
 
-/// A lead's points (`Lead`): along its piece from the node over
-/// `min(TAPER_M, len / 2)`, its offset moving evenly from `from` to `to`; how many.
+/// A lead's points (`Lead`): along its piece from the node over `lead_len`, its offset moving evenly from `from` to `to`; how many.
 fn lead_into(net: &Network, l: &Lead, out: &mut Vec<f64>) -> usize {
     let e = l.piece;
     let len = net.edge_len[e as usize];
     let start = net.port_s(l.node, e << 1 | l.end as u32);
     let sign = if l.end == 0 { 1.0 } else { -1.0 };
-    let reach = TAPER_M.min(0.5 * if l.end == 0 { len - start } else { start });
+    let reach = lead_len(if l.end == 0 { len - start } else { start });
     let mut ds: Vec<f64> = render_chainages(net.edge_pieces(e), net.edge_vert(e)).into_iter().map(|s| sign * (s - start)).collect();
     ds.extend((0..=(reach / OFFSET_STEP_M).floor() as usize).map(|j| j as f64 * OFFSET_STEP_M));
     let ds = spaced(0.0, reach, ds);

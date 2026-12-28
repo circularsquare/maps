@@ -2,8 +2,9 @@
 
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
-use crate::track::wasm::test_util::{dist_to, free};
+use crate::track::wasm::test_util::{at_node, dist_to, ends, free, node_near, scenes::piece_near};
 
 /// Furthest apart, m, a line's polyline may be across one entry to the next.
 const JOIN_M: f64 = 0.5;
@@ -429,6 +430,64 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
     assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 2), "loops");
     let (joins, stands) = check_i5(&a, "single+loops");
     assert!(joins >= 8 && stands >= 6, "{joins} {stands}");
+
+    // T-8019: two one-way singles that end 4 m either side of a third single. The line and its trains run over the
+    // lead of each move, and an end no move leaves has none.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(4000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
+    let (w, j) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    let legs = [(1.0, WAY_AB), (-1.0, WAY_BA)].map(|(y, way)| {
+        a.set_route_join(&[1000.0, 2.0 * y, 2000.0, 4.0 * y]);
+        a.set_route_ways(&[way]);
+        assert_eq!(a.add_route(&ends(at_node(&a, w), at_node(&a, j)), &[1500.0, 40.0 * y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+        piece_near(&a, 1500.0, 40.0 * y)
+    });
+    a.set_route_ways(&[]);
+    let stem = edge_over(&a, 3000.0);
+    assert_eq!(a.delete_tracks(&[stem, stem], &[0, 2]), 0, "{}", a.issues());
+    let pieces = [legs[0], legs[1], stem];
+    let end_id = |a: &TrackApi, e: u32| a.w.net.node_ends(j).iter().find(|x| x.edge == e).unwrap().at.id;
+    let moves = legs.map(|e| (end_id(&a, stem), end_id(&a, e)));
+    assert!(a.w.net.leads_at(&pieces).is_empty(), "no move, no lead");
+    for (moves, on) in [(&moves[..1], legs[0].max(stem)), (&moves[..], stem)] {
+        a.w.net.set_conns(j, moves.to_vec());
+        let t = a.w.net.take_touch();
+        a.w.net.derive(&t);
+        let leads = a.w.net.leads_at(&pieces);
+        assert!(leads.len() == moves.len() && leads.iter().all(|l| l.piece == on), "one lead a move: {leads:?}");
+    }
+    for (x, name) in [(500.0, "West"), (3500.0, "East")] {
+        let e = edge_over(&a, x);
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, name.into()), 0, "{}", a.issues());
+    }
+    let st = [station_at(&a, 500.0), station_at(&a, 3500.0)];
+    let l = line(&mut a, &st);
+    check_i5(&a, "two singles onto one");
+    let (rv, lv) = (a.rail_polylines(), a.line_polylines());
+    let ((rails, rpts), (rows, lpts)) = (unpack(&rv, RAIL_STRIDE), unpack(&lv, LINE_STRIDE));
+    // where a drawn line stands across y = 0, `d` m past the joint
+    let y_at = |p: &[[f64; 2]], d: f64| {
+        let x = a.w.net.node_x[j as usize] + d;
+        let k = p.windows(2).find(|k| (k[0][0] - x) * (k[1][0] - x) <= 0.0).unwrap();
+        k[0][1] + (k[1][1] - k[0][1]) * (x - k[0][0]) / (k[1][0] - k[0][0])
+    };
+    for run in 0..2 {
+        let stem_now = edge_over(&a, 2100.0) as f64;
+        let row = routed(&rows).into_iter().find(|r| r[0] == l as f64 && r[1] == run as f64 && r[3] == stem_now).unwrap();
+        let lead = rails.iter().find(|r| r[5] == RAIL_LEAD && r[1] == legs[run] as f64).unwrap();
+        let track = rails.iter().find(|r| r[5] == RAIL_TRACK && r[0] == stem_now).unwrap();
+        let len = a.w.svc.lines[l as usize].runs[run].len;
+        let train = a.run_sampler(l, run, 0.0, len);
+        let ran: Vec<[f64; 2]> = (0..=len as usize).map(|s| train.sample(s as f64).own.into()).filter(|p: &[f64; 2]| p[0] >= a.w.net.node_x[j as usize]).collect();
+        assert!((y_at(row_pts(lead, &rpts), 0.0) - y_at(row_pts(track, &rpts), 0.0)).abs() > 3.0, "run {run}: the leg ends beside the stem");
+        for (d, on) in [(1.5, lead), (20.0, lead), (39.9, lead), (60.0, track)] {
+            let want = y_at(row_pts(on, &rpts), d);
+            for (who, p) in [("line", row_pts(row, &lpts)), ("train", &ran[..])] {
+                assert!((y_at(p, d) - want).abs() < 0.05, "run {run}, {who} {d} m past the joint: {} {want}", y_at(p, d));
+            }
+        }
+    }
 }
 
 /// Double track with auto crossovers at its ends and island platforms pushing the tracks apart (station spreads).
