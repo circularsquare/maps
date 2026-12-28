@@ -4,6 +4,43 @@ Cloud builder, 2026-12-28, on the branch at 5bd5aae9 (T-8074 in). Step 1 only: n
 followed with temporary prints. The rule was then tried once in throwaway code, which is taken out again. Paths are under
 `trainworld/sim/src/track/`.
 
+## Settled by the track lead, 12-28 (where the text below differs, this holds)
+
+Read on master, nothing run. The cause and parts 1-4 are right. **Two landings: parts 1-4 now, part 5 after Anita's word, and part 5 asks instead of refusing.**
+
+**A. Construct doesn't refuse, it asks first.**
+- Goals Track 4 and 9 list every reason a drawn track or a placed station may be refused. A line losing its turn isn't one, and refusing at Construct refuses the track all the same.
+- Anita has already said yes to the line breaking: R33 was put to her with "A line left with nowhere to turn breaks when you construct the station, not when you place it" (a-2026-12-20-54).
+- What is wrong today is that nothing is said, and Construct can't be undone. Removing track or changing its direction has the same problem and asks first (R34), so Construct does too.
+- **One rule for planned and running lines: where Construct would leave a line that has a route without one, it asks first, naming the lines.** Yes builds it. No builds and charges nothing. Lines with no route before aren't named.
+
+**B. Not `NeedCrossovers`.** The app takes that word as a sign that a crossover offer is waiting (`readOffer` in `clock.worker.ts`), and the question also covers causes a crossover wouldn't mend. No refusal is left to word.
+
+**C. It goes before T-8050.** Neither T-8050, T-8054 nor T-7781 takes away anything this changes.
+- **After T-8017**, which lists all of `draw.rs` and `impact.rs`.
+- T-7751 landing 2 has other functions of `turns.rs` (`lay_*`, `Asked`); whichever lands second rebases. Its landing 3 (T-7769, `draw.rs`) isn't planned yet and starts from this.
+- T-7229 will later take out the cut in part 4 and perhaps the mark in part 1, since a planned crossover is then a real junction. That is far off, and this is P1. Keep both small.
+
+### Landing 1: parts 1-4
+- R33 already says it ("a new station, platform or track lays the crossovers lines then need"). **Its words don't change**, only its code and test cells.
+- **Part 2: `add_route` does call a relay today**, `relay_connected` (T-7751 landing 1): after the drawing, and only for broken lines the new track joins up. Don't leave two in one edit without looking: if those lines can go through the same relay, on the same sketch, `relay_connected` goes. If that comes out longer, keep both and say so in the report. Either way the drawing stands when a crossover doesn't fit, and one undo takes both.
+- `drawn_xos` is set around the drawing's commit. It must still be set when the commit goes through the relay.
+- Both t7002 tests stay as they are. In the table test, the cases with automatic crossovers off end with the line broken after Construct, as today; landing 2 changes them.
+- Changelog: one raw item.
+
+### Landing 2: Construct asks (waits for Anita: rule R34 and the strings)
+- The four Construct edits (`construct`, `constructAll`, `constructLine`, `constructMoveGroup`) carry whether the player has said yes. Without it, an edit that leaves a line newly without a route is taken back and answers with those lines; the app asks and sends it again with the yes. So the usual Construct does no extra work, and there is one place that decides.
+- Only the lines this edit broke (`Impact::Broken` rows). T-3332's lines in `check` go on the same list when the edit is a Construct, where the only fault is that they have no route. Its other faults (`TramTrack`, `NoTrackStop`) still refuse.
+- The price quote counts as a yes: it shows the price and asks nothing.
+- `play.mjs` and the checks that construct: an unanswered question must come back as a plain answer naming the lines, never hang.
+- The t7002 tests construct with the yes and keep every expected value; one of them also checks the question without it.
+- Use the question box the direction change uses (`ask` in `game/oneWay.ts`).
+- Strings: question "Construct anyway?" (new). A running line: "{line} will stop running until you fix its route." (reused, `remove.lineEffect`). A planned line: "{line} won't run until you fix its route." (new). Buttons "Construct" and "Cancel" (both reused).
+- R34 old: "An edit lists the lines it affects; a removal or direction change that changes a line asks first." New: "An edit lists the lines it affects; a removal or direction change that changes a line, or a Construct that leaves one with no route, asks first."
+- More production files than the list below, all for landing 2: the app's Construct senders, `workers/clockEdits.ts`, `workers/protocolEdits.ts`, `wasm/links.rs`' four doors. The builder lists them before starting.
+
+**The extra crossover (section 4)** needs no task of its own: I take it into T-7751 landing 3's plan, with the other places where the search promises more than the crossover gives.
+
 ## What happens today
 
 Built double, a branch joining it at 2,000 m, line B to a stop at 2,500 m. Its trains turn at the stop and run back to the join against
