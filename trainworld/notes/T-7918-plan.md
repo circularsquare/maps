@@ -54,6 +54,7 @@ Two questions stay allowed, since they are about the figures and not the card: "
 
    So a kept result's widths come with the network. A first opening's change at most three times: the city's own lines, all lines, the final. Rounds between change nothing, and an edit in a running game changes nothing, as today.
    Put the choice in a pure function beside `ridersWidths` in `demandLayers.ts`, so the test can call it. Days with no view in them drop the widths in hand.
+   **Changed 12-28 by T-7920:** `figuresKept` is gone: figures leave the page when the game's number moves and come back with their own network. `gameReady` is the likely signal here; read docs/demand-runtime.md "Whose figures they are" and settle this step again first. The old text:
    `figuresKept` joins what `rebuild` watches and compares: it is what moves when a kept result's own network comes in, and the days in hand don't change then. `gameReady` stays in both lists: `gameLoadArmed` is no signal, and with trips off `gameReady` is what moves.
    The line panels show the same estimates already, so the widths agree with them.
 4. **Copies close during a load.** `sweep` does nothing during a load, so on a computer each copy would stay to its end beside the city's full one. Its first step (`redundant`: copies that a shown solve covers and no bubbles use) moves ahead of that early return, once the load's network is in. The rest of `sweep` still waits.
