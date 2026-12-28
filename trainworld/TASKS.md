@@ -27,7 +27,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table (taking, 2026-12-28, agent t6852)
+- T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md. No landing is in yet (T-7700 and T-7697 shortened some of the docs). Next, one after another: who travels and calendar, mode choice and capacity, long trips and borders, then counting it like track's. Not beside T-7697's row C. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master (taking, 2026-12-28, agent t6923)
@@ -40,6 +40,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
+- T-8109 [P3] {L:world-tooling} Snapshot builds put their tree back as it was (taking, 2026-12-28, agent t8109)
+  - Context: freeze.py build() copies the freeze's game files over the tree and restores them with one git checkout. An older commit lacks a newer file (zone-shown.json), so git refuses the whole command, the tree stays dirty and the next 8800 build stops (12-27).
+  - Goal: After a build from any commit, done or failed, the tree is as it was before.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -69,10 +72,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7920 [P3] {L:loading} Trip numbers always belong to the network on the map
-  - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.
-  - Goal: Figures worked out for another numbering are emptied in one place
-  - Other: notes/T-7920-plan.md (the older notes/T-7920.md plans for the wrong case). After T-7922. Opus or Astra, under an hour
 - T-8083 [P3] {L:loading} {waits:its review, then counts on the big save} City trip calculations keep tables only for stations they use
   - Context: Anita said to build it, 12-27. Each city's trip calculation makes tables for every pair of stations on the whole network. On the big player save that is about 235 MB per worker at the peak, for a tiny city too. Plan has both parts, not yet checked by a second agent.
   - Goal: The city part's peak falls on the big save, with the same figures and no slower
@@ -153,9 +152,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} {waits:cloud builder 2} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
-  - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
-  - Goal: Points and the fare estimate never use a figure from before the edit
 - T-8078 [P1] {L:small-fixes} {waits:cloud builder 1, after its test run; draw.rs last, on a master with T-8017; Construct asks first only after that, with the track lead} A running line stops when a drawn crossover is constructed
   - Context: Landing 1 is in: drawing a crossover, branch or station across a line's turn plans the crossover it needs, and Construct builds both. Left is landing 2: Construct asks before it stops a line, where no crossover fits or automatic crossovers are off. The track lead plans it (notes/T-8078-plan.md).
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
@@ -353,7 +349,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
 - T-8092 [P3] {L:map-look} A player's track is still invisible since 0.5.2
-  - Context: Report 1798319385-5834048c (12-26 16:09, Brave, 8 GB, 6 lines): 'after the update the track isn't shown any more'. 68,246 strokes drawn from the network's own buffers, picture 4x, 0 colored pixels, no errors, so T-7650's repair doesn't cover it. A planner reads the cause; perhaps draw straight onto the canvas when the picture stays empty.
+  - Context: A report now says whether the graphics card still holds the track (', buffers right' or ', buffers differ in ...'; reading table in notes/T-7665.md). Waits for the next report with the track gone: right means the drawing program fails, differ means the card lost the track. T-7302 changes that program in the next update.
   - Goal: A computer that paints an empty picture still shows track
 
 ## Track and trains
@@ -524,15 +520,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
-- T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
-  - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
+- T-5640 [P2] {L:real-networks} Seoul line 6's loop and Dublin airport's passengers
+  - Context: Helsinki is no gap (tram bridges, the bus tool is right to refuse). Left, both world data's: Seoul's real network built again after T-8102 (line 6 starts at Eungam without the loop's five stations; T-3318 already changed the rule), and Dublin airport's count with a pack run. Plan: notes/T-5640-plan.md
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8101 [P2] {L:real-networks} Frankston and Belgrave trains run as often as in reality
-  - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
-  - Goal: Frankston and Belgrave run within a third of their timetables' peak, and no other route changes
-  - Other: Plan: notes/T-8101-plan.md; five looked-up routes showed that no general rule fits
 - T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends
   - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
   - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
@@ -606,7 +598,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
   - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
   - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
-- T-8104 [P3] {L:checks} The idle watch counts builders resumed after a review (taking, 2026-12-28, agent t8104)
+- T-8104 [P3] {L:checks} The idle watch counts builders resumed after a review
   - Context: On 12-27 it said '4 of 6 working' three times in half an hour while six worked: a builder resumed with SendMessage after its task was released from the board is not counted. A false 'start more' could put us over the cap. The trees' last change or the session's running agents would tell.
   - Goal: The watch's count matches the builders really running
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
@@ -624,6 +616,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
+- T-8110 [P2] {L:airports} 24 big airports get no airport trips
+  - Context: From T-5640's plan (notes/T-5640-plan.md, the list): the pack builder skips an airport with no passenger count, and 24 airports over 0.5 million passengers a year sit in zones without airport trips, Islamabad, Phnom Penh, Vientiane and Yangon the biggest. World data's: counts in airport_passengers.csv, then a pack run. T-3270 (Eurostat) covers part of Europe.
+  - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
@@ -714,7 +709,7 @@ Short fields; the full context is in each task's notes file.
 - T-8082 [P4] {L:small-fixes} Four more texts say train for buses and ferries
   - Context: Neon, reviewing T-8060: tripInspector.crowdingTip ('Once a train is 70% full'), marketTrip.averageTip, marketTrip.noTrain, and upgrades.waitingDoesAll (tram or train only). A player with a crowded bus or ferry route sees them.
   - Goal: Each names what the ride is, with the words T-8060 uses
-- T-8088 [P4] {L:small-fixes} A small logo on the blank page while scripts load
+- T-8088 [P4] {L:small-fixes} A small logo on the blank page while scripts load (taking, 2026-12-28, agent t8088)
   - Context: Anita 12-27, asked if she wants it on slow connections: 'uhh.... sure maybe'. From T-8049's plan: the page is blank until the scripts arrive. In index.html itself, no script and no new download; no text. After T-8049.
   - Goal: On a slow line the page has the logo at once, and it goes when the game draws
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
