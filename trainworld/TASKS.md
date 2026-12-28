@@ -112,7 +112,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
-- T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
+- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
 - T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end (taking, 2026-12-28, agent t8188)
@@ -510,7 +510,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8046 [P3] {L:checks} {waits:T-8151 on master (same demand files), plan written} The figure comparison uses the save's own fares
+- T-8046 [P3] {L:checks} The figure comparison uses the save's own fares (taking, 2026-12-28, agent t8046)
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
