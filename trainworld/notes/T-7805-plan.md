@@ -47,7 +47,7 @@ Pointing a waypoint at track that isn't joined to the line gives its answer at o
 - Under `Bound::Check`, where the new question says no, every place is priced anyway and none may work.
 - `t7618_a_waypoint_click_builds_what_its_hover_showed` gains a waypoint on track joined to nothing: hover and click agree, and the waypoint goes in with the line broken, as today.
 - `agent_cargo.py test --full`, `agent_cargo.py wasm`.
-- A copy of `artifacts/trainworld/scratch/t7777/hover2.mjs` with the tree's path: the four spots on the lines' own way, tree against master, same answer, place and way both ways. 35 on 4075 in the tree only, hover and then click, with a hard stop of 2 minutes; never on master.
+- A copy of `artifacts/trainworld/scratch/t7777/hover2.mjs` in your own scratch folder, its `T` changed to your tree (the one it names is gone): the middle of lines 35, 227, 89 and 226, tree against master, same answer, place and way both ways. 35 on 4075 in the tree only, hover and then click, with a hard stop of 2 minutes; never on master.
 - **Done:** the hover of 35 on 4075 does no more work than the tree's own hover in the middle of line 35, same run. The click's work goes in the report. If the click is slow, say where; it isn't fixed here.
 - `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work than the tool allows.
 - Changelog, one item, area performance: "pointing a waypoint at track that isn't joined to the line no longer freezes the hover on huge saves".
