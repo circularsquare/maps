@@ -2,6 +2,11 @@
 
 Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, base bf61581c1; nothing run). The check's three fixes (`T-7302-L3-check.md`) are in. Takes over from "Changes, landing 3" and "Files, landing 3" in `T-7302-plan.md`; its Step 0 still holds and is named below. **Start after landing 2 is on master.** One landing, about 70 min, Claude Opus. Paths are under `trainworld/`.
 
+## Accepted, waiting for Anita's word on R38 (track lead, 12-28 night)
+
+Built as the next section says (`F_WAY_BACK`), seen in `artifacts/trainworld/scratch/t7302c/island-sheet.png`: one stroke at zoom 15 and 15.7, two from 16, nothing see-through, 16.5 and 17 as settled. At 16 the station's two tracks lie a little wider apart than settled: accepted, seconds only.
+**The question is a-2026-12-28-7** (R38, wording as in "Track rules" below). The landing waits for her yes and for Neon's second look. No other change is open.
+
 ## Settled after the second pictures: the way back opens with the bundles (track lead, 12-28 night; read in tree t7302c, nothing run)
 
 The rule in the next section stays. **Its "How" is replaced by this**, because at zoom 16.5 the approaches show two strokes and the island station one (`after2-first-island-z16_5.png`), and at 17 the second is see-through with darker beads (`after2-first-island-z17.png`).
