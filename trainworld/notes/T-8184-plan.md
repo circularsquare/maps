@@ -2,6 +2,12 @@
 
 Track lead, 12-28. [R] = read on master, [I] = inferred. Nothing run. Checked 12-28: pass with fixes, worked in (`T-8184-check.md`; its implementation notes under Fix 2 count as part of this plan).
 
+**From the pictures, 12-28 (track lead); this counts over the text below.** At zoom 11.8 the bars can hardly be found: most new crossovers sit right beside an end station, so the station's circle covers them, and light blue on a pale map is too weak. The place and the look change; the fade, the zooms and what gets a bar stay.
+1. **Clear of the station.** While the nearest station's circle would cover it, the bar slides away from that station along the crossover's heading until its near end is 2 px past the circle's edge (the circle as drawn at that zoom, a line's end stop included). As the crossover's real place comes clear of the circle, the slide is 0. `buildMarks` stores the distance to the nearest station within 1.5 km (none: no slide) in one new column, and turns the angle to point away from it. The slide itself is worked out in the shader from the zoom.
+2. **Stronger.** 16 px long, as wide as the line plus 4 px, at least 9 px: filled in the dark blueprint blue (`shades.markBlueprint`), with a white edge 1.5 px wide (`shades.casing`). Switched off: `shades.offRail`, same edge. No light blue middle.
+3. It stays under station circles in the drawing order. Where stations stand closer than the bar can clear, it may be covered; that is only far out.
+Pictures again: the same view at 11.8 (light and dark) and at 13.5, one with a crossover on each side of one station, and one of a crossover partway along the line at 11.8. Judge it so: someone who doesn't know where the crossovers are finds every one within a second or two. If it still doesn't stand out, send me the picture before trying another look.
+
 **Hers, 12-28** (picture: Hong Kong, a planned Line 1 from Lai King to Chai Wan, about 40 m to a pixel). "when zoomed out and planning a new line that requires some new crossovers to be built, like, the crossovers dont really show up unless you zoom in cuz theyre drawn over by the line. it would
 be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case." Then: "oh maybe they are shown but as a lighter version of the line. i'd rather have them show up as blueprint color. very different (unless the line is light blue in which case oh well.)"
 
