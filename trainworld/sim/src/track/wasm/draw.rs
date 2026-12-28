@@ -796,7 +796,9 @@ impl TrackApi {
                 ends_on(&self.w.net, &op, &mut pieces, &mut nodes);
                 let cut_off = self.connected_lines(&nodes);
                 // T-8078: single track can take away the turn of a line whose track it ends on, as a station does
-                let touched = if tracks == 1 { pieces } else { vec![] };
+                let mut touched = if tracks == 1 { pieces } else { vec![] };
+                touched.sort_unstable();
+                touched.dedup();
                 self.commit_station_relay(vec![op], &touched, &[], &cut_off, commit)
             }
             Ok(op) => commit(self, op),

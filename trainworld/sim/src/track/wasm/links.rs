@@ -1013,7 +1013,8 @@ impl TrackApi {
                     self.rail_lines().collect()
                 } else {
                     let planned_single = |&e: &u32| net.edge_ok(e) && !net.edge_built[e as usize] && net.edge_tracks[e as usize] == 1;
-                    let hosts: Vec<u32> = targets.iter().map(|t| t.edge).filter(planned_single).flat_map(|e| self.single_hosts(e)).collect();
+                    let mut hosts: Vec<u32> = targets.iter().map(|t| t.edge).filter(planned_single).flat_map(|e| self.single_hosts(e)).collect();
+                    hosts.sort_unstable();
                     net.lines_over(&hosts)
                 };
                 lines.sort_unstable();
