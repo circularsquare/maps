@@ -1,6 +1,6 @@
 # Click the platforms a line may use
 
-Track lead, 2026-12-28, second version, after Anita tried it herself. She said yes to the design 12-28; the rule wording waits for her. Nothing built, no plan yet. Replaces this morning's version (in git, 703022de9) and T-7911's
+Track lead, 2026-12-28, second version, after Anita tried it herself. She said yes to the design 12-28; and to the rule wording, with a limit of 60 s for free platforms; two small wording changes (E30, D2) are with her. Nothing built. Replaces this morning's version (in git, 703022de9) and T-7911's
 "any means every platform". What players say: `notes/T-7911-what-players-want.md`.
 
 ## Her words, 12-28 afternoon
@@ -29,7 +29,7 @@ Track lead, 2026-12-28, second version, after Anita tried it herself. She said y
 2. However many are lit, it is one stop: one number, one row in the list. The same with and without Exact stops. A second stop at that station is still possible with the + in the list.
 3. Trains take a lit platform that is free. They never use one that isn't lit.
 4. A goes away, and so does the Pick platforms switch. A line that is on A now gets lit platforms: the ones its trains use today.
-5. **Default for a new stop:** a pair of platforms no other line stops at, if trains can get there. If there is none, the pair with the fewest lines. However many seconds that adds: the 1.5 s lean isn't enough here. A running line never moves by
+5. **Default for a new stop:** a pair of platforms no other line stops at, if trains can get there. If there is none, the pair with the fewest lines. Up to 60 s on the round trip (hers): the 1.5 s lean isn't enough here. A running line never moves by
    itself afterwards (hers, 12-22, T-7432).
 6. A platform trains can't get into and out of: the click plans the crossovers with their price, as clicks do now. Where they don't fit, the hover says so.
 
@@ -51,6 +51,25 @@ rather a terminate sign (still pointing in a certain direction relative to the t
 add it as a terminal or to add it as a normal stop? cuz like for people who want the line to continue past and loop around". Then: "we dont necessarily need to build like more explicit passing track
 handling right now, but its probably worth thinking about how we might build terminal logic in a way that could be extendeable into more explicit passing track handling (this line runs on this track past
 this station, or this line runs into this platform idk)".
+
+## Her 7 track case: one-way platforms
+
+Her words, 12-28: "when i extended this double track into 6 /7 tracks it actually made the top 4 one way and the bottom 3 the otehr way. which maybe partly explains why in the curent game it was reluctant to
+use the bottom 2 tracks to turn. other people are probably also making this sort of mistake. how might we handle this?"
+
+- **Why the tracks come out that way** (`bundle_widen`, T-4993): every new track copies the nearest track it grows from, so a double becomes 4 one way and 3 the other. That is right for a station trains
+  run through, and nothing crosses.
+- **Why it matters today** (read in the code, not run): the second platform of a turn is the track's partner (`other_platform_slot`), and partners always run opposite ways. By the pairing rule (T-4033) the bottom track of
+  her seven is paired with the second from the top, the next one up with the third, and the two middle ones with each other. So two neighbours running the same way are never a pair. Some platforms are also
+  refused with "One-way track runs the wrong way".
+- **What trains can do already:** turn on one-way track and run back against its way to a crossover, at full speed within 450 m of the platform (`stubturn.rs`, R73). No track's direction changes (R12, and hers 12-17:
+  clicks never change a direction).
+- **So:** at a line's last station a track's direction doesn't matter for turning back. Every platform there gets the turn back sign, and that click is never refused for one-way track. Players don't have to
+  notice the directions.
+- **Crossovers:** one X on the double, before it widens, lets trains reach all seven and get back from all seven. That is "the fewest" in D2: laid once, and more platforms cost no more crossovers. A chain of
+  crossovers between neighbours is only for stations where no such X fits within 450 m.
+- **The price of it:** all trains go through that one X, so at some number of trains it is the limit, not the platforms. Capacity has to count that and say so.
+- **The default pair** is two free platforms side by side, sharing an island where there is one, not a track and its partner.
 
 ## The signs
 
@@ -94,16 +113,19 @@ Picture: `artifacts/trainworld/review/platform-signs-2026-12-28.png` (a drawing,
 
 Hers, with "terminate" changed to "turn back", the game's word (`docs/text-style.md` word list). Gone: "Pick platforms", "Any platform", "Turn back on any platform", "Trains use any platform here".
 
-## Rule wording (waits for her yes)
+## Rule wording (her yes 12-28: "fine" to R93, E30 and D2, "first 3 seem good" to R67, R71 and R48)
 
 - **R93** old: At a turning end with multiple places and arrival buttons, A opens the end to any platform and clicking it lit removes the stop (R67, R71).
   New: Where a line turns back at its last station, clicking a platform lets trains turn back there too, clicking a lit one takes it off, and taking off the last one removes the stop.
 - **E30** old: A turn stands on its arrival platform track, and on its partner too where a line ends unpicked at a Terminal and scissors or a branch join them.
-  New: Trains turning back at a line's last station use whichever of its lit platforms is free; using more than one needs a Terminal.
+  New: Trains turning back at a line's last station use whichever of its lit platforms is free, whichever way its track runs; using more than one needs a Terminal.
+  ("whichever way its track runs" was added after her yes and waits for her.)
 - **The lean, in "What the player set stays"** old: An Auto stop leans 1.5 s toward the platform fewest lines pass through without stopping, then the one fewest other lines use (Anita, 2026-12-21).
-  New: the same, then: A new stop at a line's last station takes the platforms fewest other lines use, however many seconds that adds.
+  New: the same, then: A new stop at a line's last station takes the platforms fewest other lines use, if that adds at most 60 s to the round trip.
+  (Her 12-28: "i think we shouldnt do 'however many secconds that adds' that sounds like it might cause weird long detours. should probably have some limit. idk. 60s?")
 - **D2** old: A Terminal station always gets arrival-side scissors on the arrival track and its partner, whatever the cycle needs.
-  New: A Terminal station always gets the crossovers trains need to turn back on every platform the line uses there, whatever the cycle needs.
+  New: A Terminal station always gets the fewest crossovers that let trains turn back on every platform the line uses there, whatever the cycle needs.
+  ("the fewest" was added after her yes and waits for her.)
 - **R67** old: Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop.
   New: the same, then: Platforms where the line turns back follow R93.
 - **R71** old: Each exact stop in `made`, ring laps too, gets a numbered row; only A or a numbered stop fills a circle.
