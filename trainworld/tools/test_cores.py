@@ -393,7 +393,7 @@ class Room(unittest.TestCase):
         self.assertEqual(self.claim(3, low=1), (1, None))
 
     def test_a_job_counts_in_full_for_its_first_minute(self):
-        self.ledger(self.row("a", 6, 30))
+        self.ledger(self.row("a", 6, 30), self.row("b", 4, 600))
         self.assertEqual(self.claim(1), (None, "waiting for 1 cores: 14 of 14 busy"))
         self.assertIn("just started: ", self.listed()[0])
         self.ledger(self.row("a", 6, 61))
@@ -413,6 +413,16 @@ class Room(unittest.TestCase):
         self.ram(1)
         self.ledger({"name": "by hand", "cores": 4, "pid": None, "t": int(time.time()) - 600})
         self.assertEqual(self.claim(4, low=2), (2, None))
+
+    def test_unclaimed_work_leaves_jobs_eight_cores(self):
+        """12-27: agents' searches kept every core busy, and nine builds waited over 20 minutes behind two small jobs."""
+        self.busy_on(range(16))
+        self.ledger(self.row("a", 3, 600), self.row("b", 2, 600))
+        self.assertEqual(self.claim(2), (2, None))
+        self.ledger(self.row("a", 3, 600), self.row("b", 4, 600))
+        self.assertEqual(self.claim(2), (None, "waiting for 2 cores: 14 of 14 busy"))
+        self.ram(12)
+        self.assertEqual(self.claim(1), (None, "waiting for memory: 12 GB free, 13 needed"))
 
     def test_a_timing_runs_cores_leave_the_count_and_the_measurement(self):
         self.busy_on(range(8, 16))

@@ -14,7 +14,8 @@ the job cores have room for it by measurement:
 
 After its first minute a claim's number holds nothing back: what the job uses shows in the measurement.  Memory has to
 have room too: KEEP_FREE_GB stays free, counting JOB_GB for this job and for each one under 60 s old.  With no other job
-alive the first in line always starts, or Anita's own programs could stop all work.  Where the cores can't be measured
+alive the first in line always starts, and it also starts while the jobs alive and it ask for MIN_JOBS cores or fewer
+together, or programs that claim nothing could stop all work.  Where the cores can't be measured
 (Linux), every claim counts in full for its whole life.
 
 If fewer than n cores have room it prints one line ("waiting for 8 cores: 9 of 14 busy") and re-checks every few seconds
@@ -87,6 +88,7 @@ NEW_S = 60                      # a claim's number counts in full this long; the
 SAMPLE_S = 20                   # least time a measurement covers when an earlier call left its counters
 STALE_S = 120                   # counters older than this say too little about now
 FRESH_S = 2                     # how long a call measures when it has no such counters
+MIN_JOBS = 8                    # cores that jobs may ask for together however busy the computer is
 KEEP_FREE_GB = 8                # of memory, for Anita's own programs
 JOB_GB = 5                      # what a job may grow to: checks take 2.4-5.2 GB, Rust builds 2.4-4.9 (notes/T-7931-plan.md)
 IN_USE = "in-use"
@@ -586,7 +588,7 @@ def refusal(cap, claims, need, busy, kept=0):
     if not others and not kept:
         return None
     free = room(cap, claims, busy)
-    if free - kept < need:
+    if free - kept < need and (kept or claimed(others) + need > min(MIN_JOBS, cap)):
         longer = f", {kept} kept for claims waiting longer" if kept else ""
         if busy is None:
             return f"waiting for {need} cores: cap {cap}, claimed {claimed(claims)}{longer}"
