@@ -528,7 +528,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8197 [P2] {L:landings} Fewer agents start while finished work piles up
+- T-8197 [P2] {L:landings} Fewer agents start while finished work piles up (taking, 2026-12-28, agent t8197)
   - Context: Anita, 12-28: lower the agent target by itself while many things wait to go in. When over 5 finished tasks can land now, the idle line asks for 4 agents, not 6, and offers plans and reading only. Work held for a reason (world data's night) doesn't count; the board shows it apart, with the reason. startlist.py, watch.py, board/build.py, board.js.
   - Goal: The target drops when finished work piles up and comes back once it lands; Waiting to land shows only what can land
 
@@ -539,7 +539,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} Dublin and 24 other airports get airport trips
+- T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips
   - Context: The pack builder skips an airport with no passenger count. Counts with sources for Dublin (T-5640's plan, with its 0.95) and nine others are in scratch/orchestrator/t8110; four more wait for Anita's download OK, three have a rough figure, eight none. Left: the rows in airport_passengers.csv, then one airports pass, after the border run.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
@@ -553,7 +553,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
-- T-7559 [P2] {L:borders} {goal:D6} Commute and everyday border multipliers for each border
+- T-7559 [P2] {L:borders} {goal:D6} {waits:world data's word tonight, 12-28 (its big run)} Commute and everyday border multipliers for each border
   - Context: First step built (notes/T-7559-plan.md), runs the night of 12-28. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows long trip multipliers beside trips that include commutes. Her 12-23: a lot of work before showing it. China to Hong Kong is 48% over; Donegal moved 28% when Britain was solved alone.
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
@@ -581,7 +581,7 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-8162 [P2] {L:region-redraws} Fill the empty land in Malaysia and Brunei
+- T-8162 [P2] {L:region-redraws} {waits:world data's word tonight, 12-28 (its big run)} Fill the empty land in Malaysia and Brunei
   - Context: Anita 12-28: gaps near Brunei and in the center of the peninsula. 1.4M people are in no zone, nearly all because districts under 20 people a km2 are skipped. Studied: six new zones, and Kuching and Bandar Seri Begawan grow a little. Needs her look at the map and her OK for a 256 MB map file. After T-8110.
   - Goal: Malaysia and Brunei have no empty land where people live, and no existing zone loses land.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
