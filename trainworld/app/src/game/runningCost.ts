@@ -5,10 +5,20 @@
 import type { DayRow } from "./holidayCalendar";
 import { lagged } from "./moneyTiming";
 import { PERIOD_HOURS, PERIODS } from "./periods";
+import { TRAIN_TYPES } from "./trackSpecs";
+import type { TrainType } from "./trainTypes";
 
 /** A line's running cost a weekday, US$: its weekday rates (`LineInput.runCost`) over each period's hours, at its
  * countries' prices (`factor`, `runFactorOf`). */
 export const weekdayCost = (rates: readonly number[], factor: number): number => rates.reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * factor;
+
+/** What a line's trains pay towards the track's upkeep over their running cost, both at world prices: a train-km's
+ * (`wearTrainKm`) over what a train-km of `cars` cars (the ones it runs) costs. 0 for a bus or a boat, whose `type` is none. */
+export function wearShare(type: TrainType | undefined, cars: number): number {
+  if (!type) return 0;
+  const s = TRAIN_TYPES[type];
+  return s.wearTrainKm / (s.runTrainKm + cars * s.runCarKm);
+}
 
 /** A line's running cost, or several lines' of one local time and calendar added up (`byCalendar`), US$M. */
 export interface HourlyCost {

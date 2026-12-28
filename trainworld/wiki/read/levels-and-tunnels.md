@@ -37,4 +37,4 @@ High-speed track is 1.5 times that. For regular, high-speed and tram track, a pi
 What the ground is like adds more: see [terrain](terrain.md). Water does too: see [water](water.md). Then the track costs money every day: see [upkeep](upkeep.md).
 
 Exact rule: `docs/track-and-service.md` "Construction prices", and "Placing stations, curve speed and levels" for how levels and ramps fit, and "Rebuilding constructed track" for changing built track.
-In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
+In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `track_upkeep` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`

@@ -5,8 +5,10 @@ import { PERIODS } from "../game/periods";
 import { boardedBy, QUEUE_STRIDE, readBoardHour } from "../game/boarding";
 import { loanDrain } from "../game/loan";
 import { type KindOf } from "../game/moneyTiming";
-import { byCalendar, costHour, type HourlyCost } from "../game/runningCost";
+import { byCalendar, costHour, wearShare, type HourlyCost } from "../game/runningCost";
+import { trainTypeOf } from "../game/trainTypes";
 import { runFactorOf } from "../game/income";
+import { upkeepFactorOver } from "../game/regionRules";
 import { zoneCountry } from "../game/cities";
 import { nextRules } from "../game/trackBuild";
 import type { Vehicle } from "../game/vehicle";
@@ -123,15 +125,17 @@ function regionNow(): RegionNow {
 }
 
 /** T-531: the running lines' money for settling: each line's fare income tables and its running cost, with its local
- * time and calendar. */
+ * time and calendar; `wear`: what its trains pay towards the track's upkeep over that running cost, each at its own prices. */
 function regionLines() {
   const a = cs.api!, li = a.lines_info();
-  const costs: (HourlyCost & { id: number; shares: [string, number][] })[] = [];
+  const costs: (HourlyCost & { id: number; shares: [string, number][]; wear: number })[] = [];
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + LINE_COL.running] !== 1) continue;
     const id = li[i], shares = cs.lineShares.get(id)?.run ?? [];
-    const f = runFactorOf(shares, zoneCountry) / 1e6; // T-2669: at its countries' prices, as the page's `lineRunFactor`
-    costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * f), rowOf: rowOfLine(id), shares });
+    const f = runFactorOf(shares, zoneCountry); // T-2669: at its countries' prices, as the page's `lineRunFactor`
+    // as the page's `lineWearADay`: the running cost at world prices times this share, at upkeep's prices
+    const wear = wearShare(trainTypeOf(a.line_type(id)), li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars]) * upkeepFactorOver(shares) / f;
+    costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * (f / 1e6)), rowOf: rowOfLine(id), shares, wear });
   }
   const paid = [...cs.lineIncome].map(([id, fares]) => {
     const shares = cs.lineShares.get(id);
@@ -140,21 +144,21 @@ function regionLines() {
   return { costs, paid };
 }
 
-/** T-531: an hour's fares (US$M), running cost (US$M), train rides (T-565) and riders' upkeep (US$M, by where they board)
- * in each region, from each line's own (`fares`, `rides` and `uses` in `rl.paid`'s order, `costs` in `rl.costs`'). A line
- * not yet placed counts under "". */
-function regionHour(rl: ReturnType<typeof regionLines>, fares: number[], rides: number[], uses: number[], costs: number[]): Map<string, [number, number, number, number]> {
-  const out = new Map<string, [number, number, number, number]>();
-  const spread = (shares: [string, number][], v: number, k: 0 | 1 | 2 | 3) => {
+/** T-531: an hour's fares (US$M), running cost (US$M), train rides (T-565), riders' upkeep (US$M, by where they board) and
+ * trains' upkeep (US$M, by where they run) in each region, from each line's own (`fares`, `rides` and `uses` in `rl.paid`'s
+ * order, `costs` and `wears` in `rl.costs`'). A line not yet placed counts under "". */
+function regionHour(rl: ReturnType<typeof regionLines>, fares: number[], rides: number[], uses: number[], costs: number[], wears: number[]): Map<string, [number, number, number, number, number]> {
+  const out = new Map<string, [number, number, number, number, number]>();
+  const spread = (shares: [string, number][], v: number, k: 0 | 1 | 2 | 3 | 4) => {
     if (!v) return;
     for (const [z, s] of shares.length ? shares : [["", 1] as [string, number]]) {
       let e = out.get(z);
-      if (!e) out.set(z, (e = [0, 0, 0, 0]));
+      if (!e) out.set(z, (e = [0, 0, 0, 0, 0]));
       e[k] += v * s;
     }
   };
   rl.paid.forEach((l, i) => { spread(l.fareShares, fares[i], 0); spread(l.rideShares, rides[i], 2); spread(l.rideShares, uses[i], 3); });
-  rl.costs.forEach((c, i) => spread(c.shares, costs[i], 1));
+  rl.costs.forEach((c, i) => { spread(c.shares, costs[i], 1); spread(c.shares, wears[i], 4); });
   return out;
 }
 
@@ -174,7 +178,7 @@ export function rounded<T extends object>(e: T): T {
  * before (up to a year of running costs with no fares, charged again by each such load). The running
  * cost is worked out again on the loaded network up to where the hour ledger ends, times the whole
  * days kept over the same worked out again; under the next rules the upkeep is what those entries hold, as the fares are,
- * since its riders' part does not drain evenly. Returns US$M. */
+ * since its riders' part does not drain evenly and its trains' part follows the hour. Returns US$M. */
 export function unsettleAfter(clockT: number): number {
   const D = ledgerDay(clockT), H = Math.floor(clockT / 3600);
   const netDays = ledgerDays(), netHours = ledgerHours();
@@ -278,7 +282,7 @@ export const canSettle = () => !!cs.api && saves.initDone && !cs.midLoad && !sav
  * hour). Never `gameNow()`, which runs on at the old speed while a pause or slow-down waits to be read: money paid past
  * the page's clock stands still until the clock gets there (T-5630). An
  * hour's fare (`fareHour`: the period's income shaped as the riders arrive, landing as rides end)
- * is paid as its trains pick up riders (`hourShape`), with the riders' upkeep, its running cost (`costHour`) evenly; by the
+ * is paid as its trains pick up riders (`hourShape`), with the riders' upkeep, its running cost (`costHour`) and its trains' upkeep evenly; by the
  * hour's end both are paid in full. Returns whether an hour ended. */
 export function settle(): boolean {
   if (!canSettle()) return false;
@@ -311,29 +315,30 @@ export function settle(): boolean {
     const lineRides = rl.paid.map((l) => rideHour(l.rides, t + l.shift, l.kindOf)), rides = sum(lineRides);
     const uses = rl.paid.map((l) => fareHour(l.use, t + l.shift, l.kindOf)), use = sum(uses);
     const costs = rl.costs.map((c) => costHour(c, t, cs.moneyLag)), cost = sum(costs);
+    const wears = costs.map((v, i) => v * rl.costs[i].wear), wear = sum(wears);
     const wf = full ? 1 : shareAt(h, end - t), wc = full ? 1 : (end - t) / 3600;
     const df = Math.max(0, wf - cs.partFare), dc = Math.max(0, wc - cs.partCost);
     cs.partFare = Math.max(cs.partFare, wf);
     cs.partCost = Math.max(cs.partCost, wc);
     const owed = cs.loan ? loanDrain(cs.loan, dc / 24) : 0;
     if (cs.loan && cs.loan.days <= 0) cs.loan = null;
-    cash += fare * df - (cost + up) * dc - owed - use * df;
+    cash += fare * df - (cost + up + wear) * dc - owed - use * df;
     const d = dayEntry(ledgerDay(t));
     d.fares += fare * df;
     d.running += cost * dc;
-    d.upkeep = (d.upkeep ?? 0) + up * dc + use * df;
+    d.upkeep = (d.upkeep ?? 0) + (up + wear) * dc + use * df;
     d.rides = (d.rides ?? 0) + rides * df;
     const e = hourEntry(h);
     e.fares += fare * df;
     e.running += cost * dc;
-    e.upkeep = (e.upkeep ?? 0) + up * dc + use * df;
+    e.upkeep = (e.upkeep ?? 0) + (up + wear) * dc + use * df;
     e.rides = (e.rides ?? 0) + rides * df;
     if (owed > 0) {
       d.loan = (d.loan ?? 0) + owed;
       e.loan = (e.loan ?? 0) + owed;
     }
-    for (const [z, [f, c, n, u]] of regionHour(rl, fares, lineRides, uses, costs)) {
-      for (const r of regionEntries(z, d.day, h)) { r.fares += f * df; r.running += c * dc; r.rides = (r.rides ?? 0) + n * df; if (u) r.upkeep = (r.upkeep ?? 0) + u * df; }
+    for (const [z, [f, c, n, u, w]] of regionHour(rl, fares, lineRides, uses, costs, wears)) {
+      for (const r of regionEntries(z, d.day, h)) { r.fares += f * df; r.running += c * dc; r.rides = (r.rides ?? 0) + n * df; if (u || w) r.upkeep = (r.upkeep ?? 0) + u * df + w * dc; }
     }
     if (d.day > ledgerDay(now) - LINE_DAYS) { // T-2787: each line's own, for its panel's history
       rl.paid.forEach((l, i) => { const v = fares[i] * df; if (v) lineDayEntry(l.id, d.day)[1] += v; });

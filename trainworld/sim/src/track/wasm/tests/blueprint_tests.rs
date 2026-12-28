@@ -289,11 +289,13 @@ fn blueprint_construct_run() {
     // (and the turnbacks' 116.26 m of crossover at 0.6 of that; the line turns over the west crossover, not the 58.13 m
     // double stub beside it, which goes to the rest with the east crossover no train runs)
     assert!((up[3] - 3.11626).abs() < 1e-9 && up[4] == 3.0, "{up:?}");
-    assert!((up[1] - 0.035 * (3.0 + 0.11626 * 0.6)).abs() < 1e-9 && (up[2] - 3.0 * r.station * ECONOMY / 1e6).abs() < 1e-9);
+    // (T-7997: $15k under the next rules)
+    let km = 0.035 - TrackKind::Regular.spec().upkeep_cut * ECONOMY / 1e6;
+    assert!((up[1] - km * (3.0 + 0.11626 * 0.6)).abs() < 1e-9 && (up[2] - 3.0 * r.station * ECONOMY / 1e6).abs() < 1e-9);
     let shares = a.line_upkeep(&[8.0, 10.0, 6.0]);
     assert_eq!(shares.len(), 4, "{shares:?}");
     assert_eq!(shares[0], id as f64);
-    assert!((shares[3] - 0.05813 * 0.035 * 1.6).abs() < 1e-9 && (shares[1] + shares[3] - up[0]).abs() < 1e-9, "{shares:?}");
+    assert!((shares[3] - 0.05813 * km * 1.6).abs() < 1e-9 && (shares[1] + shares[3] - up[0]).abs() < 1e-9, "{shares:?}");
     // In debt, edits that cost nothing still go through.
     a.set_cash(-50.0);
     assert_eq!(a.set_auto_headway(id, 180, 450, 900), 0, "{}", a.issues());

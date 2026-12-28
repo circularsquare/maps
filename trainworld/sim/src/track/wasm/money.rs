@@ -57,7 +57,7 @@ impl TrackApi {
         let (boat_km, rates) = (|t: TrainType| t.spec().run_train_km, upkeep_rates());
         vec![
             CAR_PRICE, train.run_car_km, ECONOMY, train.run_train_km, HS_CAR_PRICE, high_speed.run_car_km, high_speed.run_train_km,
-            UPKEEP_GROUND_KM, rates.station, crate::track::cost::track_factor(1, TrackKind::Regular), crate::track::cost::track_factor(2, TrackKind::HighSpeed),
+            UPKEEP_GROUND_KM, rates.station, crate::track::cost::tracks_share(1), TrackKind::HighSpeed.spec().upkeep,
             // T-1464: a bus's price US$M, running cost per bus-km and a route's upkeep a day per
             // road-km US$, a route's price per road-km US$M
             BUS_PRICE, RUN_COST_BUS_KM, UPKEEP_BUS_KM, BUS_ROUTE_COST_PER_KM,
@@ -610,7 +610,7 @@ fn fleet_price(buy: [u32; FLEETS]) -> f64 {
 /// A constructed edge's upkeep a game day, US$M; None for blueprint and in an inactive city.
 pub(super) fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
     (n.edge_alive[e] && n.edge_built[e] && !edge_inactive(n, e))
-        .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * crate::track::cost::share_factor(n.built_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
+        .then(|| crate::track::cost::track_upkeep(n.edge_len[e] / 1000.0, edge_upkeep_km(n, e), n.built_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
 }
 /// An edge's upkeep rate a route-km, real US$ (T-1931): the dearest structure between its lowest and
 /// highest level. The app reads the same two levels from `edges_info`, so its figures match

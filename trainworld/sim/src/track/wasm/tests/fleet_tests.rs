@@ -446,6 +446,8 @@ fn t7691_type_rows_hold_todays_values() {
     assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
     let trains = [TrainType::Train, TrainType::HighSpeed].map(TrainType::spec);
     assert_eq!(trains.map(|s| (s.top_kmh, s.accel, s.dwell_s, s.riders_scale)), [(140.0, 1.0, 30.0, 0.9375), (320.0, 0.8, 60.0, 0.875)]);
+    // T-7997: what each pays the track per train-km under the next rules, nothing by water
+    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }

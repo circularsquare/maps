@@ -249,7 +249,7 @@ pub const MONORAIL_CAR_PRICE: f64 = 3.0;
 pub const RUBBER_CAR_PRICE: f64 = 2.5;
 /// Upkeep a day, real US$ (US$35k, 50k, 100k, 130k, 50k and 200k a game day at `ECONOMY`), charged
 /// whether trains run or not (T-867, notes/T-867.md): per route-km of constructed double track,
-/// times `track_factor`, and per constructed station.
+/// by its kind and tracks (`cost::track_upkeep`), and per constructed station.
 /// Track pays by structure (T-1931, Anita 2026-11-02): ground, viaduct (+1 to +5), cut and cover
 /// (-1), bored tunnel (-2 to -5); an edge pays the dearest it touches (`cost::track_upkeep_km`). A
 /// station pays `UPKEEP_STATION` at grade or above and `UPKEEP_STATION_UNDER` below ground, -1 to
@@ -433,6 +433,8 @@ pub struct TrackSpec {
     pub price_scale: f64,
     /// Upkeep over ground rail's.
     pub upkeep: f64,
+    /// Taken off that per route-km of double track, real US$ a day: what the trains pay instead (`TrainSpec::wear_train_km`).
+    pub upkeep_cut: f64,
     /// Vehicles drive on sight like road traffic, so they pay no road crossing charges,
     /// give way at flat crossings and turn onto streets when drawing routes.
     pub on_sight: bool,
@@ -443,8 +445,9 @@ pub struct TrackSpec {
     pub platform_margin_s: f64,
     /// Shortest and longest platform, m.
     pub platform: (u16, u16),
-    /// A stop's flat price at ground, US$M, where it is not the rail formula.
-    pub station_flat: Option<f64>,
+    /// A stop's flat price at ground, US$M, where it is not the rail formula, and the share of a train station's price it
+    /// has at every other level (None: the flat price with the rail formula's step for the level).
+    pub station_flat: Option<(f64, Option<f64>)>,
     pub station_rate: StationRate,
     /// Blueprint quote row codes for `(double, single)` track (`net::costs`).
     pub quote_rows: (u8, u8),
@@ -475,6 +478,7 @@ const REGULAR: TrackSpec = TrackSpec {
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
+    upkeep_cut: 0.0,
     on_sight: false,
     ramp_floor: RAMP_FLOOR,
     ramp_aim: RAMP_AIM_FLOOR,
@@ -498,6 +502,7 @@ const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
     water_mult: HSR_COST,
     price_scale: HSR_COST,
     upkeep: HSR_COST,
+    upkeep_cut: 0.0,
     on_sight: false,
     ramp_floor: RAMP_FLOOR,
     ramp_aim: RAMP_AIM_FLOOR,
@@ -522,6 +527,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     water_mult: 0.5,
     price_scale: 1.0,
     upkeep: STREET_TRAM_UPKEEP,
+    upkeep_cut: 0.0,
     on_sight: true,
     ramp_floor: TRAM_RAMP_FLOOR,
     ramp_aim: TRAM_RAMP_AIM_FLOOR,
@@ -529,7 +535,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_flat: Some(2.0),
+    station_flat: Some((2.0, None)),
     station_rate: StationRate::Stop,
     quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
 };
@@ -545,6 +551,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
+    upkeep_cut: 0.0,
     on_sight: true,
     ramp_floor: TRAM_RAMP_FLOOR,
     ramp_aim: TRAM_RAMP_AIM_FLOOR,
@@ -552,7 +559,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_flat: Some(2.0),
+    station_flat: Some((2.0, None)),
     station_rate: StationRate::Stop,
     quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
 };
@@ -570,6 +577,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
+    upkeep_cut: 0.0,
     on_sight: true,
     ramp_floor: TRAM_RAMP_FLOOR,
     ramp_aim: TRAM_RAMP_AIM_FLOOR,
@@ -577,7 +585,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_flat: Some(2.0),
+    station_flat: Some((2.0, None)),
     station_rate: StationRate::BusStation,
     quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
 };
@@ -617,22 +625,29 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
 ];
 
 const NEXT_TRAM_MIN_RADIUS: f64 = 15.0;
+const NEXT_UPKEEP_CUT: f64 = 200.0;
+const NEXT_TRAM_UPKEEP_CUT: f64 = 100.0;
+const NEXT_TRAM_STOP: Option<(f64, Option<f64>)> = Some((4.0, Some(0.2)));
 pub static NEXT_TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
-    REGULAR,
-    HIGH_SPEED_TRACK,
+    TrackSpec { upkeep_cut: NEXT_UPKEEP_CUT, ..REGULAR },
+    TrackSpec { upkeep_cut: NEXT_UPKEEP_CUT, ..HIGH_SPEED_TRACK },
     TrackSpec {
         min_radius: NEXT_TRAM_MIN_RADIUS,
         ramp_floor: 75.0,
+        upkeep_cut: NEXT_TRAM_UPKEEP_CUT,
+        station_flat: NEXT_TRAM_STOP,
         ..STREET_TRAM_TRACK
     },
     TrackSpec {
         min_radius: NEXT_TRAM_MIN_RADIUS,
         ramp_floor: 75.0,
+        upkeep_cut: NEXT_TRAM_UPKEEP_CUT,
+        station_flat: NEXT_TRAM_STOP,
         ..TRAM_TRACK
     },
     TrackSpec { ramp_floor: 75.0, ..BUSWAY_TRACK },
-    TrackSpec { ramp_floor: 86.0, ..MONORAIL_TRACK },
-    RUBBER_TRACK,
+    TrackSpec { ramp_floor: 86.0, upkeep_cut: NEXT_UPKEEP_CUT, ..MONORAIL_TRACK },
+    TrackSpec { upkeep_cut: NEXT_UPKEEP_CUT, ..RUBBER_TRACK },
 ];
 
 thread_local! {
@@ -788,6 +803,9 @@ pub struct TrainSpec {
     /// 4-car one 12. Under real figures so fares can cover it at 100x (research/running-costs.md).
     pub run_train_km: f64,
     pub run_car_km: f64,
+    /// What it pays towards the track's upkeep per train-km, real US$, worked out by the app from the line's running cost
+    /// (`wearShare`, app/src/game/runningCost.ts).
+    pub wear_train_km: f64,
     /// The fleet its cars are bought into (`FLEET_ROWS`, which has their price).
     pub fleet: usize,
 }
@@ -805,6 +823,7 @@ const TRAIN: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.0,
+    wear_train_km: 0.0,
     fleet: 0,
 };
 const HIGH_SPEED: TrainSpec = TrainSpec {
@@ -819,6 +838,7 @@ const HIGH_SPEED: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 5.0,
     run_car_km: 3.0,
+    wear_train_km: 0.0,
     fleet: 1,
 };
 const TRAM: TrainSpec = TrainSpec {
@@ -833,6 +853,7 @@ const TRAM: TrainSpec = TrainSpec {
     new_cars: Some(2),
     run_train_km: 4.0,
     run_car_km: 2.0,
+    wear_train_km: 0.0,
     fleet: 4,
 };
 const MONORAIL: TrainSpec = TrainSpec {
@@ -847,6 +868,7 @@ const MONORAIL: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.0,
+    wear_train_km: 0.0,
     fleet: 8,
 };
 const METRO: TrainSpec = TrainSpec {
@@ -861,6 +883,7 @@ const METRO: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.5,
+    wear_train_km: 0.0,
     fleet: 0,
 };
 const INTERCITY: TrainSpec = TrainSpec {
@@ -875,6 +898,7 @@ const INTERCITY: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.0,
+    wear_train_km: 0.0,
     fleet: 0,
 };
 const RUBBER_TYRED: TrainSpec = TrainSpec {
@@ -889,6 +913,7 @@ const RUBBER_TYRED: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 3.5,
+    wear_train_km: 0.0,
     fleet: 9,
 };
 // Boats (T-3892), each one car. Running costs are notes/T-3892.md 2's 40, 40 and 100 cut by a quarter (Anita 2026-11-20,
@@ -905,6 +930,7 @@ const SMALL_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 30.0,
     run_car_km: 0.0,
+    wear_train_km: 0.0,
     fleet: 5,
 };
 const MEDIUM_BOAT: TrainSpec = TrainSpec {
@@ -919,6 +945,7 @@ const MEDIUM_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 30.0,
     run_car_km: 0.0,
+    wear_train_km: 0.0,
     fleet: 3,
 };
 const LARGE_BOAT: TrainSpec = TrainSpec {
@@ -933,22 +960,24 @@ const LARGE_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 75.0,
     run_car_km: 0.0,
+    wear_train_km: 0.0,
     fleet: 6,
 };
 
 /// Every type of train and boat, in `TrainType`'s order.
 pub static TRAIN_TYPES: [TrainSpec; 10] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT, RUBBER_TYRED];
+const NEXT_WEAR: f64 = 0.5;
 pub static NEXT_TRAIN_TYPES: [TrainSpec; 10] = [
-    TrainSpec { top_kmh: 140.0, riders_scale: 0.9375, ..TRAIN },
-    TrainSpec { accel: 0.8, dwell_s: 60.0, riders_scale: 0.875, ..HIGH_SPEED },
-    TrainSpec { riders_scale: 0.75, ..TRAM },
-    MONORAIL,
-    METRO,
-    INTERCITY,
+    TrainSpec { top_kmh: 140.0, riders_scale: 0.9375, wear_train_km: NEXT_WEAR, ..TRAIN },
+    TrainSpec { accel: 0.8, dwell_s: 60.0, riders_scale: 0.875, wear_train_km: NEXT_WEAR, ..HIGH_SPEED },
+    TrainSpec { riders_scale: 0.75, wear_train_km: 0.25, ..TRAM },
+    TrainSpec { wear_train_km: NEXT_WEAR, ..MONORAIL },
+    TrainSpec { wear_train_km: NEXT_WEAR, ..METRO },
+    TrainSpec { wear_train_km: NEXT_WEAR, ..INTERCITY },
     TrainSpec { accel: 0.25, brake: 0.25, ..SMALL_BOAT },
     TrainSpec { accel: 0.2, brake: 0.2, ..MEDIUM_BOAT },
     LARGE_BOAT,
-    RUBBER_TYRED,
+    TrainSpec { wear_train_km: NEXT_WEAR, ..RUBBER_TYRED },
 ];
 
 impl TrainType {
@@ -1322,6 +1351,23 @@ mod kind_tests {
         let wet = [[0.0, 1000.0]];
         assert!((track_cost(1000.0, &flat, &wet, 2, TrackKind::StreetTram) - 75.0 * (0.1 + 1.25)).abs() < 1e-9);
         assert!((track_cost(1000.0, &flat, &wet, 2, TrackKind::Tram) - 75.0 * (0.5 + 2.5)).abs() < 1e-9);
+
+        // docs/track-and-service.md "Stations": a stop from -2 to +2, US$M, and a bus station, under each set of rules
+        use super::super::cost::station_cost_k;
+        use TrackKind::*;
+        let prices = |kind| [-2, -1, 0, 1, 2].map(|l| station_cost_k(kind, Lv::of(l), 40, 2, false));
+        // the sum published play has always made, to the bit
+        let flat = [-2, -1, 0, 1, 2].map(|l| 2.0 * (STATION_FIXED_200 + at_level(&STATION_LEVEL_200, l)) / (STATION_FIXED_200 + at_level(&STATION_LEVEL_200, 0)));
+        let _live = live_rules_for_test();
+        assert_eq!([StreetTram, Tram, Busway].map(prices), [flat; 3]);
+        let _next = next_rules_for_test();
+        assert_eq!(prices(Busway), flat);
+        for kind in [StreetTram, Tram] {
+            assert!(prices(kind).iter().zip([30.0, 25.0, 4.0, 18.0, 21.0]).all(|(got, want)| (got - want).abs() < 1e-9), "{:?}", prices(kind));
+            // part of a level up is part of the way between the two prices; over water it all costs more
+            assert!((station_cost_k(kind, Lv::of_levels(0.4), 40, 2, false) - (4.0 + 0.4 * 14.0)).abs() < 1e-9);
+            assert!((station_cost_k(kind, Lv::GROUND, 40, 2, true) - 4.0 * WATER_COST).abs() < 1e-9);
+        }
     }
 
     #[test]

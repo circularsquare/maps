@@ -5,8 +5,8 @@
 // `boardings x (exp(e x dWait) - 1)`, e the per-minute value of `DemandView.fareSense.local` over the
 // rail trips (the mode choice's own sensitivity, as game/fareEstimate.ts uses for a fare edit), and each
 // trip gained or lost pays the network's mean fare a trip. Each line's boardings gained or lost move the upkeep by
-// what its riders add to it a boarding. A cars edit moves no wait, so it is running
-// cost alone. Everything is read against the last settled state (`EstimateBase`), so several edits add up
+// what its riders add to it a boarding, and the trains' own part of it is exact, as running cost is. A cars edit moves no
+// wait, so it is running cost alone. Everything is read against the last settled state (`EstimateBase`), so several edits add up
 // and a line's early local result does not move the figure. Fares sum to the shown day's.
 
 import type { DemandView } from "./demand";
@@ -16,15 +16,17 @@ import { lineCountry } from "./holidays";
 import { aDay, stationCity, type Income } from "./money";
 import { stopsById } from "./world";
 import { PERIODS } from "./periods";
-import { lineRunFactor, lineShares, upkeepShares } from "./regionMoney";
-import { weekdayCost } from "./runningCost";
-import type { LineInput, WorldView } from "./types";
+import { lineRunFactor, lineShares, lineUpkeepFactor, upkeepShares } from "./regionMoney";
+import { wearShare, weekdayCost } from "./runningCost";
+import type { LineInput, LineStats, WorldView } from "./types";
 import type { MoneyState } from "../workers/protocol";
 
 /** What the last settled state gives the estimate. */
 export interface EstimateBase {
   /** running cost a day then, US$ */
   running: number;
+  /** what the trains paid towards the track's upkeep a day then, US$ */
+  wear: number;
   /** per line id: the trains an hour (in each period, T-3542) its riders were solved with, its boardings per
    * period and the upkeep its riders add a boarding, US$ */
   lines: Map<string, { tph: number[]; board: number[]; use: number }>;
@@ -45,15 +47,22 @@ export function lineRunningADay(l: LineInput, held?: readonly number[]): number 
 /** The network's running cost a weekday, US$: its lines' added up. */
 export const runningADay = (w: WorldView): number => w.save.lines.reduce((a, l) => a + lineRunningADay(l), 0);
 
+/** What a line's trains pay towards the track's upkeep a weekday, US$ (`wearShare`), at its countries' upkeep prices, as the
+ * clock charges it; 0 while it is not running. On top of the flat upkeep, which has none of it. */
+export const lineWearADay = (l: LineInput, st: LineStats | undefined): number =>
+  st ? weekdayCost(l.runCost, lineUpkeepFactor(l.num)) * wearShare(st.type, st.cars) : 0;
+/** The network's: its lines' added up. */
+const wearADay = (w: WorldView): number => w.save.lines.reduce((a, l) => a + lineWearADay(l, w.lineStats[l.id]), 0);
+
 /** The network's profit a day, US$: one kind of day's fare income (`inc`) minus the running cost and the upkeep, leaving
  * out new trains, construction and the loan (as Cities' `net`). The edit note's profit and, on the weekday's income, the
  * profit leaderboard's figure (T-3879). */
 export function dayProfit(w: WorldView, inc: Income, m: MoneyState): number {
-  return aDay(inc.perHour) - runningADay(w) - m.upkeep.total * 1e6 - aDay(inc.use);
+  return aDay(inc.perHour) - runningADay(w) - m.upkeep.total * 1e6 - wearADay(w) - aDay(inc.use);
 }
 
 /** T-3885: `dayProfit` by region (a zone id; "" outside every zone), US$, split as the region ledgers are
- * (regionMoney.ts): each running line's fares by its fare shares, its running cost by its route km, its riders' upkeep by
+ * (regionMoney.ts): each running line's fares by its fare shares, its running cost and its trains' upkeep by its route km, its riders' upkeep by
  * where they board, and the flat upkeep by where the track and stations are. Adds up to `dayProfit`. */
 export function dayProfitByRegion(w: WorldView, inc: Income, m: MoneyState): Map<string, number> {
   const out = new Map<string, number>();
@@ -66,7 +75,7 @@ export function dayProfitByRegion(w: WorldView, inc: Income, m: MoneyState): Map
     const lm = inc.lines.get(l.id), f = aDay(lm?.perHour), use = aDay(lm?.use);
     if (use) for (const [z, s] of sh?.ride.length ? sh.ride : [["", 1] as [string, number]]) add(z, -use * s);
     for (const [z, s] of sh?.fare.length ? sh.fare : [["", 1] as [string, number]]) add(z, f * s);
-    const r = lineRunningADay(l);
+    const r = lineRunningADay(l) + lineWearADay(l, st);
     for (const [z, s] of sh?.run.length ? sh.run : [["", 1] as [string, number]]) add(z, -r * s);
   }
   const up = upkeepShares.peek(), upkeep = m.upkeep.total * 1e6;
@@ -100,7 +109,7 @@ export function estimateBase(w: WorldView, dv: DemandView, inc: Income, m: Money
   const fares = aDay(inc.perHour);
   const rail = dv.railTripsPerDay, local = dv.fareSense?.local ?? 0;
   const perMinute = boardings > 0 && rail > 0 && Number.isFinite(local) ? local / (minutes / boardings) / rail : 0;
-  return { running: runningADay(w), lines, perMinute, farePerTrip: rail > 0 ? fares / rail : 0 };
+  return { running: runningADay(w), wear: wearADay(w), lines, perMinute, farePerTrip: rail > 0 ? fares / rail : 0 };
 }
 
 export interface ProfitEstimate {
@@ -108,7 +117,7 @@ export interface ProfitEstimate {
   running: number;
   /** fare income a day, US$, added */
   fares: number;
-  /** upkeep a day, US$, added by the riders boarding and disembarking */
+  /** upkeep a day, US$, added by the trains run and the riders boarding and disembarking */
   upkeep: number;
 }
 
@@ -128,5 +137,5 @@ export function estimateChange(b: EstimateBase, w: WorldView): ProfitEstimate {
       upkeep += more * was.use;
     }
   }
-  return { running: runningADay(w) - b.running, fares: trips * b.farePerTrip, upkeep };
+  return { running: runningADay(w) - b.running, fares: trips * b.farePerTrip, upkeep: upkeep + wearADay(w) - b.wear };
 }

@@ -518,7 +518,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stop (`Network::tram_stop`) or a rail station by its track, and drawing or deleting track never changes that. They
   also cross flat (T-3032 below).
   A stop is a station with a 20 to 80 m platform (default 40, remembered apart from rail's), at a flat US$2M
-  at ground and US$50 a day upkeep, and takes only the Waiting room and Passage upgrades. A line with a tram stop
+  at ground (US$2.4M at +1, US$3.3M at -1) and US$50 a day upkeep (under the next rules US$4M at ground and 20% of a train
+  station's price at every other level, US$18M at +1 and US$25M at -1; `TrackSpec::station_flat`), and takes only the Waiting room and Passage upgrades. A line with a tram stop
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
@@ -2810,8 +2811,29 @@ A bus's riders pay only at bus stations. A one-platform station's 0.6 is on the 
 inactive city has neither part. The rider part is each line's own, worked out with its fares from the same riders
 (`useByStop`, `LineMoney.use`, game/moneyRules.ts) and paid hour by hour as the fares are, while the flat part drains
 evenly; it goes in the same `upkeep` of the ledgers, by region where the line's riders board. A line's upkeep is its
-share of the flat part plus its riders'. A load whose clock is behind its ledgers gives back the upkeep they hold, as it
+share of the flat part plus its riders' and its trains' (below). A load whose clock is behind its ledgers gives back the upkeep they hold, as it
 does the fares (`unsettleAfter`); published play works the flat part out again over that time.
+
+#### Track upkeep by trains
+
+**Under the next rules track costs less to keep and each train pays for the km it runs** (T-7997, Anita 12-24): a kind's
+rate is the ground, viaduct, cut and cover or bored one times the kind's factor, minus the kind's cut
+(`TrackSpec::upkeep_cut`), and then its tracks' share of double track. A line pays for every train-km on top
+(`TrainSpec::wear_train_km`). Both are 0 in today's rows.
+
+| Track | Cut a km a day | A km of double track on the ground, on a viaduct, in cut and cover, bored |
+|---|---|---|
+| Train, monorail, rubber-tired metro | US$20k | US$15k, 30k, 80k, 110k |
+| High-speed | US$20k | US$32.5k, 55k, 130k, 175k |
+| Tram, off street | US$10k | US$25k, 40k, 90k, 120k |
+| Tram, on streets | US$10k | US$11k, 20k, 50k, 68k |
+| Busway | none | US$35k, 50k, 100k, 130k |
+
+A train pays US$50 a km and a tram US$25, a bus and a boat nothing, so double track is cheaper than in published play under
+400 trains a day, both ways together. The trains' part is a share of the line's running cost at world prices, by the cars its
+trains run (`wearShare`, game/runningCost.ts), at its countries' upkeep prices. The clock charges it evenly within the hour
+as running cost, into the ledgers' `upkeep`, by region where the line runs; `lineWearADay` is the page's figure for a day.
+It is on top of the flat part: `MoneyState.upkeep`, the track model's figures and a piece of track's own have none of it.
 
 #### Fares and the ledgers
 

@@ -3,7 +3,7 @@
 
 import { isTram, specOf, TRACK_SPECS, trackLook } from "../../game/trackKinds";
 import { distance, levelLabel, money, speed, upkeepHereLines } from "../../game/format";
-import { trackUpkeepLines } from "../trackPrice";
+import { lineUpkeepLines, trackUpkeepLines } from "../trackPrice";
 import { selection, tool } from "../../game/ui";
 import { t, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
@@ -55,7 +55,7 @@ export function TrackInspector({ edge }: { edge: number }) {
   const movePlan = whole.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   const paying = m ? whole.filter((x) => edgeUpkeepHere(w, { ...x, built: true }, m) > 0) : [];
   const upkeepLines = m ? [...trackUpkeepLines(paying, m), ...upkeepHereLines(paying.map((x) => zoneCountry(edgeZone(w, x))))] : [];
-  const upkeepTip = upkeepLines.length ? [...(e.built ? [] : [t("trackInspector.upkeepOnce")]), ...upkeepLines, t(e.kind === 4 ? "trackInspector.buswayUpkeepShare" : "trackInspector.upkeepShare")].join("\n") : undefined;
+  const upkeepTip = upkeepLines.length ? [...(e.built ? [] : [t("trackInspector.upkeepOnce")]), ...upkeepLines, ...(m && lines.length ? lineUpkeepLines(e, m) : [])].join("\n") : undefined;
   return (
     <>
       <div class="title">

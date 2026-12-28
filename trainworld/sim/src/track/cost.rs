@@ -620,14 +620,17 @@ pub fn upkeep_km_along(vert: &[[f64; 2]]) -> f64 {
     vert.iter().map(|v| level_of(v[1]).blend(|l| track_upkeep_km(l as i32, l as i32))).fold(track_upkeep_km(0, 0), f64::max)
 }
 
-/// A station's price on track of `kind`: the rail formula, or a tram stop's flat price at ground with the
-/// rail formula's step for its level (T-2921 section 8).
+/// A station's price on track of `kind`: the rail formula, or a stop's own (`TrackSpec::station_flat`).
 pub fn station_cost_k(kind: TrackKind, level: Lv, platform: u16, tracks: u8, wet: bool) -> f64 {
     match kind.spec().station_flat {
         None => station_cost(level, platform, tracks, wet),
-        Some(flat) => {
+        Some((flat, share)) => {
             let at = |l: Lv| STATION_FIXED_200 + l.blend(|w| at_level(&STATION_LEVEL_200, w));
-            flat * at(level) / at(Lv::GROUND) * if wet { WATER_COST } else { 1.0 }
+            let price = match share {
+                None => flat * at(level) / at(Lv::GROUND),
+                Some(share) => level.blend(|w| if w == 0 { flat } else { share * at(Lv::of(w)) }),
+            };
+            price * if wet { WATER_COST } else { 1.0 }
         }
     }
 }
@@ -650,16 +653,19 @@ pub fn track_cost(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], tracks: u8, k
 
 /// Cost of one edge's track, US$M: per sub-interval, the level's multiplier (a ramp at the dearer
 /// of its two levels) plus the terrain's surcharge (`terrain_surcharge`) or water's, times
-/// `track_factor` for the track type.
+/// `tracks_share` for the tracks.
 pub fn track_cost_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], tracks: u8, kind: TrackKind) -> f64 {
     let mut c = 0.0;
     track_cost_parts_t(len, vert, water, terrain, tracks, kind, |_, _, _, _, _, cost| c += cost);
     c
 }
 
-/// Track upkeep relative to double ground rail.
-pub fn track_factor(tracks: u8, kind: TrackKind) -> f64 {
-    share_factor(tracks_share(tracks), kind)
+/// Upkeep of `km` of track of `kind`, real US$ a day, at `rate` a route-km (`upkeep_km_along`), whose tracks cost `share`
+/// of double track (`tracks_share`): the rate times the kind's factor, minus its cut. The cut is taken last, so a cut of 0
+/// leaves every bit; the app's `edgeUpkeepAt` is the same sum.
+pub fn track_upkeep(km: f64, rate: f64, share: f64, kind: TrackKind) -> f64 {
+    let s = kind.spec();
+    km * rate * (share * s.upkeep) - km * s.upkeep_cut * share
 }
 
 /// 0.2 per piece plus 0.4 per track, starting from single to keep 0.6 and 1.0 exact.
@@ -670,11 +676,6 @@ pub fn tracks_share(tracks: u8) -> f64 {
 /// The longest moved track covers the shared alignment. For n full-piece lengths this is tracks_share(n).
 pub fn tracks_share_by_len(longest: f64, total: f64) -> f64 {
     SINGLE_TRACK_COST * longest + TRACK_SHARE_PER * (total - longest)
-}
-
-/// What `track_factor` gives a piece whose tracks cost `share` of double track (`tracks_share`).
-pub fn share_factor(share: f64, kind: TrackKind) -> f64 {
-    share * kind.spec().upkeep
 }
 
 /// `track_cost_t` for a piece whose tracks cost `share` of double track (`tracks_share`).

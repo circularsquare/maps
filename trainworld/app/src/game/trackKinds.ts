@@ -19,7 +19,9 @@ export function specOf(e: Piece | number): TrackSpec {
   return spec;
 }
 export const joins = (a: TrackSpec, b: TrackSpec) => a.joinGroup === b.joinGroup;
-export const isTram = (e: Piece) => specOf(e).family === TRACK_SPECS.tram.family;
+/** A kind's upkeep a day per km of double track where ground rail's rate (`upkeepRateAt`) is `rate`, before the economy. */
+export const flatRate = (spec: TrackSpec, rate: number) => rate * spec.upkeep - spec.upkeepCut;
+export const isTram =(e: Piece) => specOf(e).family === TRACK_SPECS.tram.family;
 
 // A busway shares tram strokes and design settings, but has its own joins and no street snap.
 // `icon` and `colour` are keys, not values: workers read this file and must not pull in the icons or the palette.

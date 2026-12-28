@@ -195,6 +195,34 @@ for (const [id, want] of [["past", one], ["short", ""]]) {
 const { upkeepScale } = await import("./income");
 const { setChannel } = await import("./trackBuild");
 const { boughtUpkeep } = await import("./regionRules");
+// docs/track-and-service.md "Track upkeep by trains": a km of each kind of track on the ground, on a viaduct, in cut and cover
+// and bored, US$k a day, as the track model's t7997_track_upkeep_by_kind_and_level has it, and what 100 trains a day over 10 km
+// of it add for their line
+const { edgeUpkeepAt, upkeepFactorOver } = await import("./regionRules");
+const { TRACK_SPECS } = await import("./trackSpecs");
+const { wearShare } = await import("./runningCost");
+const rates = { economy: 100, upkeepTrackKm: 350, upkeepViaductKm: 500, upkeepCutKm: 1000, upkeepBoredKm: 1300, upkeepSingle: 0.6 };
+const rail = [35, 50, 100, 130], less = [15, 30, 80, 110];
+const kindRates = {
+  live: { regular: rail, highSpeed: [52.5, 75, 150, 195], streetTram: [21, 30, 60, 78], tram: rail, busway: rail, monorail: rail, rubberTyred: rail },
+  next: { regular: less, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: rail, monorail: less, rubberTyred: less },
+};
+function trackUpkeep(channel: "live" | "next") {
+  for (const [name, want] of Object.entries(kindRates[channel])) [0, 1, -1, -2].forEach((level, k) => {
+    for (const [tracks, share] of [[2, 1], [1, 0.6]]) {
+      const got = edgeUpkeepAt({ built: true, tracks, kind: TRACK_SPECS[name as keyof typeof TRACK_SPECS].id, lengthM: 1000, levelMin: level, levelMax: level }, rates) / 1000;
+      assert(Math.abs(got - want[k] * share) < 1e-9, `${channel}: ${name} at ${level} on ${tracks} tracks costs ${got}, want ${want[k] * share}`);
+    }
+  });
+  const [lng, lat] = CITIES.find((c) => c.country === "IN")!.center, india = stationZone({ ...stations[0], lng, lat } as never)!;
+  // trains of 8 cars at $4 a km and $2 a car-km, day money, by the hour
+  const km = 100 * 10, anHour = km * (4 + 2 * 8) * 100 / 24;
+  for (const [type, perKm] of [["train", 50], ["tram", 25], [undefined, 0]] as const) {
+    const got = weekdayCost(Array(5).fill(anHour), upkeepFactorOver([[india, 1]])) * wearShare(type, 8);
+    const want = channel === "next" ? km * perKm * upkeepScale("IN") : 0;
+    assert(Math.abs(got - want) < 1e-6, `${channel}: the trains of a ${type} line pay the track ${got}, want ${want}`);
+  }
+}
 setInactive([]);
 const pair = ["FR", "IN"].map((country) => {
   const c = CITIES.find((x) => x.country === country)!;
@@ -203,6 +231,7 @@ const pair = ["FR", "IN"].map((country) => {
 const two = { ...built, save: { stations: pair, lines: [] } } as unknown as WorldView;
 for (const channel of ["live", "next"] as const) {
   setChannel(channel);
+  trackUpkeep(channel);
   const { shares: [[, fr], [, india]], factor } = upkeepSharesFor(two, upkeep);
   const want = channel === "live" ? [0.5, 0.5, 1] : [0.8132, 0.1868, 0.6149];
   assert([fr, india, factor].every((v, i) => channel === "live" ? v === want[i] : Math.abs(v - want[i]) < 1e-4), `${channel}: upkeep in France, in India and over world prices ${[fr, india, factor]}`);

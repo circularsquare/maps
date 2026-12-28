@@ -827,7 +827,7 @@ T-728; the Cash row's label and the Yesterday and Today headings have the 100x h
 [T-1660, T-1691]. Yesterday and today: fares, running trains, upkeep, "Loan" (the loan's payments,
 hover "Paid back over 60 game days in equal payments")
 while a loan is out or was paid yesterday (the network's only, never a region's) [T-2022], new trains,
-construction, net (Upkeep's hover: dollars per km of viaduct, the other levels as multiples of it, dollars per station, High speed rail's multiple and the station upgrades' share, `upkeepLines` [T-1931, T-2619]; Running trains' hover reads "Trains cost $4 per km, plus $2 per train car"; T-867, T-1838), headed by the Lines and Stations tabs' place-or-world toggle (T-332, one setting
+construction, net (Upkeep's hover: dollars per km of viaduct, the other levels as multiples of it, dollars per station, High speed rail's multiple (under the next rules its dollars per km of viaduct, and what a train and a tram pay per km they run) and the station upgrades' share, `upkeepLines` [T-1931, T-2619]; Running trains' hover reads "Trains cost $4 per km, plus $2 per train car"; T-867, T-1838), headed by the Lines and Stations tabs' place-or-world toggle (T-332, one setting
 for all three): with the place on, these figures and History are that region's (T-531; the
 place's hover adds how a region's money is counted), with the globe the network's. A region with
 nothing in it shows $0. Money figures

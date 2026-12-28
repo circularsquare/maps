@@ -37,12 +37,12 @@ fn render_ts() -> String {
                 format!("vCapKmh: {}", s.v_cap_kmh), format!("minRadius: {}", s.min_radius),
                 format!("priceScale: {scale}"), format!("levelMult: {:?}", s.level_mult.map(|m| m / scale)),
                 format!("terrain: {}", s.terrain_mult / scale), format!("water: {}", s.water_mult / scale),
-                format!("upkeep: {}", s.upkeep), format!("platform: {:?}", [s.platform.0, s.platform.1]),
+                format!("upkeep: {}", s.upkeep), format!("upkeepCut: {}", s.upkeep_cut), format!("platform: {:?}", [s.platform.0, s.platform.1]),
                 format!("quoteRows: {:?}", [s.quote_rows.0, s.quote_rows.1]),
             ]
         };
         let i = kind as usize;
-        row(&mut out, &mut changes, "TRACK_SPECS", &name, fields(&TRACK_SPECS[i]), fields(&NEXT_TRACK_SPECS[i]), &[7, 12]);
+        row(&mut out, &mut changes, "TRACK_SPECS", &name, fields(&TRACK_SPECS[i]), fields(&NEXT_TRACK_SPECS[i]), &[7, 13]);
     }
     out.push_str("} as const;\n\nexport const TRAIN_TYPES = {\n");
     for kind in TrainType::ALL {
@@ -52,7 +52,7 @@ fn render_ts() -> String {
             format!("topKmh: {}", s.top_kmh), format!("dwellS: {}", s.dwell_s), format!("turnaroundS: {}", s.turnaround_s),
             format!("ridersScale: {}", s.riders_scale), format!("maxCars: {}", s.max_cars),
             format!("newCars: {}", s.new_cars.map_or("null".into(), |n| n.to_string())),
-            format!("runTrainKm: {}", s.run_train_km), format!("runCarKm: {}", s.run_car_km),
+            format!("runTrainKm: {}", s.run_train_km), format!("runCarKm: {}", s.run_car_km), format!("wearTrainKm: {}", s.wear_train_km),
             format!("carPrice: {}", crate::track::wasm::FLEET_ROWS[s.fleet].price), format!("fleet: {}", s.fleet),
             format!("pick: {}", TrainType::PICKS.contains(&kind)),
         ];

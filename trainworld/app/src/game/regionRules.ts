@@ -170,10 +170,12 @@ export function upkeepRateAt(e: { levelMin: number; levelMax: number }, m: Upkee
   return { rate: Math.max(low, high, m.upkeepTrackKm), level: low > high ? e.levelMin : e.levelMax };
 }
 /** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint; T-4085: its tracks still in the blueprint,
- * `plannedSlots`, left out). */
+ * `plannedSlots`, left out): `flatRate` times its tracks' share, its cut taken last as the track model does
+ * (`cost::track_upkeep`), so a cut of 0 leaves every bit. What its trains pay is their lines' (`lineWearADay`). */
 export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms): number {
   if (!e.built) return 0;
-  return (e.lengthM / 1000) * upkeepRateAt(e, m).rate * builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle) * specOf(e).upkeep * m.economy;
+  const km = e.lengthM / 1000, share = builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle), spec = specOf(e);
+  return (km * upkeepRateAt(e, m).rate * share * spec.upkeep - km * spec.upkeepCut * share) * m.economy;
 }
 type StationTerms = Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepStop" | "upkeepBusStation" | "economy">;
 /** T-867: a station's flat upkeep a day (sim `UpkeepRates`; what its riders cost: `useByStop`), without what is bought on

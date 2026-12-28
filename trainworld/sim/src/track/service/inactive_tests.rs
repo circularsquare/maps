@@ -214,7 +214,7 @@ fn a_line_through_an_inactive_city_stops() {
     let mut off = load_between(&save, Some([2500.0, 5500.0]));
     assert_eq!(runs(&off, l), [true, false]);
     let up = upkeep(&mut off);
-    let there = 4.0 * UPKEEP_GROUND_KM * ECONOMY / 1e6;
+    let there = 4.0 * (UPKEEP_GROUND_KM - crate::track::params::TrackKind::Regular.spec().upkeep_cut) * ECONOMY / 1e6;
     assert!(own > 0.0 && share(&mut off, l) == 0.0 && near(whole[0] - up[0], there) && near(whole[3] - up[3], 4.0), "{own} {whole:?} {up:?}");
     let mut back = load(&off.save(), None);
     assert_eq!((runs(&back, l), as_it_is(&back, l), upkeep(&mut back)), ([true, true], was, whole));

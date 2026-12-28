@@ -473,7 +473,7 @@ packing and S-curves (`lineBands.ts`, `ribbonSlots.ts`, `trafficBands.ts`) runs 
     rail line's money goes onto its path, each amount spread evenly by length over its span: its fares, per-km
     and base alike, by the paid passenger-km on each stretch between its stops, both directions (the line's form
     of spreading each trip's fare over the km it rides); its running trains' cost a day by length between its
-    first and last stop; its share of each edge's upkeep (by trains a day, as the line's upkeep share is split)
+    first and last stop, and so what its trains pay towards the track's upkeep; its share of each edge's flat upkeep (by trains a day, as the line's upkeep share is split)
     over the whole edge, and of each station's, half to the stretch on each side. A stretch takes each amount by
     its share of the amount's span. Summed over the lines on each edge, a line's edges come to its fares that day and its
     upkeep share exactly. Track no running line uses has its own upkeep, so it
@@ -1094,7 +1094,8 @@ those who got on, less the load carried on.
     an hour changed (a line left with no trains loses its riders), e being `DemandView.fareSense.local`
     per minute over the rail trips (the minutes a fare dollar costs are the boardings' mean over the
     lines' countries), and each rider gained or lost pays the network's mean fare a trip, and adds
-    what the line's own riders add to station upkeep a boarding (nothing in published play). A cars edit
+    what the line's own riders add to station upkeep a boarding (nothing in published play). What the trains
+    pay towards the track (T-7997, nothing in published play) is exact, as running cost is. A cars edit
     moves no wait, so its estimate is running cost alone. The estimate is read against the last settled
     state, so edits add up and a line's early local result does not move it. It stays, and follows
     the network, while demand settles, with no 8 s limit; the settled note then replaces it, its profit

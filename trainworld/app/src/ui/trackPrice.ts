@@ -1,12 +1,13 @@
 // The track tool's price at a level and its level buttons' hovers (T-2271), for the track bar (T-2282), and the
 // upkeep hovers of track on the map.
 
-import { distUnit, levelName, levelUpkeepLine, millions, money, perDistance, smallMoney } from "../game/format";
+import { distUnit, levelName, levelUpkeepLine, millions, money, perDistance, smallMoney, trackRate, wearRate } from "../game/format";
 import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
 import { stationUpkeep, upkeepRateAt } from "../game/regionRules";
 import type { Level, TrackEdge } from "../game/types";
-import { atLevel, drawingSpec, specOf, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";
+import { atLevel, drawingSpec, flatRate, isTram, specOf, TRACK_SPECS, trackLook, type TrackSpec } from "../game/trackKinds";
+import { nextRules } from "../game/trackBuild";
 import { BASE_M_PER_KM, SINGLE_TRACK_COST } from "../game/trackSpecs";
 import { builtShare, tracksShare } from "../game/trackShare";
 import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
@@ -46,27 +47,45 @@ export function levelTip(l: Level, tt: TrackType, m: MoneyState | null, tracks =
   return [key ? tipKeys(`${levelName(l)} (${key})`) : levelName(l), t("trackPrice.cost", { mult: multText(l, tt, tracks), price: millions(unitPrice(l, tt, tracks)), unit: distUnit() }), upkeepAt(l, tt, m, tracks)].filter(Boolean).join("\n");
 }
 
+/** A kind's name at the start of an upkeep hover's line. */
+function kindName(spec: TrackSpec): string {
+  return spec === TRACK_SPECS.tram ? t("trackInspector.nameTram") : spec === TRACK_SPECS.streetTram ? t("trackInspector.nameStreetTram")
+    : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : t("trackInspector.name", { kind: trackLook({ kind: spec.id }) });
+}
+
 /** The upkeep hover's lines about these pieces of track, each distinct one once: the base price per level present,
- * then what the kind and the number of tracks multiply it by. `added` are tracks planned on constructed pieces,
- * whose upkeep is no whole multiple for the count. */
+ * then what the kind and the number of tracks multiply it by; under the next rules, where no kind is a multiple of another
+ * at every level (`flatRate`), each kind's own price per level in place of the kinds' multiples. `added` are tracks planned
+ * on constructed pieces, whose upkeep is no whole multiple for the count. */
 export function trackUpkeepLines(edges: readonly TrackEdge[], m: MoneyState, added: readonly TrackEdge[] = []): string[] {
   // gathered before any is written: a blueprint can hold thousands of pieces
-  const bases = new Map<string, [string, number]>(), kinds = new Set<TrackSpec>(), counts = new Map<number, number>();
+  const bases = new Map<string, [string, number, TrackSpec]>(), kinds = new Set<TrackSpec>(), counts = new Map<number, number>();
+  const own = nextRules();
   for (const list of [edges, added]) for (const e of list) {
-    const { rate, level } = upkeepRateAt(e, m), band = Math.round(level), spec = specOf(e);
+    const { rate, level } = upkeepRateAt(e, m), band = Math.round(level), spec = specOf(e), of = own ? spec : TRACK_SPECS.regular;
     const kind = band > 0 ? "viaduct" : band === 0 ? "ground" : band === -1 ? "cut" : "bored";
-    bases.set(`${kind} ${rate}`, [kind, rate]);
-    if (spec.upkeep !== 1) kinds.add(spec);
+    bases.set(`${of.id} ${kind} ${rate}`, [kind, rate, of]);
+    if (!own && spec.upkeep !== 1) kinds.add(spec);
   }
   for (const e of edges) {
     const planned = e.plannedSlots?.length ?? 0, share = builtShare(e.tracks, planned, m.upkeepSingle);
     if (share !== 1) counts.set(e.tracks - planned, share);
   }
   return [...new Set([
-    ...[...bases.values()].map(([level, rate]) => t("trackInspector.upkeepBase", { level, price: money(perDistance(rate * m.economy)), unit: distUnit() })),
-    ...[...kinds].map((spec) => t("trackInspector.upkeepMult", { name: spec === TRACK_SPECS.highSpeed ? t("trackInspector.name", { kind: "hsr" }) : t("trackInspector.nameStreetTram"), mult: times(spec.upkeep) })),
+    ...[...bases.values()].map(([level, rate, spec]) => {
+      const v = { level, price: own ? trackRate(flatRate(spec, rate), m) : money(perDistance(rate * m.economy)), unit: distUnit() };
+      return spec === TRACK_SPECS.regular ? t("trackInspector.upkeepBase", v) : t("trackInspector.upkeepKind", { ...v, name: kindName(spec) });
+    }),
+    ...[...kinds].map((spec) => t("trackInspector.upkeepMult", { name: kindName(spec), mult: times(spec.upkeep) })),
     ...[...counts].map(([count, share]) => t("trackInspector.upkeepCount", { count, mult: times(share) })),
   ])];
+}
+
+/** The upkeep hover's lines about the lines on a piece of track: how they share it and what their trains pay on top. */
+export function lineUpkeepLines(e: TrackEdge, m: MoneyState): string[] {
+  if (specOf(e) === TRACK_SPECS.busway) return [t("trackInspector.buswayUpkeepShare")];
+  const kind = isTram(e) ? "tram" : "train", price = wearRate(kind, m);
+  return [t("trackInspector.upkeepShare"), ...(price ? [t("trackInspector.upkeepWear", { price, unit: distUnit(), kind })] : [])];
 }
 
 /** The blueprint total's line for a station that pays the usual station price (not a tram stop, bus station or port). */
