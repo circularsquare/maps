@@ -597,6 +597,7 @@ fn same_as_global(w: &TrackWorld, what: &str) {
 /// step the incremental capacity pass must equal the global one.
 #[test]
 fn incremental_equals_global() {
+    holds_ignore_resource_order();
     let (mut applied, mut counts) = (0, 0);
     for seed in 1..=6u64 {
         let mut w = TrackWorld::new(synth(250.0, 70, 12, seed));
@@ -1608,4 +1609,42 @@ fn a_new_line_on_full_track_takes_only_the_room_left() {
             assert_eq!(w.net.line_tph[l as usize].map(f32::to_bits), at_edit[l as usize].map(f32::to_bits), "line {l} moved on an edit elsewhere");
         }
     }
+}
+
+/// T-8020: an incremental pass leaves the resources in another order than a global one; the holds come out the same.
+fn holds_ignore_resource_order() {
+    let mut lines = LineSvcs::default();
+    lines.resize_default(1);
+    let ls = lines.make_mut(0);
+    ls.ok = true;
+    ls.runs[0].stop_s = vec![0.0, 500.0];
+
+    // Three stop delays whose f64 sum differs by 1 ULP under reversal, plus two holds with equal (s, delay) and different span.
+    let items: Vec<(User, [f64; SLOTS])> = vec![
+        (User { line: 0, run: 0, owner: true, occ: 0.0, at: 0.0, stop: 1, end: 0.0 }, [16.0, 0.0, 0.0, 0.0, 0.0]),
+        (User { line: 0, run: 0, owner: true, occ: 0.0, at: 0.0, stop: 1, end: 0.0 }, [0.2115533933796083, 0.0, 0.0, 0.0, 0.0]),
+        (User { line: 0, run: 0, owner: true, occ: 0.0, at: 0.0, stop: 1, end: 0.0 }, [0.2115533933796083, 0.0, 0.0, 0.0, 0.0]),
+        (User { line: 0, run: 0, owner: true, occ: 0.0, at: 100.0, stop: -1, end: 250.0 }, [2.5, 0.0, 0.0, 0.0, 0.0]),
+        (User { line: 0, run: 0, owner: true, occ: 0.0, at: 100.0, stop: -1, end: 400.0 }, [2.5, 0.0, 0.0, 0.0, 0.0]),
+    ];
+    let build_cap = |order: &[usize]| {
+        let mut cap = Capacity::default();
+        cap.worked = [true, false, false, false, false];
+        for &idx in order {
+            let (u, d) = items[idx];
+            let first = cap.users.len() as u32;
+            cap.users.push(u);
+            cap.res.push(Resource { kind: ResKind::Platform, x: 0.0, y: 0.0, node: 0, edge: u32::MAX, first, count: 1 });
+            cap.tag.push(Tag::Node);
+            cap.delay.push(d);
+        }
+        cap
+    };
+    let fwd = holds_for(&build_cap(&[0, 1, 2, 3, 4]), &lines, None);
+    let rev = holds_for(&build_cap(&[4, 3, 2, 1, 0]), &lines, None);
+    assert_eq!(fwd[&0][0][0].0, rev[&0][0][0].0, "Hold order must not depend on resource order");
+    assert_eq!(fwd[&0][0][0].1[1].to_bits(), rev[&0][0][0].1[1].to_bits(), "stop_holds sum must not depend on resource order");
+    // Sanity check that the three floats actually differ under naive addition order.
+    let (a, b, c) = (items[0].1[0], items[1].1[0], items[2].1[0]);
+    assert_ne!(((a + b) + c).to_bits(), ((c + b) + a).to_bits());
 }
