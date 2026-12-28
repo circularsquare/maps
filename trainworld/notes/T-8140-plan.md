@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 12:45 (orchestrator, to t8140):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8140-T-8140-code-written-20261228124150990846-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-28 13:00 (orchestrator, to t8140):** Good work; one more game run is authorized for the look that's left. Cause of the miss: the button's name carries its price, so match it with a pattern that starts with 'Build at ends', and check that the locator finds exactly one button before you hover. Use the level scene in notes/T-8140.md. See, and picture: the single Terminal hover, the Build at ends hover, and the notice after buying, all agreeing. Then report with the pictures' full paths. If this run misses for a setup reason again, hand back and say what stopped it.
+
 **From the check (12-28, notes/T-8140-check.md, PASS WITH FIXES). These count over the text below:**
 - `terminal_whys` gives a row only for a line that runs after the dry run (`ls.ok`, runs not empty), as `line_run_rows` does; a broken line has no row.
 - The button keeps the station and the version it was pointed at, and asks only while both are current, so choosing another station asks nothing.
