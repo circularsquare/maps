@@ -128,6 +128,156 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         assert_eq!(a.w.net.line_vias(l)[0].run, u8::from(refused == 1));
         assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]));
     }
+
+    // A waypoint one row off, so the line must double back: before X1 with no trip on the track there, however far that
+    // goes on, and past X2 with one that turns far beyond B.
+    use crate::track::net::{with_bound, Bound, Network};
+    let xos = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).collect::<Vec<_>>();
+    let scene = |past_x2: bool, beyond: f64| {
+        let (mut a, l, [sa, x1, x2, sb], far) = detour_line();
+        if past_x2 {
+            let at = a.droppable_crossovers(l).chunks(3).find(|x| x[1] > 6000.0).map(|x| [x[1], x[2]]).expect("B's crossover");
+            assert_eq!(a.drop_auto_crossover(l, at[0], at[1]), 0, "{}", a.issues());
+        }
+        (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+        let end = 12000.0 + beyond;
+        let c = node(&mut a.w, end, 0.0, 0);
+        edge(&mut a.w, sb, c, &[], 0).unwrap();
+        test_util::draw_xo(&mut a, end - 300.0, -2.0, end - 190.0, 2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.set_stops(l, &[sa, x1, x2, sb]), 0, "{}", a.issues());
+        a.set_auto_crossovers(true);
+        let leg = detour_leg(&a, if past_x2 { x2 } else { x1 }, far);
+        let slot = detour_slot(&a, leg, 0);
+        let add = move |a: &mut TrackApi| {
+            assert_eq!(a.add_line_via_at(l, leg, slot, 0.5, 0, 1, x1 as i32, x2 as i32, None), 0, "{}", a.issues());
+            assert!(!a.line_broken(l));
+        };
+        (a, l, add)
+    };
+    let [with, without] = [Bound::On, Bound::Off].map(|bound| {
+        let (mut a, l, add) = scene(false, 80000.0);
+        Network::take_search_counts();
+        with_bound(bound, || add(&mut a));
+        (a.w.net.line_data(l), Network::take_search_counts().0)
+    });
+    assert_eq!(with.0, without.0);
+    assert!(with.1 < without.1, "{} states with limits, {} without", with.1, without.1);
+
+    let (mut a, l, add) = scene(true, 20000.0);
+    add(&mut a);
+    // With each spot for one taken out the line runs the long way, and none is laid that it doesn't use.
+    while let Some(&[_, x, y]) = a.droppable_crossovers(l).chunks(3).next().and_then(|x| x.first_chunk::<3>()) {
+        assert_eq!(a.drop_auto_crossover(l, x, y), 0, "{}", a.issues());
+    }
+    assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
+    let before = xos(&a);
+    add(&mut a);
+    assert_eq!(xos(&a), before);
+    let net = &a.w.net;
+    let d = net.line_data(l).unwrap();
+    let inp = CycleInput::of(net, l, &d, net.edit_from(l).see(net, &d)).unwrap();
+    let trip = net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap();
+    assert!(trip > net.near_limit(&inp.runs()), "the long way, {trip} s");
+
+    // A new crossover is looked for on built track first, so for a line not built yet its trip can be slower than one over
+    // blueprint track that isn't near: the quicker one is taken, and no crossover is left that nothing uses.
+    for (by_stop, running, whole) in [(false, false, true), (true, false, true), (false, true, true), (true, true, true), (false, true, false)] {
+        // Single track A - X1 - S1 - S2 - X2 - Q - P - K with a double stub past K, the one place for a new crossover, and a
+        // blueprint loop at P back to Q. The waypoint is past X2, before the stop there. The line takes a blueprint piece
+        // S1 - S2, a little shorter than the built one, so it isn't a running line. A `running` one has none, its loop at P is
+        // built, and there is a blueprint loop much nearer: that would make it wait, so it goes on to the built one.
+        // Not `whole`, the waypoint is on built track that only blueprint leads to: every trip waits, and the near one is taken.
+        let mut w = world();
+        let [a, x1, s1, s2, x2, q0, p0, q, p, k, end] = [0.0, 1500.0, 2000.0, 6000.0, 6500.0, 8500.0, 10500.0, 23000.0, 25000.0, 35000.0, 37000.0].map(|x| node(&mut w, x, 0.0, 0));
+        let mut past_x2 = 0;
+        for (from, to) in [(a, x1), (x1, s1), (s2, x2), (x2, q0), (q0, p0), (p0, q), (q, p), (p, k)] {
+            let e = crate::track::tests::edge_with(&mut w, from, to, &[], 0, crate::track::tracks::Tracks::new(1), whole || from != x2).unwrap();
+            if from == if whole { x2 } else { q0 } {
+                past_x2 = e;
+            }
+        }
+        single_edge(&mut w, s1, s2, &[(2500.0, 0.0), (3300.0, 800.0), (4700.0, 800.0), (5500.0, 0.0)]);
+        let mut with = |from, to, by: &[(f64, f64)], built| crate::track::tests::edge_with(&mut w, from, to, by, 0, crate::track::tracks::Tracks::new(1), built).unwrap();
+        let mut near = None;
+        if running {
+            near = Some(with(p0, q0, &[(10800.0, 0.0), (11900.0, 1500.0), (10000.0, 2500.0), (8800.0, 0.0)], false));
+        } else {
+            with(s1, s2, &[], false);
+        }
+        let around = whole.then(|| with(p, q, &[(25300.0, 0.0), (26400.0, 1500.0), (24500.0, 2500.0), (23300.0, 0.0)], running));
+        edge(&mut w, k, end, &[], 0).unwrap();
+        let a = crate::track::tests::single_platform_terminus(&mut w, a, 200);
+        for n in [x1, x2] {
+            station(&mut w, n, 200);
+        }
+        let mut t = TrackApi::new(-73.985, 40.758, true);
+        t.set_cash(1e9);
+        t.w = w;
+        t.set_auto_crossovers(false);
+        let l = t.new_line_id();
+        let stops = if by_stop { vec![a, x2] } else { vec![a, x1, x2] };
+        assert_eq!(t.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        let via = |t: &mut TrackApi| {
+            let n = stops.len();
+            assert_eq!(t.add_line_via_at(l, past_x2, 0, 0.5, 0, n as u32 - 2, stops[n - 2] as i32, x2 as i32, None), 0, "{}", t.issues());
+        };
+        if by_stop {
+            via(&mut t);
+        }
+        t.set_auto_crossovers(true);
+        if by_stop {
+            assert_eq!(t.add_stop(l, x1), 0, "{}", t.issues());
+        } else {
+            via(&mut t);
+        }
+        let net = &t.w.net;
+        assert_eq!(net.edit_from(l).running, running && whole);
+        let d = net.line_data(l).unwrap();
+        let inp = CycleInput::of(net, l, &d, net.edit_from(l).see(net, &d)).unwrap();
+        let trip = net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap();
+        assert_eq!(trip > net.near_limit(&inp.runs()), whole, "{trip} s");
+        assert!(net.line_stops(l) == [a, x1, x2] && net.line_path(l).iter().any(|&p| Some(path_edge(p)) == around.or(near)), "round the loop");
+        assert!((0..net.edge_count() as u32).all(|e| !net.edge_ok(e) || !net.is_crossover_single(e)), "a crossover nothing uses");
+        let slots = slot_price::Slots { n: 1, line: &|_| Some(&d), floors: None, left_out: &[], allow_dup: false };
+        let (_, price, ..) = slot_price::choose_slots(net, l, &d, &slots, true, None, None).unwrap();
+        assert!(price.on_track && (price.cost.secs - trip).abs() < 0.1, "a stop there costs {} s, not {trip}", price.cost.secs);
+    }
+
+    // A running line that turns past B: at the end of a double stub, or sooner round a blueprint loop or over a new crossover
+    // on the stub. The place with that crossover wins under a limit that cuts the built trip, and the route kept for its commit
+    // is the built trip, never the one that waits.
+    let mut w = world();
+    let [a, b, q, p, k, end] = [0.0, 6500.0, 8500.0, 10500.0, 12500.0, 14500.0].map(|x| node(&mut w, x, 0.0, 0));
+    let [_, past_b, ..] = [(a, b), (b, q), (q, p), (p, k)].map(|(from, to)| single_edge(&mut w, from, to, &[]));
+    edge(&mut w, k, end, &[], 0).unwrap();
+    crate::track::tests::edge_with(&mut w, p, q, &[(10800.0, 0.0), (11900.0, 1500.0), (10000.0, 2500.0), (8800.0, 0.0)], 0, crate::track::tracks::Tracks::new(1), false).unwrap();
+    let a = crate::track::tests::single_platform_terminus(&mut w, a, 200);
+    station(&mut w, b, 200);
+    let mut t = TrackApi::new(-73.985, 40.758, true);
+    t.set_cash(1e9);
+    t.w = w;
+    (t.auto_crossovers, t.auto_turnbacks) = (false, false);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.add_line_via_at(l, past_b, 0, 0.5, 0, 0, a as i32, b as i32, None), 0, "{}", t.issues());
+    let net = &t.w.net;
+    let d = net.line_data(l).unwrap();
+    let from = net.edit_from(l);
+    assert!(from.running);
+    let inp = CycleInput::of(net, l, &d, from.see(net, &d)).unwrap();
+    let built = net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap();
+    let near = net.near_limit(&inp.runs());
+    let slots = slot_price::Slots { n: 1, line: &|_| Some(&d), floors: None, left_out: &[], allow_dup: false };
+    let mut held = built - 1.0;
+    for under_near in [false, true] {
+        assert_eq!(held < near, under_near, "{held} s, near {near} s");
+        let initial = slot_price::Price { cost: crate::track::net::RouteCost::new(false, held), on_track: true };
+        let (_, price, _, route) = slot_price::choose_slots(net, l, &d, &slots, true, Some(initial), None).unwrap();
+        assert!(!price.on_track && !price.cost.past && price.cost.secs < held, "over a new crossover, {price:?}");
+        assert!(route.result.as_ref().is_ok_and(|(_, trip)| !trip.past), "the route kept waits on something unbuilt");
+        held = price.cost.secs + 1.0;
+    }
 }
 
 fn detour_leg(t: &TrackApi, n: u32, middle: u32) -> u32 {
