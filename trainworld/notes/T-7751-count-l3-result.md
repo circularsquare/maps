@@ -6,7 +6,8 @@ Counted on master 91faa1fde in tree t7751c with a temporary function, from the b
 
 - **Part 1:** 29 lines in 7 games gain over 20 s for each crossover a stop click would lay (68 rows on 23 of the 43 saves). 27 of the 29 turn past their last stop now, mostly 26-225 m past; three of them 1 to 17 km past.
 - **No save says which version it was started on.** 11 of the 29 lines are in games that were certainly started before the 0.5 beta was published (Helsinki, New York, Delhi, Sydney). The other 18 can't be told: the big player's save (14), Sao Paulo (2), Shanghai (2). So no line here is proven to come from a game started on 0.5 or later.
-- **Refused:** another 75 rows on 15 saves were promised a crossover and got none. In 58 of them the search says there is a spot and the placer finds none.
+- **Refused:** another 75 rows on 15 saves were promised a crossover and got none. In 52 of them the spot the search counted is on track that turn's train never runs on; in 22 a crossover is laid and the line doesn't use it; 1 is a turn past the stop (traced step by step, last part; it corrects the first count's 58 and 16).
+- **Three scenes on today's code:** nothing left for a stop click to lay after any of the three edits.
 - **Part 2:** 2 lines, both with the same cause: the search counts on a turn before the stop, the placer has no room there and lays one somewhere else.
 - **Part 3:** both Warsaw saves get two crossovers now (36.0 to 14.6 km). The other five lines still get nothing.
 - **Part 4:** no line loses its route, on the 8 saves with something planned, crossovers on or off. No running line there turns past anything unbuilt, so these saves hardly test it.
@@ -56,7 +57,7 @@ All of these crossovers go at an end of the line, none partway. Only Helsinki Li
 | player-big, day 2305 | 105 | T3E Bilbeis | running | no | 2769 | 2684 | 2663 | 1 | end, 65 m from Gamal Abd Al Naser St | Gamal Abd Al Naser St 225 m | - |
 | player-big, day 2305 | 105 | T7A North Coast | running | no | 4098 | 4036 | 4014 | 1 | end, 62 m from RS Gamasa | RS Gamasa 52 m | - |
 | player-big, day 2305 | 105 | T5B Kafr El-Sheikh | running | no | 2163 | 2098 | 2077 | 1 | end, 96 m from RS Tanta | RS Tanta 63 m | - |
-| player-big, day 2305 | 105 | T4B Ismailiya | running | no | 7889 | 7824 | 7889 | 1 | where the line does not run | قريه القطاويه 62 m | - |
+| player-big, day 2305 | 105 | T4B Ismailiya | running | no | 7889 | 7824 | 7889 | 1 | on the line's own tracks, but no train crosses over it | قريه القطاويه 62 m | - |
 | player-big, day 2305 | 105 | T7B Shubra Khit | running | no | 3596 | 3516 | 3495 | 1 | end, 65 m from Kafr Esam St | Kafr Esam St 185 m | - |
 | player-big, day 2305 | 105 | T5C Sidi Salim | running | no | 2171 | 2109 | 2087 | 1 | end, 62 m from RS Borj El-Burullos | RS Borj El-Burullos 52 m | - |
 | player-big, day 2305 | 105 | T2G Tala | running | no | 2979 | 2916 | 2894 | 1 | end, 72 m from RS Shibin El-Kawm | RS Shibin El-Kawm 52 m | - |
@@ -75,6 +76,8 @@ All of these crossovers go at an end of the line, none partway. Only Helsinki Li
 ### Promised, and none laid
 
 75 rows: `game-day-324` 46, Helsinki 13 (12 of them the same line), `game-day-212` 10, world-sandbox 6.
+
+(The first two sums are by the last offer the log showed. "The refused turns, step by step" at the end goes by the first offer, and is the one to use: 52, 22 and 1.)
 
 - **58: the search says there is a spot, the placer finds none.** `turn_has_spot` accepts a spot on any way on from the stop; the placer walks only the way the line's own trip takes. Traced on four lines (the first one in `game-day-212`, world-sandbox Lines 4 and 5, and ifh2gg37 L7 from part 3): each time the spot the search counted was on the next piece, not on the arrival piece. Why the line's own way doesn't count there I didn't trace.
 - **16: a crossover fits only on another piece than promised, and it is taken back.** Helsinki Line 31 (12 rows: 429 s promised, 462 now) and four lines at Asahikawa in `game-day-324`. The promise is priced for a crossover right by the stop.
@@ -155,9 +158,9 @@ Two lines are over 20 s slower than promised, both at a turn at the last stop. E
 | Line | s now | s promised | s after | What differs |
 |---|---|---|---|---|
 | New York TX | 4,234 | 3,236 | 3,312 | The turn at Norfolk St. Promised before the stop, on a 108 m piece with 1.2 m free (needs 19.6). The placer refuses it, and a second search lays one past the stop: trains run 1.7 km out and back there (40 s, plus the turn). That second promise was 3,331, so it was kept. |
-| player-big T4B Ismailiya | 7,889 | 7,824 | 7,889 | The turn at the first stop (node 1573). Promised before the stop, on a 64 m piece with no room at all (needs 28.0). The placer lays it 410 m into another piece, where this line never runs. The trip is the same as before and the crossover stays. |
+| player-big T4B Ismailiya | 7,889 | 7,824 | 7,889 | The turn at the first stop (node 1573). Promised before the stop, on a 64 m piece with no room at all (needs 28.0). The placer lays it 410 m into the next piece (1791), which the line runs on both ways, but the trip doesn't cross over it. The trip is the same as before and the crossover stays. |
 
-- Both come from the same disagreement as the 58 refusals: the search's room question says yes for a spot the trip can't use.
+- TX is the same as the 52 refusals: the spot is on track the trip never runs on. T4B is the same as the 22: laid on the trip's own way, and not used.
 - T4B is the case of a crossover nobody needs: laid, not used by the line, not taken away.
 - The example in `T-8078-plan.md` section 4 (462 promised, 516 real) is a test scene, not a save. I didn't run it. Same shape, so perhaps the same cause.
 
@@ -214,3 +217,53 @@ The laying was 83.3 and 33.6 G after landing 1; the goal is about 77. The three 
 | One search with crossovers in `commit_line_in`, outside the laying | 24.4 | 11.9 |
 
 Of the 80.5 G of laying, 51.7 is its 3 searches with crossovers.
+
+## The refused turns, step by step
+
+Every piece on every way on from `arrival_start`, up to 450 m, for the first turn each of the 75 rows was promised, plus T4B and TX. Raw: `steps/<save>.jsonl` in the scratch folder; `own.mjs` sums them, `show.mjs <save> <line id>` prints one. Tried on `game-day-212` line 6 first: the same start, 13.5 m free of 19.6 and spot on piece 125 as the earlier trace.
+
+| Reason | Rows | What happens |
+|---|---|---|
+| 1. The turn's own train is on one track of the piece with the spot, or on neither | 52 | None laid. |
+| 2. It runs on both, and the walk still stops | 0 | |
+| 3. The walk gets to the search's spot, and there is no room | 0 | |
+| 4a. The placer's walk finds a spot on the trip's own way and lays it, and the line doesn't use it | 22 | Taken back. 12 are Helsinki Line 31; 10 are lines in `game-day-324`, nine at stop 493 and one at stop 599. |
+| 4b. A turn past the stop | 1 | Helsinki day 97 Line 18: 108.7 m free of 32.5 and still no spot. I didn't trace which later test says no. |
+
+**The 52.**
+
+- In 50 the train comes in from one piece and goes out onto another, straight from the piece at the stop. In 74 of the 75 rows the promise itself is on the piece at the stop, where 2 to 21 m are left behind the platform. `any_steps` pairs the two tracks onto a third way that this train doesn't take, and the search's spot is there. `game-day-212` line 6: in over 129, out over 130, spot on 125.
+- In the other 2 the train does run on both tracks of another piece, `PastJunction` gets there, and that piece has no room: world-sandbox Line 4 (piece 159, 0 m free, then a station 102 m on) and `game-day-324` line 101 (piece 2560, 1 m free, 636 m on). So the placer is right there too.
+- **The whole trip is the wrong thing to ask.** In 8 of the 50 (`game-day-212` 23, 33; `game-day-324` 23, 33, 51, 91, 92; world-sandbox Line 7) the line turns at that stop on its way between two branches. The trip as a whole runs on both tracks of both branches, so "is it on the trip" says yes to a spot there. But each turn comes in over one branch and leaves over the other, so no crossover there helps. The test has to be about the pieces just before and just after this turn. `on_trip` asks the whole trip; in these 8 it leaves two or three targets for each track, so `connected_pair` returns none, which is the right answer by luck.
+- `turn_step_clear` dropped no target at the step where the walk stopped, in any of the 75 rows.
+
+**The 22, and T4B.** The placer lays it on the trip's own way, and the route afterwards is the same as before. For `game-day-324` six of the ten were counted as "no spot" before: the first crossover is laid and unused, the search offers another, that is laid beyond it, and the last offer runs out of room.
+
+- In 18 of the 22 a single track that is there already joins in on the way from the spot back to the stop (`turn_step_clear` says no at that step). `pair_on`, which both the placer and `any_steps` use first, doesn't ask that. The walk that decides whether a train may turn there (`stub_walk`) does. That is by reading, and only one of the two tracks is stopped in the steps I looked at, so it may not be the whole cause.
+- At stop 493 there are already four crossovers in a row on the way out (pieces 4615 to 4624), and at stop 599 as many. I didn't look at where they come from.
+- The other 4 (`game-day-324` lines 28, 31, 77, 80) have no such single. Not traced.
+
+**T4B** (stop 1573):
+
+- `PastJunction` took the placer to piece 1791; `Throat` and `PastMerge` return none at node 1559, 4 m past the platform, where three ends meet.
+- The line runs on past 1485 over 1791 and 1792, out on one track and back on the other. So the crossover is on its own track; what I wrote before, "where the line never runs", was wrong. No train crosses over it.
+- Perhaps why (by reading, not tested): the placer counts its 450 m from the platform's end (4 + 410 = 414 m), and `stub_walk` from the crossover to the stop itself (410 + 64 = 474 m), which it refuses over 450 m past a fork.
+
+**TX** (stop 1322, all five saves): reason 1. In over 841, out over 1271; the search's spot is on 1737, by way of 1735, where the line never runs.
+
+**For the plan:** asking about this turn's own way in and out settles the 52 and TX. It does nothing for the 22 and T4B, where the train is on both tracks.
+
+## Three scenes on today's code
+
+Laid with the player's tools in a temporary test (`l3_scene_a` to `_c`, taken out again; kept as `scenes-with-l3-tests.rs` in the scratch folder; b and c are West - Mid - East, auto crossovers on, no Terminals), constructed, then the edit, then constructed again. Seconds are a round trip.
+
+| Scene | s before the edit | s after it, constructed | Promised | Laid by a stop click | Metres past the last stop |
+|---|---|---|---|---|---|
+| a. Last stop on single track, a second track added beside it (`single_loop`, 6 km) | 603.0 | 603.0 | 0 | 0 | 0 |
+| b. Last stop at the end of a double, the double drawn 2 km on | 483.7 | 483.7 | 0 | 0 | 0 |
+| c. Last station moved 220 m along the double, away from the line | 473.0 | 482.9 | 0 | 0 | 0 |
+
+- **a:** East keeps its one platform when the track is added, and the train goes on turning on its own track.
+- **b, c:** the line got its crossover just before East when it was made, and still turns over it. In c that is now 225 m from the platform (5 m before); the 9.9 s are the longer way, and a nearer crossover isn't offered.
+- **c was first tried the other way**, 350 m back towards Mid. The game doesn't take a station past the crossover: it stopped 4 m on (2,700 to 2,696 m), the line at 472.8 s and nothing to lay.
+- The same row between the drawing and Construct is no different: nothing to lay in any.
