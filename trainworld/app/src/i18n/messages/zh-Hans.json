@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "油费和过路费按道路{rate}计，由车上{people}人分摊",
   "marketTrip.shareUsers": "{cities, select, true {这两座城市之间的公共交通乘客有{share}正好走这条路线。} other {这两地之间的公共交通乘客有{share}正好走这条路线。}}",
   "marketTrip.stationTip": "站到站：{terms} = {total}",
-  "marketTrip.straightCenters": "两地中心之间的直线距离",
   "marketTrip.to": "前往{station}",
   "marketTrip.totalTip": "{day}{where}的出行{amount}人次：{parts}",
   "marketTrip.trainOthersTip": "{period}两端之间各类公共交通出行{picked, select, true {} other {；这是出行最多的时段}}",

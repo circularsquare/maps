@@ -1699,7 +1699,6 @@
   "marketTrip.runningTip": "Hover of the Running costs row. rate: 12 cents per km. people: 2.",
   "marketTrip.shareUsers": "Note under the transit section. share: 78%. cities: true when the ends are whole cities.",
   "marketTrip.stationTip": "Hover of the Time row of an inter-city train route. terms: 'wait 12 + ride 80 + walk between stations 3'. total: 95 min.",
-  "marketTrip.straightCenters": "Hover of the distance line when the far end is closed.",
   "marketTrip.to": "First row of an inter-city train route. station: the first station's name (clickable).",
   "marketTrip.totalTip": "Hover of the summary line when commutes or everyday trips are counted too. amount: 12,400. day: on weekdays. where: 'between the two ends, both ways'. parts: '9k inter-city trips, 3k commute trips'.",
   "marketTrip.trainOthersTip": "Hover of the caption at the right of the transit heading. period: morning peak. picked: true when the player picked the period.",

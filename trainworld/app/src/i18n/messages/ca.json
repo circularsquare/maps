@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "Combustible i peatges a {rate} de carretera, repartits entre les {people} persones del cotxe",
   "marketTrip.shareUsers": "{share} de la gent que fa servir el transport públic entre {cities, select, true {aquestes ciutats} other {aquests llocs}} fa exactament aquesta ruta.",
   "marketTrip.stationTip": "D’estació a estació: {terms} = {total}",
-  "marketTrip.straightCenters": "Línia recta entre els centres dels dos llocs",
   "marketTrip.to": "Cap a l’estació {station}",
   "marketTrip.totalTip": "{amount} desplaçaments {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Desplaçaments en transport públic de tota mena entre els dos extrems (període: {period}){picked, select, true {} other {; és el període amb més desplaçaments}}",

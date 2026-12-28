@@ -14,7 +14,7 @@ import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
 import { LONG_LEGS, longKind, purposeName } from "../../game/purposes";
 import { intercityPlaceName } from "../../game/demand";
-import { baseFareOf, marketDay, marketKinds, plannedFirstWait, routeTerms, tripPeriod, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
+import { baseFareOf, fromCentres, marketDay,marketKinds, ownRoad, plannedFirstWait, routeTerms, tripPeriod, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
 import { peopleOf, wholePeople } from "../../game/ridden";
 import { shownDayPhrase } from "../../game/ui";
 import { linesById, stationNames, world } from "../../game/world";
@@ -79,20 +79,23 @@ function trainTerms(t: MarketPeriod, r: TripRoute, w: number): Term[] {
   });
 }
 
-/** By car: the drive, its running costs, parking, any crossing, and the effective time. `parts`
- * null: the effective time alone (a group of far places with different crossings). */
-function CarRows({ total, parts, where }: { total: number; parts: CarCost | null; where: string }) {
+/** By car: the drive (`road`: it is between the two ends drawn, `ownRoad`), its running costs,
+ * parking, any crossing, and the effective time. `parts` null: the effective time alone (a group of far
+ * places with different crossings). */
+function CarRows({ total, parts, road, where }: { total: number; parts: CarCost | null; road: boolean; where: string }) {
   const c = parts;
   return (
     <ul class="rows">
       {c && (
         <>
-          <li data-tip={c.routed
-            ? tr("marketTrip.driveRouted", { road: distance(1000 * c.roadKm) })
-            : tr("marketTrip.driveRule", { road: distance(1000 * c.roadKm), speed: speed(CAR_KMH), detour: ROAD_DETOUR, fixed: DRIVE_FIXED_MIN })}>
-            <span class="grow">{tr("tripText.driveRoad", { road: roughDistance(1000 * c.roadKm) })}</span>
-            <span class="val">{minText(c.driveMin)}</span>
-          </li>
+          {road && (
+            <li data-tip={c.routed
+              ? tr("marketTrip.driveRouted", { road: distance(1000 * c.roadKm) })
+              : tr("marketTrip.driveRule", { road: distance(1000 * c.roadKm), speed: speed(CAR_KMH), detour: ROAD_DETOUR, fixed: DRIVE_FIXED_MIN })}>
+              <span class="grow">{tr("tripText.driveRoad", { road: roughDistance(1000 * c.roadKm) })}</span>
+              <span class="val">{minText(c.driveMin)}</span>
+            </li>
+          )}
           <li data-tip={tr("marketTrip.runningTip", { rate: perKm(c.cu), people: CAR_SHARED_BY })}>
             <span class="grow">{tr("marketTrip.running")}</span>
             <span class="val">{usd(c.runUsd)}</span>
@@ -367,7 +370,7 @@ const LONG_WORDS = {
   },
 } as const;
 
-export function MarketTrip({ m }: { m: MarketShown }) {
+export function MarketTrip({ m, apartM }: { m: MarketShown; apartM: number }) {
   const q = shownPeriod.value;
   const t0 = m.periods[q];
   // T-3823: the routes' first wait as the market costs it
@@ -434,8 +437,8 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   // `market_trip`); with commutes or outings beside them the period is the one with most trips of all
   const pooled = others && !(t.rail > 0);
   const repTip = tr(words.repTip,{ period: periodLow, picked: tripPeriod.value !== null || others });
-  // T-991: an end that is not open has no trips worked out, but the distance and the car are known
-  // from the places' centres; with no distance at all, neither is shown
+  // T-991: an end that is not open has no trips worked out, but the car is known from the places'
+  // centres; with no distance between them (`km`), it isn't
   const known = t.km > 0;
   const closed = t.why === "farClosed";
   // T-1902: what the train is weighed against, over the trips it can serve, and its share of those
@@ -451,12 +454,10 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const stationTerms = ([["wait", tm?.wait ?? 0], ["ride", tm?.ride ?? 0], ["walk between stations", tm?.xfer ?? 0]] as [string, number][]).filter(([, v]) => v > 0).map(([l, v]) => `${termLabel(l)} ${num1(v)}`).join(" + "); // i18n-ignore: term ids
   return (
     <>
-      {closed ? known && (
-        <p class="muted small" data-tip={tr("marketTrip.straightCenters")}>{tr("tripText.apart", { distance: roughDistance(1000 * t.km) })}</p>
+      {closed ? (
+        <p class="muted small">{tr("tripText.apart", { distance: roughDistance(apartM) })}</p>
       ) : (
-        <p class="muted small" data-tip={others ? totalTip : longerTip}>
-          {known ? tr("tripText.apartAfter", { head: tripsDay, distance: roughDistance(1000 * t.km) }) : tripsDay}
-        </p>
+        <p class="muted small" data-tip={others ? totalTip : longerTip}>{tr("tripText.apartAfter", { head: tripsDay, distance: roughDistance(apartM) })}</p>
       )}
       {!closed && cLegs >= 0.5 && <CommuteModes legs={cLegs} modes={modes.commute} day={day} who={commuters} />}
       {!closed && eLegs >= 0.5 && <EverydayModes legs={eLegs} modes={modes.everyday} day={day} />}
@@ -527,7 +528,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
         <>
           <div class="h">{tr("tripText.byCar")}</div>
           {Number.isFinite(t.carPerceived)
-            ? <CarRows total={t.carPerceived} parts={carParts} where={tr(closed || m.fromRows ? "marketTrip.whereCenters" : "marketTrip.whereAveraged")} />
+            ? <CarRows total={t.carPerceived} parts={carParts} road={ownRoad(m, t)} where={tr(fromCentres(m, t) ?"marketTrip.whereCenters" : "marketTrip.whereAveraged")} />
             : <ul class="rows"><li><span class="grow muted">{tr("marketTrip.noRoad")}</span></li></ul>}
         </>
       )}

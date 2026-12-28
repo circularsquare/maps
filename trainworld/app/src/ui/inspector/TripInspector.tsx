@@ -13,7 +13,7 @@ import { transitParts, tripTransit } from "../../game/transitModes";
 import { purposeName, purposeWords, type PurposeFilter } from "../../game/purposes";
 import { WALK_KMH } from "../../game/walks";
 import type { Vehicle } from "../../game/vehicle";
-import { baseFareOf, cityMinPerUsd, openRoute, pairCost, routeCrowding, roomVehicle, routeLabel, routeTerms, routeTotals, routeVehicle, stationName, tripOpenedFrom, tripPeriod, tripView, type TripMix, type TripPeriod, type TripRoute } from "../../game/trip";
+import { baseFareOf, cityMinPerUsd, endsApartM,openRoute, pairCost, routeCrowding, roomVehicle, routeLabel, routeTerms, routeTotals, routeVehicle, stationName, tripOpenedFrom, tripPeriod, tripView, type TripMix, type TripPeriod, type TripRoute } from "../../game/trip";
 import { countedPeople, wholePeople } from "../../game/ridden";
 import { purposeFilter, selection, shownDayPhrase } from "../../game/ui";
 import { linesById, stationNames, world } from "../../game/world";
@@ -431,7 +431,8 @@ export function TripInspector() {
     </>
   );
   if (!sel.to) return head;
-  if (market) return <>{head}<MarketTrip m={market} /></>;
+  const apartM = endsApartM(sel.from, sel.to);
+  if (market) return <>{head}<MarketTrip m={market} apartM={apartM} /></>;
   const trip = v?.trip;
   if (!trip && v?.purpose === "longer" && !v.asking && !v.failed) return <>{head}<p class="muted">{tr("purposeBreakdown.noTrips")}</p></>;
   if (!trip) return <>{head}<p class="muted">{v?.failed ? tr("tripInspector.failed") : v?.asking ? tr("tripInspector.asking") : tr("cityInspector.calculating")}</p></>;
@@ -451,7 +452,7 @@ export function TripInspector() {
   // T-911: the train riders the headline counts, in whole trips, for the route shares (none: the model's)
   const riders = n > 0 ? wholePeople([mix!.rail, mix!.walk, mix!.drive, mix!.none], countedPeople(n))[0] || null : null;
   const ridden = routeRidden.value;
-  const countTip = n > 0 ? [tr("tripInspector.countTip", { amount: exact(n), trips: tripWords(filter), day }), ...(filter === "all" ? mix!.purposes.filter((p) => p.rail + p.walk + p.drive + p.none >= 0.5).map((p) => tr("tripText.labelValue", { label: purposeName(p.key), value: exact(p.rail + p.walk + p.drive + p.none) })) : [])].join("\n") : tr("tripInspector.straightLine", { distance: distance(t.distM) });
+  const countTip = n > 0 ? [tr("tripInspector.countTip", { amount: exact(n), trips: tripWords(filter), day }), ...(filter === "all" ? mix!.purposes.filter((p) => p.rail + p.walk + p.drive + p.none >= 0.5).map((p) => tr("tripText.labelValue", { label: purposeName(p.key), value: exact(p.rail + p.walk + p.drive + p.none) })) : [])].join("\n") : tr("tripInspector.straightLine", { distance: distance(apartM) });
   const words = purposeWords(v!.purpose);
   const picked = tripPeriod.value !== null;
   const avg = (t.sampled ?? 0) > 1;
@@ -462,7 +463,7 @@ export function TripInspector() {
   return (
     <>
       {head}
-      <p class="muted small" data-tip={countTip}>{tr("tripText.apartAfter", { head: n >= 0.5 ? tr("tripInspector.tripsDay", { trips: trips(n, filter), day }) : n > 0 ? tr("tripInspector.underOne", { trips: trips(1, filter), day }) : period, distance: distance(t.distM) })}</p>
+      <p class="muted small" data-tip={countTip}>{tr("tripText.apartAfter", { head: n >= 0.5 ? tr("tripInspector.tripsDay", { trips: trips(n, filter), day }) : n > 0 ? tr("tripInspector.underOne", { trips: trips(1, filter), day }) : period, distance: distance(apartM) })}</p>
       <ModeBar t={t} mix={mix} of={of} />
       <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={repTip}>{tr("tripInspector.purposePeriod", { purpose: purposeName(v!.purpose), period: periodLow })}</span></div>
       {!t.railOffered && (ridden ? <LiftedNote t={t} /> : <NoRail t={t} />)}

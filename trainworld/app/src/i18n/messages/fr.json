@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "Carburant et péages à {rate} de route, partagés entre les {people} personnes de la voiture",
   "marketTrip.shareUsers": "{share} des usagers des transports en commun entre ces {cities, select, true {villes} other {lieux}} prennent exactement cet itinéraire.",
   "marketTrip.stationTip": "De station à station : {terms} = {total}",
-  "marketTrip.straightCenters": "À vol d’oiseau entre les centres des deux lieux",
   "marketTrip.to": "Vers {station}",
   "marketTrip.totalTip": "{amount} déplacements {day} {where} : {parts}",
   "marketTrip.trainOthersTip": "Déplacements en transports en commun, de tout type, entre les deux bouts, période : {period}{picked, select, true {} other { ; la période qui en compte le plus}}",

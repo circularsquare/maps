@@ -155,8 +155,8 @@ The last two show from 0.05 min, each with one plain line under the equation say
 - With a bubble selection, a click on an inter-city bubble (a whole place zoomed out, a 6 km area up close) opens the
   trip between the selection and it.
 - So does a trip tool trip with an end outside the focused zone's cells. The two ends' own 6 km areas come first, the
-  open area of each place nearest its end within 6 km, when the pair has a road answer, so the trips, the header distance
-  and the Drive row are these two points' whichever zone is focused. Else the cell of the end inside (homes for the
+  open area of each place nearest its end within 6 km, when the pair has a road answer, so the trips and the Drive row
+  are these two points' whichever zone is focused. Else the cell of the end inside (homes for the
   start, destinations for the end) goes to the far 6 km area with trips with it nearest the other end, within 6 km, else
   the nearest such place within 60 km, else the two places whole, as when both ends are outside: the places of the zones
   the two ends are in, else those whose centres are nearest within 60 km. A city centre where few people live has almost
@@ -185,22 +185,23 @@ The last two show from 0.05 min, each with one plain line under the equation say
   else it asks again), both take the map's own figures for the pair (`rowKinds` in `game/corridorFigures.ts`; the panel
   waits for the current result's, `pairKindsNow`). The market rows give the panel the rest (`rowsAnswer` in
   `game/marketRule.ts`, a mirror of the sim's place-pair rule held to it by `checks/t1148-market-rule.mjs`: the long
-  trips' split by the corridor's, with the car and the distance centre to centre), and By transit says there is no route
+  trips' split by the corridor's, with the car centre to centre), and By transit says there is no route
   where there are stations.
 - **Between places with no station**: two whole places (the city view's path) where either end, or every far place, has
   no stop (a station or a bus stop) within 40 km of its zone's box (`stationNear`; past the market's 15 km drive to a
   station) have no train in play: By transit names the place with no station near and the bar has no Transit.
 - **A zone not open in the game**: rail is not worked out when a place's zone at either end is not open. From a
-  selection's cells or to a 6 km area the panel then shows only the straight-line distance between the two places'
-  centres and By car from it (the model's car rules for that pair, or that no road joins the two ends), and no trip
-  counts, bar or Transit by period. With no distance known, neither the distance nor By car is shown.
+  selection's cells or to a 6 km area the panel then shows only the distance and By car from the two places' centres
+  (the model's car rules for that pair, without the Drive row, or that no road joins the two ends), and no trip
+  counts, bar or Transit by period. With no distance between the centres known, By car isn't shown.
 
 ### The panel
 
 In order:
 
 - The trips a day and the distance; with commutes or everyday outings the count is all three added up, the hover giving
-  each.
+  each. The distance is always the length of the line the map draws between the two ends. The Drive row, and the road
+  km on that line, show only when the figures are the two ends' own areas' (`ownRoad` in `game/trip.ts`).
 - Where the two ends have commutes between zones, **Commutes** with its legs a day and a bar and rows by transit and car
   (`CPair`'s choice in the solve; from a selection the commuters living there, or working there, between two places both
   ways).

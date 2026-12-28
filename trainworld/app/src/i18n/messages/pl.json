@@ -1736,7 +1736,6 @@
   "marketTrip.runningTip": "Paliwo i opłaty drogowe po {rate} drogi, podzielone na {people} osób w aucie",
   "marketTrip.shareUsers": "{share} korzystających z transportu publicznego między tymi {cities, select, true {miastami} other {miejscami}} wybiera dokładnie tę trasę.",
   "marketTrip.stationTip": "Od stacji do stacji: {terms} = {total}",
-  "marketTrip.straightCenters": "Linia prosta między środkami obu miejsc",
   "marketTrip.to": "Do {station}",
   "marketTrip.totalTip": "{amount} podróży {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Podróże transportem publicznym ({period}), każdego rodzaju, między dwoma końcami{picked, select, true {} other {; pora o największej liczbie podróży}}",

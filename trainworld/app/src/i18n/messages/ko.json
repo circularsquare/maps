@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "연료비와 통행료, 도로 {rate}, 차에 탄 {people}명이 나눠 부담",
   "marketTrip.shareUsers": "이 {cities, select, true {도시들} other {지역들}} 사이 대중교통 이용자 중 정확히 이 경로를 타는 비율은 {share}예요.",
   "marketTrip.stationTip": "역에서 역까지: {terms} = {total}",
-  "marketTrip.straightCenters": "두 지역 중심 사이 직선 거리",
   "marketTrip.to": "{station}까지",
   "marketTrip.totalTip": "{day} {where} 이동 {amount}회: {parts}",
   "marketTrip.trainOthersTip": "{period} 양 끝 사이의 모든 종류의 대중교통 이동{picked, select, true {} other { (이동이 가장 많은 시간대)}}",

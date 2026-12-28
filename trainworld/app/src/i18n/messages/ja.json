@@ -1646,7 +1646,6 @@
   "marketTrip.runningTip": "燃料代と通行料（道路{rate}）、車に乗る{people}人で割り勘",
   "marketTrip.shareUsers": "これらの{cities, select, true {都市} other {地域}}の間の公共交通利用者の{share}が、まさにこの経路を使います。",
   "marketTrip.stationTip": "駅から駅まで：{terms} = {total}",
-  "marketTrip.straightCenters": "両地域の中心の間の直線距離",
   "marketTrip.to": "{station}まで",
   "marketTrip.totalTip": "{where}移動は{day}{amount}回：{parts}",
   "marketTrip.trainOthersTip": "{period}に両端の間を公共交通で行く、すべての種類の移動{picked, select, true {} other {（移動がいちばん多い時間帯）}}",
