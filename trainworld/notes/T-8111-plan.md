@@ -10,3 +10,8 @@ Decided (for the brief; one Helium task, starts once T-7795 has landed, which ch
 - The waiting line says which of the two it is (this tree's folder, or every folder), and names the command and pid that has this
   tree's folder, from a small file written beside the lock. Reading it never blocks or fails the wait.
 - One test for the order in test_agent_cargo.py. Trees run their own copies of the file, so nothing may need all copies to be new.
+
+## Production files
+
+- `trainworld/tools/agent_cargo.py`
+- `trainworld/tools/test_agent_cargo.py`
