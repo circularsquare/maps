@@ -18,7 +18,7 @@ track tasks need fewer runs. Look back at that around 2027-01-01. Hers, 12-26: "
 
 ## How I commit and file
 
-- From `C:\Users\anita\projects\maps`: `node trainworld/checks/agent-tree.mjs commit -m "..." -m "<co-author line>" -- <paths>` (a new file needs `git add <path>` first). Look at `trainworld/data/work/landing.lock` before; never touch another's lock or staged files.
+- From `C:\Users\anita\projects\maps`: `node trainworld/checks/agent-tree.mjs commit -m "..." -m "<co-author line>" -- <paths>` (it stages new files itself; never `git add` first, a staged file blocks every other session). Look at `trainworld/data/work/landing.lock` before; never touch another's lock or staged files.
   During a merge window it prints a refusal and still exits 0, so check `git log -1 -- <path>` and `git status --short <path>` after every commit.
 - Tasks: `venv/Scripts/python.exe trainworld/tools/tasks.py add | left | close` (title 10 words, context 60, goal 30, no full stop or colon in a title). Read its output: a refusal changes nothing. The orchestrator commits `TASKS.md`. Grep a new id everywhere before using it.
 - Asks to her: `tools/asks.py add` before the message goes out (it may print "Asked before" and not file: rerun with `--new <ids>`), `answer <id> --note "<her words>"` when she answers.
