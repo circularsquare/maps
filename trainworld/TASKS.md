@@ -358,7 +358,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
+- T-8055 [P3] {L:track-simplify} {waits:part 2 of T-7911 on master; then Opus moves commit 2b623c13d of tree t8055 into t8055b} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
 - T-8065 [P3] {L:track-simplify} {waits:T-8055 on master, which moves the same route code} A line's way back keeps no second stop list
