@@ -28,11 +28,13 @@ A route with its trains stated by hand runs those on its longest pattern each wa
 ## Change
 1. **`realauto.json`:** a new key `"tph"`, by city: `{"mel": {"FKN": [10, 6, 3], "BEG": [6, 2, 1]}}`: the route's `ref` and its trains an hour each way at peak, midday and
    in the first hour. One sentence in `"what"`: only for a route whose tags come to far more trains than its timetable, with the source in this note.
-2. **`realauto.py#cut`** (where it writes `lines` for the light rail on main-line track): puts the city's rows first, as `[r"\| <ref> \|", {"tph": [..]}]`. `load_osm` takes such rows already (Sendai's
-   are written so). A row whose `ref` no relation has stops the extract, as a `realnet_ends.json` row does.
-3. **`realnet.py#load_osm`:** under `split_tph`, a stated `tph` beats the tag and is not shared, and of that route only the relation with most stops each way (`dr`) makes trips. Today a stated `tph` is only the default
+2. **`realauto.py#cut`** (where it writes `lines` for the light rail on main-line track): puts the city's rows first, as `[r"\| <ref> \|", {"tph": [..]}]`, the ref through `re.escape`. `load_osm` takes such rows already (Sendai's
+   are written so). A row whose `ref` no relation has stops the extract, as a `realnet_ends.json` row does, and so does one that also matches a light-rail row
+   (the first match wins, and that route would lose its train length; Melbourne has none). The row matches each relation's own `ref`, not its route master's. Checked in Melbourne's extract: all 16
+   FKN and all 12 BEG relations carry it, and no relation outside those two masters does. So no matching on the master.
+3. **`realnet.py#load_osm`:** under `split_tph`, a stated `tph` means `osm_interval_tph` gets no tags at all (`{}`), so `interval:conditional` isn't read either. It is not shared, and of that route only the relation with most stops each way (`dr`) makes trips. Today a stated `tph` is only the default
    for an untagged relation. Sendai has no `split_tph`, so it stays the same.
-4. Same function: an `interval` that isn't a time above 0 (Melbourne's Pakenham has two "0") counts as untagged, so its default is shared too. Today it gets the default whole.
+4. Same function and `osm_interval_tph`: an `interval` that isn't a time above 0 (Melbourne's Pakenham has two "0") counts as untagged, so its default is shared too. Today it gets the default whole.
 
 Goes: nothing. **Not done: Berlin's M2.** One stated rate can't give the trunk 12 and Heinersdorf 3, and Berlin's shipped network doesn't change until someone rebuilds it.
 
@@ -45,8 +47,9 @@ The orchestrator then runs `realauto.py extract` and `realnet.py net` for Melbou
 - Every other route of Melbourne the same as before, but Pakenham. All of Berlin the same, unless a "0" tag turns up there.
 Frankston's own track is no longer full at Melbourne's next build.
 
-**The goal in TASKS.md needs new words**, since five looked-up routes showed that no rule fits: "Frankston and Belgrave run within a third of their timetables' peak, and no other route changes". For Frankston and Belgrave someone
-opens Transport Victoria's timetable once, counts one weekday hour from 7:30, and corrects the row if it is off by more than a third; I found no exact figure by searching.
+**The two peak rates are rough.** Transport Victoria's site refuses automatic reading (403), Metro Trains' pages name no figure, and no Victorian timetable data is on disk. Frankston's 10 lies
+in Wikipedia's 5 to 10 minutes; Belgrave's 6 is OSM's own tag for its full run, above Wikipedia's 15 to 30 minutes. Midday's 6 and 2 are looked up. The builder writes "rough" beside the two peaks in `"what"`.
+Anyone who opens https://transport.vic.gov.au in a browser can count one weekday hour from 7:30 and change the row.
 
 ## Stop and report if
 - the row's `ref` also matches another route of that city;
