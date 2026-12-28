@@ -58,7 +58,19 @@ the snap also takes a pointer beside an outer track. No text.
 
 ## Production files
 
+- `trainworld/docs/track-and-service.md`
 - `trainworld/sim/src/track/wasm/beside.rs#beside_gap`
 - `trainworld/sim/src/track/wasm/beside.rs#run_outer`
 - `trainworld/app/src/map/trackSnap.ts#besideAt`
 - `trainworld/docs/ui-building.md`
+
+## From the check (12-28), part of the build
+
+- docs/track-and-service.md, near line 622: "the run's widest piece decides" goes, the new rule takes its place. The T-5437 comments in
+  beside.rs at `line_at`'s callers (about lines 84 and 221) change with it.
+- No new test function: extend `beside_start_stays_put` (R5 has its 5 named checks already).
+- Game run: a double with a passing track on one side, laid with the game's own tools; if it doesn't reproduce in 2 runs, stop and report
+  the shape you need.
+- `besideAt`: ground metres to pixels with `kAtY(fy) / at[2]`, not raw `/ at[2]`. `run_outer`: slice from the smaller to the larger index, so a
+  drag backward works.
+- The start shifts out with the ghost when the end is dragged past a wider part: agreed, its side never changes.
