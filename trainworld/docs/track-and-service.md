@@ -264,10 +264,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; rubber-tired metro
   track 60 m, a cable 20 m). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
-  that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
-  or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
+  that its ramps' length gets refused for what a ramp crosses (a platform or crossing on a long ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
   the floor (120 m / 75 m / 86 m), before it is refused or a ramp over track gives way to a flat crossing
-  (`draw.rs` `route_op`, `ramp_tries`). The preview
+  (`route.rs` `route_op`, `ramp_tries`). The preview
   colours the ramp by its speed and labels, as a curve is, each stretch of 10 m or more where a ramp
   is the lowest limit (`geom::ramp_stretches`; none under a tighter curve); a curve's label takes a
   slower ramp's limit at its middle (T-4349). A piece is never cut where a ramp is. Nodes and platforms sit at any fifth of a level (T-4754), so a climb can pass junctions in 0.2 steps. Tracks cross freely
@@ -778,8 +777,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   passes as before), `geom::low_over_water` (T-4754).
 - **A bridge by itself** (T-656, `track/bridge.rs`): a route drawn at level 0 (clicked corners and a snapped
   real route's included, T-667, T-727) that crosses water is raised to level 1 over each
-  crossing. The ramp up (the route's length, "Levels": 200 m at 160) ends 14.5 m before the water and the ramp down starts 14.5 m after
-  it, so both lie on land, on straights and curves alike; everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
+  crossing. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
+  it, so both lie on land, on straights and curves alike; at the first or last crossing, where the full ramp has no room and the end cannot stay up or be lifted, that ramp alone shortens to the room available down to the kind's floor, leaving the other ramps at full length (T-8158). Everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
   one bridge, since the ramp down and the ramp up would not fit between them: it stays up over the land
   between, priced as any viaduct [T-2414]. The shape is unchanged and gets no corners: the ramps are stored
   beside it (`heights::Line`), and the route is cut into pieces as any other, with no joint on a ramp. An old
@@ -794,10 +793,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   end, must stay up there too [T-1269, T-2414]. A segment drawn at ground level from or to an end
   already at level 1 is bridged the same way: it stays up to the water, or comes down at once
   where there is room (400 m) to go up again before it [T-1269]. A segment from or to a dead end
-  of blueprint track at ground level (no station; not on an old two-pair quad) with no room for its ramp puts that
-  end a level up in the same edit: the end's piece of track ramps up to it as close to it as fits,
+  of blueprint track at ground level (no station; not on an old two-pair quad) with no room for its full ramp puts that
+  end a level up in the same edit when the lifted piece passes the checks: the end's piece of track ramps up to it as close to it as fits,
   what that piece has up already staying up, so a bridge just before the end carries on to it
-  (`raise_end`) [T-2414]. With no room otherwise (water within 215 m of a station, a junction,
+  (`raise_end`) [T-2414, T-8159]; if lifting fails the checks, the dead end stays at ground level and the drawn ramp shortens
+  down to the kind's floor instead. With no room even at the floor (water within `floor` + 25 m of a station, a junction,
   track the segment branches off or built track at its start or end) the edit is refused, naming the end short of room where there is one:
   `BridgeNoRoomStation` "Not enough space for a bridge ramp between the station and the water",
   `BridgeNoRoomJunction` "... between the junction and the water", `BridgeNoRoomBuilt` "...
@@ -811,8 +811,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   route's level as 0 and the way taken as up: the same ramps
   and sharing of one rise between crossings closer than two ramps and their shores. A crossing with a station
   within 400 m of it (any track's) is a stretch half that station's platform plus 10 m each way
-  instead, so the bridge keeps a level stretch for a station of the new track there; where its
-  ramps have no room that way, the point is tried (T-1708). At level 0 going up the water
+  instead, so the bridge keeps a level stretch for a station of the new track there; `ramped` tries
+  full length with that stretch, full length at the point, shorter ramps down to 200 m with that
+  stretch, then down to the floor at the point (T-1708, T-8158). At level 0 going up the water
   is bridged in the same pass. A new end with no room for the ramp back stays on the other level,
   as over water, except on street tram track. The route tries the preferred way, then the other, then a flat
   crossing as with the switch off: a way is skipped where the ramps have no room, where it would
