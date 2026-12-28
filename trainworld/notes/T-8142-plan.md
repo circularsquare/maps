@@ -1,5 +1,7 @@
 # T-8142 plan
 
+**Call made mid-build, 12-28 14:34 (orchestrator, to t8142):** Your first two failures were the test's layout, which is fine. The third is different: it reached the assertion, and with A unpinned the line isn't on built track. That is the plan's own case (plan lines 41 to 43), so don't change the test's shape again before you know why. In one run, print: the layers the search gets for the first stop (is a2 among its stand nodes, and does station_built say yes for it), the built parts found (does one hold both a2's and c's pieces), what the new rule answers, and the way set_stops ends up with. Then: (1) the rule says yes but a later step takes the blueprint way: find that step, it is a second place with the same fault; (2) the rule says no: name the input that is wrong; (3) a2 or c isn't a constructed station in this fixture, or the join didn't take: then it is the test, fix that. If that one run doesn't settle it, stop and report 'design question' with what you printed. Don't loosen the assertion.
+
 Second version, with the check (`trainworld/notes/T-8142-check.md`) folded in. Read on tw/t8115 (3d7824512) and written on T-7805's `joined_any` as `trainworld/notes/T-7805-plan.md` has it. **Start when T-8115 and T-7805 are on master.** Read only: nothing built, run or counted. Paths are from `trainworld/sim/src/track/` unless they start with `trainworld/` or `artifacts/`.
 
 **Differs from what was asked, please read first**
