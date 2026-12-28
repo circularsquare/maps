@@ -1,5 +1,7 @@
 # T-7783 plan: one message adds, drops or moves a stop or waypoint
 
+**Decided 12-28 09:45 (orchestrator), after the check (notes/T-7783-check.md, pass with fixes):** build it, A and B as two landings, A first. The check's fixes under "gaps" go into the plan before the build. Question 1: yes, a loop's x does what the map's click does; R35 already says so, and the one-way ring of section 6 is mended before B. Question 2 (D4 for stops with a waypoint in the gap): yes, as a task of its own, later. A builds on T-8106 landing A, T-8115 and T-8055.
+
 Read at `e9cb87ac` (tw/stack20-2 merged into the cloud branch; both sim suites pass there: 1437 and 1773, 0 failed). Line counts are from
 reading. One thing was run: a throwaway comparison of the two ways a loop's stop is taken off today (section 6).
 "What the app does" below is from reading, except where it says it was run.

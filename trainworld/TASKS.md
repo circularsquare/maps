@@ -241,7 +241,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 3 are in: the simulation, towers and the drawing. Left (notes/T-7883.md): 4 button, words and prices; 5 trips; 6 docs and wiki.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-7985 [P3] {L:other-modes} {waits:Anita's answer, through the New modes session} Offer to turn old lines into Metro on first load
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
@@ -382,6 +382,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track
   - Context: Second landing of notes/T-7763-plan.md {after:T-7763}: the page still chooses station or track and gets it wrong in rare places: a platform past a joint, a very short stretch between two cuts, a station not drawn at this zoom. Its section 5 has three small extras that wait for Anita.
   - Goal: Pointing at a platform always means that station, and a delete never takes a station away from the pointer
+- T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
+  - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
+  - Goal: The row's + always adds the stop next to its row, waypoint or not
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -453,6 +456,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8145 [P2] {L:real-networks} New cities' lines have real names, colors and sides
   - Context: The look at 23 trial cities (notes/T-8073-look.md): 17 show a flaw. One line listed once per service pattern, train numbers or map ids as names, shuttles, zoo railways and two-station stubs as lines, commuter lines without their colors, trams or metros on the wrong side (rom lis bru sto, jak). General rules in realauto.py, not city by city.
   - Goal: The 23 cities can ship: main lines carry real names and colors, each runs on its metro's side, no stray lines
+- T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
+  - Context: Landing 2 of notes/T-8145-plan.md (2a to 2d), after T-8145 and T-8141: a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes.
+  - Goal: Mumbai, Kuala Lumpur, Jakarta, Stockholm, Rome, Lisbon and Brussels can ship with true colors and sides
 
 ## Held features
 
