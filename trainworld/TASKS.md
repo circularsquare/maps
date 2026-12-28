@@ -444,7 +444,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7549 [P2] {L:track-rework} {goal:S1} {waits:T-7751, which may fix part} Every line runs on the premade real networks
+- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
   - Context: 6 of 1,838 lines stop when a new game opens (12-26; 30 on 12-23): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9. Built again from today's sources more stop, since the builder adds a turnback and then refuses it for a curve too tight. After T-7751, which may fix part.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
