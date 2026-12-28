@@ -30,32 +30,9 @@ pub(super) fn same_joins(a: &[Vec<u32>], b: &[Vec<u32>]) -> bool {
 }
 
 impl IntercityApi {
-    /// T-1286: each station pair's expected fare less the base (`FareX::dist`) on the strategies towards the
-    /// stations `want`ed that `strategy` has; empty while no one needs them (`need_km`).
-    pub(super) fn pair_km<'s>(&self, g: &Graph, want: &[bool], strategy: impl Fn(usize) -> Option<Strategy<'s>>) -> Vec<f32> {
-        if !self.need_km() {
-            return vec![];
-        }
-        let s = g.n_st;
-        let mut km = vec![0f32; s * s];
-        let (mut col, mut kw, mut dep) = (vec![], vec![], vec![]);
-        for dst in (0..s).filter(|&d| want[d]) {
-            if let Some(st) = strategy(dst) {
-                self.fare_col(g, st, dst, &mut col, &mut kw, &mut dep);
-                for src in 0..s {
-                    km[src * s + dst] = col[src];
-                }
-            }
-        }
-        km
-    }
-    /// The fares' weighing (`FareX`) on `km` (`pair_km` on `g`), none while it is empty.
-    pub(super) fn fare_x<'x>(&self, p: &Params, km: &'x [f32]) -> Option<FareX<'x>> {
-        (!km.is_empty()).then(|| FareX { dist: km, base: p.fare_min })
-    }
-    /// What `rail_logsum_x` takes for trips from `zone` by riders weighing money at `f` times its
+    /// What `rail_logsum_cols` takes for trips from `zone` by riders weighing money at `f` times its
     /// country's (T-1431, an income group's): none where the factor comes to 1.
-    pub(super) fn fx_of<'x>(&self, fx: &'x Option<FareX<'x>>, zone: usize, f: f32) -> Option<(&'x FareX<'x>, f32)> {
+    pub(super) fn fx_of<'x>(&self, fx: &'x Option<FareX>, zone: usize, f: f32) -> Option<(&'x FareX, f32)> {
         let d = self.fare_d(zone, f);
         fx.as_ref().filter(|_| d != 0.).map(|x| (x, d))
     }
@@ -63,12 +40,12 @@ impl IntercityApi {
     pub(super) fn fare_d(&self, zone: usize, f: f32) -> f32 {
         (1. + self.zone_fx.get(zone).copied().unwrap_or(0.)) * f - 1.
     }
-    /// Whether the stations' expected fare km are needed (`pair_km`): a fare factor set somewhere,
+    /// Whether the stations' expected fare km are needed (`fare_col`): a fare factor set somewhere,
     /// or a place's riders in income groups (T-1431).
     pub(super) fn need_km(&self) -> bool {
         !self.zone_fx.is_empty() || self.m.grouped
     }
-    /// `pair_km`'s column towards `dst`, into `col` by the station a trip starts from: each one's expected fare there less the
+    /// T-1286: the trips' expected fare to `dst`, into `col` by the station a trip starts from: each one's there less the
     /// base, perceived minutes: its fare km at the rate plus the curve's extra, times the trip's
     /// km-weighted multiplier (T-1626). `kw`: scratch.
     pub(super) fn fare_col(&self, g: &Graph, st: Strategy, dst: usize, col: &mut Vec<f32>, kw: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {

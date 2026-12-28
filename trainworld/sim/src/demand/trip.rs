@@ -108,11 +108,10 @@ fn walk_cost(api: &DemandApi, i: usize, j: usize) -> f32 {
 /// infinite with none routed.
 fn quickest_min(c: &ChoiceIn) -> f32 {
     let mut best = f32::INFINITY;
-    for (&a, &x) in c.start.st.iter().zip(c.start.walk) {
-        for (&t, &y) in c.end.st.iter().zip(c.end.walk) {
-            let at = a as usize * c.sk.s + t as usize;
-            let w = c.sk.walk[at];
-            if a != t && w != u16::MAX && c.sk.r[at].is_finite() {
+    for (a, &x) in c.start.st.iter().zip(c.start.walk) {
+        for (t, &y) in c.end.st.iter().zip(c.end.walk) {
+            let w = c.sk.walked_at(a.st as usize, t.slot);
+            if a.st != t.st && w != u16::MAX && c.sk.cost_at(a.st as usize, t.slot).is_finite() {
                 best = best.min(x + w as f32 + y);
             }
         }
@@ -126,11 +125,10 @@ fn quickest_min(c: &ChoiceIn) -> f32 {
 fn cheapest(c: &ChoiceIn, wa: &[f32], wb: &[f32], any: bool) -> Option<(usize, usize, f32)> {
     let ruled = !any && !c.apart && c.p.walk_rule_at(c.walk_on);
     let mut best: Option<(usize, usize, f32)> = None;
-    for (i, &a) in c.start.st.iter().enumerate() {
-        for (j, &t) in c.end.st.iter().enumerate() {
-            let at = a as usize * c.sk.s + t as usize;
-            let cost = wa[i] + c.sk.r[at] + wb[j] + c.p.fare_min;
-            if a == t || !cost.is_finite() || (ruled && !walk_ok(c.start.walk[i], c.sk.walk[at], c.end.walk[j], c.walk_on)) {
+    for (i, a) in c.start.st.iter().enumerate() {
+        for (j, t) in c.end.st.iter().enumerate() {
+            let cost = wa[i] + c.sk.cost_at(a.st as usize, t.slot) + wb[j] + c.p.fare_min;
+            if a.st == t.st || !cost.is_finite() || (ruled && !walk_ok(c.start.walk[i], c.sk.walked_at(a.st as usize, t.slot), c.end.walk[j], c.walk_on)) {
                 continue;
             }
             if best.is_none_or(|b| cost < b.2) {
@@ -212,12 +210,16 @@ fn choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: u
     let (fixed, paid, free) = p.park_parts(z, j);
     // T-854: and parking at the home end
     let park = fixed + (1.0 - free) * paid + sz.home_park[u];
+    let stations = |r: &std::ops::Range<usize>| -> Vec<EndStation> {
+        sz.acc_st[r.clone()].iter().map(|&a| EndStation { st: a, slot: sk.slot[a as usize], at: t.fans.map_or(NONE, |fc| fc.at[a as usize]) }).collect()
+    };
+    let (st_u, st_v) = (stations(&ru), stations(&rv));
     let c = ChoiceIn {
         p,
         sk,
         band,
-        start: ChoiceEnd { st: &sz.acc_st[ru.clone()], w: &w_u, min: m_u, walk: &walk_u, most: f32::INFINITY },
-        end: ChoiceEnd { st: &sz.acc_st[rv.clone()], w: &w_v, min: m_v, walk: &walk_v, most: f32::INFINITY },
+        start: ChoiceEnd { st: &st_u, w: &w_u, min: m_u, walk: &walk_u, most: f32::INFINITY },
+        end: ChoiceEnd { st: &st_v, w: &w_v, min: m_v, walk: &walk_v, most: f32::INFINITY },
         walk_on: t.walk_on,
         walk_cost: t.walk_cost,
         apart,
@@ -332,7 +334,7 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
     }
     let mut legs = vec![];
     // T-4179: a skims table keeps no waits; this destination's search again has them
-    let waits = DestSearch::new(g, p).run(t, None).share;
+    let waits = DestSearch::new(g, p).run(t).share;
     let at = At { g, p, next, st: sk.strategy(slot as usize), waits: &waits, rep: &rep, t, min_share };
     // T-3718: a trip that starts with a walk to a station nearby, as a walk leg first; the walk to
     // the platform there joins it, by the train taken
@@ -715,9 +717,11 @@ impl DemandApi {
         }
         let sk = skims_for(g, p, &want);
         let cells_m = h[6] as f32;
+        let ends: Vec<u32> = [u, v].iter().flat_map(|&u| &grouped.acc_st[grouped.acc_off[u] as usize..grouped.acc_off[u + 1] as usize]).chain(&cz.acc_st).copied().collect();
+        let pl = with_ports(g, ferry, &ends);
         let fans = match m {
-            Model::Commute => CommuteFans::new(g, p, &sk, ferry, |x| searched[x]).map(|c| c.fc),
-            Model::Everyday(_) => FanCosts::new(g, p, &sk, ferry, |x| searched[x]),
+            Model::Commute => CommuteFans::new(g, p, &sk, ferry, &pl, |x| searched[x]).map(|c| c.fc),
+            Model::Everyday(_) => FanCosts::new(g, p, &sk, ferry, &pl, |x| searched[x]),
         };
         let choose = |zs: &Subzones, p: &Params, a: usize, b: usize, cells: bool| match m {
             Model::Commute => pair_choice(self, zs, p, &sk, fans.as_ref(), a, b),
@@ -815,7 +819,7 @@ impl DemandApi {
                 }
                 None => (rep[a], rep[t]),
             };
-            body.extend([a as f64, t as f64, rep_a, rep_t, sz.acc_d[ka] as f64, sz.acc_w[ka] as f64, sz.acc_d[kt] as f64, sz.acc_w[kt] as f64, sk.r[a * s + t] as f64, share as f64, sz.acc_t[ka] as f64, sz.acc_t[kt] as f64, ride as u8 as f64]);
+            body.extend([a as f64, t as f64, rep_a, rep_t, sz.acc_d[ka] as f64, sz.acc_w[ka] as f64, sz.acc_d[kt] as f64, sz.acc_w[kt] as f64, sk.cost(a, t) as f64, share as f64, sz.acc_t[ka] as f64, sz.acc_t[kt] as f64, ride as u8 as f64]);
             body.extend(parts.iter().map(|&x| x as f64));
         }
         // routes over the bigger pairs, by their share of the whole trip's rail riders; one is always

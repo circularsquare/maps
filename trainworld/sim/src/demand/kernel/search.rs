@@ -589,18 +589,19 @@ pub fn set_crowding(g: &mut Graph, factor: &[f32]) {
 /// Station-to-station strategies towards some of the stations. Each destination's search is
 /// independent, so a caller that knows which stations anyone can alight at (`skims_for`) skips the
 /// rest: a population whose commuters live near two stations of a 900-station network needs two
-/// searches, not 900 (T-119). A destination that was not searched has no slot, `r` infinite in its
-/// column, and no flow may be assigned to it.
+/// searches, not 900 (T-119). A destination that was not searched has no slot, an infinite `cost`,
+/// and no flow may be assigned to it.
 #[derive(Clone)]
 pub struct Skims {
     pub s: usize,
     pub n: usize,
-    /// Generalised minutes station to station (expected wait + ride + transfers), S x S.
-    pub r: Vec<f32>,
+    /// Generalised minutes station to station (expected wait + ride + transfers): a row a start
+    /// station, by the destination's slot (`cost`). Apart, so a new destination never copies the table.
+    pub r: Vec<Vec<f32>>,
     /// Real minutes station to station, as `r` (waits, rides and the walks between stations and
     /// platforms; T-2265, `walk_column`), in metres walked at walking's pace (`Params::walk_eq_m`),
     /// saturating at `u16::MAX` where there is no route.
-    pub walk: Vec<u16>,
+    pub walk: Vec<Vec<u16>>,
     /// Per station, the most `walk` from it to any searched destination: what lets the walking
     /// rule pass trips without looking at their station pairs.
     pub walk_max: Vec<u16>,
@@ -618,7 +619,7 @@ pub struct Skims {
     /// Per searched destination, its change nodes (`ChangeNodes`): node ids from `n` on.
     pub change: Vec<ChangeNodes>,
     /// Per searched destination, the stations whose cost as an inter-city trip's start
-    /// (`DestStrategy::entry`) is below `r`'s, (station, cost); `entry_r` puts them in.
+    /// (`DestStrategy::entry`) is below `r`'s, (station, cost).
     pub entry: Vec<Box<[(u32, f32)]>>,
     /// Per searched destination, its start walks (`DestStrategy::start`).
     pub start: Vec<Box<[(u32, u32)]>>,
@@ -775,23 +776,28 @@ pub(super) fn accepted(bits: &[u64], g: &Graph, r: usize) -> f32 {
 
 impl Skims {
     pub fn empty(g: &Graph) -> Skims {
-        Skims { s: g.n_st, n: g.n, r: vec![f32::INFINITY; g.n_st * g.n_st], walk: vec![u16::MAX; g.n_st * g.n_st], walk_max: vec![0; g.n_st], slot: vec![NONE; g.n_st], next: vec![], board: vec![], order: vec![], change: vec![], entry: vec![], start: vec![], share: vec![], entry_dep: vec![], entries: true }
+        Skims { s: g.n_st, n: g.n, r: vec![vec![]; g.n_st], walk: vec![vec![]; g.n_st], walk_max: vec![0; g.n_st], slot: vec![NONE; g.n_st], next: vec![], board: vec![], order: vec![], change: vec![], entry: vec![], start: vec![], share: vec![], entry_dep: vec![], entries: true }
     }
-    /// `r` with the first boarding at the planned wait (T-1430), as the inter-city trips cost it.
-    pub fn entry_r(&self) -> std::borrow::Cow<'_, [f32]> {
-        debug_assert!(self.entries, "a table without inter-city starts");
-        if self.entry.iter().all(|e| e.is_empty()) {
-            return std::borrow::Cow::Borrowed(&self.r);
-        }
-        let mut r = self.r.clone();
-        for (dst, &slot) in self.slot.iter().enumerate() {
-            if slot != NONE {
-                for &(src, c) in self.entry[slot as usize].iter() {
-                    r[src as usize * self.s + dst] = c;
-                }
-            }
-        }
-        std::borrow::Cow::Owned(r)
+    /// `r` from station `a` to the destination in `slot`; infinite where it was not searched (`NONE`
+    /// is past every row's end).
+    #[inline(always)]
+    pub fn cost_at(&self, a: usize, slot: u32) -> f32 {
+        self.r[a].get(slot as usize).copied().unwrap_or(f32::INFINITY)
+    }
+    /// `walk` the same way.
+    #[inline(always)]
+    pub fn walked_at(&self, a: usize, slot: u32) -> u16 {
+        self.walk[a].get(slot as usize).copied().unwrap_or(u16::MAX)
+    }
+    /// `r` from station `a` to station `t`.
+    #[inline]
+    pub fn cost(&self, a: usize, t: usize) -> f32 {
+        self.cost_at(a, self.slot[t])
+    }
+    /// `walk` from station `a` to station `t`.
+    #[inline]
+    pub fn walked(&self, a: usize, t: usize) -> u16 {
+        self.walked_at(a, self.slot[t])
     }
     /// The most change nodes of any searched destination.
     pub fn most_change_nodes(&self) -> usize {
@@ -825,11 +831,18 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
         return;
     }
     let mut q = DestSearch::new(g, p);
+    let mut col = vec![f32::INFINITY; g.n_st];
     let mut wm = vec![];
     let mut dep = vec![];
+    // (exactly: doubling could take more than a table of every pair of stations)
+    sk.r.iter_mut().for_each(|r| r.reserve_exact(todo.len()));
+    sk.walk.iter_mut().for_each(|r| r.reserve_exact(todo.len()));
     for &dst in &todo {
         sk.slot[dst] = sk.next.len() as u32;
-        let d = q.run_for(dst, Some(&mut sk.r), sk.entries);
+        let d = q.run_col_for(dst, &mut col, sk.entries);
+        for (row, &c) in sk.r.iter_mut().zip(&col) {
+            row.push(c);
+        }
         walk_column(g, p, d.view(), dst, &mut wm, &mut dep);
         let s = g.n_st;
         // the column by the station a trip starts from: a start walk's (T-3718) from where it boards
@@ -841,12 +854,10 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
             }
         }
         for (a, &m) in from.iter().enumerate() {
+            let w = if m.is_finite() { p.walk_eq_m(m).round().min(u16::MAX as f32 - 1.0) as u16 } else { u16::MAX };
+            sk.walk[a].push(w);
             if m.is_finite() {
-                let w = p.walk_eq_m(m).round().min(u16::MAX as f32 - 1.0) as u16;
-                sk.walk[a * s + dst] = w;
                 sk.walk_max[a] = sk.walk_max[a].max(w);
-            } else {
-                sk.walk[a * s + dst] = u16::MAX;
             }
         }
         sk.next.push(d.next);
@@ -1360,27 +1371,16 @@ impl<'a> DestSearch<'a> {
             }
         }
     }
-    /// Search towards `dst`: its strategy, and its column of route costs written into `r` (S x S,
-    /// `Skims::r`'s layout) when given.
-    pub fn run(&mut self, dst: usize, r: Option<&mut [f32]>) -> DestStrategy {
-        self.run_for(dst, r, true)
+    /// Search towards `dst`: its strategy.
+    pub fn run(&mut self, dst: usize) -> DestStrategy {
+        self.run_for(dst, true)
     }
     /// `run`, computing inter-city start costs and departures only when `entries` is set (T-3256:
     /// local populations never read them).
-    pub fn run_for(&mut self, dst: usize, r: Option<&mut [f32]>, entries: bool) -> DestStrategy {
-        match r {
-            None => self.run_by(dst, entries, None::<fn(usize, f32)>),
-            Some(r) => {
-                let s = self.q.s;
-                self.run_by(dst, entries, Some(|src: usize, v: f32| r[src * s + dst] = v))
-            }
-        }
+    pub fn run_for(&mut self, dst: usize, entries: bool) -> DestStrategy {
+        self.run_by(dst, entries, None::<fn(usize, f32)>)
     }
-    /// `run` with the route costs written into `col`, by the station the trip starts from (T-1545).
-    pub fn run_col(&mut self, dst: usize, col: &mut [f32]) -> DestStrategy {
-        self.run_col_for(dst, col, true)
-    }
-    /// `run_col`, computing inter-city starts only when `entries` is set.
+    /// `run_for` with the route costs written into `col`, by the station the trip starts from (T-1545).
     pub fn run_col_for(&mut self, dst: usize, col: &mut [f32], entries: bool) -> DestStrategy {
         self.run_by(dst, entries, Some(|src: usize, v: f32| col[src] = v))
     }
@@ -3659,7 +3659,7 @@ impl SkimKey {
     }
 }
 
-/// Skims tables a thread keeps (`with_skims`). Each holds stations² route costs plus about 11
+/// Skims tables a thread keeps (`with_skims`). Each holds 6 bytes a station and searched destination plus about 11
 /// bytes a node per searched destination (u16 ids, change nodes, shares): on the real New York
 /// save 48 MB for New York's table (T-398, T-4179).
 pub(super) const SKIM_TABLES: usize = 2;

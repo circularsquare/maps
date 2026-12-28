@@ -316,8 +316,7 @@ fn searching_only_the_egress_stations_changes_nothing() {
     // the reference: every station searched, nothing cached
     let sz = api.sz.as_ref().unwrap();
     let sk = kernel::skims(&st.g, &st.p);
-    let er = kernel::station_exp(&sk, &st.p);
-    let mo = kernel::mode_choice(&api.z, &api.gr, sz, &er, &sk.walk, &sk.walk_max, st.g.n_st, &st.p, &api.nr);
+    let mo = kernel::mode_choice_all(&api.z, &api.gr, sz, &sk, &st.p, &api.nr);
     let s = st.g.n_st;
     let (w, h) = (TO_WORK[0], TO_HOME[0]);
     let (fw, fh) = (w / (w + h), h / (w + h));
@@ -336,7 +335,7 @@ fn searching_only_the_egress_stations_changes_nothing() {
     assert_eq!(l.rn_board, want.rn_board);
     assert_eq!(l.rn_alight, want.rn_alight);
     assert_eq!(l.entry, want.entry);
-    assert_eq!(sub.od, api.compact_od(&mo.od, s));
+    assert_eq!(sub.od, api.compact_od(&mo.od, &kernel::Places::all(s)));
     assert!(rail > 0.0);
     clear_skim_cache();
 }
@@ -833,17 +832,17 @@ fn fare_distances_follow_each_runs_track_and_base_is_once() {
     let st = api.per[0].as_ref().unwrap();
     let priced = skims(&st.g, &st.p);
     // Stations 0 and 1 are joined by the first forward/reverse segment respectively.
-    assert!((priced.r[1] - free.r[1] - 3.0).abs() < 1e-5);
-    assert!((priced.r[priced.s] - free.r[free.s] - 4.5).abs() < 1e-5);
+    assert!((priced.table_r()[1] - free.table_r()[1] - 3.0).abs() < 1e-5);
+    assert!((priced.table_r()[priced.s] - free.table_r()[free.s] - 4.5).abs() < 1e-5);
     assert_eq!(st.p.fare_min, 15.0);
     // A two-line trip through the centre also sees no extra $5 in its route graph.
     let other = stops[17] as usize;
-    assert!(priced.r[other].is_finite());
-    let sk_before = priced.r.clone();
+    assert!(priced.table_r()[other].is_finite());
+    let sk_before = priced.table_r();
     api.set_fares(50.0, 0.5, &km).unwrap();
     api.solve(0);
     let st = api.per[0].as_ref().unwrap();
-    assert_eq!(skims(&st.g, &st.p).r, sk_before);
+    assert_eq!(skims(&st.g, &st.p).table_r(), sk_before);
     // Explicit multiplier check: fares stay unscaled even at double riding disutility.
     let mut graph = build_graph(&st.net, &st.p);
     graph.rn_fare = km.iter().map(|v| v * 1.5).collect();
@@ -1437,6 +1436,7 @@ fn commute_fans_are_the_mix_of_two_choices() {
     let st = api.per[0].as_ref().unwrap();
     let sz = api.sz.as_ref().unwrap();
     let s = st.g.n_st;
+    let all = kernel::Places::all(s);
     for rule in [false, true] {
         let mut p = st.p.clone();
         p.walk_tier = 0.0;
@@ -1444,25 +1444,21 @@ fn commute_fans_are_the_mix_of_two_choices() {
             p.walk_rule = 0.0;
         }
         let sk = kernel::skims(&st.g, &p);
-        let er = kernel::station_exp(&sk, &p);
-        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, &[false, true], |x| sk.slot[x] != u32::MAX).unwrap();
-        let mut er_f = er.clone();
-        for b in 0..p.n_bands() {
-            let (th, off) = p.band(b);
-            for at in 0..s * s {
-                if cf.fc.via[at] != kernel::NO_FAN {
-                    er_f[b * s * s + at] = kernel::fast_exp(-th * (cf.fc.cost[at] - off));
-                }
-            }
+        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, &[false, true], &all, |x| sk.slot[x] != u32::MAX).unwrap();
+        let mut sk_f = sk.clone();
+        for at in (0..s * s).filter(|&at| cf.fc.via[at] != kernel::NO_FAN) {
+            sk_f.r[at / s][sk.slot[at % s] as usize] = cf.fc.cost[at];
         }
-        let choice = |er: &[f32], fans: Option<&kernel::CommuteFans>| kernel::mode_choice_fans(&api.z, &api.gr, sz, er, &sk.walk, &sk.walk_max, s, &p, &api.nr, (0, 1), fans);
-        let (mo, m0, m1) = (choice(&er, Some(&cf)), choice(&er, None), choice(&er_f, None));
-        // T-3160: only the rows of the origins' stations worked out, the same bits
+        let choice = |sk: &kernel::Skims, fans: Option<&kernel::CommuteFans>| kernel::mode_choice(&api.z, &api.gr, sz, sk, &all, &p, &api.nr, (0, 1), fans);
+        let (mo, m0, m1) = (choice(&sk, Some(&cf)), choice(&sk, None), choice(&sk_f, None));
+        // T-3160: a few rows of the origins' stations held at a time, the same bits
         for (fans, part) in [(Some(&cf), (0, 1)), (None, (0, 1)), (Some(&cf), (1, 2))] {
-            let full = kernel::mode_choice_fans(&api.z, &api.gr, sz, &er, &sk.walk, &sk.walk_max, s, &p, &api.nr, part, fans);
+            let full = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, &p, &api.nr, part, fans);
             let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
-            for src in [kernel::ExpSrc::Skims(&sk, &p), kernel::ExpSrc::Capped(&sk, &p, 3), kernel::ExpSrc::Capped(&sk, &p, 1)] {
-                let rows = kernel::mode_choice_rows(&api.z, &api.gr, sz, src, &sk.walk, &sk.walk_max, s, &p, &api.nr, part, fans);
+            for cap in [3, 1] {
+                kernel::EXP_ROWS_CAP.with(|c| c.set(cap));
+                let rows = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, &p, &api.nr, part, fans);
+                kernel::EXP_ROWS_CAP.with(|c| c.set(usize::MAX));
                 assert_eq!(full.rail.to_bits(), rows.rail.to_bits());
                 assert!(full.rail > 0.0);
                 assert_eq!(bits(&full.od), bits(&rows.od), "rule {rule}, part {part:?}");
@@ -1548,11 +1544,59 @@ fn commute_fans_go_back_by_stations_searched_to() {
                 })
                 .count()
         };
-        let fc = kernel::FanCosts::new(&st.g, &st.p, sk, &flags, |x| sk.slot[x] != u32::MAX).unwrap();
-        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, &flags, |x| sk.slot[x] != u32::MAX);
+        let fc = kernel::FanCosts::new(&st.g, &st.p, sk, &flags, &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX).unwrap();
+        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, &flags, &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX);
         (on(&fc.via, &fc.ports), cf.map_or(0, |c| on(&c.fc.via, &c.fc.ports)))
     });
     assert!(all > 0 && kept == 0, "fan ways on from the port: {all}, the commute's {kept}");
+}
+
+/// A ferry port in no subzone's access list still has a place in the tables of the stations trips use:
+/// fans leaving the ferry there and riding on are carried, and every way costs what it does with a table of
+/// every station (docs/demand-mode.md "Weights, ferry fans, driving and parking").
+#[test]
+fn a_ferry_port_nobody_walks_or_drives_to_is_ridden_through() {
+    let (mut api, mut xy, mut n, mut stops, mut times, mut tph, mut cars) = small();
+    let port = (xy.len() / 2) as u32;
+    xy.extend([30_000.0, 0.0]);
+    let two = |t: f32| [t, 0.0, t, 0.0, t, 0.0, 0.0, t, 0.0, t, 0.0, t];
+    // a ferry from the centre (station 8) 20 minutes to the port, a train on a minute to station 16
+    n.extend([2, 2]);
+    stops.extend([8, port, port, 16]);
+    times.extend(two(1200.0));
+    times.extend(two(60.0));
+    tph.extend([30.0; 6]);
+    cars.extend([2.0, 8.0]);
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    api.set_ferry(&[0, 0, 1, 0]).unwrap();
+    assert!(api.solve(0));
+    let port = api.svc.as_ref().unwrap().st_map[port as usize] as usize;
+    assert_eq!(api.od_at[port], u32::MAX, "in no access list");
+    let st = api.per[0].as_ref().unwrap();
+    let (s, flags) = (st.g.n_st, [false, false, true, false]);
+    let (pl, all) = (api.places(&st.g, &flags), kernel::Places::all(s));
+    assert_eq!(pl.len(), api.od_st.len() + 1);
+    let sk = kernel::skims_for(&st.g, &st.p, &api.want);
+    let costs = |pl: &kernel::Places| kernel::FanCosts::new(&st.g, &st.p, &sk, &flags, pl, |x| api.want[x]).unwrap();
+    let (few, full) = (costs(&pl), costs(&all));
+    for (i, &a) in pl.st.iter().enumerate() {
+        for (j, &b) in pl.st.iter().enumerate() {
+            let (x, y) = (i * pl.len() + j, a as usize * s + b as usize);
+            assert_eq!((few.cost[x].to_bits(), few.via[x]), (full.cost[y].to_bits(), full.via[y]), "{a} to {b}");
+        }
+    }
+    // the outings: nobody rides the train on from the port but the fans who left the ferry there
+    let on_from_port = |ferry: &[u8]| {
+        let mut e = small_everyday(&api);
+        e.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+        e.set_ferry(ferry).unwrap();
+        assert!(e.solve(0));
+        let (entries, rail) = (e.entries(0).iter().sum::<f32>(), e.summary(0)[2] as f32);
+        assert!(rail > 0.0 && (entries - rail).abs() <= 1e-3 * rail && e.dropped(0) == 0.0, "entries {entries}, rail trips {rail}");
+        e.board(0)[72..76].iter().sum::<f32>()
+    };
+    let (fans, none) = (on_from_port(&[0, 0, 1, 0]), on_from_port(&[]));
+    assert!(none == 0.0 && fans > 0.0, "boarding on from the port: {fans}, with no ferry {none}");
 }
 
 /// T-3923: nothing is dropped on the small city's two crossing lines, in any period. (Every demand test

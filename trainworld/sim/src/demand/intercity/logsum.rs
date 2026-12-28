@@ -6,43 +6,10 @@ use std::sync::Arc;
 /// scale `th`, each pair's weight into `terms`. Returns rail's perceived cost, their logsum (the
 /// first boarding's, access and egress included, as the mode choice then damps it, T-495), and the
 /// sum of the weights (0: no route).
-#[cfg(test)]
-pub(super) fn rail_logsum(r: &[f32], s: usize, fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
-    rail_logsum_x(r, s, fare, a, b, beta, th, None, terms)
-}
-/// T-1286: the fares of trips from one country weighed at a factor of the market's (the player's
-/// fare scale there over its income's), on each station pair's strategy as searched: its expected
-/// fare less the base (`IntercityApi::fare_col`, S x S as `Skims::r`, or a column at a time,
-/// T-1545), perceived minutes.
-pub(super) struct FareX<'a> {
-    pub(super) dist: &'a [f32],
-    pub(super) base: f32,
-}
-impl FareX<'_> {
-    /// The perceived minutes of the fare from station `a` to `b` in the market's weight.
-    #[inline]
-    pub(super) fn fare(&self, a: usize, b: usize, s: usize) -> f32 {
-        self.fare_of(self.dist[a * s + b])
-    }
-    /// The same for a trip whose fare less the base is `d`.
-    #[inline]
-    pub(super) fn fare_of(&self, d: f32) -> f32 {
-        self.base + d
-    }
-}
-/// `rail_logsum` with the fares weighed at `1 + x.1` (`FareX`).
-#[allow(clippy::too_many_arguments)]
-pub(super) fn rail_logsum_x(r: &[f32], s: usize, fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, x: Option<(&FareX, f32)>, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
-    rail_logsum_by(a, b, beta, th, terms, |j| (b[j].1 as f64).ln(), |sa, j| {
-        let c = r[sa * s + b[j].0];
-        match x {
-            None => c + fare,
-            Some((fx, d)) => c + fare + d * fx.fare(sa, b[j].0, s),
-        }
-    })
-}
-/// `rail_logsum_x` on the route costs and fare km towards `b`'s stations as columns: `cols[j]` for
-/// `b[j]`, each by the station the trip starts from (T-1545), then the log of `b[j]`'s weight (`EndCol`).
+///
+/// The route costs and fare km towards `b`'s stations are columns: `cols[j]` for `b[j]`, each by the
+/// station the trip starts from (T-1545), then the log of `b[j]`'s weight (`EndCol`). `x`: the fares
+/// weighed at `1 + x.1` (`FareX`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rail_logsum_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, x: Option<(&FareX, f32)>, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
     rail_logsum_by(a, b, beta, th, terms, |j| cols[j].2, |sa, j| {
@@ -52,6 +19,19 @@ pub(super) fn rail_logsum_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b
             Some((fx, d)) => r[sa] + fare + d * fx.fare_of(km[sa]),
         }
     })
+}
+/// T-1286: the fares of trips from one country weighed at a factor of the market's (the player's
+/// fare scale there over its income's), on each station pair's strategy as searched: its expected
+/// fare less the base (`IntercityApi::fare_col`), perceived minutes.
+pub(super) struct FareX {
+    pub(super) base: f32,
+}
+impl FareX {
+    /// The perceived minutes, in the market's weight, of a trip's fare that is `d` over the base.
+    #[inline]
+    pub(super) fn fare_of(&self, d: f32) -> f32 {
+        self.base + d
+    }
 }
 /// A destination station's route costs and fare km, each by the station a trip starts from, and the
 /// log of its access weight (`-inf` at 0): what every pair ending at it reads.
@@ -88,14 +68,6 @@ pub(super) fn rail_mix_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b: &
         let (r, km, _) = cols[j];
         let f = fx.map_or(0., |fx| fx.fare_of(km[sa]));
         (r[sa] + fare + d * f, f)
-    })
-}
-/// `rail_logsum_x` as a `RailMix` (`rail_mix_cols` on a whole table).
-#[allow(clippy::too_many_arguments)]
-pub(super) fn rail_mix_x(r: &[f32], s: usize, fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, fx: Option<&FareX>, d: f32, terms: &mut Vec<(u32, u32, f64)>, fares: &mut Vec<f32>) -> RailMix {
-    rail_mix_by(a, b, beta, th, d, terms, fares, |j| (b[j].1 as f64).ln(), |sa, j| {
-        let f = fx.map_or(0., |fx| fx.fare(sa, b[j].0, s));
-        (r[sa * s + b[j].0] + fare + d * f, f)
     })
 }
 #[allow(clippy::too_many_arguments)]
@@ -141,7 +113,7 @@ pub(super) fn rail_mix_by(a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th:
     let spread = ((sum.ln() - slw / sum) / th as f64).max(0.);
     RailMix { c: c as f32, sum, fare: (sf / sum) as f32, spread: spread as f32, d, th }
 }
-/// The logsum of `rail_logsum_x` with each station pair's rail cost, the base fare included, from
+/// The logsum of `rail_logsum_cols` with each station pair's rail cost, the base fare included, from
 /// `cost(sa, j)` for `b[j]`.
 #[inline(always)]
 pub(super) fn rail_logsum_by(a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, terms: &mut Vec<(u32, u32, f64)>, ln_b: impl Fn(usize) -> f64, cost: impl Fn(usize, usize) -> f32) -> (f32, f64) {
@@ -242,8 +214,10 @@ pub(super) fn mirror_into(g: &Graph, l: &Loads, out: &mut Loads) {
 /// Where `IntercityApi::pass_window` gets a destination's route costs and strategy (T-1545): a
 /// table of every destination's, or a search for it alone.
 pub(super) enum Columns<'a> {
-    #[allow(dead_code)]
     Skims(&'a Skims),
+    /// The first's route costs with the second's strategies.
+    #[cfg(test)]
+    Lent(&'a Skims, &'a Skims),
     Search(DestSearch<'a>),
 }
 impl<'a> Columns<'a> {
@@ -263,17 +237,23 @@ impl<'a> Columns<'a> {
         match self {
             Columns::Skims(sk) => {
                 let sk: &'a Skims = sk;
-                let s = sk.s;
-                for (src, v) in r.iter_mut().enumerate() {
-                    *v = sk.r[src * s + dst];
-                }
                 let slot = sk.slot[dst];
+                for (src, v) in r.iter_mut().enumerate() {
+                    *v = sk.cost_at(src, slot);
+                }
                 if slot == u32::MAX {
                     *has_re = false;
                     return None;
                 }
                 put(r, re, has_re, &sk.entry[slot as usize]);
                 Some(Held::Ref(sk.strategy(slot as usize)))
+            }
+            #[cfg(test)]
+            Columns::Lent(costs, sk) => {
+                Columns::Skims(costs).fill(dst, r, re, has_re, entries);
+                let held = Columns::Skims(sk).strategy(dst, entries);
+                *has_re &= held.is_some();
+                held
             }
             Columns::Search(q) => {
                 let mut d = q.run_col_for(dst, r, entries);
@@ -292,8 +272,10 @@ impl<'a> Columns<'a> {
                 let slot = sk.slot[dst];
                 (slot != u32::MAX).then(|| Held::Ref(sk.strategy(slot as usize)))
             }
+            #[cfg(test)]
+            Columns::Lent(_, sk) => Columns::Skims(sk).strategy(dst, entries),
             Columns::Search(q) => {
-                let mut d = q.run_for(dst, None, entries);
+                let mut d = q.run_for(dst, entries);
                 d.share = d.share.without_waits();
                 Some(Held::Own(d))
             }

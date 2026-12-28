@@ -139,7 +139,7 @@ fn reproduces_the_pass(e: &EverydayApi, q: usize, kinds: &[usize]) -> [usize; KI
         let (sk, fans) = {
             let ev = e.trip_inputs(k0, q, c0, d0).unwrap();
             let sk = kernel::skims(ev.g, ev.p);
-            let fans = FanCosts::new(ev.g, ev.p, &sk, ev.ferry, |x| ev.searched[x]);
+            let fans = FanCosts::new(ev.g, ev.p, &sk, ev.ferry, &Places::all(ev.g.n_st), |x| ev.searched[x]);
             (sk, fans)
         };
         for &(kind, c, d, pr) in &samples {
@@ -194,11 +194,11 @@ fn pairs_reproduce_mode_choice(ferry: bool) {
             let sz = api.sz.as_ref().unwrap();
             let s = g.n_st;
             let sk = kernel::skims(g, p);
-            let er = kernel::station_exp(&sk, p);
-            let cf = CommuteFans::new(g, p, &sk, &api.ferry, |x| api.want[x]);
+            let all = Places::all(s);
+            let cf = CommuteFans::new(g, p, &sk, &api.ferry, &all, |x| api.want[x]);
             assert_eq!(cf.is_some(), ferry);
             let fans = cf.as_ref().map(|c| &c.fc);
-            let mo = kernel::mode_choice_fans(&api.z, &api.gr, sz, &er, &sk.walk, &sk.walk_max, s, p, &api.nr, (0, 1), cf.as_ref());
+            let mo = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, p, &api.nr, (0, 1), cf.as_ref());
             let od_want = |k: usize| mo.od[k] as f64 + mo.od_fan.get(k).copied().unwrap_or(0.0) as f64;
             let (z, gr) = (&api.z, &api.gr);
             let share = p.period_share as f64;
@@ -296,8 +296,8 @@ fn a_train_slower_than_walking_gets_no_riders_and_a_quicker_one_all() {
             for ka in ru {
                 for kb in sz.walk(v) {
                     let (a, b) = (sz.acc_st[ka] as usize, sz.acc_st[kb] as usize);
-                    if a != b && sk.r[a * s + b].is_finite() {
-                        t.push(kernel::walked(sz, p, u, ka) + sk.walk[a * s + b] as f32 + sz.acc_d[kb]);
+                    if a != b && sk.cost(a, b).is_finite() {
+                        t.push(kernel::walked(sz, p, u, ka) + sk.walked(a, b) as f32 + sz.acc_d[kb]);
                     }
                 }
             }
@@ -372,7 +372,7 @@ fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: 
     let ends = api.cell_subzones(&st.p, d, v, d, v);
     assert_eq!(ends.walk(1).any(|k| ends.acc_st[k] as usize == port), walked);
     let sk = kernel::skims(&st.g, &st.p);
-    let fc = FanCosts::new(&st.g, &st.p, &sk, &[false, false, true, false], |_| true).unwrap();
+    let fc = FanCosts::new(&st.g, &st.p, &sk, &[false, false, true, false], &Places::all(st.g.n_st), |_| true).unwrap();
     let r = |fans: Option<&FanCosts>, u: usize| pair_choice(&api, sz, &st.p, &sk, fans, u, v).r;
     let cells: Vec<usize> = (0..sz.n).filter(|&u| r(Some(&fc), u) > r(None, u) + 1e-4).map(|u| sz.mem[sz.mem_off[u] as usize] as usize).collect();
     assert!(cells.len() > 5, "trips the fans' costs alone put on the ferry: {}", cells.len());

@@ -27,4 +27,4 @@ Take a trip of ten km in the US. A new game's fare is US${{app/src/game/fareDefa
 Parts of the cost live in [[walking-to-stations]], [[waiting-and-changing]], [[full-trains]], [[driving]] and [[parking]].
 
 Exact rule: `docs/demand-mode.md` "Cost and the rail-against-car curve" "Walking and land parts". This page is commutes and everyday trips. Between cities the plane joins in and walking is out: `docs/regional.md` "Mode choice".
-In the code: **main** `sim/src/demand/kernel.rs` `car_choice`, which calls `ratio_share` for the train against car split; also `walk_trip_cost`, `bound_share` `sim/src/demand/kernel/mode.rs` `mode_choice_part`
+In the code: **main** `sim/src/demand/kernel.rs` `car_choice`, which calls `ratio_share` for the train against car split; also `walk_trip_cost`, `bound_share` `sim/src/demand/kernel/mode.rs` `mode_choice`

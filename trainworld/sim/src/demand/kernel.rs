@@ -1021,6 +1021,7 @@ pub struct NoRailSlots {
 mod gravity;
 mod access;
 mod subzones;
+mod places;
 mod search;
 mod mode;
 mod choice;
@@ -1032,6 +1033,7 @@ mod shared;
 pub use gravity::*;
 pub use access::*;
 pub use subzones::*;
+pub use places::*;
 pub use search::*;
 pub use mode::*;
 pub use choice::*;

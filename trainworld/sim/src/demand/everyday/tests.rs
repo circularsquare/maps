@@ -1325,7 +1325,7 @@ fn columns_pack_uses_integer_nonzero_for_subnormals() {
     cols.rows[0] = true;
     cols.rows[3] = true;
     cols.rows[5] = true;
-    cols.pack(&mut od, s, 0);
+    cols.pack(&mut od, &Places::all(s), 0);
     assert_eq!(cols.off[0], vec![0, 1, 1, 2, 2, 2, 2, 2, 4]);
     assert_eq!(cols.src[0], vec![0, 5, 0, 3]);
     assert_eq!(cols.trips[0].iter().map(|v| v.to_bits()).collect::<Vec<_>>(), vec![1.5f32.to_bits(), neg_zero.to_bits(), sub1.to_bits(), sub2.to_bits()]);

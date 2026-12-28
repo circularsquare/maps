@@ -266,7 +266,7 @@ air by hours on the train: notes/T-5573-stage1.md.
   everyday outings between zones wait as they do. With several lines, each line's planned wait is
   uniform over twice its planned wait and lines are taken as in a local trip (T-4041: three quarters
   the first to arrive, a quarter the first train that can still get there in time). The search costs
-  each station as a trip's start both ways (`Skims::entry_r`), and the longer trips' riders board
+  each station as a trip's start both ways (`DestStrategy::entry`), and the longer trips' riders board
   their first train by those planned shares (`EntryDeps`, `DestAssign::take_entry`); the commutes
   and outings between zones board by the ordinary ones.
 
