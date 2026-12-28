@@ -19,6 +19,7 @@
 //!
 //! Station and line names are tidied as they go in (T-1442, `track::names`): the lines lose their
 //! feed ("subway 6X" is "6X"), the stations their capitals and "STATION".
+//! Of stations the game joins into one, the one with the most important trains gives the name (T-8193, `named_by`).
 //!
 //! Writes `nyc_real.twt2` (the network part of a save, uncompressed, in the game's Mercator frame
 //! with its settled rates, T-3233; each line's turnbacks are laid as a player's line-add lays them,
@@ -610,6 +611,7 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
+    name_joined(&mut w.net, &line_ids, lines);
     // Lay each line's turnback crossovers and stored return as the game's line-add does.
     let (mut laid, mut refused) = (0usize, 0usize);
     for &(li, id) in &line_ids {
@@ -859,6 +861,76 @@ fn main() {
     eprintln!("-> {out_dir}/{city}_real.twt2, {out_dir}/{city}_real_track.json");
 }
 
+/// A station of a joined one: its node, its name, and the kind of each line that stops there.
+struct Joined<'a> {
+    node: u32,
+    name: String,
+    kinds: Vec<&'a str>,
+}
+
+/// A kind of train's place in the order that joined stations are named by, the most important first.
+fn kind_rank(kind: &str) -> Result<u8, String> {
+    match kind {
+        "commuter" => Ok(0),
+        "metro" => Ok(1),
+        "light_rail" | "monorail" => Ok(2),
+        "tram" => Ok(3),
+        _ => Err(format!("unknown kind of line {kind:?}")),
+    }
+}
+
+/// T-8193: the station to name each group by, for the groups with more than one kind of train: the one with the most
+/// important trains, then the most lines, then the oldest (the lowest node). A blank name never wins.
+fn named_by(groups: &[Vec<Joined>]) -> Result<Vec<u32>, String> {
+    let mut out = vec![];
+    for group in groups {
+        let mut kinds = std::collections::BTreeSet::new();
+        let mut best = None;
+        for s in group {
+            let mut rank = u8::MAX;
+            for &k in &s.kinds {
+                rank = rank.min(kind_rank(k)?);
+                kinds.insert(k);
+            }
+            if !s.name.trim().is_empty() {
+                let key = (rank, std::cmp::Reverse(s.kinds.len()), s.node);
+                best = best.into_iter().chain([key]).min();
+            }
+        }
+        out.extend(best.filter(|_| kinds.len() > 1).map(|b| b.2));
+    }
+    Ok(out)
+}
+
+/// T-8193: mark the station that each joined one with several kinds of train goes by (`named_by`) as named, which the game
+/// puts before its oldest. `line_ids`: each line's index in `lines` and its number in `net`.
+fn name_joined(net: &mut Network, line_ids: &[(usize, u32)], lines: &[Value]) {
+    let mut kinds: std::collections::HashMap<u32, Vec<&str>> = Default::default();
+    for &(li, id) in line_ids.iter().filter(|l| net.line_ok(l.1)) {
+        let kind = lines[li]["kind"].as_str().unwrap_or("");
+        for n in std::collections::BTreeSet::from_iter(net.line_stops(id)) {
+            kinds.entry(*n).or_default().push(kind);
+        }
+    }
+    let joined = net.complexes(|_| true);
+    let mut groups: std::collections::BTreeMap<u32, Vec<Joined>> = Default::default();
+    for (&node, &id) in joined.stations.iter().zip(&joined.of) {
+        groups.entry(id).or_default().push(Joined { node, name: net.station_name(node).to_string(), kinds: kinds.remove(&node).unwrap_or_default() });
+    }
+    let groups = Vec::from_iter(groups.into_values());
+    let marked = named_by(&groups).unwrap_or_else(|e| panic!("realsave: {e}"));
+    for &n in &marked {
+        let mut d = net.station_data(n).unwrap();
+        d.named = true;
+        net.set_station(n, Some(d)).unwrap();
+        let oldest = joined.members(n).next().unwrap();
+        if net.station_name(oldest) != net.station_name(n) {
+            eprintln!("joined station named {:?}, not {:?}", net.station_name(n), net.station_name(oldest));
+        }
+    }
+    eprintln!("joined stations with several kinds of train: {} named by their main trains", marked.len());
+}
+
 /// T-3958: a start's network bytes loaded as a new game loads them, at the file's own save level, and saved again in this
 /// build's format, so the game loads the result with nothing left to repair. Panics, writing nothing, unless the result
 /// loads with no conversion, with the same lines, stops and trains, and writes back to the same bytes.
@@ -905,4 +977,72 @@ fn resave(from: &str, to: &str, level: u32) {
         "level": save::LEVEL, "lines": now.len(), "stopped": stopped, "stops": now.iter().map(|l| l.4.len()).sum::<usize>(),
         "converted": converted, "old_s": old_s, "new_s": new_s,
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Stations oldest first: node 0, 1, 2 and so on.
+    fn group(stations: &[(&str, &[&'static str])]) -> Vec<Joined<'static>> {
+        stations.iter().enumerate().map(|(i, &(name, kinds))| Joined { node: i as u32, name: name.into(), kinds: kinds.to_vec() }).collect()
+    }
+
+    #[test]
+    fn t8193_a_joined_station_goes_by_its_main_trains() {
+        let pick = |stations: &[(&str, &[&'static str])]| named_by(&[group(stations)]).unwrap();
+        assert_eq!(pick(&[("Stop 11: Collins Street", &["tram", "tram", "tram"]), ("Flinders Street", &["commuter"])]), [1]);
+        assert_eq!(pick(&[("Tram stop", &["tram"]), ("One metro", &["metro"]), ("Two metros", &["metro", "metro"])]), [2], "more lines");
+        assert_eq!(pick(&[("Light rail", &["light_rail"]), ("Monorail", &["monorail", "monorail"])]), [1], "equal kinds, more lines");
+        assert_eq!(pick(&[("Monorail", &["monorail"]), ("Light rail", &["light_rail"])]), [0], "equal kinds and lines, the oldest");
+        assert_eq!(pick(&[("Tram stop", &["tram"]), (" ", &["commuter", "commuter"]), ("Metro", &["metro"])]), [2], "a blank name never wins");
+        assert_eq!(pick(&[("", &["tram"]), ("", &["commuter"])]), [0u32; 0], "all blank");
+        assert_eq!(pick(&[("One line", &["metro"]), ("Two lines", &["metro", "metro"])]), [0u32; 0], "one kind keeps the game's rule");
+        let two = [group(&[("Alone", &["tram"])]), group(&[("Tram stop", &["tram"]), ("Metro", &["metro"])])];
+        assert_eq!(named_by(&two).unwrap(), [1], "each group by itself");
+        let e = named_by(&[group(&[("Hill", &["funicular"])])]).unwrap_err();
+        assert!(e.contains("funicular"), "{e}");
+    }
+
+    /// A tram line laid first and a commuter line 60 m from it, both with three stops: each pair of stations is one, named by
+    /// the commuter station, in the saved bytes too.
+    #[test]
+    fn t8193_the_main_station_is_marked_in_the_save() {
+        let mut net = Network::new(145.0, -37.8, false);
+        let (mut line_ids, mut nodes) = (vec![], vec![]);
+        for (li, (y, tram)) in [(0.0, true), (60.0, false)].into_iter().enumerate() {
+            let kind = TrackKind::of_real_line(false, tram);
+            let stops: Vec<u32> = [0.0, 2000.0, 4000.0].map(|x| {
+                let id = net.alloc_node();
+                net.set_node(id, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
+                let name = format!("{} {x}", if tram { "Stop" } else { "Station" });
+                net.set_station(id, Some(StationData { platform: 60, name, named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
+                id
+            }).to_vec();
+            let path = stops.windows(2).map(|s| {
+                let e = net.alloc_edge();
+                net.set_edge(e, Some(EdgeData { a: s[0], b: s[1], tracks: trainworld_sim::track::tracks::Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+                net.entry_for(e, 0)
+            }).collect();
+            let id = net.alloc_line();
+            net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{li}"), colour: 0, stops: stops.clone(), path, tph: [6.0; 3], cars: 2, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: Default::default(), limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None })).unwrap();
+            line_ids.push((li, id));
+            nodes.push(stops);
+        }
+        let mut w = TrackWorld::new(net);
+        assert!(w.merge_old_stations().0 > 0, "premise: stations become anchors");
+        w.reload();
+        for (&(_, id), stops) in line_ids.iter().zip(&nodes) {
+            assert_eq!(w.net.line_stops(id), stops, "a station keeps its number");
+        }
+        name_joined(&mut w.net, &line_ids, &[json!({"kind": "tram"}), json!({"kind": "commuter"})]);
+        let named = |net: &Network| -> Vec<String> {
+            (0..net.node_count() as u32).filter(|&n| net.is_station(n) && net.station_named(n)).map(|n| net.station_name(n).to_string()).collect()
+        };
+        let want = ["Station 0", "Station 2000", "Station 4000"];
+        assert_eq!(named(&w.net), want);
+        let mut a = trainworld_sim::track::wasm::TrackApi::new(0.0, 0.0, true);
+        assert!(a.load(&save::encode(&w.net)));
+        assert_eq!(named(&a.world().net), want, "loaded");
+    }
 }
