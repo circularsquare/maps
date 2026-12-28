@@ -1,5 +1,7 @@
 # T-7758 plan (12-28, from reading the code)
 
+**Call made mid-build, 12-28 10:31 (orchestrator, to t7758):** Opus reviewed it: artifacts/trainworld/review/t7758-T-7758-code-written-opus.md. The model is right. Fix: (1) the temporary game takes the player's own auto_crossovers setting before open_save, with a test that an old clip pasted with the setting off lays no crossovers. (2) return only the network from a block so the clip's service is dropped before place_ids. (4) the new assert checks that the line's path uses the joined joint, on a clip as copy makes it (all blueprint). Leave finding 3 and the service build itself; put finding 3 in your report as one line, since a load does the same to the original. Then the sg-beta105 paste against load check the plan names, agent_cargo.py check, the nearest tests, gates. Leave test --full to GitHub. End with 'Fate: done' if only GitHub's run is left.
+
 **Checked 12-28:** The check (notes/T-7758-check.md) passes the plan; its section 6 is part of the plan: `Network::fill_waiting` loses its only caller and goes.
 
 **Differs from the task's text: the missing test it asks for can't exist.** Copying a selection (T-1447, 11-27) came after v0.4.7.4, so no 0.4 game ever wrote a blueprint clip. The oldest clips are from the betas, or from now on from the version before an update.
