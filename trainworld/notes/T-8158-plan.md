@@ -1,11 +1,12 @@
 # T-8158 and T-8159 plan: automatic ramps use the room they have
 
 Written 12-28 from reading master and from replays on master's WASM (09:19), on Anita's save and on small made-up scenes. Nothing is built.
+**Checked 12-28 (notes/T-8158-check.md: simplest, pass with fixes); the fixes are in, see "The check's points" at the end.**
 How the causes were found: notes/T-7581-maglev-ramps.md. **Where that note's "fix I'd plan" differs, this file counts.**
 
 ## At the top
 
-- **One landing, both tasks.** About 45 lines of code, 60 to 75 min. They change the same three functions.
+- **One landing, both tasks.** About 60 lines of code, 70 to 85 min. They change the same three functions.
 - **Anita's words.** T-8158: "was placing maglev track and saw that its autoramps are 160km/h". T-8159: "the rejection doesnt show up if i put
   the endpoint on land on the near side of the water, or sufficiently far on the fire side of the water. if i put it near the water, it's
   like assuming something about how i want the ramp and then saying a platform blocks it."
@@ -35,20 +36,37 @@ Shortening before lifting would be a little simpler, but it slows crossings that
    - First ramp: the full length if it fits; else, at an end that may stay up (`lift`), it stays up; else the room there is, if at least `least`; else
      no room. The last ramp is the mirror of it.
    - Between two crossings nothing changes: room for two full ramps and the track comes down, else it stays up.
-2. **`wasm/bridges.rs` `shaped`, `ramped`, `bridged`** pass it on. `ramped` tries, in order: full length with room for a station, full length without,
-   then the same two with `least` = `geom::ramps().floor`. Work the padded crossings out once: `station_room` reads every node.
-3. **`wasm/route.rs` `route_op_at`**, where the drawn line gets its ramps:
-   - No existing end is a blueprint loose end (`dead_end_on_ground`, cheap): `shaped` with the floor, done.
-   - Else `shaped` with full lengths only. If that has no room, the raises in today's order (one end, the other, both), **each only if its own ops
-     pass a checked `World::sketch`** (taken back at once). None left: `shaped` again with the floor.
-   - `route_levels` is also set when an end was raised. Today a raise that leaves the drawn piece all at +1 leaves it unset, so `route_op` stops at the
-     first refusal and never tries the shorter lengths.
-   - The old quad's express pair: the floor.
+2. **`wasm/bridges.rs` `shaped`, `ramped`, `bridged`** take `full: bool`: only full lengths over water, for a drawing whose end might be lifted.
+   - `bridged`: `least` is the full length if `full`, else `geom::ramps().floor`.
+   - `ramped`, where it crosses track, never holds back (nothing is lifted for a track crossing). It tries, in order:
+     1. full length, with room for a station beside a crossed track's station (T-1708)
+     2. full length, without
+     3. at least 200 m (`RAMP_PER_LEVEL`, or the full length if shorter), with that room
+     4. at least the floor, without
+
+     On regular track 3 is the same as 1. Work the padded crossings out once: `station_room` reads every node.
+   - Where it crosses no track it hands `full` to `bridged`. So `bridge_refused` is only ever set with no track crossed, and the second `shaped` below never
+     reads the stations again.
+3. **`wasm/route.rs` `route_op_as`**, where the drawn line gets its ramps. The first that fits:
+   1. No end is a blueprint loose end (`dead_end_on_ground`, made `pub(super)`), or it is an old quad: `shaped` down to the floor, and that's the answer.
+   2. Else `shaped` with full lengths over water.
+   3. A lift, in today's order (one end, the other, both), the drawn piece at full lengths. **An end counts as liftable only if `raise_end`'s own ops pass a checked
+      `World::sketch`**, taken back at once. Work that out once per end and use it in 5 too.
+   4. No lift: `shaped` down to the floor.
+   5. The lifts again, the drawn piece down to the floor (one end too near the water, the other short of a full ramp).
+   6. Refused, with the bridge's own words.
+
+   Reset `bridge_refused`, `ramp_found` and `ramp_failed` before each, as the lifts do now. The old quad's express pair: down to the floor.
 4. **Kept at full lengths** (`least` = the full length):
    - `raise_end`: the lifted piece ramps by its own stored length, as today.
    - `wasm/flyover.rs` `ramp_leg`: a flyover picks its shape and its ramp length together, and its legs are slow curves. Changing that
      would move flyovers nobody complained about.
-5. **`ramp_tries` stays.** It still serves a ramp that is refused for what it crosses (a platform on it, say). No step is added.
+5. **`route_levels`** (whether `route_op` tries the next length) no longer counts `bridge_refused`, and counts a lift instead.
+   - A bridge refused at the floor has no room at any length, so the other lengths aren't run.
+   - A lift that leaves the drawn piece all at +1 leaves it unset today, so `route_op` stops at the first refusal, whatever it was.
+6. **`short_end`** measures its reach by the floor, not the full length, now that the refusal comes on the first try. Else it could name a
+   station with 500 m of room when the junction at the other end is the one too near.
+7. **`ramp_tries` stays.** It still serves a ramp that is refused for what it crosses (a platform on it, say). No step is added.
 
 **What is stored:** nothing new. A piece keeps its aimed length (`EdgeData::ramp`) and each ramp's own place (`EdgeData::ramps`). Speed limits and labels
 read each ramp's own length (`geom::ramp_limits`), and the checks take any length down to the kind's floor (`net/validate.rs`, `heights::issues`). Drawn level
@@ -59,15 +77,16 @@ changes already save such ramps, so old and new saves need nothing.
 | Thing | Callers | What happens |
 |---|---|---|
 | `bridge::over` | wasm/bridges.rs `bridged`, `raise_end`, `ramped`; wasm/flyover.rs `ramp_leg`; bridge_tests.rs:287 | each passes `least` as above; the test the full length |
-| `shaped` | route.rs:1006, :1082 | as in 3 |
-| `ramped` | `shaped`; route.rs:1019 (after a raise) | after a raise: full lengths, as today |
-| `raise_end` | route.rs:1011 | unchanged; the caller checks what it gives |
-| `route_levels` | route.rs `route_op`, `route_op_ramped`, `route_op_at`; crossings.rs:723 | one more place sets it |
+| `shaped` | route.rs `route_op_as`: the drawn line, and the old quad's express pair | as in 3 |
+| `ramped` | `shaped`; route.rs `route_op_as` (after a lift) | after a lift: full lengths first, down to the floor in step 5 |
+| `raise_end`, `dead_end_on_ground` | route.rs `route_op_as`; bridges.rs | unchanged; the caller checks what `raise_end` gives |
+| `short_end` | route.rs `route_op_as` | the floor for its reach |
+| `route_levels` | route.rs `route_op`, `route_op_ramped`, `route_op_as`; crossings.rs:723 | set by ramps, a lift or a track crossing; no longer by a refused bridge |
 | `bridge_refused` | draw.rs:400, :814 (words); flyover.rs:291 (kept aside); route.rs | must be false when the shorter ramps fit, true when nothing did |
 
 ## Deletes
 
-- In `route_op_at`: nothing whole goes. The comments on `lay`, `over` and `route_op` that say "`ramp` m long each" are rewritten.
+- `bridge_refused` goes from the line that sets `route_levels`. Nothing whole goes. The comments on `lay`, `over` and `route_op` that say "`ramp` m long each" are rewritten.
 - Docs: the sentences that say one refused ramp lays them all at 200 m, where they mean "no room".
 
 ## What the player will see
@@ -82,6 +101,12 @@ changes already save such ramps, so old and new saves need nothing.
 | The same, ending 2 km on | builds, every ramp 160 | builds: about 308, then 600 |
 | Water under about 135 m from such a start | "A platform blocks this track." | "Not enough space for bridge ramps" |
 | A loose end whose piece can be lifted | lifted, full speed | the same |
+| Maglev, start lifted, a station 300 m past the water at the far end | the last ramp 160 | 228 |
+| Maglev over track 500 m away that has a station there | ramps 160, with a flat stretch beside that station | the first 300, the rest 600, with the same flat stretch |
+
+**Two crossings fairly close together stay up as one viaduct more often.** Where one short ramp made the whole piece fall back to 200 m, the track came down between
+two crossings 430 m apart or more. With full ramps it needs about 1,530 m on maglev and 830 m on high speed, as it already does on a piece with no short ramp. So
+there is more viaduct to pay for, and it runs at full speed. Kept (the orchestrator, 12-28).
 
 A first ramp's speed is 0.8 km/h for every metre between the start and the water, minus 14.5 m of shore. Her river's distance is read from her
 pictures (about 400 m), so her two "after" figures are estimates.
@@ -94,10 +119,12 @@ Track already laid keeps its ramps. She would draw it again to get the longer on
 ## Edit time and derived state
 
 - **Derived state: none.**
-- `over` is arithmetic on a handful of spans; it runs at most twice where it ran once.
-- The checked sketch of a lifted end is one piece of track, and only where a drawing from a blueprint loose end has no room for its full ramp. At
-  most three a pass, against a whole-route plan and sketch that pass makes anyway. It doesn't grow with the save.
-- Fewer tries on the whole: a short first ramp now fits on the first length, where master went through up to four lengths.
+- **A drawing that builds:** the same work as master, plus at most one more fit and water reading before a lift is looked for. From a blueprint loose end with no room
+  for the full ramp, also one checked sketch of one piece per loose end (two at most). None of it grows with the save.
+- **A bridge that is refused:** at most eight tries at the line (1 full, 3 lifts, 1 floor, 3 lifts) and one route plan. Master does four tries at each of up to four
+  lengths, sixteen, with four route plans and four whole-route sketches.
+- **Track crossings:** two more rounds of arithmetic at most in `ramped`, on spans already found. `station_room` once, as on master.
+- Fewer lengths on the whole: a short first ramp now fits on the first one.
 - Budget row: Edit speed (`edit-work.mjs` typical, then big before the report). It must not be above master's count in the same run.
 
 ## Tests
@@ -123,8 +150,14 @@ No new `#[test]`: cases go into three that exist, so the count of track tests no
    - Without the station: the end is lifted, as on master.
 2. `water_gap_tests.rs` `cases` F (a station at the start): add maglev at 400 m with a second river at 4,000 m. First ramp 385.5 m, the others 750. On
    master all are 200 m.
-3. `ramp_tests.rs` `at_grade_the_route_ramps_over_and_off_it_crosses_flat`: high speed drawn on from a loose end over track 300 m and 4,000 m
-   away: first ramp 285.5 m, the others 400. On master all are 200 m.
+   Also there, a loose start 60 m from water and a station 300 m past it, on maglev: the start is lifted and the last ramp is 285.5 m. On master the start is lifted too and
+   that ramp is 200 m.
+3. `ramp_tests.rs` `at_grade_the_route_ramps_over_and_off_it_crosses_flat`, each drawn on from a loose end (master's figures run 12-28):
+   - High speed over track 300 m and 4,000 m away: first ramp 285.5 m, the others 400. On master all are 200 m.
+   - Regular over track 195 m away with an 80 m station on it: first ramp 180.5 m. On master 160 m. (Padded for the station it would be 130.5 m, slower than today: why
+     the floor is only tried without that room.)
+   - Maglev over track 500 m away with a 200 m station on it: up by 375 m or so, and level for 110 m on either side of the crossed track. On master the same level
+     stretch, with 200 m ramps. (Why step 3 of `ramped` is there.)
 
 **Expected result that changes, approved here:** `water_gap_tests.rs` F at 180 m asserts a stored ramp of 160 (`RAMP_AIM_FLOOR`). It becomes a laid first ramp of
 165.5 m. Any other assertion that moves only because a first or last ramp got longer than 200, 160 or 120 m at an end that can't stay up: change
@@ -134,18 +167,19 @@ it and list old and new. Anything else that moves: stop and ask.
 Fitler Square over the real Schuylkill: end just past the river, and 2 km on. Both build, one screenshot each, with the speed tags. If the
 save is gone from Downloads, say so and use the scene of test 1.
 
-Commands: `agent_cargo.py test --full` (routes move), `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `big`. All pass the worker allowlist.
+Commands: `agent_cargo.py test --full` (routes move), `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `big`. **Done:**
+`node trainworld/checks/gates.mjs --change fix`. All pass the worker allowlist.
 
 ## Order with other tasks
 
-- **T-8161** (short refusals): no shared function. It edits route.rs at `drawn_crossover`, `drawn_tail_merge` and `merge_ops`, this one `route_op_at`; it owns
+- **T-8161** (short refusals): no shared function. It edits route.rs at `drawn_crossover`, `drawn_tail_merge` and `merge_ops`, this one `route_op_as`; it owns
   `Issue`, `issue_kind`, issues.ts and the texts, this one leaves them alone. **T-8158 first if both are ready** (it is the smaller one, with no texts to
   review), but neither has to wait: the second rebases. Both edit docs/track-and-service.md, in different paragraphs.
 - T-8161 reworks the `Crossing` text and drops its number. Test 1 names no figure from it, so it holds either way.
 
 ## Docs and changelog
 
-- docs/track-and-service.md: "A bridge by itself" (the ramp's length, and a lift only where the lifted piece passes) and "Ramp length per level" (shorter
+- docs/track-and-service.md: "A bridge by itself" (the ramp's length, and a lift only where the lifted piece passes), and in "Levels" the part that starts "Ramp length per level" (shorter
   tries are for what a ramp crosses, no longer for want of room).
 - Wiki: train-speed and levels-and-tunnels already say it. No change.
 - Changelog, area track: "automatic ramps on fast track are as long as there is room for, and one short ramp doesn't slow the others". One with `--fix`: "fixed
@@ -157,15 +191,31 @@ Commands: `agent_cargo.py test --full` (routes move), `agent_cargo.py wasm`, `ed
 - `trainworld/sim/src/track/bridge.rs#lay`
 - `trainworld/sim/src/track/wasm/bridges.rs#bridged`
 - `trainworld/sim/src/track/wasm/bridges.rs#raise_end`
+- `trainworld/sim/src/track/wasm/bridges.rs#dead_end_on_ground`
+- `trainworld/sim/src/track/wasm/bridges.rs#short_end`
 - `trainworld/sim/src/track/wasm/bridges.rs#shaped`
 - `trainworld/sim/src/track/wasm/bridges.rs#ramped`
 - `trainworld/sim/src/track/wasm/route.rs#route_op`
-- `trainworld/sim/src/track/wasm/route.rs#route_op_at`
+- `trainworld/sim/src/track/wasm/route.rs#route_op_as`
 - `trainworld/sim/src/track/wasm/flyover.rs#ramp_leg`
 - `trainworld/docs/track-and-service.md`
 
 ## Not checked
 
-- That a lifted end's ops can be sketched on their own in the middle of `route_op_at`, with the drawing's new nodes already set aside. The same is done
+- That a lifted end's ops can be sketched on their own in the middle of `route_op_as`, with the drawing's new nodes already set aside. The same is done
   between tries in `route_op_ramped`. First thing to try: test 1 at 385 m. If it can't, raise after those nodes are released and plan again.
 - The figures under "After" are worked out from the rule, not run.
+
+## The check's points, and what was done with each
+
+1. **Order in `ramped`: taken, with one step added.** The floor is tried only without room for a station. But dropping that room for every shorter ramp would take away
+   the flat stretch fast track gets today beside a crossed station (maglev at 500 m, run on master), so 200 m or more is tried with it first.
+2. **Track crossings from a loose end: the point is right, solved without a retry.** Only water can lead to a lift, so only `bridged` holds back; `ramped` goes down to the floor at once.
+   A retry on `ramp_failed` would do the same work twice, stations included.
+3. **The far end after a lift: taken, after the floor without a lift.** Else a start with 300 m of room would be lifted just because the far end is short too, which
+   moves track that stays put today.
+4. **Refused at the floor, no other lengths: taken**, by taking `bridge_refused` out of `route_levels`. `short_end` reads the floor.
+5. **Names, `pub(super)`, the done command: taken.**
+6. **Longer viaducts between crossings: kept**, under "What the player will see".
+
+None rejected.
