@@ -2681,6 +2681,7 @@ fn t7352_stop_edits_keep_a_running_line_on_built_track() {
     t7352_a_line_with_no_way_is_not_running();
     t7352_loop_turn_is_offered_on_the_track_it_is_routed_on();
     t7352_a_one_way_station_is_served_the_way_built_track_does();
+    t7352_one_way_stop_with_a_stand_in_stays_on_built_track();
     crate::track::wasm::crossovers::detour::detour_tests::t7352_no_offer_for_a_crossover_onto_blueprint_track();
 }
 
@@ -2894,6 +2895,65 @@ fn t7352_a_one_way_station_is_served_the_way_built_track_does() {
     assert_eq!(a.add_stop(l, mid), 0, "{}", a.issues());
     assert_eq!(served(&a, l), [false, true], "served on the way back");
     t7337_assert_runs_on_built_track(&mut a, l);
+}
+
+/// A middle stop on one-way track whose way out stands at a joined station, all built, stays on built track through
+/// `set_stops` (stops only) and a later edit (runs known). `[A, C]` on two built parts says no.
+fn t7352_one_way_stop_with_a_stand_in_stays_on_built_track() {
+    use crate::track::tests::{edge_with, node, single, station, world};
+    let mut w = world();
+    let n: Vec<u32> = [-2000.0, -400.0, 1000.0, 2000.0, 3400.0, 5000.0, 6600.0].iter().map(|&x| node(&mut w, x, 0.0, 0)).collect();
+    let [s, mid, e] = [500.0, 1000.0, 1500.0].map(|y| node(&mut w, 1500.0, y, 0));
+    let mate = node(&mut w, 1300.0, 1000.0, 0);
+    for p in n.windows(2) {
+        single(&mut w, p[0], p[1], &[], 0).unwrap();
+    }
+    let leg = [single(&mut w, s, mid, &[], 0).unwrap(), single(&mut w, mid, e, &[], 0).unwrap()];
+    let slow = [
+        single(&mut w, n[3], s, &[(1500.0, 0.0)], 0).unwrap(),
+        single(&mut w, e, n[1], &[(1500.0, 1900.0), (200.0, 1900.0), (200.0, 0.0)], 0).unwrap(),
+    ];
+    let out = [
+        single(&mut w, n[1], mate, &[(400.0, 0.0), (400.0, 1700.0), (1300.0, 1700.0)], 0).unwrap(),
+        single(&mut w, mate, n[3], &[(1300.0, 0.0)], 0).unwrap(),
+    ];
+    for st in [n[0], mid, mate, n[5], n[6]] {
+        station(&mut w, st, 200);
+    }
+    let mut a = crate::track::wasm::test_util::api_no_auto();
+    a.w = w;
+    for x in leg.into_iter().chain(out) {
+        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_edges_limit(&slow, 40), 0, "{}", a.issues());
+    assert_eq!(a.join_station(mate, mid), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[n[0], n[5]], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let one = || crate::track::tracks::Tracks::new(1);
+    edge_with(&mut a.w, n[2], s, &[(1500.0, 0.0)], 0, one(), false).unwrap();
+    edge_with(&mut a.w, e, n[4], &[(1500.0, 1900.0), (2800.0, 1900.0), (2800.0, 0.0)], 0, one(), false).unwrap();
+    t7337_assert_runs_on_built_track(&mut a, l);
+
+    let stands_in = |a: &TrackApi| a.w.net.line_runs(l)[0].iter().any(|x| x.serves == mid && x.node == mate);
+    assert_eq!(a.set_stops(l, &[n[0], mid, n[5]]), 0, "{}", a.issues());
+    assert!(stands_in(&a), "the way out stands at the mate");
+    t7337_assert_runs_on_built_track(&mut a, l);
+
+    assert_eq!(a.toggle_stop(l, n[6]), 0, "{}", a.issues());
+    assert!(stands_in(&a), "kept by a later edit");
+    t7337_assert_runs_on_built_track(&mut a, l);
+
+    // [A, C]: A' (joined to A) and C are on another built part
+    let [a2, c] = [-2000.0, 1000.0].map(|x| node(&mut a.w, x, -200.0, 0));
+    single(&mut a.w, a2, c, &[], 0).unwrap();
+    for st in [a2, c] {
+        station(&mut a.w, st, 200);
+    }
+    assert_eq!(a.join_station(a2, n[0]), 0, "{}", a.issues());
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.stops = vec![n[0], c];
+    d.circuit.set_runs(&a.w.net, [vec![], vec![]]);
+    assert!(!a.w.net.edit_from(l).see(&a.w.net, &d).view.built_only, "[A, C]: no one built part");
 }
 
 /// `is_crossover_single` says no for a single-track bypass, which `stub_crossover` takes for one.

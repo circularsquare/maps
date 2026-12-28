@@ -225,6 +225,7 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         if by_stop {
             via(&mut t);
         }
+        let from_before = t.w.net.edit_from(l);
         t.set_auto_crossovers(true);
         if by_stop {
             assert_eq!(t.add_stop(l, x1), 0, "{}", t.issues());
@@ -234,6 +235,7 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         let net = &t.w.net;
         assert_eq!(net.edit_from(l).running, running && whole);
         let d = net.line_data(l).unwrap();
+        assert_eq!(from_before.see(net, &d).view.built_only, running && whole);
         let inp = CycleInput::of(net, l, &d, net.edit_from(l).see(net, &d)).unwrap();
         let trip = net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap();
         assert_eq!(trip > net.near_limit(&inp.runs()), whole, "{trip} s");
