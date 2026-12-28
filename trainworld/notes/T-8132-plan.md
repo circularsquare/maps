@@ -1,5 +1,13 @@
 # T-8132 plan
 
+**From the check (12-28, notes/T-8132-check.md, PASS WITH FIXES); these count over the text below:**
+- **Landing 1: the search tests the diagonal that will be laid.** `lay_turn` and `lay_on_part` choose [lo, hi] or [hi, lo] only after `spot_on_piece` returns. In a bend one diagonal can be legal and the other not, so the wrong one would refuse a place that is legal on master, or accept one that fails. The callers know the direction already (`facing`, `path_dir`): it goes into `spot_on_piece`, `spot_at_step`, `spot_on_side` and `spot_on_any_way`, and the choice is made in one place, before the search. A test row has a bend where only one diagonal fits.
+- **Landing 1: no new test function.** R80 names five tests already (the cap): extend `t7404_a_turn_past_the_platform_costs_what_it_was_quoted`.
+- **Landing 1: cost.** The radius check comes last in `valid_in`, reads the host's existing `edge_pieces`, and is skipped where the host is straight there.
+- **Landing 1, the two unexplained lines:** two leads. `add_edge` in realshared.py drops vertices turning more than 45 degrees off a lead, and realsave's smoothing shortens a sharp corner (about 11 m at 60 degrees; San Francisco's L has 13.7 m to spare). The probe decides.
+- **Landing 2 (T-8135): no bend threshold.** Section 3's points 2 and 3 go: a single corner's angle misses curves of several corners (Munich's two of 39 and 40 degrees) and catches ones the smoothing makes harmless. First lift the half-platform limit only, on top of landing 1, and build the 11 cities. Lines still left out are listed with their check's name before anything more is added.
+- **Landing 2: long moves are looked at.** An end moved more than 100 m can stand in water or on another station, which the pipeline doesn't check: read `print_moved_ends` and the city's corridors picture for each (Higashi-Maizuru, San Jose, Manchester Piccadilly).
+
 **From the track lead (12-28 07:54), who agrees with the rule; these count over the text below:**
 - **Built on T-8116**, which changes other functions in `net/xo_room.rs` and `wasm/crossovers.rs`: start once it is on master. Its "No room to fit a crossover" asks the same search, so a Terminal before a sharp bend then gives the right reason.
 - **A Terminal's second crossover** can go beside the first: `turn_has_spot` finds that place with `parallel_host_slot_free`, not `spot_on_piece`. Say in the report whether, in a bend, the second can be too tight while the first is fine (it would count as room and then fail to lay). Report it like `spot_between`; no second fix unless one of the counted lines needs it.
