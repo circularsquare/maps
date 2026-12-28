@@ -271,7 +271,7 @@ impl Network {
 
     /// Whether all the player set on a line is constructed: its stops' stations, the platforms picked and the track
     /// under its waypoints, save the crossovers `own`. `stops` counts where `runs` names none yet.
-    pub(super) fn picks_built(&self, runs: &Runs, stops: &[u32], vias: &[crate::track::vias::Via], own: &[u32]) -> bool {
+    pub(super) fn picks_built(&self, runs: &Runs, stops: &[u32], vias: &Circuit, own: &[u32]) -> bool {
         let station = |n: u32| self.node_ok(n) && self.station_built(n);
         let stops_built = if runs[0].is_empty() {
             stops.iter().all(|&n| station(n))
@@ -280,7 +280,7 @@ impl Network {
                 station(s.node) && station(s.serves) && s.place.filter(|_| s.is_pinned()).is_none_or(|p| self.place_built(s.node, p))
             })
         };
-        stops_built && vias.iter().filter(|v| self.via_live(v)).all(|v| self.path_built(&[entry(v.piece, v.key, 0)], own))
+        stops_built && vias.all_vias().map(|x| x.2).filter(|v| self.via_live(v)).all(|v| self.path_built(&[entry(v.piece, v.key, 0)], own))
     }
 
     /// `line_constructed` for a line as saved: a two-way line saved with no return ran back on its partner tracks.

@@ -98,7 +98,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `trace.rs`: corner fitting for real-network snapping
 - `tracks.rs`: per-piece track records and joins
 - `upgrades.rs`: station upgrades and passages
-- `vias.rs`: rail line waypoints and routed hops
+- `vias.rs`: rail line waypoints: where each is on the track, whether a route passes it, the list row it shows after
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
 - `world/ops.rs`, `world/history.rs`: applying edit ops, committing them with their charge and undo history

@@ -320,7 +320,7 @@ impl Network {
         if own.len() < 2 || rows.len() < 2 {
             return None;
         }
-        let visits = if rules.vias.is_empty() {
+        let visits = if rules.vias.is_none_or(|c| !c.has_vias()) {
             serve_walk(self, own, &[], 0.0, path)
         } else {
             let runs = stands.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());

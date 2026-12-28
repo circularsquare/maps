@@ -144,8 +144,8 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     }
     let mut d = s.a.w.net.line_data(l).unwrap();
     for (r, gone) in [(0, s.mid), (1, next)] {
-        d.circuit.update_runs(|runs| runs[r].retain(|x| x.serves != gone));
-        d.circuit.update_runs(|runs| runs[1 - r].iter_mut().find(|x| x.serves == gone).unwrap().one = true);
+        d.circuit.update_runs(&s.a.w.net, |runs| runs[r].retain(|x| x.serves != gone));
+        d.circuit.restand(|runs| runs[1 - r].iter_mut().find(|x| x.serves == gone).unwrap().one = true);
     }
     assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, l, &mut d, crate::track::net::View::Planned));
     s.a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
@@ -1345,7 +1345,7 @@ fn t7155_reload_syncs_and_routes_unjoined_line() {
     let mut d = t.w.net.line_data(l).expect("line_data");
     d.exact = true;
     d.stops = vec![bukhara];
-    d.circuit.set_runs([
+    d.circuit.set_runs(&t.w.net, [
         vec![orig_runs[1][2]],
         vec![RunStop::pinned(mirabad, crate::track::net::EXACT_ONLY, None), orig_runs[0][2], orig_runs[1][1]],
     ]);

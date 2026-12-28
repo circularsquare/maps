@@ -417,7 +417,7 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     use crate::track::net::{CycleInput, View};
     let net = &mut a.w.net;
     let mut d = net.line_data(lt).unwrap();
-    d.circuit.update_runs(|runs| for run in runs {
+    d.circuit.update_runs(&*net, |runs| for run in runs {
         run[1].serves = tram_mid;
     });
     d.sync_stops(net);

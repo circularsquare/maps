@@ -295,7 +295,7 @@ fn t7661_a_turn_keeps_a_stop_only_the_other_lap_can_make() {
         let pick = crate::track::runs::RunStop { side: at, pin: crate::track::runs::Pin::Pinned, ..crate::track::runs::RunStop::auto(side) };
         let open = net.line_data(id).unwrap();
         let mut d = open.clone();
-        d.circuit.update_runs(|runs| runs[1].insert(1, pick));
+        d.circuit.update_runs(net, |runs| runs[1].insert(1, pick));
         a.allow_invariant_breaks();
         a.w.net.set_line(id, Some(d)).unwrap();
         let d = turn_data(&a.w.net, id, &t).unwrap();

@@ -177,7 +177,7 @@ impl TrackApi {
         if !is_detour(cycle_len_m(net, &cycle, &now.runs), now_s, cycle_len_m(net, &cycle, &best.cycle.runs), best.cycle.cost_s) {
             return;
         }
-        let via_xys = d.circuit.vias().iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
+        let via_xys = d.circuit.all_vias().map(|(_, _, v)| net.edge_ok(v.piece).then(|| net.via_xy(&v))).collect();
         // (one candidate per round, as an edit lays them: a split piece leaves a second candidate on it a dead id)
         let mut laid = Laid { from, ..Laid::default() };
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };

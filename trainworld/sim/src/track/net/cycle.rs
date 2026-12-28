@@ -123,11 +123,11 @@ impl EditFrom {
     /// The track the line edited into `d` is routed on: built track first while it was running, unless the player set
     /// something not built yet, which leaves no built way to look for.
     pub fn see(&self, net: &Network, d: &LineData) -> LineView<'_> {
-        self.see_stops(net, d.circuit.runs(), &d.stops, d.circuit.vias())
+        self.see_stops(net, d.circuit.runs(), &d.stops, &d.circuit)
     }
 
-    /// `see` for the parts of a line the player sets; `stops` counts where `runs` names none yet.
-    pub fn see_stops(&self, net: &Network, runs: &Runs, stops: &[u32], vias: &[crate::track::vias::Via]) -> LineView<'_> {
+    /// `see` for the parts of a line the player sets, the waypoints from `vias`; `stops` counts where `runs` names none yet.
+    pub fn see_stops(&self, net: &Network, runs: &Runs, stops: &[u32], vias: &Circuit) -> LineView<'_> {
         LineView { view: View::of_built(self.running && net.picks_built(runs, stops, vias, &self.own)), own: [&self.own, &[]] }
     }
 }
@@ -193,7 +193,7 @@ impl CycleInput {
             d.circuit.runs()[1].clone()
         };
         let runs = [r0, r1];
-        let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], d.circuit.vias(), r));
+        let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], &d.circuit, r));
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
         let mut exact = [d.circuit.runs()[0].clone(), ex1];
         crate::track::runs::share_ends(&mut exact, if is_loop { d.loop_kind } else { LoopKind::None });
@@ -223,7 +223,7 @@ impl CycleInput {
         }
         let view = view.into();
         let mut d = d.clone();
-        d.circuit.set_runs(crate::track::runs::autofill(net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
+        d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
         Self::of(net, id, &d, view)
     }
 
@@ -271,7 +271,7 @@ impl CycleInput {
                         let n = d.circuit.runs()[0].len();
                         let mut rot: Vec<RunStop> = d.circuit.runs()[0][i..n - 1].iter().chain(&d.circuit.runs()[0][..i]).copied().collect();
                         rot.push(d.circuit.runs()[0][i]);
-                        d.circuit.update_runs(|runs| runs[0] = rot);
+                        d.circuit.update_runs(net, |runs| runs[0] = rot);
                     }
                 }
                 runs[0] = path;
@@ -284,15 +284,15 @@ impl CycleInput {
         let balloon = is_loop && d.balloon();
         if is_loop {
             let ins = crate::track::runs::run_ins(d.circuit.runs(), [&runs[0], &runs[1]], balloon);
-            for (r, path) in runs.iter().enumerate().filter(|(_, path)| !path.is_empty()) {
+            d.circuit.restand(|stops| for (r, path) in runs.iter().enumerate().filter(|(_, path)| !path.is_empty()) {
                 // A circle's first copy comes from where its lap leaves, not a player pick.
                 if !balloon {
-                    if let Some(f) = d.circuit.run_mut(r).first_mut() {
+                    if let Some(f) = stops[r].first_mut() {
                         (f.side, f.place) = (crate::track::net::EXACT_ONLY, None);
                     }
                 }
-                net.fill_first_exact_stop(d.circuit.run_mut(r), ins[r].map(|(_, p)| p), path);
-            }
+                net.fill_first_exact_stop(&mut stops[r], ins[r].map(|(_, p)| p), path);
+            });
         }
         d.circuit.settle_auto(net, &runs, balloon, d.exact);
         let [r0, r1] = runs;
@@ -1519,7 +1519,7 @@ impl Network {
     /// over bare stop lists `runs` (no platform preferences; passes `vias`, already settled for `runs`): open orders
     /// pass `[r0, r1]`, closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else
     /// `Either`).
-    pub fn plain_cycle<'v>(&self, runs: [&[u32]; 2], line: Option<u32>, vias: &[crate::track::vias::Via], view: impl Into<LineView<'v>>) -> Option<Cycle> {
+    pub fn plain_cycle<'v>(&self, runs: [&[u32]; 2], line: Option<u32>, vias: Option<&Circuit>, view: impl Into<LineView<'v>>) -> Option<Cycle> {
         let LineView { view, own } = view.into();
         if runs[0].len() < 2 { return None; }
         let closed = stops_closed(runs[0]);
@@ -1928,10 +1928,6 @@ impl Network {
         let mut out: Vec<_> = turns.iter().filter(|x| x.1 != Turn::AtStop).map(|x| (x.0, true)).chain(again.map(|k| (k, false))).collect();
         out.sort_unstable();
         out
-    }
-
-    pub(crate) fn cycle_vias(&self, stops: &[u32], vias: &[crate::track::vias::Via], r: usize) -> Vec<(usize, HopVia)> {
-        self.hop_vias(stops, vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect()
     }
 
     /// What the price of run `r` rests on: its stops, the turns it charges nothing for, and its `extra_stands`.

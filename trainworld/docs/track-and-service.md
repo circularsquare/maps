@@ -1911,9 +1911,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (T-6979). Left for later (T-3981, T-2920):
   clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, T-6488, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::circuit`): a rail line may
-  hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
-  bound to one run and a hop among that run's own stops (`run`: `0` out, `1` back; `hop_idx`; `run_stop_nodes`), at
-  most 4 a hop. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
+  hold points it passes through without stopping, each on one single track (a piece's track at a place along it). A
+  line has one list per run, out and back, with its stops and waypoints in the order trains pass them (`Circuit`), at
+  most 4 waypoints between two stops. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
   through its waypoints in order without repeating a directed `(piece, window, dir)` segment across sub-legs, each the
   first arrival on its own track. It counts only on the stretch the trains travel (`travelled`): one farther along the
   piece than they go before reversing past a switch is not passed, and they never shunt farther to reach it. A new
@@ -1931,20 +1931,23 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
   requested stop order. Taking a stop off an open line takes it off the line's ring (`ring.rs` `drop_stops`, `drop_visits`)
   and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
-  way that leaves it. Trains run on to it and turn there. Other stop edits, and those of a loop, keep each waypoint on its own occurrence (nearest forward `(a, b)` span to
-  `(hop_idx, hop_idx + 1)` before falling back to an adjacent stop or nearest hop). The place is set when the line's
-  stops are written (`place_vias`), never from its route: only a waypoint whose track is gone is dropped, and a live one
+  way that leaves it. Trains run on to it and turn there. Any other edit compares each run with itself, by station, when the
+  line's stops are written (`Circuit::set_runs`): a change at one place moves no waypoint, and a stop put in between the
+  same two stops goes on the side of it that adds least straight distance, unless the click named the row. Where the stops
+  come in a new order, a waypoint between P and Q goes where its own run has P and later Q, else where the other run
+  does, else (on track that runs both ways) where its run has Q right before P, else beside whichever of the two is left.
+  Its place never comes from the line's route: only a waypoint whose track is gone is dropped, and a live one
   its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
   span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
-  the run's own stops, after its own. A reorder that runs a one-way waypoint's stops the other way moves it to the run that passes them in
-  its order, else the reorder is refused (T-6040). Setting a loop One way is never refused over a waypoint: the way
+  the run's own stops, after its own. A reorder that leaves a waypoint on one-way track with its two stops the other way round
+  is refused, unless the other run has them in order (T-6040). Setting a loop One way is never refused over a waypoint: the way
   back's waypoints that also work forward move to the forward run and the rest come off, those that moved too when the
   loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
   (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
-  `save-levels/T-5175.level`), both counted in the line's rows; a load turns them into own places once (`own_vias`). The line tool puts one with a Shift click on track and takes it out with a click on its
+  `save-levels/T-5175.level`), both counted in the line's rows; a load puts them in the line's lists once (`own_vias`), those of a run still without stops when it gets them. The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").
 - **Boarding-only and disembarking-only stops** (T-4013, T-4333; `LineData::only`, `BusRoute::only`,
   `TrackApi::set_stop_only`, notes/T-4013.md, notes/T-4333.md): a stop of a rail line (train or tram) or a bus line can
