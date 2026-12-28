@@ -112,7 +112,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner (taking, 2026-12-28, agent t8019)
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
-- T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
+- T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls (taking, 2026-12-28, agent t8040)
   - Context: Anita's yes 12-28 (a-2026-12-28-36). The hook refuses harmless commands whose quoted text names our tool folders, five times on 12-27 and 12-28. Cases, the change and what must hold: notes/guard-false-alarms.md. If telling them apart needs guesswork, leave the guard as it is. Opus.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
   - Other: Plan: notes/guard-false-alarms.md
@@ -275,7 +275,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed (taking, 2026-12-28, agent t8158)
+- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed
   - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. Cause: one ramp that doesn't fit shortens every ramp of the drawn track to 200 m (notes/T-7581-maglev-ramps.md). High speed does the same.
   - Goal: An automatic ramp on maglev track doesn't slow it below what the kind and the slope allow, and the figure shown is the true one.
 - T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P2] {L:track-rework} Terminals work the way players expect
+- T-7911 [P2] {L:track-rework} {waits:Anita talking to the track lead about what players want here} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
