@@ -56,7 +56,7 @@ C1 is this task. C2 is section 15 and C3 is section 16, each written so a task c
 ### C1. T-8050, "An end stop is stored once"
 1. The count above.
 2. `circuit.rs`: `laps` without the leaving copy, the closed flag, `of_runs`, and the one function that works out `runs`.
-3. **`run_mut(run)` hands out both copies of an end. It is replaced** by a door that changes one stop, named by run and index; a leaving copy's index means the stop trains arrive at. `each_stop` goes over the laps, so an end is visited once. Writers to convert: section 5.
+3. **`run_mut(run)` hands out both copies of an end** (as built in B it is `restand`, which hands out both runs and copies them back into `laps`). **It is replaced** by a door that changes one stop, named by run and index; a leaving copy's index means the stop trains arrive at. `each_stop` goes over the laps, so an end is visited once. Writers to convert: section 5.
 4. `settle_auto` stops settling a leaving stop. It keeps its first-stop part for loops, and for a run whose other run is empty.
 5. `share_ends` loses its open half, and its callers `CycleInput::of`, `set_line_with_service`, `sync_stops`, `migrate_runs`, `settle_lines`, `remove_at` and `drop_stops_where` lose the call where the line is open. The balloon half stays until C3.
 6. `end_pin` and `departing` go where the reader wants "the stop trains arrive at": the reader asks the circuit for it. `fill_exact_blanks` and `exact_stops_has_new_dup` take plain `Runs` today and find the leaving copy through those two. Both take the circuit instead: an end is then filled and counted once. An end's side is still worked out from the stop before it in its run, as for the arriving copy now.
@@ -120,6 +120,16 @@ Safe place to stop: after step 5, all green, with `end_pin` and `departing` stil
 
 **`LineData.stops`** is the merged list, and the app shows one row per stop of it. Taking it away wherever a reader means one way changes what those rows and the service are matched on, which C1 and C2 leave alone ("none of the readers changes"). Mixed in here, a wrong row would be hard to tell from a wrong end. T-8065 does both lists together, since a normal line's `return_rows` is the merged list turned round.
 
+**Settled 12-27 (track lead): `runs` beside `laps`, and placing the waypoints again.** From T-8017's review (`artifacts/trainworld/review/t8017-T-8017-code-written-20261227191202107581-neon.md`) and its code as built, read in tree t8017; nothing run.
+
+- **`runs` stays for good, to be read only.** About 465 lines ask which stations a way stops at, and would each have to skip waypoints. As a view it is one field and one function. **After C1 no edit writes it:** T-8017's `restand` changes `runs` and copies the stops back into `laps`, and `insert_stop` writes both. Both end up writing `laps` alone.
+- **On an exact line, "new runs, then place the waypoints" goes in C2.** The edit says where in the circle it acts, so it changes the one list there and the waypoints stay where they are in it. Gone with it: `Ring.vias`, the waypoint loop in `recut` and its own use of `passed_before`, about 30 lines. Loops too: `put_in`'s insert, `drop_stops_where`, `remove_at`. Choosing a side of the new stop stays for a click that names no row.
+- **On a normal line it stays for good.** The player changes one list of stations there, and `autofill` makes both ways from it, since which way serves a station depends on the track. The same goes for a new order, a line turned round, and a loop opened, closed or set one way. **A stop is treated the same way there:** `autofill` finds its platform choice again by its station, and `place` finds a waypoint again by the two stations it was between. One function, `place` with `Hops`, about 105 lines, called from the doors alone.
+- **T-7781 takes `against`, `relaid`, `stored` and `vias_fit`** (about 22 lines): a loop may then be turned round against a one-way waypoint.
+- **T-7783 takes the app's row counting** (`place_shown`, `slot_of_shown`, `via_gap`), once its message names a place in the circle. Its new plan says how many lines. `via_row`, `SavedVia` and what loads old saves stay: the save's bytes count rows, and a new block would be a second format to keep.
+
+So where it ends: a waypoint is an entry like a stop everywhere an edit or a click names a place, and one function puts it back where the stations come as a new list.
+
 ## 8. What the player will see
 
 Nothing. No text, no changelog item, no save that reads differently.
@@ -144,7 +154,7 @@ Rule R22 says: "Each end of an open line is one stop shared by both runs: the ar
 
 ## 11. Look at again once B has landed
 
-- `Ring` holds entries: C2 step 1 is written for stops.
+- `Ring` as built keeps stops and waypoints in two lists, not one as B's plan said: C2 step 1 now covers it.
 - `set_runs` places waypoints by comparing runs before and after: it must compare `runs`, with the leaving copy, or every waypoint in a run's first gap loses its neighbour.
 - "A waypoint past the last station comes right after the first stop of the way back": in C1's laps it is simply first in lap 1. Check `circuit.vias(r)` still counts it as hop 0.
 - `insert_via` and `remove_via` count hops among a run's own stops, which start at the leaving copy.
@@ -192,7 +202,7 @@ C2's and C3's are in their sections. No new source file; one new test save, `tra
 Similar tasks, from launch to landing (`launches.jsonl`, `landings.jsonl`), checks and waiting included: T-7155 133 min (+90 -70), T-6030 180 min (+110 -76), T-7993 203 min (+99 -96), T-7864 331 min (+968 -319), T-8031 23 min (+90 -148, a plain clean-up).
 
 - **C1: 150 min.** Can't usefully be cut smaller: half of it would leave an end stored once for some writers.
-- **C2: 150 min**, with a stopping place in the middle if it runs over.
+- **C2: 170 min**, with a stopping place in the middle if it runs over.
 - **C3: 20 min for its first step**, 90 more if built.
 
 So neither C1 nor C2 fits "about 90 minutes" by those records. Builder: **Opus** for all three. `TASKS.md` says so, against the planner brief's usual Neon, and a mistake here would be quiet: a pick lost at one end shows only when someone looks at that platform.
@@ -203,10 +213,10 @@ So neither C1 nor C2 fits "about 90 minutes" by those records. Builder: **Opus**
 **Goal:** an edit names one stop by its place in the circle, and no edit looks for a second copy of an end on a line that isn't a loop. A player notices nothing; without it the old code for two copies stays, working on copies that no longer exist.
 **Read:** sections 1, 4 (what still asks, and why) and 5 (run the grep again: line numbers will have moved).
 
-1. `Ring` goes as a type. The circuit gives a place for (run, index), and back, by counting; `at`, `places` and `ends` go. `with`, `insert`, `insertions`, `past_end`, `without` work on the circuit.
+1. `Ring` goes as a type. The circuit gives a place for (run, index), and back, by counting; `at`, `places` and `ends` go. `with`, `insert`, `insertions`, `past_end`, `without` work on the circuit's own entries, stops and waypoints alike, so `Ring.vias` and the waypoint loop in `recut` go too (section 7).
 2. `cut` goes. Its tidying (an end can't be one-way; a stop that is no longer an end can't be open to any platform) moves into the exact edits that move an end, as one function. **It must not move into the worked-out runs**: `share_ends` never did it to normal lines, and doing so would change what they store.
 3. `end_twin`, `pin_with_twin` and `OpenEnd.twins` go for open lines: there is no second copy to keep equal. `move_visit` keeps its balloon branch.
-4. `drop_stops_where` and `remove_at` keep only their loop half.
+4. `drop_stops_where` and `remove_at` keep only their loop half, and that half and `put_in`'s insert change the lap's entries, not its runs. A loop's first stop taken off: the lap starts at the next stop, and the waypoints that stood before that stop come last, before the closing copy. If nothing else then needs `behind` in `near`, it goes. `waypoints_keep_their_place` keeps every expected value.
 5. The doubled end cases in `one_way_variants`, `one_way_slot`, `slot_fits`, `slot_price.rs`, `ring_places`, `click_visit` and `end_past_turn` go where the question was "which copy". `plan_click`'s one-stop-to-two pair goes if `insertions` gives the same two runs.
 6. `recut` still says where each stop went, for pick up and drop off only stations (`only_after`).
 
@@ -224,7 +234,7 @@ Safe place to stop: after step 3.
 
 **Done when:** section 13, without the two t7155 points, and:
 - One game run on an exact line. Take off an end, extend past an end, open an end to any platform, undo each. One picture. If it can't be played in 2 runs, stop and report the shape you need.
-**Estimate:** 150 min, Opus.
+**Estimate:** 170 min, Opus (20 more than first written, for the waypoints in steps 1 and 4).
 
 ## 16. C3, new task: "A loop's first stop is stored once"
 
@@ -240,9 +250,3 @@ Goes: `leave_copy`, `reclose_exact_loop`, the rest of `share_ends`, `share_run_e
 **Estimate:** 20 min for the first step, 90 more if built. Opus.
 
 VERDICT: simplest
-
-**Also: `runs` beside `laps` (T-8017's review, 12-27).** T-8017 puts stops and waypoints in one list per run (`Circuit.laps`), but keeps the
-stops-only `Runs` next to it for its readers, and most edits still make new `Runs` and place the waypoints again. That costs about 115 lines
-and about 200 more than before in all; it was accepted as a step, not as the end. Settle here which edits change `laps` directly and whether
-`Runs` becomes a view of it, and in which landing (this one, T-8054 or T-7781) the second list goes. Neon's list of each piece and its lines:
-artifacts/trainworld/review/t8017-T-8017-code-written-20261227191202107581-neon.md.
