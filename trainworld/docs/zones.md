@@ -776,7 +776,7 @@ the suggested starts and zones with over 1.5M people in the circle, 465) are cut
 13.3% hard (thirds with medium widened by 80% of its count, a fifth of that taken from easy and three fifths
 from hard: Anita, 2026-11-07, T-2748): easy from 12,178, medium from 4,140 (2026-11-23). The new game sheet's search names each result's tier, and the
 zoomed-out map colours unopened zones' dots by it until the first line is set up
-(ui-panels.md "The new game sheet", ui-demand-views.md "Zoomed far out"). Rerun the script after
+(ui-windows.md "The new game sheet", ui-demand-views.md "Zoomed far out"). Rerun the script after
 packs change; `--tiers` re-cuts in seconds.
 
 ## 7. Other countries and borders

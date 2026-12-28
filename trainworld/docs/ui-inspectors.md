@@ -1,4 +1,4 @@
-[Back to the spec](../SPEC.md) · Interface: [panels](ui-panels.md) · **inspectors** · [trip explorer](ui-trip-explorer.md) ·
+[Back to the spec](../SPEC.md) · Interface: [panels](ui-panels.md) · [windows](ui-windows.md) · **inspectors** · [trip explorer](ui-trip-explorer.md) ·
 [the network on the map](ui-map.md) · [demand views](ui-demand-views.md) · [building](ui-building.md)
 
 # 8. Interface: the Lines and Stations tabs and the inspectors
