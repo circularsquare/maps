@@ -441,7 +441,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
   - Context: Dale X, 12-27, read from his save: where trains turn past the station they stand at the arrival platform, then at the other. Boarding marks are read at the arrival platform only, so 'disembarking only' there closes the departure too: 14 ends. The fix opens 13; line 5 at Xinzhuang keeps a mark from T-8160's bug. Plan: notes/T-8157-plan.md
   - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
-- T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing
+- T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing (taking, 2026-12-28, agent t8166)
   - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Plan: notes/T-8166-plan.md, about 50 minutes, Neon.
   - Goal: Track that is already there can change to a level where it crosses other track flat, and the price has the crossing in it.
 - T-8174 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} Single tracks keep the direction they were laid with
@@ -460,7 +460,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-28, agent t8179)
   - Context: Anita, 12-28: 'it shows both the blueprinted double track like pre putting the station and post putting the station so it looks like theres 4 blueprinted tracks despite me only ever wanting to put 2'. Constructing gives the right result. In the live version too, since T-7230 (12-20).
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
