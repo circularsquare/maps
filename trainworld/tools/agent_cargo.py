@@ -39,7 +39,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    no code generation (lib tests after an edit: 17 s, where the test build takes
                                                    minutes, T-5738); run once before reporting a sim/ change. Refuses any
                                                    #[test] or #[cfg(test)] under sim/src/bin/ (tests live only in the lib).
-                                                   It claims no cores and so never waits for them (T-5753): CHECK_JOBS jobs at
+                                                   It claims no cores, but can wait for a build that has its folder (T-5753): CHECK_JOBS jobs at
                                                    the below-normal priority of every agent build. A pass with no extra
                                                    arguments stamps tw-sim-checked; full tests and checks reuse it for unchanged sim/
     python trainworld/tools/agent_cargo.py [--tree <name>] checked
@@ -222,22 +222,81 @@ def _used(folder):
         return 0
 
 
-def _take_folder(root, tree):
+def _holder_path(folder):
+    return os.path.join(folder, "holder")
+
+
+def _holder_cmd(cmd, rest):
+    text = " ".join([cmd, *rest])
+    return text if len(text) <= 120 else text[:117] + "..."
+
+
+def _write_holder(folder, command):
+    payload = json.dumps({"pid": os.getpid(), "command": command}) + "\n"
+    try:
+        with open(_holder_path(folder), "w", encoding="utf-8") as f:
+            f.write(payload)
+    except OSError:
+        pass
+
+
+def _clear_holder(folder):
+    try:
+        # Truncate rather than delete: Windows refuses deleting while a waiter reads the file.
+        os.close(os.open(_holder_path(folder), os.O_WRONLY | os.O_TRUNC))
+    except OSError:
+        pass
+
+
+def _read_holder(folder):
+    """(pid, command) of the live process holding `folder`'s lock, or None."""
+    try:
+        with open(_holder_path(folder), encoding="utf-8") as f:
+            written = os.fstat(f.fileno()).st_mtime
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    pid, command = data.get("pid"), data.get("command")
+    if type(pid) is not int or not _pid_alive(pid, written):
+        return None
+    return pid, command if isinstance(command, str) else ""
+
+
+def _wait_note(waiting):
+    kind, folder = waiting if len(waiting) == 2 else ("all", None)
+    if kind == "choosing":
+        return "another build is choosing a folder"
+    if kind == "own":
+        holder = _read_holder(folder)
+        if holder:
+            pid, command = holder
+            who = f"{command} (pid {pid})" if command else f"pid {pid}"
+            return f"another build is in this tree's folder: {who}"
+        return "another build is in this tree's folder"
+    return "another build is in every folder"
+
+
+def _take_folder(root, tree, command="", waiting=None):
     """(folder, its held lock), switched to `tree`; None to try again shortly. A build folder belongs to one tree until that
     tree closes: a tree with one uses no other, and one without takes a closed tree's, else a new one while the disk has room,
-    else a living tree's, each the longest unused first."""
+    else a living tree's, each the longest unused first. When `waiting` is a list, fills it with `(kind, folder)` on None."""
     trees, name = os.path.split(tree)
     os.makedirs(root, exist_ok=True)
     choosing = lock_build(root)   # choosing a folder and naming its owner is one step, one process at a time
     if not choosing:
+        if waiting is not None:
+            waiting[:] = ["choosing", None]
         return None
     with choosing:
         used = {f: _used(f) for f in (os.path.join(root, str(n + 1)) for n in range(BUILD_FOLDERS))}
         # a tree named by several folders owns the one it used last
         owned = {_owner(f): f for f in sorted(used, key=used.get) if used[f]}
         owned.pop("", None)
-        if name in owned:
-            choices = [owned[name]]
+        own = owned.get(name)
+        if own:
+            choices = [own]
         else:
             living = {f for owner, f in owned.items() if os.path.exists(os.path.join(trees, owner, ".git"))}
             room = not any(used.values()) or shutil.disk_usage(root).free >= (KEEP_FREE_GB + FOLDER_GB) * 1e9
@@ -251,10 +310,14 @@ def _take_folder(root, tree):
                 os.utime(lock.name)
                 if _owner(folder) != name:
                     _switch(folder, tree)
+                _write_holder(folder, command)
             except BaseException:
+                _clear_holder(folder)
                 lock.close()
                 raise
             return folder, lock
+    if waiting is not None:
+        waiting[:] = ["own", own] if own else ["all", None]
     return None
 
 
@@ -283,13 +346,13 @@ _INTERRUPTED = []   # locks to keep open until this process ends
 
 
 @contextlib.contextmanager
-def build_folder(shared=True):
+def build_folder(shared=True, command=""):
     """The Place to build in, with every process started inside tied to this one. rustc puts the folder it runs in into the
     key of its saved work, so a tree under .tw-trees/ builds through a junction in its own folder (_take_folder), whose path
     never changes, alone in it until the block ends: a program run from it must also be run inside. shared=False, or the main tree:
     the tree's own sim/target."""
     win_pin.tie()   # before the lock: a killed build must not leave cargo writing in a folder another tree has taken
-    lock, ended = None, True
+    folder, lock, ended = None, None, True
     try:
         trees = os.path.dirname(TREE)
         if not shared or os.path.basename(trees) != ".tw-trees":
@@ -297,10 +360,12 @@ def build_folder(shared=True):
             yield Place(TREE, SIM, APP, None)
             ended = True
             return
+        waiting = []
         with progress.Progress("waiting for a build folder") as status:
-            while not (taken := _take_folder(os.path.join(trees, "_build"), TREE)):
-                if not status.label:
-                    status.note("another build is in this tree's folder, or in every folder")
+            while not (taken := _take_folder(os.path.join(trees, "_build"), TREE, command=command, waiting=waiting)):
+                note = _wait_note(waiting)
+                if note != status.label:
+                    status.note(note)
                 time.sleep(1)
         folder, lock = taken
         tree = os.path.join(folder, "tree")
@@ -314,6 +379,7 @@ def build_folder(shared=True):
     finally:
         if ended:
             if lock:
+                _clear_holder(folder)
                 lock.close()
             win_pin.untie()
         else:   # interrupted: a compiler may still run, so the folder stays taken and the compiler tied until this process ends
@@ -574,7 +640,7 @@ def still_on(sim_hash):
     return False
 
 
-def compile_check(extra_args=()):
+def compile_check(extra_args=(), command=None):
     """Only a complete pass certifies the sim/ hash taken before the checks started."""
     bad = bin_tests()
     if bad:
@@ -588,7 +654,7 @@ def compile_check(extra_args=()):
     if checked_on and stamp_matches(CHECKED, checked_on):
         print("compile check already passed on this sim/")
         return 0
-    with build_folder() as place, progress.Progress("cargo check", len(CHECKS)) as status:
+    with build_folder(command=command or _holder_cmd("check", extra_args)) as place, progress.Progress("cargo check", len(CHECKS)) as status:
         env = _cargo_env(CHECK_JOBS, place.target)
         for extra in CHECKS:
             status.step(" ".join(extra))
@@ -1079,7 +1145,7 @@ def _pass_covers(entry, target):
 
 
 def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=None, run_s=None, covers=None, wait_s=0.0, base=None):
-    """`wait_s`: from asking for cores to getting them. `base`: `master_base` of what was built, which
+    """`wait_s`: from asking for a build folder and cores to getting both. `base`: `master_base` of what was built, which
     handoff.py's build times tell a rebase by."""
     rec = {"at": _iso_now(), "t": round(time.time()), "key": key, "exit": rc, "duration_s": round(seconds, 1),
            "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", ""),
@@ -1526,20 +1592,21 @@ def _execute(cmd, rest, cleanup):
         sys.exit(0)
     if cmd == "check":
         sys.exit(compile_check(rest))
-    if cmd == "test" and full and (rc := compile_check()):
+    if cmd == "test" and full and (rc := compile_check(command=_holder_cmd(cmd, rest))):
         print("compile errors (above): no test was built or run", file=sys.stderr)
         if still_on(tested_on):
             master_tests.record(tested_on, ["it does not compile"])
         sys.exit(rc)
     name = f"landing-wasm-{os.getpid()}" if landing else rust_claim(TREE)
     asked = time.monotonic()
+    # `cargo`'s programs are run later, when a shared folder may hold another tree's.
+    # Take the folder before claiming cores so waiting on a busy folder holds none.
+    place = cleanup.enter_context(build_folder(shared=cmd != "cargo" and not landing, command=_holder_cmd(cmd, rest)))
     with progress.Progress("waiting for cores"):
         granted = claim(name, landing=landing)
     wait_s = time.monotonic() - asked
     if granted:
         cleanup.callback(subprocess.run, [sys.executable, MAPS_CORES, "release", name], capture_output=True, creationflags=CREATE_NO_WINDOW)
-    # `cargo`'s programs are run later, when a shared folder may hold another tree's.
-    place = cleanup.enter_context(build_folder(shared=cmd != "cargo" and not landing))
     jobs = granted or 1
     env = _cargo_env(jobs, place.target)
     sh = os.name == "nt"

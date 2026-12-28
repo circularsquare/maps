@@ -28,7 +28,7 @@ import testroot  # noqa: E402
 def own_target():
     """build_folder in the tree's own sim/target, whatever tree these tests run in."""
     real = agent_cargo.build_folder
-    return mock.patch.object(agent_cargo, "build_folder", lambda shared=True: real(shared=False))
+    return mock.patch.object(agent_cargo, "build_folder", lambda shared=True, **kwargs: real(shared=False, **kwargs))
 
 
 class FigureClaimTests(unittest.TestCase):
@@ -77,10 +77,10 @@ class FigureClaimTests(unittest.TestCase):
         return events
 
     def test_the_builds_claim_covers_the_run(self):
-        self.assertEqual(self.run_fake(), [["claim", "3"], "tie", "build", ["built.exe", "--rounds", "3"], "untie", "release"])
+        self.assertEqual(self.run_fake(), ["tie", ["claim", "3"], "build", ["built.exe", "--rounds", "3"], "release", "untie"])
 
     def test_build_failure_releases_without_running(self):
-        self.assertEqual(self.run_fake(build_error=True), [["claim", "3"], "tie", "build", "untie", "release"])
+        self.assertEqual(self.run_fake(build_error=True), ["tie", ["claim", "3"], "build", "release", "untie"])
 
     def test_own_rows_uses_tree_game_json_and_strips_flag(self):
         own_json = os.path.abspath(os.path.join(agent_cargo.APP, "src", "game"))
@@ -89,7 +89,7 @@ class FigureClaimTests(unittest.TestCase):
             expected_json=own_json,
             expect_master=False,
         )
-        self.assertEqual(events, [["claim", "3"], "tie", "build", ["built.exe", "--rounds", "3"], "untie", "release"])
+        self.assertEqual(events, ["tie", ["claim", "3"], "build", ["built.exe", "--rounds", "3"], "release", "untie"])
         with mock.patch.object(agent_cargo.twpaths, "worker_tree", return_value=agent_cargo.FILE_TREE), \
                 mock.patch.object(agent_cargo.twpaths, "worker_diagnosis", return_value=False):
             self.assertIsNone(agent_cargo.worker_main_refusal("figures", ["--own-rows"], agent_cargo.FILE_TREE))
@@ -669,7 +669,7 @@ class WasmPlanTests(unittest.TestCase):
                     self.assertRaises(SystemExit) as ex:
                 agent_cargo._run("landing-wasm", modules)
             self.assertEqual(ex.exception.code, rc)
-            self.assertEqual(events, ["claim", "tie", script, "untie"] + (["release"] if grant else []))
+            self.assertEqual(events, ["tie", "claim", script] + (["release"] if grant else []) + ["untie"])
 
     def test_parse_wasm_args(self):
         self.assertFalse(agent_cargo.parse_wasm_args([]))
@@ -1036,10 +1036,11 @@ class BuildFolders(unittest.TestCase):
             return int(Path(place.target).parent.name)
 
     @contextlib.contextmanager
-    def folder(self, name):
+    def folder(self, name, command=""):
         tree = self.trees / name
         with mock.patch.object(agent_cargo, "TREE", str(tree)), \
-                mock.patch.object(agent_cargo, "SIM", str(tree / "trainworld" / "sim")), agent_cargo.build_folder() as place:
+                mock.patch.object(agent_cargo, "SIM", str(tree / "trainworld" / "sim")), \
+                agent_cargo.build_folder(command=command) as place:
             yield place
 
 
@@ -1164,7 +1165,17 @@ class BuildFolderTests(BuildFolders):
 
     def test_the_compile_check_gives_its_folder_back_before_the_claim(self):
         testroot.make(self)
-        seen = []
+        seen, events = [], []
+        real_folder = agent_cargo.build_folder
+
+        @contextlib.contextmanager
+        def track_folder(*args, **kwargs):
+            events.append("folder_enter")
+            try:
+                with real_folder(*args, **kwargs) as place:
+                    yield place
+            finally:
+                events.append("folder_exit")
 
         def call(cmd, **kwargs):
             seen.append(Path(kwargs["cwd"]))
@@ -1172,7 +1183,8 @@ class BuildFolderTests(BuildFolders):
             return 0
 
         def claim(*args, **kwargs):
-            agent_cargo.lock_build(str(self.build / "1")).close()
+            events.append("claim")
+            self.assertIsNone(agent_cargo.lock_build(str(self.build / "1")))
             raise SystemExit("claimed")
 
         tree = self.trees / "a"
@@ -1182,10 +1194,83 @@ class BuildFolderTests(BuildFolders):
                 mock.patch.object(agent_cargo, "sim_tree", return_value=None), \
                 mock.patch.object(agent_cargo, "git_dir", return_value=None), \
                 mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
+                mock.patch.object(agent_cargo, "build_folder", track_folder), \
                 mock.patch.object(agent_cargo.subprocess, "call", call), \
                 mock.patch.object(agent_cargo, "claim", claim), self.assertRaisesRegex(SystemExit, "claimed"):
             agent_cargo._run("test", ["--full"])
         self.assertEqual(seen, [self.build / "1" / "tree" / "trainworld" / "sim"] * len(agent_cargo.CHECKS))
+        self.assertEqual(events, ["folder_enter", "folder_exit", "folder_enter", "claim", "folder_exit"])
+
+    def test_waiting_for_folder_holds_no_cores_and_names_holder(self):
+        testroot.make(self)
+        tree = self.trees / "a"
+        log = str(tree / "runs.jsonl")
+        clock = [100.0]
+        events = []
+        holder_cmd = "figures --next --player big --rounds 3"
+        out = io.StringIO()
+        done = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
+        stack = contextlib.ExitStack()
+
+        def sleep(secs):
+            events.append("wait")
+            clock[0] += 10.0
+            stack.close()
+
+        def claim(*args, **kwargs):
+            events.append("claim")
+            self.assertIsNone(agent_cargo.lock_build(str(self.build / "1")))
+            clock[0] += 5.0
+            return 2
+
+        try:
+            with mock.patch.object(agent_cargo, "TREE", str(tree)), \
+                    mock.patch.object(agent_cargo, "SIM", str(tree / "trainworld" / "sim")), \
+                    mock.patch.object(agent_cargo, "runs_log", return_value=log), \
+                    mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
+                    mock.patch.object(agent_cargo, "master_base", return_value=None), \
+                    mock.patch.object(agent_cargo, "git_dir", return_value=None), \
+                    mock.patch.object(agent_cargo, "claim", claim), \
+                    mock.patch.object(agent_cargo, "run_cargo_captured", return_value=done), \
+                    mock.patch.object(agent_cargo.subprocess, "run", return_value=done), \
+                    mock.patch.object(agent_cargo.time, "monotonic", side_effect=lambda: clock[0]), \
+                    mock.patch.object(agent_cargo.time, "sleep", sleep), \
+                    mock.patch("sys.stdout", out):
+                stack.enter_context(agent_cargo.build_folder(command=holder_cmd))
+                self.assertEqual(agent_cargo._read_holder(str(self.build / "1")), (os.getpid(), holder_cmd))
+                with self.assertRaises(SystemExit) as ex:
+                    agent_cargo._run("test", ["t5418_"])
+        finally:
+            stack.close()
+
+        self.assertEqual(ex.exception.code, 0)
+        self.assertEqual(events, ["wait", "claim"])
+        self.assertIn(f"another build is in this tree's folder: {holder_cmd} (pid {os.getpid()})", out.getvalue())
+        self.assertEqual(agent_cargo.read_runs(log)[0]["wait_s"], 15.0)
+        self.assertIsNone(agent_cargo._read_holder(str(self.build / "1")))
+
+    def test_waiting_line_for_every_folder_and_stale_holder(self):
+        with self.folder("a", command="test a"):
+            waiting = []
+            self.assertIsNone(agent_cargo._take_folder(str(self.build), str(self.trees / "b"), waiting=waiting))
+            self.assertEqual(agent_cargo._wait_note(waiting), "another build is in every folder")
+
+            holder = self.build / "1" / "holder"
+            for payload, age in (
+                (json.dumps({"pid": 99999999, "command": "dead"}), None),
+                (json.dumps({"pid": os.getpid(), "command": "reused"}), 1000),
+                ("{bad json", None),
+            ):
+                holder.write_text(payload, encoding="utf-8")
+                if age is not None:
+                    os.utime(holder, (age, age))
+                self.assertIsNone(agent_cargo._take_folder(str(self.build), str(self.trees / "a"), waiting=waiting))
+                self.assertEqual(agent_cargo._wait_note(waiting), "another build is in this tree's folder")
+
+            with mock.patch.object(agent_cargo, "open", side_effect=PermissionError, create=True):
+                self.assertIsNone(agent_cargo._read_holder(str(self.build / "1")))
+            self.assertEqual(agent_cargo._wait_note(waiting), "another build is in this tree's folder")
+        self.assertEqual(holder.read_text(encoding="utf-8"), "")
 
 
 @unittest.skipUnless(os.name == "nt" and shutil.which("cargo", path=agent_cargo._cargo_env(1)["PATH"]), "needs cargo on Windows")
