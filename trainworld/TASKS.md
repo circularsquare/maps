@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} {waits:the track lead's word on the fix (numbers are in notes/T-8188.md)} A turning train shows twice at a line's end
+- T-8188 [P2] {L:small-fixes} {waits:its plan check (notes/T-8188-plan.md), and part 1 of T-7911 on master (trainGuard.ts)} A turning train shows twice at a line's end
   - Context: Measured, notes/T-8188.md: an old trip is drawn for 180 s after it arrives, but the train's next trip can leave sooner when it was moved for the 90 s least gap. One train then shows twice for 2 to 89 s: about a third of turnarounds on a tight line, at any end.
   - Goal: A line draws as many trains as it runs, and none appears or vanishes at a line's end
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
