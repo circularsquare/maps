@@ -219,7 +219,7 @@ pub const TERRAIN_SURCHARGE: [f64; 4] = [0.0, 0.5, 1.2, 3.0];
 /// over water take `WATER_COST` times their price.
 pub const WATER_SURCHARGE: f64 = 2.5;
 /// The most unbroken water a viaduct or a cut and cover tunnel may cross, m (T-1930): Hangzhou Bay's
-/// rail bridge is 29 km. Bored tunnels have no limit. A cable's is its own (`TrackSpec::water_span_m`).
+/// rail bridge is 29 km. Bored tunnels have no limit.
 pub const WATER_SPAN_MAX: f64 = 30_000.0;
 /// The farthest apart a cable's towers are drawn, m: a guess, real ones stand 150 to 300 m apart.
 pub const TOWER_GAP_M: f64 = 300.0;
@@ -286,7 +286,7 @@ pub struct UpkeepRates {
     pub port: f64,
     pub stop: f64,
     pub bus_station: f64,
-    /// a rider at a train station, underground or not, or a port
+    /// a rider at a train or cable car station, or a port
     pub rider: f64,
     pub rider_stop: f64,
     pub rider_bus: f64,
@@ -310,6 +310,7 @@ pub enum StationRate {
     Station,
     Stop,
     BusStation,
+    Cable,
 }
 /// The economy runs at 100x (T-081; Anita, 2026-10-09): fares and running
 /// costs per game day are this many times the real figures, so a line pays back in about a game
@@ -426,6 +427,13 @@ pub const TRAM_V_CAP_KMH: f64 = 75.0;
 /// T-3004: the share of the terrain surcharge tram track pays, street and off-street (Anita, 2026-11-10).
 pub const TRAM_TERRAIN: f64 = 0.25;
 
+pub enum StationPrice {
+    Rail,
+    LevelSteps(f64),
+    RailShare { ground: f64, share: f64 },
+    Flat(f64),
+}
+
 /// Everything that differs between kinds of track. How a train runs is its type's (`TrainSpec`).
 pub struct TrackSpec {
     /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable cars, 6 maglev). A line runs its stops' highest family's (`TrainType::of_line`).
@@ -437,8 +445,6 @@ pub struct TrackSpec {
     pub min_radius: f64,
     /// Its two tracks are one ring: at a station a train turns back onto the other one (`Network::turn_track`).
     pub ring: bool,
-    /// The most unbroken water it may cross above bored depth, m.
-    pub water_span_m: f64,
     /// Price multiplier per level, -5 to +5 (`at_level`), in the units of `LEVEL_MULT`.
     pub level_mult: [f64; LEVELS],
     /// What terrain (hills, mountains) and what water add to a level's multiplier are scaled by.
@@ -460,9 +466,7 @@ pub struct TrackSpec {
     pub platform_margin_s: f64,
     /// Shortest and longest platform, m.
     pub platform: (u16, u16),
-    /// A stop's flat price at ground, US$M, where it is not the rail formula, and the share of a train station's price it
-    /// has at every other level (None: the flat price with the rail formula's step for the level).
-    pub station_flat: Option<(f64, Option<f64>)>,
+    pub station_price: StationPrice,
     pub station_rate: StationRate,
     /// Blueprint quote row codes for `(double, single)` track (`net::costs`).
     pub quote_rows: (u8, u8),
@@ -489,7 +493,6 @@ const REGULAR: TrackSpec = TrackSpec {
     v_cap_kmh: 160.0,
     min_radius: MIN_RADIUS,
     ring: false,
-    water_span_m: WATER_SPAN_MAX,
     level_mult: LEVEL_MULT,
     terrain_mult: 1.0,
     water_mult: 1.0,
@@ -503,7 +506,7 @@ const REGULAR: TrackSpec = TrackSpec {
     conflict_s: CONFLICT_S,
     platform_margin_s: PLATFORM_MARGIN_S,
     platform: (PLATFORM_MIN, PLATFORM_MAX),
-    station_flat: None,
+    station_price: StationPrice::Rail,
     station_rate: StationRate::Station,
     quote_rows: (2, 1),
 };
@@ -515,7 +518,6 @@ const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
     v_cap_kmh: 320.0,
     min_radius: HSR_MIN_RADIUS,
     ring: false,
-    water_span_m: WATER_SPAN_MAX,
     level_mult: scaled(LEVEL_MULT, HSR_COST),
     terrain_mult: HSR_COST,
     water_mult: HSR_COST,
@@ -529,7 +531,7 @@ const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
     conflict_s: CONFLICT_S,
     platform_margin_s: PLATFORM_MARGIN_S,
     platform: (PLATFORM_MIN, PLATFORM_MAX),
-    station_flat: None,
+    station_price: StationPrice::Rail,
     station_rate: StationRate::Station,
     quote_rows: (HSR_ROW, HSR_ROW + SINGLE_ROW_OFFSET),
 };
@@ -541,7 +543,6 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     v_cap_kmh: 60.0,
     min_radius: TRAM_MIN_RADIUS,
     ring: false,
-    water_span_m: WATER_SPAN_MAX,
     level_mult: STREET_TRAM_MULT,
     // T-2928: half the water street tram track pays (Anita, 2026-11-09)
     terrain_mult: TRAM_TERRAIN,
@@ -556,7 +557,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_flat: Some((4.0, Some(0.2))),
+    station_price: StationPrice::RailShare { ground: 4.0, share: 0.2 },
     station_rate: StationRate::Stop,
     quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
 };
@@ -568,7 +569,6 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     v_cap_kmh: TRAM_V_CAP_KMH,
     min_radius: TRAM_MIN_RADIUS,
     ring: false,
-    water_span_m: WATER_SPAN_MAX,
     level_mult: TRAM_MULT,
     terrain_mult: TRAM_TERRAIN,
     water_mult: 1.0,
@@ -582,7 +582,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_flat: Some((4.0, Some(0.2))),
+    station_price: StationPrice::RailShare { ground: 4.0, share: 0.2 },
     station_rate: StationRate::Stop,
     quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
 };
@@ -596,7 +596,6 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     v_cap_kmh: BUSWAY_KMH,
     min_radius: BUSWAY_MIN_RADIUS,
     ring: false,
-    water_span_m: WATER_SPAN_MAX,
     level_mult: scaled(TRAM_MULT, BUSWAY_COST),
     terrain_mult: TRAM_TERRAIN,
     water_mult: 1.0,
@@ -610,7 +609,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_flat: Some((2.0, None)),
+    station_price: StationPrice::LevelSteps(2.0),
     station_rate: StationRate::BusStation,
     quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
 };
@@ -645,7 +644,7 @@ const RUBBER_TRACK: TrackSpec = TrackSpec {
     ..REGULAR
 };
 
-/// US$7M a km anywhere: only its towers touch the ground. The smallest curve is the busway's, a guess, as are the ramps
+/// US$10M a km anywhere: only its towers touch the ground. The smallest curve is the busway's, a guess, as are the ramps
 /// (27 m a level keeps full speed).
 const CABLE_TRACK: TrackSpec = TrackSpec {
     family: 5,
@@ -654,8 +653,10 @@ const CABLE_TRACK: TrackSpec = TrackSpec {
     v_cap_kmh: 21.6,
     min_radius: BUSWAY_MIN_RADIUS,
     ring: true,
-    water_span_m: 1_000.0,
-    level_mult: [7.0 / BASE_COST_PER_KM; LEVELS],
+    station_price: StationPrice::Flat(10.0),
+    station_rate: StationRate::Cable,
+    upkeep: 0.2,
+    level_mult: [10.0 / BASE_COST_PER_KM; LEVELS],
     terrain_mult: 0.0,
     water_mult: 0.0,
     upkeep_cut: 0.0,
@@ -1430,6 +1431,11 @@ mod kind_tests {
         let prices = |kind| [-2, -1, 0, 1, 2].map(|l| station_cost_k(kind, Lv::of(l), 40, 2, false));
         let flat = [-2, -1, 0, 1, 2].map(|l| 2.0 * (STATION_FIXED_200 + at_level(&STATION_LEVEL_200, l)) / (STATION_FIXED_200 + at_level(&STATION_LEVEL_200, 0)));
         assert_eq!(prices(Busway), flat);
+        for level in [1, 3, 30] {
+            for wet in [false, true] {
+                assert_eq!(station_cost_k(Cable, Lv::of(level), 20, 2, wet), 10.0);
+            }
+        }
         for kind in [StreetTram, Tram] {
             assert!(prices(kind).iter().zip([30.0, 25.0, 4.0, 18.0, 21.0]).all(|(got, want)| (got - want).abs() < 1e-9), "{:?}", prices(kind));
             // part of a level up is part of the way between the two prices; over water it all costs more

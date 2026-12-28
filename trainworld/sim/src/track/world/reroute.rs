@@ -496,7 +496,7 @@ impl TrackWorld {
             }
         }
         let edited = lines.iter().filter(|&&l| self.net.line_ok(l)).filter_map(|&l| self.net.line_path(l).first().map(|&p| super::net::path_edge(p)));
-        issues.extend(alive.iter().copied().chain(edited).find(|&e| self.net.ring_shared(e)).map(|edge| Issue::Tracks { edge }));
+        issues.extend(alive.iter().copied().chain(edited).find(|&e| self.net.ring_shared(e)).map(|edge| Issue::Cable { edge, why: "Shared" }));
         // T-3889: no edit puts a train line on tram track, also a line it only carries (T-5417 leaves those unchecked above)
         let mut on: Vec<u32> = alive.iter().flat_map(|&e| self.net.lines_on_edge(e).iter().copied()).filter(|l| !lines.contains(l)).collect();
         on.sort_unstable();
@@ -757,8 +757,8 @@ impl TrackWorld {
                     geom = Some((self.net.fault_place(*edge, *issue), self.net.built_tracks(*edge)));
                     *edge = from(*edge);
                 }
-                Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => *edge = from(*edge),
-                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => {
+                Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } | Issue::Cable { edge, .. } => *edge = from(*edge),
+                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => {
                     let (a, b) = (from(*e1), from(*e2));
                     (*e1, *e2) = (a.min(b), a.max(b));
                 }

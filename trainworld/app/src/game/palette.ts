@@ -383,6 +383,7 @@ export const MODE_ICON_COLOURS = {
   monorail: "#2f9a8f",
   rubberTyred: "#2d7f96",
   maglev: "#7481d6",
+  cable: "#2186a4",
   bus: "#7c55b0",
   brt: "#9158ad",
   ferry: "#1f736d",
@@ -401,6 +402,7 @@ export const TRACK_TYPE_COLOURS = {
   monorail: MODE_ICON_COLOURS.monorail,
   rubberTyred: MODE_ICON_COLOURS.rubberTyred,
   maglev: MODE_ICON_COLOURS.maglev,
+  cable: MODE_ICON_COLOURS.cable,
 } as const;
 
 /** Letter colour on a line chip: dark on light lines (yellow), white on the rest. */

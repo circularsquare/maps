@@ -285,7 +285,7 @@ export function perDistance(perKm: number): number {
   return us() ? perKm * (M_PER_MILE / 1000) : perKm;
 }
 
-const perUnitText = (perKm: number) => smallMoney(perDistance(perKm));
+export const perUnitText = (perKm: number) => smallMoney(perDistance(perKm));
 /** T-807: "$9 per train-km plus $2 per car-km", in the shown unit. */
 export function runCostRule(m: { runCostTrainKm: number; runCostCarKm: number }): string {
   return t("format.runCostRule", { train: perUnitText(m.runCostTrainKm), car: perUnitText(m.runCostCarKm), unit: distUnit() });

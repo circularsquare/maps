@@ -570,7 +570,7 @@ impl TrackApi {
     pub fn set_line_daily_mode(&mut self, id: u32, on: bool) -> u32 {
         let net = &self.w.net;
         let l = id as usize;
-        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) {
+        if !net.line_ok(id) || !net.line_holds_track(id) {
             return self.refuse(Issue::NoSuchLine { line: id });
         }
         if !on {
@@ -717,7 +717,7 @@ impl TrackApi {
     fn edit_daily_count(&mut self, id: u32, weekend: bool, change: impl Fn(&mut DailySchedule, usize, &Spacing)) -> u32 {
         let net = &self.w.net;
         let l = id as usize;
-        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) {
+        if !net.line_ok(id) || !net.line_holds_track(id) {
             return self.refuse(Issue::NoSuchLine { line: id });
         }
         let ls = self.w.svc.lines.get(l).filter(|ls| ls.ok);

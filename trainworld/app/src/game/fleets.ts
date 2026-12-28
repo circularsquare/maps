@@ -38,7 +38,7 @@ const TABLE: Record<Fleet, { row: number; mode: TransitMode; price: (m: MoneySta
   monorailCars: { row: 8, mode: "monorail", price: () => TRAIN_TYPES.monorail.carPrice },
   rubberCars: { row: 9, mode: "rubberTyred", price: () => TRAIN_TYPES.rubberTyred.carPrice },
   maglevCars: { row: TRAIN_TYPES.maglev.fleet, mode: "maglev", price: () => TRAIN_TYPES.maglev.carPrice },
-  cableCars: { row: 10, mode: "train", price: () => TRAIN_TYPES.cabin.carPrice },
+  cableCars: { row: TRAIN_TYPES.cabin.fleet, mode: "cable", price: () => TRAIN_TYPES.cabin.carPrice },
   buses: { row: 2, mode: "bus", price: (m) => m.busPrice },
   artBuses: { row: 7, mode: "bus", price: (m) => m.artBusPrice },
   smallBoats: { row: 5, mode: "ferry", price: (m) => m.smallBoatPrice },

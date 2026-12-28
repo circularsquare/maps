@@ -13,7 +13,7 @@ import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked,
 import { moneyState } from "../game/money";
 import { Price } from "./MoneyText";
 import { tool } from "../game/ui";
-import type { BlueprintItem, TrackEdge } from "../game/types";
+import type { BlueprintItem, StationInput, TrackEdge } from "../game/types";
 import { constructBlueprints, constructPick } from "../game/lineActions";
 import { edit, world } from "../game/world";
 import { shown } from "../game/pending";
@@ -47,10 +47,12 @@ function quoteSpec(row: number) {
 const LENGTH_ROW: Record<TrackSpec["name"], MessageKey> = {
   regular: "blueprint.lengthLevel", highSpeed: "blueprint.lengthLevel", tram: "blueprint.lengthLevelTram",
   streetTram: "blueprint.lengthLevelStreetTram", busway: "blueprint.lengthLevelBusway", monorail: "blueprint.lengthLevelMonorail",
-  rubberTyred: "blueprint.lengthLevelRubberTyred", maglev: "blueprint.lengthLevelMaglev", cable: "blueprint.lengthLevel",
+  rubberTyred: "blueprint.lengthLevelRubberTyred", maglev: "blueprint.lengthLevelMaglev", cable: "blueprint.lengthLevelCable",
 };
 /** the quote row of tram cars (sim `blueprint_quote`; 14 is a ferry route) */
 const TRAM_CARS = 15;
+// Zero in a station row's track column denotes a flat price (net/costs.rs).
+const FLAT_STATION = 0;
 /** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves */
 const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18;
 
@@ -117,6 +119,9 @@ function rowTip(r: BlueprintItem) {
       const name = spec === TRACK_SPECS.highSpeed ? t("blueprint.hsrTrack") : t("trackInspector.name", { kind: trackLook({ kind: spec.id }) });
       factors.push([name, "", spec.priceScale]);
     }
+  } else if (r.kind === 1 && r.tracks === FLAT_STATION) {
+    base = t("blueprint.baseCostStation", { price: money(r.cost / n), level: lowerWord(levelName(level)) });
+    if (n !== 1) factors.push([t("blueprint.stationsFactor"), String(n), 1]);
   } else if (r.kind === 1) {
     const b = STATION_FIXED_M + stationLevelPart(level);
     base = t("blueprint.baseCostStation", { price: mil(b), level: lowerWord(levelName(level)) });
@@ -173,7 +178,7 @@ export function BlueprintControls() {
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
   let upkeep = 0;
   // the pieces and station levels counted, for the hover, and the regions they are in
-  const paying: TrackEdge[] = [], added: TrackEdge[] = [], stationLevels = new Set<number>(), regions = new Set<string | null>();
+  const paying: TrackEdge[] = [], added: TrackEdge[] = [], stationRates = new Map<string, StationInput>(), regions = new Set<string | null>();
   if (w && m && total > 0) {
     for (const e of w.edges) {
       if (!e.built && !e.off) {
@@ -191,7 +196,7 @@ export function BlueprintControls() {
     for (const s of w.save.stations) if (!s.built && !s.off) {
       const u = nodeUpkeepHere(m, s);
       upkeep += u;
-      if (u > 0 && !s.tram && !s.brt && !s.port) { stationLevels.add(s.level); regions.add(stationZone(s)); }
+      if (u > 0 && !s.tram && !s.brt && !s.port) { stationRates.set(`${s.kind}:${s.level}`, s); regions.add(stationZone(s)); }
     }
     for (const e of [...paying, ...added]) regions.add(edgeZone(w, e));
     for (const [id, { bus }] of Object.entries(w.lineStats)) {
@@ -199,7 +204,7 @@ export function BlueprintControls() {
       upkeep += busUpkeepHere(w, id, m, true) - (bus.built ? busUpkeepHere(w, id, m) : 0);
     }
   }
-  const upkeepLines = m ? [...trackUpkeepLines(paying, m, added), ...new Set([...stationLevels].map((l) => stationUpkeepLine(l, m))), ...upkeepHereLines([...regions].map(zoneCountry))] : [];
+  const upkeepLines = m ? [...trackUpkeepLines(paying, m, added), ...new Set([...stationRates.values()].map((s) => stationUpkeepLine(s, m))), ...upkeepHereLines([...regions].map(zoneCountry))] : [];
   return (
     <div class="blueprint-controls">
       <div class="blueprint-head">

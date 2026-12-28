@@ -49,6 +49,12 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
   Crossing: () => t("issues.crossing"),
   CrossingOverlap: () => t("issues.crossingOverlap"),
+  "Cable:Branch": () => t("issues.cableBranch"),
+  "Cable:Shared": () => t("issues.cableShared"),
+  "Cable:Pair": () => t("issues.cablePair"),
+  "FlatCrossing:Cable": () => t("issues.cableCrossing"),
+  "JoinsOwnOnly:Cable": () => t("issues.cableJoin"),
+  "KeepsKind:Cable": () => t("issues.cableJoin"),
   FlatCrossing: () => t("issues.flatCrossing"), // T-5439: `plan_edges` in sim/src/track/wasm/rebuild.rs
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),

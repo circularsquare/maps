@@ -19,7 +19,7 @@ import { LINE_TYPE_BY_ID } from "./modes";
 import { t } from "../i18n";
 
 /** In bar order: Anita's teal to blueish purple (T-3695). */
-export const TRANSIT_TYPES = ["ferry", "monorail", "tram", "rubberTyred", "maglev", "metro", "train", "hsr", "intercity", "bus"] as const;
+export const TRANSIT_TYPES = ["ferry", "monorail", "cable", "tram", "rubberTyred", "maglev", "metro", "train", "hsr", "intercity", "bus"] as const;
 /** What lines, departures and the statistics tell lines by. */
 export type LineType = typeof TRANSIT_TYPES[number];
 /** What track, stations, the map's Show and owned cars go by: metro and intercity run as trains there. */
@@ -37,6 +37,7 @@ export const TRANSIT_COLOURS: Record<LineType, string> = {
   tram: "#72c2f2",
   rubberTyred: "#2f77c9",
   maglev: LINE_TYPE_BY_ID.maglev.colour,
+  cable: "#32adc8",
   train: "#1e3ce6",
   hsr: "#1d2a8c",
   bus: "#9145d2",

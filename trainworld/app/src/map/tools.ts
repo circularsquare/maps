@@ -28,7 +28,7 @@ import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
-import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationLength, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationLength, stationTemplate, stationTracks, TEMPLATE_CODE, tool, drawingSpacing, trackSettings, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -263,7 +263,7 @@ export class Tools {
       if (this.start) this.reset();
       else this.exit();
     });
-    effect(() => { buildLevel.value; autoRamp.value; trackSettings.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; buildWays.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
+    effect(() => { buildLevel.value; autoRamp.value; trackSettings.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; drawingSpacing.value; buildWays.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
     // T-1929: the worker prices road crossings from the basemap's own zoom 14 tiles; the ghost is
     // asked again when more of them land
     let roadsSent = false;
@@ -294,7 +294,7 @@ export class Tools {
         this.clearPreview();
       }
       this.place();
-    }, () => this.place(), () => this.freeLevel(), () => ({ design: designSpeed.peek(), hsr: highSpeed.peek(), tracks: buildMode(true).count, spacing: trackSpacing.peek() }));
+    }, () => this.place(), () => this.freeLevel(), () => ({ design: designSpeed.peek(), hsr: highSpeed.peek(), tracks: buildMode(true).count, spacing: drawingSpacing.peek() }));
     effect(() => { tool.value; trackSettings.value; snapStreets.value; snapRoads.value; snapRealTram.value; this.streetSwitch(); });
     effect(() => { besideOn.value; this.place(); });
     // T-1260: the touch control bar and the handle that drags the point being previewed

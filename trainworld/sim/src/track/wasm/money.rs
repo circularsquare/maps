@@ -651,6 +651,7 @@ pub(super) fn station_upkeep(n: &Network, i: usize) -> f64 {
     let day = match kind {
         StationRate::BusStation => upkeep_rates().bus_station,
         StationRate::Stop => upkeep_rates().stop,
+        StationRate::Cable => upkeep_rates().port,
         StationRate::Station => {
             let share = if n.one_platform(i as u32) { UPKEEP_ONE_PLATFORM_SHARE } else { 1.0 };
             crate::track::cost::station_upkeep(n.node_level[i]) * share

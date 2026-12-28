@@ -26,6 +26,7 @@ import { GroupPill } from "../GroupPill";
 import { useModalDialog, useOutsideClose } from "../Modal";
 import { useClockQuery, useFirstAsk, useLatestAnswer } from "../useClockQuery";
 import { Chip, Icon, Segmented, Stepper } from "../widgets";
+import { holdsTrack } from "../../game/trainTypes";
 import { capsFrom, limitsFrom } from "./LineInspector";
 import { useChartLinks } from "./MareyChart";
 import { dayViewRow, dayViewStart, TrainTable, useRelated } from "./TrainTable";
@@ -414,7 +415,7 @@ export function SchedulePanel() {
   const lineSt = line && w ? w.lineStats[line.id] : undefined;
   const viewingWeekend = line && lineSt ? dayViewRow(line, lineSt) === 1 : dayKind.value === 1;
   const daily = useClockQuery(
-    line && charted(lineSt, line) ? { what: "lineDaily", line: line.num, weekend: viewingWeekend } : null,
+    line && charted(lineSt, line) && holdsTrack(lineSt.type) ? { what: "lineDaily", line: line.num, weekend: viewingWeekend } : null,
     [line?.num, w?.version, viewingWeekend],
     decodeDaily,
   ) ?? EMPTY_DAILY;
@@ -437,7 +438,7 @@ export function SchedulePanel() {
       };
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
-          mode={!st.bus ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip")}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
+          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip")}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
             <button
               type="button"

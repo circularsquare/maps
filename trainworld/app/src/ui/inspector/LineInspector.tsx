@@ -15,7 +15,7 @@ import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
 import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
 import { specOf } from "../../game/trackKinds";
-import { pickable } from "../../game/trainTypes";
+import { holdsTrack, pickable } from "../../game/trainTypes";
 import { carsAs, carsCap, picksFor, TRAIN_PICKS, type TrainPick } from "../../game/trainPicks";
 import { fleetKind, trainFleet } from "../../game/fleets";
 import { describeIssues } from "../../game/issues";
@@ -158,6 +158,7 @@ export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] 
     const s = v[o + HELD_COL.limitS];
     if (!(s > 0)) return null;
     const kind = v[o + HELD_COL.limitKind];
+    if (kind === -1) return { s, what: null };
     const node = v[o + HELD_COL.limitNode];
     const x = v[o + HELD_COL.limitX];
     const y = v[o + HELD_COL.limitY];
@@ -397,6 +398,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const plats = linePlatforms(l);
   if (!plats.length || !st.cars) return null;
   const { short, platCap } = shortestPlatform(plats), typeCap = TRAIN_TYPES[st.type!].maxCars;
+  if (typeCap <= 1) return null;
   const longest = Math.floor(Math.min(...plats.map((s) => specOf(s).platform[1])) / CAR_M);
   // the most cars now, and with the platforms as long as their track allows
   const cap = carsCap(st.type!, platCap), most = carsCap(st.type!, longest);
@@ -887,7 +889,7 @@ function RailLineInspector({ id }: { id: string }) {
             <Icon.rename />
           </button>
         )}
-        {(editingStops || st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
+        {holdsTrack(st.type) && (editingStops || st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
         {!renaming && !(editingStops && exact) && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}
       </div>
       {renaming ? (

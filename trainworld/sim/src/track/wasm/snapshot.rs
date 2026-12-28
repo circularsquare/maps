@@ -279,31 +279,54 @@ impl TrackApi {
         self.kept_now();
         self.kept.inactive_crossings(&self.w)
     }
-    /// Per cable tower 5 numbers: x, y, heading along the cable (rad), built (1/0), level. One stands at every corner the
-    /// player laid, and between them as few as leave no gap over `TOWER_GAP_M`; a piece's end is halfway between two, so
-    /// pieces joined end to end keep that. At a station the station holds the cable.
+    /// Per cable tower: x, y, heading along the cable (rad), built (1/0), level.
     pub fn cable_towers(&self) -> Vec<f64> {
+        const BEND_M: f64 = 40.0;
         let n = &self.w.net;
         let mut out = vec![];
+        let mut cables = vec![];
+        let mut near = std::collections::HashMap::new();
         for e in (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e)) {
             let i = e as usize;
-            let (len, pieces, vert) = (n.edge_len[i], n.edge_pieces(e), n.edge_vert(e));
+            let len = n.edge_len[i];
             let fit = n.fit_shape(&n.edge_vertices(e));
             let corners = &fit.vert_s[1..fit.vert_s.len() - 1];
-            let gaps = |m: f64| (m / TOWER_GAP_M).ceil();
-            let mut at = corners.to_vec();
-            for w in corners.windows(2) {
-                let k = gaps(w[1] - w[0]) as u32;
-                at.extend((1..k).map(|j| w[0] + (w[1] - w[0]) * j as f64 / k as f64));
-            }
-            if let (Some(&first), Some(&last)) = (corners.first(), corners.last()) {
-                for (from, room, way) in [(first, first, -1.0), (last, len - last, 1.0)] {
-                    let k = gaps(room - TOWER_GAP_M / 2.0).max(0.0);
-                    at.extend((1..=k as u32).map(|j| from + way * room * j as f64 / (k + 0.5)));
+            let mut bends = vec![];
+            for run in corners.chunk_by(|a, b| b - a < BEND_M) {
+                let (first, last) = (run[0], run[run.len() - 1]);
+                let mid = (first + last) / 2.0;
+                bends.push(mid);
+                // A turn just beyond a click already carries that node's tower.
+                for (node, d, offset) in [(n.edge_a[i], first, mid), (n.edge_b[i], len - last, len - mid)] {
+                    if d < BEND_M && d < len - d && n.port_count(node) > 1 {
+                        near.insert(node, (e, offset));
+                    }
                 }
-            } else {
-                let k = gaps(len);
-                at.extend((0..k as u32).map(|j| len * (j as f64 + 0.5) / k));
+            }
+            cables.push((e, bends));
+        }
+        let mut placed = std::collections::HashSet::new();
+        for (e, mut at) in cables {
+            let i = e as usize;
+            let (len, pieces, vert) = (n.edge_len[i], n.edge_pieces(e), n.edge_vert(e));
+            // Measure through a shared end to the neighbouring bend, so the gap across the join counts too.
+            let mut anchors = at.clone();
+            for (node, end, sign) in [(n.edge_a[i], 0.0, -1.0), (n.edge_b[i], len, 1.0)] {
+                let index = if end == 0.0 { 0 } else { anchors.len() };
+                match near.get(&node) {
+                    Some(&(other, offset)) if other != e => anchors.insert(index, end + sign * offset),
+                    Some(_) => (),
+                    None => {
+                        anchors.insert(index, end);
+                        if placed.insert(node) {
+                            at.push(end);
+                        }
+                    }
+                }
+            }
+            for w in anchors.windows(2) {
+                let k = ((w[1] - w[0]) / TOWER_GAP_M).ceil() as u32;
+                at.extend((1..k).map(|j| w[0] + (w[1] - w[0]) * j as f64 / k as f64));
             }
             // a train at the end of a line stands half a platform in
             let stand = |k: u32| n.is_station(k).then(|| if n.port_count(k) == 1 { n.platform_len(k) as f64 / 2.0 } else { 0.0 });

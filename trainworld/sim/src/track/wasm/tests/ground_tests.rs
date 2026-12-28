@@ -305,9 +305,12 @@ fn upkeep_by_kind_and_level() {
     let (uncut, cut) = ([35.0, 50.0, 100.0, 130.0], [15.0, 30.0, 80.0, 110.0]);
     let rows = [
         (Regular, cut), (HighSpeed, [32.5, 55.0, 130.0, 175.0]), (StreetTram, [11.0, 20.0, 50.0, 68.0]), (Tram, [25.0, 40.0, 90.0, 120.0]),
-        (Busway, uncut), (Monorail, cut), (RubberTyred, cut), (Cable, uncut), (Maglev, [85.0, 130.0, 280.0, 370.0]),
+        (Busway, uncut), (Monorail, cut), (RubberTyred, cut), (Cable, [7.0, 10.0, 20.0, 26.0]), (Maglev, [85.0, 130.0, 280.0, 370.0]),
     ];
     assert_eq!(rows.map(|r| r.0), TrackKind::ALL);
+    for level in [1, 3, 5] {
+        assert_eq!(track_upkeep(1.0, track_upkeep_km(level, level), tracks_share(2), Cable) * ECONOMY, 10_000.0);
+    }
     for (kind, want) in rows {
         for (level, want) in [0, 1, -1, -2].into_iter().zip(want) {
             for (tracks, share) in [(2, 1.0), (1, 0.6)] {

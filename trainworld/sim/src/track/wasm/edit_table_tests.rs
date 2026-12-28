@@ -647,7 +647,14 @@ fn t7883_what_a_cable_refuses() {
     let from = at_node(&a, last);
     assert_eq!(draw(&mut a, TrackKind::Cable, from, at(3200.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
     let (on, end) = (piece_near(&a, 2600.0, 0.0), node_near(&a, 3200.0, 0.0));
-    assert_eq!(a.add_station_as(2, on, 2600.0, 0.0, 20, "Mid".into(), TEMPLATE_SIDE, 2, 2600.0, 0.0), 0, "{}", a.issue_kinds());
+    let preview = a.preview_station_pick(on, 2600.0, 0.0, 20, TEMPLATE_ISLAND, 4, 2600.0, 0.0);
+    assert_eq!(preview, a.preview_station_pick(on, 2600.0, 0.0, 20, TEMPLATE_SIDE, 2, 2600.0, 0.0));
+    assert_eq!((preview[0], preview[2], preview[3]), (1.0, 2.0, 0.0));
+    assert_eq!(a.add_station_as(2, on, 2600.0, 0.0, 20, "Mid".into(), TEMPLATE_ISLAND, 4, 2600.0, 0.0), 0, "{}", a.issue_kinds());
+    let mid = a.last_stations()[0];
+    assert_eq!(a.w.net.station_build_price(mid), 10.0);
+    assert_eq!(crate::track::wasm::station_upkeep(&a.w.net, mid as usize) * 1e6, 2_000.0);
+    assert_eq!(a.w.net.station_tracks(mid), 2);
     let further = [a.last_stations()[0], tool_station(&mut a, end, 20, "End")];
     assert_eq!(draw(&mut a, TrackKind::Cable, at(3600.0, 0.0, 1.0), at(4200.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
     let apart = [node_near(&a, 3600.0, 0.0), node_near(&a, 4200.0, 0.0)];
@@ -656,32 +663,46 @@ fn t7883_what_a_cable_refuses() {
         let id = a.new_line_id();
         a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, format!("L{id}"))
     };
-    for s in [stops, other, rail_stops, rail_stops] {
+    let bill = a.w.net.blueprint_cost_items();
+    let stations: Vec<_> = bill.chunks_exact(7).filter(|r| r[0] == 1.0 && r[1] == 1.0).collect();
+    assert_eq!(stations.len(), 2, "{stations:?}");
+    assert!(stations.iter().any(|r| r[5] == 6.0 && r[6] == 60.0), "{stations:?}");
+    let cable_line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(cable_line, &stops[..1], 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
+    assert!(a.w.net.line_path(cable_line).is_empty());
+    assert_ne!(a.set_line_exact(cable_line, true), 0);
+    assert_eq!(a.set_line_with_trains(cable_line, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
+    for s in [other, rail_stops, rail_stops] {
         assert_eq!(line(&mut a, s), 0, "{}", a.issue_kinds());
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
 
-    let is_tracks = |i: &Issue| matches!(i, Issue::Tracks { .. });
-    let is_flat = |i: &Issue| matches!(i, Issue::FlatCrossing { .. });
+    assert!(a.passing_cost(&[further[0]]).is_nan());
+    assert_ne!(a.add_passing_tracks(&[further[0]]), 0);
+    assert_ne!(a.set_line_daily_mode(cable_line, true), 0);
+    assert_ne!(a.set_line_daily_count(cable_line, 2, false), 0);
+    let is_pair = |i: &Issue| matches!(i, Issue::Cable { why: "Pair", .. });
+    let is_branch = |i: &Issue| matches!(i, Issue::Cable { why: "Branch", .. });
+    let is_shared = |i: &Issue| matches!(i, Issue::Cable { why: "Shared", .. });
+    let is_flat = |i: &Issue| matches!(i, Issue::FlatCrossing { cable: true, .. });
     type Try<'a> = Box<dyn Fn(&mut TrackApi) -> u32 + 'a>;
     type Why<'a> = Box<dyn Fn(&Issue) -> bool + 'a>;
     let cable = |from: [f64; 5], to: [f64; 5], tracks: u8| -> Try { Box::new(move |a| draw(a, TrackKind::Cable, from, to, tracks)) };
     let rail = |from: [f64; 5], to: [f64; 5]| -> Try { Box::new(move |a| draw(a, TrackKind::Regular, from, to, 2)) };
     let refused: Vec<(&str, Try, Why)> = vec![
         ("a third track", Box::new(|a| a.add_track(&[e], 1)), Box::new(|i| matches!(i, Issue::AddTrack { .. }))),
-        ("one track taken away", Box::new(|a| a.delete_tracks(&[e], &[0])), Box::new(is_tracks)),
-        ("one track drawn", cable(at(0.0, 3000.0, 1.0), at(1000.0, 3000.0, 1.0), 1), Box::new(is_tracks)),
-        ("both tracks one way", Box::new(|a| a.set_tracks_way(&[e], &[0], &[1])), Box::new(is_tracks)),
-        ("a track both ways", Box::new(|a| a.set_tracks_way(&[e], &[0], &[3])), Box::new(is_tracks)),
-        ("a branch at a point", cable(onto, at(1800.0, 500.0, 1.0), 2), Box::new(is_tracks)),
-        ("a branch planned mid-piece", cable([2.0, e as f64, 500.0, 0.0, 1.0], at(1300.0, 500.0, 1.0), 2), Box::new(is_tracks)),
-        ("a second line", Box::new(|a| line(a, stops)), Box::new(is_tracks)),
-        ("a second line further along", Box::new(|a| line(a, further)), Box::new(is_tracks)),
-        ("two cables with a line each joined", Box::new(|a| { let ends = [end, apart[0]].map(|n| at_node(a, n)); draw(a, TrackKind::Cable, ends[0], ends[1], 2) }), Box::new(is_tracks)),
+        ("one track taken away", Box::new(|a| a.delete_tracks(&[e], &[0])), Box::new(is_pair)),
+        ("one track drawn", cable(at(0.0, 3000.0, 1.0), at(1000.0, 3000.0, 1.0), 1), Box::new(is_pair)),
+        ("both tracks one way", Box::new(|a| a.set_tracks_way(&[e], &[0], &[1])), Box::new(is_pair)),
+        ("a track both ways", Box::new(|a| a.set_tracks_way(&[e], &[0], &[3])), Box::new(is_pair)),
+        ("a branch at a point", cable(onto, at(1800.0, 500.0, 1.0), 2), Box::new(is_branch)),
+        ("a branch planned mid-piece", cable([2.0, e as f64, 500.0, 0.0, 1.0], at(1300.0, 500.0, 1.0), 2), Box::new(is_branch)),
+        ("a second line", Box::new(|a| line(a, stops)), Box::new(is_shared)),
+        ("a second line further along", Box::new(|a| line(a, further)), Box::new(is_shared)),
+        ("two cables with a line each joined", Box::new(|a| { let ends = [end, apart[0]].map(|n| at_node(a, n)); draw(a, TrackKind::Cable, ends[0], ends[1], 2) }), Box::new(is_shared)),
         // (only the joint: the two lines on the train track are none of the cable's)
         ("a cable from train track", Box::new(|a| { let from = at_node(a, rail_end); draw(a, TrackKind::Cable, from, at(2000.0, -3000.0, 1.0), 2) }), Box::new(|i| matches!(i, Issue::JoinsOwnOnly { .. }))),
         ("ground level", cable(at(0.0, 3000.0, 0.0), at(1000.0, 3000.0, 0.0), 2), Box::new(|i| matches!(i, Issue::Geom { issue: crate::track::geom::GeomIssue::LevelRange(_), .. }))),
-        ("1.2 km of water", cable(at(4500.0, 0.0, 1.0), at(6700.0, 0.0, 1.0), 2), Box::new(|i| matches!(i, Issue::WaterTooLong { .. }))),
         ("train track across it", rail(at(500.0, -600.0, 1.0), at(500.0, 600.0, 1.0)), Box::new(is_flat)),
         ("a cable across train track", cable(at(500.0, -3600.0, 1.0), at(500.0, -2400.0, 1.0), 2), Box::new(is_flat)),
     ];
@@ -694,12 +715,16 @@ fn t7883_what_a_cable_refuses() {
         } else if a.issues.is_empty() || !a.issues.iter().all(why) {
             wrong.push(format!("{name}: {:?}", a.issues));
         }
+        if *name == "a cable across train track" {
+            assert_eq!(a.issue_kinds(), "FlatCrossing:Cable");
+        }
         assert_eq!(a.save(), before, "{name}");
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     let allowed = [
         ("train track a level over it", rail(at(500.0, -600.0, 2.0), at(500.0, 600.0, 2.0))),
         ("a cable a level over train track", cable(at(500.0, -3600.0, 2.0), at(500.0, -2400.0, 2.0), 2)),
+        ("1.2 km of water", cable(at(4500.0, 0.0, 1.0), at(6700.0, 0.0, 1.0), 2)),
         ("900 m of water", cable(at(7500.0, 0.0, 1.0), at(9400.0, 0.0, 1.0), 2)),
     ];
     for (name, go) in &allowed {

@@ -1,7 +1,7 @@
 // The Money tab: cash, the ledger, the fare curve and the fleet.
 
 import { FareLimitNote } from "./MoneyText";
-import { boatRunRule, busRouteRule, busRunRule, currencySpec, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, trainKind, upkeepHereLines, upkeepLines } from "../game/format";
+import { boatRunRule, busRouteRule, busRunRule, currencySpec, distUnit, perUnitText, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, trainKind, upkeepHereLines, upkeepLines } from "../game/format";
 import { roundTo } from "../game/currency";
 import { borrow, repay, setFareBus, setFareCityScale, setFareFerry, setRailFare, setFareRef, setFareScale, setFareTransfer, stationsById, world } from "../game/world";
 import { LOAN_AMOUNTS, LOAN_RATE, LOAN_TERM, loanAllowed, loanBalance, loanPayment, loanProfit, type Loan } from "../game/loan";
@@ -267,7 +267,8 @@ function fleetCostTip(m: MoneyState, f: Fleet): string {
   const price = money(fleetStock(m, f).price * 1e6);
   const boat = (b: Boat) => t("moneyTab.boatTip", { price, rule: boatRunRule({ runCostBoatKm: boatRunKm(m, b) }), port: money(m.portPrice * 1e6) });
   switch (f) {
-    case "cars": case "cableCars": return t("moneyTab.carTip", { price, rule: runCostRule(m) });
+    case "cableCars": return t("moneyTab.cableCarTip", { price, cost: perUnitText(trainKind(m, "cabin").runCostTrainKm), unit: distUnit() });
+    case "cars": return t("moneyTab.carTip", { price, rule: runCostRule(m) });
     case "fastCars": return t("moneyTab.hsCarTip", { price, rule: runCostRule({ runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm }) });
     case "tramCars": return t("moneyTab.tramCarTip", { price, rule: runCostRule(m) });
     case "monorailCars": return t("moneyTab.monorailCarTip", { price, rule: runCostRule(trainKind(m, "monorail")) });
