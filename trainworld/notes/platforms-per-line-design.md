@@ -69,6 +69,8 @@ use the bottom 2 tracks to turn. other people are probably also making this sort
 - **Crossovers:** one X on the double, before it widens, lets trains reach all seven and get back from all seven. That is "the fewest" in D2: laid once, and more platforms cost no more crossovers. A chain of
   crossovers between neighbours is only for stations where no such X fits within 450 m.
 - **The price of it:** all trains go through that one X, so at some number of trains it is the limit, not the platforms. Capacity has to count that and say so.
+- **Any set of platforms can be chosen.** Hers, 12-28: "would pairing make it so that you can't choose any pair of platforms? thats slightly annoying / would be confusing to players." So a track's partner plays no
+  part in turning back: not in what can be clicked, what is used together, the default, or where crossovers go.
 - **The default pair** is two free platforms side by side, sharing an island where there is one, not a track and its partner.
 
 ## The signs
