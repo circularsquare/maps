@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code (2026-12-28): One line drawing is left in the code; the ?places switch, the middle pull and shared_mid are gone.
+- T-8150 [P2] {L:checks} The board shows built work until it has landed (2026-12-28): The board keeps a finished piece of work under Waiting to land until it is on master, and shows it while it lands. Close check (Neon): done.
+- T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode (2026-12-28): A station length set on Auto goes for every kind of station, or the closest that kind allows. A kind's own length counts only when you pick that kind. Close check (Astra): done.
+- T-8149 [P2] {L:small-fixes} The page shows the pink train while its scripts load (2026-12-28): While the page loads you see the loading card with the pink train, the word Loading and its bar, and the game's own card takes over without a jump. Close check (Neon): done.
 - T-7751 [P2] {L:track-simplify} No automatic crossover stays that its line doesn't use (2026-12-28): A waypoint trip looks near by first, then at new crossovers, and crossovers the line doesn't use come off. Rest: T-8125. Close check (Neon): done.
 - T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute (2026-12-28): A waypoint trip looks near by first, then at new crossovers, and crossovers the line doesn't use come off. Rest: T-8125. Close check (Neon): done.
 - T-8106 [P3] {L:track-simplify} A waypoint stays after the stop before it (2026-12-28): One short rule finds a waypoint's place. A one way loop can be turned round past any waypoint; if trains can't run it then, the line stops and says why. Close check (Neon): done.
