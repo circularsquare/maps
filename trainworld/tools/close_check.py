@@ -491,7 +491,10 @@ def review(r, tid, tree, *, ask=None, hold=False, reviewer=None, notes=None):
             "it on the VERDICT line.",
             "For each fix in the change, ask whether it treats the place a fault showed (one more case, guard, "
             "flag or branch) instead of its cause; if so, start that finding with PATCH:, name the cause, and "
-            "the one rule or stored fact that would remove it."]
+            "the one rule or stored fact that would remove it.",
+            "Does the change skip a check or a refusal (a continue, return, exempt or early yes)? Name every case "
+            "it now lets through that it didn't before. It may let through only the case it was made for, with a "
+            "test that a neighboring case is still refused; anything wider is a finding."]
     if ask:
         text.append(ask)
     text.append("Number findings (1. ...). End with exactly VERDICT: PASS or VERDICT: FIX <numbers> "

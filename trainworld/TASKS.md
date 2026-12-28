@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} {waits:its plan check (notes/T-8188-plan.md), and part 1 of T-7911 on master (trainGuard.ts)} A turning train shows twice at a line's end
+- T-8188 [P2] {L:small-fixes} {waits:part 1 of T-7911 on master (trainGuard.ts); then Opus, plan checked} A turning train shows twice at a line's end
   - Context: Measured, notes/T-8188.md: an old trip is drawn for 180 s after it arrives, but the train's next trip can leave sooner when it was moved for the 90 s least gap. One train then shows twice for 2 to 89 s: about a third of turnarounds on a tight line, at any end.
   - Goal: A line draws as many trains as it runs, and none appears or vanishes at a line's end
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -374,7 +374,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
   - Goal: A fifth waypoint between two stops goes in like any other
-- T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track (taking, 2026-12-28, agent t8133)
+- T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track
   - Context: Second landing of T-7763's plan (the first is on master). The page still chooses station or track and gets it wrong in rare places: a platform past a joint, a very short stretch between two cuts, a station not drawn at this zoom. Section 5 has three small extras that wait for Anita. Plan: notes/T-7763-plan.md
   - Goal: Pointing at a platform always means that station, and a delete never takes a station away from the pointer
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
@@ -461,9 +461,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
-- T-8186 [P2] {L:track-rework} {waits:the track lead's new plan: Anita wants such track refused (12-28); the count of skipped crossings comes first} Track passing under another near a station holds trains there
-  - Context: Second half of T-8185, Anita's Tong Mi. Her red double is 5.7 m under a yellow single where they cross, 105 m north of node 35. The game wants 8 m, so it counts a crossing, at the station's mouth: 5 min 4 s of delay. Clear, refused, or marked elsewhere: track lead, then Anita. Measured in notes/T-8185.md.
-  - Goal: Where tracks near a station pass under each other, the game says what is wrong, or nothing is
+- T-8186 [P2] {L:track-rework} {waits:the track lead's new plan: Anita wants such track refused (12-28); the count of skipped crossings comes first} Track crosses under a level apart beside a junction
+  - Context: T-7617 (live since 0.5.2) lets it through by accident; at Tong Mi trains wait 5 min for track 5.7 m below. Anita 12-28: we should refuse it. notes/T-8186-plan.md.
+  - Goal: Such track is refused, as everywhere else. Built track stays.
+- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
+  - Context: T-7617's exception for a junction's own crossing skipped the height check too, so track under a level apart went live. Look at every place that skips a track check whole. Anita 12-28: never stop refusing by overriding all refusals.
+  - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -508,7 +511,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners
+- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners (taking, 2026-12-28, agent t7182)
   - Context: The walk (checks/walk.mjs) has not run since 12-15: its guard against newer commits stops it on nearly every build. Fix that, and let it read the drawing banners on three held saves. Simpler form from notes/T-7182-check.md, about 40 lines. Would not have caught T-8185. Plan: notes/T-7182-plan.md
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
