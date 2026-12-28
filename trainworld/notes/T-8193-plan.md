@@ -1,94 +1,86 @@
 # T-8193 and T-8194 plan: real networks' station names and stop order
 
-**Where this differs from what was asked**
-- Names have two separate faults. The wrong names come from the game's joining rule, fixed in the save writer. The blank names come from the extract.
-- Order has four causes, all in our reading of OSM (`realauto.py`). The worst affected city wasn't one of the eight opened: **Bangkok's Silom Line stops at
-  3 of its 14 stations** (National Stadium, Siam, Bang Wa), because its other stops are listed without a role and we skip those.
-- T-8191 goes in the same rebuild. T-8195 doesn't: its train station isn't in our copy of OSM.
+**Players see these now**, in shipped cities. The missing stations and the bus stops were looked up in the shipped saves; order and track come from today's extract.
 
-**How it was counted.** Offline, on the 40 extracts and networks in `artifacts/trainworld/scratch/cities40/realnet/` and noritetsu's local OSM tables. A trial of
-the order rule ran on the relations with 3 or more stops: 2,276 with the rule as planned; the 173 that hold stops our extract added only had an earlier version
-of the order test. Nothing was built. Scripts are in `artifacts/trainworld/scratch/t8193/`: `rule3.py` (order, line ends, blank roles; it loads `rule.py`;
-results `r3.json`, read with `show2.py`), `names.py`, `un2.py` (unnamed stops), `blank.py`.
+| City | Fault |
+|---|---|
+| Nagoya | 43 stations missing. Kintetsu Nagoya Line locals stop at 17 to 19 of 44, without Nagoya itself; Yamada Line at 4 or 5 of 14; nine stations of the Akechi Line have no name |
+| Shanghai | 38 missing: Songjiang trams T1 and T2 stop at 4 or 5 of 23 and 37 |
+| Suzhou | 26 missing: tram lines 1 and 2 aren't there at all |
+| Nanjing | 18 missing: Hexi tram stops at 5 of 13, Qilin tram at 3 of 13 |
+| Osaka | 11 missing: the subway north of Esaka to Minoh-Kayano (6 stations, a line of its own in OSM), four on the coast trains, Hankai trams. Yamatoji Line stops short of Nara and Kamo one way |
+| Delhi, Taipei, Chengdu, Beijing | 8 missing on the Ring Railway; 6 (Danhai tram's coast branch, Hsinchu); 6 on metro 30; 5 on metro 18 |
+| Berlin, Melbourne, and 1 each in Hong Kong, Moscow, Sapporo, Zhengzhou | 4 (Rostock, Güstrow); 4 (Bendigo, Echuca, Swan Hill, Wyndham Vale) |
+| Xi'an | Metro 3, 4, 6, 10 and 14 have no track in our extract and are laid straight from station to station |
+| Beijing, Shenzhen, Nanjing, Osaka | Metro 6 and 16, 5 and 11, 3, and Kyoto's Tozai Line call at a bus stop |
+| Guangzhou, Nagoya, Fukuoka, Hiroshima, Melbourne, Wuhan | Lines that zigzag: Zhaoqing to Huadu runs 300 to 400 km for 198, the Tokaido Main Line, Chikuhi, Hitahikosan, Kure, Kabe, Bendigo |
+| Berlin, Moscow, Melbourne and 10 more | 54 joined stations go by a tram stop's or smaller station's name (Landing 2) |
+
+**Where this differs from what was asked**
+- Names have two faults. The wrong names come from the game's joining rule and are fixed in the save writer. The blank names come from the extract.
+- Order and missing stops have one cause: `realauto.py` trusts how OSM lists a route (role words, order of ways, order of stops) where it should read the track and the
+  station itself. Bangkok's Silom Line stops at 3 of its 14 stations for that reason.
+- T-8191 and T-8195 (Montreal's downtown terminus) go in too. T-8195 needs no newer extract: OSM lists Lucien-L'Allier as an entry platform, which 1a now reads.
+
+**How it was counted.** `notes/T-8193/trial.py` ran today's `cut` and the same `cut` with landing 1's rules patched in, over all 74 OSM cities (the 40, and the 34 others shipped), on noritetsu's local
+tables. No downloads, no builds. All 74 had tables. Added stops, blank roles and single ones are in it, and dead or unopened stations are out.
+- **5,145 lines and directions; 270 change their stops** (159 of them in shipped cities), 42 of those in a truly different order. 8 are newly admitted, 1 goes (Xi'an's sightseeing tram). 22 cities don't change.
+- 29 loops: 22 closed ones stay as listed, 17 of them with their closing stop, 4 with a gap stay as listed, and 3 are put in order (1b).
+- **Every changed line, old and new, is in `notes/T-8193/changes74.txt`.** I read them for the track's own order and length, not against timetables. They are right except the five under "Still wrong".
 
 ## Invariant
 1. A joined station goes by the name of its most important trains: train, then metro, then light rail and monorail, then tram.
 2. No station in a built network is blank.
-3. A line calls at its stops in the order they lie along its own track, and at none its track doesn't reach.
+3. A line calls at every station OSM lists for it, once per time its track passes there, in the order they lie along that track, and at none its track doesn't reach.
 
-## Landing 1: the extract (T-8194, and T-8193's blank names)
+## Landing 1: the extract (T-8194, T-8195, and T-8193's blank names)
 
-**Why Bendigo zigzags.** Relation 1825957 lists its 301 ways out of order, with 67 breaks. `chain` joins them in list order, which gives a 1,414 km line for a
-route of about 136 km. `tidy_stops` then sorts the stops along that, so our own tidying made the order. Its sisters 3007322 and 3007323 list Macedon,
-Kyneton, Woodend that way in OSM, and with 4 and 5 stops they stay so. The city end is missing because Southern Cross is listed as a platform area, which our tables lack.
+**The pattern is `notes/T-8193/trial.py`**: `roles` (1a), `names` (1e), `route_line` with `Walk` and `improve` (1b, 1c), `add_ends` (1d). The `sub(...)` lines show where each goes in `cut`. The rules below are settled.
 
-**1a. A node that is a railway stop counts as a stop when its role is blank or `station`.** Node tags decide: `railway` = stop, station, halt or tram_stop. Platform roles
-keep today's rule. The same station listed twice (same name within `PLACE_M`, accents and case ignored) counts once.
-- Gains stops: Bangkok Silom (11 of 14), Blue (9 of 39 members) and Yellow (3 of 23); Melbourne V302 and V304 (Clarkefield, Riddells Creek); Boston CR-Newburyport;
-  Rome FL5 (Aurelia) and the Roma-Firenze train; Bucharest trams 1, 10 and 41, and one train.
-- Relations with no stop role at all can now come in: Bangkok's Light Red Line and airport shuttle, Kolkata trams 12 and 17, two unnamed Kunming trains, and a few that
-  today's drop rules should still refuse (`blank.txt`). **The builder lists each new line in the report.**
+**1a. Roles are read once, at the top of `cut`, and written out as `stop`, so every later reader (`cut`, `finish_routes`, `realnet.load_osm`) sees the same thing.**
+- **A listed station counts once, whatever its role.** Blank and `station` roles count when the node's `railway` is stop, station, halt or tram_stop. A platform counts when the route lists stops
+  too but none of them is that station (the same name within `PLACE_M`, accents and case ignored, or any stop within 60 m).
+- Left out: no name, or tagged disused, proposed, construction or abandoned, or `UNOPENED`.
+- **A route with fewer than two stops by role**, which today never gets in, comes in when it has 3 or more stations, at least one that no other route serves (none stops there by name, and none of its own kind
+  within 200 m), and its name, ref and service don't match `SKIPS_STOPS`. For the name use `name:en` first: company names in Japanese match by accident. New: Bangkok's Light Red Line, Osaka's subway to Minoh-Kayano, Suzhou trams 1 and 2, Taipei's Danhai coast branch. Kept out: airport people movers, Kolkata 12 and 17, and repeats of lines already there.
+- **A way counts as track whatever its role**, except platform roles and `inactive`. Xi'an's metro ways have the role `route`, so five lines have no track and run straight between stations.
+  This also lets the heritage rule see Melbourne's Puffing Billy and Xi'an's sightseeing tram: the first stays out, the second goes.
+- `route_drop`'s airport shuttle rule covers every kind but tram (today light rail and monorail). No line in the 74 is lost by it.
 
-**1b. One function gives a route its track and its stop order**, in place of `chain` followed by the sort in `tidy_stops`.
-- **Ways that join end to end as listed:** the joined line, as today. If the stops already run forward along it (300 m of slack), nothing changes.
-- **Otherwise** (a break, a missing way, or stops that don't run forward): make a graph of the route's ways, with each stop put on its nearest way within 300 m. Distances run
-  along the track, or 1.3 times the straight line where no track joins two stops. Take the shortest order through all stops, if it saves over 600 m. Direction is the one
-  the relation lists more often. The route's line is then the walk between those stops, so `shapes` (geometry and the measured side) stops being scrambled too.
-- **A ring keeps its order.** It is a ring when the found order's two ends are nearer than half its length by track, or a fifth in a straight line. Kyiv's urban ring measures
-  0.05 and Riyadh's campus monorail 0.19; the next is about 0.56. My trial used 0.15, so `r3.json` still lists Riyadh; it shouldn't change.
-- This replaces three limits that hid faults: under 4 stops (Kolkata), 90% of stops near the track (Boston), and 1.1 times longer (Mumbai).
+**1b. One function gives a route its track and its stop order** (`route_line`), in place of `chain` followed by the sort in `tidy_stops`. In this order:
+1. **Ways joining end to end:** `retrace_half` first (only if every stop is on the half), so an out-and-back isn't taken for a ring. If the stops already run forward along the line, 300 m of slack, nothing changes.
+2. **A closed ring** keeps its list, closing stop included. If its stops don't run round it in order, they are sorted by place around it, starting at the first. That happens to three: Bucharest
+   trams 1 and 10 (their blank-role stops are listed last) and Hiroshima's outer loop (Matoba-cho).
+3. **Joined up, all ways in our tables, stops out of order:** sorted by place along the line, if that saves over 600 m.
+4. **A gap or a missing way:** a graph of the ways, each stop on its nearest way within 300 m. Distance is along the track, but 1.3 times the straight line where the track is over 2.5 times the straight
+   line and over 2 km, or doesn't connect (parallel tracks that meet far away scrambled the Tokaido Main Line). Shortest order by reversing runs and moving runs of 1 to 3 stops. Used if it saves over
+   600 m and over 8%: Montreal's 12 was put wrong for 6%, and the smallest right one saves 10%. The line drawn is the walk between those stops, so geometry and the measured side stop being scrambled.
+5. **A ring with a gap** keeps its list: the found order's ends are nearer than half its length by track, or 0.28 of it in a straight line. Kept: Kyiv's urban ring, Delhi Ring Railway, Sapporo's outer
+   loop, Riyadh's campus line (0.24). The next is Taipei's Pingxi line at 0.32, which isn't a ring.
+- Direction is the one the relation lists more often. Chengdu tram T2 comes out reversed; both ways run, so nobody sees it.
+- **A line that passes a station twice calls twice**: Bangkok Blue at Tha Phra, Hamburg U3 at Barmbek, Brussels S10 at Jette, Delhi Pink at Maujpur. Today's sort removed the second call. The game already runs such lines.
 
-**1c. A stop over 1 km from the route's track goes**, when every way of the route is in our tables and under a third of its stops are that far. Otherwise it stays: Bengaluru's
-Yellow Line and one Caltrain relation have most of their stops off a half-mapped track.
+**1c. A stop off the line's track goes**, only when every way is in our tables: over 300 m if at most a tenth of its stops are, over 1 km if under a third are. A terminus just past the track's end, up to
+1.5 km, stays. Otherwise all stay (Bengaluru Yellow, one Caltrain relation: half-mapped track).
 
-**1d. A train or metro line runs to the end of its track.** When the track goes on past the first or last stop, and a named station of the same kind lies within 400 m of its end and
-over 1 km from every listed stop, that station is added. The end must lie beyond the last stop, seen from the other end; this refuses Vienna REX7 at St. Marx, a break mid-line.
-Skip stations that belong to another kind of train (Budapest's HEV stop beside G43 and S36).
+**1d. A train or metro line runs to the end of its track.** A named, open station within 400 m of the track's end, over 1 km from every listed stop and beyond the last one, is added. It must pass the
+network and kind test `track_stops` uses. The farthest wins (Southern Cross, not North Melbourne).
 
-**1e. An unnamed stop's name**, first that answers:
-1. the nearest named stop or station of the same kind of train, within 250 m for trains and metro, 100 m for trams and light rail;
-2. train and metro only: the nearest named stop of any kind within 250 m;
-3. none: a tram or light rail stop goes. A train or metro stop fails the build's check, which prints its place, so a blank can't ship.
+**1e. An unnamed stop** takes the nearest name of its own kind within 250 m (100 m for tram and light rail); train and metro then take any kind within 250 m. With no name it goes, and the build report
+lists it with its place. If the line already calls at the station found, it goes too. After this none of the 74 has a blank (today 164 calls, 108 in shipped cities). Gone without a name: Melbourne trams 9,
+Nanjing metro 6 one, Nagoya's Mikawa Line one. Those are the lie: a player sees a longer gap there.
 
-If the line already calls at the station found, the nameless stop is a second point of it and goes. This takes over the ends-only rule at the bottom of `tidy_stops`. OSM's stop areas
-("parent station") aren't in our tables; the nearest station node gives the same answer in every case here.
+**1f. The pass that adds stops from the track takes rail stops only.** Today `track_stops` accepts any `stop_position`, so Beijing metro 6 and 16, Shenzhen 5 and 11, Nanjing 3, Milan M3, Tashkent 3 and Kyoto's Tozai Line call at bus stops. A stop without a `railway` tag now needs a yes for
+the route's own kind (`train=yes`). Barcelona, Boston, Vienna and Bangkok keep theirs.
 
-All 40 unnamed stops, by this rule:
+**The four that flagged:** Kolkata 4 and 11 and Boston CR-Franklin were real faults. Milan RE2 is right as it is.
 
-| What happens | Stops |
-|---|---|
-| Named (22 train and metro) | Washington 8 (Minnesota Avenue, Deanwood, Cheverly twice, Landover, Capitol Heights, Addison Road, Morgan Boulevard), Hamburg 3 (Fresenburg, Altengörs, Fahrenkrug), Melbourne's Wyndham Vale twice, Rome's Frascati and Albano Laziale, Budapest's Nagyirtáspuszta and Feketevölgy, Stockholm's Arlanda central, Manchester Piccadilly, Mumbai's Matunga Road, Rio's Engenheiro Rubens Paiva, Riyadh's Al Yarmuk |
-| Named (4 tram) | Kyiv 1, Melbourne 3 |
-| Goes, the line already stops there | Montreal exo2 beside Montréal-Ouest, Melbourne trams 4 |
-| Goes, no name near | Melbourne trams 9 (routes 30, 57 and 59) |
-
-The 9 are the lie in this plan: some are real stops, such as route 57's between Stops 28 and 30, and our OSM tables hold no tags for them. A player sees one longer gap between tram stops.
-
-**Every line the order rule changes** (28 of 2,276 relations, 18 lines):
-
-| City | Lines |
-|---|---|
-| Boston | CR-Franklin (6 of its patterns: Foxboro trains lose Forge Park, Franklin, Norfolk and Back Bay, which their track doesn't reach; Islington moves into place); CR-NewBedford (loses Lakeville) |
-| Bucharest | trams 14 and 55 (Mecet was last, 7 km back) |
-| Dalian | trams 201 and 202 |
-| Kolkata | trams 1, 4 and 11 (Belgachia is beyond Shyambazar) |
-| Lisbon | tram 15E (Santo Amaro and Junqueira swap) |
-| Melbourne | Northern Victoria: V300, V302, V304 |
-| Mumbai | Harbour (Tilak Nagar before Chembur), Central (Khardi before Thansit) |
-| Prague | tram 94 (Podkovářská before Kabešova) |
-| Rome | tram 19 (both ways), FL1 (Fidene before Nuovo Salario), FL3 (Tuscolana), FL5 (Trastevere before Tuscolana and Termini) |
-
-**Lines that gain an end station by 1d** (8): Melbourne Northern Victoria (Southern Cross), Boston CR-Franklin (Foxboro, Forge Park/495) and CR-Newburyport (Newburyport), Washington
-Orange (Vienna, New Carrollton), Rome FL3 (Ostiense), Caltrain (Tamien), Bengaluru Yellow (Rashtreeya Vidyalaya Road), Budapest 318 (Márianosztra).
-
-**The four that flagged**
-- **Kolkata 4 and 11: real faults**, and tram 1 has it too.
-- **Boston CR-Franklin: a real fault.** OSM lists stops the Foxboro trains never reach.
-- **Milan RE2: right as it is.** Its track runs from Porta Garibaldi out to Villapizzone and round to Lambrate, unbroken, in both directions.
-- The build's other trains that double back (Södertälje, Washington's Camden, Warsaw 26, Kyiv 15 and 18) have their stops in order. Dalian 202 was a real fault.
-
-**Small things left:** V300 runs from Clarkefield to Southern Cross without Sunbury or Footscray, which OSM lists only as platform areas. One direction of Washington's Orange Line, half listed in OSM,
-runs past six stations its other direction serves. Stops less than 600 m out of order stay (Melbourne tram 16, Kyiv tram 11).
+**Still wrong, left so**
+- Melbourne V300 and V304: OSM puts two branches, Eaglehawk and Epsom, in one relation, so the train doubles back near Bendigo. V300 passes Sunbury and Footscray, listed only as areas.
+- Nanjing metro 6 skips one real station that has no name in our copy.
+- Riyadh's campus line is three branches in one relation; no order is right.
+- One direction of Washington's Orange Line, half listed in OSM, runs past six stations the other direction serves.
+- Bucharest tram 46 loses its second call at Piața Victoriei.
 
 ## Landing 2: joined names (T-8193), in the save writer
 
@@ -96,36 +88,36 @@ runs past six stations its other direction serves. Stops less than 600 m out of 
 its oldest typed name, else its oldest station. A tram stop was laid first.
 
 **Rule.** After all lines are placed, `realsave` asks the game's own `complexes` which stations are joined. In each group with more than one kind of train, the station to name it by
-is the one with the most important trains, then the most lines, then the oldest; blank names never win. That station is saved with `named: true`, which the game already
-puts first.
-- The app and the game's rule stay as they are, so players' own networks keep their names. No change to the save format.
-- A player can still rename it: renaming a joined station already goes to the station that names it (`clockDemand.ts` `renameComplex`).
+is the one with the most important trains, then the most lines, then the oldest; blank names never win. That station is saved with `named: true`, which the game already puts first.
+- The app and the game's rule stay as they are, so players' own networks keep their names. No change to the save format. A player can still rename it (`renameComplex`).
 - Groups with one kind of train keep today's rule.
 
-**Count:** of 194 joined stations with mixed trains, 103 in 23 cities go by the smaller stop's name today. This used only the 100 m rule, so the real figure is somewhat higher
-(Flinders Street joins through its platforms). Most: Milan 19, Bucharest 12, Budapest 11, Vienna 8, Amsterdam 7, Melbourne 7 (State Library, Town Hall, Anzac, Glen Huntly among them).
+**Count, all 74:** of 289 joined stations with mixed trains, 150 in 35 cities go by the smaller stop's name today, by the 100 m rule alone (the real figure is somewhat higher). Most: Berlin 25, Milan 19,
+Bucharest 12, Budapest 11, Moscow 8, Vienna 8. Shipped ones: Berlin, Moscow, Melbourne 7, Madrid 2, Osaka 2, St Petersburg 2, Shanghai 2, and one each in Changsha, Guangzhou, Hiroshima, Nanjing, Shenzhen, Wuhan.
 
 ## Landing 3: T-8191, a line end moves farther out
-An end refused with `NoRoomForCrossovers` is set farther out in the second pass of `realauto.py` `build_one`: Boston's Green-E needs 5 m more, Bucharest 23 and one Milan 14 pattern 30 m.
-`build_one` writes the refused ends to a file beside the drop list, and `realshared.py`, which places line ends (`TURN_CLEAR`), adds 30 m at those ends only. A line still refused
-after that is dropped as today, so a city with refused ends takes one more pass. Boston and Bucharest are rebuilt anyway, and it is what keeps them from passing.
-
-**T-8195 stays separate.** In 4 of the 6 Montreal relations concerned, the track still runs to Lucien-L'Allier and every way is there, but the only station node near is the metro's, so 1d refuses it. It
-needs a newer extract, or that stop given by hand. Montreal waits for it.
+- `build_one` (`realauto.py`) already reads "turnbacks refused: ... NoRoomForCrossovers ... X to Y" from the log (`not_running`). A line refused for that alone goes into `auto_<city>_farther.json`
+  ({line: which end}) the first time, **not** into `auto_<city>_drop.json`. If it is refused again, it is dropped as today.
+- `build_one` clears that file at its start, where it clears the drop list.
+- **Reader:** `realcorridors.py` `build(city, out_dir, avoid)` opens it from `out_dir` and passes it to `realshared.track_model`, which places line ends and adds 30 m at those ends only (`TURN_CLEAR`, `moved_ends`).
+- One more pass for a city with refused ends; `BUILD_PASSES` is 4. Boston Green-E, Bucharest 23 and one Milan 14 pattern need it. Other cities' ends don't move.
 
 ## Places
-- Stops and order: `cut`, `tidy_stops`, `chain`, `oriented`. `chain` has one caller.
-- Hand-made cities and Japan's own adapters don't pass through `cut`, so landing 1 doesn't touch them. Landing 2 covers every city `realsave` writes, both its shared and per-line paths.
+- Hand-made cities and Japan's own adapters don't pass through `cut`, so landing 1 doesn't touch them. Landing 2 covers every city `realsave` writes, by both its paths.
+- `chain` has one caller; `test_realauto_places.py` calls `oriented`.
 
 ## Readers
-- `shapes`: `realnet.py geom` (track geometry) and `running_side`. Both get better input for the 124 relations now walked.
-- `named`: the joined name, the lead station on a click, and the load-time tidying of capitals, which skips such names (`realsave` has tidied them already).
+- Roles: `cut`, `finish_routes`, `realnet.py` `load_osm`. The last two ignore a blank or `station` role, hence 1a writes `stop`.
+- `shapes`: `realnet.py geom` and `running_side`. No city changes the side it runs on.
+- `named`: the joined name; the lead station on a click; the load-time tidying of capitals, which skips such names (`realsave` has tidied them already); `app/src/workers/stateRows.ts` `apart`, used
+  only when loading saves of level 26 or older, so never for these; and `app/src/diagram/view.ts`, where a typed name outranks the number of lines when labels compete, which is what we want.
+- The refused-ends file: `realcorridors.py` `build` only.
 
 ## Deletes
-`chain`'s joining across breaks, and in `tidy_stops` the 4-stop, 90% and `ORDER_RATIO` limits, its loop test and the ends-only nameless rule.
+`chain`'s joining across breaks; in `tidy_stops` the 4-stop, 90% and `ORDER_RATIO` limits, its loop test, its removal of a second call and the ends-only nameless rule. `notes/T-8193/` once landing 1 is in.
 
 ## What the player will see
-Stations named for their trains, no blank stations, Bangkok's Silom Line with all its stops, and Melbourne's Bendigo trains running straight to Southern Cross. No new in-game strings.
+Stations named for their trains, no blank stations, whole lines where stops were missing, no metro calling at a bus stop, and no zigzags. No new in-game strings. One changelog item for the shipped cities.
 
 **Edit time and derived state:** none. Nothing here runs in the game.
 
@@ -134,34 +126,39 @@ Stations named for their trains, no blank stations, Bangkok's Silom Line with al
 - `trainworld/pipeline/realauto.py#tidy_stops`
 - `trainworld/pipeline/realauto.py#chain`
 - `trainworld/pipeline/realauto.py#oriented`
+- `trainworld/pipeline/realauto.py#track_ways`
+- `trainworld/pipeline/realauto.py#track_stops`
+- `trainworld/pipeline/realauto.py#route_drop`
 - `trainworld/pipeline/realauto.py#build_one`
+- `trainworld/pipeline/realcorridors.py#build`
 - `trainworld/pipeline/realshared.py#*`
 - `trainworld/sim/src/bin/realsave.rs#*`
 - `trainworld/pipeline/test_realauto_places.py#*`
 - `trainworld/docs/architecture.md#*`
 
 ## Tests and done
-- `test_realauto_places.py`, small made-up routes: ways out of order give the right order and line; a ring keeps its order; a stop off a whole track goes and stays off a half-mapped one; a
-  stop without a role counts; the track's end adds its station and a break mid-line doesn't; an unnamed stop is named, merged or dropped.
-- The build report gains two lists: blank stations (must be empty), and stops whose neighbors are nearer each other than to it (both legs over 1 km, under 0.6 of the longer). Today 7 lines flag;
-  after this only Milan RE2 should.
-- Extract all 40 again into a scratch folder and compare with the tables above. **Any changed line not named here is read before landing.**
-- In the game after the rebuild: Melbourne (Flinders Street, Bendigo), Bangkok (Silom, Blue), Boston (Franklin), Rome (FL5), Bucharest.
+- `test_realauto_places.py`, small made-up routes, one per rule: ways out of order; an out-and-back; a ring with its closing stop; a ring with a stop listed last; a ring with a gap; a small saving that
+  must not reorder; a stop off a whole track goes and off a half-mapped one stays; a blank-role stop, a lone platform and a disused station; a second call kept; the track's end adds its station and a break
+  mid-line doesn't; an unnamed stop is named, merged or dropped; a bus stop on the track is refused.
+- **The extract check is the orchestrator's**: workers may only run `realauto.py report` (`tools/worker_allowlist.py`). Extract all 74 into a scratch folder with the landed code, then
+  `venv/Scripts/python.exe trainworld/notes/T-8193/compare.py <folder>`. It prints every line that differs from the trial, which should be none; read any it prints before building.
+- The build report gains the unnamed stops that went.
+- In the game after the rebuild: Melbourne (Flinders Street, Bendigo), Bangkok (Silom, Blue), Boston (Franklin), Nagoya (Kintetsu), Xi'an (line 3's track), Shanghai (Songjiang trams).
 
 ## Which cities need building again
-- **Extract and build** (21): ban, ben, bos, buc, bud, dal, kol, lis, mel, mum, pra, rom, snf, wdc for stops and order; ham, kyi, man, mon, rio, riy, sto for blank names.
-- **Save step only** (11), joined names: ams, ath, bar, bru, bue, cic, kua, mil, syd, vie, war. If Milan's 14 is wanted, mil is built in full.
-- **Nothing found** (8): bus, dua, jak, kao, kun, mun, nin, tas. Extract them anyway: walked track can change a shape, and Kunming and Kaohsiung may gain lines by 1a. Build any whose extract differs.
-- Of the five judged right in the game, Manchester, Barcelona, Milan and Chicago change names only, and Busan nothing. All good cities then go out together, as decided.
-- Shipped cities get all this when next rebuilt; I didn't count them. The ship gate will list their renamed and dropped stops.
 
-## For the builder to look up
-- Whether Bucharest trams 1 and 10 stay right once their blank-role stops join a ring's list: a ring keeps its listed order, and those may be listed last. If so, place each at the nearest point of the ring.
-- Whether the new relations of 1a are lines a city should have (Kolkata 12 and 17 have two stops each).
+| | Of the 40 | Shipped |
+|---|---|---|
+| **Extract and build** | 26: ban ben bos bru buc bud dal ham kol kyi lis man mel mil mon mum mun pra rio riy rom snf sto tas vie wdc | 25 more: bei ber chg fuk gua hij hon ist mex mos nan ned ngo osa sai san sao sha shz spk suz tai wuh xia zhe |
+| **Save step only** (joined names) | 8: ams ath bar bue cic kua syd war | 2: chs mad |
+| **Nothing** | 6: bus dua jak kao kun nin | 7: cai cho hag qin shy sin tia |
+
+- Melbourne is in both groups and counted in the first. Osaka, Hong Kong and Moscow are already queued in T-8135: build them once, after landing 1.
+- **The ship gate will refuse the shipped cities that lose a stop** (the bus stops, blank stations, Xi'an's sightseeing tram). Read its list against `changes74.txt`, then `--force`.
 
 ## Estimate
-- Landing 1: about 85 minutes, Opus (T-8145's landing 1, same file, was put at 85).
-- Landing 2: about 35 minutes, Sonnet. Landing 3: about 30 minutes, Sonnet, after landing 1 (same file).
-- Extracting 40 cities: a few minutes. Rebuilding: about 25 minutes for the 21 at T-8135's rate (16 cities in 17 minutes), and less for the 11. Looking at five cities: about 40 minutes.
+- **Landing 1: Sonnet**, about 70 minutes. The rules are settled, `trial.py` is working code to copy, and the compare script says exactly what is off. It becomes an Opus job only if the compare differs and the
+  builder can't say why. Landing 2: Sonnet, about 35 minutes. Landing 3: Sonnet, about 30 minutes, after landing 1 (same file).
+- Extracting 74 cities: about 15 minutes on 2 cores. Building 51: about an hour at T-8135's rate (16 cities in 17 minutes). Looking at six cities: about 45 minutes.
 
-VERDICT: simplest. If less is wanted, landings 1 and 2 without T-8191; Boston and Bucharest then still fail.
+VERDICT: simplest. If less is wanted, landings 1 and 2 without T-8191; Boston, Bucharest and one Milan pattern then still fail.
