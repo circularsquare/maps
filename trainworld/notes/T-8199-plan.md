@@ -19,7 +19,7 @@ The sim's hour list starts 20 minutes before the hour. One window, no new data.
 **Why the page doesn't keep its own trips instead:** it would have to copy the late rows out of the old hour (trips, ends, next trips, platforms, loads, stands). The loads point into the old hour's own table. The copy would be needed again each time this hour's list is resent, after an edit or new riders, when the line may have changed. That is a second list to keep in sync. The sim's list already holds trips that ended earlier in the hour, so rows for finished trips are nothing new to any reader.
 
 ## Change
-1. `sim/src/track/params.rs`: `LATE_MAX_S = 1200.0`, the latest a train is drawn behind its timetable.
+1. `service.rs`, beside `hour_window`, its only user: `LATE_MAX_S = 1200.0`, the latest a train is drawn behind its timetable.
 2. `service.rs`: `hour_window(epoch)` gives `(epoch - LATE_MAX_S, epoch + 3600)`. The three places that make an hour's list use it: `wasm/trip_memo.rs:94`, `trips_whole` (`wasm/service.rs:157`), `boarding_hour_whole` (`wasm/boarding.rs:96`). `Service::trips` and `line_trips` stay as they are.
 3. `service/eras.rs:385`: a line's pattern from before an edit is kept `LATE_MAX_S` longer. Otherwise the list's first 20 minutes could be rebuilt from the new pattern, and a late train from before the edit would vanish.
 4. The page's copy of the limit: move `LAG_MAX` to `map/profiles.ts` as `LATE_MAX_S`, used by `trainGuard.ts`. Add `TrackApi.late_max_s()`, and compare the two in `workers/clockPanic.ts` beside the `SLOTS` check (line 212).
@@ -66,7 +66,7 @@ Area track, a fix: "fixed late trains disappearing when the hour changes"
 Sonnet: the window, the files and the expected results are settled here. About 30 to 40 minutes, a guess, nearly all of it Rust tests, the WASM build, the two edit counts and the game run. Start after T-8188 lands; not beside another builder in `trainGuard.ts`.
 
 ## Production files
-trainworld/sim/src/track/params.rs#LATE_MAX_S, trainworld/sim/src/track/service.rs#hour_window, trainworld/sim/src/track/service/eras.rs#prune_eras, trainworld/sim/src/track/wasm/trip_memo.rs#hour_with_versions, trainworld/sim/src/track/wasm/service.rs#*, trainworld/sim/src/track/wasm/boarding.rs#boarding_hour_whole, trainworld/app/src/map/profiles.ts#LATE_MAX_S, trainworld/app/src/map/trainGuard.ts#*, trainworld/app/src/workers/clockPanic.ts#*, trainworld/app/src/ui/inspector/TrainInspector.tsx#OnBoard
+trainworld/sim/src/track/service.rs#hour_window, trainworld/sim/src/track/service/eras.rs#prune_eras, trainworld/sim/src/track/wasm/trip_memo.rs#hour_with_versions, trainworld/sim/src/track/wasm/service.rs#*, trainworld/sim/src/track/wasm/boarding.rs#boarding_hour_whole, trainworld/app/src/map/profiles.ts#LATE_MAX_S, trainworld/app/src/map/trainGuard.ts#*, trainworld/app/src/workers/clockPanic.ts#*, trainworld/app/src/ui/inspector/TrainInspector.tsx#OnBoard
 
 ## Verdict
 VERDICT: simplest

@@ -106,10 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line (taking, 2026-12-28, agent t8172)
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end
-  - Context: Measured, notes/T-8188.md: an old trip is drawn for 180 s after it arrives, but the train's next trip can leave sooner when it was moved for the 90 s least gap. One train then shows twice for 2 to 89 s: about a third of turnarounds on a tight line, at any end.
-  - Goal: A line draws as many trains as it runs, and none appears or vanishes at a line's end
-- T-8199 [P2] {L:small-fixes} {waits:T-8188 on master (trainGuard.ts); then Sonnet, plan checked} A late train vanishes when the hour changes
+- T-8199 [P2] {L:small-fixes} A late train vanishes when the hour changes
   - Context: Left by T-8188: the sim's trip list for an hour (Service::trips, t.end > t0) leaves out a trip that ended before the hour by the timetable, though its late train is still drawn. The train is gone until its next trip leaves, 2 to 4 minutes in the test scene; master does it too.
   - Goal: A train running late stays on the map through the change of hour
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
