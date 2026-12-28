@@ -118,7 +118,7 @@ Nothing. Landing 3's look is settled (top).
 - Edit time: less work per edit (the tests for the old layout and the band timings go). No new scan, no skipped cache.
 - Derived state: none added. The kept orders, slots and knots go.
 
-## Production files
+## Files, landing 1 (landed)
 Landing 1, none new.
 
 Code:
@@ -174,8 +174,38 @@ The places message in these three files; T-8006 has other lines of them, and who
 - trainworld/app/src/workers/clock.worker.ts#setPlaces#setBandCheck
 - trainworld/app/src/workers/protocolEdits.ts#ToClock
 
-## Files, landing 2 (not for landing 1)
-In trainworld/app/src/map/: bandConstants, rendererShaders, oneWayMarks, pick, drawnJoins, networkEval, strokeWidth, strokeLod, strokeGather, strokePost, renderer, rendererParts, rendererStrokes, rendererTrains, rendererDraw, lineAhead, trackStrokes, networkLines and networkTypes, with their tests. trainworld/checks/incremental-strokes.mjs and t4153-net.mjs. trainworld/docs/ui-map.md.
+## Production files
+- `trainworld/app/src/map/bandConstants.ts#*`
+- `trainworld/app/src/map/bandConstants.test.ts#*`
+- `trainworld/app/src/map/rendererShaders.ts#*`
+- `trainworld/app/src/map/oneWayMarks.ts#*`
+- `trainworld/app/src/map/oneWayMarks.test.ts#*`
+- `trainworld/app/src/map/pick.ts#*`
+- `trainworld/app/src/map/drawnJoins.ts#*`
+- `trainworld/app/src/map/drawnJoins.test.ts#*`
+- `trainworld/app/src/map/networkEval.ts#*`
+- `trainworld/app/src/map/networkEval.test.ts#*`
+- `trainworld/app/src/map/strokeWidth.ts#*`
+- `trainworld/app/src/map/strokeWidth.test.ts#*`
+- `trainworld/app/src/map/strokeLod.ts#*`
+- `trainworld/app/src/map/strokeGather.ts#*`
+- `trainworld/app/src/map/strokePost.ts#*`
+- `trainworld/app/src/map/strokePost.test.ts#*`
+- `trainworld/app/src/map/renderer.ts#*`
+- `trainworld/app/src/map/rendererParts.ts#*`
+- `trainworld/app/src/map/rendererStrokes.ts#*`
+- `trainworld/app/src/map/rendererTrains.ts#*`
+- `trainworld/app/src/map/rendererDraw.ts#*`
+- `trainworld/app/src/map/lineAhead.ts#*`
+- `trainworld/app/src/map/lineAhead.test.ts#*`
+- `trainworld/app/src/map/trackStrokes.ts#*`
+- `trainworld/app/src/map/networkLines.ts#*`
+- `trainworld/app/src/map/networkTypes.ts#*`
+- `trainworld/checks/incremental-strokes.mjs#*`
+- `trainworld/checks/t4153-net.mjs#*`
+- `trainworld/docs/ui-map.md`
+
+(Landing 2 only.)
 
 ## Files, landing 3 (not for landings 1 and 2)
 trainworld/sim/src/track/drawn.rs, wasm/polylines.rs, wasm/polylines_tests.rs, wasm/tests/answer_tests.rs. trainworld/app/src/workers/railPolylines.ts and protocolState.ts. In map/: networkLines, networkEdges, trackStrokes, bandConstants, rendererShaders, oneWayMarks, pick, drawnJoins and networkEval, with their tests. trainworld/checks/t4153-net.mjs. trainworld/docs/track-rules.md (R38).

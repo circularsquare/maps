@@ -83,7 +83,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way
   - Context: T-7937 landing 2 (notes/T-7937-plan.md): worker restarts and the clock worker's fixed 60 s limit go through T-7937's one owner for start files; four separate retry loops go. Opus, about 45 min, after T-7827; shares clockClient.ts with T-8006, T-8016 and T-7916.
   - Goal: Every worker's files are fetched by one owner with one retry rule
-- T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation
+- T-8058 [P3] {L:loading} Shorter waits between rounds of a save's first calculation (taking, 2026-12-27, agent t8058)
   - Context: T-7519 (notes/T-7519.md): on a middle save calculating trips is about 60% of the wait, about 24 s of 40. Workers wait for each other between rounds; about 4% on New York.
   - Goal: Each worker's wait between rounds is counted on the middle save, and dropped if over 5%, trips unchanged
 - T-8083 [P3] {L:loading} {after:T-8081} City trip calculations keep tables only for stations they use
