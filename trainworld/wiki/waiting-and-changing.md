@@ -10,7 +10,7 @@
 
 A boarding costs the wait for the first train worth taking, times the station's wait weight, plus the change cost when it is a change.
 
-**Boarding.** Getting onto your first train costs {{sim/src/demand/kernel.rs:Params.train_in_min|0}} minutes and off your last one {{sim/src/demand/kernel.rs:Params.train_out_min|0}}, trams included, at any level. A tram stop on the street costs nothing, and neither do buses and ferries. A change pays its own bother instead.
+**Boarding.** Getting onto your first train costs {{sim/src/demand/kernel.rs:Params.train_in_min|0}} minutes and off your last one {{sim/src/demand/kernel.rs:Params.train_out_min|0}}, trams included, at any level. A tram stop on the street costs nothing, and neither do buses, ferries and [[cable-cars|cable cars]]. A change pays its own bother instead.
 
 **Changing trains** costs {{sim/src/demand/kernel.rs:Params.transfer_min|0}} minutes for the bother, plus the walk from one platform to the other, plus the wait for the next train. Inside a [[station-buildings|station building]], the bother is {{sim/src/shared/mod.rs:BUILDING_CHANGE*100|0}}% of that. Across an island platform, there is no extra bother, though any walk across or along the platform still counts. The walk counts extra, as in [[perceived-minutes]].
 

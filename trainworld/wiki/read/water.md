@@ -4,7 +4,7 @@ Track at ground level can't cross water. Draw across it at ground level and the 
 
 Street tram track is the exception: it follows a street, and the street crosses on its own bridge, so it stays at ground level over water with no ramps. Every other kind of track still gets raised.
 
-Over or under water, track adds 2.5 to its [level's multiplier](levels-and-tunnels.md), at any level. Street tram track adds 50% of that. High-speed track adds 1.5 times as much. Stations, junctions and crossings over water cost 2 times as much.
+Over or under water, track adds 2.5 to its [level's multiplier](levels-and-tunnels.md), at any level. Street tram track adds 50% of that. High-speed track adds 1.5 times as much, and maglev track 4.5 times. A [cable](cable-cars.md) adds nothing. Stations, junctions and crossings over water cost 2 times as much, except a cable car station.
 
 Water replaces [terrain](terrain.md): what the ground would have been under it adds nothing.
 

@@ -26,6 +26,8 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 
 ## Trains and money
 
+- [[picking-a-mode]]: What is each mode good for?
+- [[cable-cars]]: What does a cable car cost, and how many can it carry?
 - [[tracks]]: What are single, double and four tracks, and how does track join track?
 
 - [[scheduling]]: How do train counts and headways turn into a timetable?

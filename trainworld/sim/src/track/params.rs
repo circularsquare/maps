@@ -648,7 +648,10 @@ const RUBBER_TRACK: TrackSpec = TrackSpec {
     ..REGULAR
 };
 
-/// US$10M a km anywhere: only its towers touch the ground. The smallest curve is the busway's, a guess, as are the ramps
+/// A cable's price a km at any height, US$M, towers included.
+pub const CABLE_COST_KM: f64 = 10.0;
+
+/// One price anywhere: only its towers touch the ground. The smallest curve is the busway's, a guess, as are the ramps
 /// (27 m a level keeps full speed).
 const CABLE_TRACK: TrackSpec = TrackSpec {
     family: 5,
@@ -660,7 +663,7 @@ const CABLE_TRACK: TrackSpec = TrackSpec {
     station_price: StationPrice::Flat(10.0),
     station_rate: StationRate::Cable,
     upkeep: 0.2,
-    level_mult: [10.0 / BASE_COST_PER_KM; LEVELS],
+    level_mult: [CABLE_COST_KM / BASE_COST_PER_KM; LEVELS],
     terrain_mult: 0.0,
     water_mult: 0.0,
     upkeep_cut: 0.0,

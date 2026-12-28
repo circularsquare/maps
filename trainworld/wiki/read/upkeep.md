@@ -10,26 +10,28 @@ A km of double track costs this much a game day:
 | High speed | $32.5k | $55k | $130k | $175k |
 | Tram, off the street | $25k | $40k | $90k | $120k |
 | Tram, on the street | $11k | $20k | $50k | $68k |
+| Maglev | $85k | $130k | $280k | $370k |
+| Cable car | | $10k | | |
 | Busway | $35k | $50k | $100k | $130k |
 
-A piece's upkeep is its length times the rate for its kind and the dearest structure on it. Monorail stays at ground level or above, so it never pays a tunnel or underground station rate.
+A piece's upkeep is its length times the rate for its kind and the dearest structure on it. Monorail stays at ground level or above and a cable stays up in the air, so neither pays a tunnel or underground station rate.
 
 A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. Upkeep follows the same rule as the price of [tracks](tracks.md). Four tracks on one piece cost 1.8 times as much to maintain as double track, whichever way the trains run.
 
-**Trains pay the track too.** Every km a train runs adds US$50 to your upkeep, and every km a tram runs US$25, however long it is. Buses and boats pay nothing.
+**Trains pay the track too.** Every km a train runs adds US$50 to your upkeep, every km a tram runs US$25 and every km a maglev runs US$10, however long it is. Buses, boats and cabins pay nothing.
 
 **Stations** cost an amount a day, and an amount each time a rider boards or disembarks there, changes included:
 
 | Station | A day | Each rider boarding or disembarking |
 |---|---|---|
-| Train, monorail, rubber-tired metro | $10k | $10 |
+| Train, monorail, rubber-tired metro, maglev | $10k | $10 |
 | The same, underground | $40k | $10 |
 | Tram stop | $2k | $5 |
 | Bus station | $1k | $2 |
-| Port | $2k | $10 |
+| Port or cable car station | $2k | $10 |
 | Bus stop on the street | free | free |
 
-A train, monorail or rubber-tired metro station with a platform on one track only (on one-way track, or on single track without a passing loop) pays 60% of its daily amount. Junctions and flyovers cost nothing on top.
+A train, monorail, rubber-tired metro or maglev station with a platform on one track only (on one-way track, or on single track without a passing loop) pays 60% of its daily amount. Junctions and flyovers cost nothing on top.
 
 What you buy on a station ([station upgrades](station-upgrades.md), passages and [station buildings](station-buildings.md)) costs 0.2% of its price a day: US$10k for a waiting room, US$40k for park and ride (US$10k at a tram stop). It counts with the station, so the lines stopping there share it.
 

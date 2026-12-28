@@ -13,7 +13,7 @@ Rough ground adds to the [level's price multiplier](levels-and-tunnels.md):
 
 The stretch's price is its length, times the base price, times the level's multiplier plus that surcharge.
 
-High-speed track adds 1.5 times as much, monorail track 50% of it, and tram and busway track 25%.
+High-speed track adds 1.5 times as much, maglev track 4.5 times, monorail track 50% of it, and tram and busway track 25%. A [cable](cable-cars.md) pays nothing for hills.
 
 A bored tunnel doesn't care. It costs the same under flat fields and under mountains. So in the mountains a tunnel is the cheapest way through, then ground track, then a viaduct.
 

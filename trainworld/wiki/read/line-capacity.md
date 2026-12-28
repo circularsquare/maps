@@ -12,6 +12,8 @@ A line can only run as many trains as its tightest spot allows. Every shared pie
 
 With **Pick platforms** or **Exact stops** on, zoom in on the end of a line. Where trains have room to turn back on more than one platform, click **A** to let them use any platform. Click a platform to use just that one. Clicking the lit **A** removes the stop.
 
+**Cable cars** don't wait for each other, since a cabin takes up no track or platform. The closest they run is one every 12 seconds. See [cable cars](cable-cars.md).
+
 **When it fills up.** Delay starts as a spot gets busy and grows fast near full. One line alone, with trains evenly spaced, has no delay until it is over what the spot can take. Several lines meeting at one spot delay each other, and more so the more evenly mixed they are. Past 90% full the delay keeps climbing, and over full a queue builds.
 
 A line never has more trains than its track can carry. Full track is first come, first served: the lines already there keep their trains, and a new line, or one you give more trains, gets the room that's left. If there is none, it gets no trains until you run another line less often or add track, a platform or a terminal. Lines constructed together share the room. If an edit leaves less room than the lines there use, they all lose the same percent of their trains. The headways and train counts in the line's panel are what runs.
