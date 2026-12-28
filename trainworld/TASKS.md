@@ -63,7 +63,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
-- T-8127 [P2] {L:loading} The city you look at shows figures while loading (taking, 2026-12-28, agent t8127)
+- T-8127 [P2] {L:loading} The city you look at shows figures while loading
   - Context: Lost on 12-21 with T-7305: while a big save loads, the city in view waits about 190 s for its trips. Second plan (notes/T-8127-plan.md): the load's workers solve every city's morning first and send each city's figures at once: about 20 s after the lines, a pan at once. Astra, 85 min, after its check.
   - Goal: While a save loads, the city on screen gets an estimate within seconds, marked as calculating, and the save isn't ready later
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
@@ -451,9 +451,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing
   - Context: Landing 2 of notes/T-8132-plan.md {after:T-8132}: a line end short of room to turn runs on by half a platform at most (realshared.py), so 13 lines still don't fit. Lift the limit only, no bend rule; then build 11 cities with lines left out and five complete ones (about 17 min, mine), and look at ends moved over 100 m.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8138 [P2] {L:real-networks} Why two city lines have no room to turn (taking, 2026-12-28, agent t8132p)
-  - Context: San Francisco's L (SF Zoo) and one of Milan's 3s (Gratosoglio) are left out of their city builds though by length a crossover fits. Step 1 of section 2 in notes/T-8132-plan.md: a probe, no fix. The files are only on this computer.
-  - Goal: The cause of both is known, and whether T-8132 or T-8135 cures them
+- T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
+  - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
+  - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 
 ## Held features
 
@@ -519,9 +519,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8093 [P1] {L:landings} Full tests run in the cloud count for a landing
   - Context: After every sim landing agent-tree.mjs finish runs the full Rust tests on this computer, unless that exact sim/ passed here; on 12-27 cores were full for over four hours. Cloud builders already run both suites on a pushed commit. A plan first: how a result is tied to the exact code, and what still runs here.
   - Goal: A landing no longer waits for cores to run tests the cloud has run on the same code
-- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open
-  - Context: On 12-28 t8131's Astra wrote its report at 07:52, but codex.exe stayed alive until the orchestrator stopped it at 08:11, so nothing was reported. The likely cause, not proven: a game it had started itself on a second port was still open. codex_agent.py could act on turn.completed with a final message.
-  - Goal: A builder's report arrives when it is written, whatever it left running
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

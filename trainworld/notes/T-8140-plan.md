@@ -1,5 +1,13 @@
 # T-8140 plan
 
+**From the check (12-28, notes/T-8140-check.md, PASS WITH FIXES). These count over the text below:**
+- `terminal_whys` gives a row only for a line that runs after the dry run (`ls.ok`, runs not empty), as `line_run_rows` does; a broken line has no row.
+- The button keeps the station and the version it was pointed at, and asks only while both are current, so choosing another station asks nothing.
+- The question stays in the "wait" class like `upgradeCost`: `clockFollowUpOrder.ts` isn't touched.
+- `stationEndWhy` stays where it is; only a pure helper goes into `endWhy.ts`.
+- The typecheck is `npm run check --prefix trainworld/app`, and the builder may run it. No timing run on the big save by the builder.
+- If the scene doesn't show it in two runs, stop and report the shape you need.
+
 **Call made before the build (12-28, orchestrator); it counts over the text below:** "Build at ends" stays as it is: its named rows are an extra
 Anita hasn't asked for, and it is offered to her. So `CrowdingUpgrades.tsx` isn't touched, `terminal_whys` takes one station, and only
 `UpgradeButton` asks (station panel, complex's list, one station's cell in the crowding table).
@@ -72,7 +80,7 @@ Nothing is replaced. `stationEndWhy` leaves `StationUpgrades.tsx` when it moves.
 ## 7. Production files
 - `trainworld/sim/src/track/wasm/upgrades.rs#terminal_whys` (new)
 - `trainworld/sim/src/track/wasm/crossover_tests.rs#t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn`
-- `trainworld/app/src/workers/protocolEdits.ts`, `trainworld/app/src/workers/clockQueries.ts`, `trainworld/app/src/workers/clockFollowUpOrder.ts` (one entry each)
+- `trainworld/app/src/workers/protocolEdits.ts`, `trainworld/app/src/workers/clockQueries.ts` (one entry each)
 - `trainworld/app/src/game/endWhy.ts#endWhys#stationEndWhy`
 - `trainworld/app/src/ui/inspector/StationUpgrades.tsx#UpgradeButton#terminalWhy`
 - `trainworld/docs/track-and-service.md`, "Why an end uses one platform": the hover says it before the build too

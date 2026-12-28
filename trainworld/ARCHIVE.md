@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8138 [P2] {L:real-networks} Why two city lines have no room to turn (2026-12-28): Both lines lose the bend before their last stop when the network is built (trace.rs drops points it can't round, with no limit on how far it strays), so the end track is too short for a crossover. The fix is its own task. notes/T-8138.md.
+- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open (2026-12-28): A Codex builder's report arrives at most half a minute after it is written, and games it left open in its tree are closed. Close check (Neon): done.
+- T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text (2026-12-28): A landing is never refused because of some program's command line. Close check (Neon): done.
 - T-8136 [P2] {L:landings} A game check always runs the builder's present code (2026-12-28): A builder needs no new page server after an edit. Close check (Neon): done.
 - T-7134 [P3] {L:track-rework} A platform on a two-way track serves both directions (2026-12-28): R17 says what the game does: a station's only platform, on one of several tracks, serves one direction (Anita, 12-28). Nothing built.
 - T-8131 [P2] {L:real-networks} New games on a real network keep its running side (2026-12-28): New games on Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne run on the left; the app's own list of cities is gone. Close check (Neon): done.
