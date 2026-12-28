@@ -264,7 +264,11 @@ Web first, so it can be shared as a link.
   out as the whole path's one edit making all of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
-  click's undo settles as an edit does. The run captures pre-apply line pointers, moves and flat rate tables before its
+  click's undo settles as an edit does. **A click undone before its train work ends leaves the run** [T-7966], which begins
+  again with one click fewer; with none left it puts the rates back and settles nothing. Its redo is the click again
+  (`take_back_local`, `redo_click`). A click that sets a line's service, and a run whose weekend service was dropped, are worked out first.
+  A stop click, an undo or a redo also calls off the settle of the work before it, once (`signForEdit` in
+  `workers/stopSign.ts`), with the rates put back in the same call. The run captures pre-apply line pointers, moves and flat rate tables before its
   first click (`Owed::snap`), so deleting or setting a line settles identically to the whole path while its undo stays whole [T-6567, T-7316];
   one that sets schedules or weekend rows still goes the whole way at the click, unrefused too. The patch leaves out a
   line whose owed services could say otherwise of it (mended, planned or running, its return run's

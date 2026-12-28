@@ -66,7 +66,7 @@ import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingRows, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
 import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
-import { callOffFor, signFor } from "./stopSign";
+import { callOffFor, signFor, signForEdit } from "./stopSign";
 import {
   downloadSave, endOpening, gameStamp, lastSlot, leavingGame, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
@@ -1587,17 +1587,18 @@ export class ClockClient {
     // T-4145: an undo names the newest edit still out, so it takes back nothing when that one is refused
     if ((op.op === "undo" || op.op === "redo") && op.after === undefined && this.pending.size) op = { ...op, after: Math.max(...this.pending.keys()) };
     pendingSent(seq, op, this.pending.size === 0, early === "rows");
+    const sign = signForEdit(op);
     if (early === "rows") {
       this.stopsOut++;
       this.lastStopSent = performance.now();
-      this.post({ kind: "edit", seq, op, rows: true, ...stamp });
+      this.post({ kind: "edit", seq, op, rows: true, sign, ...stamp });
       return new Promise((res) => this.pending.set(seq, (a) => {
         this.stopsOut--;
         if (this.stopsOut === 0 && this.heldReads.size) { clearTimeout(this.heldTimer); this.releaseHeld(); }
         res(a);
       }));
     }
-    this.post(early === true ? { kind: "edit", seq, op, early, ...stamp } : early === "click" ? { kind: "edit", seq, op, click: true, ...stamp } : { kind: "edit", seq, op, ...stamp });
+    this.post(early === true ? { kind: "edit", seq, op, early, sign, ...stamp } : early === "click" ? { kind: "edit", seq, op, click: true, sign, ...stamp } : { kind: "edit", seq, op, sign, ...stamp });
     this.sent.set(seq, { what: op.op, at: performance.now() });
     return new Promise((res) => this.pending.set(seq, res));
   }

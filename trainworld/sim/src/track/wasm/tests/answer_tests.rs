@@ -281,6 +281,27 @@ fn t6560_a_runs_clicks_undone_answered_put_back_the_run() {
     assert!(!a.owes());
     assert_eq!(b.undo(), 0, "{}", b.issues());
     assert_eq!(a.save(), b.save());
+
+    // T-7966: a stop click undone before its train work ends leaves the cash, the fleet and the save as before it.
+    let e = edge_at(&a, 3000.0);
+    assert_eq!(a.add_station_as(2, e, 3000.0, 0.0, 200, "Mid".into(), TEMPLATE_SIDE, 2, 3000.0, 0.0), 0, "{}", a.issue_text());
+    a.settle_owed();
+    let mid = crate::track::wasm::test_util::node_near(&a, 3000.0, 0.0);
+    let kept = |a: &TrackApi| (a.save(), a.cash(), a.fleet);
+    let before = kept(&a);
+    for pieces in 0..=3 {
+        assert_eq!(a.toggle_stop(0, mid), 0, "{}", a.issues());
+        assert!(a.owes_trains());
+        for _ in 0..pieces {
+            assert!(a.settle_owed_step(), "more to come");
+        }
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        // (after the settle, the third piece, the undo goes the whole way)
+        assert_eq!(a.owes(), (1..3).contains(&pieces), "undone after {pieces} pieces");
+        a.settle_owed();
+        assert!(kept(&a) == before, "undone after {pieces} pieces");
+        assert!(a.can_redo());
+    }
 }
 
 /// Draw a manual crossover on piece `e` between chainages `clicks` and track `slots` via the player's route tool.

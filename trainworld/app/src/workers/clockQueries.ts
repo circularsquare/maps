@@ -9,7 +9,7 @@ import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints 
 import { linesPeriods, pastFares, today } from "./clockMoney";
 import { cs, editWaitsBehind, messageWaitsBehind, packLngLat, send, worldXY } from "./clockState";
 import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
-import { isDown, signsWork } from "./stopSign";
+import { signsWork, underSign } from "./stopSign";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
 type SyncQuery = Exclude<QueryMsg["q"], { what: "lineProfile" }>;
@@ -139,19 +139,10 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineFollowSegments: (a, q) => a.line_follow_segments(q.line, q.period, q.weekend),
 };
 
-let sign = "";
-(globalThis as { twCalledOff?: () => boolean }).twCalledOff = () => isDown(sign);
-
 /** What `ask` gives; null where the page called it off by its sign at `url` meanwhile. */
 function unlessCalledOff(api: TrackApi, url: string, ask: () => Float64Array): Float64Array | null {
-  sign = url;
-  api.begin_question();
-  let off = false, data: Float64Array;
-  try { data = ask(); } finally {
-    // (a panic in `ask` still holds the model, and is the error to report)
-    try { off = api.end_question(); } catch { /* as above */ }
-  }
-  return off ? null : data;
+  const { out, off } = underSign(api, url, ask);
+  return off ? null : out;
 }
 
 export async function handleQuery(msg: QueryMsg) {

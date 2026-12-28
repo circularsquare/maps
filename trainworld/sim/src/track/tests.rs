@@ -1918,6 +1918,15 @@ fn a_loops_odd_weekend_count_runs_even() {
     let back = TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&w.net)).unwrap());
     assert!(back.stale_weekend_lines().is_empty());
     assert_eq!(back.net.line_tph_rest[l], w.net.line_tph_rest[l]);
+
+    // T-7966: an undo, which settles nothing, puts the even count back too
+    let runs = |w: &TrackWorld| (w.svc.lines[l].trains, w.service_for(true).lines[l].trains);
+    let before = runs(&w);
+    assert_eq!(before.1[HIGH], 6);
+    set_counts(&mut w, id, [14; 3]);
+    assert!(runs(&w) != before);
+    let _ = w.undo().unwrap();
+    assert_eq!(runs(&w), before);
 }
 
 /// A weekend count leaves the weekdays as they ran for every line on the track, not only its own:

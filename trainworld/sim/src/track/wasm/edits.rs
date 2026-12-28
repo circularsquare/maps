@@ -1234,18 +1234,20 @@ impl TrackApi {
     /// Take back the edit just made without leaving it on the redo stack (tries `take_back_local` first
     /// so an owed click is taken back without paying its train work; in dry mode, undoes the trial commit).
     pub fn take_back(&mut self) {
-        if self.dry.is_none() {
-            if let Some(r) = self.w.take_back_local() {
-                self.crossover_offer = None;
-                if !self.w.owes() {
-                    self.owed_from = None;
-                }
-                let _ = self.done(Ok(r));
-                return;
-            }
+        if self.dry.is_none() && self.take_back_owed(false) {
+            return;
         }
         let _ = self.step(false);
         if self.dry.is_none() { self.w.clear_redo(); }
+    }
+    /// The newest click taken out of the owed run, where it can be (`take_back_local`); whether it was.
+    fn take_back_owed(&mut self, to_redo: bool) -> bool {
+        let Some(r) = self.w.take_back_local(to_redo) else { return false };
+        self.crossover_offer = None;
+        if !self.w.owes() {
+            self.owed_from = None;
+        }
+        self.done(Ok(r)) == 0
     }
     pub(super) fn step(&mut self, redo: bool) -> u32 {
         self.crossover_offer = None;
@@ -1256,6 +1258,15 @@ impl TrackApi {
                 self.w.unsketch(inv);
             }
             return 0;
+        }
+        if !redo && self.take_back_owed(true) {
+            return 0;
+        }
+        if redo && self.answer_first {
+            if let Some(r) = self.w.redo_click() {
+                self.edit_start();
+                return self.settle(r.map(|r| (r, 0.0)).map_err(ChargeError::Issues), None);
+            }
         }
         self.pay_owed();
         let at = self.edit_start();
@@ -1296,12 +1307,13 @@ impl TrackApi {
         v.join("\n")
     }
 
-    /// A question that changes nothing begins: until `end_question` the page may call it off (`Hover::called_off`).
+    /// A question that changes nothing begins, or the settle piece of `settle_owed_step`: until `end_question` the page may
+    /// call it off (`Hover::called_off`).
     pub fn begin_question(&self) {
         self.w.net.hover.begin_question();
     }
 
-    /// Whether the question was called off, so its answer is no answer.
+    /// Whether it was called off, so a question's answer is no answer and the train work begins again.
     pub fn end_question(&self) -> bool {
         self.w.net.hover.end_question()
     }

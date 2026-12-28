@@ -504,7 +504,7 @@ Network diagram (docs/ui-diagram.md).
 - `clockWord.ts`, `clockWordLines.ts`, `clockWordPieces.ts`, `clockWordStations.ts`: post-edit word for ahead display
 - `clockPatch.ts`, `clockRunEnds.ts`: touched-record patches and chained run ends
 - `clockDemand.ts`, `clockBays.ts`, `clockFares.ts`, `clockMoney.ts`, `clockNames.ts`, `clockQueries.ts`: boarding, bays, fares, money, names, queries
-- `stopSign.ts`: how the page calls off a question the worker is busy with
+- `stopSign.ts`: how the page calls off a question the worker is busy with, or the settle of an edit's train work
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
 - `clockInactive.ts`: the inactive cities a game opens with (`game/inactiveCities.ts` holds the list, `sim/src/track/inactive.rs` asks it)
 - `clockSaves.ts`, `clockSaveOpen.ts`, `slots.ts`, `saveFile.ts`, `cloud.ts`, `versions.ts`: save format, IndexedDB slots, leases, cloud sync, versions
