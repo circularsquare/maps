@@ -1,6 +1,6 @@
 # T-7600: domestic long trips by distance, and what would fix it (12-27, for Anita's talk about T-6712)
 
-Asked by world data after `T-6712-trial.md`. Nothing is built, nothing changes for 0.6. Trips per 1,000 residents on the average day, master's rows of 12-27, places at their centres.
+Asked by world data after `T-6712-trial.md`. **Anita, 12-27: "yeah maybe later. its a known issue i guess. but it seems not that extremely off."** Not scheduled. Nothing is built, nothing changes for 0.6. Trips per 1,000 residents on the average day, master's rows of 12-27, places at their centres.
 
 **In short.** The game makes too many trips of 300-500 km and somewhat too few of the longest, in the US and in Japan. The cause is the nearby kind, which falls too slowly with distance: at 300-500 km it is 6.6 of the US's 7.1.
 Fixing it is one retune of two world numbers. It is worth doing some time after 0.6, and it does **not** fix New York - Miami (18 to 20-23 thousand of 52).
