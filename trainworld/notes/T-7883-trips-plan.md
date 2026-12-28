@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-28 15:48 (orchestrator, answering t8151's question 1):** Yes, both are fine. Typical: your tree's figures --player typical --rounds 3 against 9,642,124 and the T-8043 per-line CSV; any line that differs, stop and report it. Park: the same scene twice, once packed as Bus (check first that Bus gives exactly what master did for a cabin line: least wait, crowding, ride weight, boarding cost; name any part that differs), then as Cable. Same rounds and seed for both. Take the probe out afterwards and say so in the report. Question: "T-8151 proof. Master is outside my writable tree. I propose comparing figures --player typical --rounds 3 here to the supplied master 9642124 and the T-8043 per-line CSV, and replaying the exact recovered Park scene twice in my tree with only its packed kind set to Bus in the first probe (the old classification), then unchanged Cable. This gives direct daily boardings where T-7883 had only an upkeep estimate. Is this acceptable, or do you have a master run or another preferred approach?"
 
+**Call made mid-build, 12-28 16:09 (orchestrator, to t8151):** A landing is short of cores. Let the run you are in finish, then start no new Rust build, figures run or game until about 16:25; do the reading, notes and report text meanwhile. Your proof is still wanted after that.
+
 T-8151, stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session. Checked 12-28
 (notes/T-7883-trips-check.md, simplest, PASS WITH FIXES; the fixes are folded in here).
 
