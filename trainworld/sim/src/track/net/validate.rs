@@ -542,14 +542,13 @@ impl Network {
     /// Whether the cable piece `e` is part of carries more than one line: it is one rope, however many pieces it is drawn
     /// in. Not in `check_line`, by which a second line would break the one already there.
     pub(crate) fn ring_shared(&self, e: u32) -> bool {
-        if !self.edge_ok(e) || !self.edge_kind[e as usize].spec().ring {
-            return false;
-        }
+        let ring = |o: u32| self.edge_ok(o) && self.edge_kind[o as usize].spec().ring;
+        if !ring(e) { return false; }
         let (mut rope, mut lines, mut i) = (vec![e], vec![], 0);
         while let Some(&p) = rope.get(i) {
             lines.extend_from_slice(self.lines_on_edge(p));
             for n in [self.edge_a[p as usize], self.edge_b[p as usize]] {
-                let next: Vec<u32> = self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|o| !rope.contains(o)).collect();
+                let next: Vec<u32> = self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&o| ring(o) && !rope.contains(&o)).collect();
                 rope.extend(next);
             }
             i += 1;

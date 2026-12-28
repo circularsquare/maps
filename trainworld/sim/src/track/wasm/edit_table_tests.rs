@@ -598,6 +598,12 @@ fn t7883_what_a_cable_refuses() {
     assert_eq!(draw(&mut a, TrackKind::Cable, onto, at(2000.0, 0.0, 1.0), 2), 0, "{}", a.issue_kinds());
     let last = node_near(&a, 2000.0, 0.0);
     assert_eq!(draw(&mut a, TrackKind::Regular, at(0.0, -3000.0, 1.0), at(1000.0, -3000.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let rail_end = node_near(&a, 1000.0, -3000.0);
+    let rail_stops = [(200.0, "Rail West"), (800.0, "Rail East")].map(|(x, name)| {
+        let on = piece_near(&a, x, -3000.0);
+        assert_eq!(a.add_station_as(2, on, x, -3000.0, 120, name.into(), TEMPLATE_SIDE, 2, x, -3000.0), 0, "{}", a.issue_kinds());
+        a.last_stations()[0]
+    });
     let stops = [tool_station(&mut a, first, 20, "West"), tool_station(&mut a, last, 20, "East")];
     // the same cable goes on with two more stations, and another one starts 400 m past its end
     let from = at_node(&a, last);
@@ -612,7 +618,7 @@ fn t7883_what_a_cable_refuses() {
         let id = a.new_line_id();
         a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, format!("L{id}"))
     };
-    for s in [stops, other] {
+    for s in [stops, other, rail_stops, rail_stops] {
         assert_eq!(line(&mut a, s), 0, "{}", a.issue_kinds());
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
@@ -634,6 +640,8 @@ fn t7883_what_a_cable_refuses() {
         ("a second line", Box::new(|a| line(a, stops)), Box::new(is_tracks)),
         ("a second line further along", Box::new(|a| line(a, further)), Box::new(is_tracks)),
         ("two cables with a line each joined", Box::new(|a| { let ends = [end, apart[0]].map(|n| at_node(a, n)); draw(a, TrackKind::Cable, ends[0], ends[1], 2) }), Box::new(is_tracks)),
+        // (only the joint: the two lines on the train track are none of the cable's)
+        ("a cable from train track", Box::new(|a| { let from = at_node(a, rail_end); draw(a, TrackKind::Cable, from, at(2000.0, -3000.0, 1.0), 2) }), Box::new(|i| matches!(i, Issue::JoinsOwnOnly { .. }))),
         ("ground level", cable(at(0.0, 3000.0, 0.0), at(1000.0, 3000.0, 0.0), 2), Box::new(|i| matches!(i, Issue::Geom { issue: crate::track::geom::GeomIssue::LevelRange(_), .. }))),
         ("1.2 km of water", cable(at(4500.0, 0.0, 1.0), at(6700.0, 0.0, 1.0), 2), Box::new(|i| matches!(i, Issue::WaterTooLong { .. }))),
         ("train track across it", rail(at(500.0, -600.0, 1.0), at(500.0, 600.0, 1.0)), Box::new(is_flat)),

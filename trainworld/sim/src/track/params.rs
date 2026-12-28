@@ -1538,6 +1538,8 @@ mod kind_tests {
             let e = net.alloc_edge();
             net.set_edge(e, Some(EdgeData { a: k as u32, b: k as u32 + 1, tracks: crate::track::tracks::Tracks::new(2), pis: vec![], ramps: vec![], built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
         }
+        let t = net.take_touch();
+        net.derive(&t);
         net
     }
 
