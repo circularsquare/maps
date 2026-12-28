@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-28, agent t7973)
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Left: a smaller landing 3, a place that is the same line is priced once (hover at 5515 about 161 to 114 G, by reading), after T-7751 landing 2; then close, the 2 seconds stay unmet there.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -238,7 +238,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7678 [P3] {L:other-modes} {goal:T6} A bus route redrawn to a blueprint station stays there (taking, 2026-12-28, agent t7678)
+- T-7678 [P3] {L:other-modes} {goal:T6} A bus route redrawn to a blueprint station stays there
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route stays at the station drawn to (blueprint too), and while drawing, the highlight and dashed link show the station each stop will belong to
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section. Preview (from T-7676): bus_quote sends no station today (wasm/bus.rs, app busLinks.ts)
@@ -432,7 +432,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
-  - Context: 6 of 1,838 lines stop when a new game opens (12-26; 30 on 12-23): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9. Built again from today's sources more stop, since the builder adds a turnback and then refuses it for a curve too tight. After T-7751, which may fix part.
+  - Context: 6 of 1,838 lines stop when a new game opens (12-26): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9; more stop on a rebuild, mostly because a crossover's cut in or beside a curve is refused. Melbourne's short tram 96 stops on a rebuild with T-8102, so Melbourne isn't shipped again before landing 1. Plan: notes/T-7549-plan.md.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
@@ -461,7 +461,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8108 [P3] {L:track-rework} {waits:Anita's yes to a station refusal on track with a waiting move} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game. Plan: notes/T-8108-plan.md (Sonnet, about an hour).
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
-- T-8116 [P3] {L:track-rework} A Terminal says when its crossover doesn't fit
+- T-8116 [P3] {L:track-rework} A Terminal says when its crossover doesn't fit (taking, 2026-12-28, agent t8116)
   - Context: Anita, 12-17: her Terminal got no automatic crossover because passing tracks were in the way, and nothing said so (was T-6903, kept in T-7751). Also T-6898: when the game refuses a line's automatic crossovers, the player sees a different fault. Needs a plan and one new string.
   - Goal: A Terminal whose crossover can't be laid says so in a short message
   - Other: notes/T-7751.md, last part; notes/her-playtest-2026-12-17-evening.md; notes/T-8013-plan.md points 24 and 25
@@ -469,15 +469,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
-- T-5640 [P2] {L:real-networks} Seoul line 6's loop and Dublin airport's passengers
+- T-5640 [P2] {L:real-networks} Seoul line 6's loop and Dublin airport's passengers (taking, 2026-12-28, agent t5640)
   - Context: Helsinki is no gap (tram bridges, the bus tool is right to refuse). Left, both world data's: Seoul's real network built again after T-8102 (line 6 starts at Eungam without the loop's five stations; T-3318 already changed the rule), and Dublin airport's count with a pack run. Plan: notes/T-5640-plan.md
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends
-  - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
-  - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
-  - Other: Plan: notes/T-8102-plan.md; diagnosis notes/T-8105.md
 
 ## Held features
 
