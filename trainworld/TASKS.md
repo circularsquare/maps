@@ -268,6 +268,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8072 [P3] {L:other-modes} {after:T-7795} A tram's share of a train stands in one place
   - Context: TRAM_CARS in demand/api/service.rs multiplies what ridersScale already says, so the same share stands in two places. Send a tram's cars times its ridersScale and delete the multiply. No figure changes. Found writing notes/T-7795-plan.md.
   - Goal: One place says how much of a train a tram is
+- T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
+  - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
+  - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.

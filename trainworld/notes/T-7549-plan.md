@@ -1,11 +1,11 @@
 # T-7549 plan: every line runs on the premade real networks
 
-Read at master f0defde05 (T-8101 and T-8103 in, T-8102 in its tree). Paths start at `trainworld/`. Run for this plan: one small script on
-master's built WASM and one of plane geometry, seconds (`artifacts/trainworld/scratch/t7549plan/`: `cut.mjs`, `rad.mjs`, `hold2.py`). No new text, no new refusal, no track rule row added, removed
+Read at master f0defde05 (T-8101 and T-8103 in, T-8102 in its tree). Paths start at `trainworld/`. Run for this plan: small scripts on
+master's built WASM and of plane geometry, seconds to two minutes each (`artifacts/trainworld/scratch/t7549plan/`). No new text, no new refusal, no track rule row added, removed
 or reworded. Goal S1 isn't made less true.
 
-**In short.** Three causes remain. One is a fault in the sim, found and shown below: landing 1, one Rust function, 45-60 minutes. It accounts for
-15 lines that have a refusal of that kind, among them six of the eight Melbourne lines still out after T-8103 (T-8102 brings back the other two). The second (tight curves) was T-8103's and can only be counted by building again. The
+**In short.** Three causes remain. One is a fault in the sim, found and shown below: landing 1, one Rust function, 60-75 minutes. It accounts for
+15 lines that have a refusal of that kind (and the short tram 96 that T-8102 loses), among them six of the eight Melbourne lines still out after T-8103 (T-8102 brings back the other two). The second (tight curves) was T-8103's and can only be counted by building again. The
 third is a handful of lines with no reason recorded, since the rebuild logs are older than T-8103, which now writes one. So: landing 1,
 then nine builds, then plan what those name.
 
@@ -17,7 +17,8 @@ A = shipped files (1,832 of 1,838 run). B = tonight's builds (T-8102's builder, 
 | Cause | Lines | What fixes it |
 |---|---|---|
 | **1. A crossover's second cut lands elsewhere than planned** (`PlatformRoom` with a junction, `NodeHeading`) | B: Melbourne 96 and SHM (5); Berlin 5 and 1 at Frankfurt (Oder). C: Osaka D (4: lines 16, 17, 18, 22), Moscow 46, Madrid ML2, Saint Petersburg 48. NK in Osaka had it too and runs in T-8102's offline count. Osaka A (2) runs, but without its crossovers | **Landing 1**, sim |
-| **2. A curve too tight, or just at the smallest radius** (`RadiusTooSmall`) | B: Berlin M2 (2) and 60; Melbourne's 96 cut short to Southern Cross; Northern Victoria (2), which run with T-8103 (seen). C: Hong Kong 610, 614, 615, 761P; Toronto 506 (1 of 3), 512 (2); Osaka KH, SB; Saint Petersburg 40 (2), 52, 18 (2), 3 (2); Berlin 68 (runs in B) | T-8103, in, where the curve was too tight before. Where it is *at* the smallest radius, landing 1. Count by building |
+| **2. A curve too tight, or just at the smallest radius** (`RadiusTooSmall`) | B: Berlin M2 (2) and 60; Northern Victoria (2), which run with T-8103 (seen). C: Hong Kong 610, 614, 615, 761P; Toronto 506 (1 of 3), 512 (2); Osaka KH, SB; Saint Petersburg 40 (2), 52, 18 (2), 3 (2); Berlin 68 (runs in B) | T-8103, in, where the curve was too tight before. Where it is *at* the smallest radius, landing 1. Count by building |
+| **2b. A corner too slight to need a curve, beside the cut** (`RadiusTooSmall`) | B: Melbourne's short 96, Blyth Street to Southern Cross. Runs on master, lost with T-8102, whose last stop is at its right place | **Landing 1** |
 | **3a. Track that already overlaps** (`Crossing`, overlap) | C: Moscow, Leningradskiy vokzal to Zelenograd-Kryukovo, Reshetnikovo, Klin | T-8103 lets an old fault stand, probably this too. Build |
 | **3b. A platform against other track** (`TrackPlatformBlock`) | C: Moscow metro 11, Osaka L (Higashi-Maizuru to Ayabe) | Unknown. Build with landing 1 |
 | **3c. No way back, no reason in the log** | C: Toronto 506 (2), 510; Saint Petersburg 16, 45; Madrid C-5 (Humanes); Moscow 43 (its first two stops are 84 m apart, so T-8102's rule); Hong Kong tram Western Market to Shau Kei Wan (`PlatformCrossing`) | T-8102 (room at ends) for part; T-8103 now names the reason. Build |
@@ -54,73 +55,83 @@ The two crossovers of the logs themselves were not replayed (that takes the whol
 
 Players can meet it too: every automatic crossover near a curve's end is laid by this path. It is refused, or left out without a word.
 
-**The same line of code, a second fault: a curve at the smallest radius can't be cut.** Each half gets the radius that fits its rounded corner, up to 1% under the curve's. At
-the smallest radius any shortfall is `RadiusTooSmall`, already at the first cut. On master's WASM: a 25 m curve of 60 degrees, 99 places, 59 refused; of 90 degrees, 62 of 99
-(`rad.mjs`, same folder). So exact cuts alone, this plan's first version, would have left some lines refused for the radius.
+**The same function, a second fault: a curve at the smallest radius can't be cut.** Each half gets the radius that fits its rounded corner, up to 1% under the curve's. At
+the smallest radius any shortfall is `RadiusTooSmall`, already at the first cut. On master's WASM: a 25 m curve of 60 degrees, 99 places, 59 refused; of 90 degrees, 62 of 99 (`rad.mjs`).
+
+**And a third: a corner so slight that it needs no curve.** The real tracks have corners a millimetre or so off a straight, from rounding. Melbourne's short 96 has three on its last piece, 22.5, 67.5 and 90 m from
+the end, turning 0.001 to 0.003 degrees. The fit still gives them a curve, 1,796 m wide and 3 to 9 cm long. A cut within 2 m goes to that curve's end, so the corner stays 1.5 to 4.5 cm from the joint. There half a
+millimetre of rounding decides the angle, and only a curve of some 15 m fits: `RadiusTooSmall`, or `NodeHeading`. `cut_line` drops such a corner only within 1 cm of the joint. On master's WASM with that piece, a cut within
+2 m of the corner at 90 m is refused at 39 of 39 places (`one.mjs`): its curve is 3 cm long and the script gives 14 m, so that is very likely T-8102's refusal (3 cm, 15 m). At the other two one cut passes with a
+42 m curve; two cuts 30 m apart are refused at 8 of 49 places round the one at 22.5 m (`scx3.mjs`).
+
+**A player's own track has them too:** 19 of 22 held saves looked at, 24 corners in 11,632 pieces. Each such piece laid alone on master's WASM and cut 0.5 and 1.5 m to both sides: 12 of 96 cuts refused, all in one save
+(`saves.mjs`). Rare, and then a crossover or branch there is refused for a curve the player can't see.
 
 ## Landing 1 (sim): a cut never changes a curve
 
-**Rule: both halves of a cut curve keep its radius, and a cut stays where it was asked, unless that is within 2 m of the curve's end (then it goes to the end, as now).**
+**Rule: every curve keeps its radius on both sides of a cut, and the corner next to the joint gives way: it moves a millimetre or two, or goes, whichever moves the rail least. A cut stays where it was asked, unless
+that is within 2 m of a curve's end (then it goes to the end, as now).**
 
-One place changes: `cut_line` in `sim/src/track/net/paths.rs`. Today each half's new corner goes to the nearest millimetre point and the radius gives way. Turned round, the radius
-stays and the corner gives way: among the millimetre points within a few mm of the true corner, take the one that keeps the rail nearest its place and
-still has room for the whole radius. Then nothing is left to decide by rounding, so the rule that sends a cut to the curve's end under 99% goes. The whole piece and the half
-then agree by themselves: what is left is a distance of 2 m to the same curve's end.
+One place changes: `cut_line` in `sim/src/track/net/paths.rs`. Today the corner goes to the nearest millimetre and the radius gives way. Turned round, all three faults go by one step, the same for a cut
+inside a curve and a cut at a curve's end. For each half whose nearest curve reaches the joint:
+- **The true corner:** inside a curve, where the half's two straights meet; at a curve's end, the corner as it is.
+- **What is tried:** the millimetre points within 4 mm of it, and no corner at all, in order of how far the rail moves. The first that passes is taken.
+- **What passes:** (1) every curve in the half keeps its radius, as the fit gives it; (2) there is room on **both** legs of the corner: to the joint within 0.1 mm, to the next corner within 1 mm (the fit's own slack of
+  10 mm lets a curve overrun the joint, and the piece comes out up to 2 cm longer); (3) the half leaves the joint within half of `HEADING_TOL` (1.5 mrad) of the curve's own heading there.
+- **None passes:** as now, for every cut: the corner at the nearest millimetre with the radius that fits. Never a panic, never a cut sent elsewhere.
 
-**Why this replaces "every cut falls exactly where it was picked"** (this plan's first version, the one Neon checked): it fixes both faults in one function. Exact cuts would touch
-`Op::Split`, its six makers and the tests that split at a loose place, and leave the radius fault. Tried in a script (`hold2.py`, same folder; plane geometry written after `cut_line`, not the game's code), 1,500 random
-cuts for each of 10 curves from 18 m to 5 km, then two cuts in one curve for 5 of them:
+A slight corner is no case of its own: "no corner" moves the rail least there, so it goes. A corner that really turns fails (3) without its corner, so it stays.
 
-| | Master's rule | The new one |
-|---|---|---|
-| Radius under the curve's | 47 to 71% of cuts, by up to 1% | none |
-| Sent to the curve's end by rounding | up to 315 of 1,500 (Acland Street's curve) | none |
-| Rail moved, at most | 0.9 mm | 1.1 mm; 1.6 mm after two cuts |
-| Angle between the halves at the joint (refused over 3 mrad) | 1.3 mrad | 0.9 mrad |
+**Tried in a script** (`cutline.py` with `run3.py`, `rand3.py`, `straight.py`, `fin.py`, all in the folder above; plane geometry written after `cut_line` and `fit_shape`, not the game's code). 2,000 random cuts each:
 
-**What holds for the radius, in detail**
-- A half stores the curve's radius at its own middle's map scale (row R7, unchanged), to the *nearest* millimetre. Rounding down, as now, makes 24.99998 m into 24.999, which is refused. The scale changes a 25 m
-  curve by under 0.1 mm, so nearest gives 25.000. The corner must have room for the radius as stored.
-- No allowance is added in `check_edge` or `tight_track`.
-- A place under 2 m from a curve's end comes only from a planned junction on reshaped track. If no corner has room there (up to 30% on wide curves, almost none on tight ones), what fits is taken, as now.
-- A curve that is *already* too tight stays too tight in both halves, and T-8103 still refuses a cut inside it and tries the next place. Not changed here.
+| | Curve with 5-80 m of straight: master / new | Curves that touch, no straight between | Slight corners only |
+|---|---|---|---|
+| A radius lost | 330 / 0 | 495 / 14 (by 0.7% at most) | 487 / 0 |
+| Halves meet at over 3 mrad (refused) | 0 / 0 | 0 / 0 | 158 / 0 |
+| Rail moved, at most | 0.7 / 0.8 mm | 1.8 / 2.5 mm | 0.7 / 0.9 mm |
+| Second cut over 5 cm from where it was planned | 23 / 0 | 31 / 1 | 18 / 2 |
 
-**One gap, accepted:** the second cut's place is off by up to 0.71 mm, so a place asked within a millimetre of the 2 m line can still go two ways. The placer doesn't aim at that line; if it happens the crossover is
-refused and the next place tried, as today.
+Southern Cross, Acland Street, Sandringham with and without its 0.2 degree corner, the 25 m curve and t6145's own piece: no radius lost at any place tried. The 14 are the "none passes" cases (59 of about 7,000 halves), so a
+curve of the smallest radius touching another can still be refused now and then.
 
-**The checks' points on the first version**
-- `laid_ops`, `cut_end`, `cut_at`, the makers of `Op::Split` and the tests that split at a loose place (`answer_tests.rs`): right for exact cuts, not needed now. `Op::Split` still snaps by itself, so
-  `laid_ops` keeps working as it does, and `answer_tests.rs` compares cuts that all go through `cut_line`.
-- The radius case: right, and wider than the check says (the first cut too). It is the rule now.
+**Ten cuts of one curve** (150 tries for each of four curves): the rail ends up at most 1.9 mm off, 0.7 mm in the middle case; master 1.7 and 0.7. The errors don't add up as Neon feared, since each cut starts from the rail
+as it lies and errs either way. Master also loses up to 3.5% of the radius there, the new rule 1.2% (widest curve only; none on the others).
+
+**Also**
+- A half stores the radius at its own middle's map scale (row R7, unchanged), to the *nearest* millimetre: rounding down, as now, makes 24.99998 m into 24.999, which is refused.
+- No allowance is added in `check_edge` or `tight_track`. A curve that is *already* too tight stays so in both halves, and T-8103 still refuses a cut inside it and tries the next place.
+- **One gap, accepted:** after the first cut a place within a millimetre or so of the 2 m line can still go two ways. The crossover is then refused and the next place tried, as today. At the end of a slight curve the
+  second joint can lie 1-2 cm from its plan, along the track.
 
 **Readers of `cut_line`:** `net/paths.rs` `split_plan_in` (every `split_plan`, `split_plan_at`, `Op::Split`), `stretch_plan`; `net/move_plan.rs` `cut_moving`. All want the same rule. `cut_spot` and `spot_on_piece` step past
 the 2 m snap, which stays. Owner: `cut_line`.
 
-**Deletes:** in `cut_line`, the 99% test with its second call of `cut_line`, and the comment that explains it.
+**Deletes:** in `cut_line`, the 99% test with its second call of `cut_line` and its comment, and the 1 cm rule (`at_node`, `drop_prev`, `drop_next`): a corner on the joint goes by the same step.
 
-**What the player will see.** Automatic crossovers near a curve, and in a curve of the smallest radius, are laid where they used to be refused or skipped. The same for a branch or a point on such a curve. Track already
-laid doesn't move, but where a curve is cut its rail may shift by up to 1.6 mm (0.9 today): GOALS Track 1, "A placed track stays exactly where it is", is as true as now, and the game's own check allows 10 mm (`RAIL_KEPT_M`).
+**What the player will see.** Automatic crossovers near a curve, in a curve of the smallest radius, or beside an invisible kink are laid where they used to be refused or skipped. The same for a branch or a point there. Track already
+laid doesn't move, but where a curve is cut its rail may shift by up to 2.5 mm (1.8 today): GOALS Track 1, "A placed track stays exactly where it is", is as true as now, and the game's own check allows 10 mm (`RAIL_KEPT_M`).
 
-**Edit time:** a few dozen points tried per half of a curve cut, no network scan. **Derived state:** none.
+**Edit time:** up to 82 candidates per half, usually the first few; only the half's last corners need fitting again. No network scan. **Derived state:** none.
 **Old saves:** the load repair cuts by the same function, so a converted line may get its crossover in another place. A line that ran and now stops is a stop: report it.
 
-**Tests, all in Rust, no save and no network build.** Extend `t6145_a_crossover_split_on_a_curve_keeps_every_corner` (`sim/src/track/tests.rs`, on row R7) with three pieces, corners from the script:
-1. Acland Street: 58 m straight, 1.35 degrees at the widest automatic radius (1,796 m), 130 m, then straight on. Second cut every 0.25 m from 40 to 57 m from the end, first cut 35 m beyond it. The second joint lies where
-   `split_plan_at` puts it on the whole piece (within 2 mm). Master: 16 of 69 don't.
-2. Sandringham: corners at 80, 171 (3.9 degrees one way) and 225 m (4.1 the other) from the end, first cut 40 m beyond, every 0.25 m from 200 to 214 m. Same check. Master: 10 of 57 don't. The script leaves out the
-   log's 0.2 degree corner at 240 m, without which the log's joint can't be matched.
-3. A 25 m curve of 60 degrees between 60 m straights, cut at every 0.25 m that is over 2 m from its ends: both halves have 25.000 m and `check_edge` finds nothing. Master refuses 59 of 99 such cuts.
-Then piece 3 once more in the game's Mercator frame at latitude 60, in `t6145_a_clamped_corner_stored_back_keeps_its_arc` (`merc_tests.rs`, also on R7): that is where rounding down bites.
+**Tests, all in Rust, no save and no network build.** Extend `t6145_a_crossover_split_on_a_curve_keeps_every_corner` (`sim/src/track/tests.rs`, on row R7) with four pieces. In each: `check_edge` finds nothing on any part, no radius is
+under the whole piece's, and the second joint lies where `split_plan_at` puts it on the whole piece (within 2 mm).
+1. Acland Street: 58 m straight, 1.35 degrees at the widest automatic radius (1,796 m), 130 m, then straight on. Second cut every 0.25 m from 40 to 57 m from the end, first cut 35 m beyond it. Master: 16 of 69 joints are off.
+2. Sandringham, corners (4161.56, -13586.7), (4154.71, -13682.11), (4099.11, -14052.06), (4097, -14066.4), (4085.32, -14119.22), (4071.773, -14209.226), (4059.867, -14288.335), end last; first cut 40 m beyond, every 0.25 m from 200
+   to 214 m. Once as it is and once without the third, the 0.2 degree one. Master: 10 of 57 off without it.
+3. Southern Cross, corners (-461.352, 503.358), (-412.652, 433.274), (-403.319, 407.316), (-395.706, 386.143), (-380.482, 343.796), (-372.869, 322.623), end last; first cut 30 m beyond, every 0.25 m from 60 to 75 m. Master refuses 9 of 61
+   (the first cut, near the corner at 90 m) and gives the corner at 67.5 m a 42 m curve at 17 more.
+4. A 25 m curve of 60 degrees between 60 m straights, cut at every 0.25 m that is over 2 m from its ends: both halves have 25.000 m. Master refuses 59 of 99 such cuts.
+Then piece 4 once more in the game's Mercator frame at latitude 60, in `t6145_a_clamped_corner_stored_back_keeps_its_arc` (`merc_tests.rs`, also on R7): that is where rounding down bites.
 
-**A changed expected result, yours to decide:** `t6145_a_crossover_split_on_a_curve_keeps_every_corner` asks that no rail moves 1 mm. By the script two cuts can move it 1.6 mm. If its own piece goes over, I propose 1 mm -> 2 mm there
-and nowhere else. Any other changed expectation in the full run: the builder stops and reports test, expected and got.
+**Changed expected result, approved by the orchestrator:** `t6145_a_crossover_split_on_a_curve_keeps_every_corner`, rail moved under 1 mm -> under 2 mm, only if its own piece goes over (0.82 mm in the script, master 0.68, so it may not); the builder lists it. Any other changed expectation in the
+full run: the builder stops and reports test, expected and got.
 
 **Done, in the cloud:** `agent_cargo.py test --full`.
-**Before landing, here** (the cloud has no saves): `node trainworld/checks/held-saves.mjs --landing` (master passes) and `node trainworld/checks/edit-work.mjs <tree> --saves typical` (against master in the same run). Then the Melbourne build: no
-`PlatformRoom` with a junction and no `NodeHeading` among the refusals, and no line out that ran before.
+**Before landing, here** (the cloud has no saves): `node trainworld/checks/held-saves.mjs --landing` (master passes) and `node trainworld/checks/edit-work.mjs <tree> --saves typical` (against master in the same run). Then the Melbourne build
+with T-8102: the short 96 runs, no `PlatformRoom` with a junction and no `NodeHeading` among the refusals, and no line out that ran before.
 
-**Estimate:** 45-60 min, less code than T-7411 (+96 -67). **Cloud builder**. Waits for nothing. T-7751's last landing is in `turns.rs`.
-**It is a new design, so it wants a short second check before it starts.**
+**Estimate:** 60-75 min (was 45-60: the step now serves both kinds of cut, and there is one more test piece). **Cloud builder**. Waits for nothing. T-7751's last landing is in `turns.rs`.
 
 ### Production files
 - `trainworld/sim/src/track/net/paths.rs#cut_line`
