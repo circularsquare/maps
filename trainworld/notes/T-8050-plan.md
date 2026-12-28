@@ -114,6 +114,12 @@ Safe place to stop: after step 5, all green, with `end_pin` and `departing` stil
 
 `runs` from `laps`: one function, private fields, every door ends in it. `LineData.stops` from `runs`: `sync_stops`, as now. Nothing else is added; the closed flag is set in the same doors.
 
+**Settled 12-27 (track lead), for the two stop lists the study of fixes found left over** (`artifacts/trainworld/review/fix-study-2026-12-27/summary-fixes.md`): both stay through C1 and C2, and T-8065 takes them after C2.
+
+**`RoutedBack.stops`** is the way back's stops kept beside its path (`net.rs`), behind T-7902. It must equal `return_rows`. It stays in C1 and C2, with the writers it has: `settle_runs` when the line is routed again, `sync_back` when it isn't, and `keep_backs` on load. So one rule for both landings: **an edit that changes the runs and keeps both paths ends in `sync_kept`, never in `sync_stops` alone.** The new door for one stop, and C2's edits by place, are where a new one could slip in. Say in the report which edits of yours keep the paths.
+
+**`LineData.stops`** is the merged list, and the app shows one row per stop of it. Taking it away wherever a reader means one way changes what those rows and the service are matched on, which C1 and C2 leave alone ("none of the readers changes"). Mixed in here, a wrong row would be hard to tell from a wrong end. T-8065 does both lists together, since a normal line's `return_rows` is the merged list turned round.
+
 ## 8. What the player will see
 
 Nothing. No text, no changelog item, no save that reads differently.
@@ -234,9 +240,3 @@ Goes: `leave_copy`, `reclose_exact_loop`, the rest of `share_ends`, `share_run_e
 **Estimate:** 20 min for the first step, 90 more if built. Opus.
 
 VERDICT: simplest
-
-## To settle before it starts (12-27, from the fix study)
-
-Two lists of a line's stops outlive this plan: `LineData.stops`, which `sync_stops` keeps filled (section 7; behind 4 of the 5 stop faults of
-12-20 to 12-27), and `RoutedBack.stops` (`sim/src/track/net.rs`, the way back's stored stations, behind T-7902), which no plan names. Say for
-each whether it goes here, in T-8054, or why it has to stay. Source: artifacts/trainworld/review/fix-study-2026-12-27/summary-fixes.md.
