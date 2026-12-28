@@ -1,4 +1,4 @@
-# Plan: a maglev line gets its own middle (no task id yet)
+# T-8180 plan: a maglev line gets its own middle
 
 New modes planning session, 12-28, from reading master (`app/src/` unless said). Nothing was run. The pictures are sketches made
 from the game's width and color constants, not the game. **Waits for Anita's pick of the middle; don't start before it.**
@@ -80,7 +80,8 @@ Nothing is derived or stored that isn't today: a flag's value on strokes that ar
 `app/src/map/networkLines.ts`, `lineAhead.ts`, `networkTypes.ts`, `rendererShaders.ts`, `strokeWidth.ts`; `app/src/diagram/graph.ts`, `draw.ts`,
 `regions.ts`, `shared.ts`. Tests: `map/strokeWidth.test.ts` and the schematic's. Docs: `ui-map.md`, `ui-diagram.md`.
 
-**Order:** after t7883b (cable) lands, which has uncommitted work in the map drawing. Otherwise free of T-8158.
+**Order:** after cable stage 4 (t7883b), which has uncommitted work in the map drawing, and after T-7911's first landing, which changes
+`networkLines.ts` too. Free of T-8158. Line numbers here are from master on 12-28; find the places by name.
 
 ## Not checked
 - The look in the game itself: the sketch copies the shader's edge smoothing by hand.
