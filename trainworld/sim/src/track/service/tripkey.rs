@@ -30,7 +30,8 @@ impl Key {
             self.f(x.a);
         }
     }
-    fn lattice(&mut self, l: &Lattice) {
+    /// `moved`: whether it runs with moves.
+    fn lattice(&mut self, l: &Lattice, moved: bool) {
         for i in 0..SLOTS {
             self.u(l.tph[i].to_bits() as u64);
             self.f(l.off[i]);
@@ -42,9 +43,12 @@ impl Key {
         self.f(l.lead);
         self.f(l.shift);
         self.u(l.rest_on as u64);
-        self.u(l.cal.day0 as u64);
-        for r in l.cal.rows {
-            self.u(r as u64);
+        // (any other line's departures are the same whatever its calendar, which moves on every day)
+        if l.rest_on || moved {
+            self.u(l.cal.day0 as u64);
+            for r in l.cal.rows {
+                self.u(r as u64);
+            }
         }
         for s in l.period_slot {
             self.u(s as u64);
@@ -107,10 +111,10 @@ impl Service {
         }
         k.f(ls.shift);
         let Some(cur) = self.lattice(net, l) else { return k.0 ^ 1 };
-        k.lattice(&cur);
+        let moves = self.moves_of(l);
+        k.lattice(&cur, !moves.is_empty());
         self.cap_words(net, l, |w| k.u(w));
-        let moves = self.moves.get(l);
-        for w in moves.map_or(vec![], |m| moves::words(m)) {
+        for w in moves::words(&moves) {
             k.u(w);
         }
         self.pairing_words(net, l, &cur, |w| k.u(w));
@@ -133,7 +137,7 @@ impl Service {
         }
         for e in self.eras_of(l) {
             k.f(e.until);
-            k.lattice(&e.lat);
+            k.lattice(&e.lat, !e.moves.is_empty());
             for w in moves::words(&e.moves) {
                 k.u(w);
             }

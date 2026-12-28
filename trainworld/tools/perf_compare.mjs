@@ -121,30 +121,28 @@ export function drift(first, f) {
 
 // ---------------------------------------------------------------------------------------------- the verdict
 
-/** Each figure: place in a summary, unit, and `normal`: how far apart (%) one build was from itself in New York, on this PC
- * (largest gap in a pair, notes/T-7306.md) and on the laptop (highest minus lowest, the wider of notes/T-7507.md without its run
- * that dealt the city differently, which `drift` drops, and master's in notes/laptop-timing-2026-12-23.md). This PC has no figure
- * for trips after an edit: it takes the load's, the same kind of work. `waits`: files are waited for in it, so a live game's download is too. */
+/** Each figure: place in a summary, unit, and `normal`: how far apart (%) one build's three runs were at most, on the typical
+ * save on this PC (notes/T-8080.md); used on any computer. `waits`: files are waited for in it, so a live game's download is too. */
 export const FIGURES = [
-  { name: 'track shown', waits: true, at: 'wall.trackShown', unit: 's', normal: { pc: 62, laptop: 15 } },
-  { name: 'lines shown', waits: true, at: 'wall.firstMap', unit: 's', normal: { pc: 44, laptop: 6 } },
-  { name: 'trips calculated', waits: true, at: 'wall.trips', unit: 's', normal: { pc: 29, laptop: 3 } },
-  { name: 'edit shows up', at: 'wall.editShows', unit: 's', normal: { pc: 27, laptop: 38 } },
-  { name: 'trips calculated after the edit', at: 'wall.editTrips', unit: 's', normal: { pc: 29, laptop: 47 } },
-  { name: 'processor time, load', at: 'cpu.load', unit: 's', normal: { pc: 10, laptop: 3 } },
-  { name: 'highest memory', at: 'mem.tabPeak', unit: 'MB', normal: { pc: 5.2, laptop: 8 } },
-  { name: 'settled memory', at: 'mem.settled.total', unit: 'MB', normal: { pc: 2.3, laptop: 2 } },
+  { name: 'track shown', waits: true, at: 'wall.trackShown', unit: 's', normal: 55 },
+  { name: 'lines shown', waits: true, at: 'wall.firstMap', unit: 's', normal: 44 },
+  { name: 'trips calculated', waits: true, at: 'wall.trips', unit: 's', normal: 30 },
+  { name: 'edit shows up', at: 'wall.editShows', unit: 's', normal: 50 },
+  { name: 'trips calculated after the edit', at: 'wall.editTrips', unit: 's', normal: 28 },
+  { name: 'processor time, load', at: 'cpu.load', unit: 's', normal: 7 },
+  { name: 'highest memory', at: 'mem.tabPeak', unit: 'MB', normal: 3.6 },
+  { name: 'settled memory', at: 'mem.settled.total', unit: 'MB', normal: 9.4 },
 ];
 const STEP = { s: 0.1, MB: 1 };   // what a summary rounds to: two readings one step apart are equal
 const read = (o, at) => at.split('.').reduce((x, k) => x?.[k], o);
 
 /** One figure over the pairs (`base[i]` and `head[i]` ran next to each other). Slower or faster only when the average pair
  * differs by more than one build differs from itself and no run of one build reaches the other's. */
-export function judge(base, head, { at, unit, normal }, machine) {
+export function judge(base, head, { at, unit, normal: range }) {
   const pairs = base.map((b, i) => [read(b, at), read(head[i], at)]);
   if (!pairs.length || pairs.flat().some((x) => typeof x !== 'number' || !(x > 0))) return { say: 'not comparable', change: null };
   const [b, h] = [pairs.map((p) => p[0]), pairs.map((p) => p[1])], mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  const change = mean(pairs.map(([x, y]) => 100 * (y / x - 1))), range = normal[machine];
+  const change = mean(pairs.map(([x, y]) => 100 * (y / x - 1)));
   const apart = Math.min(...h) > Math.max(...b) || Math.max(...h) < Math.min(...b);
   const more = change > 0;
   const say = Math.abs(mean(h) - mean(b)) <= STEP[unit] * 1.001 ? 'same'
@@ -161,8 +159,8 @@ const AS_PLAYED = 'This compares code and data together, as a player gets them, 
 const afterFiles = (runs) => runs.map((r) => (r.filesIn == null || r.wall.trips == null ? '?' : r1(r.wall.trips - r.filesIn))).join(', ') + ' s';
 /** the result for Anita: a sentence, then every run of every figure. `unfair`: what spoiled the timing; then no figure gets a verdict.
  * `live`: the names of the sides that download over the internet; with any, the figures that wait for files get none */
-export function report({ title, oldName, newName, base, head, machine, notes = [], unfair = null, live = [] }) {
-  const rows = FIGURES.map((f) => ({ ...f, ...judge(base, head, f, machine), ...(unfair ? { say: 'not fair' } : live.length && f.waits ? { say: 'not fair: downloads' } : {}) }));
+export function report({ title, oldName, newName, base, head, notes = [], unfair = null, live = [] }) {
+  const rows = FIGURES.map((f) => ({ ...f, ...judge(base, head, f),...(unfair ? { say: 'not fair' } : live.length && f.waits ? { say: 'not fair: downloads' } : {}) }));
   const list = (...says) => rows.filter((r) => says.includes(r.say)).map((r) => r.name + (r.say === 'same' || r.say.startsWith('not fair') || r.change === null ? '' : ' ' + signed(r.change))).join(', ');
   const unclear = list('can\'t tell');
   if (live.length) notes = [(live.length > 1 ? 'Both sides download their files over the internet' : live[0] + ' downloads its files over the internet and the other side reads them from this computer')

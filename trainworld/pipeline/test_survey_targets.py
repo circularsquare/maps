@@ -15,7 +15,7 @@ FIELDS = ("unit", "who", "where", "purposes", "modes", "time_base", "distance", 
 
 
 def view(total):
-    return {"per_resident": {"total": total}, "totals_per_resident": {"total": sum(total)}}
+    return {"per_resident": {"total": total, "long": [0] * len(total)}, "totals_per_resident": {"total": sum(total)}}
 
 
 # shaped like `trip_bands --json --day average` on one pack
@@ -219,6 +219,18 @@ class Tiling(unittest.TestCase):
     def test_gap(self):
         with self.assertRaisesRegex(ST.Mismatch, "10 km"):
             ST.tiling(ST.rows("IT", "both", edges=GAME_EDGES)[:1])
+
+
+class DomesticMultiplier(unittest.TestCase):
+    def test_game_bands_take_it_off_domestic_trips_only(self):
+        def view(total, long):
+            return {"per_resident": {"total": total, "long": long}}
+
+        # counted with the multiplier at 2: domestic long trips are 3 as fitted, and 6 here
+        counted = {"domestic": view([1, 8], [0, 6]), "international": view([0, 4], [0, 4]), "both": view([1, 12], [0, 10])}
+        with patch.dict(ST.borders.load_longhaul(), domestic_multiplier=2):
+            got = {s: ST.game_bands(counted, s) for s in counted}
+        self.assertEqual(got, {"domestic": [1, 5], "international": [0, 4], "both": [1, 9]})
 
 
 class Compare(unittest.TestCase):

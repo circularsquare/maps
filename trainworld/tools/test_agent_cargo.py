@@ -198,14 +198,15 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
         self.assertIn(["--lib", "--bins", "--no-default-features", "--features", "demand"], agent_cargo.CHECKS)
 
-    def _run_main(self, argv, changed=(), stamped=False, checks=0, worker="", passed=False, check_rc=0, after="abc123", code=None):
+    def _run_main(self, argv, changed=(), stamped=False, checks=0, worker="", passed=False, check_rc=0, after="abc123", code=None,
+                  claim=lambda *_, **__: 2):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
             agent_cargo.SIM = tmp
             done = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
             try:
-                with mock.patch.object(agent_cargo, "claim", return_value=2), \
+                with mock.patch.object(agent_cargo, "claim", claim), \
                      own_target(), \
                      mock.patch.object(agent_cargo.win_pin, "pin_self"), \
                      mock.patch.object(agent_cargo.win_pin, "tie"), \
@@ -467,6 +468,26 @@ class TestPlanTests(unittest.TestCase):
                     mock.patch.object(agent_cargo, "log_run") as log:
                 self._run_main(["test", "t5418_"], code=101)
             self.assertEqual(log.call_count, logged)
+
+    def test_a_run_logs_its_wait_for_cores_and_where_its_tree_left_master(self):
+        clock = [100.0]
+
+        def claim(*_, **__):
+            clock[0] += 90.0
+            return 2
+
+        for base, want in (("0123456789abcdef", "0123456789"), (None, None)):
+            tree = testroot.make(self)
+            log = str(tree / "runs.jsonl")
+            with self.subTest(base=base), mock.patch.object(agent_cargo, "runs_log", return_value=log), \
+                    mock.patch.object(agent_cargo, "master_base", return_value=base), \
+                    mock.patch.object(agent_cargo.time, "monotonic", side_effect=lambda: clock[0]):
+                self._run_main(["test", "t5418_"], claim=claim)
+                with mock.patch.object(agent_cargo, "rerun_gate", return_value=(6, "no more")):
+                    self._run_main(["test", "t5418_"], code=3)
+                ran, refused = agent_cargo.read_runs(log)
+                self.assertEqual((ran["wait_s"], ran.get("base"), "base" in ran), (90.0, want, bool(base)))
+                self.assertEqual((refused["wait_s"], refused["refused"]), (0.0, True))
 
     def test_filtered_demand_run_never_stamps(self):
         write, cmds = self._run_main(["test", "--demand", "t5418_"])

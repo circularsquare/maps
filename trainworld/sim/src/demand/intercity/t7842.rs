@@ -37,7 +37,7 @@ fn ride(a: &mut IntercityApi) {
         times[4 * lev..4 * lev + 3].copy_from_slice(&hops);
         times[4 * (3 + lev) + 1..4 * (3 + lev) + 4].copy_from_slice(&hops);
     }
-    a.set_network_ll(&[0., 50., 1.4, 50., 8.4, 50., 11., 50.], &[4], &[0, 1, 2, 3], &times, &[6., 6., 6.], &[8.]).unwrap();
+    a.set_network_ll(&[0., 50., 1.4, 50., 8.4, 50., 11., 50.], &[4], &[0, 1, 2, 3], &times, &[6., 6., 6.], &[8.], NetIn::default()).unwrap();
     a.set_fares(2., 0.1, &[20.; 8]).unwrap();
     solve_all(a);
 }
@@ -234,7 +234,7 @@ fn the_explorers_holiday_share_is_the_selections() {
         assert!(close(h[29], x / t), "{far} both ways: {}, {}", h[29], x / t);
     }
     let mut shut = world(1);
-    shut.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+    shut.set_network_ll(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
     solve_all(&mut shut);
     assert_eq!(shut.market_trip(0, day, 0, &xy, &share, 0, 2, -1)[29], shut.m.holiday_parts(PairEnd::Place(0), PairEnd::Place(2)).1);
 }

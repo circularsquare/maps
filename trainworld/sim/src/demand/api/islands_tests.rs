@@ -48,7 +48,7 @@ fn t2214_sado_ferry() {
     let times = vec![3900.0, 0.0, 3900.0, 0.0, 3900.0, 0.0, 3900.0, 0.0, 3900.0, 0.0, 3900.0, 0.0];
     let (tph, cars) = (vec![1.0f32, 1.0, 1.0], vec![2.0f32]);
     let hop_km = route_nodes(&st_xy, &line_n, &stops).2;
-    a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+    a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     a.set_fares(1.5, 0.1, &hop_km).unwrap();
     let pp = a.base.parts.clone().expect("nig has land parts");
     let sz = a.sz.as_ref().unwrap();
@@ -83,7 +83,7 @@ fn t2214_sado_ferry() {
 
     // everyday trips: off the island all ferry or no way
     let mut e = EverydayApi::beside(&a, &h, &b).unwrap();
-    e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+    e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     e.set_fares(1.5, 0.1, &hop_km).unwrap();
     for q in 0..PERIODS {
         assert!(e.solve(q));
@@ -185,8 +185,8 @@ fn t2256_far_end_parts() {
             let (line_n, stops) = (vec![2u32], vec![0u32, 1]);
             let times = vec![600.0, 0.0, 600.0, 0.0, 600.0, 0.0, 600.0, 0.0, 600.0, 0.0, 600.0, 0.0];
             let (tph, cars) = (vec![4.0f32, 4.0, 4.0], vec![2.0f32]);
-            a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
-            e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+            a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+            e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
             for q in 0..PERIODS {
                 assert!(a.solve(q));
                 assert!(e.solve(q));
@@ -313,7 +313,7 @@ fn t2256_far_end_parts() {
         use crate::demand::trip::{HEAD, PAIR_LEN, RAIL_OFFERED};
         let mut a = DemandApi::new(&header, &bin).unwrap();
         let times = [[28800.0f32, 0.0].repeat(3), [0.0, 28800.0].repeat(3)].concat();
-        a.set_network(&[0.0, 0.0, 6000.0, 0.0], &[2], &[0, 1], &times, &[4.0; 3], &[2.0]).unwrap();
+        a.set_network(&[0.0, 0.0, 6000.0, 0.0], &[2], &[0, 1], &times, &[4.0; 3], &[2.0], NetIn::default()).unwrap();
         assert!(a.solve(0));
         let t = a.trip(0, 6000.0, 0.0, 0.0, 0.0);
         assert_eq!((t[47], t[26]), (1.0, RAIL_OFFERED as f64), "apart, why");
@@ -326,7 +326,7 @@ fn t2256_far_end_parts() {
     // T-5993: with a line on the mainland alone, the purposes' rows add up to the summary, and each times its own
     // purpose's factor to a Saturday's trips by length, no way included
     let mut e = EverydayApi::new(&header, &bin).unwrap();
-    e.set_network(&[0.0, 0.0, 1500.0, 0.0], &[2], &[0, 1], &[120.0, 0.0].repeat(6), &[8.0; 3], &[2.0]).unwrap();
+    e.set_network(&[0.0, 0.0, 1500.0, 0.0], &[2], &[0, 1], &[120.0, 0.0].repeat(6), &[8.0; 3], &[2.0], NetIn::default()).unwrap();
     let day = crate::demand::days::SATURDAY;
     let mut want = [0f64; 4];
     for q in 0..PERIODS {

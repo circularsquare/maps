@@ -1785,7 +1785,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stations; a stop served both ways this way has no half dot.
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
   `TrackApi::line_fwd_stops`, `backStops` from `line_back_stops`), demand's route node stands at that station
-  (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the
+  (`demand::Network::back_stops`, `NetIn::back`), so its riders board and alight there and it counts as the
   line's station for access; the figures credit each run's riders to its own station. The map draws the return
   run's station as a stop of the line.
 - **Stations on one-way track** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`): a station on
@@ -2354,7 +2354,8 @@ Greedy on
   later than its pattern draws it, the whole way along the line and one way only (a step 1 min, Shift 15 s, Ctrl 10 min;
   `Op::MoveTrain`: one undoable service edit with the edit lead, nothing to settle). No train enters or leaves service for it:
   a `Trip` carries its move and `hand_over` pairs trains by the unmoved times. **Range** (`move_range`, on each trip's own
-  timetable as it runs now (`Trip::var`), so a slow train's waits for faster trains still fit): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
+  timetable as it runs now (`Trip::var`), so a slow train's waits for faster trains still fit, and with every day of the train's own
+  kind, so next to a holiday it goes as far as it is then held at): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
   departure; earlier, the train that runs it stood that long at the first stop; a train going into or out of service has no stand
   to keep, so only its own line's trains limit it; at least the longer of 60 s and the line's
   longest `User::occ` that way from its own neighbours, so the order never changes; at most 12 h either way (`MAX_MOVE_S`: a move
@@ -2364,13 +2365,14 @@ Greedy on
   network's, per line (`Network::line_moves`): run, kind of day, seconds, own or with another train, and a key, the time of day of
   the pattern's point for the departure (`departure + shift + lead`). A departure takes the nearest key of its run within half
   its headway (`moves::secs`), so a move stays on "the 7:32" through a rate change, a new stop or a reroute. A move no
-  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now
-  (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
+  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now on a
+  day of the move's own kind, whatever date it is (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
   moves; a line with its ends swapped swaps its moves' runs; eras keep the moves they ran. Saved in `LMV1`, after `LOF1`, with
   the auto-space flags (save level 44). A line with a move is held as with an offset (`Service::move_holds`: `spacing::place`
   leaves its row). **Timed partners**: the trains `retime` timed directly with a moved train (`Service::pairs`, from
   `following` and `passing_waits`; one step, never through a partner) move by the same seconds as moves "with" it, the range
-  the tightest of the group's (`move_room`, which the arrows' hover reads), reset together. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
+  the tightest of the group's (`move_room`, which the arrows' hover reads). Reset takes a
+  partner's move away too, without asking for room. **Weekends**: a move belongs to its kind of day (`Move::row`); every line's lattice carries
   the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
   moved stand off its room and checks it per train (`train_lost`, `floor`). **Lies**: capacity's queueing and the spacing see
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
@@ -3523,7 +3525,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   A loop is a circle (T-798): its service kind is
   `LoopKind::Circle`, so everything a train circle does follows: one way or both ways (6.3, T-2981; a new bus
   line one way), both ways a bus each way on an even fleet (the stepper moves by 2), a lap with the line's dwell standing at the first stop, both ways the round trip twice the
-  longer lap, demand riding on through the first stop (`set_runs_on`) and the boarding account carrying who
+  longer lap, demand riding on through the first stop (`NetIn::on`) and the boarding account carrying who
   stays aboard. Run 1 is the same ring the other way. Its stops are placed as an open route's with these
   changes: the first and the closing stop are one stop (the same id, at road metres 0 and the full length),
   the station the end is stored at, else the nearest, within `STATION_REACH_M` of the closing point (none: a plain stop, kind

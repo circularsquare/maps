@@ -926,7 +926,7 @@ function toLaptop(command, ...a) {
 
 /** Times one save in both builds. Returns true when the pair was fair and every pair ran. */
 async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, write, record }) {
-  const [a, b] = sides, from = SAVES[name], machine = laptop ? 'laptop' : 'pc';
+  const [a, b] = sides, from = SAVES[name];
   const title = `${name}: ${b.name} (new) against ${a.name} (old), ` + (firstOpen ? 'the first opening of this save, converting included' : 'each opening its own save of the same network');
   const refuse = (why) => { const text = refusal(title, why); console.log('\n' + text); record[name] = { ...record[name], refused: why }; write(); return false; };
 
@@ -994,7 +994,7 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
   }
   if (!base.length) return refuse(['no pair finished: ' + record[name].dropped.map((d) => d.why[0]).join('; ')]);
   const dropped = record[name].dropped;
-  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, machine, live: sides.filter((s) => s.live).map((s) => s.name), notes: [
+  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, live:sides.filter((s) => s.live).map((s) => s.name), notes: [
     workDone(a.name, base), workDone(b.name, head), ...sides.map((s) => s.name + ': kept out, so a test never counts as a player: ' + (untimed[s.key].facts.blocked.join(', ') || 'nothing asked for') + '.'),
     ...(laptop ? [] : ['Pictures: ' + [...new Set(sides.map((s) => untimed[s.key].picture))].join(' and ') + '.']), 'Data: ' + a.name + ' on ' + dataOf(a) + '. ' + b.name + ' on ' + dataOf(b) + '.',
     ...(dropped.length ? ['Dropped and run again: ' + dropped.length + ' (' + [...new Set(dropped.map((d) => d.why[0]))].join('; ') + ').'] : []),

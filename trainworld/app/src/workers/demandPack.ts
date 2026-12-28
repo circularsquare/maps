@@ -110,9 +110,9 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     ...(lines.some((l) => l.gaps) ? { gaps: new Float32Array(PERIODS.length * 2 * nStops).fill(1) } : {}),
     // T-3978: island platform ids per route node, only where some line stops at an island
     ...(lines.some((l) => l.islands) ? { islands: new Uint32Array(2 * nStops) } : {}),
-    // T-2196, T-3888: ferry lines (also passed to `set_stairs`: ferry lines pay no stairs, nor trams at a stop on the street, T-4041)
+    // T-2196, T-3888: ferry lines (`NetIn.ferry`: ferry lines pay no stairs, nor trams at a stop on the street, T-4041)
     ...(lines.some((l) => l.ferry) ? { ferry: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
-    // T-2926: tram lines, only where there are any (`DemandApi.set_tram_lines`)
+    // T-2926: tram lines, only where there are any (`NetIn.tram`)
     ...(lines.some((l) => l.tram) ? { tram: Uint8Array.from(lines, (l) => (l.tram ? 1 : 0)) } : {}),
     ...(street.size ? { streetStops: Uint8Array.from(lines.flatMap((l) => l.stops.map((s) => (street.has(s) ? 1 : 0)))) } : {}),
   };

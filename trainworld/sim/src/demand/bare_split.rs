@@ -7,9 +7,9 @@ use super::{api::DemandApi, everyday::EverydayApi, network::PERIODS};
 /// The walking and no-trip shares, in permille of all the average day's trips, with no rail.
 pub fn bare_split(a: &mut DemandApi, mut e: Option<&mut EverydayApi>) -> [f64; 2] {
     let (f0, u0): (&[f32], &[u32]) = (&[], &[]);
-    a.set_network(f0, u0, u0, f0, f0, f0).unwrap_or_else(|err| panic!("{err}"));
+    a.set_network(f0, u0, u0, f0, f0, f0, crate::demand::api::NetIn::none()).unwrap_or_else(|err| panic!("{err}"));
     if let Some(e) = e.as_mut() {
-        e.set_network(f0, u0, u0, f0, f0, f0).unwrap_or_else(|err| panic!("{err}"));
+        e.set_network(f0, u0, u0, f0, f0, f0, crate::demand::api::NetIn::none()).unwrap_or_else(|err| panic!("{err}"));
     }
     // the slots that add up across populations: trips, walking, no trip (demandWorkerPacks.ts addSummary)
     let (mut trips, mut walk, mut none) = (0.0, 0.0, 0.0);

@@ -33,6 +33,11 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
     At home `b_g = L = 0.9993` (`domestic`) after dividing by the 6 km zone's ground sum
     `zone_nh`. This sum counts domestic people at full weight and foreign neighbours at the border
     weights below, even behind a closed border. Trips abroad take nothing from domestic trips.
+  - *The domestic multiplier* (`domestic_multiplier`, Anita 12-23 and 12-27) goes on every long trip at
+    home, nearby and faraway, after every fit. The registry's `domestic` and each row's `fh` hold the
+    product. It never touches `W`, which trips abroad share (theirs is `border_fit.py`'s `MULTIPLIER`).
+    Comparisons with real take it off domestic trips first (`longtrip_fit.py`, `fit_board.py`,
+    `survey_targets.py`).
   - *Faraway trips at home* run only between places whose centres are at least 250 km apart.
     A person makes `P = W x s x F x makes` trips, where `W = 0.00551` (`far_w`) and F is the share of the
     country's people living far away, weighted by the same 300-700 km handover.

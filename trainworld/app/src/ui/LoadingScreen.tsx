@@ -255,4 +255,6 @@ export function startLoadingGate() {
   // (T-3630: but the feedback form, a dialog of its own, takes its typing)
   blockKeysOutside(root, () => failureScreenUp.peek() && !feedbackOpen.peek());
   startFeedbackUi();
+  // the watchdog and the failure screen answer for the start from here (page-start.js)
+  document.dispatchEvent(new Event("tw-started"));
 }

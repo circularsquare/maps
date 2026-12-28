@@ -185,6 +185,36 @@ class Overlap(unittest.TestCase):
         self.script(AGENT_TREE, "m.restoreGameJson(process.argv[1]);", str(self.tree("a")))
         self.assertTrue(self.record("a").is_file())
 
+    def test_a_copy_of_masters_file_is_nobodys_change(self):
+        for rel in ("trainworld/tools/a.py", "trainworld/tools/new.py"):
+            self.write(self.maps, rel, "two\n")
+        self.git("add", "trainworld/tools/a.py", "trainworld/tools/new.py")
+        self.git("commit", "-q", "-m", "master moves on")
+        before = self.node("--json").stdout
+        for name in ("a", "b"):
+            (self.tree(name) / "trainworld/tools/a.py").write_bytes(b"two\r\n")
+            (self.tree(name) / "trainworld/tools/new.py").write_bytes(b"two\n")
+        self.assertEqual(self.node("--json").stdout, before)
+        code, out = self.launch("c", "tools/a.py,tools/new.py")
+        self.assertEqual(code, 0, out)
+        self.write(self.tree("b"), "trainworld/tools/empty.py", "")    # not in master, so b's own
+        code, out = self.launch("d", "tools/empty.py")
+        self.assertIn("b already holds tools/empty.py", out)
+
+    def test_a_deletion_master_also_made_is_nobodys_change(self):
+        for rel in ("trainworld/tools/gone.py", "trainworld/tools/kept.py"):
+            self.write(self.maps, rel, "one\n")
+        self.git("add", "trainworld/tools/gone.py", "trainworld/tools/kept.py")
+        self.git("commit", "-q", "-m", "two files")
+        self.git("-C", str(self.tree("a")), "merge", "-q", "--ff-only", "master")
+        self.git("rm", "-q", "trainworld/tools/gone.py")
+        self.git("commit", "-q", "-m", "master deletes one")
+        for name in ("gone.py", "kept.py"):
+            (self.tree("a") / "trainworld/tools" / name).unlink()
+        out = self.script(OVERLAP, "console.log(JSON.stringify(m.treeFiles(process.argv[1])));", str(self.tree("a")))
+        self.assertNotIn("trainworld/tools/gone.py", json.loads(out))
+        self.assertIn("trainworld/tools/kept.py", json.loads(out))
+
     def test_main_tree_copies_block_the_landing(self):
         out = self.script(OVERLAP, "console.log(JSON.stringify(m.mainBlockers(['trainworld/notes/T-1.md', '" + SAVE
                           + "'], process.argv[1])));", str(self.maps))

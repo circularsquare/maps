@@ -1,6 +1,6 @@
 // Who holds which trainworld file (T-5761, T-6061): each open tree (a board agent with a tree) holds the files it changed (committed,
-// uncommitted or untracked, against its merge base with master) and, until its agent reports the code written, the files declared
-// for it at launch; the main tree holds its uncommitted and untracked files. Two owners may hold one code file (.rs, .ts/.tsx/.mjs/.js) only when no named part (function,
+// uncommitted or untracked, against its merge base with master, unless its text is master's now) and, until its agent reports the
+// code written, the files declared for it at launch; the main tree holds its uncommitted and untracked files. Two owners may hold one code file (.rs, .ts/.tsx/.mjs/.js) only when no named part (function,
 // item, `use`, or `top`) is held by both: declare `path#fn1#fn2` (`#use` for use/import lines, `#top` for what stands above the first item) or `path#*` for a whole file (bare code files
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file). The flat message files
 // (l10n-write.mjs isKeyed) clash by key: `path#key`, the file alone holding only the keys the tree has changed, `path#*` all.
@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedKeys, isKeyed } from './l10n-write.mjs';
-import { changedFiles, isTest } from './line-limit.mjs';
+import { blobs, changedFiles, isTest } from './line-limit.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 // Files trees change without planning to (the save format, the worker allowlist): a launch that declares no
@@ -50,10 +50,19 @@ export function copiedAsMain(dir, root = twMaps()) {
   const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
   return Object.keys(copiedRecord(dir)).filter((rel) => same(path.join(dir, rel), path.join(root, rel)));
 }
-// A tree's own work under trainworld/: unedited copies and the changelog (moved item by item at landing) are not it.
+// The files among `files` whose text in the tree is not master's, line ends aside (absent on both sides is the same too).
+// latin1 keeps every byte, so binary files compare exactly.
+function unlikeMaster(dir, files) {
+  const lf = (text) => text && text.replaceAll('\r\n', '\n');   // null (absent) and undefined (unreadable) pass through
+  const now = (rel) => { try { return fs.readFileSync(path.join(dir, rel), 'latin1'); } catch (e) { return e.code === 'ENOENT' ? null : undefined; } };
+  const master = blobs(dir, 'master', files, 'latin1');
+  return files.filter((f, i) => lf(now(f)) !== lf(master[i]));
+}
+// A tree's own work under trainworld/: unedited copies, copies of master's file and the changelog (moved item by item at
+// landing) are not it.
 export function treeFiles(dir) {
   const drop = new Set(copiedUnedited(dir));
-  return changedFiles(dir).filter((f) => f.startsWith('trainworld/') && !drop.has(f) && f !== CHANGELOG);
+  return unlikeMaster(dir, changedFiles(dir).filter((f) => f.startsWith('trainworld/') && !drop.has(f) && f !== CHANGELOG));
 }
 // The main tree's uncommitted and untracked files under trainworld/ (each file of an untracked folder, both names of a rename).
 export function mainDirty(root = twMaps()) {

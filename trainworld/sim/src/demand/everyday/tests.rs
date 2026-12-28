@@ -71,7 +71,7 @@ fn network(a: &mut EverydayApi, distance: f32, tph: [f32; 3]) {
         &[0, 1],
         &times,
         &tph,
-        &[4.0],
+        &[4.0], NetIn::default(),
     )
     .unwrap();
     a.set_fares(0.0, 0.0, &[distance / 1000.0, 0.0, 0.0, distance / 1000.0])
@@ -122,7 +122,7 @@ fn shown_selection_survives_a_new_network() {
             xy.extend([2000.0, 0.0]);
         }
         let times = [60.0, 0.0, 60.0, 0.0, 60.0, 0.0, 0.0, 60.0, 0.0, 60.0, 0.0, 60.0];
-        a.set_network(&xy, &[2], &[0, 1], &times, &[12.0; 3], &[4.0]).unwrap();
+        a.set_network(&xy, &[2], &[0, 1], &times, &[12.0; 3], &[4.0], NetIn::default()).unwrap();
         assert_eq!(a.engine.layout_kept(), same);
         assert!(a.solve(1));
         assert_eq!(a.shown_sig(), "first");
@@ -205,7 +205,7 @@ fn schedules_and_directional_service_are_independent() {
         &[0, 1],
         &times,
         &[12.0; 3],
-        &[4.0],
+        &[4.0], NetIn::default(),
     )
     .unwrap();
     a.solve(1);
@@ -514,7 +514,7 @@ fn everyday_real_network() {
     println!("open {:.0} ms, {} purposes", now_ms() - t, a.purpose_count());
     let (RealNet { st_xy, line_n, stops, times, tph, cars }, _) = RealNet::load(&format!("{root}/data/work/realnet/nyc_real_track.json"));
     let hop_km = route_nodes(&st_xy, &line_n, &stops).2;
-    let ms = a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+    let ms = a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     a.set_fares(2.9, 0.1, &hop_km).unwrap();
     println!("set_network {ms:.0} ms, {} pairs, {} route nodes", a.pairs.len(), 2 * stops.len());
     for q in [0usize, 1] {
@@ -1259,12 +1259,10 @@ fn ferry_fans_change_to_and_from_the_ferry() {
     let (h, b) = fixture_of(8000.0, 1000.0);
     let solve = |ferry: &[u8]| {
         let mut a = EverydayApi::new(&h, &b).unwrap();
-        // (a ferry pays no train's way in and out, as the app says before the network, T-3888)
-        a.set_stairs(&[0, 1, 0], &[]);
         // a train to a port 1.5 km out, a ferry 5 km on (20 minutes), a train on from its other port
         let line = |t: f32| [t, 0.0, t, 0.0, t, 0.0, 0.0, t, 0.0, t, 0.0, t];
         let times: Vec<f32> = [line(120.0), line(1200.0), line(120.0)].concat();
-        a.set_network(&[0.0, 0.0, 1500.0, 0.0, 6500.0, 0.0, 8000.0, 0.0], &[2, 2, 2], &[0, 1, 1, 2, 2, 3], &times, &[12.0; 9], &[4.0, 2.0, 4.0]).unwrap();
+        a.set_network(&[0.0, 0.0, 1500.0, 0.0, 6500.0, 0.0, 8000.0, 0.0], &[2, 2, 2], &[0, 1, 1, 2, 2, 3], &times, &[12.0; 9], &[4.0, 2.0, 4.0], NetIn { ferry: vec![0, 1, 0], ..Default::default() }).unwrap();
         a.set_fares(1.0, 0.1, &[1.5, 0.0, 0.0, 1.5, 5.0, 0.0, 0.0, 5.0, 1.5, 0.0, 0.0, 1.5]).unwrap();
         a.set_ferry(ferry).unwrap();
         for q in 0..5 {
@@ -1324,7 +1322,7 @@ fn ferry_fans_real_cost() {
     }
     for flags in [vec![], ferry] {
         let mut a = EverydayApi::new(&h, &b).unwrap();
-        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+        a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();
         a.set_ferry(&flags).unwrap();
         let mut ms = 0.0;

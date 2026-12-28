@@ -1,6 +1,6 @@
 # T-8078 trial: does a junction have to stop a train running back?
 
-Cloud builder, 2026-12-28, inside the 40 minutes, on master merged as a458c7e5. All code was throwaway and is taken out again; it is in `T-8078-trial.patch`.
+Cloud builder, 2026-12-28, inside the 40 minutes, on master merged as a458c7e5. All code was throwaway and is taken out again (the patch is in this branch's history, commit bee77d31).
 
 **Answer: some limit has to stay.** Without any, the table comes out right, but two things you named happen: lines run up to 7.7 km against the
 direction, and one such run leads into another, which leaves 14 tests' lines with no route. A narrower limit avoids both, but a new
@@ -91,7 +91,7 @@ So on these saves today's limit costs three lines a longer way round, and liftin
 Not complete: setting stops again hit the test-only check `assert_price` in both Warsaw saves and São Paulo, on today's code too (Warsaw line 5:
 router 2,174.1 s, stored 2,178.7 s; São Paulo: 1,150.5 and 1,151.7 s), so the lines after it in those three weren't tried. **That difference is there without the trial**; it may want its own task.
 
-**For the held saves:** `git apply trainworld/notes/T-8078-trial.patch` from the root, in a throwaway tree. The version is chosen when the WASM is built:
+**For the held saves:** apply `trainworld/notes/T-8078-trial.patch` from commit bee77d31 at the root, in a throwaway tree. The version is chosen when the WASM is built:
 set `T8078` to `go` (free), `one` (strict) or `near` (nearer), and for the limit also `T8078_CAP` to `600`, then `npm run wasm:agent:track`. Unset, it is today's
 code: all 1,442 plain tests pass (9 of them are the trial's own scenes). I checked that the switch works when set at build time, and that the WASM builds with it; I didn't load a save in that WASM.
 

@@ -474,7 +474,9 @@ function fareKey({ fare, fz }: DemandNetwork): string {
 /** the optional parts only where there are any, each after its name: two of one shape (passages and separated
  * pairs, T-4048) never read as each other */
 function optParts(net: DemandNetwork): (ArrayBufferView | string)[] {
-  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, streetStops: net.streetStops, back: net.back, on: net.on, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
+  // the rest go into each signature by their own rules (`periodSigs`, `subNetwork`)
+  const { stXY, complex, lineN, stops, times, tph, cars, hopKm, fare, span, gaps, borders, ...parts } = net;
+  const opt = { ups: parts.ups, passages: parts.passages, apart: parts.apart, catchN: parts.catchN, catchXY: parts.catchXY, fareW: parts.fareW, baseW: parts.baseW, fareS: parts.fareS, baseS: parts.baseS, ferry: parts.ferry, tram: parts.tram, streetStops: parts.streetStops, back: parts.back, on: parts.on, fz: parts.fz, fzDist: parts.fzDist, fzPassOff: parts.fzPassOff, fzPass: parts.fzPass, islands: parts.islands } satisfies Record<keyof typeof parts, unknown>;
   return Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
 }
 

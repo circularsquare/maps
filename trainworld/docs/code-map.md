@@ -230,6 +230,7 @@ Vite 8 + TypeScript 7 + MapLibre GL 6.13 + Preact 11 signals (no Vite TSX plugin
 Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 - `src/main.ts`: wires map, workers, UI, URL switches
+- `page-start.js`: inline in the page; one reload, then a message, when its own files fail or hang
 - `src/perfFlags.ts`: `?perfOff=...` A/B switches
 - `src/same.ts`: `sameNumbers` (`Object.is` each) and `sameBytes` (bit for bit), the one copy of each
 - `src/video.tsx`: video recording overlay entry
@@ -501,6 +502,7 @@ Network diagram (docs/ui-diagram.md).
 - `clockWord.ts`, `clockWordLines.ts`, `clockWordPieces.ts`, `clockWordStations.ts`: post-edit word for ahead display
 - `clockPatch.ts`, `clockRunEnds.ts`: touched-record patches and chained run ends
 - `clockDemand.ts`, `clockBays.ts`, `clockFares.ts`, `clockMoney.ts`, `clockNames.ts`, `clockQueries.ts`: boarding, bays, fares, money, names, queries
+- `stopSign.ts`: how the page calls off a question the worker is busy with
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
 - `clockInactive.ts`: the inactive cities a game opens with (`game/inactiveCities.ts` holds the list, `sim/src/track/inactive.rs` asks it)
 - `clockSaves.ts`, `clockSaveOpen.ts`, `slots.ts`, `saveFile.ts`, `cloud.ts`, `versions.ts`: save format, IndexedDB slots, leases, cloud sync, versions
@@ -627,7 +629,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
 - `ops/nightly_backup.py`, `ops/pack_integrity.py`: nightly world data backup, and whether a registry and market rows fit a packs folder
 - `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
-- `aws/bench.py`, `aws/guard.py`, `aws/daily_fuzz.py`, `aws/daily_task.ps1`: AWS timing runs (Anita's account), hook guard, daily fuzz
+- `aws/bench.py`, `aws/guard.py`: AWS timing runs (Anita's account), hook guard
 - `aws/awslib.py`, `aws/launch.py`, `aws/bucket.py`, `aws/bundle.py`, `aws/seed.py`, `aws/wavepack.py`, `aws/land.py`, `aws/status.py`, `aws/teardown.py`, `aws/userdata/`: retired spot-build flow (refuses calls)
 - `country/backup.py`, `country/restore.py`, `country/setbuilt.py`, `country/stale.py`, `country/setup_sim.py`, `country/start_hidden.ps1`, `country/waitany.ps1`: country-run helpers
 - `country/*_census.py`, `country/nz_employees.py`, `country/turkey_airports.py`, `country/citypop_units.py`, `country/himalaya_units.py`: per-country census/airport builders

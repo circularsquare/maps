@@ -1,4 +1,4 @@
-[Back to the spec](../SPEC.md) · Interface: [panels](ui-panels.md) · [inspectors](ui-inspectors.md) ·
+[Back to the spec](../SPEC.md) · Interface: [panels](ui-panels.md) · [windows](ui-windows.md) · [inspectors](ui-inspectors.md) ·
 [the network on the map](ui-map.md) · [demand views](ui-demand-views.md) · **building**
 
 # 8. Interface: building
@@ -1159,7 +1159,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   built track and 2 built stations? Nothing is refunded."), and one undo brings blueprint back.
 - **Copy** [T-1447, Anita's design; `game/clips.ts`, `TrackApi::clip` and `paste` in `sim/src/track/wasm/copy.rs`;
   notes/T-1447.md]: an icon and word in the bar's top row, for either kind (hover "Copy selection into another save as a
-  blueprint"), opens the saved games panel as Copy to another game ([ui-panels.md](ui-panels.md) "Card actions"). The
+  blueprint"), opens the saved games panel as Copy to another game ([ui-windows.md](ui-windows.md) "Card actions"). The
   picked track and stations, with the lines wholly on them, are added as blueprint the next time the game picked there
   opens in this browser: one undoable edit, where they were on the map, then made the pick with the map moved to them
   ("Blueprint added from "Tokyo"."; "3 pieces could not be added." for what the game refuses there). Built track
@@ -1405,8 +1405,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   "Right click the first or last stop to close a loop". Otherwise it says "Can't loop back here". Which stops
   offer a loop takes seconds to work out on a big network (`loopTiers`), so it is asked only for a right click, which
   waits for the stop clicks before it and then for the answer (T-4223), and once the pointer has been still 0.6 s on one
-  of the line's stops, for its tag (T-7575). One answer is kept until the next edit or another line. A stop click drops a
-  question not yet sent. The strip at the bottom says "Click a circle to add or remove a
+  of the line's stops, for its tag (T-7575). One answer is kept until the next edit or another line. An edit calls the
+  question off, also while it is worked out, and a right click asks it again after; one asked for a tag ends once the
+  pointer is on something else. The strip at the bottom says "Click a circle to add or remove a
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
 - Hover says "Click to add a stop" even when the route changes, "Click to add a

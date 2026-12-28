@@ -86,7 +86,7 @@ export interface SnapshotLine {
   boat?: 0 | 2;
   /** T-3915: a bus line on BRT, whose fares take the BRT multiplier in place of the bus one */
   brt?: boolean;
-  /** T-2926: a line on tram track (`DemandApi.set_tram_lines`) */
+  /** T-2926: a line on tram track (`NetIn.tram`) */
   tram?: boolean;
   /** dwell at each stop, s, per run and period, in the run's own stop order (0 at both ends) */
   dwellS: number[][][];

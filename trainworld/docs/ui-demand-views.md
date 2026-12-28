@@ -1,4 +1,4 @@
-[Back to the spec](../SPEC.md) · Interface: [panels](ui-panels.md) · [inspectors](ui-inspectors.md) ·
+[Back to the spec](../SPEC.md) · Interface: [panels](ui-panels.md) · [windows](ui-windows.md) · [inspectors](ui-inspectors.md) ·
 [the network on the map](ui-map.md) · **demand views** · [building](ui-building.md)
 
 # 8. Interface: demand on the map

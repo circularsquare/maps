@@ -47,18 +47,16 @@ user `bench` (EC2 and S3 full access). Setup she followed: notes/aws-own-account
 
 **Once AWS is allowed again** (paused, see the top), timing runs go here by default (her 11-28): perf_bench and edit_bench run on AWS, not after a quiet moment at home, and the account is used on purpose to build the usage history AWS asked for. Every machine gets one line in `notes/aws-usage.md` (date, purpose, type, vCPU, minutes, cost); `bench.py` adds it itself when it ends a run, so a hand run needs no entry. Tell her when the history looks long enough to ask for the raise again. As of 11-28 the account still allows 1 vCPU on-demand and no spot, so a 4-vCPU launch fails with VcpuLimitExceeded or MaxSpotInstanceCountExceeded.
 
-**Usage runs on the 1-vCPU machine** (her 11-28; paused too, see the top, and its daily task is gone): `bench.py run --fuzz nyc [--hours H]` runs `edit_fuzz` on the NYC save on one on-demand `r7a.medium` (1 vCPU, about $0.08/h with disk and IPv4) until 8 minutes before its timer (3 h by default), with no Node, Chrome or data. `tools/aws/daily_fuzz.py` starts it (`tools/aws/daily_task.ps1` makes the daily Windows task again); it skips a day that already ran, a month past $12, and tears down a run whose session died. Panics come home in `artifacts/trainworld/awsbench/<run>/fuzz/`. Details: notes/T-4166.md.
-
 The flow, from the maps root with `venv\Scripts\python.exe`:
 
-- `trainworld\tools\aws\bench.py run --commit <rev> [--base <rev>] --perf nyc --edit nyc [--smoke] [--dry]` does all of
+- `trainworld\tools\aws\bench.py run --commit <rev> [--base <rev>] --perf typical --edit typical [--smoke] [--dry]` does all of
   it and waits: the commit's app and sim (`git archive`, the main tree's uncommitted app/src/game JSON as
   agent-tree.mjs adds it) with the main tree's bench tools; the data its saves read
   (`tools/aws/benchdata/<save>.txt`, uploaded once per change of content); launch; Node, Chrome, Rust and wasm-pack
   installed on the machine; each tree built with its own perf_bench (own Cargo targets, T-4167); the benches; the
-  results fetched; the machine terminated; the run's objects deleted; cost and leftovers printed. About 35-40 minutes
-  for perf and edit on nyc.
-- A run whose results list paths in `missing-packs.txt` needs them added to the save's data list. A new save needs
-  a data list: run perf_bench at home with `PERF_REQLOG=<file>` and keep its `/packs/` lines.
+  results fetched; the machine terminated; the run's objects deleted; cost and leftovers printed. The benches fetch the
+  typical save itself (`checks/player-saves.json`); `--smoke` also ships the data its own save reads (`nyc.txt`).
+- A run whose results list paths in `missing-packs.txt` needs them added to the data list. A new save needs
+  a data list: the `asked` list beside the copy `perf_bench.mjs compare` keeps of it (`perfbench/saves/resaved/`).
 - `bench.py status`: anything up or stored. `bench.py teardown <run>`: a run whose session died. `bench.py setup`:
   the bucket and security group (done 2026-11-24).

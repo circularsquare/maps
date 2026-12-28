@@ -575,8 +575,12 @@ Web first, so it can be shared as a link.
   pointer moves (`clickPath`, `viaPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
   the worker, the newest waiting on the page. One works for half a second at a time and stops between two places
   (sim `track/hover.rs`); if any message waits in the queue then, it is answered `skipped`, and the page asks it again
-  behind that message if the pointer is still there. It goes on from the places done, which an edit drops. A pointer
-  that has left posts `pointerMoved`, an empty message, to end it. Their answers carry the
+  behind that message if the pointer is still there. It goes on from the places done, which an edit drops. An edit, a
+  save or another game, and a pointer that has left, also call it off in the middle of a search, as they do the loop
+  buttons' question (`loopTiers`; the pointer only where it was asked for a tag). No message reaches a worker while WASM runs,
+  so the question carries an object URL, which the page revokes and the search tries to read a few times a second
+  (`workers/stopSign.ts`). It leaves nothing behind but the places finished, and is answered `skipped`. The click on the very thing hovered
+  calls nothing off: it takes over the hover's answer. Their answers carry the
   dry run's `line_polylines` rows for the hover ghost (`platformReach` when `path` is set). Each `platformReach`
   read checks one button. The page asks about the hovered button first (with `path`), then the others one at a time
   without rows while the pointer stays over that station's buttons. The target for
@@ -674,6 +678,15 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   (`game/boundaries.ts`). The clock worker is ready without any water mask: masks, outlines, place
   lists and boundaries are fetched per zone as the view, track or a search needs them (T-302,
   T-400, T-404; docs/zones.md 6).
+  **The page's own files** [T-8049] (main.ts and what it imports, the stylesheet) are answered for by
+  `app/page-start.js`, inline in the page ahead of its content policy (`vite.config.ts` `pageStart`), until
+  `startLoadingGate` hands over to the watchdog and the failure screen. Only files under the page's own folder
+  count, so another site's or an extension's changes nothing. A failed one gets one reload (the
+  script's after 1 s, the stylesheet's at once, since the game's scripts don't wait for it); after a reload, or offline,
+  the page shows "did not finish downloading" with a Reload page button. A start with no answer for 90 s
+  shows the same without stopping the download. The next load that gets in counts it (`game/crashCount.ts`).
+  The unstyled game runs on behind that message, so index.html itself holds `#map { contain: size }`: the map
+  sizes its canvases from `#map`, and a `#map` sized by its canvases grows them without end.
   A download the game waits on gives up after 45 s with no headers or no byte of its body (the
   account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`, T-3313), so a
   connection that died without an error fails like any other instead of holding every solve or sync

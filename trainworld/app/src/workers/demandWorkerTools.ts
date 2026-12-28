@@ -1,6 +1,6 @@
 // Per-job population set-up, figure readers and local solve for the demand worker (T-2374).
 
-import { DemandApi, EverydayApi, IntercityApi, day_factors, release_skims, wasm_memory_bytes } from "../wasm/demand/sim";
+import { DemandApi, EverydayApi, IntercityApi, NetIn, day_factors, release_skims, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/cities";
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
@@ -9,7 +9,7 @@ import { curveKnots, FARE_LIMIT, scaledKnots, transferFare } from "../game/fareC
 import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
-import { comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
+import { allNamed, comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
 import { clusterView } from "./demandClusters";
 import { applyWindow } from "./marketWindow";
@@ -63,6 +63,33 @@ export interface LocalOpts {
 // set-up order moves each worker's first solve in WASM by seconds (T-405, T-414), and this one was measured
 const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof DemandApi), ...pops.filter((p) => p instanceof EverydayApi), ...pops.filter((p) => !(p instanceof DemandApi) && !(p instanceof EverydayApi))];
 
+/** `net`'s fields the sim takes beside its stations, lines and trains, as one `NetIn`, whose handle `set_network` takes
+ * with it (so one a call). `busPoints`: its bus stretches' points in the units of the call's stations. Every field is
+ * named, so a new one fails the typecheck here until it is passed on or set with the others. */
+export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
+  const {
+    complex, ups, passages, apart, catchN, tram, ferry, streetStops, back, on, span, gaps, islands,
+    // passed or read by `setUpPops` itself
+    stXY, lineN, stops, times, tph, cars, hopKm, catchXY, fare, borders, fz, fzDist, fzPassOff, fzPass, fareW, baseW, fareS, baseS,
+    ...rest
+  } = net;
+  allNamed(rest);
+  const u32 = (a?: Uint32Array) => a ?? new Uint32Array(0), u8 = (a?: Uint8Array) => a ?? new Uint8Array(0);
+  const f32 = (a?: Float32Array) => a ?? new Float32Array(0);
+  // each set by its name; `satisfies`: a field of `NetIn` left out or misspelt fails the typecheck
+  return Object.assign(NetIn.none(), {
+    complex, ups: u8(ups), passages: u32(passages), apart: u32(apart), bus_n: u32(catchN), bus_pts: busPoints,
+    tram: u8(tram), ferry: u8(ferry), street: u8(streetStops), back: u32(back), on: u32(on), span: f32(span), gaps: f32(gaps), islands: u32(islands),
+  } satisfies Omit<NetIn, "free">);
+}
+
+/** x, y pairs through `to`, kept in 64 bits: the sim rounds them once */
+function mapPairs(xy: ArrayLike<number>, to: (x: number, y: number) => readonly number[]): Float64Array {
+  const out = new Float64Array(xy.length);
+  for (let k = 0; k < out.length; k += 2) [out[k], out[k + 1]] = to(xy[k], xy[k + 1]);
+  return out;
+}
+
 function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
@@ -72,18 +99,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
     if (sig !== undefined) p.keep_shown(sig);
     held.delete(p);
     disturbed(p);
-    p.set_complexes(m.complex);
-    p.set_upgrades(m.ups ?? new Uint8Array(0));
-    // T-2926, before set_network. Unguarded so a population type without the setter fails the typecheck (T-3909, T-3919)
-    p.set_tram_lines(m.tram ?? new Uint8Array(0));
-    p.set_stairs(m.ferry ?? new Uint8Array(0), m.streetStops ?? new Uint8Array(0)); // T-3888, before set_network
-    p.set_passages(m.passages ?? new Uint32Array(0));
-    p.set_apart(m.apart ?? new Uint32Array(0)); // T-4048
-    p.set_span(m.span ?? new Float32Array(0));
-    p.set_gaps(m.gaps ?? new Float32Array(0)); // T-4514, before set_network
-    p.set_islands(m.islands ?? new Uint32Array(0)); // T-3978, before set_network
-    p.set_back_stops(m.back ?? new Uint32Array(0)); // T-3348, before set_network
-    p.set_runs_on(m.on ?? new Uint32Array(0)); // T-6632, before set_network
     // T-1277, T-6525: riders weigh each km and boarding at the fare charged at its stop (`fareS`, `baseS`)
     // relative to this population's own multiple (`own`), so one-multiple networks send all 1s.
     let scale = 1, rounded: ReturnType<typeof roundedDefault> = null, own = { base: 1, rate: 1 };
@@ -103,13 +118,10 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
       p.set_fare_weight(marketFareWeight(m.fare.scales) / own.rate);
       p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales, own.rate)));
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
-      const ll = new Float64Array(m.stXY.length);
-      for (let k = 0; k < ll.length; k += 2) [ll[k], ll[k + 1]] = worldToLonLat(m.stXY[k], m.stXY[k + 1]);
+      const ll = mapPairs(m.stXY, worldToLonLat);
       // T-1464: the bus corridors' stretches, as the stations
-      const cxy = m.catchXY ?? new Float32Array(0), cll = new Float64Array(cxy.length);
-      for (let k = 0; k < cll.length; k += 2) [cll[k], cll[k + 1]] = worldToLonLat(cxy[k], cxy[k + 1]);
-      p.set_bus_ll(m.catchN ?? new Uint32Array(0), cll);
-      ctx.setupMs += beside && p === beside.sub ? p.set_network_ll_beside(beside.part, ll, m.lineN, m.stops, m.times, m.tph, m.cars) : p.set_network_ll(ll, m.lineN, m.stops, m.times, m.tph, m.cars);
+      const net = netIn(m, mapPairs(m.catchXY ?? [], worldToLonLat));
+      ctx.setupMs += beside && p === beside.sub ? p.set_network_ll_beside(beside.part, ll, m.lineN, m.stops, m.times, m.tph, m.cars, net) : p.set_network_ll(ll, m.lineN, m.stops, m.times, m.tph, m.cars, net);
     } else {
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
       const country = cityById(city).country;
@@ -124,13 +136,8 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
         const w = worldToCity(xy[k], xy[k + 1], city);
         xy[k] = w.x; xy[k + 1] = w.y;
       }
-      const cxy = m.catchXY ? m.catchXY.slice() : new Float32Array(0);
-      for (let k = 0; k < cxy.length; k += 2) {
-        const w = worldToCity(cxy[k], cxy[k + 1], city);
-        cxy[k] = w.x; cxy[k + 1] = w.y;
-      }
-      p.set_bus(m.catchN ?? new Uint32Array(0), cxy);
-      ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars);
+      const busPoints = mapPairs(m.catchXY ?? [], (x, y) => { const w = worldToCity(x, y, city); return [w.x, w.y]; });
+      ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars, netIn(m, busPoints));
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
       p.set_ferry(m.ferry ?? new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }

@@ -724,16 +724,24 @@ def _test_cmd(extra, jobs, cargo_args=(), harness=()):
     return ["cargo", "test", "--profile", "agent"] + extra + ["--", f"--test-threads={jobs}"] + list(harness)
 
 
+def master_base(tree=None, base_ref="master"):
+    """The commit where the tree left master, or None when git can't say."""
+    try:
+        return subprocess.run(
+            ["git", "-C", tree or TREE, "merge-base", base_ref, "HEAD"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def sim_changed_files(tree=None, base_ref="master"):
     """Changed and untracked paths under trainworld/sim/ vs merge-base(base_ref, HEAD), or None if git fails."""
     root = tree or TREE
+    base = master_base(root, base_ref)
+    if not base:
+        return None
     try:
-        base = subprocess.run(
-            ["git", "-C", root, "merge-base", base_ref, "HEAD"],
-            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
-        ).stdout.strip()
-        if not base:
-            return None
         diff = subprocess.run(
             ["git", "-C", root, "-c", "core.quotepath=false", "diff", "--name-only", base, "--", "trainworld/sim"],
             check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
@@ -1018,7 +1026,7 @@ def run_key(harness):
 def read_runs(path):
     out = []
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
                     e = json.loads(line)
@@ -1070,10 +1078,14 @@ def _pass_covers(entry, target):
     return bool(words) and all(any(p in w for p in cov) for w in words)
 
 
-def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=None, run_s=None, covers=None):
+def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=None, run_s=None, covers=None, wait_s=0.0, base=None):
+    """`wait_s`: from asking for cores to getting them. `base`: `master_base` of what was built, which
+    handoff.py's build times tell a rebase by."""
     rec = {"at": _iso_now(), "t": round(time.time()), "key": key, "exit": rc, "duration_s": round(seconds, 1),
            "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", ""),
-           "covers": None if covers is None else list(covers)}
+           "covers": None if covers is None else list(covers), "wait_s": round(wait_s, 1)}
+    if base:
+        rec["base"] = base[:10]
     if compile_s is not None:
         rec["compile_s"] = compile_s
     if run_s is not None:
@@ -1261,13 +1273,10 @@ def demand_wasm_fresh(tree=None, app_dir=None, base_ref="master"):
         os.stat(wasm_dts)
     except OSError:
         return False
+    base = master_base(root, base_ref)
+    if not base:
+        return False
     try:
-        base = subprocess.run(
-            ["git", "-C", root, "merge-base", base_ref, "HEAD"],
-            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
-        ).stdout.strip()
-        if not base:
-            return False
         ts_out = subprocess.run(
             ["git", "-C", root, "log", "-1", "--format=%ct", base, "--", *DEMAND_PATHS],
             check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
@@ -1524,8 +1533,10 @@ def _execute(cmd, rest, cleanup):
             master_tests.record(tested_on, ["it does not compile"])
         sys.exit(rc)
     name = f"landing-wasm-{os.getpid()}" if landing else rust_claim(TREE)
+    asked = time.monotonic()
     with progress.Progress("waiting for cores"):
         granted = claim(name, landing=landing)
+    wait_s = time.monotonic() - asked
     if granted:
         cleanup.callback(subprocess.run, [sys.executable, MAPS_CORES, "release", name], capture_output=True, creationflags=CREATE_NO_WINDOW)
     # `cargo`'s programs are run later, when a shared folder may hold another tree's.
@@ -1538,6 +1549,7 @@ def _execute(cmd, rest, cleanup):
         env.update(test_env)
         if skip_note:
             print(skip_note)
+        base = master_base()   # as built: the tree may be rebased during the run
         timing = TestTiming()
         log_path = os.path.join(SIM, "target", "agent-test.log")
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
@@ -1559,7 +1571,8 @@ def _execute(cmd, rest, cleanup):
         all_failed = sorted(set(_FAILED_TEST.findall(combined)))
         failed = all_failed[:20]
         times = {"compile_s": round(timing.compile_s, 2), "run_s": round(timing.run_s, 2)}
-        log_run(runs_log(), key, rc, timing.compile_s + timing.run_s, failed, covers=run_covers(harness), **times)
+        log_run(runs_log(), key, rc, timing.compile_s + timing.run_s, failed, covers=run_covers(harness), wait_s=wait_s, base=base,
+                **times)
         if record:
             rec = {"t": time.time(), "at": _iso_now(), "key": key, "exit": rc, "failed_n": len(all_failed),
                    "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", ""), **times}

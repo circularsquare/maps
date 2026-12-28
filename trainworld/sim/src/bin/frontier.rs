@@ -16,7 +16,7 @@
 //! for one line (the base on each trip, the rate times the line's multiple on each passenger-km, the curve's extra).
 
 use serde_json::{json, Value};
-use trainworld_sim::demand::api::DemandApi;
+use trainworld_sim::demand::api::{DemandApi, NetIn};
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{BUS_SIZE_CARS, PERIODS};
 use trainworld_sim::track::frame::{merc_k, Frame};
@@ -325,16 +325,11 @@ fn main() {
         let mul = if s.bus { num(fares, "bus") } else if s.fast { num(fares, "hsr") } else { 1.0 } as f32;
         let fare_mul = if mul != 1.0 { vec![mul; 2 * n] } else { vec![] };
         // setUpPops, in its order
-        api.set_tram_lines(&[s.tram as u8]);
-        ev.set_tram_lines(&[s.tram as u8]);
-        api.set_stairs(&[], &s.grade);
-        ev.set_stairs(&[], &s.grade);
         api.set_fare_weight(num(fares, "weight") as f32).unwrap();
         ev.set_fare_weight(num(fares, "weight") as f32).unwrap();
-        api.set_bus(&s.catch_n, &s.catch_xy);
-        ev.set_bus(&s.catch_n, &s.catch_xy);
-        api.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars).unwrap();
-        ev.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars).unwrap();
+        let net_in = || NetIn { bus_n: s.catch_n.clone(), bus_pts: s.catch_xy.iter().map(|&v| v as f64).collect(), tram: vec![s.tram as u8], street: s.grade.clone(), ..Default::default() };
+        api.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars, net_in()).unwrap();
+        ev.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars, net_in()).unwrap();
         api.set_fares(base, per_km, &s.hop_km).unwrap();
         ev.set_fares(base, per_km, &s.hop_km).unwrap();
         api.set_fare_mul(&fare_mul).unwrap();

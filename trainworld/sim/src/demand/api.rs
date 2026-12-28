@@ -254,30 +254,6 @@ pub struct DemandApi {
     pub(crate) per: Vec<Option<Period>>,
     pub(crate) fares: FareInputs,
     open_ms: f64,
-    /// The complex of each station of the next `set_network` (`set_complexes`, T-161).
-    complex_in: Vec<u32>,
-    /// The upgrades of each station of the next `set_network` (`set_upgrades`, T-1281).
-    ups_in: Vec<u8>,
-    /// The passages of the next `set_network` (`set_passages`, T-1281).
-    passages_in: Vec<u32>,
-    /// The separated station pairs of the next `set_network` (`set_apart`, T-4048).
-    apart_in: Vec<u32>,
-    /// The service span of the next `set_network` (`set_span`, T-842).
-    span_in: Vec<f32>,
-    /// The shared stretches' gaps of the next `set_network` (`set_gaps`, T-4514).
-    gaps_in: Vec<f32>,
-    /// The island platform ids of the next `set_network` (`set_islands`, T-3978).
-    islands_in: Vec<u32>,
-    /// set_bus (T-1464)
-    bus_in: (Vec<u32>, Vec<f32>),
-    /// Per line of the network `set_network` is given, 1 if it runs on tram track (`set_tram_lines`).
-    tram_in: Vec<u8>,
-    /// The reverse runs' stops of the next `set_network` (`set_back_stops`, T-3348).
-    back_in: Vec<u32>,
-    /// T-6632: per line and direction, the packed `2 * line + dir` it carries on into, or `u32::MAX` (`set_runs_on`).
-    on_in: Vec<u32>,
-    /// The ferry lines and the stops at grade of the next `set_network` (`set_stairs`, T-3888).
-    pier_in: (Vec<u8>, Vec<u8>),
     /// T-3892: which lines are ferries (`set_ferry`), by `set_network`'s line; empty with none.
     pub(crate) ferry: Vec<bool>,
     /// T-124: the periods (bit q) whose inputs the last `set_network` and `set_fares` left as they
@@ -318,7 +294,7 @@ impl DemandApi {
         if let Some(s) = &self.sz {
             mem::subzones(s, r, at);
         }
-        r.add(format!("{at}stations (want, od_st, od_at), fares, inputs"), vb(&self.want) + vb(&self.od_st) + vb(&self.od_at) + vb(&self.fares.km) + vb(&self.fares.mul) + vb(&self.fares.base_mul) + vb(&self.fares.base_at) + vb(&self.fares.curve) + vb(&self.complex_in) + vb(&self.ups_in) + vb(&self.passages_in) + vb(&self.apart_in) + vb(&self.span_in) + vb(&self.gaps_in) + vb(&self.islands_in) + vb(&self.bus_in.0) + vb(&self.bus_in.1) + vb(&self.tram_in) + vb(&self.back_in) + vb(&self.on_in) + vb(&self.pier_in.0) + vb(&self.pier_in.1));
+        r.add(format!("{at}stations (want, od_st, od_at), fares"), vb(&self.want) + vb(&self.od_st) + vb(&self.od_at) + vb(&self.fares.km) + vb(&self.fares.mul) + vb(&self.fares.base_mul) + vb(&self.fares.base_at) + vb(&self.fares.curve));
         let (mut net, mut g, mut avg, mut od, mut sub, mut rest) = (0, 0, 0, 0, 0, 0);
         for p in self.per.iter().flatten() {
             net += mem::network(&p.net);
@@ -405,6 +381,7 @@ mod setup;
 mod solve;
 mod views;
 pub(crate) use fares::*;
+pub use service::NetIn;
 pub(crate) use service::*;
 
 #[cfg(test)]

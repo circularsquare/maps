@@ -1,9 +1,11 @@
 //! T-5477: the runtime invariants pass on valid networks and catch each break put in by hand.
 
 use crate::track::wasm::test_util::from_old_save;
+use super::geom::Lv;
+use super::heights::LaidRamp;
 use super::invariants::{self, EditProbe, NONE};
-use super::net::{Issue, PathEntry};
-use super::wasm::test_util::{api_rich as api, scenes};
+use super::net::{Issue, NodeData, PathEntry};
+use super::wasm::test_util::{api_rich as api, lay_piece, scenes};
 use super::wasm::TrackApi;
 use super::world::{Dirty, Op, TrackWorld};
 
@@ -255,6 +257,66 @@ fn i3_catches_moved_rails() {
     p.after(&three.w.net, &Ok::<(), Vec<Issue>>(()), &[e]);
     let (b, _) = invariants::take_noted();
     assert!(b.len() == 1 && b[0].inv == "I3" && b[0].detail.contains(&format!("piece {e}")), "{b:?}");
+
+    // Heights: the same piece with its b end at `level`, and a ramp up to it over `ramp`, m (none: flat at `level`
+    // from end to end).
+    let high = |ramp: Option<[f64; 2]>, level: i8| {
+        let mut t = laid(2);
+        let (mut d, to) = (t.w.net.edge_data(e).unwrap(), Lv::of(level));
+        d.ramps = ramp.map(|[s0, s1]| LaidRamp::new(s0, s1, to)).into_iter().collect();
+        let ends = if ramp.is_some() { vec![d.b] } else { vec![d.a, d.b] };
+        t.unchecked(|t| {
+            for n in ends {
+                let node = NodeData { level: to, ..t.w.net.node_data(n).unwrap() };
+                t.w.apply(Op::Node { id: n, data: Some(node) }).unwrap();
+            }
+            let op = lay_piece(&t.w.net, e, d);
+            t.w.apply(op).unwrap();
+        });
+        t
+    };
+    // What `op`, probed on `was`, is noted as when it left `now`.
+    let noted = |was: &TrackApi, now: &TrackApi, op: &Op| {
+        let p = EditProbe::before(&was.w.net, op, false, (0, 0), 0).unwrap();
+        p.after(&now.w.net, &Ok::<(), Vec<Issue>>(()), &[e]);
+        invariants::take_noted().0.into_iter().map(|b| b.detail).collect::<Vec<_>>()
+    };
+    // The op that hands `now` over whole: its nodes and its piece.
+    let handed = |now: &TrackApi| {
+        let d = now.w.net.edge_data(e).unwrap();
+        let mut ops: Vec<Op> = [d.a, d.b].map(|n| Op::Node { id: n, data: now.w.net.node_data(n) }).into();
+        ops.push(lay_piece(&now.w.net, e, d));
+        Op::Batch(ops)
+    };
+    let (flat, ramp, on) = (high(None, 0), high(Some([500.0, 800.0]), 1), high(Some([505.0, 805.0]), 1));
+    let other = Op::Edge { id: e, data: None };
+    assert_eq!(noted(&ramp, &high(Some([500.0, 800.0]), 1), &other), Vec::<String>::new(), "the same ramp");
+    let slid = noted(&ramp, &on, &other);
+    let ramp_moved = |n: &[String]| n.len() == 1 && n[0].starts_with(&format!("piece {e} ramp moved: ")) && n[0].contains(" cm of height at (");
+    assert!(ramp_moved(&slid), "{slid:?}");
+    // laid shorter about its own middle: the same height at its old ends and middle
+    let shorter = noted(&high(Some([300.0, 700.0]), 1), &high(Some([440.0, 560.0]), 1), &other);
+    assert!(ramp_moved(&shorter), "{shorter:?}");
+    assert_eq!(noted(&ramp, &high(Some([500.0, 800.0]), 2), &other), [format!("piece {e} changed level")]);
+    assert_eq!(noted(&ramp, &on, &handed(&on)), Vec::<String>::new(), "the op hands over those ramps");
+    // a flat piece raised whole sends its nodes alone; a dead end lifted to a bridge its node and its ramps
+    let up = high(None, 1);
+    let d = up.w.net.edge_data(e).unwrap();
+    let raise = Op::Batch([d.a, d.b].map(|n| Op::Node { id: n, data: up.w.net.node_data(n) }).into());
+    assert_eq!(noted(&flat, &up, &raise), Vec::<String>::new(), "raised whole");
+    assert_eq!(noted(&flat, &ramp, &handed(&ramp)), Vec::<String>::new(), "a dead end lifted");
+    // cut twice, the far cut first: the parts' ramps put end to end are the piece's
+    let mut cut = high(Some([500.0, 800.0]), 1);
+    let splits: Vec<Op> = [900.0, 400.0]
+        .map(|s| Op::Split { edge: e, s, node: cut.w.net.alloc_node(), new_edge: cut.w.net.alloc_edge() })
+        .into();
+    let p = EditProbe::before(&cut.w.net, &Op::Batch(splits.clone()), false, (0, 0), 0).unwrap();
+    cut.unchecked(|t| splits.into_iter().for_each(|op| {
+        t.w.apply(op).unwrap();
+    }));
+    let live: Vec<u32> = (0..cut.w.net.edge_count() as u32).filter(|&e| cut.w.net.edge_ok(e)).collect();
+    p.after(&cut.w.net, &Ok::<(), Vec<Issue>>(()), &live);
+    assert_eq!(invariants::take_noted().0, vec![], "cut twice");
 }
 
 /// I4: an edit refused where its preview went ahead (or the other way, or for other kinds) on the same world.

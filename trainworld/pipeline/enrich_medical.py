@@ -23,7 +23,7 @@ A hospital mapped twice (a building or node inside a campus polygon) counts once
 with the larger bed count; anything else mapped as a point inside a polygon of its own kind too.
 The pack array `medical_visits` is these sizes per cell: relative draw, not a capacity. Trips
 come from residents in the kernel (`everyday.rs`, kind 5: a flat rate per resident, destinations
-by size and a 5 km distance decay). Patients and visitors; staff are already commuters.
+by size and a 2 km distance decay). Patients and visitors; staff are already commuters.
 """
 import json
 import os

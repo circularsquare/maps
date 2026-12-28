@@ -475,6 +475,54 @@ const clockAt = await import("../game/clock");
   assert(loaded.starts.length === 1, "and that edit asks for nothing any more");
 }
 
+// a city in view gets a calculation of its own only with no load's card up and no finished figures of its own (T-6594, T-7080,
+// T-7305); and nothing goes to the workers while a load's stations have come ahead of its network (T-7336)
+{
+  const { DemandClient } = await import("./demandClient");
+  const { DemandClientPacks } = await import("./demandClientPacks");
+  const { DemandAside } = await import("./demandAside");
+  const { activeCity, viewedZone } = await import("../game/cities");
+  const { demandByDay } = await import("../game/demand");
+  const { zonesLoadForView } = await import("../game/zones");
+  const { canEstimateZone } = DemandClient.prototype, { netOnItsWay } = DemandClientPacks.prototype;
+  activeCity.value = viewedZone.value = zone;
+  zonesLoadForView.value = true;
+  /** the focus pools started for the reached city in view, a load's card up or not, showing `own` as the city's figures */
+  const starts = (card: boolean, own?: { final: boolean; estimate?: true }) => {
+    const { h } = page(false), asides = new DemandAside(h as unknown as DemandClient);
+    demandByDay.value = DEMAND_DAYS.map(() => ({ view: null, cities: new Map(own ? [[zone, own]] : []), intercity: null })) as unknown as typeof demandByDay.value;
+    let n = 0;
+    (asides as unknown as { startFocus(): void }).startFocus = () => void n++;
+    Object.assign(h, { asides, hold: card ? {} : null, canEstimateZone });
+    Object.assign(h.packs, { ahead: null, selectedZone: () => null, solveNeed: () => new Set([zone]) });
+    asides.focusSoon();
+    return n;
+  };
+  assert(starts(true) === 0, "with a load's card up and no kept figures, the city in view starts no calculation of its own");
+  assert(starts(false) === 1, "with the card gone, a reached city with no figures starts one");
+  assert(starts(false, { final: false, estimate: true }) === 1, "and so does one with only an estimate");
+  assert(starts(false, { final: true }) === 0, "one with finished figures of its own starts none");
+
+  const { h, solves, asked, result, done } = page(true), next = network(2), ahead: { arrived?: boolean } = {};
+  h.packs.opened.add(zone);
+  h.solver.dispatch(network(), 0);
+  const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: { [zone]: row(r) } });
+  done();
+  await settled();
+  assert(h.cur!.published === ROUNDS, "the network in hand is solved");
+  Object.assign(h.packs, { ahead, netOnItsWay, solveNeed: () => new Set([zone, CITIES[1].id]) });
+  h.packs.opened.add(CITIES[1].id); // (so the network in hand would be solved again)
+  h.solver.flush();
+  assert(asked() === 1, "with a load's stations in and its network still to come, the network in hand is not sent again");
+  h.waiting = { svc: next, arrivedAt: 0 };
+  h.solver.flush();
+  assert(asked() === 1 && h.waiting, "nor is the one waiting");
+  ahead.arrived = true;
+  h.solver.flush();
+  assert(asked() === 2 && h.cur!.svc === next && !h.waiting && solves[1].version === h.version, "it goes once the load's network is in");
+}
+
 // a line with no stops, or one, adds nothing to a load's guessed size (T-7916)
 {
   const stations = [{ x: 0, y: 0 }, { x: 1000, y: 0 }], size = (lines: number[][]) => JSON.stringify(Object.values(loadSizes({ stations, lines }, [zone], () => 1e6)).map((v) => (v instanceof Map ? [...v] : v)));

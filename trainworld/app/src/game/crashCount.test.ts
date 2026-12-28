@@ -108,7 +108,11 @@ eq(figures.figuresStopped.value, false, "recovery clears stopped");
 
 // 2. loadCannotFinish keeps translated text in loadFailure and English in loadFailureReport, and startCrashCount sends the English lines.
 const sent: CrashReport[] = [];
+sessionStorage.setItem("tw-page-start", "script failed");
 crash.startCrashCount(async (r) => { sent.push(r); });
+eq(sent[0]?.line, "page files: script failed", "page-start.js's note is sent");
+eq(sessionStorage.getItem("tw-page-start"), null, "and cleared");
+sent.length = 0;
 
 // Trigger figures stopped again to check crashCount reports figuresWhy verbatim.
 clockSince = 5_000;

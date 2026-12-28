@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
 import { loadApp, marketDrives, marketRows, registry } from './lib.mjs';
-import init, { MarketPacks, day_factors } from '../app/src/wasm/demand/sim.js';
+import init, { MarketPacks, NetIn, day_factors } from '../app/src/wasm/demand/sim.js';
 
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/demand/sim_bg.wasm', import.meta.url)) });
 // game/cities.ts reads the view from the URL as it loads
@@ -32,7 +32,7 @@ function open(byZone) {
   routed = drives ? packs.set_drives(drives) : 0;
   api = packs.market();
   // a market with no network, so `market_trip_between` answers from the rows
-  api.set_network_ll(new Float64Array(0), new Uint32Array(0), new Uint32Array(0), new Float32Array(0), new Float32Array(0), new Float32Array(0));
+  api.set_network_ll(new Float64Array(0), new Uint32Array(0), new Uint32Array(0), new Float32Array(0), new Float32Array(0), new Float32Array(0), NetIn.none());
   api.solve(0);
   modes = api.corridor_modes(); trips = api.corridor_trips();
   row = new Map(Object.values(byZone).map((r) => [r.place, r]));
