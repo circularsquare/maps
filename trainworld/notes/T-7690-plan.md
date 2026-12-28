@@ -1,5 +1,9 @@
 # T-7690 plan: no country counts as poorer than 0.02 of the US
 
+**Checked 12-28 (notes/T-7690-check.md, simplest, pass with one fix):** the worker can't run the two node checks of landing 2,
+step 5, on master. The orchestrator has them run there first and puts the results in the brief. Build landing 1 and 2 once world
+data says its night run is synced and the 1.2 is frozen.
+
 Written 12-28 against master 6ddc7cdbb. Nothing was built or run; the figures are income.ts's formulas worked out on today's
 table. Paths are from `trainworld/`.
 
