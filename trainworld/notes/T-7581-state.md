@@ -75,7 +75,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | on master 12-27 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | landed (ec22f8201) | |
 | on master 12-27 | T-8001 monorail as a mode of its own, with its box and the gray plus (landing 15 part 2, first half; notes/T-8001-plan.md) | | |
 | on master 12-27 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | landed (68319932f) | |
-| 4 | T-7883 cable cars drawn (notes/T-7883-draw-plan.md, written 12-28, to be checked); stage 1 is on master | T-7302 landing 2 | T-7795; not T-7999 (same map files, cable first) |
+| 4 | T-7883 cable cars drawn (notes/T-7883-draw-plan.md, checked 12-28, fixes in); stage 1 is on master | T-7302 landing 2 | T-7795; not T-7999 (same map files, cable first) |
 | on master 12-27 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | landed (d0cdb6ddb) | |
 | 5 | T-7795 the switch goes: the new rules are the only ones (notes/T-7795-plan.md, read again 12-28) | nothing (her "no" 12-27: no games at the "next" address to keep) | T-7883 drawing, T-8004; not T-7999, T-8002 |
 | 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md, read again 12-28) | T-7795, T-7883 drawing | T-7995 |

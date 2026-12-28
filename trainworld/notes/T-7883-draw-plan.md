@@ -1,6 +1,6 @@
 # T-7883, next landing: cable cars drawn
 
-Written 12-28 by reading master e3a608b04; nothing was run. Stage 1 is in (a2c502f43). Design: notes/T-7883-track-design.md. For stage 1's builder (Opus).
+Written 12-28 by reading master e3a608b04; nothing was run. Checked the same night (notes/T-7883-draw-check.md): its fixes are in the text below, read against T-7302 landing 2's tree at 0da516b66, and line numbers are that tree's. Stage 1 is in (a2c502f43). Design: notes/T-7883-track-design.md. For stage 1's builder (Opus).
 
 **After T-7302 landing 2**, which rewrites the same map files (37 of them in its tree). **It can run beside T-7795**: they share only docs/ui-map.md. **Before T-7999**, which adds a look in the same places.
 
@@ -21,22 +21,28 @@ A cable is drawn by what is there already: the monorail's narrow beam, the mark 
 - `F_CABLE = F_HSR | F_TRAM | F_BUSWAY` in networkTypes.ts, one of the two free combinations of `F_LOOK` (maglev takes `F_HSR | F_TRAM`). `strokeLooks` gets it for `TRACK_SPECS.cable`.
 - In the track shader it takes the monorail's `BEAM` path with a width of its own, `CABLE_K` 0.3 of the track's width (start there), and no pillars: `v_wire_dash` 0. So it is one thin line far out and two once a double's tracks part (about zoom 15), in the track's grey. The casing gets the same narrow width, or the cable reads as a white road.
 - **Lines on it**: the line's own color, half a train line's width. Without color on the cable a line can't be found zoomed out. In the views without line colors it is the grey cable.
-- **The trap**: `F_CABLE` holds the tram bit, and three places read that bit alone: lineAhead.ts (150), pick.ts (216), drawnJoins.ts (84). They get one function in networkTypes.ts, the line's or track's share of the full width from its whole look: tram and busway `TRAM_WIDTH` as today, cable 0.5, anything else 1. T-7999 then adds nothing there.
+- **The trap**: `F_CABLE` holds the tram bit, and some places read that bit alone. Two functions in networkTypes.ts, beside `F_LOOK`, take their place:
+  - `lookWidth(flags)`, the share of the full width, from the whole look: tram and busway `TRAM_WIDTH` as today, cable 0.5, anything else 1. Readers: pick.ts (209), drawnJoins.ts (80).
+  - `lineLook(look)`, what a line takes from the track under it: all of a cable's look, the tram bit of a tram's or busway's as today, nothing of any other. Reader: lineAhead.ts (150).
+  - The two places that go by the line's type each get a cabin's term beside the tram's: lineAhead.ts (97), and networkLines.ts `strokeFlags` (883), without which a line on a cable is drawn as wide as a train line.
+  T-7999 then adds nothing in these places.
 - visibility.ts `LOOK_MODES` stays without it: a cable counts as train track until stage 4 gives it a mode, as stage 1 left it.
 
 ## 2. Towers
 
 - **Where** (simulation, one function beside `crossings_info` in wasm/snapshot.rs, `cable_towers`): for each cable piece, one at each corner the player laid (`edge_pis`), at the middle of its arc, also where the corner hardly turns; then in each stretch between two corners as few as keep them at most 300 m apart, evenly. A piece's end counts as halfway between two towers, so two pieces joined end to end keep the spacing. None within 15 m of a station's stop: the station holds the cable there. A row is x, y, the direction along the cable (at a corner the arc's middle, so the bar halves the angle), built or planned, level. Nothing is saved.
 - `TrackSpec` gets no field for 300: one constant, `TOWER_GAP_M`, my guess (real ones stand 150 to 300 m apart).
+- **What it costs on an edit**: one pass over `edge_kind`, a byte a piece, and an empty answer at once when no piece is a cable. For a cable piece, only its own corners and its own stations: `cuts_of(e)` and the nodes at its two ends. **Not `anchors_by_record`**, which walks every station of the map for each piece. No store of towers per piece: add one only if a measured edit says so.
 - **To the page** the way flat crossings go: a list in the clock state (clockMain.ts, protocolState.ts), turned into marks in networkMarks.ts `buildMarks`, a new mark shape `M_TOWER`.
 - **Shape** (gradeMarks.ts, beside `M_RAMPEND`, which is already a bar across the track at an angle): a grey bar from one cable to the other, each cable slightly thicker where the bar meets it, a small white dot in the middle (her mockup, `artifacts/trainworld/scratch/t7581/cable-mockup-2.png`: "maybe not a block per say but like a slight thickening of the cables"). Its width is the double track's drawn width, so it follows the cables as they part.
 - **It keeps its place on the ground and fades** (hers; the rule in T-7941-plan.md): the monorail's fade, `PILLAR_FADE_WIDTHS`, on 300 m of ground against the bar's drawn width.
 - Drawn over cables and lines, under cabins and stations. Hidden with its level and, for a planned one, with blueprints, as the other marks are. It is no "track issue": the setting that hides those doesn't hide it.
+- **It answers no pointer and clears nothing**: `markRadius` in TypeScript returns 0 for it, as for `M_RAMPEND`, or hovering one says "Flat crossing"; and `clearFlat` (networkMarks.ts 199) skips it, or one-way arrows keep away from towers. Its size on screen is worked out in the shader; gradeMarks.test.ts compares the two radius functions shape by shape and needs its row.
 
 ## 3. Cabins
 
 - `CABIN_CAR = 0.15` in networkTypes.ts (3 m of a 20 m car), in `lineCars` for a line of type `cabin`. Below 1 already means: no train sound, no train diagram, one body.
-- TRAIN_VS and pick.ts: under 0.3 it is a cabin, no longer a bus. Square, 3 m or 0.7 of a train's least width on screen, whichever is larger; corners rounded by a third of its side, which makes the squircle. Color, white rim, riders filling it, stripes while trips are worked out, the selection ring: as any train, no new code.
+- TRAIN_VS and pick.ts: under 0.3 it is a cabin, no longer a bus. Square, 3 m or 0.7 of a train's least width on screen, whichever is larger; corners rounded by a third of its side, which makes the squircle (TRAIN_FS rounds a car by at most 2 px, so this is a branch there). `v_cab` is -1 for a cabin: under 0.5, so no driver's cab is drawn on it close in, and the sign tells TRAIN_FS it is a cabin. Color, white rim, riders filling it, stripes while trips are worked out, the selection ring: as any train, no new code.
 - **Drawn from zoom 14** (`STATION_BOX_ZOOM`, where trains become cars). At 12 s and 21.6 km/h they are 72 m apart, 10 px at zoom 14; further out they would be one smear.
 - How full: `accountCars` reads the type's `ridersScale` already. Check that a full cabin holds 10.
 
@@ -46,14 +52,20 @@ Hers, 12-26: "seeing the cable cars slow down at stations and turning around at 
 
 **The timetable doesn't change; only the phases sent to the page do.** `LineSvc::drawn_phases(run, profile)`: for a line on `ring` track the list below, for every other line its profile's own list, borrowed, not copied. The three places that read phases for the page use it, so count, table and stamp agree: `push_phases` (wasm/service.rs), `meta_rows_of` (wasm/kept.rs), `stamp_phases` (wasm/touched.rs). Everything in the simulation keeps the real profile: eras.rs asks a stopped train by its speed.
 
-With h = 10 m, half a cable platform:
+With h = 10 m, half a cable platform (a quarter of the line's shortest hop where that is less):
 - **At a stop between**: from h before it on arrival to h past it on departure, at one speed (20 m in 30 s, 0.67 m/s).
 - **Between two stops**: the profile's own phases, with place, speed and pull scaled so they run from h past the one to h before the next. Times stay.
 - **At the last stop**: from h before the end, on at one speed for the turn's 60 s to h *past* the end, then standing. The next trip starts h into its run, which is that same spot on the other cable.
 
-**Past the end means coming back on the other cable.** The page folds it: where the place `s` is past the run's length, it is `2 * length - s`. One line in `trainDist` and one in its twin `profileS` (trainEval.ts), harmless for other lines, whose phases never pass their length. A cabin's distance to its rail then takes the other sign, and within 2 m of the end it goes as a half circle, so it swings round. Only a cabin does that: the shader knows by its `lineCars`.
+A **loop line** has no end: at its first and last stop it keeps the profile's own phases, and creeps only at the stops between.
+
+**Past the end means coming back on the other cable.** `trainDist` and its twin `profileS` (trainEval.ts) ask it of the run itself: does its last phase lie past the run's length? Only a cabin's does, so neither needs to know the vehicle, and every other line is as today. Both stop clamping such a run at its length, and with e = length - s:
+- Farther than E = 3.14 m from the end, the place is length - |e|. Nearer, it is length - (E/2 + e*e / 2E), so the cabin turns 1.6 m short of the platform's end at an even speed.
+- **The turn number**, sin(90 degrees * e / E) held between -1 and 1, is what its distance to its own rail is multiplied by: 1 before, 0 at the very end, -1 on the way back. That is the half circle. `trainDist` leaves it in a global beside `g_own` and `g_stand`, 1 for every other train; TRAIN_VS and PROBE_VS both use it, and networkEval.ts `pointAt` on the page's side, so a click or the camera lands on the cabin's own cable.
+- The code that keeps trains apart (trainGuard.ts) already skips every line with `lineCars` below 1, so it never sees a cabin go back along its run.
 - terminalBays.ts `terminalEnds` answers null for a cabin line: no bay, nothing past the end.
-- main.ts and trainSound.ts read speed from the same phases: a cabin's tag says 2 km/h in a station. Between stops its speed reads up to a twentieth low on a 400 m hop. Left so.
+- `arriveS` (when it is at its last stop) becomes the end of the turn, 60 s later. Its readers are the guard and the sounds, which skip cabins, the bays, which are null, and the speed in a cabin's tag.
+- A cabin's tag says 2 km/h in a station and 1 while going round. Between stops its speed reads up to a twentieth low on a 400 m hop. Left so.
 - A cabin's fill changes as it passes the stop's middle, in one step. Left so.
 
 ## 5. Stations
@@ -63,9 +75,9 @@ No code. A cable's station is an ordinary station: a round dot far out, from zoo
 ## Tests and run
 
 - Rust: `t7883_cabins_go_round_at_both_ends` also asks `drawn_phases`: at each arrival and departure the cabin is h before and after the stop, times never go back, the last place is h past the end, and the next run starts h in. A rail line's list is its profile's own.
-- Rust: towers of a 1,000 m piece with one corner at 400 m: the corner, and none more than 300 m from the next; two pieces joined end to end keep that; none at a station.
-- networkEval.test.ts already holds the shader's text and the twin together: add a cabin going round. strokeWidth.test.ts: the new look in its list of names, and the width function gives today's answers for every look there is.
-- `agent_cargo.py test --full`, typecheck, `test:ts`, `held-saves.mjs` against master (no line's phases may change). `edit-work.mjs --saves typical`, then `--saves big`: the towers' list walks every piece on each edit.
+- The same test (track rule R115's) asks for the towers, no new test: a 1,000 m piece with one corner at 400 m has one at the corner and none more than 300 m from the next; two pieces joined end to end keep that; none at a station; a map without a cable gives an empty list.
+- networkEval.test.ts already holds the shader's text and the twin together: add a cabin going round, place and turn number, and a train whose run ends at its length: as today, turn 1. gradeMarks.test.ts: the tower's row. strokeWidth.test.ts: the new look in its list of names, and the width function gives today's answers for every look there is.
+- `agent_cargo.py test --full`, `agent_cargo.py wasm`, typecheck, `test:ts`. No held-saves run: no save code changes, that check never reads phases, and `drawn_phases` hands every other line its own list. `edit-work.mjs --saves typical`, then `--saves big`, against master: neither has a cable, so they show the empty pass. In the game run below, also time `cable_towers` once and report it with the number of cable pieces.
 - One game run: no button makes a cable yet, so lay it with `edit` items (route kind 7), as stage 1's tests do: three stations, a bend of about 40 degrees, one stretch over 600 m, a line, constructed, beside a double train track and a monorail with a line each. Watch one cabin through the middle station and round an end.
 - **Pictures, for the planning session to show Anita before stage 4**: zoom 13, 15, 17 and 19 in Line view, 17 in Track view, light and dark, the end station with cabins going round, and one planned cable.
 - Budget row: Edit speed, plus Rust tests. No timed run.
@@ -99,11 +111,14 @@ No strings. No changelog item: no player can make one yet. docs/ui-map.md: "Widt
 - `trainworld/app/src/map/networkLines.ts#*`
 - `trainworld/app/src/map/trainEval.ts#*`
 - `trainworld/app/src/map/terminalBays.ts#terminalEnds`
+- `trainworld/app/src/map/networkEval.ts#*`
 - `trainworld/app/src/map/networkEval.test.ts#*`
+- `trainworld/app/src/map/gradeMarks.test.ts#*`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7883_cabins_go_round_at_both_ends`
 - `trainworld/docs/ui-map.md`
 
 ## Left after this
 
-Stage 4 (the icon, starting at +3, a tower a click, key 2, the price, words; towers while drawing), 5 (trips), 6 (docs and wiki). Before stage 4 Anita words track goal 4.
+Stage 4 (the icon, starting at +3, a tower a click, key 2, words; towers while drawing; its own mode in visibility.ts; **both prices**: US$10M a km, and **US$10M a station at any level**). Today a cable's station costs what a train's does, over US$90M raised. `station_flat` can't say "the same at every level" yet: without a share it still adds the train formula's step for the level (cost.rs `station_cost_k`), so it needs that one answer more. Then 5 (trips), 6 (docs and wiki). Before stage 4 Anita words track goal 4.
 
 **Done when** a cable laid by an edit looks like her mockup close in and like a thin line far out, its cabins never lie on one another in a station, and every other kind of track and train is drawn and timed as before.
