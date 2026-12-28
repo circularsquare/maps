@@ -2722,7 +2722,11 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the cash going below zero if short as a loan payment can, and a notice says what they cost (an undo of one buys only
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
   longer needs stay in the depot as spares and serve the next line that grows, any line's (T-631).
-  Loaded fleets count as already paid. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
+  A loaded fleet counts as already paid. A game that opens short of cars, buses or boats (an update
+  can make trains need longer for a round trip) buys them as it opens [T-8016], at the usual price,
+  the cash going below zero if need be, so no later edit is refused for them; the same notice says what
+  they cost once the loading card is gone. A sandbox game, a new game from a real network and a shared
+  game only looked at pay nothing. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
   cars, tram cars, monorail cars, rubber-tired metro cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);

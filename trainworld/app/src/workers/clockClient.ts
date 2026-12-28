@@ -26,7 +26,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, loadChanges, marketSlot, selection, tool } from "../game/ui";
+import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -147,7 +147,7 @@ export const clockWorkerStatus = signal("loading");
 /** The newest network snapshot (what demand runs on); null until the worker has started. */
 const networkSnapshot = signal<NetworkSnapshot | null>(null);
 
-function purchaseText({ vehicle, cost }: VehiclePurchase) {
+export function purchaseText({ vehicle, cost }: VehiclePurchase) {
   return t("clockClient.trainsBought", { vehicle, price: money(cost * 1e6) });
 }
 
@@ -664,6 +664,7 @@ export class ClockClient {
   private fitState = false;
   private checkLegacyState = false;
   private pendingChanges: number[] = [];
+  private pendingBought: VehiclePurchase | null = null;
   fitNextGame() { this.fitNext = true; }
   /** the game loading now was opened by the player (T-1539: its built stations fit the camera ahead) */
   get fitPending() { return this.fitNext; }
@@ -1031,6 +1032,10 @@ export class ClockClient {
         loadChanges.value = this.pendingChanges;
         this.pendingChanges = [];
       }
+      if (this.pendingBought) {
+        loadBought.value = this.pendingBought;
+        this.pendingBought = null;
+      }
     }
   }
 
@@ -1243,6 +1248,8 @@ export class ClockClient {
         legacyPromptPending.value = false;
         this.pendingChanges = realLoad ? msg.changes ?? [] : [];
         loadChanges.value = [];
+        this.pendingBought = realLoad ? msg.bought ?? null : null;
+        loadBought.value = null;
         if (msg.error) {
           // T-2820: a panic's message goes in the notice and the console
           if (msg.why) console.error("clock worker: a game did not open:", msg.why); // i18n-ignore

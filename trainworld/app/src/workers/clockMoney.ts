@@ -41,8 +41,9 @@ export function serviceLeadS(): number {
 
 /** T-4272: the trains bought once what answered edits owed was worked out (`TrackApi::take_trains_bought`: line and US$M
  * each, line -1 for none), on the ledger now: each line's in the regions its trains run in (`lineShares`), the rest in "".
- * A construction includes the purchase in its own notice so the two cannot replace each other. */
-export function bookTrains(bought: ArrayLike<number>, withConstruction = false): VehiclePurchase | undefined {
+ * A caller that says it itself (`handBack`) gets the purchase back: a construction, in its own notice so the two cannot
+ * replace each other; a game just opened, once the player can see it. */
+export function bookTrains(bought: ArrayLike<number>, handBack = false): VehiclePurchase | undefined {
   const vehicle = BOUGHT_VEHICLE[cs.api!.take_bought_vehicle()] ?? "train";
   if (!bought.length) return undefined;
   const d = dayEntry(ledgerDay(moneyNow())), e = hourEntry(Math.floor(moneyNow() / 3600));
@@ -56,7 +57,7 @@ export function bookTrains(bought: ArrayLike<number>, withConstruction = false):
     else for (const x of regionEntries("", d.day, e.hour)) x.trains += v;
   }
   if (cost <= 0) return undefined;
-  if (withConstruction) return { cost, vehicle };
+  if (handBack) return { cost, vehicle };
   send({ kind: "trainsBought", cost, vehicle });
   return undefined;
 }

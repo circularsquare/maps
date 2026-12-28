@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8016-1",
+      "text": "an old save that is short of trains now buys them when you open it, so they can't block your next edit",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8016",
+      "by": "t8016",
+      "at": "2026-12-28T03:50:23Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c056",
       "text": "resetting a line's moved trains also puts back the trains timed with them",
       "edited": null,

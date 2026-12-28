@@ -583,3 +583,32 @@ fn t6512_line_held_and_running_on_dead_line_id() {
     assert!(a.line_row_held(id).is_empty());
     assert!(!a.line_running(id));
 }
+
+/// docs/track-and-service.md, "Blueprint, trains and running costs": a game that opens short of cars buys them then,
+/// below zero if need be; a spare of another kind stays.
+#[test]
+fn t8016_a_game_opened_short_buys_its_cars() {
+    let (mut a, _) = four_minute_line();
+    let need = cars_needed(&a.w)[0];
+    for spare in [0, 7] {
+        a.set_fleets(&[need - 3, spare]);
+        a.set_cash(1.0);
+        a.buy_missing(true);
+        assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, spare, 1.0 - 3.0 * CAR_PRICE));
+        assert_eq!(a.take_trains_bought(), [-1.0, 3.0 * CAR_PRICE]);
+        a.buy_missing(true);
+        assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, spare, 1.0 - 3.0 * CAR_PRICE));
+        assert!(a.take_trains_bought().is_empty());
+    }
+    // only filled where nobody pays
+    a.set_fleets(&[need - 3]);
+    a.buy_missing(false);
+    assert_eq!((a.fleet(), a.cash()), (need, 1.0 - 3.0 * CAR_PRICE));
+    assert!(a.take_trains_bought().is_empty());
+    // a purchase the last game never booked is not the next one's
+    a.set_fleets(&[need - 3]);
+    a.buy_missing(true);
+    let bytes = a.save();
+    assert!(a.load(&bytes));
+    assert!(a.take_trains_bought().is_empty() && a.take_bought_vehicle() == 0);
+}
