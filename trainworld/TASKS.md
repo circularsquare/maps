@@ -87,7 +87,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} A waypoint on unjoined track gets its answer at once (taking, 2026-12-28, agent t7805)
+- T-7805 [P2] {L:edit-speed} A waypoint on unjoined track gets its answer at once
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -275,7 +275,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed (taking, 2026-12-28, agent t8158)
+- T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed
   - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. Cause: one ramp that doesn't fit shortens every ramp of the drawn track to 200 m (notes/T-7581-maglev-ramps.md). High speed does the same.
   - Goal: An automatic ramp on maglev track doesn't slow it below what the kind and the slope allow, and the figure shown is the true one.
 - T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
