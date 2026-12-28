@@ -194,9 +194,6 @@ pub struct TrackApi {
     route_slot_ways: Vec<u8>,
     /// T-6080: first piece of a two-pair quad's express pair and whether it sits on the left (`side > 0.0`).
     route_express_first: Option<(u32, bool)>,
-    /// T-6186 (R70): `(new_slot, rev)` when the last route joined an existing piece as one more track, so `route_slot_ways`
-    /// reports only the new track's way in stroke order.
-    route_added_slot: Option<(usize, bool)>,
     /// T-5171: whether the last route preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`).
     preview_member: bool,
     preview_off_line: bool,
@@ -457,7 +454,6 @@ impl TrackApi {
             route_ways: vec![],
             route_slot_ways: vec![],
             route_express_first: None,
-            route_added_slot: None,
             preview_member: false,
             preview_off_line: false,
             preview_start_rows: vec![],
