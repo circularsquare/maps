@@ -300,7 +300,6 @@ export interface GameTimeLayer {
 /** a network stroke set's chunk boxes, and its simplified copies by zoom band (T-1639) */
 export interface StrokeLodState {
   boxes: ChunkBoxes | null;
-  boxesWorking?: boolean;
   /** a track set's `a_full` built in slices for `StrokeGather` */
   trackFull?: Float32Array | null;
   trackFullWorking?: boolean;

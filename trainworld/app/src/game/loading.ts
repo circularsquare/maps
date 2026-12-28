@@ -266,10 +266,17 @@ const calculatingFirst = () => !figuresIn && !tripsOff.peek() && !loadFailure.pe
 export type GraphicsPlace = "start" | "menu" | "calculating" | "recalculating" | "game";
 let lossPlace: GraphicsPlace = "start";
 export const graphicsLossPlace = () => lossPlace;
+let lossBig = false;
+export const graphicsLossBig = () => lossBig;
 /** T-7649: what the page was running when its graphics went (main.ts): no slot, name, place or id in it; and whether
  * trips are being calculated (handed in, since game/demand.ts reads this module) */
 let lossState: () => string = () => "", solving: () => boolean = () => false;
-export function onGraphicsLoss(state: () => string, calculating: () => boolean) { lossState = state; solving = calculating; }
+let bigDraw = () => false;
+export function onGraphicsLoss(state: () => string, calculating: () => boolean, big = () => false) {
+  lossState = state;
+  solving = calculating;
+  bigDraw = big;
+}
 let loss: { at: number; when: string; state: string } | null = null;
 /** Kept at once, since the page that lost them may never send a report, or run on until the notice. A hidden page loses its
  * canvases as a matter of course, which says nothing. */
@@ -287,7 +294,10 @@ function noteLoss() {
 /** T-2794: tell the player, and pause, when `canvas`'s context is lost and does not come back. */
 export function watchGraphics(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextlost", () => {
-    if (!lostCanvases.size) lossPlace = choosing.peek() ? "menu" : !gameLoadSeq.peek() ? "start" : calculatingFirst() ? "calculating" : solving() ? "recalculating" : "game";
+    if (!lostCanvases.size) {
+      lossPlace = choosing.peek() ? "menu" : !gameLoadSeq.peek() ? "start" : calculatingFirst() ? "calculating" : solving() ? "recalculating" : "game";
+      lossBig = bigDraw();
+    }
     lostCanvases.add(canvas);
     armGraphicsTimer();
     noteLoss();
@@ -314,7 +324,10 @@ export const failureScreenUp = computed(() => startup.value === "failed" || grap
 let graphicsGoneSave: () => void = () => {};
 export function onGraphicsGone(save: () => void) { graphicsGoneSave = save; }
 export function loadGraphicsGone(reason: string) {
-  if (!graphicsGone.peek()) lossPlace = "start";
+  if (!graphicsGone.peek()) {
+    lossPlace = "start";
+    lossBig = false;
+  }
   graphicsGone.value = true;
   gameFailed.value = true;
   loadFailed(`WebGL2 context refused${reason ? ` (${reason})` : ""}`); // i18n-ignore: console and the failure's reason only

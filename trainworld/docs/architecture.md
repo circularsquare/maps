@@ -480,8 +480,11 @@ Web first, so it can be shared as a link.
   top zoom, each merged segment carrying its first segment's values (the demand widths and traffic
   marks gathered by that index). A copy is made after the first draw that needs it, in 8 ms slices
   between frames once the runs' significance is worked out (likewise in slices), one band at a time;
-  the full set is drawn until then. Copies are dropped with the network (T-2403). From zoom 7 only the chunks whose box may show (all four corners not off one side
-  of the view, 48 CSS px out) are drawn, in order, so which line is drawn over which is as before.
+  the full set supplies the strokes until then. Copies are dropped with the network (T-2403).
+  From zoom 7, even the first draw uses only chunks whose box may show (all four corners not off one side
+  of the view, 48 CSS px out), in order, so which line is drawn over which stays the same. A copy has
+  its own boxes. The first draw that needs the full set's boxes builds them, reusing unchanged chunks
+  before the first edit [T-8206].
   Chunks are 16 instances in boxes of 8 boxes, level on level; a box wholly in the view is drawn
   without testing what is in it, and below zoom 12 the testing stops at boxes of 128 instances
   (zoom 10-12) or 1024 (below 10), since each test costs more in the globe's projection.

@@ -512,9 +512,8 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
     rnd.lodOf.set(s, (st = { boxes, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
   }
   if (!st) rnd.lodOf.set(s, (st = { boxes: null, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
-  if (!st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
   if (!whole && !lines && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
-  let vao = s, boxes = st.boxes, used: StrokeBand | null = null;
+  let used: StrokeBand | null = null;
   const bz = Math.ceil(zoom + Math.log2(dpr) - 1e-6);
   const copies = !lines || !rnd.place || rnd.placeScale <= PLACE_COPY_SCALE;
   if (!whole && grow === 0 && bz < LOD_TOP_ZOOM && copies && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
@@ -524,13 +523,19 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
       st.drawn = bz;
       st.drawnAt = rnd.strokeRedraws;
       if (lines && band.v !== rnd.perSegV && band.refreshV !== rnd.perSegV) workBandRefresh(rnd, s, st, band);
-      vao = band.vao;
-      boxes = band.boxes;
       used = band;
     }
   }
+  const vao = used?.vao ?? s;
   const from = used ? "copy" : "whole";
-  if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null, from };
+  if (zoom < CULL_ZOOM) return { vao, ranges: null, from };
+  let boxes = used?.boxes ?? st.boxes;
+  if (!boxes) {
+    // Waiting even one frame would send the whole network to the graphics card.
+    boxes = st.boxes = chunkBoxes(src.seg, src.count, s.boxesFrom);
+    if (s.boxesFrom && rnd.checkPatch && !sameBoxes(boxes, chunkBoxes(src.seg, src.count))) console.error("T-4262 check: the culling boxes kept from the last set differ from whole ones");
+    s.boxesFrom = undefined;
+  }
   const cull = (margin: number) => visibleRanges(boxes, vao.count, viewPlanes(lc, w, h, margin), cullLevel(zoom));
   const near = CULL_MARGIN_PX + (lines ? rnd.placeReach * rnd.bandPx : 0);
   const ranges = cull(near);
@@ -570,26 +575,6 @@ function runEnd(b: Strokes, k: number): number {
   const m = b.count;
   while (k < m && k > 0 && b.colour[k] === b.colour[k - 1] && b.edge[k] === b.edge[k - 1] && b.seg[k * 4] === b.seg[k * 4 - 2] && b.seg[k * 4 + 1] === b.seg[k * 4 - 1]) k++;
   return Math.min(k, m);
-}
-
-/** build the full set's culling boxes in 8 ms slices; drawn unculled meanwhile */
-function workBoxes(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState, src: Strokes) {
-  if (st.boxesWorking || st.boxes) return;
-  st.boxesWorking = true;
-  const from = s.boxesFrom;
-  const job = chunkBoxesLater(src.seg, src.count, from);
-  const run = () => {
-    if (rnd.lodOf.get(s) !== st) return;
-    const t0 = performance.now();
-    const done = job.step(t0 + 8);
-    rnd.lodMs += performance.now() - t0;
-    if (!done) { setTimeout(run, 0); return; }
-    st.boxes = job.boxes;
-    st.boxesWorking = false;
-    if (from && rnd.checkPatch && !sameBoxes(st.boxes, chunkBoxes(src.seg, src.count))) console.error("T-4262 check: the culling boxes kept from the last set differ from whole ones");
-    if (s.boxesFrom === from) s.boxesFrom = undefined;
-  };
-  setTimeout(run, 0);
 }
 
 /** build a track set's `a_full` in 8 ms slices for `StrokeGather`; drawn by ranges meanwhile */

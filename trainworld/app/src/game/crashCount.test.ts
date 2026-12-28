@@ -177,9 +177,15 @@ listeners.webglcontextlost();
 eq(loading.graphicsLossPlace(), "recalculating", "trips calculated again after the first figures");
 listeners.webglcontextrestored();
 calculating = false;
+let big = true;
+loading.onGraphicsLoss(() => "", () => calculating, () => big);
 listeners.webglcontextlost();
+big = false;
 eq(loading.graphicsLossPlace(), "game", "nothing calculating");
+eq(crash.graphicsLine("lost", loading.graphicsLossPlace(), loading.graphicsLossBig()), "graphics context lost (game, step 0, big)", "the draw at loss, before the notice");
 listeners.webglcontextrestored();
+loading.loadGraphicsGone("no context");
+eq(crash.graphicsLine("refused", loading.graphicsLossPlace(), loading.graphicsLossBig()), "graphics context refused (start, step 0)", "a refused start has no draw");
 
 // 5. T-8062: only the game's own scripts' errors stop a start, and a crash line keeps what Safari was evaluating.
 const page = "https://example.invalid/trainworld/?track=1";

@@ -390,7 +390,7 @@ onHot(() => overlay.invalidate()); // T-730: what the pointer is on lightens
 groupHover.subscribe(() => overlay.invalidate());
 live.map = map;
 live.overlay = overlay;
-onGraphicsLoss(() => `${runningLine(map.getPixelRatio(), msaaHere(map.getPixelRatio()))}; ${renderer.lastChanges()}`, solving); // T-7649
+onGraphicsLoss(() => `${runningLine(map.getPixelRatio(), msaaHere(map.getPixelRatio()))}; ${renderer.lastChanges()}`, solving, () => renderer.mapStrokes > 1_000_000);
 effect(() => {
   renderer.lineBands = display.value.lineBands; // T-1886
   overlay.invalidate();
