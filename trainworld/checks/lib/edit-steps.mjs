@@ -25,6 +25,7 @@ export async function bundleWorker(appDir) {
     `export { movedPaths, NEED_SETTLE } from '${app}/src/workers/clockPatchLines.ts';`,
     `export { makeFrame } from '${app}/src/game/frame.ts';`,
     `export { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from '${app}/src/workers/infoRows.ts';`,
+    `export { ROW, runRowsOf } from '${app}/src/map/runRows.ts';`,
   ].join('\n');
   const bundle = await build({
     configFile: false, logLevel: 'silent',
@@ -68,7 +69,7 @@ export function terrainBlock(lon, lat, cls) {
  * blueprint piece 200 km from every line before the line, platform and level edits. */
 export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSave }) {
   const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, makeFrame,
-    EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } = mod;
+    EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE, ROW, runRowsOf } = mod;
 
   const api = new TrackApi(-73.985, 40.758, true);
   if (loadLevel !== undefined) api.set_load_level(loadLevel);
@@ -395,8 +396,10 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
     syncState(false);
     for (const [name, id] of [['busy-waypoint', busyLine], ['long-waypoint', longest.line], ['loop-waypoint', longestLoop.line]]) {
       if (id < 0) continue;
-      const p = api.line_path(id), i = p.length >> 1, w = api.line_path_windows(id);
-      const via = [id, p[i] >> 1, api.line_path_tracks(id)[i] ?? 0, (w[2 * i] + w[2 * i + 1]) / 2];
+      const own = runRowsOf(api.line_run_rows(id))?.own ?? [];
+      if (!own.length) throw new Error(`${name}: no run rows for line ${id}`);
+      const i = ((own.length / ROW) >> 1) * ROW;
+      const via = [id, own[i], own[i + 1], (own[i + 2] + own[i + 3]) / 2];
       trial(name, a => a.via_path(...via), a => a.add_line_via(...via));
     }
     const blueprint = lay([...free(farX, farY), ...free(farX + 3000, farY)], 2);
