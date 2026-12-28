@@ -46,7 +46,7 @@ It follows the Faces switch in Settings and has no switch of its own.
 **A script with no letters in the page's fonts** (boxes in the picture): leave that language out and say so.
 **Order:** no running tree has committed changes to `faces.ts` or `stationLife.ts`.
 
-## Phrases (new player text, for her review)
+## Phrases (Anita has seen them, 12-27: "phrases seem fine to me, i dont have any knowledge of languages")
 
 An empty place is a phrase I wasn't sure of, so nobody says it.
 
