@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f64::consts::PI;
 
-use super::lines::HopWay;
+use super::hop_way::HopWay;
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
@@ -926,6 +926,12 @@ fn at_platform(net: &Network, e: u32, w: usize) -> bool {
     olen > 0.0 && len <= olen * 0.5 + PLATFORM_PAST_M
 }
 
+fn track_middle(net: &Network, t: TrackId) -> [f64; 2] {
+    let tr = net.track(t);
+    let pt = net.rail(tr.piece, tr.key).point(0.5 * net.edge_len[tr.piece as usize]);
+    [pt[0], pt[1]]
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// T-6515, T-6517, T-6516, T-7199: where each queried line's route fails or turns aside, as flat rows of 9:
@@ -934,7 +940,8 @@ impl TrackApi {
     /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back,
     ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal, `6` = no route.
     /// - Reason 2 marks the joint where opposite directions meet when that alone stops the line (`CycleInput::opposed_joint`),
-    ///   with the hop it stops; else the middle of the first track of a hop that runs the wrong way.
+    ///   with the hop it stops; else the middle of the first track of a hop that runs the wrong way. A train passes through
+    ///   a middle stop, so a hop that is only reached by turning there counts as one.
     /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run; equal for reason 3).
     /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2, 3 and 6.
     /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5, or `from` for reason 6);
@@ -980,11 +987,8 @@ impl TrackApi {
                         PairGap::Joined => {
                             let end_xo = open && i == 0 && self.turnbacks_enabled();
                             if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
-                                let (from, to, pt) = self.opposed_place(line, station, &runs).unwrap_or_else(|| {
-                                    let tr = net.track(tk);
-                                    let pt = net.rail(tr.piece, tr.key).point(0.5 * net.edge_len[tr.piece as usize]);
-                                    (runs[r][i].serves, runs[r][i + 1].serves, [pt[0], pt[1]])
-                                });
+                                let (from, to, pt) = self.opposed_place(line, station, &runs)
+                                    .unwrap_or_else(|| (runs[r][i].serves, runs[r][i + 1].serves, track_middle(net, tk)));
                                 push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
                                 found = true;
                                 break 'line;
@@ -1005,7 +1009,11 @@ impl TrackApi {
                 } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line, View::of_built(net.line_constructed(line))) {
                     let a = runs[run][stop];
                     let b = runs[run][next];
-                    if net.node_ok(a.node) && net.node_ok(b.node) {
+                    let against = (!turn && stop > 0).then(|| self.hop_way_through(a.node, b.node, tram));
+                    if let Some(HopWay::Against(tk)) = against {
+                        let pt = track_middle(net, tk);
+                        push(line, REASON_ONE_WAY, a.serves, b.serves, 0.0, pt, pt);
+                    } else if net.node_ok(a.node) && net.node_ok(b.node) {
                         let pt_a = [net.node_x[a.node as usize], net.node_y[a.node as usize]];
                         let pt_b = [net.node_x[b.node as usize], net.node_y[b.node as usize]];
                         let reason = if turn { REASON_NO_TURN } else { REASON_NO_ROUTE };

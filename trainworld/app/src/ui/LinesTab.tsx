@@ -44,8 +44,8 @@ import { linesCalculating, linesPending, pendingLabel, type PendingKind } from "
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
 import { vehicleOf, type Vehicle } from "../game/vehicle";
 import { lineTypeRank, typeOfLines } from "../game/placeLineOrder";
-import { MODES } from "../game/modes";
-import type { TransitMode } from "../game/transitModes";
+import { LINE_TYPES } from "../game/modes";
+import type { LineType } from "../game/transitModes";
 import { stationCity } from "../game/money";
 import { linesView, type LineCol } from "../game/linesView";
 import { LinesGear, TYPE_ICONS, typeName } from "./LinesGear";
@@ -245,7 +245,7 @@ type Item = { ls: LineInput[]; g: number; name: string; kids: Item[] };
 function buildFilterMeta(lines: readonly LineInput[], lineStats: WorldView["lineStats"], stAt: ReadonlyMap<string, StationInput>, busAt: ReadonlyMap<string, StationInput>) {
   const cityIds = new Map<string, Set<string>>();
   const allCities = new Set<string>();
-  const modes = new Set<number>();
+  const types = new Set<number>();
   const firstZone = new Map<string, string>();
   const allFirstZones = new Set<string>();
   for (const l of lines) {
@@ -256,14 +256,14 @@ function buildFilterMeta(lines: readonly LineInput[], lineStats: WorldView["line
       if (c) { cs.add(c); allCities.add(c); }
     }
     cityIds.set(l.id, cs);
-    if (l.stops.length) modes.add(lineTypeRank(lineStats[l.id]));
+    if (l.stops.length) types.add(lineTypeRank(lineStats[l.id]));
     const s0 = stAt.get(l.stops[0]);
     const z0 = s0 ? stationZone(s0) : null;
     if (z0) { firstZone.set(l.id, z0); allFirstZones.add(z0); }
   }
   return {
     cityIds,
-    modeChoices: [...modes].sort((a, b) => a - b).map((r) => MODES[r].id),
+    typeChoices: [...types].sort((a, b) => a - b).map((r) => LINE_TYPES[r].id),
     cityChoiceIds: [...allCities],
     firstZone,
     firstZoneIds: [...allFirstZones],
@@ -290,26 +290,26 @@ function buildFiltered(
   meta: ReturnType<typeof buildFilterMeta>,
   groupData: ReturnType<typeof buildGroupData>,
   sc: ScopedLists,
-  modes: readonly TransitMode[],
+  types: readonly LineType[],
   cities: readonly string[],
   colCity: boolean,
   q: string,
   keepLine: string | null,
   zoneLabel: ReadonlyMap<string, string>,
 ) {
-  const { cityIds, modeChoices, cityChoiceIds, firstZone } = meta;
+  const { cityIds, typeChoices, cityChoiceIds, firstZone } = meta;
   const { groups, tree, allItems } = groupData;
-  const modeAt = (l: LineInput) => MODES[lineTypeRank(lineStats[l.id])].id;
-  const offModes = new Set(modeChoices.length >= 2 ? modes.filter((m) => modeChoices.includes(m)) : []);
+  const typeAt = (l: LineInput) => LINE_TYPES[lineTypeRank(lineStats[l.id])].id;
+  const offTypes = new Set(typeChoices.length >= 2 ? types.filter((m) => typeChoices.includes(m)) : []);
   const offCities = new Set(cityChoiceIds.length >= 2 ? cities.filter((c) => cityChoiceIds.includes(c)) : []);
   /** a line the filters let through: one with no stops yet always, and one in no city whatever cities are chosen */
   const passes = (l: LineInput) => {
     if (!l.stops.length) return true;
-    if (offModes.has(modeAt(l))) return false;
+    if (offTypes.has(typeAt(l))) return false;
     const cs = cityIds.get(l.id)!;
     return !offCities.size || !cs.size || [...cs].some((c) => !offCities.has(c));
   };
-  const leftOut = offModes.size || offCities.size ? listed.filter((l) => !passes(l)).length : 0;
+  const leftOut = offTypes.size || offCities.size ? listed.filter((l) => !passes(l)).length : 0;
   // the name filter: a line of that name, and every line in a group of that name (the group's row then shows them all)
   const named = new Set<string>();
   if (q) {
@@ -514,9 +514,9 @@ export function LinesTab() {
   const q = normalise(linesFind.value);
   const filtered = useMemo(
     () => (listed && lineStats && meta && groupData && sc
-      ? buildFiltered(listed, lineStats, meta, groupData, sc, view.modes, view.cities, colCity, q, keepLine, zoneLabel)
+      ? buildFiltered(listed, lineStats, meta, groupData, sc, view.types, view.cities, colCity, q, keepLine, zoneLabel)
       : null),
-    [listed, lineStats, meta, groupData, sc, view.modes, view.cities, colCity, q, keepLine, zoneLabelsKey],
+    [listed, lineStats, meta, groupData, sc, view.types,view.cities, colCity, q, keepLine, zoneLabelsKey],
   );
   const figureSort = key === "riders" || key === "money" || key === "trains";
   const staticItems = useMemo(
@@ -545,7 +545,7 @@ export function LinesTab() {
     setCreating(true);
     try { await createLine(); } finally { setCreating(false); }
   };
-  const { modeChoices, cityChoiceIds } = meta;
+  const { typeChoices, cityChoiceIds } = meta;
   const cityChoices = cityChoiceIds.map((id): [string, string] => [id, tPlace(id, cityById(id).name)]).sort((a, b) => natural(a[1], b[1]));
   const { tree, allItems } = groupData;
   const { leftOut, passes, shows, cityOf, showCity, listedItems } = filtered;
@@ -809,7 +809,7 @@ export function LinesTab() {
           {/* T-3420: hide mode; leaving it shows every line again */}
           <button class={"btn icon" + (eyes ? " on" : "")} data-tip={eyes ? t("linesTab.showAllLines") : t("linesTab.hideLines")} aria-label={eyes ? t("linesTab.showAllLines") : t("linesTab.hideLines")} aria-pressed={eyes}
             onClick={() => { if (visToggles.peek()) showAllLines(); visToggles.value = !visToggles.peek(); }}><Icon.eye /></button>
-          <LinesGear modes={modeChoices} cities={cityChoices} leftOut={leftOut} />
+          <LinesGear types={typeChoices} cities={cityChoices} leftOut={leftOut} />
           {hasLines && <ListFindButton open={linesFindOpen} text={linesFind} on={findOpen} />}
           <ScopeToggle />
         </span>

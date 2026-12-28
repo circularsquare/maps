@@ -4,6 +4,13 @@
 
 Written 12-27 by reading master dd9c3bbe2; nothing was run. Checked 12-27 (notes/T-7999-check.md): the simplest model; its fixes are folded in. Folds in T-2201. **After T-7998 and T-7997**, whose rows and columns it copies.
 
+**Read again 12-28 on master e3a608b04; this wins where the text below differs.**
+- **After the cable car's drawing** (notes/T-7883-draw-plan.md) as well: it adds a look in the same map files. That landing makes the two functions for the places that read the tram bit alone (`lookWidth`, `lineLook`): both already answer right for maglev's look, full width and nothing for a line to take, so here only the look is added. Its test gets maglev's row.
+- **The fourth bit is needed**: the cable car took 7, so maglev is 8. encode.rs writes `(kind & 7) << 5 | (kind >> 3 & 1) << 11`; decode.rs reads both parts from a new body level, 19 (18 is `RAMPS_BODY_LEVEL`), and its check of bits 10 and 11 allows 11 from there; `sim/save-levels/T-7999.level`; pipeline/readsave.py twice: its `MAX_BODY_LEVEL` becomes a named constant for 19, as `RAMPS_BODY_LEVEL` is (a test holds it to the simulation's), and line 158's `kind` adds `((flags >> 11) & 1) << 3` from level 19 on, or it reads maglev as ordinary track. Checked 12-28 (notes/T-7999-check2.md): old saves load unchanged, older games refuse new ones. So save.rs, encode.rs, decode.rs are in. Train type 11, family 6, join group 5, fleet 11.
+- **New columns** since: a track row's `ring` and `water_span_m` come from `..REGULAR`; the train row has `holds_track: true` and `min_gap_s: 0`.
+- **T-8009 did part of it**: the target speed has no upper limit any more. The rows below for `DESIGN_SPEEDS` in params.rs, for ui.ts and for ToolBar.tsx fall away. Add nothing to `DESIGN_SPEEDS` in params.rs: only the flyover's 320 is still read from its end. A kind's own top speed is already where the target speed starts.
+- One table and one run of the tests, after T-7795. The Lines tab's list of types (T-8068) takes maglev by itself, from its mode row.
+
 **The rule:** maglev is one more row in each table rubber-tyred metro is in, and a kind's top speed is read from its row. Every place that stops at 320 km/h today gets the kind's own speed. No code asks "is it maglev" but the map's look and the fare's name.
 
 No new track rule: R109 (any other kind of track joins only its own kind). No kind that exists today changes.
@@ -102,6 +109,11 @@ Changelog: none now for maglev; the new modes get their items with 0.6. One fix,
 ## Production files
 
 - `trainworld/sim/src/track/params.rs#*`
+- `trainworld/sim/src/track/save.rs#*`
+- `trainworld/sim/src/track/save/encode.rs#*`
+- `trainworld/sim/src/track/save/decode.rs#*`
+- `trainworld/pipeline/readsave.py#*`
+- `trainworld/sim/save-levels/T-7999.level`
 - `trainworld/sim/src/track/net/aims.rs#new#table`
 - `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`
 - `trainworld/sim/src/track/wasm/edits.rs#*`
@@ -201,12 +213,12 @@ Changelog: none now for maglev; the new modes get their items with 0.6. One fix,
 
 ## Size and order
 
-Only if 6 and 7 are both taken: `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
+Also (6 and 7 are both taken): `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
 About 320 lines plus translations, 120 min. Opus: the 320 list crosses the simulation, the page and the trip workers.
 
 ## Test and run
 
-- Rust tests in both rule sets, and typecheck. One row more in the fleet table test. Extend T-7998's two tests (joins its own kind only; a line's type follows its stops).
+- Rust tests (`--full`), and typecheck. A save with a maglev piece reads back the same. One row more in the fleet table test. Extend T-7998's two tests (joins its own kind only; a line's type follows its stops).
 - `stored_ramp` keeps 200 for maglev and 0 for regular: extend `high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed` (ramp_speed_tests.rs:29). `edit_cap`: extend an existing reshape test with maglev edited by the train tool, regular by the tram tool, and street tram by the tram tool.
 - **A condition for the landing** (Performance 2): one piece of maglev costs other lines nothing. `edit-work.mjs` takes only the two player saves, so use a scratch copy of its steps on the big save, once as it is and once with one maglev piece laid far off before the counted edits: the same counts, but for the piece itself. Then the ordinary `edit-work.mjs <tree> --saves typical` and `--saves big` against master.
 - `lineRunFactorOf` (its comment cites docs/track-and-service.md "Blueprint, trains and running costs"): 1 for a maglev line in a poorer country, `runFactorOf`'s figure for a train there.

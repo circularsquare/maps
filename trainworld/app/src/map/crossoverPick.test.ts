@@ -119,13 +119,13 @@ for (const [LINE_PX, scale, flags] of [[8, placeScale(14.6, 1), 0], [16, placeSc
   const rows = [3, -3].map((side) => placeRows(points, (i) => [0.4 * Math.sin(i / 3), side - 0.05 * i, 0.3 + 0.05 * i]));
   const lines = joinStrokes(rows.map((places, line) => {
     const b = new StrokeBuilder(true);
-    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, flags, reverse, 0, 0, lane, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, flags, reverse, 0, 0, lane, undefined, undefined, undefined,places);
     return b.build();
   }));
   const ov = overlay([host], 0, 1), r = ov.renderer;
   r.net!.lines = lines as NetworkBuffers["lines"];
   const moved = closed * LINE_PX, place = { table: lines.places!, scale, closed, width: moved };
-  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: HALF_PX } });
+  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: HALF_PX } });
   for (const line of [0, 1]) for (let i = 0; i < points - 1; i++) for (const t of [0.25, 0.5, 0.75]) {
     const [p, q] = [i, i + 1].map((k) => placeAt(rows[line], k, scale)), mix = (k: number) => p[k] + (q[k] - p[k]) * t;
     const x = (i + t) * STEP + mix(0) * moved, y = mix(1) * moved, half = lane ? HALF_PX * (1 - closed * mix(2)) : 0;
@@ -147,13 +147,13 @@ for (const closed of [1, 0.6]) {
     const places = new Int16Array(2 * points * PLACE_STRIDE);
     for (let i = 0; i < points; i++) looks.forEach((rows, look) => places.set(rows.subarray(i * PLACE_STRIDE, (i + 1) * PLACE_STRIDE), (2 * i + look) * PLACE_STRIDE));
     const b = new StrokeBuilder(true);
-    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, 0, false, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, 0, false, 0, 0, 0, undefined, undefined, undefined,places);
     return b.build();
   }));
   const ov = overlay([host], 0, 1), r = ov.renderer, wide = Float32Array.from(lines.colour, (line) => widths[line]);
   r.net!.lines = lines as NetworkBuffers["lines"];
   const moved = closed * LINE_PX, place = { table: lines.places!, scale, closed, width: moved, look: 1 as const };
-  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 }, lineWidths: wide, trafficWidths: true });
+  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 }, lineWidths: wide, trafficWidths: true });
   for (const line of [0, 1]) for (const across of [-0.95, 0, 0.95]) {
     const drawn = Math.max(widths[line], trafficWidth(LINE_K, widths[line], closed));
     const y = moved * placeAt(looksOf(sides[line]), 0, scale)[1] + LINE_PX * across * drawn / 2;
@@ -169,13 +169,13 @@ let searches = 0;
   const LINE_PX = 8, FAR = 16, scale = placeScale(14.6, 1), rowsApart = 60;
   const lines = joinStrokes(Array.from({ length: 30 }, (_, line) => {
     const b = new StrokeBuilder(true);
-    b.add(Array.from({ length: points }, (_, i) => [20 + i * STEP, 20 + line * rowsApart, 0]).flat(), line, HOST, 0, false, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, looksOf(line === 15 ? FAR : 0));
+    b.add(Array.from({ length: points }, (_, i) => [20 + i * STEP, 20 + line * rowsApart, 0]).flat(), line, HOST, 0, false, 0, 0, 0, undefined, undefined, undefined,looksOf(line === 15 ? FAR : 0));
     return b.build();
   }));
   const ov = overlay([host], 0, 1), r = ov.renderer, { seg, count } = lines;
   r.net!.lines = lines as NetworkBuffers["lines"];
   const place = { table: lines.places!, scale, closed: 1, width: LINE_PX };
-  Object.assign(r, { slotPx: LINE_PX, bandPx: LINE_PX, pickBandPx: LINE_PX, pickBand: lines, bandOn: 1, bandMPx: 0, placesClosed: 1, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 } });
+  Object.assign(r, { slotPx: LINE_PX, bandPx: LINE_PX, pickBandPx: LINE_PX, pickBand: lines, bandOn: 1, bandMPx: 0, placesClosed: 1, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 } });
   const search = (x: number, y: number, accept?: (i: number) => boolean, only?: Int32Array) => topSeg(ov, seg, count, x, y, SLOP_PX ** 2, lines, LINE_PX, accept, null, LINE_PX, only);
   const lookedAt = (x: number, y: number) => {
     const seen: number[] = [];

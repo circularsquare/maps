@@ -4,7 +4,7 @@
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::span_slot;
-use crate::track::wasm::lines::HopWay;
+use crate::track::wasm::hop_way::HopWay;
 use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
 
 /// The piece ending at node `n` and running toward it from the west.

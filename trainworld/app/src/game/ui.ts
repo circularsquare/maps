@@ -18,6 +18,7 @@ export type { TrackType } from "./trackKinds";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { GearMode } from "./modes";
 import type { Vehicle } from "./vehicle";
+import type { VehiclePurchase } from "../workers/protocol";
 import type { SnapMode } from "./realFollow";
 
 export type Tab = "build" | "lines" | "stations" | "money" | "cities" | "settings";
@@ -468,6 +469,8 @@ export const ask = signal<AskPrompt | null>(null);
 /** T-5226: a loaded save has legacy unfaced anchor stations; once the game is ready, offer to update them for free. */
 export const legacyPromptPending = signal(false);
 export const loadChanges = signal<number[]>([]);
+/** The cars a game bought as it opened, until the notice says so. */
+export const loadBought = signal<VehiclePurchase | null>(null);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
 /** Display order can be reversed, so keep the target in running order alongside the visible row. */

@@ -5,7 +5,7 @@ use super::super::capacity::ResKind;
 use super::super::net::{EdgeData, Where};
 use super::super::params::{HIGH, MEDIUM, PASSING_S, PLATFORM_MARGIN_S, SLOTS};
 use super::super::service::Service;
-use super::super::tests::{headway_line, line, node, station, world};
+use super::super::tests::{edge, headway_line, line, node, station, world};
 use super::super::upgrades::{self, PASSING};
 use super::super::world::{Op, TrackWorld};
 use super::*;
@@ -15,13 +15,29 @@ use super::*;
 /// G. High demand runs both every 10 minutes, medium locals every 30 and expresses every 10.
 /// Both lines are set by headway, so they run these rates exactly.
 pub(crate) fn shinkansen() -> (TrackWorld, Vec<u32>, u32, u32) {
+    shinkansen_joined(false)
+}
+
+/// `shinkansen`, with `join` also a third line from A over a branch that leaves the track halfway to B, so both lines
+/// share a merge.
+pub(crate) fn shinkansen_joined(join: bool) -> (TrackWorld, Vec<u32>, u32, u32) {
     let mut w = world();
     let n: Vec<u32> = (0..7).map(|k| node(&mut w, k as f64 * 30_000.0, 0.0, 0)).collect();
-    for k in 0..6 {
-        let id = w.net.alloc_edge();
-        w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind: crate::track::params::TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+    let mut track = n.clone();
+    if join {
+        track.insert(1, node(&mut w, 15_000.0, 0.0, 0));
     }
-    for &x in &n {
+    for k in 0..track.len() - 1 {
+        let id = w.net.alloc_edge();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: track[k], b: track[k + 1], tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind: crate::track::params::TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+    }
+    let branch = join.then(|| {
+        // (`y_junction`'s branch shape)
+        let br = node(&mut w, 17_000.0, 1_500.0, 0);
+        edge(&mut w, track[1], br, &[(15_400.0, 0.0)], 0).unwrap();
+        br
+    });
+    for &x in n.iter().chain(&branch) {
         station(&mut w, x, 400);
     }
     crate::track::tests::terminals_at_dead_ends(&mut w);
@@ -34,6 +50,9 @@ pub(crate) fn shinkansen() -> (TrackWorld, Vec<u32>, u32, u32) {
     fast(&mut w, local);
     let express = headway_line(&mut w, &[n[0], n[3], n[6]], [6.0, 6.0, 0.0]);
     fast(&mut w, express);
+    if let Some(br) = branch {
+        headway_line(&mut w, &[n[0], br], [6.0, 6.0, 0.0]);
+    }
     (w, n, local, express)
 }
 

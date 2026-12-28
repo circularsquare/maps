@@ -13,7 +13,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 const g = globalThis as Record<string, unknown>;
 g.document ??= { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, fonts: { ready: Promise.resolve() } };
 const { NetworkRenderer } = await import("./renderer");
-const { keepTexture, strokeBends } = await import("./rendererStrokes");
+const { keepTexture, strokePlaces } = await import("./rendererStrokes");
 
 const LIMIT = 6;
 const made: { width: number; rows: number }[] = [], sent: { rows: number; data: Int16Array }[] = [];
@@ -32,7 +32,7 @@ function draw(rows: number) {
   r.lines ??= { res: [] } as unknown as StrokeVao;
   r.net = { lines } as unknown as NetworkBuffers;
   made.length = sent.length = 0;
-  strokeBends(r, r.lines, lines);
+  strokePlaces(r, r.lines, lines);
   assert(r.place, "a network with places has a place look");
   return { ...r.place, reach: r.placeReach, rows:made.map((t) => t.rows).join() };
 }

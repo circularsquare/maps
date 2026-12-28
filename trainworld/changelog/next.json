@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8099-1",
+      "text": "fixed platforms on one-way track that could not be picked again after their stop was removed",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8099",
+      "by": "t8099",
+      "at": "2026-12-28T04:53:47Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c057",
       "text": "fixed lines stopping when you construct a crossover or branch across the track their trains turn back on. the crossover they need instead is now planned when you draw it, and constructed with it",
       "edited": null,
@@ -10,18 +22,6 @@
       "task": "T-8078",
       "by": "agent",
       "at": "2026-12-28T04:23:28Z",
-      "rev": 1,
-      "area": "track",
-      "fix": true
-    },
-    {
-      "id": "t8017-1",
-      "text": "a stop can go between the two stops of a loop that has a waypoint on one-way track",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8017",
-      "by": "t8017",
-      "at": "2026-12-28T02:09:12Z",
       "rev": 1,
       "area": "track",
       "fix": true

@@ -37,7 +37,7 @@ export function setTrafficWidths(widths: TrafficWidths | undefined) {
 let arrived: (pass: PlacePass) => void = () => {};
 export function whenPlaced(fn: (pass: PlacePass) => void) { arrived = fn; }
 
-const compile = () => initWasm(async () => {
+const compile = () => initWasm(wasmUrl, async () => {
   const r = await fetch(wasmUrl);
   if (!r.ok) throw new Error(`HTTP ${r.status}`); // i18n-ignore: diagnostics
   return WebAssembly.compile(await r.arrayBuffer());

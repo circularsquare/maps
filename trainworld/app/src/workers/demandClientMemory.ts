@@ -21,6 +21,7 @@ import type { DemandClient } from "./demandClient";
 import { fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { periodsOfWorker } from "./demandPack";
+import { startFiles } from "./startFiles";
 import { isMarket, marketItem, marketZone, ROUNDS, stopCount } from "./demandLoadModel";
 import {
   coresByRule,
@@ -45,7 +46,6 @@ import {
   poolIn,
   poolSize,
   rememberCoresMem,
-  SCRIPT_WAITS_MS,
   shareCapped,
   SHARED_AUX_BYTES,
   solvingShare,
@@ -64,7 +64,6 @@ export class DemandClientMemory {
   respawns = 0;
   /** T-3492: questions waiting for the solve that follows a replacement to be sent (`reopening`) */
   respawnWaits: (() => void)[] = [];
-  private scriptTries: number[] = [];
   stuckRestarted = 0;
 
   // --- T-1205: memory. An idle worker well above its need restarts; big games run fewer workers ---
@@ -143,8 +142,8 @@ export class DemandClientMemory {
   }
   /** Worker `i`, its WASM started at once; packs follow as they arrive (T-149). Messages from a
    * worker replaced (T-1174) or retired (T-1205) since are dropped; the aux worker's index moves
-   * when the pool shrinks. */
-  spawn(i: number, warmEveryday: boolean): Worker {
+   * when the pool shrinks. `startedAgain`: it replaces one whose script did not download. */
+  spawn(i: number, warmEveryday: boolean, startedAgain = false): Worker {
     const n = this.h.computeN;
     const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
     const at = () => this.h.workers.indexOf(w);
@@ -157,7 +156,7 @@ export class DemandClientMemory {
     w.onerror = (e) => {
       const j = at();
       if (j < 0) return;
-      if (!e.message && !heard) return this.scriptFailed(j);
+      if (!e.message && !heard) return void this.scriptFailed(w, startedAgain);
       // i18n-ignore
       if (/RuntimeError|unreachable|recursive use of an object/.test(e.message ?? "") || isMemoryFailure(e.message ?? "")) this.workerDied(j, e.message);
       else this.h.fail(`worker ${j}: ${e.message || "its code could not be downloaded"}`); // i18n-ignore
@@ -216,7 +215,7 @@ export class DemandClientMemory {
     this.stopWorker(i);
     this.isReady.delete(i);
     this.h.queries.endQueries();
-    this.h.workers[i] = this.spawn(i, false);
+    this.h.workers[i] = this.spawn(i, false, download);
   }
 
   /** T-2867: worker `i` could not get memory, however much the machine has (a 32-bit browser's address space, a
@@ -245,22 +244,18 @@ export class DemandClientMemory {
     if (!this.respawn.size) this.solveAgain();
   }
 
-  /** T-2704: worker `i`'s code did not download (a dropped fetch): a new worker takes its place after a
-   * wait, as `workerDied` replaces one, reopening what it should hold (anything posted to it was lost);
-   * after SCRIPT_WAITS_MS's tries for that worker the pool stops. */
-  scriptFailed(i: number) {
-    if (this.h.failed) return;
-    const k = this.scriptTries[i] ?? 0;
-    if (k >= SCRIPT_WAITS_MS.length) {
-      // T-4618: a file gone from the server because the game was published again says so, instead of a download error
-      const why = `worker ${i}: its code could not be downloaded`; // i18n-ignore
-      void buildChanged().then((updated) => { if (!this.h.failed) this.h.fail(why, updated); });
-      return;
-    }
-    this.scriptTries[i] = k + 1;
-    const dead = this.h.workers[i];
-    // (the aux worker's place moves when the pool is cut meanwhile)
-    setTimeout(() => { const j = this.h.workers.indexOf(dead); if (j >= 0) this.workerDied(j, "its code did not download", false, true); }, SCRIPT_WAITS_MS[k]); // i18n-ignore
+  /** T-2704: `dead`'s code did not download (a dropped fetch): the page fetches it again, then a new worker takes its
+   * place, as `workerDied` replaces one, reopening what it should hold (anything posted to it was lost). A file that
+   * can't be fetched, or a worker already started again so, stops the pool. */
+  private async scriptFailed(dead: Worker, startedAgain: boolean) {
+    const failed = startedAgain ? { gone: false } : await startFiles.again("demand");
+    // T-4618: a file gone from the server because the game was published again says so, instead of a download error
+    const updated = !!failed && (failed.gone || await buildChanged());
+    // (its place moves when the pool is cut meanwhile, and it has none once it was replaced)
+    const i = this.h.workers.indexOf(dead);
+    if (this.h.failed || i < 0) return;
+    if (failed) this.h.fail(`worker ${i}: its code could not be downloaded`, updated); // i18n-ignore
+    else this.workerDied(i, "its code did not download", false, true); // i18n-ignore
   }
 
   /** A replacement needs to download its packs again unless the page still holds them for

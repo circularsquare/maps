@@ -3,6 +3,30 @@
 Track lead, 12-28, from `notes/T-8098.md` section 2 and master's code. Read only, nothing run. One landing, one run, Opus. **After T-8017** (same
 files), **before T-8050**, and beside T-8078's first landing (no shared function). Paths are under `trainworld/sim/src/track/`.
 
+## Settled after rerun 8 (track lead, 12-28 evening; by reading, nothing run)
+
+**What the panel says when each pair can be reached but the whole line can't.** Name the one-way track, by the rule the router already follows: **a train passes through a middle stop, it doesn't turn there.**
+`hop_way` breaks it in two places, and each is one condition:
+
+1. **A stop on the same piece counts as reached only if it lies ahead** the way the train runs. Today it counts either way, so on a plain double with both tracks pointing at A, "A reaches B". Compare the two stops'
+   places along the piece (`anchor_of`). This is the "kept check" in `notes/T-8099.md`. A train running away from B may still reach it round a loop: the search goes on, as for any other track.
+2. **`route_faults`, only where it would say "no route" (reason 6, `turn` false):** `CycleInput::reach` already names the hop that fails. If that hop leaves a middle stop (`stop > 0`), ask `hop_way` for that one hop
+   again, this time without the turn a train standing there could start. If it says `Against`, the row is reason 2 for that hop, marked on that track as reason 2 is today. If not, or if the hop leaves the
+   run's first stop, where trains do turn, it stays "no route".
+
+No second search of the line: one more look along the track, for a broken line that would otherwise get no named reason. The first pass over the hops stays as built.
+
+**Expected**
+- `one_way_marks_against_track`: reason 2 again, now from **B to C** where it was A to B. **Approved**, with the mark on the track the player turned.
+- A plain double, both tracks pointing at A, no crossover, line A, B: reason 2, A to B. Add it as a case to that same test.
+- `t6139`'s new case and `t7736`'s row "stops on two tracks" keep reason 6: both fail leaving a first stop.
+- `one_way_before_gap_reports_one_way` keeps the gap, as approved.
+
+**One try.** If one general run doesn't give exactly this, or another test changes, take both conditions out again and land with "no route, B to C" for the first test (approved in that case). Then the message is a
+task of its own, and the report says what came out.
+
+Condition 1 also reaches `hop_refusal`: where both tracks point at A and trains can't turn, a click adding B is refused as one-way again, not added without a route. That is the refusal this plan keeps where it is true.
+
 ## The fault
 
 On an exact line, a platform whose track runs the other way can be picked **while the line ends there**, because trains can turn on it. Take the stop off
@@ -83,6 +107,8 @@ The `at_end` parameter of `exact_places_for_side` and its `side_places` branch.
 
 - `trainworld/sim/src/track/wasm/platforms.rs#exact_places_for_side#open_end`
 - `trainworld/sim/src/track/wasm/lines.rs#hop_way#track_steps`
+- `trainworld/sim/src/track/wasm/hop_way.rs#*` (new: `hop_way` moved out of `lines.rs`)
+- `trainworld/sim/src/track/wasm/gap.rs#route_faults`
 - `trainworld/sim/src/track/wasm/stubturn_tests.rs#t6018_platform_edit_keeps_stub_turn_pinned_stop`
 - `trainworld/sim/src/track/wasm/exact_tests.rs#t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way`
 - `trainworld/sim/src/track/wasm/gap_tests.rs#*`

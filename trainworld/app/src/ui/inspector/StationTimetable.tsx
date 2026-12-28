@@ -16,17 +16,18 @@ import { stationNodes } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { compass } from "../../game/oneTrack";
 import { inkOn, legibleOn } from "../../game/palette";
-import { transitName, type TransitMode } from "../../game/transitModes";
+import { transitName, type LineType } from "../../game/transitModes";
 import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../game/types";
 import { display, setDisplay, shade as uiShade } from "../../game/ui";
 import { natural, sortByLine } from "../../game/placeLineOrder";
-import { modeOf } from "../../game/vehicle";
-import { MODE_OF_TYPE, trainTypeOf } from "../../game/trainTypes";
+import { lineTypeOf } from "../../game/vehicle";
+import { LINE_TYPE_OF, trainTypeOf } from "../../game/trainTypes";
 import { linesAtMap, linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
-import { Chip, Icon, Row, Segmented, SHOW_MODES } from "../widgets";
+import { Chip, Icon, Row, Segmented } from "../widgets";
+import { LINE_TYPE_RANK, LINE_TYPES } from "../../game/modes";
 import { ONLY_TIP } from "./stopOnly";
 import { dayKind, pickedTrain } from "./trainPick";
 
@@ -81,30 +82,33 @@ export function DeparturesToday({ nodes, stationName, shift }: { nodes: number[]
     [key, w?.version, localDay],
     // by the sim's train type, then buses
     (d) => {
-      const by = new Map<TransitMode, number>();
+      const by = new Map<LineType, number>();
       d.forEach((n, i) => {
-        const type = trainTypeOf(i), m = type ? MODE_OF_TYPE[type] : "bus";
+        const type = trainTypeOf(i), m = type ? LINE_TYPE_OF[type] : "bus";
         by.set(m, (by.get(m) ?? 0) + n);
       });
       return by;
     },
   );
   if (!counts) return null;
-  const present = SHOW_MODES.map((entry) => ({ entry, count: Math.round(counts.get(entry[0]) ?? 0) })).filter((x) => x.count > 0);
+  const present = LINE_TYPES.map((type) => ({ type, count: Math.round(counts.get(type.id) ?? 0) })).filter((x) => x.count > 0);
   if (!present.length) return null;
   return (
     <ul class="rows">
       <Row label={t("stationInspector.departuresToday")} bold>
         <span class="dep-counts">
-          {present.map(({ entry: [m, I], count }, idx) => (
-            <span key={m} class="dep-item">
-              {idx > 0 && <span class="dep-sep" aria-hidden="true">|</span>}
-              <span class="dep-mode" data-tip={t("stationInspector.scheduledMode", { station: stationName, n: count, mode: m })}>
-                <I />
-                <span>{tNumber(count)}</span>
+          {present.map(({ type: { id, icon }, count }, idx) => {
+            const I = Icon[icon];
+            return (
+              <span key={id} class="dep-item">
+                {idx > 0 && <span class="dep-sep" aria-hidden="true">|</span>}
+                <span class="dep-mode" data-tip={t("stationInspector.scheduledMode", { station: stationName, n: count, mode: id })}>
+                  <I />
+                  <span>{tNumber(count)}</span>
+                </span>
               </span>
-            </span>
-          ))}
+            );
+          })}
         </span>
       </Row>
     </ul>
@@ -121,7 +125,7 @@ interface StDep {
   dep: number;
 }
 /** `place`: the name of the complex station it leaves from, "" when the board has no boards by station */
-type Dep = StDep & { l: LineInput; st: LineStats; mode: TransitMode; place: string };
+type Dep = StDep & { l: LineInput; st: LineStats; place: string };
 type Cell = Dep & { min: string; hhmm: string };
 /** A board column: one direction of every departure, or of one board's (`first`: that board's first column). */
 interface Col {
@@ -221,7 +225,7 @@ export function StationTimetableBody({
     decodeTimetable,
   );
 
-  // Line visibility toggles (all shown by default; mode buttons toggle all lines of that mode).
+  // Line visibility toggles (all shown by default; type buttons toggle all lines of that type).
   const [hiddenLines, setHiddenLines] = useState<ReadonlySet<string>>(() => new Set());
 
   const byNum = linesByNum(w);
@@ -238,34 +242,33 @@ export function StationTimetableBody({
     return out.length > 1 ? out : null;
   }, [complex, nodes, w]);
 
-  // Mode and per-line counts from the fetched timetable (exact match with board departures).
+  // Type and per-line counts from the fetched timetable (exact match with board departures).
   const { counts, lineList, filtered } = useMemo(() => {
-    const counts = new Map<TransitMode, number>();
-    const lineCounts = new Map<string, { l: LineInput; mode: TransitMode; count: number }>();
+    const counts = new Map<LineType, number>();
+    const lineCounts = new Map<string, { l: LineInput; type: LineType; count: number }>();
     const filtered: Dep[] = [];
-    if (!data) return { counts, lineList: [] as { l: LineInput; mode: TransitMode; count: number }[], filtered };
+    if (!data) return { counts, lineList: [] as { l: LineInput; type: LineType; count: number }[], filtered };
     for (const d of data.deps) {
       const l = byNum.get(d.line);
       const st = l ? w.lineStats[l.id] : undefined;
       if (!l || !st) continue;
-      const mode = modeOf(st);
-      counts.set(mode, (counts.get(mode) ?? 0) + 1);
+      const type = lineTypeOf(st);
+      counts.set(type, (counts.get(type) ?? 0) + 1);
       const cur = lineCounts.get(l.id);
       if (cur) cur.count++;
-      else lineCounts.set(l.id, { l, mode, count: 1 });
-      if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, mode, place: places ? placeOf(d.node) : "" });
+      else lineCounts.set(l.id, { l, type, count: 1 });
+      if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, place: places ? placeOf(d.node) : "" });
     }
-    const modeRank = new Map<TransitMode, number>(SHOW_MODES.map(([m], i) => [m, i]));
     const lineList = sortByLine([...lineCounts.values()].sort(
-      (a, b) => (modeRank.get(a.mode) ?? 9) - (modeRank.get(b.mode) ?? 9) || natural(a.l.name, b.l.name),
+      (a, b) => LINE_TYPE_RANK[a.type] - LINE_TYPE_RANK[b.type] || natural(a.l.name, b.l.name),
     ), (x) => x.l);
     return { counts, lineList, filtered };
   }, [data, byNum, w, hiddenLines, places, display.value.placeLineOrder]);
 
-  const presentModes = SHOW_MODES.filter(([m]) => (counts.get(m) ?? 0) > 0);
-  const multiMode = presentModes.length > 1;
-  const toggleMode = (m: TransitMode) => {
-    const ids = lineList.filter((x) => x.mode === m).map((x) => x.l.id);
+  const presentTypes = LINE_TYPES.filter((x) => (counts.get(x.id) ?? 0) > 0);
+  const multiType = presentTypes.length > 1;
+  const toggleType = (type: LineType) => {
+    const ids = lineList.filter((x) => x.type === type).map((x) => x.l.id);
     if (!ids.length) return;
     setHiddenLines((prev) => {
       const next = new Set(prev);
@@ -382,11 +385,12 @@ export function StationTimetableBody({
   return (
     <div class="stt-body">
       <div class="stt-tools">
-        {presentModes.length > 0 && (
+        {presentTypes.length > 0 && (
           <div class="stt-modes">
-            {multiMode ? (
-              presentModes.map(([m, I, c]) => {
-                const on = lineList.some((x) => x.mode === m && !hiddenLines.has(x.l.id));
+            {multiType ? (
+              presentTypes.map(({ id: m, icon, colour: c }) => {
+                const I = Icon[icon];
+                const on = lineList.some((x) => x.type === m && !hiddenLines.has(x.l.id));
                 const n = counts.get(m) ?? 0;
                 return (
                   <button
@@ -398,7 +402,7 @@ export function StationTimetableBody({
                     aria-label={transitName(m)}
                     data-tip={transitName(m)}
                     data-tip-muted={t("stationTimetable.depCount", { n })}
-                    onClick={() => toggleMode(m)}
+                    onClick={() => toggleType(m)}
                   >
                     <I />
                     <span>{tNumber(n)}</span>
@@ -406,7 +410,8 @@ export function StationTimetableBody({
                 );
               })
             ) : (
-              presentModes.map(([m, I]) => {
+              presentTypes.map(({ id: m, icon }) => {
+                const I = Icon[icon];
                 const n = counts.get(m) ?? 0;
                 return (
                   <span key={m} class="dep-mode" data-tip={t("stationInspector.scheduledMode", { station: stationName, n, mode: m })}>

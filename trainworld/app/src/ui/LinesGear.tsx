@@ -4,18 +4,18 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { t } from "../i18n";
 import { LINE_COLS, linesView, setOff, type LineCol } from "../game/linesView";
-import { MODE_RANK, MODES } from "../game/modes";
-import type { TransitMode } from "../game/transitModes";
+import { LINE_TYPE_RANK, LINE_TYPES } from "../game/modes";
+import type { LineType } from "../game/transitModes";
 import { Icon, ModeIcons } from "./widgets";
 
-/** a line type's icon and name, by the Type column's rank (game/modes.ts order) */
-export const TYPE_ICONS = MODES.map((m) => Icon[m.icon]);
-export const typeName = (rank: number) => { const m = MODES[rank]; return m ? t(m.name) : ""; };
+/** a line type's icon and name, by the Type column's rank (`LINE_TYPES`) */
+export const TYPE_ICONS = LINE_TYPES.map((m) => Icon[m.icon]);
+export const typeName = (rank: number) => { const m = LINE_TYPES[rank]; return m ? t(m.name) : ""; };
 const colName = (c: LineCol) => ({ city: t("linesTab.colCity"), riders: t("linesTab.colRiders"), money: t("linesTab.colMoney"), trains: t("linesTab.colTrains"), kind: t("linesTab.colType") })[c];
 
-/** `modes` and `cities` are the choices the game has (a section with fewer than two is left out); `leftOut` the
+/** `types` and `cities` are the choices the game has (a section with fewer than two is left out); `leftOut` the
  * lines the filters keep off the list, in the whole game. */
-export function LinesGear({ modes, cities, leftOut }: { modes: TransitMode[]; cities: [string, string][]; leftOut: number }) {
+export function LinesGear({ types, cities, leftOut }: { types: LineType[]; cities: [string, string][]; leftOut: number }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function LinesGear({ modes, cities, leftOut }: { modes: TransitMode[]; ci
     return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", away, true); };
   }, [open]);
   const v = linesView.value;
-  const offModes = new Set(v.modes), offCities = new Set(v.cities), offCols = new Set(v.cols);
+  const offTypes = new Set(v.types), offCities = new Set(v.cities), offCols = new Set(v.cols);
   const tip = t("linesTab.gear") + (leftOut ? "\n" + t("linesTab.leftOut", { count: leftOut }) : "");
   const cityOff = cities.filter(([id]) => offCities.has(id)).length;
   const check = (on: boolean, label: string, flip: () => void, some = false, k?: string): JSX.Element => (
@@ -43,11 +43,11 @@ export function LinesGear({ modes, cities, leftOut }: { modes: TransitMode[]; ci
         onClick={() => setOpen(!open)}><Icon.gear /></button>
       {open && (
         <div class="lines-gear-pop" role="group" aria-label={t("linesTab.gear")}>
-          {modes.length >= 2 && (
+          {types.length >= 2 && (
             <div class="gear-sec">
               <div class="h">{t("linesTab.gearTypes")}</div>
-              <ModeIcons label={t("linesTab.gearTypes")} isOn={(m) => !offModes.has(m)} onPick={(m) => setOff("modes", [m], !offModes.has(m))}
-                options={modes.map((m) => { const rank = MODE_RANK[m]; return { value: m, label: typeName(rank), icon: TYPE_ICONS[rank], colour: MODES[rank].colour }; })} />
+              <ModeIcons label={t("linesTab.gearTypes")} isOn={(m) => !offTypes.has(m)} onPick={(m) => setOff("types", [m], !offTypes.has(m))}
+                options={types.map((m) => { const rank = LINE_TYPE_RANK[m]; return { value: m, label: typeName(rank), icon: TYPE_ICONS[rank], colour: LINE_TYPES[rank].colour }; })} />
             </div>
           )}
           <div class="gear-sec">

@@ -11,7 +11,7 @@
 // Browser: a plain load with no saved game shows the new game sheet, which starts a game with Homes on in a fresh profile, whose tutorial asks for Destinations next (T-677, T-1441, T-2685); a ?new=1 game
 // (no menu) loads, and in it a line over dead space and one in Tokyo reach a final (T-845); the real save (T-007-real-nyc.save) opened from the menu's Load file, the first game in its page, has 109 lines,
 // 1,756 stations and about 4,510.3 km of track; demand reaches a final result; Homes draws local
-// bubbles in the bare new game (T-994); the real save's bubbles (and on a second opening their colors) come in time, and before the final trips, when it is first opened, opened
+// bubbles in the bare new game (T-994); the real save's bubbles (and on both openings their colors) come in time, and before the final trips, when it is first opened, opened
 // again and panned to a city not seen yet, and stay on screen through an edit (T-7915, BUBBLE_LIMIT_S; SMOKE_ONLY=bubbles runs these alone, SMOKE_ONLY=phone the phone settings); a click on a station
 // and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); New York's real network opens from the menu (T-7378); no console or page error, no GL error. Node: picking-stacking, station-geometry, preview-strokes, station-complexes, removed-zone-ids (no zone ever shipped is lost), t5495-clock-msg-table, and the others in the list
 // below; loan-schedule runs with --experimental-strip-types (it imports app .ts).
@@ -54,8 +54,8 @@ async function saveFigure(base, figures) {
 const NYC = [-73.985, 40.758];
 /** T-7915: the most seconds each case may take to its first bubbles, gray ones included (`any`), and to its first colored ones, the
  * train share known (`colored`). Measured 2026-12-26 with T-7914's fix, 4 cores: 8.8 s, 0.2 s and 7.8 s (56, 78 and 1.5 s without it), with room
- * for a loaded machine. The order (both before the final trips) is the main rule and needs no number. `colored: null`: timed and
- * printed, with no limit and no order. T-7919 brings early colors to a first opening, and puts its limit and order back. */
+ * for a loaded machine. The order (both before the final trips) is the main rule and needs no number. `colored: null`: no
+ * limit in seconds, but the first colors must come from estimates, under a demand view that isn't final (T-7919). */
 const BUBBLE_LIMIT_S = { firstOpening: { any: 25, colored: null }, reopening: { any: 10, colored: 10 }, pan: { any: 20 } };
 /** how long a late case is watched, so a failure can say when its bubbles did come */
 const BUBBLE_WATCH_S = 150;
@@ -98,7 +98,7 @@ async function homesDrawn(page, at) {
  * bubbles back. Bubbles count once the map shows the game. "pan" counts from the camera's arrival. `bubblesTimed` reports it. */
 const timeBubbles = (page, how, city, center) => page.evaluate(({ how, city, center }) => {
   clearInterval(window.__bubbles?.timer);
-  const r = window.__bubbles = { how, start: null, calculating: null, bubbles: null, colored: null, final: null, seen: false, timer: 0 };
+  const r = window.__bubbles = { how, start: null, calculating: null, bubbles: null, colored: null, estimated: false, final: null, seen: false, timer: 0 };
   // (some lines: a game with none has a final of its own)
   const final = () => window.__finalInPage({ lines: 0 });
   const look = () => {
@@ -136,20 +136,23 @@ const timeBubbles = (page, how, city, center) => page.evaluate(({ how, city, cen
     if (how === 'open' && r.bubbles === null && Math.abs(tw.map.getZoom() - 12) > 0.01) tw.map.jumpTo({ center, zoom: 12 });
     if (r.bubbles === null && d.activeCity.value === city && mapShown() && window.__bubblesInPage(since)) r.bubbles = performance.now();
     // (gray bubbles have no trips by train: their share isn't known)
-    if (r.colored === null && r.bubbles !== null && d.activeCity.value === city && window.twViews.stats.commuters.probe?.()?.totals[0] > 0) r.colored = performance.now();
+    if (r.colored === null && r.bubbles !== null && d.activeCity.value === city && window.twViews.stats.commuters.probe?.()?.totals[0] > 0) {
+      r.colored = performance.now();
+      r.estimated = !d.view()?.final;
+    }
     if (r.final === null && final()) r.final = performance.now();
     if (r.colored !== null && r.final !== null) clearInterval(r.timer);
   }, 50);
 }, { how, city, center });
 
-/** T-7915: wait for `timeBubbles`' bubbles, and their colors where `limit` names them (with no limit, only until the final trips), and report them. Fails when either is late,
+/** T-7915: wait for `timeBubbles`' bubbles, and their colors where `limit` names them, and report them. Fails when either is late,
  * when trips were still being calculated and their final came first, or when the case did not test that order; `why` adds a case's own reason (null: none). */
 async function bubblesTimed(page, name, limit, why = async () => null) {
   try {
     await page.waitForFunction(({ most, colored }) => {
       const r = window.__bubbles;
       if (r.start === null) return false;
-      const colors = colored === undefined || r.colored !== null || (colored === null && r.final !== null);
+      const colors = colored === undefined || r.colored !== null;
       return (r.bubbles !== null && colors) || performance.now() - r.start > most * 1000;
     }, { most: BUBBLE_WATCH_S, colored: limit.colored }, { timeout: 300000, polling: 100 });
     const r = await page.evaluate(() => { const { timer, ...r } = window.__bubbles; return r; });
@@ -158,11 +161,11 @@ async function bubblesTimed(page, name, limit, why = async () => null) {
     for (const [what, at, most] of [['bubbles', r.bubbles, limit.any], ['colors', r.colored, limit.colored]]) {
       if (most === undefined) continue;
       times.push(`${what} ${at === null ? 'not seen' : `after ${after(at).toFixed(1)} s`} (${most === null ? 'no limit' : `limit ${most} s`})`);
-      if (most === null) continue;
       if (at === null) wrong.push(`no ${what} in ${BUBBLE_WATCH_S} s`);
-      else if (after(at) > most) wrong.push(`${what} late`);
+      else if (most !== null && after(at) > most) wrong.push(`${what} late`);
       if (r.calculating && r.final !== null && (at === null || r.final <= at)) wrong.push(`the final trips came before the ${what}`);
     }
+    if (limit.colored === null && r.colored !== null && !r.estimated) wrong.push('the first colors came with the final trips, not from estimates');
     if (!r.calculating) wrong.push('trips were already final at the start, so the order was not tested');
     if (r.seen) wrong.push('the city had been drawn before, so it was not a first look');
     const own = await why();

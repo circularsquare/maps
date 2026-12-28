@@ -54,13 +54,9 @@ export const LINE_WIDTH_GLSL = `float lineWidthEased(float baseW, float lt, floa
   return cap > 0.0 ? min(w, cap) : w;
 }`;
 /** A Traffic line's solid width: its riders' (`riders`) in a closed bundle, Line view's (`kind`) on its own track, by the
- * share its place moves by (`placesClosed`), so neighbours only draw apart as bundles open. `closed` below 0: places off,
- * its riders' at every zoom. */
-export const trafficWidth = (kind: number, riders: number, closed: number) => (closed < 0 ? riders : kind + (riders - kind) * closed);
-/** How far Traffic's pale riders band has faded in behind the solid line; with places off, as the tracks part (`t`) */
-export const ribbonFade = (t: number, closed: number) => (closed < 0 ? t : 1 - closed);
-export const TRAFFIC_WIDTH_GLSL = `float trafficWidth(float kind, float riders, float closed) { return closed < 0.0 ? riders : mix(kind, riders, closed); }
-float ribbonFade(float t, float closed) { return closed < 0.0 ? t : 1.0 - closed; }`;
+ * share its place moves by (`placesClosed`), so neighbours only draw apart as bundles open. */
+export const trafficWidth = (kind: number, riders: number, closed: number) => kind + (riders - kind) * closed;
+export const TRAFFIC_WIDTH_GLSL = "float trafficWidth(float kind, float riders, float closed) { return mix(kind, riders, closed); }";
 /** The most a line's stroke may be through a station's box, from the box's own limit `boxCap` (0: none), where the
  * view's lines keep to it (`ViewStrokeSetup.boxLimit`). */
 export const lineCapPx = (boxCap: number, boxLimit: boolean) => (boxLimit ? boxCap : 0);
@@ -86,9 +82,9 @@ export interface ViewParityCase {
   mode?: number;
 }
 export type ViewParityField =
-  | "w" | "cw" | "lineWidth" | "pairW" | "pairEdge" | "innerGap" | "lane_off"
+  | "w" | "cw" | "lineWidth" | "pairW" | "innerGap" | "lane_off"
   | "wire" | "offset" | "flags" | "drawn"
-  | "pitch" | "oneWayChevrons";
+  | "oneWayChevrons";
 export interface ViewDifference {
   readonly key: string;
   readonly reason: string;
@@ -102,19 +98,13 @@ export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
     key: "ridersWidth",
     reason: "Traffic view draws each line at its riders' width (T-3580, T-5464), and at Line view's once it is on its own track (`trafficWidth`).",
     predicate: (c) => !c.blueprint && c.ribbon > 0 && c.cap > 0,
-    fields: ["w", "cw", "lineWidth", "pairW", "pairEdge", "innerGap", "wire", "offset"],
+    fields: ["w", "cw", "lineWidth", "pairW", "innerGap", "wire", "offset"],
   },
   {
     key: "ridersRibbon",
-    reason: "Traffic ribbons use riders' slot widths (a_wmul.yz) with no band narrowing (bandOut = 0) and no two-line T-6176 widening (T-1799 stage 2, T-6176).",
+    reason: "Traffic lines side by side take the places laid out for their riders' widths, with no band narrowing (bandOut = 0) (T-1799 stage 2).",
     predicate: (c) => c.ribbon > 0 && c.cap === 0,
-    fields: ["w", "cw", "lineWidth", "pairEdge", "innerGap", "wire", "offset"],
-  },
-  {
-    key: "ribbonFittedOnce",
-    reason: "Traffic ribbons are fitted once at FIXED_PITCH from riders' widths, not refitted by zoom (T-6238).",
-    predicate: () => true,
-    fields: ["pitch"],
+    fields: ["w", "cw", "lineWidth", "innerGap", "wire", "offset"],
   },
   {
     key: "crowdedMarks",
@@ -147,6 +137,8 @@ export interface WidthCase {
   loneW: number;
   cap: number;
   planned: boolean;
+  /** `ViewStrokeSetup.closed` */
+  closed: number;
 }
 export const WIDTH_CHANGES: readonly {
   readonly key: string;
@@ -156,7 +148,7 @@ export const WIDTH_CHANGES: readonly {
   {
     key: "parting",
     reason: "A double grows into two separate tracks close up (T-6998).",
-    predicate: ({ lane, G, loneW }) => lane > 0 && lineSpreadPx(lane * G, lineGrowth(G, loneW), loneW) > 0,
+    predicate: ({ lane, G, loneW, closed }) => lane > 0 && lineSpreadPx(lane * G, 1 - closed, loneW) > 0,
   },
   {
     key: "stationBox",

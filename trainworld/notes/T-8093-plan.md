@@ -82,3 +82,9 @@ After a few days the orchestrator looks at `gh run list` (runs a day, refusals, 
 - `trainworld/tools/agent_cargo.py`
 - `trainworld/checks/lib/master-tests.mjs#testMaster`
 - `trainworld/docs/orchestrator/landing.md`
+
+## Mid-build call, 12-27 (orchestrator)
+
+The live game's packs don't fit master's code, so the 11 tests read a copy in sim/fixtures/market/. This replaces the pack download and
+TW_DATA_REQUIRED. A test compares the copy's field names with today's rule and rows. The landing waits for Anita's OK on the landing.md
+text (notes/T-8093-landing-text.md), since the landing command then pushes master to `tw/master-tests` by itself.

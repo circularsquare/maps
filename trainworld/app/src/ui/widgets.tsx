@@ -295,7 +295,7 @@ export function SegBar({ parts, kind, label }: { parts: { share: number; cls?: s
   );
 }
 
-/** T-3695: a mode split bar's transit part, `train` % wide: one segment, or with `shares` one per kind of line. */
+/** T-3695: a mode split bar's transit part, `train` % wide: one segment, or with `shares` one per type of line. */
 export function TransitSegs({ train, shares }: { train: number; shares: TransitShares | null }) {
   if (!shares) return <i class="seg seg-train" style={{ width: train + "%" }} />;
   return <>{transitParts(train, shares).map((p) => <i key={p.mode} class="seg" style={{ width: p.n + "%", background: p.colour }} />)}</>;
@@ -411,8 +411,8 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
   );
 }
 
-/** T-4400, T-4423, T-4479: the kinds of line in the Lines tab's Type order, with its icons and station/track-tool mode colours */
-export const SHOW_MODES: [TransitMode, () => JSX.Element, string][] =
+/** T-4400, T-4423, T-4479: the modes in Type order, with their icons and station/track-tool colours */
+const SHOW_MODES: [TransitMode, () => JSX.Element, string][] =
   MODES.map((m) => [m.id, Icon[m.icon], m.colour]);
 
 /** T-4400, T-4406, T-4423, T-6091: a button per kind of line offered or hidden now (T-4334), lit in the mode's colour

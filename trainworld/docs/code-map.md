@@ -157,6 +157,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `stations.rs`: station placement, templates, naming, removal
 - `station_hover.rs`: the station hover's boxes and island
 - `slot_price.rs`: what a stop costs in each place it can go, and which wins
+- `hop_way.rs`: whether trains can get from one station to another the ways the tracks run, and the one-way track that stops them
 - `stop_places.rs`: where a clicked stop goes on a rail line, and the next places when that can't be built
 - `stopchip.rs`: stop-list track chip data
 - `stroke.rs`: stroke cutting, tram splits, quad offsets
@@ -384,7 +385,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `network.ts`: worker buffer builder and `NetPatch` merge
 - `networkEdges.ts`, `networkLines.ts`, `networkStations.ts`, `networkMarks.ts`: the builder's track, line, station and mark parts
 - `networkTypes.ts`, `networkEval.ts`: the buffer types, and the page's readers of the buffers
-- `trackStrokes.ts`, `bandConstants.ts`, `strokeWidth.ts`: stroke building, band layout and stroke widths
+- `trackStrokes.ts`, `bandConstants.ts`, `strokeWidth.ts`: stroke building, the band record's layout and stroke widths
 - `corridors.ts`, `corridors.test.ts`: which track runs beside which, sampled every 25 m, for the network diagram
 - `runRows.ts`, `lineRows.ts`: per-run track rows (`backPathOf`, `runsOnTrack`, `runWindowsOf`)
 - `trainSlots.ts`, `profiles.ts`: GPU train-table slots and timetable profile indices
@@ -535,7 +536,7 @@ Network diagram (docs/ui-diagram.md).
 - `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
 - `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`, `fetchLine.ts`: gzip inflate, multi-member Range fetches, retries, the pack downloads' one line
-- `wasmInit.ts`, `workerWarm.ts`, `wholeFiles.ts`: shared WASM loader, worker warm-up and its rule for trying a download again
+- `wasmInit.ts`, `workerWarm.ts`, `startFiles.ts`, `wholeFiles.ts`: shared WASM loader, worker warm-up, what the worker clients ask of it, and the rule for trying a download again
 
 ### URL switches
 

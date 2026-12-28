@@ -157,7 +157,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   track starts to widen. Tracks and trains can show past its edges there (L3 gap, a-2026-12-19-7 and a-2026-12-18-12).
   Once the added spacing exceeds one track's width, a see-through gap
   opens between them (a pale middle with a thin centre line on high-speed doubles) and the crossovers its trains take
-  are drawn in its colour across it. One-track line strokes on a double, and singles within 30 m of a joint with a double, shift toward the double's middle by what the double narrows by through the same shift ribbons use (`lineShiftPx` in `map/bandConstants.ts`, T-7025), so splits and station approaches start flush with the double's drawn tracks while trains stay on their true rails. As spacing grows from 10 to 16 px the width narrows to 1.92 m
+  are drawn in its colour across it. One-track line strokes on a double, and singles within 30 m of a joint with a double, shift toward the double's middle by what the double narrows by (`lineShiftPx` in `map/bandConstants.ts`, T-7025), so splits and station approaches start flush with the double's drawn tracks while trains stay on their true rails. As spacing grows from 10 to 16 px the width narrows to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
   between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A
@@ -219,7 +219,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   with a casing along each track. In Traffic view, once tracks part (`t > 0`), a pale riders band (`max(riders W,
   eased width) + spread`, 60% toward the casing, fading in over `t`) sits underneath the tracks, including under
   single track (Anita, 2026-10-19; settled a-2026-12-17-72). The solid line and the band follow how open the
-  bundles are (`placesClosed`; `trafficWidth` and `ribbonFade` in `map/strokeWidth.ts`): the solid line goes from its
+  bundles are (`placesClosed`; `trafficWidth` in `map/strokeWidth.ts`): the solid line goes from its
   riders' width in the bundle to Line view's width on its own track (a tram's 0.75 of a train line's included), in step with
   its place, and the band fades in behind it. Every intentional difference between Line and Traffic
   views is listed in `VIEW_DIFFERENCES` (`map/strokeWidth.ts`) and enforced by `strokeWidth.test.ts`. Bare track is two grey tracks as
@@ -298,7 +298,7 @@ Each line is drawn at its stored place (`map/linePlace.ts`), whose order and spa
   aren't; a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
   run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
-  in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). Trains, the
+  in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `place`). Trains, the
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
   line's stored place there (`map/linePlace.ts`). A run's pieces meet at one place wherever the run goes from one to the next, however
   sharply it turns. Other ends of a line meet where they go on from each other and their middles are no further apart

@@ -350,6 +350,29 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!(save::decode(&bytes[..at]).map(|n| n.line_pick[0] == TrainType::Train).unwrap());
     assert_eq!(a.set_line_type(id, TrainType::Train as u8), 0);
     assert!(!a.save().windows(4).any(|w| w == b"LHS1"));
+    // docs/track-and-service.md, "Blueprint, trains and running costs" (T-8016): a game that opens short of cars buys
+    // them then, below zero if need be; the spare high-speed cars stay
+    let need = cars_needed(&a.w)[0];
+    a.set_fleets(&[need - 3, hs]);
+    a.set_cash(1.0);
+    let bought = 3.0 * CAR_PRICE;
+    a.buy_missing(true);
+    assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, 1.0 - bought));
+    assert_eq!(a.take_trains_bought(), [-1.0, bought]);
+    a.buy_missing(true);
+    assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, 1.0 - bought));
+    assert!(a.take_trains_bought().is_empty());
+    // only filled where nobody pays
+    a.set_fleets(&[need - 3]);
+    a.buy_missing(false);
+    assert_eq!((a.fleet(), a.cash()), (need, 1.0 - bought));
+    assert!(a.take_trains_bought().is_empty());
+    // a purchase the last game never booked is not the next one's
+    a.set_fleets(&[need - 3]);
+    a.buy_missing(true);
+    let bytes = a.save();
+    assert!(a.load(&bytes));
+    assert!(a.take_trains_bought().is_empty() && a.take_bought_vehicle() == 0);
 }
 
 /// T-4485: monorail cars as a fleet of their own at US$3M, quote rows, speed, running cost and save.

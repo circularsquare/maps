@@ -1,23 +1,24 @@
 // T-5703: the order of the lines at a place (station, stop, track, junction). Every list of them is built in its own
 // order and passed through here, which leaves it be on Default; a picked order's ties keep the list's own.
 
-import { MODE_RANK, MODES } from "./modes";
+import { LINE_TYPE_RANK, LINE_TYPES } from "./modes";
 import { lineBoardingsAt, today } from "./today";
 import type { LineInput, LineStats, WorldView } from "./types";
 import { display } from "./ui";
-import { modeOf } from "./vehicle";
+import { lineTypeOf } from "./vehicle";
 import { lineIndicesAt, world } from "./world";
 
 /** Line names in natural order ("2" before "10"). One collator for every comparison: localeCompare
  * with options builds one per call (T-348). */
 export const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
 
-/** T-3798, T-4479: a line's place in the order of modes (game/modes.ts) */
-export const lineTypeRank = (st: LineStats | undefined) => (st ? MODE_RANK[modeOf(st)] : 0);
+/** T-3798, T-4479: a line's place in the order of line types (game/modes.ts); a train's until it has figures */
+export const lineTypeRank = (st: LineStats | undefined) => LINE_TYPE_RANK[st ? lineTypeOf(st) : "train"];
 
 /** T-3798: a group goes with the type most of its lines are, the earlier type on a tie */
 export function typeOfLines(ls: readonly LineInput[], lineStats: WorldView["lineStats"]): number {
-  const n = MODES.map(() => 0);
+  if (!ls.length) return LINE_TYPE_RANK.train;
+  const n = LINE_TYPES.map(() => 0);
   for (const l of ls) n[lineTypeRank(lineStats[l.id])]++;
   return n.indexOf(Math.max(...n));
 }

@@ -1575,8 +1575,9 @@ covers), every train of that run and slot stands whole gaps more at that end, as
 train misses by (stored once per line, slot and end in `Network::line_end_k`, converted to seconds at the slot's weekday
 rate by `LineSvc::gaps_s`, over the reference weekday; a departure whose
 next is in another stretch of the day is left out, as the fleet changes there anyway, and so is a moved
-train, which fits its move into its own stand or runs the slot's timetable (the floor below), so moving one never changes
-the line's stand, round trip or fleet, T-5536; a run and slot whose every departure is moved has none to size it on and
+train, which fits its move into its own stand or runs the slot's timetable (the floor below), so its own waits never
+change the line's stand, round trip or fleet, T-5536, though the longer wait a move gives a neighboring train can add a
+gap; a run and slot whose every departure is moved has none to size it on and
 stands none, and its moved trains go through the per-train floor below). A whole gap
 moves no departure, so the waits stand: `LineSvc::round_trip_at` adds `k * gap` (on a headway slot, where
 the settle buys the trains: at 10/30, 11 trains to 12, and at an express phase where both directions miss, a gap at each
@@ -1591,10 +1592,13 @@ rate its stored wait made, so searching again can give another wait. Letting cou
 need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
-does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is
-moved, whose own version leaves it less than that at its last stop before the departure it really takes next (without
-counting stand a move adds, matching `hand_over`'s unmoved pairing) runs the slot's timetable alone (T-4546;
-`LineSvc::stand_left`, the same test as a move's range); every moved train is checked,
+does a pair of lines only one of which runs its own weekends. On any line, a moved train, one whose next departure is
+moved, or one timed to wait for or follow a train the player moved, whose own version leaves it less than that at its last stop
+before the departure it really takes next (without counting stand a move adds, matching `hand_over`'s unmoved pairing)
+runs the slot's timetable alone (T-4546, T-8028; `LineSvc::stand_left`, the same test as a move's range). A train no
+move touches keeps its own version. The one exception is a train beside a moved one, on a headway line, that the
+end-wait search of the same pass is sure to add a gap for (more gaps needed than are stored): the new wait has the line
+timed once more, which checks it again. Every moved train is checked,
 one moved earlier too, as `line_end_k` is sized without its own waits. `line_end_k` is in `timing::cluster_key`, so the second timing pass after a search
 times the moved trains on it. The lie (DECISIONS 2026-11-19): riders
 choose, and fleets are sized, on the averages, so in a direction whose phase is not the plan's best the
@@ -1867,7 +1871,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`, backed by `Network::side_places`), plus on the side the line ends by at that station any far-flavour stub-turn platform trains can turn into (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
@@ -2718,7 +2722,11 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the cash going below zero if short as a loan payment can, and a notice says what they cost (an undo of one buys only
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
   longer needs stay in the depot as spares and serve the next line that grows, any line's (T-631).
-  Loaded fleets count as already paid. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
+  A loaded fleet counts as already paid. A game that opens short of cars, buses or boats (an update
+  can make trains need longer for a round trip) buys them as it opens [T-8016], at the usual price,
+  the cash going below zero if need be, so no later edit is refused for them; the same notice says what
+  they cost once the loading card is gone. A sandbox game, a new game from a real network and a shared
+  game only looked at pay nothing. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
   cars, tram cars, monorail cars, rubber-tired metro cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
@@ -2745,6 +2753,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the sum of its lines. Construction and trains stay at world prices, and so does upkeep but for the next rules (below).
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
+
+#### Upkeep
+
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
   whether trains run or not, draining evenly through the day: a route-km of double track US$35k
   on the ground, US$50k on a viaduct (+1 and up), US$100k in cut and cover (-1) and US$130k in a

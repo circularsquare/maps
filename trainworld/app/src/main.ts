@@ -153,9 +153,10 @@ import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/Start
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
+import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
 import { openingFrom, switchNow, type GameChoice } from "./workers/clockSaves";
-import { askWorkerFiles } from "./workers/workerWarm";
+import { setStartFiles } from "./workers/startFiles";
+import { askWorkerFiles, clockTookMs, scriptAgain } from "./workers/workerWarm";
 import type { FileFailed } from "./workers/wholeFiles";
 import { language, t } from "./i18n";
 import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
@@ -255,7 +256,16 @@ const startLoad = (choice: GameChoice) => {
   // T-3851: a game opened without calculating trips starts no demand pool at all
   if (choice.noTrips) startWithoutTrips();
   const filesIn = filesThenPool(choice.noTrips ? null : () => startDemand(HOME_CITY, !!choice.newGame && !choice.game?.real));
-  setFilesGate(() => filesIn);
+  setStartFiles({
+    gate: () => filesIn,
+    again: async (worker) => {
+      const failed = await scriptAgain(worker);
+      // (the pool stops by itself when the trips' script fails, which can be in a running game)
+      if (failed && worker === "clock") startFilesFailed(failed, true);
+      return failed;
+    },
+    clockTookMs,
+  });
 };
 if (urlChoice) startLoad(urlChoice);
 

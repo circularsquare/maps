@@ -2,6 +2,20 @@
 
 Written 2026-12-27 against master 77c9084ee. Revised the same day after Neon's check (T-7302-delete-check.md), each point read against the code. Nothing was run. "Places" is today's drawing (`sim/src/track/places/`, `app/src/map/linePlace.ts`). Paths are under `trainworld/`; `map/` is `app/src/map/`. The notes T-7302-thin-lines.md (called T-7302-plan.md until 12-27), -build-plan, -diagnosis and -mockup are a different job; take nothing from them.
 
+## Landing 2, brought up to date (track lead, 12-28, read against master 9d67c6740)
+
+Since landing 1, two commits touched its files. Neither changes what goes or stays:
+- **T-7883** (cable cars): one row in `strokeLooks` (`trackStrokes.ts`), a plain look. Keep it.
+- **T-7719** (panning with blueprints): `StrokeGather` keeps a second set, `planned`, filled through the same `put`. What landing 2 takes out of a stroke's buffers
+  goes there once, for both sets. `strokeDraws` (`rendererDraw.ts`) picks the set above the lines that bind `bends`.
+
+Two additions:
+- **`a_wmul`'s second and third numbers go too.** They were the old Traffic ribbon's shift at a stroke's start and end. Since landing 1 nothing writes them:
+  `renderer.ts` sets only the first of the three, and `plainWmul` leaves them 0. The width stays, one number a segment. Readers: `rendererShaders.ts` (`strokeEnd`'s
+  calls), `isPlainWmul`, `writeWmul`, `plainWmul`, `rendererStrokes.ts:635`, `strokeGather.ts`. `u_band_traffic` stays; its comment is wrong.
+- **Step 0 also looks at planned track:** one picture at z16 in Line view, before and after, with a planned double and a line on it in view, since it is drawn from the second set.
+  Lay them in both trees with the same edits.
+
 ## Read first: one part is not yet dead
 - **`shared_mid` still draws, for lines that have no place yet.** `networkLines.ts:1082` passes `places ? undefined : wp.mid`. A line has no place:
   - from a save's lines first showing to its first layout (New York about 16 s on a busy machine, notes/T-7373.md);

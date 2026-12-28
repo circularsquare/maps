@@ -35,8 +35,8 @@ import type { DemandClient } from "./demandClient";
 import {
   BROKEN_RETRY_MS,
   CLOSE_MS,
-  fetchCorridorFile,
   KEEP_SPARE,
+  MARKET_CORRIDORS,
   MARKET_ROWS,
   MEM_RETRY_MS,
   MEM_WORKER,
@@ -829,7 +829,7 @@ export class DemandClientPacks {
 
   /** `high` (T-1533): the zone in view's, ahead of the browser's other requests waiting for a connection */
   private async fetchPackFile(file: string, high: boolean): Promise<Uint8Array> {
-    const r = await patientFetch(file === MARKET_ROWS ? file : dataUrl(file), high ? { priority: "high" } as RequestInit : undefined);
+    const r = await patientFetch(file === MARKET_ROWS || file === MARKET_CORRIDORS ? file : dataUrl(file), high ? { priority: "high" } as RequestInit : undefined);
     if (!r.ok) throw new Error(`${r.status} ${r.url}`);
     const d: Download = { got: 0, total: Number(r.headers.get("Content-Length")) || 0, at: performance.now() };
     this.downloads.set(file, d);
@@ -1216,7 +1216,8 @@ export class DemandClientPacks {
   }
 
   private marketRows(): Promise<Uint8Array> {
-    return (this.rows ??= Promise.all([this.download(MARKET_ROWS), fetchMarketDrives(), fetchCorridorFile()])
+    // (a corridor file that never comes is no failure: the workers work the corridors out)
+    return (this.rows ??= Promise.all([this.download(MARKET_ROWS), fetchMarketDrives(), this.download(MARKET_CORRIDORS).catch(() => null)])
       .then(([rows, drives, corridors]) => {
         this.drives = drives;
         this.corridorFile = corridors;

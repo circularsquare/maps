@@ -182,7 +182,8 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
   with no stops and the selected line always pass. A group is listed when any line in it passes, and open shows only those,
   but its figures, bullet, Type and hover stay every line's. While the filters keep any line in the game off the list, the
   gear has a dot and its hover says how many. A sort on a column turned off goes to Name. Kept per browser (localStorage
-  `trainworld-lines-view`, what is turned off, a type by its name), never in the save.
+  `trainworld-lines-view`, what is turned off, a type by its name), never in the save. An entry from before metro and
+  intercity were apart is read with its Train as all three.
 - **Name filter** [`ListFind`, `ui/listParts.tsx`]: a magnifying glass button opens a box under the row that keeps the
   lines whose name holds what is typed, read as the search box reads names (`normalise`: case, accents and punctuation
   aside, spaces optional, so "alcala" finds Alcalá), and every line of a group whose name holds it. It applies on top of
@@ -274,8 +275,9 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
 ### The line inspector
 
 - **Under the title** a muted line gives the stop count, the length and the type ("24 stops, 16.3 km, high-speed train").
-  The broken line summary omits distance. Lists and statistics count Metro and Intercity as trains, High speed and
-  monorail being kinds of their own. Above it, for a line in a group, a row reading "Part of [bullet] group" (a click opens
+  The broken line summary omits distance. The Lines tab (its gear, Type column and "Mode, then name" order), station
+  departures (counts and filter) and the transit split tell Metro and Intercity apart from Train; the map's Show, owned
+  cars and achievements count them as trains. High speed and monorail are kinds of their own everywhere. Above it, for a line in a group, a row reading "Part of [bullet] group" (a click opens
   the group view); a bus line's panel has the same row, and so does a group's view for a group in another. There is no
   Leave group button: a line leaves by dragging it out in the Lines tab.
 - **Construct** is a small button, a wrench and the price, at the right end of that muted line, on every line panel with
