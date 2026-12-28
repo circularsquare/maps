@@ -5,7 +5,8 @@ Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, ba
 ## Accepted, waiting for Anita's word on R38 (track lead, 12-28 night)
 
 Built as the next section says (`F_WAY_BACK`), seen in `artifacts/trainworld/scratch/t7302c/island-sheet.png`: one stroke at zoom 15 and 15.7, two from 16, nothing see-through, 16.5 and 17 as settled. At 16 the station's two tracks lie a little wider apart than settled: accepted, seconds only.
-**The question is a-2026-12-28-7** (R38, wording as in "Track rules" below). The landing waits for her yes and for Neon's second look. No other change is open.
+Neon's second look is done, one finding fixed: at a line's end the way back is hidden only where the way out on the same piece covers it. Seen in `line-end-island.png` (same folder), accepted: the wide part runs a little longer and there is the small step, seconds only.
+**The question is a-2026-12-28-7** (R38, wording as in "Track rules" below). The landing waits only for her yes.
 
 ## Settled after the second pictures: the way back opens with the bundles (track lead, 12-28 night; read in tree t7302c, nothing run)
 
