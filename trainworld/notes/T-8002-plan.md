@@ -49,7 +49,7 @@ Prices are the ones before a country's factor, as the Money tab's hovers give th
    - `perHour` is 3600 over (`section_s` + top speed / `SIGNAL_BRAKE`), the spacing capacity.rs uses. `section_s` is the track's, so a match over every type says which track it is: tram track for a tram, none for a boat, and no `perHour` then.
 
    **A track kind**: `grade` (`LEVEL_H` / `ramp_floor`), and `stationM` at 0, +1 and -1, none below the kind's `lowest_level`.
-   - The platform is 200 m or the kind's longest if shorter (`200.min(platform.1)`). `station_cost_k` doesn't cut it itself: at 200 m a monorail station comes out at $75M, and it is $48M.
+   - The platform is 200 m or the kind's longest if shorter (`200.min(platform.1)`). `station_cost_k` doesn't cut it itself: at 200 m a monorail station comes out at $75M, and at its longest, 120 m, it is $57M.
    - `station_cost_k` reads the rules of the thread it runs in, and the generator writes both sets. Its body moves to a helper that takes the `&TrackSpec`; `station_cost_k` calls that with `kind.spec()`.
 
    Both of these go through `row()`, so they land in the one generated table (T-7795). A list in a column works there.
@@ -88,6 +88,7 @@ What differs from the sketch she said yes to, and why:
 6. The hovers that told how a number was worked out are gone (her rule of 10-30).
 7. No cable car until players can build one (T-7883's row in the type table alone doesn't put it here), and none of the two "today" rows, which were for her. Until landings 7 and 8 the trains, grades and tram stops have today's figures.
 8. New figures the sketch lacked or had otherwise: ferries' and buses' turning; BRT's stop adds 18 s, not 28; a busway's stations above and below ground; tram's upkeep as a range.
+9. A monorail station is $57M on the ground and $68M raised, where the sketch had $48M and $58M: those were for an 80 m platform, and the window prices each kind's longest up to 200 m, which for monorail is 120 m. The game's prices haven't changed.
 
 ## Strings for Anita's review
 
@@ -154,7 +155,7 @@ About 260 lines plus text, 90 min, Sonnet: the sketch and this table settle what
 ## Test and run
 
 - The generated file's own test (`track_specs_file_is_current`) covers the new columns. No other unit test.
-- Once, by script in the scratch folder: the generated averages, stop times and trains per hour against `modes-sheet.txt` for types whose numbers are the same in both (monorail, the three boats, high speed's "today" row, the plain bus), within 1, and monorail's station at $48M and $58M. A bigger gap means one of the two is wrong: say which.
+- Once, by script in the scratch folder: the generated averages, stop times and trains per hour against `modes-sheet.txt` for types whose numbers are the same in both (monorail, the three boats, high speed's "today" row, the plain bus), within 1, and monorail's station at $57M and $68.4M (the sketch's $48M and $58M are for 80 m). A bigger gap means one of the two is wrong: say which.
 - Typecheck, Rust tests. One game run: the window light and dark at full width, at 375 px wide scrolled halfway, and with miles; a box ticked there still adds its icon; a fare changed in the Money tab shows in the Fare column. The light picture at full width goes to the orchestrator for Anita.
 - Budget row: UI, plus Rust tests.
 
