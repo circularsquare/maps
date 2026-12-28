@@ -49,6 +49,13 @@ impl Candidate {
             .map(|side| StopTurn { station, side, keys: [self.a_key, self.b_key], past_stop: self.past_stop() })
     }
 
+    /// Whether a train arriving on `p` and leaving on `q` over this turns by the facing leg; None where it is no turn on the
+    /// arrival side, or known not to fit.
+    pub(super) fn turn_leg(&self, p: PathEntry, q: PathEntry) -> Option<bool> {
+        let turns = self.place == Place::OnPart && !self.short && path_dir(p) != path_dir(q);
+        turns.then(|| (self.a_key == path_key(p)) != (path_dir(p) == 1))
+    }
+
     /// Two candidates cannot both be laid: they overlap on one track, unless together they are a scissors (the same two
     /// tracks, diagonals the other way round, the same span).
     pub fn collides(&self, o: &Candidate) -> bool {
@@ -331,8 +338,8 @@ impl<'a> Pass<'a> {
     }
 
     /// Whether the placer has a spot for reversing candidate `cand`, on the arrival side of where `p` arrives
-    /// (`Network::turn_has_spot`, memoised per pass).
-    pub(super) fn turn_fits(&self, p: PathEntry, cand: Candidate, facing: bool) -> bool {
+    /// (`Network::turn_has_spot`, memoised per pass). Where not to `ask`, true until it is known to have none.
+    pub(super) fn turn_fits(&self, p: PathEntry, cand: Candidate, facing: bool, ask: bool) -> bool {
         let net = self.net;
         let (e, k_in) = (path_edge(p), path_key(p));
         let k_out = if cand.a_key == k_in { cand.b_key } else { cand.a_key };
@@ -340,7 +347,16 @@ impl<'a> Pass<'a> {
         let (Some(s_in), Some(s_out)) = (recs.slot_of(k_in), recs.slot_of(k_out)) else { return false };
         let need = TurnNeed::at(net, net.path_nodes(p).1, e, path_dir(p), s_in as usize, s_out as usize);
         let key = (need.station, e, need.dir_in, need.slot_in, need.slot_out, facing);
+        if !ask {
+            return self.turn_spot.borrow().get(&key).copied().unwrap_or(true);
+        }
         *self.turn_spot.borrow_mut().entry(key).or_insert_with(|| net.turn_has_spot(&need, facing))
+    }
+
+    /// Whether turns over `cand` are asked about on the way, as no found trip is there to check: in `cut_off`, in a
+    /// diagnosis, and over a crossover of lap 0. Else `with_cands` asks about those a trip uses.
+    pub(super) fn asks_ahead(&self, cand: &Candidate) -> bool {
+        self.any_room || self.layers.is_empty() || self.fixed.contains(cand)
     }
 
     /// The outward diagonal puts the train on the leaving track before it reverses.
@@ -430,7 +446,7 @@ impl<'a> Pass<'a> {
                 if off.has_laid(net, st, &cand) {
                     return None;
                 }
-                if !self.turn_fits(st, cand, true) {
+                if !self.turn_fits(st, cand, true, self.asks_ahead(&cand)) {
                     if !self.any_room {
                         return None;
                     }
@@ -442,7 +458,8 @@ impl<'a> Pass<'a> {
     }
 
     /// The cheapest cycle with candidates under `ub` s: a pass charging each use,
-    /// then reuse passes with the candidates found so far prepaid while they grow (section 1.4).
+    /// then reuse passes with the candidates found so far prepaid while they grow (section 1.4). A trip that turns where
+    /// the placer has no spot is searched for again without that turn, so this ends once none is left.
     fn with_cands(&mut self, starts: &[PathEntry], off: &Candidates, ub: f64) -> Option<Found> {
         let (mut prepaid, mut best): (Vec<Candidate>, Option<Found>) = (vec![], None);
         loop {
@@ -450,6 +467,9 @@ impl<'a> Pass<'a> {
             let found = self.search(starts, Some(off), &prepaid, limit)
                 .filter(|f| best.as_ref().is_none_or(|b| (f.past, f.cost) < (b.past, b.cost)));
             let Some(f) = found else { return best };
+            if f.turns.iter().filter(|&&(p, c, facing)| !self.turn_fits(p, c, facing, true)).count() > 0 {
+                continue;
+            }
             let new: Vec<Candidate> = f.laid.iter().filter(|c| !prepaid.contains(c)).copied().collect();
             best = Some(f);
             if new.is_empty() {

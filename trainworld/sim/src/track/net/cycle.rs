@@ -755,6 +755,8 @@ struct Found {
     past: bool,
     path: Vec<State>,
     laid: Vec<Candidate>,
+    /// Where it turns over one on the arrival side: the entry arrived on, and whether by the facing leg.
+    turns: Vec<(PathEntry, Candidate, bool)>,
 }
 
 /// A queued label: whether it took a `past` step, its cost plus the lower bound for the rest of the cycle, tie-breaks, and its index.
@@ -994,7 +996,7 @@ impl<'a> Pass<'a> {
             // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|CandStep { q, s, mut cand, time, out_m }| {
                 let time = time.filter(|_| !off.has_laid(self.net, st, &cand))?;
-                if !cand.past_stop() && !self.turn_fits(st, cand, false) {
+                if !cand.past_stop() && !self.turn_fits(st, cand, false, self.asks_ahead(&cand)) {
                     if !self.any_room {
                         return None;
                     }
@@ -1421,10 +1423,16 @@ impl<'a> Pass<'a> {
         let ((past, cost, ..), i, last) = best?;
         let path = self.route_to(&labels, i)?;
         let steps = std::iter::successors(Some(i), |&j| labels[j].prev);
-        let mut uses: Vec<(Candidate, f64)> = last.into_iter().chain(steps.filter_map(|j| labels[j].cand)).collect();
+        let crossed = last.map(|c| (i, starts[labels[i].st.start], c)).into_iter().chain(steps.filter_map(|j| Some((labels[j].prev?, labels[j].st.p, labels[j].cand?))));
+        let (mut uses, mut turns) = (vec![], vec![]);
+        for (from, q, c) in crossed {
+            let p = labels[from].st.p;
+            turns.extend(c.0.turn_leg(p, q).map(|facing| (p, c.0, facing)));
+            uses.push(c);
+        }
         uses.reverse();
         let (laid, more) = propose::recount(&uses, prepaid);
-        Some(Found { cost: cost + more, past, path, laid })
+        Some(Found { cost: cost + more, past, path, laid, turns })
     }
 }
 
