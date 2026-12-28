@@ -24,11 +24,11 @@ players, and how a mode is picked. This session owns the design and the plan and
 1. Answered 12-27: with Modes and Advanced both gears in the track bar, hers: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."
    Modes becomes a gray plus, Advanced keeps its gear. With T-8001's builder.
 2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
-3. (asked 12-28) Goal Track 4, the list of when drawn track is refused, needs lines for a cable before stage 4 is built. My draft: "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The 1 km water line is gone: a cable takes the 30 km rule.
+3. Answered 12-28, "yes of course!": goal Track 4 gets two lines, "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The orchestrator puts them in GOALS.md.
 4. (her idea, 12-27; "we can leave it as is for now i think": no task, don't ask again) Cars, and walking, slower on hills, so that cable cars get riders: notes/T-7581-hills.md.
 5. (asked 12-27, again 12-28 with T-8004's figures) High speed lines with close stops in the load question of T-7985: my pick is yes. Boarding 1 + 1 isn't needed.
 6. (asked 12-28) The upkeep numbers stay as they are, $10 a rider included: my pick is yes. Plan, "All six saves, and the proposal".
-7. (asked 12-28) A cable car's towers are part of its price a km (US$10M), so towers clicked closer together cost nothing more: my pick. She said 12-26 "yeah charging for towers would make sense". Needed before stage 4.
+7. Answered 12-28, "yes of course!": a cable costs US$10M a km, towers included.
 
 One more thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
 player wanted loops of about 14 m, which 15 does not quite allow (plan, under the ramp table).

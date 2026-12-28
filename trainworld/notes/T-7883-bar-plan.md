@@ -4,7 +4,7 @@ Planning session (T-7581), 12-28, read against trees t7795 and t7883. Design: no
 The template is T-7998 (rubber-tired metro, commit 68319932f): the same tables get the same kind of row. Below is only what a cable does differently.
 
 **Order**: the cable drawing and T-7795 are on master (12-28, a9364c9d2), so one set of rules and no `next: true`. Shares params.rs and the map files with T-7999: one after the other.
-**Waits for Anita**: goal Track 4's lines (below), before the build starts. The price per km can come later: until she answers, `level_mult` stays at 7.0.
+**Anita's yes, 12-28** ("yes of course!"): goal Track 4's two lines as drafted below, and US$10M a km with the towers included. Nothing here waits for her any more.
 
 ## What the player gets
 
@@ -56,7 +56,7 @@ Check that nothing keeps the mode bits in a byte: 256 is the ninth.
 ## 4. Prices
 
 - **Station: US$10M at any level**, over water too (mine, 12-26). `station_flat` can't say "the same at every level": `None` for the share adds the train station's steps. Replace the pair of options by one enum with a case for each of today's three answers (train formula, flat plus its steps, share of a train station) and a fourth, flat everywhere. The other kinds' prices stay to the bit.
-- **Track**: US$10M a km, towers included, one number in place of 7.0 in `CABLE_TRACK`. **Only after Anita's yes.**
+- **Track**: US$10M a km, towers included, one number in place of 7.0 in `CABLE_TRACK`. Anita's yes, 12-28.
 - `trackSpecs.ts` is written by `write_track_specs`; if the app prices a station itself anywhere, it takes the same case.
 
 ## 5. Refusals
@@ -119,7 +119,7 @@ Changed, one case each: moneyTab.fleetName (Cable car cabins), lineInspector.sub
 
 ## Goals
 
-- **Track 4** (what a drawn track is refused for): a cable adds two cases, a crossing on its own level and a branch, and the "joins only its own kind" line covers the rest. **Anita words it**; my draft, two lines in the list:
+- **Track 4** (what a drawn track is refused for): a cable adds two cases, a crossing on its own level and a branch, and the "joins only its own kind" line covers the rest. Anita's yes to these words, 12-28 ("yes of course!"), two lines in the list:
   - *a cable car's cable would cross other track on the same level*
   - *a cable would branch, or join two cables that each have a line*
 - **Track 9** (stations): "the track is the wrong kind for it" covers a cable station. No new case.
