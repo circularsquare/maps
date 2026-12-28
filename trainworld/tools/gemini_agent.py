@@ -280,7 +280,7 @@ def summary(sess, tree, minutes, undelivered=0, questions=None):
     return ", ".join(parts)
 
 
-GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, use play.mjs reload <city|file.save>."""
+GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>]."""
 GAME_NONE = "- No game is open for you. A process you start in a tool call ends with the call, so play.mjs can't keep a game here."
 GAME_FAILED = "- A game could not be opened for you (" + "{err}" + "). Work without one and say so in your report."
 

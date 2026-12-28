@@ -1,8 +1,9 @@
 // The app's Vite dev server on its own port with file watching and HMR off, so other agents' edits
 // do not reload the page mid-check. POST /__fresh calls moduleGraph.invalidateAll() on each Vite
-// environment so the next page load (play.mjs start) reads the tree's present files (workers
-// included); it returns 409 while a play.mjs game is open on this port so that page cannot mix old
-// modules with newer lazy imports or workers. Changes read only at server startup (vite.config.ts,
+// environment so the next page load (play.mjs start or reload) reads the tree's present files (workers
+// included); it returns 409 while a play.mjs game is open on this port unless the request carries
+// that game's x-play-token (sent by play.mjs reload after closing the page), so a live page cannot mix
+// old modules with newer lazy imports or workers. Changes read only at server startup (vite.config.ts,
 // e.g. adding a sim/save-levels/*.level file, or tsconfig.json) still need a restart.
 // Browsers opened without play.mjs are not tracked in tw-play; do not call /__fresh while one is open.
 //   node trainworld/checks/dev-nowatch.mjs <port>      (pick a port 6100-6199 nobody else uses)
@@ -26,7 +27,8 @@ export function freshMiddleware(server, port, states = playStates(PLAY_DIR)) {
     const pathname = (req.url ?? '').split('?')[0];
     if ((pathname && pathname !== '/') || req.method !== 'POST') return next();
     const running = states.game(port);
-    if (running) {
+    const token = req.headers?.['x-play-token'];
+    if (running && !(running.token && token === running.token)) {
       return send(res, 409, { ok: false, error: `a game is open on :${port} (${running.what ?? running.phase}); stop it before refreshing` });
     }
     try {

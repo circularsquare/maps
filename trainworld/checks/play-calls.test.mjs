@@ -268,23 +268,25 @@ test('shot moves the camera before settling when given at, skips camera without 
   assert.deepEqual(events, []);
 });
 
-test('refreshDevServer skips 8800, ignores older servers, and reports conflicts or failures', async () => {
+test('refreshDevServer skips 8800, passes optional game token, ignores older servers, and reports conflicts or failures', async () => {
   let called = 0;
-  assert.deepEqual(await refreshDevServer(8800, async () => { called++; throw new Error('must not fetch 8800'); }), { ok: true, skipped: true });
+  assert.deepEqual(await refreshDevServer(8800, { fetchFn: async () => { called++; throw new Error('must not fetch 8800'); } }), { ok: true, skipped: true });
   assert.equal(called, 0);
-  const reply = (status, body) => async (url, init) => {
+  const reply = (status, body, expectedToken = undefined) => async (url, init) => {
     assert.equal(url, 'http://localhost:6136/__fresh');
     assert.equal(init.method, 'POST');
+    assert.equal(init.headers['x-play-token'], expectedToken);
     return { status, ok: status >= 200 && status < 300, json: async () => body };
   };
-  assert.deepEqual(await refreshDevServer(6136, reply(200, { ok: true })), { ok: true });
-  assert.deepEqual(await refreshDevServer(6136, reply(404, {})), { ok: true, skipped: true });
-  assert.deepEqual(await refreshDevServer(6136, reply(409, { error: 'game open' })), { ok: false, error: 'game open' });
-  assert.deepEqual(await refreshDevServer(6136, reply(500, {})), { ok: false, error: 'dev server refresh on :6136 failed: HTTP 500' });
-  assert.deepEqual(await refreshDevServer(6136, async () => { throw new Error('reset'); }), { ok: false, error: 'dev server refresh on :6136 failed: reset' });
+  assert.deepEqual(await refreshDevServer(6136, { fetchFn: reply(200, { ok: true }) }), { ok: true });
+  assert.deepEqual(await refreshDevServer(6136, { token: 'tok-1', fetchFn: reply(200, { ok: true }, 'tok-1') }), { ok: true });
+  assert.deepEqual(await refreshDevServer(6136, { fetchFn: reply(404, {}) }), { ok: true, skipped: true });
+  assert.deepEqual(await refreshDevServer(6136, { fetchFn: reply(409, { error: 'game open' }) }), { ok: false, error: 'game open' });
+  assert.deepEqual(await refreshDevServer(6136, { fetchFn: reply(500, {}) }), { ok: false, error: 'dev server refresh on :6136 failed: HTTP 500' });
+  assert.deepEqual(await refreshDevServer(6136, { fetchFn: async () => { throw new Error('reset'); } }), { ok: false, error: 'dev server refresh on :6136 failed: reset' });
 });
 
-test('freshMiddleware invalidates each environment only on POST /__fresh with no game on that port', () => {
+test('freshMiddleware invalidates each environment on POST /__fresh with no game or matching game token', () => {
   const calls = [];
   const server = {
     environments: {
@@ -292,17 +294,24 @@ test('freshMiddleware invalidates each environment only on POST /__fresh with no
       ssr: { moduleGraph: { invalidateAll: () => calls.push('ssr:invalidateAll') } },
     },
   };
-  let running = { what: 'nyc', owner: 'game' };
+  let running = { what: 'nyc', owner: 'game', token: 'tok-1' };
   const mw = freshMiddleware(server, 6136, { game: (p) => (p === 6136 ? running : null) });
-  const hit = (method, url = '/') => {
+  const hit = (method, url = '/', headers = {}) => {
     let status, body, nexted = false;
-    mw({ method, url }, {
+    mw({ method, url, headers }, {
       writeHead: (s) => { status = s; },
       end: (raw) => { body = JSON.parse(raw); },
     }, () => { nexted = true; });
     return { status, body, nexted };
   };
   assert.equal(hit('POST', '/other').nexted, true);
+  assert.equal(hit('POST', '/').status, 409);
+  assert.equal(hit('POST', '/', { 'x-play-token': 'wrong' }).status, 409);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(hit('POST', '/', { 'x-play-token': 'tok-1' }), { status: 200, body: { ok: true }, nexted: false });
+  assert.deepEqual(calls, ['client:invalidateAll', 'ssr:invalidateAll']);
+  calls.length = 0;
+  running = { what: 'nyc', owner: 'game' };
   assert.equal(hit('POST', '/').status, 409);
   assert.deepEqual(calls, []);
   running = null;

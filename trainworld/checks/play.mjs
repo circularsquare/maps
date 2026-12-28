@@ -7,7 +7,7 @@
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
-//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] (same Vite cache; stop and start after edits)
+//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] (refreshes dev-nowatch modules first)
 //   node trainworld/checks/play.mjs status | stop
 //
 // `--port` is your Vite's; leave it out when this tree has one game open. Quoting: from Git Bash the calls in
@@ -160,13 +160,15 @@ function checkBannerTask(opt) {
 
 // ---- the commands
 
-export async function refreshDevServer(port, fetchFn = fetch) {
+export async function refreshDevServer(port, { token = null, fetchFn = fetch } = {}) {
   if (port === 8800) return { ok: true, skipped: true };
   let r;
   try {
+    const headers = { accept: 'application/json' };
+    if (token) headers['x-play-token'] = token;
     r = await fetchFn(`http://localhost:${port}/__fresh`, {
       method: 'POST',
-      headers: { accept: 'application/json' },
+      headers,
       signal: AbortSignal.timeout(5000),
     });
   } catch (e) {
@@ -425,8 +427,10 @@ async function serve(conf) {
     if (what === 'reload') {
       const target = body.what ?? state.what, savePath = body.what ? body.save : conf.save;
       const nextTask = 'bannerTask' in body ? body.bannerTask : state.bannerTask;
-      await g.close().catch(() => {});
+      await g?.close().catch(() => {});
       g = null;
+      const fresh = await refreshDevServer(conf.port, { token: state.token });
+      if (!fresh.ok) throw new Error(fresh.error);
       const loadS = await open(target, savePath, nextTask);
       return { reopened: target, loadS };
     }
