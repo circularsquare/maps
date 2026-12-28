@@ -14,6 +14,17 @@
 
 Read at `tw/t8050` 19f6a5a70 (master has changed none of these sim files since they split). Nothing was built or run: line counts, "same as today" and "no click does this" are all from reading. Paths are under `trainworld/sim/src/track/` unless given whole.
 
+**From the check (12-28, notes/T-8106-check.md, passed with these fixes; they win over the text below):**
+- **Step 3 must not catch a closed loop that was turned round.** There P (the first stop) stands at both ends, so "P with Q later" is always true and step 4 is never reached (rows 7, 8 and 9 of `waypoints_keep_their_place`, and One way with a waypoint in the first or last hop). Keep today's guard from `Hops::between`: on a closed list, when P is not directly before Q but Q is directly before P, go to step 4.
+- **Step 2 only where the end of the list is unchanged too** (`end > 0`, today's `one_gap`). Else opening a loop A-B-C-v-A keeps v on the way out in the wrong direction; step 3 should move it to the way back.
+- **Step 5:** "before Q" looks from place 1 on before place 0 (row 12); "after P" goes no further than the last hop (row 5).
+- **Old saves:** `hop_of_stops` has no old list and compares `node`, not `serves`. When neither stop is left, today it takes the nearest hop, the new rule always the first. Count such waypoints in the held saves with the probe; if there is one, keep the nearest hop for old saves.
+- **`settle_edit` is also asserted in `wasm/tests/reach_tests.rs`** (about lines 567 and 650): part of the build. The comment at wasm/platforms.rs about 1081 goes stale.
+- **Section 9:** a one-way waypoint facing the wrong way only affects the turned orders of a one-way loop (`slot_orders`), at most stops minus one of them, already bounded by `floors`. If edit-work still shows more than 2%, drop such an order before its route search.
+- **A two-way balloon** with a one-way waypoint on its stem: One way must move it to the way out where it fits, as today, and only then take off what doesn't.
+- **`turn_data`** offers nothing today when a waypoint is against the turn: keep that answer, with a case in an existing test.
+- Get master's own result of `held-saves.mjs` in the same run.
+
 **Said first**
 - **Worth building.** One rule finds a waypoint's place. The sim gets about 110 lines shorter (about 185 out, 75 in). Of `place`, `Hops` and `hop_between` alone, 149 lines become about 55.
 - **T-8054-check's point 5 is right with one correction.** `place()` is what is left, called from `set_runs` and `vias_along`. On an open exact line, adding or removing a stop goes through `recut` and never reaches it. But the shift-click edit `stand_in_to_stop` (wasm/lines.rs) does reach it, and so does every edit on an exact loop.
