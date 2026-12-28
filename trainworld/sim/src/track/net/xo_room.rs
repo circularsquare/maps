@@ -818,7 +818,6 @@ impl Network {
             turn.is_none_or(|t| self.far_turn_run(e, far, (!near_hi) as usize, slots, t).is_some())
                 && self.crossover_span(e, [lo, hi], slots, fit).is_ok()
         };
-        let mut fit_pieces: Option<Vec<(f64, f64)>> = None;
         for (fa, fb) in free {
             let (a, b) = (fa.max(w0), fb.min(w1));
             // (a crossover found further on than `near_limit` is refused, by up to a projection's error at each side)
@@ -840,11 +839,7 @@ impl Network {
                 return Some([lo2, hi2]);
             }
             // T-5049: curvature-proof sliding search — jump past arc-end snap zones and step s_len down from want to least.
-            let pcs = fit_pieces.get_or_insert_with(|| {
-                let f = self.fit_shape(&self.edge_vertices(e));
-                f.pieces.iter().map(|p| (p.s0, p.s0 + p.len)).collect()
-            });
-            let mut extra: Vec<f64> = pcs.iter().flat_map(|&(ps0, ps1)| [ps0, ps1]).collect();
+            let mut extra: Vec<f64> = self.edge_pieces(e).iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
             if fit.plat_clear(false).is_none() {
                 let margin = fit.own_plat_clear();
                 for p in self.platforms_on(e, margin) {
@@ -921,7 +916,7 @@ impl Network {
             if near_hi {
                 free.reverse();
             }
-            let pcs: Vec<f64> = self.fit_shape(&self.edge_vertices(seg_a.edge)).pieces.iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
+            let pcs: Vec<f64> = self.edge_pieces(seg_a.edge).iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
             let a_key = self.edge_recs[seg_a.edge as usize].recs()[0].key;
             let a_kind = self.edge_kind[seg_a.edge as usize];
             let a_v = self.v_cap(seg_a.edge);

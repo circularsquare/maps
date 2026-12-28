@@ -777,7 +777,6 @@ impl Network {
     /// Host stretch between chainages `lo` and `hi` on piece `e` without applying a split or sketch.
     /// Returns the stretch's line (both endpoints, interior corners and ramps).
     pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Line, Issue> {
-        use crate::track::lateral::q64;
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
@@ -786,16 +785,14 @@ impl Network {
             return Err(Issue::SplitPoint { edge: e });
         }
         let mut line = self.edge_line(e);
-        let nodes = self.edge_recs[e as usize].blueprint_nodes();
-        let planned = |s: f64| nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
         let mut s_lo = 0.0;
         if lo > 1e-6 {
-            let (_, _, second, at) = self.cut_line(&line, lo, planned(lo), e)?;
+            let (_, _, second, at) = self.cut_line(&line, lo, self.planned_cut(e, lo), e)?;
             line = second;
             s_lo = at;
         }
         if hi < len - 1e-6 {
-            let planned_hi = planned(hi).map(|ps| ps - s_lo);
+            let planned_hi = self.planned_cut(e, hi).map(|ps| ps - s_lo);
             line = self.cut_line(&line, hi - s_lo, planned_hi, e)?.1;
         }
         Ok(line)
