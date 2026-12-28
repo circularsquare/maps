@@ -2159,7 +2159,7 @@ pub(crate) fn fixture_world(ids: &[&str]) -> String {
     format!("{{\"world\":{},\"zones\":[{}]}}", read("world.json"), packs.join(","))
 }
 /// A field missing from the copy reads as its default, so what it switches on would go untested. Names only: a world run changes
-/// values. Over all the rows at once, since a row leaves out what is zero.
+/// values. Over all the rows at once, since a row leaves out what is zero. docs/test-scenes.md "Real places' trips".
 #[test]
 fn the_fixture_has_the_fields_of_todays_rule_and_rows() {
     use std::collections::BTreeSet;
