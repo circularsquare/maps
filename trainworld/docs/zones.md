@@ -522,8 +522,8 @@ of the zones' centres (T-4721), then a logit at 0.10 per perceived minute, the l
 sites' density, regional.md 5.1, T-4721) weighted 1.33 plus parking at the work end (5 minutes
 plus the work zone's parking, the local rule's mean over drivers, `site_park` job-weighted over the 6 km zone), against
 the best rail strategy with its walks, waits, transfers and fares, with the local commute's rail
-constant (`asc_rail`, 0; demand-mode.md 4.3), as the longer trips' is. The weekend has 0.30 of a
-weekday's commutes with the weekend's work timing (purpose.rs `WORK_ROW`). Their loads join the
+constant (`asc_rail`, 0; demand-mode.md 4.3), as the longer trips' is. A Saturday has 0.37 of a
+weekday's commutes and a Sunday 0.24, with the weekend's work timing (purpose.rs `WORK_ROW`). Their loads join the
 work purpose's (T-158), so the purpose filter's "Work" shows them.
 
 ## 4a. Everyday outings across a zone line (T-1163)
