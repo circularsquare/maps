@@ -95,7 +95,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
-- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game
+- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game (taking, 2026-12-28, agent t8142)
   - Context: Counted in T-8115, on master too: on the big save a waypoint on a blueprint way round takes 573-610 G on line 227 (110-165 s) and 600-773 G on line 35. With only its middle built, line 227 wasn't done after 20 minutes. notes/T-8115.md.
   - Goal: Such a waypoint takes about as long as one on built track
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -237,7 +237,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load (taking, 2026-12-28, agent t7985)
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
