@@ -450,7 +450,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out
+- T-8184 [P3] {L:track-rework} Planned crossovers show over the line when zoomed out (taking, 2026-12-28, agent t8184)
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
