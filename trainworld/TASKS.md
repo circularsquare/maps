@@ -48,7 +48,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8155 [P3] {L:solve-speed} A new line gets riders without a second edit
   - Context: Read 12-28 (notes/T-8155-cause.md): Nanjing (1798443026) fits three faults T-7944 fixed after 0.5.2.1. Boston (Discord 1586597191269482658) is open: the solver keeps 3 tram stops per home, so a crowded-out line has 0 honestly and the game doesn't say so, or a calculation left it out. Settle it on the share link's game: calculate again, see if it stays 0.
   - Goal: A finished calculation never leaves a running line at 0 without a reason shown
-- T-8187 [P2] {L:solve-speed} A running line with an unbuilt stop gets no riders
+- T-8187 [P2] {L:solve-speed} {waits:its plan check} A running line with an unbuilt stop gets no riders
   - Context: Found on a player's shared Boston game (T-8155). Green Line A and the Orange Line run with 14 to 33 trains but have a stop or two still planned. demandPack.ts packService drops the whole line, so it never gets riders or money, and the panel stays empty with no reason. Numbers in notes/T-8155.md.
   - Goal: A line whose trains run gets its riders at the stops that are built
 
@@ -433,7 +433,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
-- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track (taking, 2026-12-28, agent t8175)
+- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track
   - Context: Anita, 12-28, on dropping R70: 'yeah lets drop it'. The run with it off refused nothing and overlapped nothing (notes/T-8175.md). Step 2 removes the rule and its code, about 45 minutes, Neon. Plan: notes/T-8175-plan2.md
   - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
   - Other: notes/T-6334-candidates.md, section G
@@ -457,7 +457,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
-- T-8185 [P1] {L:track-rework} A line leaves its track and shows a false junction
+- T-8185 [P1] {L:track-rework} A line leaves its track and shows a false junction (taking, 2026-12-28, agent t8185)
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
