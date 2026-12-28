@@ -378,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
-  - Context: {after:T-8050} Landing C2 of notes/T-8050-plan.md, smaller now (notes/T-8054-plan.md, checked 12-28): on an open line no edit looks for an end's second copy; every move goes through one function. About 60 lines out, 28 in, 50 minutes, Opus. Taking out Ring and cut as well isn't worth it: T-8106 and T-7783 can do without.
+  - Context: Landing 1 built in the cloud (b1e630a66 on tw/t8050, notes/T-8054.md on its branch), suites passed; review, the count on the held saves, t6205, edit-work and a game look here. Its landings 2 and 3 aren't needed (T-8106's plan).
   - Goal: No edit asks how a line's end is stored
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the 12-27 study of fixes (T-7902, T-7500, T-7508, T-7554, T-7661). RoutedBack.stops repeats what return_rows works out, and readers that mean one way match the merged LineData.stops. The app shows one row per merged stop, so that contract is settled first. Needs a plan by the track lead, starting with a count of readers. Opus. Takes in T-7669: each lap stops at a listed station on every pass where its own track has a platform (lap_stops, since T-7661); every_pass goes; a loop drawn against a one-sided platform came out four laps long; notes/T-7661-check.md point 6, notes/T-7661-decisions.md.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
 - T-8106 [P3] {L:track-simplify} {after:T-8054} A waypoint stays after the stop before it
-  - Context: {after:T-8054} Landing A of notes/T-8106-plan.md; the track lead accepted it with one change (its answer at the top, cc2beefbd): closing a line already set to One way takes a waypoint against it off, as the button does. Waits for the check (notes/T-8106-check.md). Opus, 75 min.
+  - Context: {after:T-8054} Landing A of notes/T-8106-plan.md, accepted by the track lead and checked, both folded in at its top. Building in the cloud (builder 2) since 12-28 07:21 on its T-8054; held-saves, edit-work, the save tests and the game run here.
   - Goal: One short rule finds a waypoint's place, and a one way loop can be turned round past any waypoint
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
