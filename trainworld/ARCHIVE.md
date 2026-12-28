@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8105 [P2] {L:real-networks} Lines ending on a city loop find their way back (2026-12-27): closed without code: covered by T-8102: the loop isn't the cause, Museum keeps two stops 102 m apart on one track (notes/T-8105.md)
+- T-7919 [P1] {L:loading} Colored bubbles come early when a save opens (2026-12-27): closed without code: measured: colors come from estimates after 52 s on the smoke's save, final trips after 158 s; the smoke now fails when they come only with the final trips (05f17e497)
+- T-8070 [P2] {L:other-modes} Statistics split metro and intercity from other trains (2026-12-27): Station departures with their filter, the transit share bars and the trip explorer go by a line's type, so Metro and Intercity stand apart from Train under the 0.6 rules. The map's Show, owned cars and achievements still count both as trains. Close check (Neon): done.
+- T-8069 [P4] {L:small-fixes} Four outdated statements about demand in docs and comments (2026-12-27): The last two of the four outdated statements, in network.rs and kernel/tests.rs, are corrected. Close check (Neon): done.
+- T-8081 [P2] {L:releases} Rust tests that only read New York's network go (2026-12-27): Seven demand tests that read a missing file, nyc_day and the Woodside test are gone. The five drawing tests take --save. Close check (Neon): done.
 - T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip (2026-12-27): closed without code: in at 5dcdb17d2: a player's moved train no longer makes the train timed with it miss its next trip; the wider case is T-8089.
 - T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops (2026-12-27): Waypoints are entries among a line's stops, and edits keep each one where the player put it. Old saves and clips are converted on load. A stop can also go between the two stops of a loop that has a waypoint on one-way track. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips (2026-12-27): closed without code: in at bf61581c1: all six saves measured but the Metro offer on the big one, which New modes doesn't need; its proposal goes to Anita.

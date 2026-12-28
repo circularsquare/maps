@@ -120,7 +120,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `bus.rs`: bus line exports
 - `copy.rs`: copy/paste network clips
 - `crossings.rs`: grade crossing and junction queries
-- `crossovers.rs`: crossover geometry, free spots, turnbacks, crossover offer
+- `crossovers.rs`: crossover geometry, turnbacks, crossover offer (where one fits: `net/xo_room.rs`)
 - `detour.rs`: long-way-around detour crossover detection and offer (T-5055)
 - `crowding.rs`: hourly crowding and slow-segment queries
 - `demand.rs`: constructed station rows for demand
@@ -384,7 +384,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `network.ts`: worker buffer builder and `NetPatch` merge
 - `networkEdges.ts`, `networkLines.ts`, `networkStations.ts`, `networkMarks.ts`: the builder's track, line, station and mark parts
 - `networkTypes.ts`, `networkEval.ts`: the buffer types, and the page's readers of the buffers
-- `trackStrokes.ts`, `bandConstants.ts`, `strokeWidth.ts`: stroke building, band layout and stroke widths
+- `trackStrokes.ts`, `bandConstants.ts`, `strokeWidth.ts`: stroke building, the band record's layout and stroke widths
 - `corridors.ts`, `corridors.test.ts`: which track runs beside which, sampled every 25 m, for the network diagram
 - `runRows.ts`, `lineRows.ts`: per-run track rows (`backPathOf`, `runsOnTrack`, `runWindowsOf`)
 - `trainSlots.ts`, `profiles.ts`: GPU train-table slots and timetable profile indices

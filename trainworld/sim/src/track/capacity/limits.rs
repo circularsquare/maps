@@ -243,7 +243,7 @@ impl Capacity {
     }
 }
 
-/// T-4309: on the real New York save (trainworld/T-007-real-nyc.save), the kept limits are the whole pass's to the bit,
+/// T-4309: on the real New York save (artifacts/trainworld/saves/T-007-real-nyc.save), the kept limits are the whole pass's to the bit,
 /// at load and after the rates of a few lines move, and what each costs. On request, on the save's track bytes
 /// (gunzipped, after its JSON header): `T4309_TRACK=<file> cargo test --profile agent limits_on_the_real_save -- --ignored --nocapture`.
 #[cfg(test)]

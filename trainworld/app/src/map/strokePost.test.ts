@@ -26,13 +26,12 @@ function line(looks: number): Strokes & Required<Pick<Strokes, "band" | "places"
     return { strokes };
   });
   const [p, q] = pieces.map((x) => x.strokes), ahead = joinStrokes([p, q, p]);
-  assert(ahead.places?.length === 4 * PLACE_STRIDE && !ahead.bends, "strokes shown ahead copy each distinct place table once");
+  assert(ahead.places?.length === 4 * PLACE_STRIDE,"strokes shown ahead copy each distinct place table once");
   [10, 20, 10].forEach((at, i) => [0, 1].forEach((side) =>
     assert(ahead.places![placeRow(ahead.band!, i, side) * PLACE_STRIDE] === at + side, "joined strokes keep their places")));
   assert(joinStrokes([p, { ...p }]).places === p.places, "subsets borrow their source places");
   const sender = new StrokeSender();
   const { strokes } = sender.post("lines", pieces, 2, null, 0);
-  assert(strokes.bends?.buffer.byteLength === 0, "places reserve no bends");
   const { mode } = sender.post("lines", pieces, 2, Int32Array.of(0, 2, 0), 2);
   assert(mode === "same", "unchanged places stay on the page");
   for (const i of [0, 1]) for (const side of [0, 1]) {

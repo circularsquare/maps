@@ -82,7 +82,7 @@ export const PLACE_GLSL = `
 uniform highp isampler2D u_line_places;
 uniform bool u_places;
 uniform float u_place_scale; // placeScale
-uniform float u_place_closed; // how closed the bundles are (rendererParts.ts placesClosed), below 0 before the first draw
+uniform float u_place_closed; // how closed the bundles are (rendererParts.ts placesClosed)
 uniform int u_place_look; // 0 Line view's rows, 1 Traffic's
 ivec4 placeTexel(int i) {
   int pixel = i / 4;
@@ -96,8 +96,8 @@ vec3 placeKey(int base, int k) {
   ivec4 move = placeTexel(i);
   return vec3(float(move[i % 4]) / ${PLACE_SCALE}.0, float(move[i % 4 + 1]) / ${PLACE_SCALE}.0, placeWord(base + ${shareAt(0)} + (k == 0 ? 0 : k - 1)));
 }
-vec3 placeAt(float mark, int row, float scale) {
-  if (mark >= 0.0) return vec3(0.0);
+vec3 placeAt(int row, float scale) {
+  if (row < 0) return vec3(0.0);
   int base = (row + u_place_look) * ${PLACE_STRIDE};
   float lo = ${float(scales[0])};
   float hi = ${float(scales[1])};
@@ -108,7 +108,7 @@ ${scales.slice(2).map((s, i) => `  if (scale > hi) { lo = hi; hi = ${float(s)}; 
 }
 /** The place between a segment's two ends, \`ref\` as bandConstants.ts \`placeRefs\` writes it. */
 vec3 placeBetween(vec3 ref, float scale) {
-  return mix(placeAt(-ref.x, int(ref.x) - 1, scale), placeAt(-ref.y, int(ref.y) - 1, scale), ref.z);
+  return mix(placeAt(int(ref.x) - 1, scale), placeAt(int(ref.y) - 1, scale), ref.z);
 }
 /** A move (line widths east, south) on screen, for something going \`delta\` in local units and \`dir\` on screen. */
 vec2 placeOffset(vec2 move, vec2 delta, vec2 dir, vec2 nrm, float width) {

@@ -26,8 +26,12 @@
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, with_part, with_span, Network, PathEntry, Through, View};
 
-/// Unbuilt track a stub walk went past: a station's node, or none for a crossover.
-type Passed = Option<u32>;
+/// Something unbuilt a stub walk went past: a single track joining it (a crossover or a branch), or a station by its node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::track) enum Passed {
+    Single(u32),
+    Station(u32),
+}
 
 /// What a stub move goes past on every walk offering it: a station counts before a crossover.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -424,9 +428,8 @@ impl Network {
             // T-8074: single track drawn on this piece doesn't cut it until it is built (T-7422), so what the walk passes
             // inside `p` is marked here; it goes on, for lines running already
             for q in self.windows_ahead(p).skip(1) {
-                if super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot)), |_| false) {
-                    passed.push(None);
-                }
+                let single = super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot)), |_| false);
+                passed.extend(single.map(Passed::Single));
             }
             let n = self.path_nodes(p).1;
             // (an anchor's cut is always a station's; an unbuilt station still offers its own turn for planned lines
@@ -444,7 +447,7 @@ impl Network {
                 }
                 if self.at_cut(p) {
                     let next_part = if end == 0 { path_part(p) + 1 } else { path_part(p) - 1 };
-                    passed.push(Some(n));
+                    passed.push(Passed::Station(n));
                     pending.push((with_part(entry(e, key, end), next_part), out, distance, forked, passed));
                     continue;
                 }
@@ -454,7 +457,7 @@ impl Network {
                     }
                     continue;
                 }
-                passed.push(Some(n));
+                passed.push(Passed::Station(n));
             } else if self.turn_end(n) {
                 if self.port_count(n) == 1 {
                     walks.push((out, passed));
@@ -496,11 +499,11 @@ impl Network {
                 })
             };
             let mut push = |target, path, forked| {
-                let clear = super::pair_walk::turn_step_clear(self, e, w, slot, target);
-                if clear || super::pair_walk::turn_step_clear_with(self, e, w, slot, target, true) {
-                    let (o, which, s) = target;
+                let (o, which, s) = target;
+                let single = super::pair_walk::single_links(self, n, [(e << 1 | w, slot), (o << 1 | which as u32, s)], |_| false);
+                if single.is_none() || super::pair_walk::turn_step_clear_with(self, e, w, slot, target, true) {
                     let next = self.leaving_port(n, o << 1 | which as u32, self.edge_recs[o as usize].recs()[s].key);
-                    pending.push((next, path, distance, forked, passed.iter().copied().chain((!clear).then_some(None)).collect()));
+                    pending.push((next, path, distance, forked, passed.iter().copied().chain(single.map(Passed::Single)).collect()));
                 }
             };
             if let Some(target) = next {
@@ -574,8 +577,8 @@ impl Network {
         self.stub_move_passed(p, q).next().is_some()
     }
 
-    /// What unbuilt track the walks offering past stub move `(p, q)` passed: each station's node, none for a crossover.
-    pub fn stub_move_passed(&self, p: PathEntry, q: PathEntry) -> impl Iterator<Item = Option<u32>> + '_ {
+    /// What the walks offering past stub move `(p, q)` passed.
+    pub(in crate::track) fn stub_move_passed(&self, p: PathEntry, q: PathEntry) -> impl Iterator<Item = Passed> + '_ {
         self.stubs.passed((p, q))
     }
 
@@ -622,7 +625,7 @@ impl Network {
     pub(in crate::track) fn stub_past(&self, p: PathEntry, q: PathEntry) -> StubPast {
         let mut past = StubPast::Nothing;
         for u in self.stub_move_passed(p, q) {
-            if u.is_some() {
+            if matches!(u, Passed::Station(_)) {
                 return StubPast::Station;
             }
             past = StubPast::Crossover;

@@ -56,7 +56,8 @@ MAPS = TW.parent
 STATE = MAPS / "artifacts" / "trainworld" / "awsbench"
 LIVE = ["pending", "running", "stopping", "stopped", "shutting-down"]
 GAME_PATHS = ["trainworld/app", "trainworld/sim"]   # from the commit
-TOOL_PATHS = ["cores.py", "trainworld/tools", "trainworld/checks", "trainworld/T-007-real-nyc.save"]  # from the main tree
+TOOL_PATHS = ["cores.py", "trainworld/tools", "trainworld/checks"]  # from the main tree
+SMOKE_SAVE = "artifacts/trainworld/saves/T-007-real-nyc.save"  # untracked, so it is shipped by name
 SAVES = ("typical",)                       # player saves with a data list (benchdata/<save>.txt); the benches fetch the save itself
 SMOKE_DATA = "nyc"                         # the data list of the save checks/smoke.mjs opens (T-007-real-nyc.save)
 VCPUS = {"large": 2, "xlarge": 4}
@@ -245,7 +246,7 @@ def code_bundle(rev, out):
             for m in src.getmembers():
                 if m.name not in dirty:
                     t.addfile(m, src.extractfile(m) if m.isfile() else None)
-        for f in dirty + tools:
+        for f in dirty + tools + [SMOKE_SAVE]:
             t.add(str(MAPS / f), arcname=f)
     return sha, dirty, edited
 

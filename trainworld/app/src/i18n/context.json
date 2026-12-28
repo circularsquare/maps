@@ -2427,7 +2427,7 @@
   "stationInspector.boardingsToday": "Bold row label in a station or complex view: boardings in the past 24 hours.",
   "stationInspector.boardingsUnit": "Unit text after the percents in the purpose split of a station view, as in purposeSplit.words: \"Commute: 42% of boardings\".",
   "stationInspector.departuresToday": "Bold row label in a station or complex view under Boardings today: scheduled departures in the 24-hour operational day.",
-  "stationInspector.scheduledMode": "Hover on a mode count in the Departures today row. station: the station or complex name; n: exact departure count; mode: train, hsr, tram, monorail, rubberTyred, bus or ferry.",
+  "stationInspector.scheduledMode": "Hover on a mode count in the Departures today row. station: the station or complex name; n: exact departure count; mode: train, metro, intercity, hsr, tram, monorail, rubberTyred, bus or ferry.",
   "stationInspector.complexOfN": "Line under the title of a complex view. count: how many stations, 3.",
   "stationInspector.partOfComplex": "Button under the title of a single station that opens its whole complex. count: how many stations, 3.",
   "stationInspector.constructPort": "Button in a view of a planned port that builds it.",

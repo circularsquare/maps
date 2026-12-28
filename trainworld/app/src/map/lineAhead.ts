@@ -74,7 +74,7 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
   if (need.size) for (let j = 0; j < T.count; j++) for (const line of need.get(T.edge[j]) ?? []) add.push(j, line);
   const m = keep.length + add.length / 2;
   const lane = new Uint8Array(2 * m).fill(LANE_ONE), band = new Int16Array(BAND_STRIDE * m);
-  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, bends: L.bends, places: L.places, count: m };
+  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, places: L.places, count: m };
   let k = 0;
   for (const i of keep) {
     out.seg.set(L.seg.subarray(4 * i, 4 * i + 4), 4 * k);
@@ -208,7 +208,7 @@ export function aheadChevrons(n: NetworkBuffers, edges: ReadonlyMap<number, Edge
 /** Strokes `idx` of `s` copied out (lane and band where it has them). */
 function pick(s: Strokes, idx: number[]): Strokes {
   const m = idx.length, lane = new Uint8Array(2 * m).fill(LANE_ONE), band = new Int16Array(BAND_STRIDE * m);
-  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, bends: s.bends, places: s.places, count: m };
+  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, places: s.places, count: m };
   idx.forEach((i, k) => {
     out.seg.set(s.seg.subarray(4 * i, 4 * i + 4), 4 * k);
     out.colour[k] = s.colour[i];

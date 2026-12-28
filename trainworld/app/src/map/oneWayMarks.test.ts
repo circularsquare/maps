@@ -138,7 +138,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     const rows = placeRows(points, (i) => [2 + 0.5 * Math.sin(i * turn), -1 + 0.3 * Math.cos(i * turn), 0.5 + 0.02 * i]);
     const strokes = (line: number, places: Int16Array) => {
       const b = new StrokeBuilder(true);
-      b.add(track.flatMap(([x, y]) => [x, y, 0]), line, 1, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+      b.add(track.flatMap(([x, y]) => [x, y, 0]), line, 1, 0, reverse, 0, 0, 0, undefined, undefined, undefined, places);
       return b.build();
     };
     const own = strokes(1, rows), lines = joinStrokes([strokes(0, placeRows(points, () => [-4, 4, 1])), own]), base = lines.count - own.count;

@@ -215,8 +215,8 @@ const trainKey = (line: number, p: number, dep: number) => `${line}@${p}@${dep}`
 /** One train's column: its bullet, its time at the first row it has, its cells by row shown (NaN
  * blank, PASS run through) from its first row `lo` to its last `hi`, and its source's rank and lane; its line's
  * number, run and departure name the train for a pick (trainPick.ts). `at`, `moved` and `by`: its departure in its
- * line's pattern, the seconds it is moved off it and who moved it (lineTrips.ts, T-4597). */
-interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; share?: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null; otherLine: number | null; otherAt: number | null }
+ * line's pattern, the seconds it is moved off it and who moved it (lineTrips.ts, T-4597); `set`: see `LineTrip`. */
+interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; share?: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null; otherLine: number | null; otherAt: number | null; set: number }
 
 /** The trips the table and the chart ask for: from two hours before the day, for trains that set off
  * then and reach the axis after it starts. One question for both, so the clock worker answers it once. */
@@ -281,7 +281,7 @@ function useColumns(srcs: Src[], rows0: number, rows1: number, day0: number): { 
         for (let r = lo + 1; r < hi; r++) if (!Number.isFinite(cells[r]) && (!fill || fill[r])) cells[r] = PASS;
         const t0 = cells[lo];
         if (t0 < day0 || t0 >= day0 + DAY) continue;
-        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt });
+        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt, set: trip.set });
       }
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);
@@ -842,7 +842,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
               <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
                 <TrainMove
                   m={{ line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, at: moveAt, exact: pickedExact }}
-                  moved={found.moved} version={read?.version ?? 0} nameOf={nodeName} shift={shift}
+                  moved={found.set} version={read?.version ?? 0} nameOf={nodeName} shift={shift}
                   onExactMoved={(delta) => {
                     const cur = pickedTrain.peek();
                     if (cur && cur.line === found.line && (cur.share ?? 0) === (found.share ?? 0) && cur.run === found.run && (cur.at ?? cur.dep) === moveAt) {

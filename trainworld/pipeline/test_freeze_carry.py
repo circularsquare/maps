@@ -32,7 +32,9 @@ def make_drives(ids):
     for z in ids:
         enc = z.encode("utf-8")
         b += struct.pack("<B", len(enc)) + enc
-    return bytes(b + struct.pack(f"<{len(ids)}H", *([0] * len(ids))) + struct.pack("<I", 0))
+    b += struct.pack(f"<{len(ids)}H", *([0] * len(ids))) + struct.pack("<I", 0)
+    # an index of an empty market-zones.bin
+    return bytes(b + struct.pack(f"<I{2 * len(ids)}II", 0, *[0] * (2 * len(ids)), 0) + hashlib.sha256(b"").digest())
 
 
 class Root:
@@ -83,6 +85,7 @@ class Root:
                 body = json.dumps({"zone": z, "place": i, "zones": []}) if x == ".market.json" else "{}"
                 (self.p / "data/packs" / (z + x)).write_text(body, encoding="utf-8")
         (self.p / "data/packs/market-drives.bin").write_bytes(make_drives(order))
+        (self.p / "data/packs/market-zones.bin").write_bytes(b"")
 
     def plan(self, rows):
         self.write("pipeline/world_plan.json", {"metros": [{"id": z, "status": s, "units": {"u": 1}} for z, s in rows.items()]})
@@ -274,15 +277,14 @@ class Publishable(Scratch):
         self.assertIn("no intercity drive table", self.refused_build(path))
 
     def test_a_table_that_indexes_the_zones_file_freezes_only_with_it(self):
-        packs, zones = self.r.p / "data/packs", b"detours"
-        table = make_drives("abcd") + struct.pack("<I8II", 0, *[0] * 8, len(zones)) + hashlib.sha256(zones).digest()
-        (packs / "market-drives.bin").write_bytes(table)
+        packs = self.r.p / "data/packs"
+        (packs / "market-zones.bin").unlink()
         with self.assertRaisesRegex(SystemExit, "market-zones.bin is missing"):
             self.frozen()
         self.assertIn("market-zones.bin is missing", " ".join(freeze.publishable_at(self.frozen(force=True))))
-        (packs / "market-zones.bin").write_bytes(zones)
+        (packs / "market-zones.bin").write_bytes(b"")
         path = self.frozen()
-        self.assertEqual((path / "packs/market-zones.bin").read_bytes(), zones)
+        self.assertEqual((path / "packs/market-zones.bin").read_bytes(), b"")
         self.assertEqual(freeze.publishable_at(path), [])
 
     def test_forced_freeze_records_dropped_zones_and_is_refused(self):
@@ -547,8 +549,8 @@ class Publishable(Scratch):
         self.inside(app)
         d = self.dist()
         deploy = self.deploy()
-        on_r2 = {z + x for z in "ab" for x in freeze.ZONE_FILES} | {"outlines.json", "market-drives.bin"}
-        served = mock.patch.object(deploy, "served_zones_index", lambda base: None)
+        on_r2 = {z + x for z in "ab" for x in freeze.ZONE_FILES} | {"outlines.json", "market-drives.bin", "market-zones.bin"}
+        served = mock.patch.object(deploy, "served_zones_index", lambda base: {})
         served.start()
         self.addCleanup(served.stop)
         with mock.patch.object(deploy, "r2_files", lambda v: on_r2):
@@ -567,12 +569,9 @@ class Publishable(Scratch):
         d = self.dist()
         deploy = self.deploy()
         on_r2 = {z + x for z in "ab" for x in freeze.ZONE_FILES} | {"outlines.json", "market-drives.bin"}
-        # (the build's own file, the served table's index, the served files, refused): only the served ones count
-        for here, index, live, refused in ((True, None, on_r2, False), (False, {"a": (0, 9)}, on_r2, True),
-                                           (False, {"a": (0, 9)}, on_r2 | {"market-zones.bin"}, False)):
-            zones = d / "packs/market-zones.bin"
-            zones.write_bytes(b"") if here else zones.unlink(missing_ok=True)
-            with self.subTest(here=here, index=index), mock.patch.object(deploy, "r2_files", lambda v: live), \
+        # (the served table's index, the served files, refused)
+        for index, live, refused in (({"a": (0, 9)}, on_r2, True), ({"a": (0, 9)}, on_r2 | {"market-zones.bin"}, False)):
+            with self.subTest(refused=refused), mock.patch.object(deploy, "r2_files", lambda v: live), \
                     mock.patch.object(deploy, "served_zones_index", lambda base: index):
                 problems = deploy.preflight(str(d), allow_dirty=True, app=str(app), r2_version="v-test")[0]
                 self.assertEqual(any("market-zones.bin" in p for p in problems), refused, problems)

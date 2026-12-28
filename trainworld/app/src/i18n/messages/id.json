@@ -3947,7 +3947,7 @@
   "settingsTab.stationNameEnglish": "Inggris",
   "settingsTab.stationNameLocal": "Lokal",
   "stationInspector.departuresToday": "Keberangkatan hari ini",
-  "stationInspector.scheduledMode": "{station} memiliki {mode, select, train {{n, plural, other {# jadwal kereta}}} hsr {{n, plural, other {# jadwal kereta kecepatan tinggi}}} tram {{n, plural, other {# jadwal trem}}} monorail {{n, plural, other {# jadwal monorel}}} rubberTyred {{n, plural, other {# jadwal metro ban karet}}} bus {{n, plural, other {# jadwal bus}}} other {{n, plural, other {# jadwal feri}}}} hari ini",
+  "stationInspector.scheduledMode": "{station} memiliki {mode, select, train {{n, plural, other {# jadwal kereta}}} metro {{n, plural, other {# jadwal kereta metro}}} intercity {{n, plural, other {# jadwal kereta antarkota}}} hsr {{n, plural, other {# jadwal kereta kecepatan tinggi}}} tram {{n, plural, other {# jadwal trem}}} monorail {{n, plural, other {# jadwal monorel}}} rubberTyred {{n, plural, other {# jadwal metro ban karet}}} bus {{n, plural, other {# jadwal bus}}} other {{n, plural, other {# jadwal feri}}}} hari ini",
   "stationInspector.platformPicture": "Peron",
   "stationInspector.needsPlatform": "Stasiun memerlukan minimal satu peron.",
   "stationInspector.useBoth": "Naik dan turun",

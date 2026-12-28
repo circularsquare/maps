@@ -1073,7 +1073,7 @@ fn a_london_line_runs_on_londons_hours() {
     assert_eq!(v[0], 2.0);
 }
 
-/// T-309: the real New York save (trainworld/T-007-real-nyc.save, Anita's) runs exactly as
+/// T-309: the real New York save (artifacts/trainworld/saves/T-007-real-nyc.save, Anita's) runs exactly as
 /// before local time with the registry's time zones: every line is on New York's time, and a
 /// week of drawn trips, every hour's boarding slice, today's counts and the line summaries are
 /// bit-identical to the network without a time zone table. Runs on request, on the save's

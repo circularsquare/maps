@@ -1,4 +1,4 @@
-"""Writes trainworld/checks/INDEX.md: one line per file in checks/ (and its lib/, fixtures/, ceiling/), sorted by name.
+"""Writes trainworld/checks/INDEX.md: one line per file in checks/ (and its lib/, ceiling/), sorted by name.
 Columns: name | kind | smoke | runs since SINCE | last commit | what it proves (header comment's first sentence).
 Runs come from a scan of the Claude transcripts for `node|python ... checks/<file>` commands (about 20 s).
     python trainworld/tools/checks_index.py [YYYY-MM-DD]
@@ -28,7 +28,7 @@ FIRST_LINE = {}  # file -> text, for files with no header comment
 def kind_of(rel):
     b = os.path.basename(rel)
     if rel.startswith('lib/'): return 'lib'
-    if rel.startswith(('fixtures/', 'ceiling/')) or not b.endswith(('.mjs', '.py', '.cmd')): return 'fixture'
+    if rel.startswith('ceiling/') or not b.endswith(('.mjs', '.py', '.cmd')): return 'fixture'
     if b in HELPERS: return 'helper'
     if re.match(r't\d', b): return 'check'
     return 'tool'

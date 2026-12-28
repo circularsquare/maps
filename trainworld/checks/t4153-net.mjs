@@ -56,7 +56,7 @@ globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 // (a layout asked for waits for its module and never starts its worker)
 globalThis.fetch = () => new Promise(() => {});
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { drawingRows, UNDRAWN_M } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { netWork, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, tripAt } from '@app/src/map/networkEval.ts'; export { metaAt, profileLine, profileRun, tripSeconds } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { drawingRows, UNDRAWN_M } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { netWork, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, sampleValue, tripAt } from '@app/src/map/networkEval.ts'; export { metaAt, profileLine, profileRun, tripSeconds } from '@app/src/map/profiles.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -201,21 +201,13 @@ function checkSteadyState() {
   }
 }
 
-/** T-6974: distance in metres from local point (px, py) to the band-shifted stroke segments `[sStart, sEnd)`. */
-function distToStrokeRangeM(net, sStart, sEnd, px, py, bandM, bandOn, pitch) {
+/** T-6974: distance in metres from local point (px, py) to the stroke segments `[sStart, sEnd)`. */
+function distToStrokeRangeM(net, sStart, sEnd, px, py) {
   const L = net.lines, anc = net.anchor ?? app.anchor(), k = app.kAtY(py, anc);
   let best = Infinity;
   for (let seg = sStart; seg < sEnd; seg++) {
     const j = seg * 4;
-    let x0 = L.seg[j], y0 = L.seg[j + 1], x1 = L.seg[j + 2], y1 = L.seg[j + 3];
-    if (L.band && bandM) {
-      const a0 = app.acrossAt(L.band, seg, 0, L.seg), b0 = app.strokeBand(L.band, seg, 0, L.bends, pitch);
-      const s0 = app.lineShiftPx(bandOn > 0 ? 1 : 0, b0.slot * bandM, b0.metres * bandOn, bandM, 0, 1, 0, 1, bandM, 0) * app.kAtY(y0, anc);
-      x0 += a0.x * s0; y0 += a0.y * s0;
-      const a1 = app.acrossAt(L.band, seg, 1, L.seg), b1 = app.strokeBand(L.band, seg, 1, L.bends, pitch);
-      const s1 = app.lineShiftPx(bandOn > 0 ? 1 : 0, b1.slot * bandM, b1.metres * bandOn, bandM, 0, 1, 0, 1, bandM, 0) * app.kAtY(y1, anc);
-      x1 += a1.x * s1; y1 += a1.y * s1;
-    }
+    const x0 = L.seg[j], y0 = L.seg[j + 1], x1 = L.seg[j + 2], y1 = L.seg[j + 3];
     const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
     const u = l2 > 0 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
     const d = Math.hypot(px - (x0 + u * dx), py - (y0 + u * dy)) / k;
@@ -261,7 +253,6 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
   app.forget();
   owedNets.length = 0;
   state();
-  const bandM = 12, bandOn = 1, pitch = app.FIXED_PITCH;
   if (!owedNets.length) errors.push(`T-6974 ${tag}: line ${target.id} toggle_stop produced no owed network`);
   const sampleSegs = (net, row, d) => {
     const first = net.lineTable[row * 4], count = net.lineTable[row * 4 + 1], len = net.lineTable[row * 4 + 2], step = net.lineTable[row * 4 + 3];
@@ -278,7 +269,7 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
       if (app.profileLine(prof) !== target.id) continue;
       const dep = savedTrips.trips[i * 2 + 1] + savedTrips.epoch;
       const end = savedTrips.ends[i] + savedTrips.epoch;
-      const at = app.tripAt(net, prof, dep, standT, end, { bandM, band: net.sampleBand, bandOn, pitch, place: null }, savedTrips.bays, i * app.BAY_STRIDE);
+      const at = app.tripAt(net, prof, dep, standT, end, null, savedTrips.bays, i * app.BAY_STRIDE);
       if (!at) continue;
       const rowLen = net.lineTable[at.geo * 4 + 2];
       const d = at.gr === 0 ? at.s : rowLen - at.s;
@@ -299,12 +290,13 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
         }
         const [s0, s1] = seg0 >= 0 && seg0 < L.count ? strokeRange(L, seg0) : [0, 0];
         const p = at.point(de);
-        // remove the rail half-gap (`side`) from `p` so we measure against the pair stroke's centreline
+        // from its rail (`side`) to the stroke its samples name (`sampleBand`), a pair stroke's centreline where they name none
         const side = at.gr === 0 ? p.row[2] : -p.row[2];
+        const onStroke = net.sampleBand?.length ? app.sampleValue(net, net.sampleBand, at.geo, de) : 0;
         const plen = Math.hypot(p.dx, p.dy) || 1;
-        const sk = side * app.kAtY(p.row[1], anc) / plen;
+        const sk = (side - onStroke) * app.kAtY(p.row[1], anc) / plen;
         const cx = p.x - p.dy * sk, cy = p.y + p.dx * sk;
-        const distM = distToStrokeRangeM(net, s0, s1, cx, cy, bandM, bandOn, pitch);
+        const distM = distToStrokeRangeM(net, s0, s1, cx, cy);
         if (distM * 1000 > maxMm) maxMm = distM * 1000;
         if (label && distM > tolM) {
           errors.push(`T-6974 ${label}: line ${target.id} run ${at.run} end at ${de.toFixed(1)} m on piece ${piece} is ${(distM * 1000).toFixed(1)} mm off its matched stroke ${seg0} (tol ${(tolM * 1000).toFixed(1)} mm)`);

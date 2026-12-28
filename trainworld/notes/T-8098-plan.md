@@ -3,15 +3,22 @@
 Track lead, 12-28, from `notes/T-8098.md` and master's code. Read only, nothing run. One landing, one run, Opus. Paths are under
 `trainworld/sim/src/track/`.
 
-## Revised after its first check (12-28)
+## Settled after the counts (track lead, 12-28 evening). This replaces cases 1 to 3 as first built
 
-`notes/T-8098-check.md` was right on all four points, checked in the code. The first model lost real crossings at gentle branches and on short pieces; those
-now keep today's answer (whole pieces, by the side they part to). The sixth reader, `wasm/kept.rs`, is in. Moves are grouped by their track ends, so
-the position functions really go. The work has a bound and a count. **Losing a real crossing is worse than a false wait: where the two rails don't settle it,
-today's order stands.**
+The counts (`T-8098-pairs.txt`) gave as many new waits as they took away, 30 of them where no rails cross. **What decides a doubtful pair: an answer only
+changes from master's where the two pieces themselves show why.** Either they start on tracks of their own, or their rails cross. Where neither holds,
+master's answer stays, right or wrong: no player gets a new wait that nothing on the map explains, and no branch with a short first piece loses its mark.
 
-**After its second check** (`notes/T-8098-check2.md`, passes with fixes), both design points are settled in cases 1 and 2 below, and the two test readers are in.
-No third check.
+The three questions:
+1. **The 22:** they go back to master's answer. The two pieces don't show which way the branch goes, and a 3 cm parting after 20 m is just what a real gentle branch
+   has too, so no threshold can tell them apart. Not following the rails onto the next piece: a node's order would then depend on pieces that don't touch it, and an edit
+   there would have to work this node out again.
+2. **The 8 at exactly 2.0 m:** they count as sharing a start, for the order only. The test `pos` is worked out with stays as it is, or tracks could be joined differently in a save on load.
+3. **Sydney:** no level test. It shares a start and both pieces are over 200 m, so it is master's answer again: no crossing.
+
+**Much smaller than what is built.** These go again: the side read from two straights (`straight`, `PARTED_M`), and everything past 200 m (`far_hits`, the height test, `parts_across` here, `EndRails`'
+`pieces` and `end` if nothing else reads them). Past 200 m gave nothing on 20,289 pairs, and master misses those crossings too. Its scene in `t3103_...`, the quad with tracks 3-4 curving over 1-2, goes
+with it; one line in `notes/T-8098.md` says it is a known miss.
 
 ## The fault
 
@@ -30,33 +37,28 @@ Both come from forcing one number on ends that can only be ordered two at a time
 
 ## The model
 
-**Two ends on one side are ordered by their own two pieces, never by what a third piece does.** Three cases, taken from the rails as drawn, without station
-pushes (`node_rail`, as now):
+**Two ends on one side are ordered by their own two pieces, never by what a third piece does.** From the rails as drawn, without station pushes (`node_rail`, as now):
 
-1. **The pieces share a starting track** (some rail of one starts within half a pitch of a rail of the other): one branches off the other. The whole piece goes on
-   the side it parts to, as today. That side is read from the two rails that start together, at the same distance along both: the shorter piece's length, at most
-   200 m. **How:** take the straight from each rail's own start to its point at that distance; the rail whose straight points further left is the left one. No node
-   heading and no rail direction, so a tight curve can't flip it and the two pieces can't disagree. Where several rails start together, use the pair that has parted
-   most. However little they have parted, down to 1 cm, the side counts. So a gentle branch and a 50 m piece keep their crossing.
-2. **They start apart:** the order they start in, swapped once for every place those two rails cross within the first 200 m of each (`chord_hits`, as now). Where
-   both pieces end at one node, touching there is meeting and not crossing. **Past 200 m** the junction also counts the crossings `find_crossings` leaves to it: where
-   the two centre lines cross and `parts_across` holds, the rails are read over the whole of both pieces, and a hit past 200 m counts if `parts_across` holds there and
-   both rails are on one level there (the height test of `find_crossings`). So a gentle curve over the neighbour keeps its crossing at 240 m or 415 m, and a branch
-   that has climbed over by then has none.
-3. **Neither settles it** (the rails never part, or a piece has no shape): today's `rank`.
+1. **They start apart** (no rail of one starts within half a pitch, 2 m and 1 cm of slack, of a rail of the other): the order they start in, rail by rail, swapped once for every place those two
+   rails cross within the first 200 m (`chord_hits`, as now). Where both pieces end at one node, touching there is meeting and not crossing.
+2. **They share a starting track:** the order their `pos` gives, which is master's answer to the letter. One exception: where either piece is shorter than 200 m, `rank` (and so `pos`)
+   compares them at different distances, so there the rails go first. If two of their rails that start at least half a metre apart cross an odd number of times, the whole piece lies on
+   the side that crossing takes it to.
+3. **Rails that lie on each other, or a piece with no shape:** the order of `pos` too.
 
-`find_crossings` and `parts_across` don't change. I didn't take the other way, letting `find_crossings` pick these up: it would store new flat crossings in old saves, some
-of them on ramps (`CrossKind::Bad`), and `wasm/bridges.rs:214` leaves the same places to the junction.
+So `pos` is the one fallback, and nothing here reads `rank` itself.
+
+`find_crossings` and `parts_across` don't change.
 
 Two tracks of one piece keep their stored order. A linked crossover end (`linked_onto`) takes the drawn place of the track it leaves, as today, now against
 the other end's drawn place at the node. `drawn` is filled today only for a side with several pieces; fill it for that track too.
 
-**What changes against today:** in case 2 a third piece that touches or crosses no longer throws the drawn places away, and in case 1 both pieces are
-read at one distance. Those are the two causes above. Nagoya's Tokaido and Chuo pieces start apart and never cross, so they are case 2. The four
+**What changes against today:** in case 1 a third piece that touches or crosses no longer throws the drawn places away, and in case 2 a short piece whose rails do
+cross goes to the right side. Nagoya's Tokaido and Chuo pieces start apart and never cross, so they are case 1. The four
 Tallinn nodes in `notes/T-6421-design2.md` come out the same by reading (623 and 560 no mark, 433 and 561 a mark).
 
 **Why not simply correct `pos`:** it also decides how tracks are joined automatically (`net/conns.rs`) and which way is straight on. Changing it could
-join track differently in a save on load. `pos` and `rank` stay as they are for those; they stop deciding what crosses.
+join track differently in a save on load. `pos` and `rank` stay as they are for those. `pos` only answers what crosses where the two pieces' rails don't.
 
 **One owner:** `Network::moves_cross(node, move, move)`, a move being its end on side 0 and its end on side 1. Today the same product of positions is written out
 in six places.
@@ -68,19 +70,19 @@ in six places.
    No move on tracks 1-3 may cross one on 4-7. Print which of the two causes it is. If it passes, bend the throat so the quad curves towards the singles'
    side. **If that passes too, stop and report**: then I ask for the player's save.
 2. **Hold the real crossings**, also on master's code, in `t3103_badge_only_where_moves_cross`: a double branching off a double at the 320 km/h radius (its rails
-   cross about 240 m out), and a branch whose first piece is 50 m long. Both should be marked today and stay marked. And a third, tracks that start apart: from a quad, a
-   double straight on from tracks 1-2 and a double from 3-4 curving over it at that radius. By reading, no mark today: write it to expect one. If one of the first two
-   isn't marked on master, say so in the report and go on.
+   cross about 240 m out), and a branch whose first piece is 50 m long. Both are marked on master and stay marked.
 3. Work out the pair order in `build_node_tracks` and keep it in `NodeTracks`, only for nodes with three or more pieces. `ends_seen` and `same_end`
    (`net/derive.rs`) compare it too, so an edit that changes only the order counts as a change for the lines there.
 4. Move the readers below to `moves_cross`. `build_nodes` puts moves together by their two ends and no longer by equal positions. A crossover's move and the one
    straight on from the same track then count apart; each still waits for everything it crosses.
 5. **Count on the held saves**, old answer against new, every pair of moves lines use:
    - junctions and lines that stop waiting, and the three longest waits that go;
-   - **every pair that stops crossing:** run `rail_hits` over the whole of both pieces. A place where the two rails meet and no stored crossing has it is a real
-     crossing lost: **stop and report**;
-   - **every pair that starts crossing:** do the rails cross? If not, stop and report;
-   - calls to `chord_hits` while the big save loads, before and after. More than twice as many: report before going on.
+   - **Run it once more after the change above.** Expected: about 8 pairs start (nodes 921, 970, 1348 and Korea's 1747 and 6408), each with a rail crossing 55-90 m out on its two pieces. The
+     junctions at Sao Paulo 1084 and New York 2324 wait as on master, and so may Sao Paulo 1083 (343 s);
+   - **stop and report** only if a pair starts crossing though no two rails of its pieces cross and they share a start, if a pair stops though two of its rails that start half a metre or more apart cross
+     once, or if the Nagoya scene or either branch scene goes wrong, or a junction's wait changes on the two players' saves (typical swaps one pair for its mirror at node 921, which is right).
+     Anything else goes in the report and the work goes on;
+   - `chord_hits` calls while the big save loads: a figure for the report, no limit. `edit-work.mjs` decides (below).
    The probe goes afterwards.
 6. Delete the six products, `node_move_places`, `move_at` and `d_move_at`.
 
@@ -99,7 +101,7 @@ Crossing, all to `moves_cross`:
 ## What the player will see
 
 At a wide station throat, trains on tracks that never touch stop waiting for each other. The junction mark, its card and the flyover offer go where nothing
-crosses. The other way round, a line curving very gently over its neighbour now gets a mark and waits it was missing. Lines freed of false waits run a little quicker, so some need fewer trains or fit more. A flyover already bought stays and does no harm. Real crossings
+crosses. The other way round, a few short branches that do cross their neighbour now get a mark and waits they were missing. Lines freed of false waits run a little quicker, so some need fewer trains or fit more. A flyover already bought stays and does no harm. Real crossings
 keep their mark.
 
 No rule wording changes, no new text. One changelog item.
@@ -109,8 +111,8 @@ wait found, and "5 tracks meet" counts pieces of track. Their own small task.
 
 ## Edit time and stored state
 
-- Pieces that share a starting track run no `chord_hits`, as today, so an ordinary branch adds two points read off the rails. Pieces that start apart
-  run it once per pair of rails, over more than 200 m only where their centre lines cross as they part. A side with two pieces costs what it does today; only sides with three or more add pairs, and only at touched nodes.
+- An ordinary branch whose pieces are over 200 m runs no `chord_hits`, as today. New are pieces that share a start where one is shorter than 200 m (over that short length only), and pairs on
+  sides with three or more pieces. Only at touched nodes.
 - Step 5 counts the load. `edit-work.mjs` once each on typical and big; more than 1% more work in any step: report it.
 - The order is worked out with the node, like `pos`, by `compile_node`. Nothing is saved.
 

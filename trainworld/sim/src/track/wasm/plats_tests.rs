@@ -919,7 +919,8 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let helsinki = std::env::var("T6205_SAVE")
         .unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/exactstops/fetched/trainsworld-helsinki-day-113.save"));
-    let nyc = format!("{root}/T-007-real-nyc.save");
+    let Some(nyc) = crate::track::wasm::test_util::kept_save("T-007-real-nyc.save") else { return };
+    let nyc = nyc.to_string_lossy().into_owned();
     for (label, path) in [("Helsinki-113", helsinki), ("NYC", nyc)] {
         let a = crate::track::wasm::mend::mend_tests::load_real(&path).unwrap_or_else(|| panic!("T6205: no save at {path}"));
         let mut checked = 0usize;

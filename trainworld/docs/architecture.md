@@ -1053,7 +1053,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   (big metros that have a pack), made with no hand work from noritetsu's OSM
   extract: route relations cut to the pack, intercity, high-speed and heritage trains left out (Kansai and Nagoya
   also get the lines OSM maps only as track, from N02 [T-3935, `pipeline/realtracks.py`]), stations
-  by name within 400 m, trains an hour from OSM's `interval` else a default by kind of line (a suburban
+  by name within 400 m, where a stop's name is its place's with any platform ending off (a bare number
+  as in "Craigieburn 1" only where a route numbers its platforms at 2 or more places, `realauto.place_names`), trains an hour from OSM's `interval` else a default by kind of line (a suburban
   train with no line of its own every half hour; a light-rail route on main-line track with 5 or more
   stops at least 1 km apart, as OSM maps Berlin's S-Bahn, runs commuter trains at commuter speed on its
   own track [T-3265]), names in Latin letters where OSM has them (Cyrillic

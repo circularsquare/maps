@@ -6,9 +6,9 @@
 // stop or station. Both are drawn in the passes the stroke cache keeps (renderer.ts), so a frame
 // that redraws nothing draws none of them.
 
-import { LANE_HALF_M, type LineStrokes, type Strokes } from "./networkTypes";
+import type { LineStrokes, Strokes } from "./networkTypes";
 import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
-import { BAND_GLSL, BAND_SHARE, BAND_WIDTH_GLSL, bandAt, curveRefs, LINE_SHIFT_GLSL, placeRefs, readRailOff } from "./bandConstants";
+import { BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, placeRefs, readRailOff } from "./bandConstants";
 import { PLACE_GLSL } from "./linePlace";
 import { LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL } from "./strokeWidth";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
@@ -38,10 +38,10 @@ export function oneWayEvery(mPx: number, dpr: number, spread = 1, gapPx = ONE_WA
   return 2 ** Math.max(0, Math.min(20, n));
 }
 
-/** Per chevron: x, y, its direction (a unit vector in local units), its band's shift left (line
- * widths) and its ribbon's middle (m) as `Strokes.band` gives them, fraction along the segment, the line,
+/** Per chevron: x, y, its direction (a unit vector in local units), a track chevron's metres to its bundle's nearest
+ * track and to the nearest mark (0 for a loop's), fraction along the segment, the line,
  * its place in the line's marks, the ground metres to the line's nearest stop, its width share
- * (a tram's line is narrower), and its band count or a track chevron's Direction-view look (low 2 bits: 1 one-way along its direction,
+ * (a tram's line is narrower), and a track chevron's Direction-view look (low 2 bits: 1 one-way along its direction,
  * 3 two-way; bit 2: player-set); a track chevron's local units along its piece from its end a (T-6169: the Profit
  * view's part of the piece it is on), or a loop chevron's shared-middle offset in metres (`a_rail_off`). */
 export const CHEVRON_SEP = 4, CHEVRON_PEER = 5, CHEVRON_LOOK = 11;
@@ -82,10 +82,9 @@ export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMa
       const x = x0 + t * dx, y = y0 + t * dy;
       let near = Infinity;
       for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
-      const band = s.band && bandAt(s.band, i, t);
       const railOff = s.band ? readRailOff(s.band, i, 0) + (readRailOff(s.band, i, 1) - readRailOff(s.band, i, 0)) * t : 0;
       const ux = dx / len, uy = dy / len;
-      out.push(x, y, ux, uy, band?.slot ?? 0, band?.metres ?? 0, t, line, m, near / k, width, band?.n ?? 0, railOff, base + i);
+      out.push(x, y, ux, uy, 0, 0, t, line, m, near / k, width, 0, railOff, base + i);
     }
   }
 }
@@ -413,11 +412,9 @@ uniform float u_darken;      // chevron contrast factor: >0 darkens toward black
 uniform float u_apart;       // min device px between parallel bundle tracks before showing bundle chevrons
 uniform int u_level_hide;
 in vec4 a_mark;              // x, y, direction
-in vec4 a_curve0, a_curve1;
-in float a_loss;
 in vec3 a_place;             // loop: its segment's places (bandConstants.ts placeRefs)
-in vec4 a_band;              // loop: shift, mid, segment fraction, line; track: sepM, peerM, level, -(bpCode + 1)
-in vec4 a_more;              // loop: index, nearStopM, widthShare, count; track: edgeId, nearStopM, speedKmh, look
+in vec4 a_band;              // loop: 0, 0, segment fraction, line; track: sepM, peerM, level, -(bpCode + 1)
+in vec4 a_more;              // loop: index, nearStopM, widthShare, 0; track: edgeId, nearStopM, speedKmh, look
 in float a_along;            // loop: shared-middle offset m; track: local units along its piece from its end a
 out vec2 v_p;
 flat out float v_h;
@@ -428,7 +425,6 @@ flat out float v_both;
 ${LINE_WIDTH_GLSL}
 ${LINE_SPREAD_GLSL}
 ${LINE_SHIFT_GLSL}
-${BAND_GLSL}
 ${BAND_WIDTH_GLSL}
 ${PLACE_GLSL}
 ${TRACK_PAINT_GLSL}
@@ -440,7 +436,6 @@ void main() {
   float w, h, t;
   bool placed = u_places && !lone;
   vec3 place = placed && u_band > 0.0 ? placeBetween(a_place, u_place_scale) : vec3(0.0);
-  vec3 shift = curveShift(a_curve0) + curveShift(a_curve1);
   if (lone) {
     if (both && u_paint != 4) { // view: trackOverlay
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
@@ -461,8 +456,7 @@ void main() {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
   } else {
-    float loss = placed ? place.z * ${(1 - BAND_SHARE).toFixed(4)} : a_loss + shift.z;
-    w = u_line * bandWidth(a_more.z, u_band * loss);
+    w = u_line * bandWidth(a_more.z, u_band * place.z * ${(1 - BAND_SHARE).toFixed(4)});
     bool muted = u_sel >= 0 && int(a_band.w + 0.5) != u_sel;
     if (mod(a_more.x, u_every) > 0.5 || a_more.y * u_band_m < u_clear || w < u_min || muted) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
@@ -478,11 +472,9 @@ void main() {
   vec2 nrm = vec2(-dir.y, dir.x);
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec2 p = corner * vec2((both ? 1.4 * h : h) + t + 1.0, h + t + 1.0);
-  vec2 band = a_band.xy + shift.xy;
   float extra = u_sel_line >= 0 && int(a_band.w + 0.5) == u_sel_line ? u_ease.y : 0.0;
   float loneW = lineWidthEased(u_line * a_more.z * ${LINE_K.toFixed(4)}, u_ease.x * a_more.z, 1.0, extra, u_ease.z, 0.0);
-  float growth = u_place_closed >= 0.0 ? 1.0 - u_place_closed : lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW);
-  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, growth, loneW, a_more.w)) + dir * p.x + nrm * p.y;
+  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(a_along * u_band_m, 1.0 - u_place_closed, loneW)) + dir * p.x + nrm * p.y;
   if (placed) off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_band * u_line);
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
@@ -553,13 +545,11 @@ export interface ChevronStyle {
   /** a line's width, device px, and how far lines sharing track are drawn apart (the stroke shader's `u_band`) */
   wLine: number;
   band: number;
-  pitch?: number;
-  bends?: WebGLTexture;
   /** the lines' place texture, bound for every mark: the shader's whole-number sampler refuses another kind even unread */
   places: WebGLTexture;
   /** the scale the lines' stored places are read at (`placeScale`), absent while they are not drawn at them */
   placeScale?: number;
-  /** the stroke shader's `u_place_closed`, below 0 or absent with places off */
+  /** the stroke shader's `u_place_closed` */
   closed?: number;
   /** device px per ground metre (`u_band_m`) */
   mPx: number;
@@ -591,7 +581,7 @@ export class OneWayChevrons {
     this.prog = compileOptional(gl, VS, FS, "one-way chevrons"); // i18n-ignore: diagnostics, not shown to players
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [
-      ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_pitch", "u_stroke_bends", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_sel_line", "u_ease", "u_rgb",
+      ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_sel_line", "u_ease", "u_rgb",
       ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_scale", "u_place_closed",
     ]);
     gl.useProgram(this.prog);
@@ -603,7 +593,7 @@ export class OneWayChevrons {
   }
 
   /** `lines`: the strokes the marks are on (none for track's). Resolves the worker's segment numbers only after stroke
-   * patches rebase the bend and place starts. */
+   * patches rebase the place starts. */
   setNetwork(data: Float32Array | undefined, lines?: Pick<Strokes, "band" | "places">) {
     const next = data ?? null, bands = lines?.band, places = lines?.places;
     if (!bands && next === this.data && (this.buf || !next)) return;
@@ -618,19 +608,16 @@ export class OneWayChevrons {
     if (!this.buf) this.buf = gl.createBuffer();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    // Track marks need no curve attributes and dominate the shared buffer format.
-    const refsAt = CHEVRON_STRIDE + (bands ? 9 : 0), stride = refsAt + (bands && places ? 3 : 0);
-    const gpu = bands ? new Float32Array(n * stride) : data!;
+    const stride = CHEVRON_STRIDE + (bands && places ? 3 : 0);
+    const gpu = bands && places ? new Float32Array(n * stride) : data!;
     const attrs: [string, number, number][] = [["a_mark", 4, 0], ["a_band", 4, CHEVRON_SEP], ["a_more", 4, 8], ["a_along", 1, 12]];
-    if (bands) {
+    if (bands && places) {
       for (let i = 0; i < n; i++) {
         const o = i * CHEVRON_STRIDE, at = i * stride;
         gpu.set(data!.subarray(o, o + CHEVRON_STRIDE), at);
-        curveRefs(gpu, at + CHEVRON_STRIDE, bands, data![o + SEGMENT], data![o + 6], 1, true);
-        if (places) placeRefs(gpu, at + refsAt,bands, places, data![o + SEGMENT], data![o + 6]);
+        placeRefs(gpu, at + CHEVRON_STRIDE, bands, places, data![o + SEGMENT], data![o + 6]);
       }
-      attrs.push(["a_curve0", 4, CHEVRON_STRIDE], ["a_curve1", 4, CHEVRON_STRIDE + 4], ["a_loss", 1, CHEVRON_STRIDE + 8]);
-      if (places) attrs.push(["a_place", 3, refsAt]);
+      attrs.push(["a_place", 3, CHEVRON_STRIDE]);
     }
     gl.bufferData(gl.ARRAY_BUFFER, gpu, gl.STATIC_DRAW);
     const F = Float32Array.BYTES_PER_ELEMENT;
@@ -658,15 +645,11 @@ export class OneWayChevrons {
     gl.uniform2f(u.u_viewport, vp[0], vp[1]);
     gl.uniform1f(u.u_line, s.wLine);
     gl.uniform1f(u.u_band, s.band);
-    gl.uniform1f(u.u_band_pitch, s.pitch ?? 0);
-    gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_2D, s.bends ?? null);
-    gl.uniform1i(u.u_stroke_bends, 3);
     gl.activeTexture(gl.TEXTURE0 + STROKE_STATION_UNITS.places);
     gl.bindTexture(gl.TEXTURE_2D, s.places);
     gl.uniform1i(u.u_places, s.placeScale === undefined ? 0 : 1);
     gl.uniform1f(u.u_place_scale, s.placeScale ?? 0);
-    gl.uniform1f(u.u_place_closed, s.closed ?? -1);
+    gl.uniform1f(u.u_place_closed, s.closed ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.u_band_m, s.mPx);
     gl.uniform1f(u.u_every, 1);

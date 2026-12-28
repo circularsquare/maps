@@ -159,14 +159,20 @@ impl TrackApi {
     /// T-2603: line `line`'s trips (all shares, T-3335) drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
     /// profile index, departure and end as `trips` gives them, and the time of its train's next departure (NaN for none); T-4597: its departure in the line's
     /// pattern (`Trip::dep`, which `move_train` names a train by), the seconds it is moved off it, and who moved it (`moved_info`);
-    /// T-4915: for a 90 s gap move, the other line's id and its departure time at the shared stop (game seconds of day; NaN for none).
+    /// T-4915: for a 90 s gap move, the other line's id and its departure time at the shared stop (game seconds of day; NaN for none);
+    /// then the seconds its departure is moved now, which the arrows show (a trip that left before an edit ran another).
     pub fn line_trips(&self, line: u32, t0: f64, t1: f64) -> Vec<f64> {
         let (net, svc) = (&self.w.net, &self.w.svc);
+        let mv = svc.moves_of(line as usize);
+        let edited = svc.eras_of(line as usize).last().map(|e| e.until);
+        // the trips that left before an edit are read on this one; with no moves each reads 0
+        let lat = edited.filter(|_| !mv.is_empty()).and_then(|_| svc.lattice(net, line as usize));
         svc.line_trips(net, line as usize, t0, t1)
             .iter()
             .flat_map(|t| {
                 let (by, oline, oat) = moved_info(svc, net, t);
-                [profile_index(t.line, (t.run, t.level, t.var)) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, by as f64, oline, oat]
+                let set = if edited.is_some_and(|until| t.dep < until) { lat.as_ref().map_or(0.0, |lat| lat.secs_now(&mv, t, None)) } else { t.moved as f64 };
+                [profile_index(t.line, (t.run, t.level, t.var)) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, by as f64, oline, oat, set]
             })
             .collect()
     }
@@ -892,7 +898,7 @@ fn trip_row(t: &crate::track::service::Trip, epoch: f64) -> [f32; 4] {
     [profile_index(t.line, (t.run, t.level, t.var)) as f32, (t.draw - epoch) as f32, (t.end - epoch) as f32, next]
 }
 
-const LINE_TRIP_STRIDE: u32 = 9;
+const LINE_TRIP_STRIDE: u32 = 10;
 
 /// T-4597/T-4915: who moved trip `t`, as `line_trips` gives it: 0 nobody, 1 the player (`MoveKind::Own`), 2 with a train timed to it
 /// (`With`), 3 the 90 s gap (`Gap`), 4 auto-space (`Auto`), plus for a gap move the other line's parent id and its departure time

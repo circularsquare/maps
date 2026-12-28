@@ -42,7 +42,7 @@ export function placeShader(table: Int16Array, look = 0) {
     unit: ({ x, y }: { x: number; y: number }) => { const l = Math.max(Math.hypot(x, y), 1e-9); return { x: x / l, y: y / l }; },
   });
   return { placeAt, placeBetween, placeOffset } as {
-    placeAt: (mark: number, row: number, scale: number) => Three;
+    placeAt: (row: number, scale: number) => Three;
     placeBetween: (ref: { x: number; y: number; z: number }, scale: number) => Three;
     placeOffset: (move: { x: number; y: number }, delta: { x: number; y: number }, dir: number, nrm: number, width: number) => number;
   };

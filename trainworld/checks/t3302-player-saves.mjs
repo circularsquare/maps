@@ -1,16 +1,15 @@
 // Run from maps: node trainworld/checks/t3302-player-saves.mjs [url]      (default http://localhost:6159; about 3 minutes)
-// Two Tokyo saves a player sent (T-3302, fixtures/t3302-tokyo-day60.save and -day77.save) load and play. Day 77 hung
+// Two Tokyo saves a player sent (T-3302, t3302-tokyo-day60.save and -day77.save in artifacts/trainworld/saves/) load and play. Day 77 hung
 // on v0.3.0 at "Loading 17%": the clock worker never left the settle in `load` (T-3238's runaway wait behind a frequent
 // express). Each save, on a fresh test page: the load answers within 2 minutes without an error, with every line; a
 // demand final for it within 4 minutes; a train count edit on its busiest line answers within 90 s; the clock runs on
 // at full speed; the game exports. Fails on any page error.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, collectErrors } from './lib.mjs';
+import { join } from 'node:path';
+import { GAME_NAVIGATION, SAVES as SAVE_DIR, launchChrome, importSave, demandFinal, collectErrors } from './lib.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6159';
-const FIX = (f) => fileURLToPath(new URL(`./fixtures/${f}`, import.meta.url));
 const SAVES = [{ file: 't3302-tokyo-day60.save', lines: 22 }, { file: 't3302-tokyo-day77.save', lines: 27 }];
 
 const { ctx, close } = await launchChrome({ prefix: 'tw-t3302-', size: [1200, 800], acceptDownloads: true });
@@ -25,7 +24,7 @@ try {
       await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client && window.twDemand?.view?.(), undefined, { timeout: 180000 });
       const before = await page.evaluate(() => { window.tw.client.lastLoad = null; return window.twDemand.view().version; });
       const t0 = Date.now();
-      await importSave(page, readFileSync(FIX(s.file)));
+      await importSave(page, readFileSync(join(SAVE_DIR, s.file)));
       await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && (window.tw.client.lastLoad.error || window.tw.world.value.save.lines.length > 0), undefined, { timeout: 120000 })
         .catch(() => { throw new Error(`no file load result with lines in 120 s`); });
       const load = await page.evaluate(() => ({ ...window.tw.client.lastLoad, lines: window.tw.world.value.save.lines.length }));

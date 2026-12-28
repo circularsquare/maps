@@ -36,6 +36,7 @@ use crate::track::compile::TrackId;
 use crate::track::shunt::{FarTurn, LapBan};
 use crate::track::runs::{hop_targets, run_stands, run_visits, serve_walk, stand_at, Stand, Visits};
 use crate::track::platgoal::{Aim, PlatUses};
+use crate::track::stubturn::Passed;
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -52,8 +53,8 @@ mod cut_off;
 pub use aims::{HopBounds, NewStop};
 use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
 pub use opposed::OpposedJoint;
-pub use propose::{Candidate, Candidates, Place, Proposal};
-use propose::{CandStep, MidPieces};
+pub use propose::{Candidate, Candidates, Place, Proposal, StopTurn};
+use propose::{CandStep, CandTurn, MidPieces};
 
 /// Whether line `d` runs once (a closed loop that is one-way, with no run 1).
 pub fn line_runs_once(d: &LineData) -> bool {
@@ -823,8 +824,10 @@ struct Pass<'a> {
     room: RefCell<HashMap<u32, f64>>,
     /// Each `(piece, w0_bits, w1_bits, lo_slot, hi_slot)`'s tight crossover room, m (`xo_room`), asked once.
     xo_room: RefCell<HashMap<(u32, u64, u64, usize, usize), f64>>,
-    /// Each `(station, piece, dir, slot_in, slot_out)`'s turnback room bound (`turn_room`), asked once.
-    turn_room: RefCell<HashMap<(u32, u32, u32, usize, usize), xo_room::TurnRoom>>,
+    /// Whether each turn `(station, piece, dir, slot_in, slot_out, facing)` has a spot (`turn_has_spot`), asked once.
+    turn_spot: RefCell<HashMap<(u32, u32, u32, usize, usize, bool), bool>>,
+    /// The turns the last `search` rests on (`turns_on`), for `with_cands` to ask about.
+    turns: Vec<CandTurn>,
     /// Each `(node, piece end there, slots)`'s room for a crossover ending at the node, m (`join_room`), asked once.
     join_room: RefCell<HashMap<(u32, u32, [usize; 2]), f64>>,
     successors: RefCell<HashMap<PathEntry, Successors>>,
@@ -993,8 +996,8 @@ impl<'a> Pass<'a> {
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|CandStep { q, s, mut cand, time, out_m }| {
-                let time = time?;
-                if !cand.past_stop() && !self.turn_fits(st, cand, false) {
+                let time = time.filter(|_| !off.has_laid(self.net, st, &cand))?;
+                if !cand.past_stop() && !self.turn_fits(st, cand, false, self.asks_ahead(&cand)) {
                     if !self.any_room {
                         return None;
                     }
@@ -1214,10 +1217,12 @@ impl<'a> Pass<'a> {
             push(&mut labels, &mut heap, &mut best_at, Label { cost, charged: 0.0, past, st, prev: None, cand: None, lays: false, shunt: false, leg, home }, cost + self.rest(&st));
         }
         let mut best: Option<((bool, f64, bool, usize), usize, Option<(Candidate, f64)>)> = None;
+        // The labels a way on from was dropped for how it got there, which `State` doesn't hold.
+        let mut dropped: Vec<usize> = vec![];
         while let Some(Heap(hpast, f, _, _, i)) = heap.pop() {
             if self.settled & crate::track::hover::LOOK_MASK == 0 && net.hover.called_off() {
                 // (no answer, and not one for want of memory)
-                (best, labels) = (None, vec![]);
+                (best, labels, dropped) = (None, vec![], vec![]);
                 break;
             }
             let (cost, st, from_shunt) = (labels[i].cost, labels[i].st, labels[i].shunt);
@@ -1311,20 +1316,9 @@ impl<'a> Pass<'a> {
                     let seg = (path_edge(q), part_field(q), path_dir(q));
                     let same_piece_cand = cand.is_some() && seg == (path_edge(st.p), part_field(st.p), path_dir(st.p));
                     if !same_piece_cand {
-                        let mut j = Some(i);
-                        let mut repeat = false;
-                        while let Some(idx) = j {
-                            let l = &labels[idx];
-                            if (l.st.k as usize) < hop0 {
-                                break;
-                            }
-                            if (path_edge(l.st.p), part_field(l.st.p), path_dir(l.st.p)) == seg {
-                                repeat = true;
-                                break;
-                            }
-                            j = l.prev;
-                        }
-                        if repeat {
+                        let mut hop = std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| labels[j].st).take_while(|s| s.k as usize >= hop0);
+                        if hop.any(|s| (path_edge(s.p), part_field(s.p), path_dir(s.p)) == seg) {
+                            dropped.push(i);
                             continue;
                         }
                     }
@@ -1377,6 +1371,8 @@ impl<'a> Pass<'a> {
                         // (a route that lays crossovers is checked once they are laid)
                         if net.stubs_use_single(reversed) && (lays || !self.fixed.is_empty() || self.passes_vias(&labels, i)) {
                             best = Some((rank, i, cand));
+                        } else {
+                            dropped.push(i);
                         }
                     }
                     continue;
@@ -1418,6 +1414,7 @@ impl<'a> Pass<'a> {
             let (settled, stopped, proposals, most) = counts.get();
             counts.set((settled + self.settled, stopped + usize::from(self.stopped()), proposals, most.max(self.labelled)));
         });
+        self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[labels[i].st.start])))));
         let ((past, cost, ..), i, last) = best?;
         let path = self.route_to(&labels, i)?;
         let steps = std::iter::successors(Some(i), |&j| labels[j].prev);
@@ -1757,12 +1754,15 @@ impl Network {
     /// Visits each `past` step of the round trip `paths` (`[run0, run1]`, calling at `run_stops`) until `visit` returns
     /// true: a stub move past an unbuilt station or crossover, or a shunt across an unbuilt station's cut. A shunt's own
     /// moves are the shunt's, whichever stub walk offers them too, as `train_steps` runs them. A step is visited once for
-    /// each thing it passes: an unbuilt station the trip runs through, or none (a crossover, or a station on another branch).
-    pub fn for_each_past_step(
-        &self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], mut visit: impl FnMut(Option<u32>, PastStep) -> bool,
+    /// each thing it passes, none standing for a station on another branch.
+    pub(in crate::track) fn for_each_past_step(
+        &self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], mut visit: impl FnMut(Option<Passed>, PastStep) -> bool,
     ) {
         let is_loop = stops_closed(run_stops[0]);
-        let through = |&u: &u32| paths.iter().any(|path| path.iter().any(|&p| self.path_nodes(p).1 == u));
+        let through = |u: &Passed| match *u {
+            Passed::Station(n) => paths.iter().any(|path| path.iter().any(|&p| self.path_nodes(p).1 == n)),
+            Passed::Single(_) => true,
+        };
         let cut = |p: PathEntry| Some(self.path_nodes(p).1).filter(|&n| self.at_cut(p) && self.station(n).is_some_and(|s| !s.built));
         for (r, path) in paths.into_iter().enumerate() {
             // Each lap of a loop closes onto itself; an open line's runs close onto each other.
@@ -1783,7 +1783,7 @@ impl Network {
             };
             for &(k, m) in &spans {
                 for u in path[k - m..k - 1].iter().filter_map(|&h| cut(h)) {
-                    if visit(Some(u), PastStep::Shunt { at: (r, k - m) }) {
+                    if visit(Some(Passed::Station(u)), PastStep::Shunt { at: (r, k - m) }) {
                         return;
                     }
                 }
@@ -1791,7 +1791,7 @@ impl Network {
             for (i, to, q) in stubs {
                 let shunts = |&(k, m): &(usize, usize)| (k - m - 1..k + m - 1).contains(&i) || (i == k + m - 1 && self.shunt_out_ok(path[i], q));
                 if !spans.iter().any(shunts)
-                    && self.stub_move_passed(path[i], q).any(|u| visit(u.filter(through), PastStep::Stub { from: (r, i), to }))
+                    && self.stub_move_passed(path[i], q).any(|u| visit(Some(u).filter(through), PastStep::Stub { from: (r, i), to }))
                 {
                     return;
                 }

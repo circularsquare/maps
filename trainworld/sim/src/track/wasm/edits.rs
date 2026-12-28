@@ -223,17 +223,7 @@ impl TrackApi {
         }
         // (or what a path that did not come here first worked out: no trains noted then, `settle_owed_here`)
         let Some(d) = self.w.take_owed_done() else { return false };
-        let fleet = self.fleet;
-        let need = cars_needed(&self.w);
-        let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * FLEET_ROWS[k].price).sum();
-        if trains > 0.0 {
-            self.cash -= trains;
-            self.trains_bought.extend(by_rise(&self.w, rises.as_deref(), trains));
-            for k in (0..FLEETS).filter(|&k| need[k] > fleet[k]) {
-                self.bought_fleets |= 1 << k;
-            }
-        }
-        self.fleet = std::array::from_fn(|k| fleet[k].max(need[k]));
+        self.fill_fleet(rises.as_deref(), true);
         self.note_dirty(&d);
         self.settled_demand.extend_from_slice(&d.service.demand);
         match &mut self.owed_pending {
@@ -241,6 +231,28 @@ impl TrackApi {
             None => self.owed_pending = Some(d),
         }
         false
+    }
+
+    /// Buys what the running lines lack at the usual price, the cash going below zero if short, noted for
+    /// `take_trains_bought` against the lines in `rises`. Not `paid`, the fleet is only filled.
+    fn fill_fleet(&mut self, rises: Option<&[(u32, u32, u32)]>, paid: bool) {
+        let fleet = self.fleet;
+        let need = cars_needed(&self.w);
+        let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * FLEET_ROWS[k].price).sum();
+        if paid && trains > 0.0 {
+            self.cash -= trains;
+            self.trains_bought.extend(by_rise(&self.w, rises, trains));
+            for k in (0..FLEETS).filter(|&k| need[k] > fleet[k]) {
+                self.bought_fleets |= 1 << k;
+            }
+        }
+        self.fleet = std::array::from_fn(|k| fleet[k].max(need[k]));
+    }
+
+    /// T-8016: a game just opened has every car its lines run (an update can make trains need longer for a round
+    /// trip), so no later edit is refused for them.
+    pub fn buy_missing(&mut self, paid: bool) {
+        self.fill_fleet(None, paid);
     }
 
     /// T-4442: one piece of what answered edits owe (`pay_owed_step`), the clock worker's pieces before `settle_owed` takes
@@ -866,7 +878,7 @@ impl TrackApi {
         }
         waited.sort_unstable();
         waited.dedup();
-        self.commit_station_relay(vec![op], &touched, &waited, |a, o| a.run(o))
+        self.commit_station_relay(vec![op], &touched, &waited, &[], |a, o| a.run(o))
     }
 
     /// What `move_node` would do, without doing it: `[ok (1/0), cost change US$M, edges, then

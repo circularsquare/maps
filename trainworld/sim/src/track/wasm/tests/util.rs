@@ -311,27 +311,38 @@ fn fnv1a_update(mut h: u64, bytes: &[u8]) -> u64 {
     h
 }
 
-fn save_size_dir() -> std::path::PathBuf {
+fn artifacts_dir() -> std::path::PathBuf {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for anc in manifest.ancestors() {
         let dir = anc.join("artifacts").join("trainworld");
         if dir.is_dir() {
-            return dir.join("save-size");
+            return dir;
         }
     }
-    manifest.join("..").join("..").join("artifacts").join("trainworld").join("save-size")
+    manifest.join("..").join("..").join("artifacts").join("trainworld")
 }
 
-fn nyc_save_path() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("T-007-real-nyc.save")
+/// A test save from `artifacts/trainworld/saves/`, which is untracked: `None` (the test skips) on a checkout without the
+/// folder, and a panic when the folder is there but the save is not, so a lost or mistyped one fails.
+pub(crate) fn kept_save(file: &str) -> Option<std::path::PathBuf> {
+    let dir = artifacts_dir().join("saves");
+    if !dir.is_dir() {
+        eprintln!("skipped: no artifacts/trainworld/saves");
+        return None;
+    }
+    let path = dir.join(file);
+    assert!(path.is_file(), "no save at {}", path.display());
+    Some(path)
 }
 
 fn util_rs_path() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("track").join("wasm").join("tests").join("util.rs")
 }
 
-fn copied_city_hash() -> String {
-    let nyc = std::fs::read(nyc_save_path()).expect("read T-007-real-nyc.save");
+const NYC_SAVE: &str = "T-007-real-nyc.save";
+
+fn copied_city_hash(nyc: &std::path::Path) -> String {
+    let nyc = std::fs::read(nyc).expect("read T-007-real-nyc.save");
     let util = std::fs::read(util_rs_path()).expect("read util.rs");
     let mut h = 0xcbf29ce484222325u64;
     h = fnv1a_update(h, &nyc);
@@ -341,8 +352,9 @@ fn copied_city_hash() -> String {
 }
 
 /// Cache path for the `copies`-sized NYC fixture under `artifacts/trainworld/save-size/`.
-pub(crate) fn copied_city_path(copies: usize) -> std::path::PathBuf {
-    save_size_dir().join(format!("nyc-x{copies}-{}.save", copied_city_hash()))
+pub(crate) fn copied_city_path(copies: usize) -> Option<std::path::PathBuf> {
+    let nyc = kept_save(NYC_SAVE)?;
+    Some(artifacts_dir().join("save-size").join(format!("nyc-x{copies}-{}.save", copied_city_hash(&nyc))))
 }
 
 fn enrich_nyc(a: &mut TrackApi) {
@@ -541,11 +553,11 @@ fn enrich_nyc(a: &mut TrackApi) {
 }
 
 /// Loaded NYC enriched with the player tools before copying (water and terrain off).
-pub(crate) fn enriched_nyc() -> TrackApi {
-    let nyc_path = nyc_save_path();
+pub(crate) fn enriched_nyc() -> Option<TrackApi> {
+    let nyc_path = kept_save(NYC_SAVE)?;
     let mut seed = super::mend::mend_tests::load_real(nyc_path.to_str().unwrap()).expect("T-007-real-nyc.save");
     enrich_nyc(&mut seed);
-    seed
+    Some(seed)
 }
 
 struct Copy0 {
@@ -781,15 +793,15 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
 
 /// Enriched NYC copied `copies` times side by side (water and terrain off), cached under
 /// `artifacts/trainworld/save-size/nyc-x{copies}-{hash}.save`.
-pub(crate) fn copied_city(copies: usize) -> TrackApi {
+pub(crate) fn copied_city(copies: usize) -> Option<TrackApi> {
     assert!(copies >= 1);
-    let path = copied_city_path(copies);
+    let path = copied_city_path(copies)?;
     if let Ok(bytes) = std::fs::read(&path) {
         let mut api = TrackApi::new(-73.985, 40.758, true);
         assert!(api.load(&bytes), "cached fixture {} loads", path.display());
-        return api;
+        return Some(api);
     }
-    let mut seed = enriched_nyc();
+    let mut seed = enriched_nyc()?;
     let seed_auto = seed.auto_xos();
     let mut auto_xos = seed_auto.clone();
     if copies > 1 {
@@ -812,7 +824,7 @@ pub(crate) fn copied_city(copies: usize) -> TrackApi {
     }
     let saved = api.save();
     let _ = std::fs::write(&path, &saved);
-    api
+    Some(api)
 }
 
 /// Station tool preview rows past `ok` (`preview_station_pick[1..]`).
