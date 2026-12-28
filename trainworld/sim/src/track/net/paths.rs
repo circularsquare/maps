@@ -39,7 +39,7 @@ fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps):
     use crate::track::lateral::q64;
     let mut s = planned.unwrap_or(s);
     if !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
-        return Err(Issue::SplitPoint { edge: e });
+        return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
     }
     // An existing plan already chose its boundary. Recover that exact boundary from
     // fixed point without moving the cut to another one on a reshaped host.
@@ -51,7 +51,7 @@ fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps):
         }
     }
     if geom::on_ramp(vert, s - 1.0, s + 1.0) {
-        return Err(Issue::SplitPoint { edge: e });
+        return Err(Issue::SplitRamp { edge: e, what: Placing::Junction });
     }
     let piece = geom::piece_at(pieces, s);
     let at = pieces[piece].at(s - pieces[piece].s0);
@@ -782,7 +782,7 @@ impl Network {
         }
         let len = self.edge_len[e as usize];
         if lo < -1e-6 || hi > len + 1e-6 || hi <= lo {
-            return Err(Issue::SplitPoint { edge: e });
+            return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
         }
         let mut line = self.edge_line(e);
         let mut s_lo = 0.0;

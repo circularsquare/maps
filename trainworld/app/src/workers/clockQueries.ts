@@ -4,7 +4,7 @@ import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { HoverEdit, ToClock } from "./protocol";
 import { busQuoteLL } from "./clockDemand";
-import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
+import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, pastFares, today } from "./clockMoney";
 import { cs, editWaitsBehind, messageWaitsBehind, packLngLat, send, worldXY } from "./clockState";
@@ -111,10 +111,8 @@ const QUERY_HANDLERS: QueryHandlers = {
     const gone = a.pick_stations(e, s), partial = a.pick_partial_stations(e, s);
     return new Float64Array([gone.length, ...gone, ...partial]);
   },
-  // T-4870, T-5123: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans` / `track_removal_spans`)
-  removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one, q.slots),
-  // T-7762: the part of each piece a delete at `at` names, or with `slot` the parts of that one track of the first piece
-  partsAt: (a, q) => Float64Array.from(q.slot === undefined ? q.edges.map((e) => a.part_at(e, ...q.at)) : a.track_parts_at(q.edges[0], q.slot, ...q.at)),
+  // T-7763: per-piece delete stretches (red spans, metres, parts, keeping stations) for the delete tool
+  deleteStretches: (a, q) => a.delete_stretches(new Uint32Array(q.edges)),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind),
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),

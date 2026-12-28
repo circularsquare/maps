@@ -602,9 +602,7 @@ function applyInner(op: EditOp): Applied {
     case "lineFareDist":
       return { r: a.set_line_fare_dist(op.line, op.dist) };
     case "stopOnly":
-      return { r: a.set_stop_only(op.line, op.station, op.kind) };
-    case "stationOnly":
-      return { r: a.set_station_only(op.line, op.station, op.run, op.kind) };
+      return { r: a.set_stop_only(op.line, op.station, op.run, op.kind) };
     case "stopPick":
       return { r: a.set_stop_pick(op.line, op.station, op.heading, op.at) };
     case "groupMembers":
@@ -796,16 +794,6 @@ export function addTrackAnswer(edges: number[], side: number, station?: number):
   const skipped = p.length > 3 ? p.subarray(3) : [];
   const kinds = cs.api!.issue_kinds();
   return new Float64Array([...head, skipped.length, ...skipped, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
-}
-
-/** T-4870: what the delete tool's click would remove, for its ghost (`removal_spans`): (piece, from m, to m) triples of
- * the track that goes, or `[-1, ...]` and the refusal's kinds as character codes, joined by newlines. With `slots`, the
- * station of `stations` is the one clicked at, whose stretch the tracks go through (T-5430). */
-export function removalSpansAnswer(edges: number[], parts: number[], stations: number[], one: boolean, slots?: number[]): Float64Array {
-  const s = slots?.length
-    ? cs.api!.station_track_removal_spans(new Uint32Array(edges), new Uint8Array(slots), new Uint32Array(parts), stations[0] ?? 0xffffffff)
-    : cs.api!.removal_spans(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), one);
-  return s.length ? Float64Array.from(s) : new Float64Array([-1, ...Array.from(cs.api!.issue_kinds(), (c) => c.charCodeAt(0))]);
 }
 
 /** T-1685: the pieces a route beside track runs along, for `set_route_beside` (none: u32::MAX) */

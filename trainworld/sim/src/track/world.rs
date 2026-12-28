@@ -39,7 +39,7 @@ pub(crate) use ops::last_line_mut;
 #[cfg(feature = "track-api")]
 pub(crate) use put_back::LineClick;
 pub use remap::JoinPart;
-pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
+pub(crate) use remap::{carry_lines, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, Fault};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};

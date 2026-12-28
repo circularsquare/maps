@@ -433,7 +433,7 @@ impl TrackApi {
                         return Some(Err(Issue::EdgeLoop { edge: e }));
                     }
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e), (lo + hi) * 0.5);
-                    return Some(Err(Issue::Crossing { e1: e, e2: e, x: mx, y: my, overlap: true, ramp: 0 }));
+                    return Some(Err(Issue::Crossing { e1: e, e2: e, x: mx, y: my, overlap: true }));
                 }
                 return None;
             }
@@ -623,7 +623,7 @@ impl TrackApi {
                     let e0 = cand.segs[0].edge;
                     let mid = (cand.segs[0].s0 + cand.segs[0].s1) * 0.5;
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e0), mid);
-                    return Some(Err(Issue::Crossing { e1: e0, e2: cand.segs.last().unwrap().edge, x: mx, y: my, overlap: true, ramp: 0 }));
+                    return Some(Err(Issue::Crossing { e1: e0, e2: cand.segs.last().unwrap().edge, x: mx, y: my, overlap: true }));
                 }
             }
             return None;
@@ -710,7 +710,7 @@ impl TrackApi {
                         };
                         if let Some(s) = cut_s {
                             if geom::on_ramp(net.edge_vert(cur_e), s - 1.0, s + 1.0) {
-                                return Some(Err(Issue::SplitRamp { edge: cur_e }));
+                                return Some(Err(Issue::SplitRamp { edge: cur_e, what: Placing::Branch }));
                             }
                             let (s0, s1) = if cur_fwd { (0.0, s) } else { (s, len) };
                             segs.push(ChainSeg { edge: cur_e, fwd: cur_fwd, s0, s1, slots: [0, 0] });
@@ -785,7 +785,7 @@ impl TrackApi {
                     if tail_host_slot == Some(slot_src) {
                         let last = segs.last().unwrap();
                         let (mx, my, _) = geom::pos_at(net.edge_pieces(last.edge), (last.s0 + last.s1) * 0.5);
-                        return Some(Err(Issue::Crossing { e1: e_host, e2: last.edge, x: mx, y: my, overlap: true, ramp: 0 }));
+                        return Some(Err(Issue::Crossing { e1: e_host, e2: last.edge, x: mx, y: my, overlap: true }));
                     }
                     let bundle = XoEnd::Node { node: n_bundle, outer_edge: e_host, outer_w: w_host as u32, outer_slot: slot_src, slot_map: vec![] };
                     let mut ends = [bundle, target];
@@ -814,7 +814,7 @@ impl TrackApi {
         // The single runs along the tail up to where the cut snaps.
         let mut snapped = [None, None];
         if let XoEnd::Split { edge, s, .. } = req.ends[tail_k] {
-            let (nd, at) = net.split_joint(edge, s)?;
+            let (nd, at) = net.split_joint(edge, s).map_err(|i| i.placing(Placing::Branch))?;
             let last = tail_k * (req.segs.len() - 1);
             let seg = &mut req.segs[last];
             *(if seg.fwd == (tail_k == 1) { &mut seg.s1 } else { &mut seg.s0 }) = at;

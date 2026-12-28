@@ -582,7 +582,7 @@ export function BusInspector({ id }: { id: string }) {
             return (
               <li key={i} class={(isStation ? "xfer" : "") + stopMarkClass(only, true)}>
                 <SplitStopDot packed={only} flip={flip} runs={st.stopRuns?.[sid] ?? 3} editable dirLabels={dirLabels}
-                  onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />
+                  onSet={(run, kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, run, kind })} />
                 <span class="grow">
                   <span class="stop-name" onClick={() => (selection.value = isStation ? { kind: "station", station: String(s.station) } : { kind: "busStop", stop: sid, at: [s.lng, s.lat] })}>{nm}</span>
                   {stopTime(i)}
@@ -607,7 +607,7 @@ export function BusInspector({ id }: { id: string }) {
           );
           const s = bus.stops[r.i], sid = String(s.id), only = st.stopOnly?.[sid] ?? 0;
           const dot = <SplitStopDot packed={only} flip={flip} runs={st.stopRuns?.[sid] ?? 3} editable dirLabels={dirLabels}
-            onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />;
+            onSet={(run, kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, run, kind })} />;
           return r.kind === "named" ? (
             <li class={"named" + stopMarkClass(only, true)}>
               <i class="bs-mk" />

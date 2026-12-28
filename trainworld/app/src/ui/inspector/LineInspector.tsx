@@ -767,8 +767,6 @@ function RailLineInspector({ id }: { id: string }) {
     const oneWay = oneWaySide(st, s, flip);
     // while stops are edited a click on the dot takes the stop out instead
     const canSplit = !editingStops && runs !== 0;
-    // T-5274: the click reaches every train and tram line stopping in the station's complex (`set_station_only`)
-    const sharedOnly = canSplit && complexOf(s).some((m) => linesAt(m).some((o) => o.id !== l.id && !world.value?.lineStats[o.id]?.bus));
     const dirLabels: [string, string] = st.loop
       ? [tr("schedulePanel.via", { station: name.get(l.stops[1] ?? "") ?? "" }), tr("schedulePanel.via", { station: name.get(l.stops[nStops - 2] ?? "") ?? "" })]
       : [tr("schedulePanel.to", { station: name.get(l.stops[nStops - 1] ?? "") ?? "" }), tr("schedulePanel.to", { station: name.get(l.stops[0] ?? "") ?? "" })];
@@ -781,8 +779,8 @@ function RailLineInspector({ id }: { id: string }) {
         {row?.arc === "end" && <i class="dir" aria-hidden="true" />}
         {looks && !drawn && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
         {looks && !drawn && below >= 0 && looks[below] && <StretchHalf s={looks[below]} down />}
-        <SplitStopDot packed={only} flip={flip} runs={runs} editable={canSplit} dirLabels={dirLabels} shared={sharedOnly} oneWay={oneWayTip(st, oneWay)}
-          onSet={(_, run, kind) => void stopEdit({ op: "stationOnly", line: l.num, station: Number(s), run, kind })} />
+        <SplitStopDot packed={only} flip={flip} runs={runs} editable={canSplit} dirLabels={dirLabels} oneWay={oneWayTip(st, oneWay)}
+          onSet={(run, kind) => void stopEdit({ op: "stopOnly", line: l.num, station: Number(s), run, kind })} />
         {/* the split control's halves carry the one-way hover where it shows; otherwise the hit area does */}
         {(dot || !(canSplit || only)) && <DotHit oneWay={oneWayTip(st, oneWay)} tip={dot?.tip} onClick={dot?.click} />}
         <span class="grow">

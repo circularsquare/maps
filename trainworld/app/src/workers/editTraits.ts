@@ -131,7 +131,6 @@ export const TRAITS: Record<OpName, Traits> = {
   toggleStop: STOP,
   toggleStops: { ...TRAINS, replayable: true },
   stopOnly: {},
-  stationOnly: {},
   stopPick: { lineStops: true },
   dropStop: STOP,
   endLineAt: LINE_STOPS,

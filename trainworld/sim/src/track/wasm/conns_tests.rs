@@ -2039,6 +2039,79 @@ fn t7381_paste_beta_split_clip_keeps_directions() {
     let s_leaves = (dst.w.net.edge_way(sb) == 1) == (dst.w.net.edge_a[sb as usize] == j0_d);
     let n_leaves = (dst.w.net.edge_way(nb) == 1) == (dst.w.net.edge_a[nb as usize] == j0_d);
     assert!(s_leaves && !n_leaves, "pasted legs run opposite ways at j0");
+
+    // T-7758: pasting an old clip below CUT_JOINED_LEVEL joins a cut single joint and pastes the broken line running.
+    {
+        use crate::track::save::CUT_JOINED_LEVEL;
+        use crate::track::wasm::test_util::auto_off;
+        let mut a = api_rich_side(true);
+        auto_off(&mut a);
+        let run = |a: &mut TrackApi, y: f64, xs: &[f64]| -> Vec<u32> {
+            assert_eq!(a.add_route(&ends(free(xs[0], y), free(xs[1], y)), &[], 1, false), 0, "{}", a.issues());
+            for k in 2..xs.len() {
+                let from = node_near(a, xs[k - 1], y);
+                assert_eq!(a.add_route(&ends(at_node(a, from), free(xs[k], y)), &[], 1, false), 0, "{}", a.issues());
+            }
+            xs.iter().map(|&x| node_near(a, x, y)).collect()
+        };
+        let main = run(&mut a, 0.0, &[0.0, 1000.0, 2000.0, 3000.0, 4000.0]);
+        assert_eq!(a.add_route(&ends(at_node(&a, main[1]), free(2000.0, 150.0)), &[], 1, false), 0, "{}", a.issues());
+        let top = node_near(&a, 2000.0, 150.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, top), at_node(&a, main[3])), &[], 1, false), 0, "{}", a.issues());
+        let stops = [tool_station(&mut a, main[0], 200, "W"), tool_station(&mut a, main[4], 200, "E")];
+        let direct = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(direct, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "direct".into()), 0, "{}", a.issues());
+        a.w.net.set_conns(main[2], vec![]);
+        let t = a.w.net.take_touch();
+        a.w.net.derive(&t);
+        assert!(a.w.net.check_line(direct).is_err(), "the cut breaks the direct line");
+        let raw = a.save();
+
+        let mut dst = api_rich_side(true);
+        assert_eq!(dst.paste(&raw, CUT_JOINED_LEVEL - 1), 0, "paste cut-single clip: {}", dst.issues());
+        let joint = node_near(&dst, 2000.0, 0.0);
+        assert!(!dst.w.net.conns_at(joint).is_empty(), "cut single joint joined on paste");
+        let l = (0..dst.w.net.line_count() as u32)
+            .find(|&l| dst.w.net.line_data(l).is_some_and(|d| d.name == "direct"))
+            .expect("direct line pasted");
+        assert!(dst.w.net.check_line(l).is_ok(), "direct line pasted running");
+        let beside_joint: Vec<u32> = dst.w.net.node_ports[joint as usize].ends().iter().map(|&c| c >> 1).collect();
+        let path_edges: Vec<u32> = dst.w.net.line_path(l).iter().map(|&p| crate::track::net::path_edge(p)).collect();
+        assert!(beside_joint.iter().all(|e| path_edges.contains(e)), "direct line uses the joined joint: {path_edges:?} vs {beside_joint:?}");
+    }
+
+    // T-7758: pasting an old clip respects the player's auto_crossovers setting (lays no crossovers when off).
+    {
+        use crate::track::save::OLD_CYCLES;
+        use crate::track::wasm::stubturn_tests::{double, draw_xo, station};
+        use crate::track::wasm::test_util::auto_off;
+        let mut a = double(8000.0, false);
+        let stops = [station(&mut a, 2500.0, "W"), station(&mut a, 5500.0, "E")];
+        draw_xo(&mut a, 500.0, 2.0, 350.0, -2.0);
+        draw_xo(&mut a, 7500.0, -2.0, 7650.0, 2.0);
+        auto_off(&mut a);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "shuttle".into()), 0, "{}", a.issues());
+        let back = a.w.net.line_back[l as usize].take();
+        let raw = a.save();
+        a.w.net.line_back[l as usize] = back;
+        let singles = |api: &TrackApi| {
+            (0..api.w.net.edge_count() as u32)
+                .filter(|&e| api.w.net.edge_ok(e) && api.w.net.edge_tracks[e as usize] == 1)
+                .count()
+        };
+        assert_eq!(singles(&a), 2, "clip starts with only its two far crossovers");
+
+        let mut off = api();
+        auto_off(&mut off);
+        assert_eq!(off.paste(&raw, OLD_CYCLES), 0, "paste with auto_crossovers off: {}", off.issues());
+        assert_eq!(singles(&off), 2, "auto_crossovers off lays no crossovers on paste");
+
+        let mut on = api();
+        on.set_auto_crossovers(true);
+        assert_eq!(on.paste(&raw, OLD_CYCLES), 0, "paste with auto_crossovers on: {}", on.issues());
+        assert!(singles(&on) > 2, "auto_crossovers on lays crossovers on the same clip");
+    }
 }
 
 /// A clip copied before crossovers were marked (body level 15) pastes its crossover marked.

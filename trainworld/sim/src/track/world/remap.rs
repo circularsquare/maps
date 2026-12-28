@@ -443,10 +443,10 @@ pub(crate) fn carry_lines(net: &Network, ops: &mut Vec<Op>, prior: &[Op], remaps
     );
 }
 
-/// T-6062: convert every old-save station on load or paste, right after the first derive: takes `load_table.stations`
+/// T-6062: convert every old-save station on load, right after the first derive: takes `load_table.stations`
 /// and `axes_old`, folds any pre-`AXIS_LEVEL` turn into `TrackRemap::home`, sets each homed station in place, renames
 /// every live line's `line_runs` and `load_table.lines` rows in place, and derives once if anything changed.
-pub(crate) fn home_saved(net: &mut Network) {
+pub(super) fn home_saved(net: &mut Network) {
     let mut saved_stations = std::mem::take(&mut net.load_table.stations);
     let axes_old = std::mem::take(&mut net.axes_old);
     let mut found = [0u32; 2];

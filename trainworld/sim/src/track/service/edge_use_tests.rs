@@ -1,5 +1,5 @@
 use crate::shared::{SPAN_NO_BOARD, SPAN_PASS};
-use crate::track::net::{pack_only, CycleInput, PlatformId, ALIGHT_ONLY, BOARD_ONLY};
+use crate::track::net::{CycleInput, PlatformId, ALIGHT_ONLY, BOARD_ONLY};
 use crate::track::params::PERIOD_HOURS;
 use crate::track::runs::{Pin, RunStop};
 use crate::track::span::span_key;
@@ -65,7 +65,7 @@ fn t7180_riders_obey_a_platform_edge() {
     }
 
     // Adding the line's own boarding-only setting at Mid run 0 bars both (3 -> SPAN_PASS).
-    assert_eq!(a.set_stop_only(line, mid, pack_only(BOARD_ONLY, 0)), 0, "{}", a.issue_text());
+    assert_eq!(a.set_stop_only(line, mid, 0, BOARD_ONLY), 0, "{}", a.issue_text());
     assert_eq!(a.w.svc.lines[l].stop_only_at(0, 1), BOARD_ONLY | ALIGHT_ONLY);
     assert_eq!(a.w.svc.lines[l].stop_only_at(1, 1), 0);
     let span = a.line_span(line);
