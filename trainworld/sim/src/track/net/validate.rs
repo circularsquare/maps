@@ -4,6 +4,7 @@ use super::*;
 use crate::track::derived::DEntry;
 use crate::track::runs::{both_stands, run_visits, serve_walk, stand_list, Stand, Visits};
 use crate::track::shunt::Reversal;
+use crate::track::tracks::LineOff;
 
 /// `match_rows`' answer for a run: each row's place among its path's nodes, and whether the run stops there.
 pub(super) type Placed = (Vec<usize>, Vec<bool>);
@@ -129,6 +130,11 @@ impl TurnState {
     pub(super) fn close(self, rev: bool) -> Turn {
         if rev && self.0 & FRESH_USED0 != 0 { Turn::Bare } else { Turn::RunEnd }
     }
+}
+
+/// Whether a track `inward` m inside a curve of radius `r` is over half a standard pitch in and tighter than `min_r`.
+fn inside_tight(r: f64, inward: f64, min_r: f64) -> bool {
+    inward > TRACK_PITCH_M / 2.0 + 1e-6 && r - inward < min_r - 1e-6
 }
 
 impl Network {
@@ -310,6 +316,24 @@ impl Network {
         }
     }
 
+    /// T-8132: whether the crossover's own track, laid as a copy of `lo` to `hi` m of piece `e` with its track `off` m left
+    /// of the centre line, would have a curve `check_edge` refuses.
+    pub(crate) fn single_tight(&self, e: u32, [lo, hi]: [f64; 2], off: LineOff) -> bool {
+        let min_r = self.edge_kind[e as usize].spec().min_radius;
+        // (stored in cm, as the single will have it)
+        let off = LineOff::from_cm(off.cm()).own_line_m();
+        let tight = |p: &geom::Piece| {
+            let r = p.ground_radius();
+            p.k != 0.0 && p.turn() >= MIN_TURN && (r < min_r - 1e-6 || inside_tight(r, off * p.k.signum(), min_r))
+        };
+        // (cut only where the piece has such a curve there: legal track mostly has none)
+        self.edge_pieces(e).iter().any(|p| p.s0 < hi && p.s0 + p.len > lo && tight(p))
+            && self.stretch_plan(e, lo, hi).is_ok_and(|line| {
+                let f = geom::at_least(self.fit_shape(&line.v), min_r);
+                f.issues.iter().any(|i| matches!(i, GeomIssue::RadiusTooSmall(_))) || f.pieces.iter().any(tight)
+            })
+    }
+
     /// Any track more than half a standard pitch inside its piece's centre line must keep `min_r` itself.
     fn tight_track(&self, e: u32, f: &geom::Fit, min_r: f64, out: &mut Vec<Issue>) {
         let recs = self.edge_recs[e as usize].recs();
@@ -333,7 +357,7 @@ impl Network {
                                 s += OFFSET_STEP_M;
                             }
                         }
-                        inward > TRACK_PITCH_M / 2.0 + 1e-6 && r - inward < min_r - 1e-6
+                        inside_tight(r, inward, min_r)
                     });
                     if tight {
                         out.push(Issue::Geom { edge: e, issue: GeomIssue::RadiusTooSmall(j) });

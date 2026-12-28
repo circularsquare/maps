@@ -29,11 +29,17 @@ pub(in crate::track) struct TurnbackSpot {
     pub span: [f64; 2],
     /// Slots on `edge` (in `edge`'s a->b frame): `[slot_in, slot_out]`.
     pub slots: [usize; 2],
-    /// True when the turning stop lies past `span[1]` (toward `b`), false when before `span[0]` (toward `a`).
-    pub toward_hi: bool,
+    /// Whether the crossover leaves `slots[0]` at `span[0]` (`xo_clicks`).
+    pub up: bool,
     /// T-5181: the crossover stretch it shares, for a parallel crossover on a disjoint track pair of 4+ tracks.
     pub alongside: Option<XoStretch>,
     pub fit: Fit,
+}
+
+/// T-8132: where on `[lo, hi]` a crossover meets its first and its second slot: the first at `lo` where `up`. Every search and
+/// what lays its find ask here, so the diagonal tried is the one laid.
+pub(in crate::track) fn xo_clicks([lo, hi]: [f64; 2], up: bool) -> [f64; 2] {
+    if up { [lo, hi] } else { [hi, lo] }
 }
 
 /// Curvature-proof sliding search over span `(a, b)`: try `extra` anchors and 10 m steps nearest first, stepping
@@ -747,12 +753,14 @@ impl Network {
     /// T-4798 / T-3975 / T-5049: find the nearest free spot on piece `e` inside `window = (w0, w1)` for a `fit` crossover
     /// between `slots[0]` and `slots[1]`, taking the highest speed that fits up to `AUTO_XO_V` or `e`'s own if lower (down
     /// to `fit.least_len`), or a length of `want_cap` m where crossovers share a gap.
+    /// T-8132: `up` is the diagonal it will be laid on (`xo_clicks`), and its own track has no curve `check_edge` refuses.
     /// Curvature-proof: validates post-snap chainages and slides past arc-end snap zones / steps length down when needed.
     pub(in crate::track) fn spot_on_piece(
         &self,
         e: u32,
         window: (f64, f64),
         slots: [usize; 2],
+        up: bool,
         near_hi: bool,
         near_limit: Option<f64>,
         want_cap: Option<f64>,
@@ -804,7 +812,7 @@ impl Network {
             if lo < a - 1e-6 || hi > b + 1e-6 || hi - lo < least - 1e-6 {
                 return false;
             }
-            let (Ok((nd0, _)), Ok((nd1, _))) = (self.split_joint(e, lo), self.split_joint(e, hi)) else {
+            let (Ok((nd0, at0)), Ok((nd1, at1))) = (self.split_joint(e, lo), self.split_joint(e, hi)) else {
                 return false;
             };
             let (lo_at, hi_at) = (self.project(e, nd0.x, nd0.y).0, self.project(e, nd1.x, nd1.y).0);
@@ -816,7 +824,11 @@ impl Network {
             }
             let far = if near_hi { lo_at } else { hi_at };
             turn.is_none_or(|t| self.far_turn_run(e, far, (!near_hi) as usize, slots, t).is_some())
-                && self.crossover_span(e, [lo, hi], slots, fit).is_ok()
+                && self.crossover_span(e, xo_clicks([lo, hi], up), slots, fit).is_ok()
+                && {
+                    let [s0, s1] = xo_clicks([at0, at1], up);
+                    !self.single_tight(e, [at0, at1], r0.off_at(s0).mid(r1.off_at(s1)))
+                }
         };
         for (fa, fb) in free {
             let (a, b) = (fa.max(w0), fb.min(w1));
@@ -985,18 +997,20 @@ impl Network {
 
     /// The nearest free spot one step of the walk out from `station` has for a `fit` crossover between its slots, else the
     /// crossover stretch another can lie along (`alongside`), and whether the walk ends there.
-    fn spot_at_step(&self, st: &WalkStep, station: u32, want_cap: Option<f64>, turn: Option<FarTurn<'_>>, fit: Fit) -> (Option<TurnbackSpot>, bool) {
+    /// `facing`: as `turn_has_spot` takes it.
+    fn spot_at_step(&self, st: &WalkStep, station: u32, facing: bool, want_cap: Option<f64>, turn: Option<FarTurn<'_>>, fit: Fit) -> (Option<TurnbackSpot>, bool) {
         let (window, obs) = self.turn_step_window(st, station, fit);
+        let up = facing != st.fwd;
         let free = if st.host {
             None
         } else {
             let remain = (THROAT_MAX_M - st.dist).max(0.0);
             let near_limit = Some(if st.fwd { st.start_s + remain } else { st.start_s - remain });
-            self.spot_on_piece(st.edge, window, st.slots, !st.fwd, near_limit, want_cap, turn, fit).map(|span| (span, None))
+            self.spot_on_piece(st.edge, window, st.slots, up, !st.fwd, near_limit, want_cap, turn, fit).map(|span| (span, None))
         };
         let spot = free
             .or_else(|| self.stretch_spot(st, window, fit, None, turn).map(|xs| (xs.span, Some(xs))))
-            .map(|(span, alongside)| TurnbackSpot { edge: st.edge, span, slots: st.slots, toward_hi: !st.fwd, alongside, fit });
+            .map(|(span, alongside)| TurnbackSpot { edge: st.edge, span, slots: st.slots, up, alongside, fit });
         (spot, obs.is_some())
     }
 
@@ -1010,6 +1024,7 @@ impl Network {
         start_s: f64,
         fwd: bool,
         slots: [usize; 2],
+        facing: bool,
         want_cap: Option<f64>,
         turn: Option<FarTurn<'_>>,
         fit: Fit,
@@ -1017,7 +1032,7 @@ impl Network {
     ) -> Option<TurnbackSpot> {
         let mut parallel_cand: Option<TurnbackSpot> = None;
         let found = self.walk_turnback_side(edge, start_s, fwd, slots, walk, |st| {
-            let (spot, ends) = self.spot_at_step(&st, station, want_cap, turn, fit);
+            let (spot, ends) = self.spot_at_step(&st, station, facing, want_cap, turn, fit);
             match spot {
                 Some(free) if free.alongside.is_none() => return WalkAction::Take(free),
                 beside => parallel_cand = parallel_cand.take().or(beside),
@@ -1033,7 +1048,7 @@ impl Network {
     pub(in crate::track) fn turn_has_spot(&self, need: &TurnNeed, facing: bool) -> bool {
         let (station, Some((edge, start_s, fwd, slots))) = (need.station, self.arrival_start(need)) else { return false };
         self.spot_beside(need, facing)
-            || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, &mut vec![edge])
+            || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, facing, &mut vec![edge])
             || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
     }
 
@@ -1042,7 +1057,7 @@ impl Network {
     pub(in crate::track) fn leg_has_room(&self, need: &TurnNeed, facing: bool) -> bool {
         let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
         self.spot_beside(need, facing)
-            || self.spot_on_side(need.station, edge, start_s, fwd, slots, None, None, Fit::Tight, Walk::Throat).is_some()
+            || self.spot_on_side(need.station, edge, start_s, fwd, slots, facing, None, None, Fit::Tight, Walk::Throat).is_some()
     }
 
     /// Whether a crossover on the arrival side for `need` has room for another beside it (the facing leg where `facing`).
@@ -1060,12 +1075,12 @@ impl Network {
     }
 
     /// Whether `spot_at_step` finds a tight spot at `st` or on any way on from it (`any_steps`); `seen` is the pieces walked.
-    fn spot_on_any_way(&self, st: WalkStep, station: u32, seen: &mut Vec<u32>) -> bool {
+    fn spot_on_any_way(&self, st: WalkStep, station: u32, facing: bool, seen: &mut Vec<u32>) -> bool {
         let len = self.edge_len[st.edge as usize];
         if self.edge_tracks[st.edge as usize] < 2 || !(0.0..=len).contains(&st.start_s) {
             return false;
         }
-        let (spot, ends) = self.spot_at_step(&st, station, None, None, Fit::Tight);
+        let (spot, ends) = self.spot_at_step(&st, station, facing, None, None, Fit::Tight);
         let dist = st.dist + if st.fwd { len - st.start_s } else { st.start_s };
         if spot.is_some() || ends || dist > THROAT_MAX_M + 1e-6 || seen.len() >= WALK_LEGS {
             return spot.is_some();
@@ -1077,7 +1092,7 @@ impl Network {
             seen.push(edge);
             let (fwd, host) = (w == 0, self.is_crossover_host(edge));
             let start_s = if fwd { 0.0 } else { self.edge_len[edge as usize] };
-            let ok = self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist, host }, station, seen);
+            let ok = self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist, host }, station, facing, seen);
             seen.pop();
             ok
         })
