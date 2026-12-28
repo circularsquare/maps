@@ -62,7 +62,15 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/move_plan.rs`: pending built-track/station moves
 - `net/paths.rs`: line construction checks, loop-back search, projections and splits
 - `net/service.rs`: service rows, train slots, hours
-- `net/spread.rs`: station platform spread and S-curve caps
+- `net/spread.rs`, `net/spread/`: station platform spread and S-curve caps
+- `net/corridor.rs`: which tracks carry on unchanged across a plain joint
+- `net/cycle.rs`, `net/propose.rs`: the full round-trip route search, and the crossovers it proposes
+- `net/turn_end.rs`, `net/xo_room.rs`: a turning end's platforms and crossovers, and the room a crossover needs
+- `runs.rs`, `ring.rs`: each run's stop list, and the ring of an open line's stops
+- `ends.rs`, `lateral.rs`: where laid track's ends meet the rails across a node, and the stored sideways profiles
+- `stubturn.rs`, `shunt.rs`: trains reversing on one-way track, and partway past a switch
+- `daily.rs`: exact daily train times
+- `invariants.rs`: runtime checks of the track model
 - `net/stations.rs`: station/platform records and checks
 - `net/steps.rs`: shared built-track train step composition and cache (`Network::train_steps`, `StepCache`)
 - `net/store.rs`: storage, stable ids, edge/line/bus/ferry reads
@@ -93,6 +101,10 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `vias.rs`: rail line waypoints and routed hops
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
+- `world/ops.rs`, `world/history.rs`: applying edit ops, committing them with their charge and undo history
+- `world/settle.rs`, `world/reroute.rs`, `world/impact.rs`: settling lines after an edit, rerouting them, and which lines it affects
+- `world/load.rs`: steps a load runs on an older save
+- `world/join.rs`, `world/put_back.rs`: joining pieces across plain joints, and taking back a click by its inverse
 - `world/remap.rs`: `TrackRemap` and `JoinPart` carrying paths, platforms, waypoints and run stops across splits, joins and anchor cuts
 
 ### src/track/wasm/
@@ -154,6 +166,10 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `vias.rs`: rail waypoint placement and removal
 - `reach.rs`: distances along directed track from a picked point
 - `wedge.rs`: tapering wedge and drawn platforms
+- `polylines.rs`: the map's finished track geometry
+- `turns.rs`: where a rail line's crossovers come from
+- `mend.rs`: one free mend of the lines an old save left broken
+- `invariants.rs`: the runtime checks for the clock worker
 - `world_data.rs`: frames, side, time zones, water, terrain, streets, roads
 
 ### src/demand/
@@ -162,11 +178,12 @@ Behind feature `demand` (on in the app build).
 
 - `mod.rs`: demand root and pipeline overview
 - `alloc.rs`: native counting allocator
-- `api.rs`: `DemandApi`, commute worker API
+- `api.rs`, `api/`: `DemandApi`, commute worker API
+- `border_slice.rs`: the fixed border-commuter slice for job hubs across a border
 - `busmerge.rs`: merging consecutive close bus stops
 - `cross.rs`: offline everyday outings across zone lines, border factors and commute reaches
 - `days.rs`: weekend and superholiday factors, from the purpose rows
-- `everyday.rs`, `everyday/drives.rs`: `EverydayApi`, home-based outings and car drives
+- `everyday.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, selections and the zone destination draw
 - `half.rs`: scaled 16-bit half-float tables
 - `intercity.rs`, `intercity/api.rs`, `intercity/exports.rs`, `intercity/build.rs`, `intercity/setup.rs`: `IntercityApi`, `MarketPacks`, WASM exports, setup
 - `intercity/market.rs`, `intercity/pass.rs`, `intercity/logsum.rs`, `intercity/costs.rs`, `intercity/drives.rs`, `intercity/borders.rs`: solve, windowed pass, logsums, costs, drives, borders
@@ -329,6 +346,8 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `carryLoads.ts`, `openingDay.ts`: load carryover, opening day
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
+- `modes.ts`, `capacityKinds.ts`: the list of transit modes, and what limits each capacity resource, in words
+- `guide.ts`, `crossings.ts`, `worldTotals.ts`: the tutorial cards, named crossings, and the world as one place
 - `fleets.ts`: the kinds of vehicle owned, which one a line draws on, and each one's stock
 - `trainPicks.ts`: the train types the line panel offers, with their names, icons and colours (test: `trainPicks.test.ts`)
 - `trackSpecs.ts` comes from the simulation's `TRACK_SPECS`, `TRAIN_TYPES` and their `NEXT_` variants. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
@@ -362,6 +381,9 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokeCheck.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, the check that they paint, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge
+- `networkEdges.ts`, `networkLines.ts`, `networkStations.ts`, `networkMarks.ts`: the builder's track, line, station and mark parts
+- `networkTypes.ts`, `networkEval.ts`: the buffer types, and the page's readers of the buffers
+- `trackStrokes.ts`, `bandConstants.ts`, `strokeWidth.ts`: stroke building, band layout and stroke widths
 - `corridors.ts`, `corridors.test.ts`: which track runs beside which, sampled every 25 m, for the network diagram
 - `runRows.ts`, `lineRows.ts`: per-run track rows (`backPathOf`, `runsOnTrack`, `runWindowsOf`)
 - `trainSlots.ts`, `profiles.ts`: GPU train-table slots and timetable profile indices
@@ -392,7 +414,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `trackReach.ts`, `reachColour.ts`: track toolbar eyedropper, pin, worker read and the pointer's distance; its color scale
 - `clickMap.ts`, `pick.ts`, `trackPick.ts`, `cellIndex.ts`, `snapIndex.ts`: patched pick map and spatial pick/snap grids
 - `ghostLocal.ts`, `lineAhead.ts`, `aheadShow.ts`, `lineToolAhead.ts`, `stationAhead.ts`: local tangent ghost and ahead-of-worker strokes
-- `stationTool.ts`, `stationAuto.ts`, `stationSnap.ts`, `stationFree.ts`, `stationPort.ts`, `stationDraw.ts`: station tool modes (auto, snap, open ground, port, polygon draw)
+- `stationTool.ts`, `stationAuto.ts`, `stationSnap.ts`, `stationFree.ts`, `stationPort.ts`: station tool modes (auto, snap, open ground, port)
 - `edgeEdit.ts`, `nodeDrag.ts`, `dragHandles.ts`, `endMarkers.ts`, `movePlan.ts`: PI/node/platform drags and built-track move plans
 - `blueprintBox.ts`: Select drag box, move, rebuild highlights
 - `fareZoneTool.ts`, `fareZoneCells.ts`: fare-zone paint tool and cell overlay
@@ -446,8 +468,8 @@ Network diagram (docs/ui-diagram.md).
 - `Achievements.tsx`, `Guide.tsx`, `ripple.ts`: achievement toasts (`achievements.css`), tutorial card and ripple (`guide.css`)
 - `DemandSelector.tsx`, `DiagramButton.tsx`, `Search.tsx`, `FindInput.tsx`, `HelpPanel.tsx`, `ZoomButtons.tsx`: map controls, search, help, zoom
 - `LoadingScreen.tsx`, `DemandStopped.tsx`, `FiguresStopped.tsx`, `ModelStopped.tsx`, `MemoryWarn.tsx`, `BasemapNote.tsx`, `NewVersion.tsx`, `InstallBanner.tsx`: loading, error, memory and install prompts
-- `Debug.tsx`, `Spinner.tsx`, `Modal.tsx`, `ColourPicker.tsx`, `widgets.tsx`, `bullet.ts`: debug readout, modal, colour picker, controls, SVG bullets
-- `locate.ts`, `keys.ts`, `hideUi.ts`, `tip.ts`, `blurHold.ts`, `scroller.ts`: camera locate, keys, F2 hide, `data-tip`, scroll
+- `Debug.tsx`, `Spinner.tsx`, `Modal.tsx`, `ColourPicker.tsx`, `widgets.tsx`, `src/game/bullet.ts`: debug readout, modal, colour picker, controls, SVG bullets
+- `locate.ts`, `src/game/keys.ts`, `hideUi.ts`, `tip.ts`, `src/game/blurHold.ts`, `scroller.ts`: camera locate, keys, F2 hide, `data-tip`, scroll
 - `useClockQuery.ts`, `updates.ts`, `style.css`, `zenmaru.css`: clock query hook, release notes, theme tokens, font slices
 
 #### inspector/
@@ -455,7 +477,7 @@ Network diagram (docs/ui-diagram.md).
 - `Inspector.tsx`: selection dispatcher
 - `StationInspector.tsx`, `StationUpgrades.tsx`, `PlatformPicture.tsx`, `ComplexMap.tsx`, `StationTimetable.tsx`: station panel, upgrades, platforms, complex map, departures
 - `LineInspector.tsx`, `BusInspector.tsx`, `LineTitle.tsx`, `LineGroup.tsx`, `LineMoney.tsx`, `LineTopSpeed.tsx`, `LineProfile.tsx`, `schedule.tsx`: rail/bus/ferry panels, schedule, profile
-- `StopChip.tsx`, `ExactStops.tsx` (+ `exactRows.ts`, its DOM-free `line_visits` readers), `stopOnly.tsx`, `stopRowGuess.ts`, `RenameStops.tsx`, `RelatedStops.tsx`: stop chips, exact stops, rename, related diagram
+- `StopChip.tsx`, `ExactStops.tsx` (+ `src/game/exactRows.ts`, its DOM-free `line_visits` readers), `stopOnly.tsx`, `src/game/stopRowGuess.ts`, `RenameStops.tsx`, `RelatedStops.tsx`: stop chips, exact stops, rename, related diagram
 - `BusStopInspector.tsx`, `BusConnections.tsx`, `GroupInspector.tsx`: bus stop place and line group panels
 - `SchedulePanel.tsx`, `MareyChart.tsx`, `mareyShare.ts`, `TrainTable.tsx`, `ttRows.ts`, `TrainMove.tsx`, `trainPick.ts`, `lineTrips.ts`, `lineMarks.ts`: timetable, Marey chart, train table, moves
 - `CrowdingPanel.tsx`, `CrowdingUpgrades.tsx`: crowding breakdown and upgrades
@@ -463,7 +485,7 @@ Network diagram (docs/ui-diagram.md).
 - `TrackInspector.tsx`, `JunctionInspector.tsx`, `PieceLimit.tsx`, `MovePlanActions.tsx`, `ConstructButton.tsx`: track/junction panels, speed limit, move plan, construct
 - `CityInspector.tsx`, `CityDetails.tsx`, `AllCitiesView.tsx`, `CountryView.tsx`, `HomeButton.tsx`, `TripGraph.tsx`: city, world, country views, trip-length chart
 - `CommutersInspector.tsx`, `ClosestStations.tsx`, `PurposeBreakdown.tsx`, `PurposeSplit.tsx`: commuter selection, nearest stations, purpose charts
-- `TripInspector.tsx`, `MarketTrip.tsx`, `RouteParts.tsx`, `tripText.ts`: local/regional trip explorer
+- `TripInspector.tsx`, `MarketTrip.tsx`, `RouteParts.tsx`, `src/game/tripText.ts`: local/regional trip explorer
 - `AchievementsView.tsx`, `NameEdit.tsx`, `titleEditor.ts`: full achievements view, inline rename, and when a line's or group's title editor closes
 
 ### src/workers/
@@ -503,6 +525,8 @@ Network diagram (docs/ui-diagram.md).
 
 #### Other workers and helpers
 
+- `railPolylines.ts`, `clockPatchLines.ts`, `clockInvariants.ts`: the sim's drawn geometry, line patches and runtime checks in the clock worker
+- `crowdRefusal.ts`, `oneRead.ts`: refused crowding calls, and one read at a time from the clock worker
 - `commuters.worker.ts`, `commutersProtocol.ts`: commuter bubble sums
 - `realRoute.worker.ts`: real-network A* router and fitter
 - `diagram.worker.ts`, `ferryWater.worker.ts`, `placeSearch.worker.ts`: diagram layout, ferry water, sharded place search
@@ -565,6 +589,10 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 ### Bookkeeping and agents
 
 - `tasks.py`, `handoff.py`, `asks.py`, `reports.py`, `brief.py`: task ledger, board, asks, reports, task briefs and worker starts
+- `builder.py`, `worker_allowlist.py`: Claude builders run as subagents, and the commands a code worker may run
+- `goals.py`, `tell.py`: Anita's goals, and orchestrator messages for the board
+- `../board/`: Anita's board page (`build.py` writes its data) and the watch over its inbox (`watch.py`)
+- `../mcp/`: local MCP server for an outside agent to play the game through the pointer and UI
 - `startlist.py`: what can start now (agents still working, Up next tasks to launch, tasks to plan), for the board watch's lines.
 - `recurring.py` files the watchdog's rule-file prune and code health review when due and deduplicates nightly failure tasks by key.
 - `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, or Astra on Neon's reviewed builds; Opus when that one fails) that `agent-tree.mjs finish` runs before archiving. Worker runners also ask the other model once per task on the run's first `Fate: done` draft.
@@ -597,6 +625,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `ops/next_orchestrator.py`, `ops/next_gemini_orch.py`, `ops/orch_watchdog.py`: orchestrator rollover and watchdog
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
+- `ops/nightly_backup.py`, `ops/pack_integrity.py`: nightly world data backup, and whether a registry and market rows fit a packs folder
 - `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
 - `aws/bench.py`, `aws/guard.py`, `aws/daily_fuzz.py`, `aws/daily_task.ps1`: AWS timing runs (Anita's account), hook guard, daily fuzz
 - `aws/awslib.py`, `aws/launch.py`, `aws/bucket.py`, `aws/bundle.py`, `aws/seed.py`, `aws/wavepack.py`, `aws/land.py`, `aws/status.py`, `aws/teardown.py`, `aws/userdata/`: retired spot-build flow (refuses calls)
@@ -642,6 +671,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `world_run.py`, `solve_stage.py`, `run_redirect.py`, `built_dirs.py`: region-by-region pipeline runner (`build`, `solve`, `rebuild`, `stop`, `status`), staged joint solves, scratch-tree path redirection, and `data/built/res9` / `data/built/pairs` paths
 - `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`: registry, boxes, outlines, aliases, successors, realms
 - `intercity.py`, `cross_everyday.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings and border factors
+- `borders.py`, `run_report.py`: national border factors, and `world_run.py`'s text for people
 - `world_field_build.py`, `world_field.py`, `longhaul.json`: global H3 r5 market field and trip parameters
 - `census_targets/` stores raw home-to-work counts between registered packs. `write.py <cc>` remaps a download after the pack set changes. `between(cc, packs)` counts both ends in the requested area and applies the work pack’s solved share only for sources that include home workers.
 - `fit_board.py` measures the survey and census comparisons for live packs and candidate solves. `tools/fitboard/index.html` reads its `fit.json` at `/twfit/`. See [Commute fit board](world-run.md#commute-fit-board).
