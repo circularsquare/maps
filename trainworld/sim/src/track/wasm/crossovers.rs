@@ -127,7 +127,7 @@ impl TrackApi {
         let s = self.w.net.crossover_span(e, clicks, slots, fit)?;
         let net = &self.w.net;
         let fwd = s[0] <= s[1];
-        let ((nd0, _, _, at0), (nd1, _, _, at1)) = (net.split_plan_at(e, s[0])?, net.split_plan_at(e, s[1])?);
+        let ((nd0, at0), (nd1, at1)) = (net.split_joint(e, s[0])?, net.split_joint(e, s[1])?);
         let off = |slot: usize, at: f64| {
             let o = net.track_off_at(e, net.edge_recs[e as usize].recs()[slot].key, at);
             o.on_copy(fwd).own_line_m()
@@ -151,7 +151,7 @@ impl TrackApi {
         }
         net.split_point_ok(a_edge, a_s, Some([0, 0]))?;
         net.split_point_ok(b_edge, b_s, Some([0, 0]))?;
-        let ((ma, _, _, at_a), (mb, _, _, at_b)) = (net.split_plan_at(a_edge, a_s)?, net.split_plan_at(b_edge, b_s)?);
+        let ((ma, at_a), (mb, at_b)) = (net.split_joint(a_edge, a_s)?, net.split_joint(b_edge, b_s)?);
         let [(o_a, ax, ay, th_a), (o_b, bx, by, th_b)] = [(a_edge, at_a), (b_edge, at_b)].map(|(e, s)| {
             let key = net.edge_recs[e as usize].recs()[0].key;
             let (x, y, _) = net.track_pos_at(e, key, s);

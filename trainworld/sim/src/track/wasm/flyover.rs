@@ -535,7 +535,7 @@ impl TrackApi {
                 // back along the route from J3, and toward the main square to it
                 let b = (-psi.cos(), -psi.sin());
                 let m = (psi.sin(), -psi.cos());
-                let mut split: Option<(NodeData, EdgeData, EdgeData)> = None;
+                let mut can_cut = false;
                 for &(beside, swing) in &LEGS {
                     enum TryShape {
                         NoFit,
@@ -604,14 +604,14 @@ impl TrackApi {
                             got
                         };
                         let Some((v, s_x)) = found else { return TryShape::NoFit };
-                        if split.is_none() {
-                            let Ok((nd3, first3, second3)) = net.split_plan(e, t) else {
+                        if !can_cut {
+                            let Ok((nd3, _)) = net.split_joint(e, t) else {
                                 return TryShape::SkipSpot;
                             };
                             if nd3.level != level || (nd3.x - x).hypot(nd3.y - y) > 0.01 * k {
                                 return TryShape::SkipSpot;
                             }
-                            split = Some((nd3, first3, second3));
+                            can_cut = true;
                         }
                         tries += 1;
                         let at_j: Vec<u32> = net.ports_at(j).ends().iter().map(|&c| c >> 1).collect();
@@ -634,10 +634,10 @@ impl TrackApi {
                     };
                     let (j3, e3b, leg_e) = *alloc.get_or_insert_with(|| (self.w.net.alloc_node(), self.w.net.alloc_edge(), self.w.net.alloc_edge()));
                     let saved_ids = *ids;
-                    let (_, first3, second3) = split.as_ref().unwrap();
+                    let Ok((_, first3, second3)) = self.w.net.split_plan(e, t) else { continue 'search };
                     let built = build_flyover(
                         &self.w.net, j, re, &route, &joined, plain_out, crossing_out,
-                        (j3, e3b, leg_e), (e, t, f, d3, first3.clone(), second3.clone()),
+                        (j3, e3b, leg_e), (e, t, f, d3, first3, second3),
                         (&shape, shift), stored, ids,
                     );
                     if let Some(more) = built {
