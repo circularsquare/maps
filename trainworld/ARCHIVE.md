@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7171 [P3] {L:timetables} Trains vanish when a timetable is set (2026-12-27): closed without code: not reproducible: one report from 12-18 on a 12-15 beta, no save, none like it since. What it describes changed in 0.5.1 and 0.5.2 (T-7137, 8d74f8ea4, 2bb86e512). Reopen on a save; the switchback half is T-7125.
+- T-8079 [P1] {L:small-fixes} Status shows how long builds take and wait (2026-12-27): handoff.py status has one line with the median time of a tree's first test build, one after a rebase and a later one, and the median wait for cores. Slow builds are flagged. Close check (Neon): done.
 - T-8087 [P2] {L:small-fixes} No compile check just before a filtered test (2026-12-27): closed without code: agent_cargo.py skipped the check before filtered tests already (T-7804); builders ran it themselves because their brief still said so. The brief now says to run a test alone, and check once at the end.
 - T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height (2026-12-27): On 8800 and dev builds, an edit that changes the height of track it didn't touch by over 5 cm is noted, the way a sideways move is. Close check (Neon): done. goal T1 still untrue: I3 only reports moves on 8800/dev builds rather than preventing them, and passing-track/layout edit coverage still awaits T-8017, T-8050 and T-7781; held by T-6606.
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct (2026-12-27): One struct replaces the ordered setters and their stored copies. Riders are the same to the last digit. Close check (Neon): done.
