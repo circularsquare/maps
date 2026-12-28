@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint on unjoined track gets its answer at once
+- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint on unjoined track gets its answer at once (taking, 2026-12-28, agent t7805)
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -109,9 +109,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8142 [P2] {L:edit-speed} {after:T-7805} A waypoint behind blueprint track doesn't freeze the game
   - Context: Counted in T-8115, on master too: on the big save a waypoint on a blueprint way round takes 573-610 G on line 227 (110-165 s) and 600-773 G on line 35. With only its middle built, line 227 wasn't done after 20 minutes. notes/T-8115.md.
   - Goal: Such a waypoint takes about as long as one on built track
-- T-8143 [P2] {L:edit-speed} Count a waypoint on built against blueprint track (taking, 2026-12-28, agent t8142c)
-  - Context: Step 1 of notes/T-8142-plan.md: is a waypoint on a wholly blueprint way round dearer than one on the same track built? Settles whether that half of T-8142 is T-8125's. Counting only, tree t8142c, no code.
-  - Goal: One table for lines 227 and 35 on the big save, both ways
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -122,7 +119,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them (taking, 2026-12-28, agent t8057)
+- T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
@@ -248,11 +245,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules
-  - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
-  - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
-  - Other: Plan: notes/T-7999-plan.md
-- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures
+- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures (taking, 2026-12-28, agent t8002)
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
@@ -374,16 +367,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle (taking, 2026-12-28, agent stack20)
-  - Context: Landing 1 built in the cloud (b1e630a66 on tw/t8050, notes/T-8054.md on its branch), suites passed; review, the count on the held saves, t6205, edit-work and a game look here. Its landings 2 and 3 aren't needed (T-8106's plan).
-  - Goal: No edit asks how a line's end is stored
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
-- T-8065 [P3] {L:track-simplify} {after:T-8054} A line's way back keeps no second stop list
+- T-8065 [P3] {L:track-simplify} A line's way back keeps no second stop list
   - Context: From the 12-27 study of fixes (T-7902, T-7500, T-7508, T-7554, T-7661). RoutedBack.stops repeats what return_rows works out, and readers that mean one way match the merged LineData.stops. The app shows one row per merged stop, so that contract is settled first. Needs a plan by the track lead, starting with a count of readers. Opus. Takes in T-7669: each lap stops at a listed station on every pass where its own track has a platform (lap_stops, since T-7661); every_pass goes; a loop drawn against a one-sided platform came out four laps long; notes/T-7661-check.md point 6, notes/T-7661-decisions.md.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
-- T-8106 [P3] {L:track-simplify} {after:T-8054} A waypoint stays after the stop before it
+- T-8106 [P3] {L:track-simplify} A waypoint stays after the stop before it
   - Context: {after:T-8054} Landing A of notes/T-8106-plan.md, accepted by the track lead and checked, both folded in at its top. Building in the cloud (builder 2) since 12-28 07:21 on its T-8054; held-saves, edit-work, the save tests and the game run here.
   - Goal: One short rule finds a waypoint's place, and a one way loop can be turned round past any waypoint
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
@@ -408,9 +398,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
-- T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
-  - Context: Her 12-20 yes (a-2026-12-20-25): 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a loop run both ways the click already takes one way off, but the hover gives no hint, and a stop left on the way out can't be set back (wasm/lines.rs). One-way loops need nothing.
-  - Goal: Shift-click makes a stop one way on any line, loops included
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
@@ -419,7 +406,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
-- T-7783 [P2] {L:track-rework} {after:T-8054} One message adds, drops or moves a stop or waypoint
+- T-7783 [P2] {L:track-rework} One message adds, drops or moves a stop or waypoint
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
@@ -460,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing
   - Context: Landing 2 of notes/T-8132-plan.md {after:T-8132}: a line end short of room to turn runs on by half a platform at most (realshared.py), so 13 lines still don't fit. Lift the limit only, no bend rule; then build 11 cities with lines left out and five complete ones (about 17 min, mine), and look at ends moved over 100 m.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8141 [P2] {L:real-networks} A real network's end track keeps its bends (taking, 2026-12-28, agent t8141)
+- T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
   - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 - T-8145 [P2] {L:real-networks} New cities' lines have real names, colors and sides

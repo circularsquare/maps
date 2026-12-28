@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too (2026-12-28): On a loop run both ways, shift-click makes a stop one way and back, with the same hints as on other lines. On any line the stop goes back where it was; before, it or another stop could end up in the wrong place. Close check (Astra): done.
+- T-8054 [P1] {L:track-simplify} Edits name a stop by its place in the circle (2026-12-28): Moving or removing a stop on an open line changes that one stop; loops still keep a copy of their first stop (T-8055). Nothing changes for a player. Close check (Astra): done.
+- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules (2026-12-28): Maglev can be built as its own kind of track, with its own stations and trains that run at up to 600 km/h, at the plan's prices; old saves open unchanged. Close check (Neon): done.
+- T-8143 [P2] {L:edit-speed} Count a waypoint on built against blueprint track (2026-12-28): Counted: a waypoint off the line costs 400-660 G with the way round built, 510-750 G as blueprint; T-8125's to cure.
+- T-7323 [P3] {L:checks} Take the two Helium reads out of the close check (2026-12-28): The two extra Helium reads are gone from the close check (Anita, 12-28). Close check (Neon): done.
+- T-8093 [P1] {L:landings} Full tests run in the cloud count for a landing (2026-12-28): The full tests of a sim/ change run on GitHub's machines, at most 10 a day, and this computer runs them only when GitHub gives no pass. Close check (Neon): done.
 - T-8138 [P2] {L:real-networks} Why two city lines have no room to turn (2026-12-28): Both lines lose the bend before their last stop when the network is built (trace.rs drops points it can't round, with no limit on how far it strays), so the end track is too short for a crossover. The fix is its own task. notes/T-8138.md.
 - T-8139 [P2] {L:landings} A finished builder's run ends though a game is open (2026-12-28): A Codex builder's report arrives at most half a minute after it is written, and games it left open in its tree are closed. Close check (Neon): done.
 - T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text (2026-12-28): A landing is never refused because of some program's command line. Close check (Neon): done.
