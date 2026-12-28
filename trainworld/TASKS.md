@@ -76,7 +76,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-7229 [P3] {L:edit-speed} Automatic turnback crossovers wait as blueprint nodes
+- T-7229 [P3] {L:edit-speed} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-28, agent t7229)
   - Context: No design does all of it and leaves the code simpler. The simplest cuts the track at every click and deletes planned junctions, at the price of slower clicks on busy track. First count that price: notes/T-7229-plan3.md, landing 1, checked. Then it goes to Anita with the numbers.
   - Goal: A stop click on a busy trunk laying a turnback no longer reworks trains until leaving Edit stops; passing loops and planned track leave trains alone until Construct.
   - Other: notes/T-7229-diagnosis3.md lists the places. Design: notes/T-7229-design2.md, option 2 (Anita 12-27, 'ok yes lets do neat': a planned crossover is a real junction from the start); a fresh plan first, stop if it leaves the code no simpler. Passing loops and planned track too (from T-7244, her yes 12-20: 'if it simplifies / makes things more consistent'). Old code: scratch/treesweep-2026-12-23/t7229 Plan: notes/T-7229-plan3.md
@@ -87,7 +87,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} A waypoint on unjoined track gets its answer at once (taking, 2026-12-28, agent t7805)
+- T-7805 [P2] {L:edit-speed} A waypoint on unjoined track gets its answer at once
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -342,7 +342,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track (taking, 2026-12-28, agent t6187b)
+- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track
   - Context: Her 12-11 playtest. By reading, ordinary two-track curves can't disagree any more (notes/T-6187.md). What's left: with 3 or more tracks, or tracks further apart, ghost_tangent in stroke.rs uses the plain smallest radius and the worker route_min_radius. One line, then one look at a tight U-turn, two tracks and four. After T-7999.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
