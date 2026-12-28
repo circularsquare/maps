@@ -12,6 +12,7 @@ import { stationDemand } from "../../game/demand";
 import { countryAt, rowIn } from "../../game/holidays";
 import { shapeOf } from "../../game/lineShapeState";
 import { runStops } from "../../game/lineRuns";
+import { loopDirStop, loopViaStop } from "../../game/turnedLine";
 import { stationNodes } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { compass } from "../../game/oneTrack";
@@ -158,10 +159,13 @@ function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
   return { axis, deps };
 }
 
-/** Direction text for a single departure: "to <Terminus>" or "via <Next stop>" for loops. */
-export function depDirection(w: WorldView, l: LineInput, st: LineStats, run: number, k: number): string {
+/** Direction text for a single departure (or a direction as a whole when `k` is omitted): "to <Terminus>" or "via <Next stop>" for loops. */
+export function depDirection(w: WorldView, l: LineInput, st: LineStats, run: number, k?: number): string {
   const stops = runStops(l.stops, st.backRun, run);
-  const station = stopLabel(w, stops[st.loop ? k + 1 : stops.length - 1] ?? "");
+  const id = st.loop
+    ? (k === undefined ? loopDirStop(l.stops, stops, st) : loopViaStop(l.stops, stops, st, k))
+    : (stops[stops.length - 1] ?? "");
+  const station = stopLabel(w, id);
   return st.loop ? t("schedulePanel.via", { station }) : t("schedulePanel.to", { station });
 }
 

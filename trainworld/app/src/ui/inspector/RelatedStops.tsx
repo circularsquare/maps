@@ -72,11 +72,13 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
   const answer = useClockQuery({ what: "lineRelated", line: l.num }, [l.num, w.version], (d) => ({ line: l.num, groups: decodeRelated(d) }));
   const rowOf = new Map<number, number>();
   turnRows?.forEach((r, k) => r.occ.forEach((j) => rowOf.set(j, k)));
-  const lastS = turnRows ? stopS[turnRows[turnRows.length - 1].i] : Infinity;
+  const firstS = turnRows?.length ? stopS[turnRows[0].i] : 0;
+  const lastS = turnRows?.length ? stopS[turnRows[turnRows.length - 1].i] : Infinity;
   // T-3050: rows listed before the walk's first stop (a loop above the stem) lie a lap earlier along the line
   const lap = stopS[stopS.length - 1] ?? 0;
-  const leadS = turnRows?.find((r) => r.lead) ? stopS[turnRows.find((r) => r.lead)!.i] : Infinity;
-  const shift = (s: number) => (s <= lastS + 1 ? s : s >= leadS - 1 ? s - lap : null);
+  const leadRow = turnRows?.find((r) => r.lead);
+  const leadS = leadRow ? stopS[leadRow.i] : Infinity;
+  const shift = (s: number) => (leadRow ? (s <= lastS + 1 ? s : s >= leadS - 1 ? s - lap : null) : s >= firstS - 1 && s <= lastS + 1 ? s : null);
   const groups: RelatedGroup[] = (answer?.line === l.num ? answer.groups : []).flatMap((g) => {
     if (!turnRows) return [g];
     const s0 = shift(g.sL0);
@@ -164,6 +166,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
       </li>
     );
   });
+  if (after && turnRows && n > 0) rows.push(after(n - 1));
   return (
     <div class="related" style={{ "--c": colour, "--gw": W + "px", "--spine": lay.spineX + "px", paddingTop: geo.pad[0] + "px", paddingBottom: geo.pad[1] + "px" }}>
       {listH > 0 && <svg class="related-draw" width={W} height={listH + geo.pad[0] + geo.pad[1]}>

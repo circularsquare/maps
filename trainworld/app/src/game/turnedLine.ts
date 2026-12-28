@@ -15,12 +15,21 @@ export function partwayReversals(st: Pick<LineStats, "loop" | "reversals" | "end
   return st.loop === "balloon" && r.length === 1 && !st.endTurns?.length ? [] : r;
 }
 
+/** One hop belonging to a turned row's stretch, with its direction down the list. */
+export interface TurnHop {
+  gap: number;
+  /** true when the hop runs up the list (from a lower row to an upper row) */
+  reverse: boolean;
+}
+
 /** One row of a turned line's stop list. */
 export interface TurnRow {
-  /** the stop index of the station's first pass, which its time and stretches belong to */
+  /** the stop index of the station's first pass (in row order), which its time and stretches belong to */
   i: number;
   /** every stop index of the station (the stem is passed twice, a loop's stations once) */
   occ: number[];
+  /** every hop (`0..stops.length-2`) belonging to this row's stretch, each with its direction down the list */
+  gaps: TurnHop[];
   first: boolean;
   last: boolean;
   /** the station is a loop's own, drawn in its bend (its dot's fill is `LineStats.oneWayAt`'s, T-3122) */
@@ -38,45 +47,75 @@ export interface TurnedLine {
   /** a loop past the first or last row, with no station on it */
   tipTop: boolean;
   tipBottom: boolean;
-  /** T-3050: the stop index the first row's walk starts at, when that is not the line's first stop (a loop at the top) */
+  /** T-3050: the stop index the first row's walk starts at, when that is not the line's first stop (a loop at the top or closed on the stem) */
   start?: number;
   /** T-3050: the loop past the stem's top has stations of its own (the rows above the stem's first station) */
   topLoop?: boolean;
 }
 
 /**
- * The stops of a one-way closed line read as a stem and the loop at its end: the line goes out over
- * the stem, round the loop, and back over the stem, so its walk (the stops less the closing one,
- * taken round) turns straight back at the stem's end. Null for any other line (an open line, a
- * ring, a loop run both ways) and for a walk that does not read that way.
+ * Walk every hop `0..stops.length-2` once and give each to one row: an adjacent hop goes to the upper
+ * row; a non-adjacent bend hop goes to the row just before the bend closes. Each hop records whether
+ * it runs up the list (`reverse: a > b`). Also marks the single row that holds the "Open loop" button.
  */
-export function turnedLine(stops: readonly string[], st: Pick<LineStats, "loop" | "oneWay"> & Partial<Pick<LineStats, "reversals">>, topFirst?: (a: string, b: string) => boolean): TurnedLine | null {
+function finalizeTurned(res: TurnedLine, stops: readonly string[]): TurnedLine {
+  const { rows, tipTop, tipBottom } = res;
+  const rowOf = new Map(rows.map((r, k) => [stops[r.i], k]));
+  const m = stops.length - 1;
+  for (let gap = 0; gap < m; gap++) {
+    const a = rowOf.get(stops[gap]), b = rowOf.get(stops[gap + 1]);
+    if (a === undefined || b === undefined) continue;
+    const k = Math.abs(a - b) === 1 ? Math.min(a, b) : a === rows.length - 1 ? a : Math.max(0, a - 1);
+    rows[k].gaps.push({ gap, reverse: a > b });
+  }
+  const turnRow =
+    rows.find((r) => r.arc && !r.once) ??
+    (tipBottom ? rows[rows.length - 1] : tipTop ? rows[0] : rows[rows.length - 1]);
+  turnRow.turn = true;
+  return res;
+}
+
+/**
+ * The stops of a closed line read as a stem and the loop at its end (one way or both ways): the line
+ * goes out over the stem, round the loop, and back over the stem, so its walk (the stops less the
+ * closing one, taken round) turns straight back at the stem's end. Null for any other line (an open
+ * line, a ring) and for a walk that does not read that way.
+ */
+export function turnedLine(stops: readonly string[], st: Pick<LineStats, "loop"> & Partial<Pick<LineStats, "oneWay" | "reversals">>, topFirst?: (a: string, b: string) => boolean): TurnedLine | null {
   const n = stops.length;
-  if (!st.loop || !st.oneWay || n < 4 || stops[0] !== stops[n - 1]) return null;
+  if (!st.loop || n < 4 || stops[0] !== stops[n - 1]) return null;
   const c = stops.slice(0, n - 1), m = c.length;
   // T-3099: the stops alone can't tell a loop past a station from a turn back there (an out-and-back
   // list in Exact edits reads as a loop at each end); a station where the trains reverse is never on a loop.
   // The walk's closing stop is its first: a circle goes on round there, a balloon turns back.
   const turnsAt = (i: number) => (i === 0 ? st.loop !== "circle" : !!st.reversals?.includes(i));
   const both = loopsBothEnds(stops, c, turnsAt, topFirst);
-  if (both) return both;
+  if (both) return finalizeTurned(both, stops);
   const at = (k: number) => c[((k % m) + m) % m];
   const backs: number[] = [];
   for (let k = 0; k < m; k++) if (at(k - 1) === at(k + 1)) backs.push(k);
   if (!backs.length || backs.length > 2) return null;
   const loopAt = (k: number) => !turnsAt(((k % m) + m) % m);
-  const row = (k: number, first: boolean, last: boolean): TurnRow => {
-    const i = ((k % m) + m) % m;
-    const occ = stops.flatMap((s, j) => (s === c[i] ? [j] : []));
-    return { i, occ, first, last, once: occ.length === 1 && !turnsAt(i) };
+  const makeRows = (s0: number, total: number, isLoop: (r: number) => boolean): TurnRow[] => {
+    const wrapped = s0 + total - 1 >= m;
+    return Array.from({ length: total }, (_, r) => {
+      const i = (s0 + r) % m;
+      const occ = stops.flatMap((s, j) => (s === c[i] ? [j] : []));
+      const row: TurnRow = { i, occ, gaps: [], first: r === 0, last: r === total - 1, once: isLoop(r) && !turnsAt(i) };
+      if (wrapped && s0 + r < m) row.lead = true;
+      return row;
+    });
   };
   let rows: TurnRow[];
-  let tipTop = false, tipBottom = false;
+  let s0: number;
+  let tipTop = false, tipBottom = false, topLoop = false;
   if (backs.length === 2) {
-    const [a, b] = backs;
+    let [a, b] = backs;
     if (m % 2 || b - a !== m / 2) return null;
     for (let k = 1; k < m / 2; k++) if (at(a + k) !== at(a - k)) return null;
-    rows = Array.from({ length: m / 2 + 1 }, (_, r) => row(a + r, r === 0, r === m / 2));
+    if (topFirst && !topFirst(at(a), at(b))) [a, b] = [b, a];
+    s0 = a;
+    rows = makeRows(s0, m / 2 + 1, () => false);
     tipTop = loopAt(a);
     tipBottom = loopAt(b);
   } else {
@@ -85,16 +124,86 @@ export function turnedLine(stops: readonly string[], st: Pick<LineStats, "loop" 
     while (2 * (p + 1) < m && at(t + p + 1) === at(t - p - 1)) p++;
     const q = m - (2 * p + 1);
     if (q < 2) return null;
-    rows = Array.from({ length: p + 1 + q }, (_, r) => row(t + r, r === 0, r === p + q));
-    rows[p].turn = true;
-    rows[p].arc = "start";
-    for (let r = p + 1; r < p + q; r++) rows[r].arc = "mid";
-    rows[p + q].arc = "end";
-    tipTop = loopAt(t);
+    if (topFirst && !topFirst(at(t), at(t + p))) {
+      s0 = (t + p + 1) % m;
+      rows = makeRows(s0, q + p + 1, (r) => r < q);
+      rows[0].arc = "start";
+      for (let r = 1; r < q; r++) rows[r].arc = "mid";
+      rows[q].arc = "end";
+      tipBottom = loopAt(t);
+      topLoop = true;
+    } else {
+      s0 = t;
+      rows = makeRows(s0, p + 1 + q, (r) => r > p);
+      rows[p].arc = "start";
+      for (let r = p + 1; r < p + q; r++) rows[r].arc = "mid";
+      rows[p + q].arc = "end";
+      tipTop = loopAt(t);
+    }
   }
   if (new Set(rows.map((r) => c[r.i])).size !== rows.length) return null;
-  if (backs.length === 2 && tipBottom) rows[rows.length - 1].turn = true;
-  return { rows, tipTop, tipBottom };
+  return finalizeTurned({ rows, tipTop, tipBottom, ...(s0 !== 0 ? { start: s0 } : {}), ...(topLoop ? { topLoop: true } : {}) }, stops);
+}
+
+/** Loop stations of a turned line, or null if not a turned line with loop stations. */
+function loopStationsOf(
+  lStops: readonly string[],
+  stops: readonly string[],
+  st: Pick<LineStats, "loop"> & Partial<Pick<LineStats, "oneWay" | "reversals">>,
+): Set<string> | null {
+  if (!st.loop || stops.length < 4 || stops[0] !== stops[stops.length - 1]) return null;
+  const turned = turnedLine(lStops, st);
+  if (!turned) return null;
+  const loopStops = new Set(turned.rows.filter((r) => r.once).map((r) => lStops[r.i]));
+  return loopStops.size ? loopStops : null;
+}
+
+/** First loop station reached along `stops` from departure `k` before any turnback, or null if on the loop or heading away. */
+function loopAhead(stops: readonly string[], loopStops: ReadonlySet<string>, k: number): string | null {
+  const m = stops.length - 1;
+  const at = (j: number) => stops[((j % m) + m) % m];
+  if (loopStops.has(at(k))) return null;
+  for (let step = 1; step < m; step++) {
+    const cur = at(k + step);
+    if (loopStops.has(cur)) return cur;
+    if (at(k + step - 1) === at(k + step + 1)) return null;
+  }
+  return null;
+}
+
+/**
+ * Station id for a loop departure's "via" direction label: on a turned line's stem, a departure heading
+ * toward a loop is named by the loop's first stop that way around so the two directions can be told apart;
+ * a departure heading away from the loop, on the loop itself, or on any other loop keeps its next stop.
+ */
+export function loopViaStop(
+  lStops: readonly string[],
+  stops: readonly string[],
+  st: Pick<LineStats, "loop"> & Partial<Pick<LineStats, "oneWay" | "reversals">>,
+  k: number,
+): string {
+  const next = stops[k + 1] ?? "";
+  const loopStops = loopStationsOf(lStops, stops, st);
+  return (loopStops && loopAhead(stops, loopStops, k)) || next;
+}
+
+/**
+ * Station id naming a loop's direction as a whole (for split-stop hover labels and timetable direction headers):
+ * the loop's first stop from the first departure of `stops` that heads toward a loop, else `stops[1]`.
+ */
+export function loopDirStop(
+  lStops: readonly string[],
+  stops: readonly string[],
+  st: Pick<LineStats, "loop"> & Partial<Pick<LineStats, "oneWay" | "reversals">>,
+): string {
+  const loopStops = loopStationsOf(lStops, stops, st);
+  if (loopStops) {
+    for (let k = 0; k < stops.length - 1; k++) {
+      const hit = loopAhead(stops, loopStops, k);
+      if (hit) return hit;
+    }
+  }
+  return stops[1] ?? "";
 }
 
 /**
@@ -139,7 +248,7 @@ function loopsBothEnds(stops: readonly string[], c: string[], turnsAt: (i: numbe
         const rows = idx.map((i, u): TurnRow => {
           const stem = u >= r && u < r + k;
           const occ = stem || i !== 0 ? stops.flatMap((s, j) => (s === c[i] ? [j] : [])) : [0, n - 1];
-          const row: TurnRow = { i, occ, first: u === 0, last: u === idx.length - 1, once: !stem };
+          const row: TurnRow = { i, occ, gaps: [], first: u === 0, last: u === idx.length - 1, once: !stem };
           if (wrapped && s0 + u < m) row.lead = true;
           if (u < r) row.arc = u === 0 ? "start" : "mid";
           else if (u === r) row.arc = "end";

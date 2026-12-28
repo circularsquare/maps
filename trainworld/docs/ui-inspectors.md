@@ -500,13 +500,18 @@ A block with no heading, only a rule above it:
 
 - **A loop** shows each station once, its bar going on past the first and last stops and curving round to the right at both
   ends (its last stop, the first again, stays while stops are edited, holding "Open loop").
-- **A line turned around a loop** shows one row per station (with related lines too, the side bend drawn over its columns),
-  the same rows while its stops are edited, so no list shows every visit in order: the stem straight, the first pass's time
-  on each row, the loop's stations after it, the loop as a bend at the side leaving the turning station and coming back in
-  at its last one with a white chevron, a hook past an end whose loop has no station. A stem with a loop past each end, each
-  with stations, reads from the stop order alone and shows a bend above and one below. A station where the trains turn back
-  (a reversal, or a balloon's closing stop) is never read as on a loop, so an out-and-back list shows as the plain line. No
-  self-transfer bullet; boardings summed over the passes.
+- **A line turned around a loop** (whether it runs one way or both ways) shows one row per station (with related lines too,
+  the side bend drawn over its columns), the same rows while its stops are edited, so no list shows every visit in order:
+  the stem straight, the first pass's time on each row (rising from the top row, even when the loop closes at a shared stop),
+  the loop's stations in a bend at the side leaving the turning station and coming back in at its last one (with a white
+  chevron only when the loop runs one way), a hook past an end whose loop has no station. Orientation follows the same
+  north/west-first rule as an open line, so a loop at the top end is drawn at the top. A stem with a loop past each end, each
+  with stations, reads from the stop order alone and shows a bend above and one below. Each row carries all its calls for
+  boardings, removal, platform chips, junction marks, partway turns, waypoints and passed stations (including the loop's
+  closing hop). A station where the trains turn back (a reversal, or a balloon's closing stop) is never read as on a loop, so
+  an out-and-back list shows as the plain line. No self-transfer bullet; boardings summed over the passes. On a turned line's
+  stem, a departure heading for a loop is named by the loop's first stop that way around (`via <stop>`), while one heading
+  away keeps the next stop on the stem.
 - **A stop served one way** (`LineStats.oneWayAt`, the same as the map's half dots, on any line, a ferry's port list too) has
   its dot filled on one half only, on the side of the direction that stops there (`runSide`; `oneWaySide` in
   ui/inspector/stopOnly.tsx).

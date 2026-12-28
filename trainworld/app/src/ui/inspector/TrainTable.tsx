@@ -804,7 +804,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   });
   // a rule between bands (b) or stations (c, fainter); a merged table's every 5 rows (its background)
   const rules = lanes ? rowsNow.flatMap((r, j) => (j && r.first ? [{ y: j * ROW - 1, faint: r.station !== null }] : [])) : [];
-  const label = (d: number) => depDirection(w, axis, st, d, 0);
+  const label = (d: number) => depDirection(w, axis, st, d);
   // a loop's trains carry on into the same direction, and a group's lines can differ
   const goesOn = !others.length && !st.loop && ridesOn(st, dir);
   // time marks from the day's start, as far apart as a label needs
