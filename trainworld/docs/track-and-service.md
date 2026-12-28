@@ -1806,7 +1806,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (including another platform of the same multi-track station). Clicking a one-way station adds only that station; click
   the station on the other track to stop there too. A stand-in already stored (from an older save or picked in the stop
   list's track chip) stays while that station is still in the complex, still serves the way and is no other stop's
-  stand-in; clicking a stored stand-in turns it into its own stop in that run. A run has to pass only the stops it makes
+  stand-in; clicking a stored stand-in turns it into its own stop in that run. On a constructed line, a run goes past
+  a stand-in that isn't built yet, and Construct on the line builds it. A run has to pass only the stops it makes
   itself: one only the other run makes may lie on track it never takes (`match_rows`). Both runs keep a one-way middle
   stop where both already stand at its own node (saved detours are left as they are until edited), while `resplit` drops
   a run's copy if its stored path still runs but no longer stands there (track just made one way). On load of an older
