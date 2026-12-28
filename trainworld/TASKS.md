@@ -116,8 +116,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8124 [P3] {L:edit-speed} Crossover places read the stored curves
   - Context: Left after T-8121: spot_on_piece and spot_between (xo_room.rs) still fit the line again only to read where its pieces begin and end, which edge_pieces has stored; stretch_plan (paths.rs) repeats planned_cut's lookup; add_point (wasm/edits.rs) calls split_plan only to ask whether a cut is possible.
   - Goal: Trying a crossover's place fits no line, with the same places found
-- T-8125 [P2] {L:edit-speed} {after:T-7805} Waypoint searches know which way trains go
-  - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search counts track either way, so it looks everywhere near the waypoint. Count where the states lie, then plan
+- T-8125 [P2] {L:edit-speed} {after:T-7805} The route estimate reverses a train only where it could
+  - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
