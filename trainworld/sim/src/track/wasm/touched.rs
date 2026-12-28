@@ -108,7 +108,8 @@ pub(super) fn drain_priced_into(net: &mut Network, touched: &mut Touched, kept: 
 impl TrackApi {
     /// T-4113: a line's stamp: everything the clock worker reads of its row, phase tables and drawn rows
     /// (workers/stateRows.ts `heavy`, its own calls, `line_phases`, `line_polylines_of` — the worker's kept rows), so equal stamps are equal rows.
-    fn line_stamp(&self, l: u32) -> (u64, Vec<f64>) {
+    /// Also the drawn rows and `line_run_rows` it built, handed over so neither is built again.
+    fn line_stamp(&self, l: u32) -> (u64, [Vec<f64>; 2]) {
         #[cfg(test)]
         crate::track::scans::count("line_stamp", 1);
         let mut h = StampHash::default();
@@ -124,8 +125,12 @@ impl TrackApi {
             self.line_end_turns(l), self.line_stop_ways(l), self.line_stop_runs(l), self.line_one_stops(l), self.line_stop_only(l), self.line_exact(l), self.line_visits(l), self.line_auto(l),
             self.line_type(l), self.line_tram(l), self.line_loop(l), self.line_one_way(l), self.line_limit(l),
             self.line_fare_dist(l), self.line_weekend(l), self.line_tph_rest(l), self.line_shift(l), self.line_period_count(l), self.line_periods_own(l),
-            self.line_tph_by_period(l), self.line_hours(l), self.line_hours_own(l), self.line_row_headways(l), self.line_rows(l), self.line_row_trains(l),
-            self.line_row_weekend(l));
+            self.line_tph_by_period(l), self.line_hours(l), self.line_hours_own(l), self.line_row_headways(l), self.line_rows(l),
+            self.line_row_weekend(l), self.line_daily_deps(l, false), self.line_daily_deps(l, true));
+        // (a line broken for another reason than before has moved nothing else)
+        if self.w.net.line_broken[l as usize] {
+            s!(self.line_issue(l));
+        }
         // Either run can still use the old track while the edited spines are already drawn.
         if let Some(ls) = self.svc_geom(l).filter(|x| !x.is_bus()) {
             s!(ls.one_way);
@@ -136,10 +141,10 @@ impl TrackApi {
         } else {
             s!(self.line_back_path(l));
         }
-        let rows = self.line_polylines_of(&[l]);
-        s!(rows);
+        let drawn = [self.line_polylines_of(&[l]), self.line_run_rows(l)];
+        for rows in &drawn { s!(rows); }
         self.stamp_phases(l, &mut h);
-        (h.0, rows)
+        (h.0, drawn)
     }
 
     /// T-4299: `line_phases` into the stamp as it reads them (f32), from the profiles in place: the copy was most of a
@@ -177,9 +182,12 @@ impl TrackApi {
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
     pub(super) fn stamped(&self, a: &mut Ahead, limit: usize) {
-        fn push_rows(out: &mut Vec<f64>, l: u32, rows: Vec<f64>) {
-            out.extend([l as f64, rows.len() as f64]);
-            out.extend(rows);
+        fn push_rows(out: &mut Vec<f64>, l: u32, drawn: [Vec<f64>; 2]) {
+            out.push(l as f64);
+            for rows in drawn {
+                out.push(rows.len() as f64);
+                out.extend(rows);
+            }
         }
         if self.stamps_off {
             a.out.clone_from(&a.noted);
@@ -196,7 +204,7 @@ impl TrackApi {
                     });
                     (l, stamp)
                 }).collect();
-                a.rows.reserve_exact(drawn.iter().map(|(_, rows)| 2 + rows.len()).sum());
+                a.rows.reserve_exact(drawn.iter().map(|(_, [a, b])| 3 + a.len() + b.len()).sum());
                 for (l, rows) in drawn {
                     push_rows(&mut a.rows, l, rows);
                 }
@@ -243,7 +251,7 @@ impl TrackApi {
     }
 
     /// a live train line's stamp; none for a bus or ferry line (whose rows read more) or a line gone
-    fn live_stamp(&self, l: u32) -> Option<(u64, Vec<f64>)> {
+    fn live_stamp(&self, l: u32) -> Option<(u64, [Vec<f64>; 2])> {
         (self.w.net.line_ok(l) && !self.is_bus(l) && !self.is_ferry(l)).then(|| self.line_stamp(l))
     }
 }

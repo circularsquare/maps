@@ -1,7 +1,8 @@
-// How the page calls off a question the clock worker is busy with (T-8006). No message reaches a worker while WASM runs, but it
-// can read an object URL then: the question carries the address of one, and the page revokes it. Called off, the question
-// is answered `skipped`.
+// How the page calls off a question the clock worker is busy with (T-8006), or an edit's train work (T-7966). No message reaches
+// a worker while WASM runs, but it can read an object URL then: the message carries the address of one, and the page revokes
+// it. Called off, a question is answered `skipped`, and the train work begins again after the edit that called it off.
 
+import { TRAITS } from "./editTraits";
 import { type EditOp, sameOp, type ToClock } from "./protocol";
 
 type Question = Extract<ToClock, { kind: "query" }>["q"];
@@ -12,6 +13,9 @@ class StopSign {
   asked: Question | null = null;
   carriedBy(q: Question): string {
     this.asked = q;
+    return this.address();
+  }
+  address(): string {
     // (Firefox writes an XML error to the console at each read of one without a type)
     return this.url ??= URL.createObjectURL(new Blob(["1"], { type: "text/plain" }));
   }
@@ -25,6 +29,8 @@ class StopSign {
 const pointerSign = new StopSign();
 /** A right click for a loop, which goes on while the pointer moves. */
 const clickSign = new StopSign();
+/** The train work owed by the newest edit that carries one. */
+const workSign = new StopSign();
 
 /** The sign `q` carries; none for a question that is never called off. */
 export function signFor(q: Question): string | undefined {
@@ -38,6 +44,14 @@ export function signFor(q: Question): string | undefined {
       return clickSign.carriedBy(q);
     default: return undefined;
   }
+}
+
+/** The sign edit `op` carries for its train work, which the next such edit calls off: a stop click joins the run the work is
+ * for, an undo or redo changes it, and each begins it again anyway. None for any other edit. */
+export function signForEdit(op: EditOp): string | undefined {
+  if (!TRAITS[op.op].lineStops && op.op !== "undo" && op.op !== "redo") return undefined;
+  workSign.callOff();
+  return workSign.address();
 }
 
 /** The pointer has left what its question is about. */
@@ -66,6 +80,19 @@ export function isDown(url: string): boolean {
     x.send();
     return x.status !== 200;
   } catch { return true; }
+}
+
+/** Worker: `work`, a question or the settle of owed train work, which the page may call off by its sign at `url`; and whether
+ * it did. */
+export function underSign<T>(api: { begin_question(): void; end_question(): boolean }, url: string, work: () => T): { out: T; off: boolean } {
+  (globalThis as { twCalledOff?: () => boolean }).twCalledOff = () => isDown(url);
+  api.begin_question();
+  let off = false, out: T;
+  try { out = work(); } finally {
+    // (a panic in `work` still holds the model, and is the error to report)
+    try { off = api.end_question(); } catch { /* as above */ }
+  }
+  return { out, off };
 }
 
 let readable: boolean | undefined;

@@ -234,7 +234,8 @@ async function processStops(clicks: StopClick[]) {
   const first = clicks[0], { line, autoFast } = first.op;
   const fold = { clicks, split: false };
   cs.stopFolds.set(first.seq, fold);
-  const msg: ToClock = { ...first, op: { op: "toggleStops", line, autoFast, stations: clicks.map(c => c.op.station) } };
+  // (the last click's sign: each click called off the one before it)
+  const msg: ToClock = { ...first, sign: clicks[clicks.length - 1].sign, op: { op: "toggleStops", line, autoFast, stations: clicks.map(c => c.op.station) } };
   await lappedAsync(msgLap(msg), () => processMessage(msg));
   if (!fold.split) return;
   cs.stopFolds.delete(first.seq);
@@ -793,7 +794,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // A new line needs settled services for a full map patch. Its word and panel rows can go ahead.
   const owedRows = TRAITS[op.op].rowsFirst && a.owes();
   const skipPatch = service || named || msg.rows || owedRows;
-  const patch = skipPatch ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
+  // The line's stops and path go ahead of the trains it owes, and the answer with them: a stop click, and an undo or redo of one
+  // whose trains aren't worked out.
+  const stopsFirst = !!TRAITS[op.op].lineStops || (op.op === "undo" || op.op === "redo") && a.owes_trains();
+  const patch = skipPatch ? undefined : mapPatch(a, [], stopsFirst ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !skipPatch) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
@@ -867,11 +871,11 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     if (answered) send({ kind: "networkAbandoned", seq: msg.seq });
     else { answered = true; failAnswer(msg); }
   };
-  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || shareRows, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
+  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || stopsFirst, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
-  trips && a.has_riders() ? editSteps(service) : undefined);
+  trips && a.has_riders() ? editSteps(service) : undefined, msg.sign);
 }
 
 async function handlePreviewMove(msg: Extract<ToClock, { kind: "previewNode" | "previewNodes" }>) {

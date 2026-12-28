@@ -1357,7 +1357,9 @@ fn every_network_input_reaches_its_field() {
     assert_eq!(svc.apart, vec![[at(1).min(at(23)), at(1).max(at(23))]]);
     assert_eq!(svc.catches.len(), 1);
     assert_eq!((svc.catches[0].st, svc.catches[0].pts.clone()), (at(stops[5] as usize), vec![[1.0, 2.0], [3.0, 4.0]]));
-    assert_eq!(svc.cars, vec![cars[0], cars[1] * TRAM_CARS]);
+    assert_eq!(svc.cars, cars);
+    // stops[3] is on line 0 alone, stops[20] on line 1 alone
+    assert!(!svc.st_tram[at(stops[3] as usize) as usize] && svc.st_tram[at(stops[20] as usize) as usize]);
     assert_eq!(svc.pier, vec![true, false]);
     assert_eq!(svc.street.iter().position(|&v| v), Some(7));
     assert_eq!(svc.back[10], at(20));

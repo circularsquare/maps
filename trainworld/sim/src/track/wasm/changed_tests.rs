@@ -58,6 +58,10 @@ fn load_hands_over_each_train_line_once() {
         assert_eq!(&rest[..2], &[id as f64, rows.len() as f64]);
         assert_eq!(&rest[2..2 + rows.len()], rows.as_slice());
         rest = &rest[2 + rows.len()..];
+        let run_rows = loaded.line_run_rows(id);
+        assert_eq!(rest[0], run_rows.len() as f64);
+        assert_eq!(&rest[1..1 + run_rows.len()], run_rows.as_slice());
+        rest = &rest[1 + run_rows.len()..];
     }
     assert!(rest.is_empty());
 }

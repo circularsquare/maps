@@ -279,7 +279,7 @@ fn snapshot(a: &TrackApi, city: &City, id: u32) -> Snap {
     let tram = !bus && a.line_tram(id);
     let fast = a.line_type(id) == TrainType::HighSpeed as u8;
     let grade = stops.iter().map(|&s| (level[s as usize] == 0.0) as u8).collect();
-    let cars = if bus { BUS_SIZE_CARS[a.bus_size(id) as usize] } else { row[21] as f32 };
+    let cars = if bus { BUS_SIZE_CARS[a.bus_size(id) as usize] } else { (row[21] as f64 * TrainType::ALL[a.line_type(id) as usize].spec().riders_scale) as f32 };
     if catch_n.len() != n && bus {
         panic!("bus catches: {} for {n} stops", catch_n.len());
     }
