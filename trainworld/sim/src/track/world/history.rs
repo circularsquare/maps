@@ -517,13 +517,13 @@ impl TrackWorld {
         out
     }
 
-    /// Re-check only the edges, nodes and lines named in `issues` on the current network (used after undoing a
-    /// refused sketch to drop pre-existing problems without re-checking the full edit scope).
+    /// `new_faults` of a sketch taken back again, checking only the edges, nodes and lines they name rather than the
+    /// full edit scope.
     #[cfg(feature = "track-api")]
-    fn recheck_issues(&self, issues: &[Issue]) -> Vec<Issue> {
+    fn new_faults_rechecked(&self, faults: Vec<Fault>) -> Vec<Issue> {
         let (mut edges, mut nodes, mut lines) = (vec![], vec![], vec![]);
-        for i in issues {
-            match *i {
+        for f in &faults {
+            match f.was {
                 Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => edges.push(edge),
                 Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => edges.extend([e1, e2]),
                 Issue::NodeHeading { node, .. }
@@ -564,10 +564,8 @@ impl TrackWorld {
         edges.retain(|&e| self.net.edge_ok(e));
         nodes.retain(|&n| self.net.node_ok(n));
         lines.retain(|&l| self.net.line_ok(l));
-        if edges.is_empty() && nodes.is_empty() && lines.is_empty() {
-            return vec![];
-        }
-        self.net.validate_only(&edges, &nodes, &lines)
+        let before = self.net.validate_only(&edges, &nodes, &lines);
+        self.new_faults(faults, &before)
     }
 
     /// Apply an edit with no services, undo or (unless `checked`) checks, to plan a follow-on edit
@@ -575,28 +573,29 @@ impl TrackWorld {
     /// with problems is rolled back.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
+        self.sketch_cuts(op, checked).map(|(inv, _)| inv)
+    }
+
+    /// `sketch`, with the cuts it made, in order.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn sketch_cuts(&mut self, op: Op, checked: bool) -> Result<(Op, Vec<super::TrackRemap>), Vec<Issue>> {
         if !checked {
-            return self.sketch_cuts(op).map(|(inv, _)| inv);
+            return self.apply_and_derive_trial(op).map(|(inv, t, _)| (inv, t.cuts));
         }
-        let again = op.clone();
+        // (the lines the op itself sets, as `apply_checked_core` checks: one only carried over a cut is no fault of the sketch)
+        let (again, lines) = (op.clone(), impact::op_info(&self.net, &op).lines);
         let (inv, t, der) = self.apply_and_derive_with(op, false, false)?;
-        let issues = self.check(&t, &der, None, &der.checked);
+        let issues = self.check(&t, &der, Some(&lines), &der.checked);
         if issues.is_empty() {
-            return Ok(inv);
+            return Ok((inv, [t.op_cuts, t.cuts].concat()));
         }
+        let faults = self.faults(issues, &t);
         self.unsketch(inv);
-        let before = self.recheck_issues(&issues);
-        let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
+        let added = self.new_faults_rechecked(faults);
         if !added.is_empty() {
             return Err(added);
         }
-        self.apply_and_derive_with(again, false, false).map(|(inv, _, _)| inv)
-    }
-
-    /// Unchecked `sketch`, with the cuts it made, in order.
-    #[cfg(feature = "track-api")]
-    pub(crate) fn sketch_cuts(&mut self, op: Op) -> Result<(Op, Vec<super::TrackRemap>), Vec<Issue>> {
-        self.apply_and_derive_trial(op).map(|(inv, t, _)| (inv, t.cuts))
+        self.apply_and_derive_with(again, false, false).map(|(inv, t, _)| (inv, [t.op_cuts, t.cuts].concat()))
     }
 
     /// Unchecked `sketch` followed by the op's laid ends eased in the drawn frame,
@@ -624,9 +623,9 @@ impl TrackWorld {
         if issues.is_empty() {
             return Ok(inv);
         }
+        let faults = self.faults(issues, &t);
         self.unsketch(inv);
-        let before = self.recheck_issues(&issues);
-        let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
+        let added = self.new_faults_rechecked(faults);
         if !added.is_empty() {
             return Err(added);
         }
@@ -1596,59 +1595,6 @@ impl TrackWorld {
         r
     }
 
-    /// T-8103 step 1, to be taken out again: each fault `issues` refuses, its place `look`, and what the piece it was cut
-    /// from had there before the edit (the network now).
-    #[cfg(feature = "track-api")]
-    fn look_at_refused(&self, issues: &[Issue], look: &[(Issue, Option<[f64; 2]>)], cuts: &[super::TrackRemap]) {
-        let net = &self.net;
-        let from = |mut e: u32| {
-            for c in cuts.iter().rev() {
-                if let super::TrackRemap::Split { edge, new_edge, .. } = *c {
-                    if new_edge == e { e = edge; }
-                }
-            }
-            e
-        };
-        let at = |p: [f64; 2]| {
-            let (lon, lat) = net.frame().to_lonlat(p[0], p[1]);
-            format!("{lat:.6},{lon:.6}")
-        };
-        for i in issues {
-            let same = |b: &Issue| match (i, b) {
-                (Issue::Geom { issue: a, .. }, Issue::Geom { issue: b, .. }) => std::mem::discriminant(a) == std::mem::discriminant(b),
-                _ => std::mem::discriminant(i) == std::mem::discriminant(b),
-            };
-            match *i {
-                Issue::Geom { edge, issue } => {
-                    let Some(p) = look.iter().find(|x| x.0 == *i).and_then(|x| x.1) else { continue };
-                    let host = from(edge);
-                    let mut near: Vec<(f64, String)> = net.validate_only(&[host], &[], &[]).iter().filter(|b| same(b)).filter_map(|b| match *b {
-                        Issue::Geom { edge, issue } => Some((edge, issue)),
-                        _ => None,
-                    }).filter(|b| b.0 == host).map(|(e, g)| {
-                        let q = net.fault_place(e, g);
-                        ((p[0] - q[0]).hypot(p[1] - q[1]) / net.k_at(p[1]), format!("{g:?} at {}", at(q)))
-                    }).collect();
-                    near.sort_by(|a, b| a.0.total_cmp(&b.0));
-                    let long = net.edge_len.get(host as usize).copied().filter(|_| net.edge_ok(host)).unwrap_or(0.0);
-                    let verdict = if long == 0.0 { "CAN'T TELL" } else if near.first().is_some_and(|n| n.0 <= 1.0) { "THERE BEFORE" } else { "NEW" };
-                    let tracks = net.built_tracks(host);
-                    let list: Vec<String> = near.iter().take(3).map(|(d, g)| format!("{g}, {d:.3} m away")).collect();
-                    eprintln!("LOOK {verdict}: piece {edge} {issue:?} at {}; cut from piece {host} ({tracks} constructed tracks, {:.0} m), which had {} of that kind: [{}]", at(p), long, near.len(), list.join("; "));
-                }
-                Issue::GroundOverWater { edge, .. } => {
-                    let host = from(edge);
-                    let had = net.validate_only(&[host], &[], &[]).iter().any(|b| matches!(b, Issue::GroundOverWater { edge, .. } if *edge == host));
-                    eprintln!("LOOK {}: {i:?}; cut from piece {host}", if had { "THERE BEFORE" } else if net.edge_ok(host) { "NEW" } else { "CAN'T TELL" });
-                }
-                _ => {
-                    let had: Vec<Issue> = self.recheck_issues(std::slice::from_ref(i)).into_iter().filter(|b| same(b)).collect();
-                    eprintln!("LOOK {}: {i:?}; before: {had:?}", if had.is_empty() { "NEW" } else { "SAME KIND THERE BEFORE" });
-                }
-            }
-        }
-    }
-
     fn apply_checked_core(&mut self, op: Op, how: Apply) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let (checked, trial) = (how != Apply::Restore, matches!(how, Apply::Trial { .. }));
         let mend = !matches!(how, Apply::PutBack | Apply::Trial { mend: false });
@@ -1664,12 +1610,7 @@ impl TrackWorld {
         if issues.is_empty() && (!checked || edit_issues.is_empty()) {
             return Ok((inv, t, der, rows));
         }
-        #[cfg(feature = "track-api")]
-        let look: Vec<(Issue, Option<[f64; 2]>)> = issues.iter().map(|i| (i.clone(), match *i {
-            Issue::Geom { edge, issue } => Some(self.net.fault_place(edge, issue)),
-            _ => None,
-        })).collect();
-        let after_built: Vec<(u32, u8)> = der.edges.iter().map(|&e| (e, self.net.built_tracks(e))).collect();
+        let faults = self.faults(issues, &t);
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
         let watch = !trial || mend;
@@ -1681,8 +1622,7 @@ impl TrackWorld {
         // (a problem let off until now is no excuse for one that is real)
         let mut before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
         before.retain(|b| !self.net.only_moving_blueprint(b));
-        let built_up: Vec<u32> = after_built.into_iter().filter(|&(e, n)| n > self.net.built_tracks(e)).map(|(e, _)| e).collect();
-        issues.retain(|i| matches!(i, Issue::Geom { edge, .. } if built_up.contains(edge)) || !before.iter().any(|b| same_issue(i, b)));
+        let mut issues = self.new_faults(faults, &before);
         for issue in edit_issues {
             // R42: a platform stopped at a joint cannot use the span the spread tried to clear.
             if let Issue::NoRoomToSpread { node, .. } = issue {
@@ -1696,8 +1636,6 @@ impl TrackWorld {
             issues.push(issue);
         }
         if !issues.is_empty() {
-            #[cfg(feature = "track-api")]
-            if !trial { self.look_at_refused(&issues, &look, &[&t.op_cuts[..], &t.cuts].concat()); }
             return Err(issues);
         }
         self.apply_rerouted_inner(again, checked, trial, &drawn_xos, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))

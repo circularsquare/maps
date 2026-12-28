@@ -37,6 +37,10 @@ pub(in crate::track::wasm) struct Laid {
     pub load_repair: bool,
     /// The line whose stops are being edited, as the edit found it (not running for any other laying).
     pub from: EditFrom,
+    /// Each crossover is checked as it is sketched, and one that makes a fault is taken off as one with no room is.
+    pub checked: bool,
+    /// The first fault that took one off.
+    pub fault: Option<Issue>,
 }
 
 impl Laid {
@@ -429,7 +433,13 @@ impl TrackApi {
 
     /// Sketch `ops` into `out`; false where they are refused.
     fn lay_ops(&mut self, ops: Vec<Op>, out: &mut Laid) -> bool {
-        let Ok((inv, cuts)) = self.w.sketch_cuts(Op::Batch(ops.clone())) else { return false };
+        let (inv, cuts) = match self.w.sketch_cuts(Op::Batch(ops.clone()), out.checked) {
+            Ok(x) => x,
+            Err(faults) => {
+                out.fault = out.fault.take().or_else(|| faults.into_iter().next());
+                return false;
+            }
+        };
         out.sketched.push(inv);
         out.cuts.extend(cuts);
         out.ops.extend(ops);

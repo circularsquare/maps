@@ -257,6 +257,36 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         let (clock, price) = (past_s - clock_secs(&past), past_price - route_secs(&past, 0));
         assert!(price > 30.0 && (price - clock).abs() < 4.0, "exact saves {clock:.1} s, priced {price:.1}; {seen}");
     }
+
+    // T-8103: imported track, never checked, passes on its ramp over a place. That faults a crossover there, so the next
+    // place takes it (past B, then the track's ends), and with none left the line has no way back and the fault is told. Where
+    // it passes elsewhere on the piece it was as faulty before the crossover cut it.
+    let (a_side, b_side, ends) = ([1405.0, 1595.0], [3905.0, 4095.0], [50.0, 5950.0]);
+    for (ramps, want) in [
+        (vec![], Some([1594.0, 3906.0])),
+        (vec![5000.0], Some([1594.0, 3906.0])),
+        (vec![b_side[0]], Some([1594.0, 4094.0])),
+        ([a_side, b_side].concat(), Some([49.0, 5951.0])),
+        ([a_side, b_side, ends].concat(), None),
+    ] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (4000.0, "B")]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        for &x in &ramps {
+            let (op, ..) = a.route_op(&[0.0, 0.0, x, -400.0, 0.0, 0.0, 0.0, x, 400.0, 1.0], &[], 1, false).unwrap();
+            a.w.sketch(op, false).unwrap();
+        }
+        let had = singles(&a);
+        let id = a.w.net.alloc_line();
+        let d = crate::track::tests::line_data(&a.w, &stations, id, None);
+        let (op, why) = crate::track::wasm::mend::cycle_line(&mut a.w, id, d);
+        let applied = a.w.apply(op).map(|_| ());
+        let mut new: Vec<f64> = singles(&a).into_iter().filter(|x| !had.contains(x)).map(|x| a.crossover_spot(x)[0].round()).collect();
+        new.sort_by(f64::total_cmp);
+        match want {
+            Some(want) => assert!(applied.is_ok() && why.is_none() && a.runs_join(id) && new == want, "{ramps:?}: {applied:?} {why:?} {new:?}"),
+            None => assert!(matches!(why, Some(Issue::Crossing { .. })) && new.is_empty(), "{ramps:?}: {applied:?} {why:?} {new:?}"),
+        }
+    }
 }
 
 /// T-7404: which crossover is laid goes by running time, however many stops lean off its platforms.
