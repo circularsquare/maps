@@ -713,6 +713,16 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     assert!(!t.line_one_way(l));
     assert_eq!(t.w.net.line_vias(l), vias_before.as_slice());
 
+    // The same on a line set One way while it was open, once it closes.
+    let open = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(open, &[c, b, a], 6, 4, 2, 30.0, 180.0, 0, 0, "Open".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_one_way(open, true), 0, "{}", t.issues());
+    assert_eq!(t.add_line_via(open, pass, 0, 0.5), 0, "{}", t.issues());
+    assert_eq!(t.w.net.line_vias(open)[0].run, 1, "premise: on the way back");
+    assert_eq!(t.set_stops(open, &[c, b, a, c]), 0, "{}", t.issues());
+    assert!(t.w.net.line_one_way[open as usize] && t.w.net.line_vias(open).is_empty() && !t.line_broken(open));
+    assert_eq!(t.remove_line(open), 0, "{}", t.issues());
+
     // Breaking lap 1's access to `pass` breaks the line rather than falling back to one-way-by-track.
     assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[2, 1, 1]), 0, "{}", t.issues());
     assert!(t.line_broken(l), "unreachable run-1 via breaks two-way loop instead of running one-way past it");
@@ -821,7 +831,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
 }
 
 /// T-6040 Guard W: reversing a line's stops moves an unpaired one-way waypoint to the run passing its stops in order
-/// (open line and two-way loop), or refuses the reorder when neither run passes them in order (one-way loop).
+/// (open line and two-way loop). A one-way loop keeps it between them, and stops running where no train passes it so.
 #[test]
 fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     let (mut a, l, [sa, _, _, sb], far, detour_edges) = single_bypass_line();
@@ -838,7 +848,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     let (_, back) = a.w.net.back_run(l).expect("return run");
     assert!(back.iter().any(|&p| path_edge(p) == far), "return path passes the waypoint's track");
 
-    // Loop fixture: reversing a one-way loop is refused with stops and waypoint unchanged; reversing a two-way loop
+    // Loop fixture: reversing a one-way loop stops it, with the waypoint kept; reversing a two-way loop
     // moves the unpaired one-way waypoint to run 1 and keeps `[na, nc, nb, na]`.
     let make_loop = |one_way: bool| {
         let mut w = world();
@@ -875,12 +885,13 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     };
 
     let (mut t, l2, [na, nb, nc], pass) = make_loop(true);
-    assert_ne!(t.set_stops(l2, &[na, nc, nb, na]), 0, "reversing one-way loop against unpaired waypoint is refused");
-    assert_eq!(t.w.net.line_stops(l2), &[na, nb, nc, na], "refused reorder leaves stored stops unchanged");
-    assert_eq!(t.w.net.line_vias(l2).len(), 1);
-    assert_eq!(t.w.net.line_vias(l2)[0].run, 0);
-    assert!(!t.line_broken(l2));
-    assert!(on(&t, l2, pass), "original one-way loop still passes waypoint on run 0");
+    assert_eq!(t.set_stops(l2, &[na, nc, nb, na]), 0, "{}", t.issues());
+    assert_eq!(t.w.net.line_stops(l2), &[na, nc, nb, na]);
+    assert_eq!(t.w.net.line_vias(l2).iter().map(|v| (v.run, v.hop, v.piece)).collect::<Vec<_>>(), [(0, (nb, na), pass)], "it stays between its two stops");
+    assert!(t.line_broken(l2), "no train passes it that way, so the line stops");
+    assert_eq!(t.line_issue(l2), "LinePath");
+    assert_eq!(t.undo(), 0, "{}", t.issues());
+    assert!(!t.line_broken(l2) && on(&t, l2, pass), "back on its old order the line runs past it");
 
     let (mut t3, l3, [na3, nb3, nc3], pass3) = make_loop(false);
     assert_eq!(t3.set_stops(l3, &[na3, nc3, nb3, na3]), 0, "{}", t3.issues());
@@ -1572,9 +1583,7 @@ fn waypoints_keep_their_place() {
     use crate::track::circuit::{Circuit, Entry, Ground};
     use crate::track::runs::RunStop;
     /// Stops and waypoints along one straight way.
-    struct Along {
-        two_way: bool,
-    }
+    struct Along;
     fn along(c: u32) -> f64 {
         match char::from_u32(c).unwrap() {
             'O' => -10.0,
@@ -1585,17 +1594,15 @@ fn waypoints_keep_their_place() {
         }
     }
     impl Ground for Along {
-        fn two_way(&self, _: &TrackSpot) -> bool {
-            self.two_way
-        }
         fn added(&self, v: &TrackSpot, a: u32, b: u32) -> f64 {
             let [v, a, b] = [v.piece, a, b].map(along);
             (a - v).abs() + (v - b).abs() - (a - b).abs()
         }
     }
-    // A stop is a capital letter, a waypoint a small one; 1 and 2 are stand-ins of A.
+    // A stop is a capital letter, a waypoint a small one; 1 and 2 are stand-ins of A, 3 is 1 as a stop of its own.
     let lap = |s: &str| s.chars().map(|c| match c {
         'a'..='z' => Entry::Via(TrackSpot { piece: c as u32, key: 0, s: 0.0 }),
+        '3' => Entry::Stop(RunStop::auto('1' as u32)),
         '1' | '2' => Entry::Stop(RunStop { serves: 'A' as u32, ..RunStop::auto(c as u32) }),
         _ => Entry::Stop(RunStop::auto(c as u32)),
     }).collect::<Vec<_>>();
@@ -1604,27 +1611,27 @@ fn waypoints_keep_their_place() {
         (0..run.len().max(1)).flat_map(|k| run.get(k).map(|s| s.node).into_iter().chain(line.vias(r).filter(move |v| v.0 == k).map(|v| v.1.piece)))
             .map(|c| char::from_u32(c).unwrap()).collect::<String>()
     });
-    let (both, one) = (true, false);
-    // The line, its stops after the edit, and where its waypoints are then: none where no train can pass one.
-    for (two_way, before, after, want) in [
-        (both, ["AvBCDEAB", "BAEDCBA"], ["AXBCDEAB", "BAEDCBA"], Some(["AvXBCDEAB", "BAEDCBA"])),
-        (both, ["AvB", "BCABA"], ["AXB", "BCABA"], Some(["AvXB", "BCABA"])),
-        (both, ["AvBCA", "ACBA"], ["AXBCA", "ACBA"], Some(["AvXBCA", "ACBA"])),
-        (both, ["OAvB", "BAO"], ["OB", "BO"], Some(["OvB", "BO"])),
-        (both, ["OAvB", "BAO"], ["OA", "AO"], Some(["OvA", "AO"])),
-        (both, ["1vB", "B1"], ["2B", "B2"], Some(["2vB", "B2"])),
-        (both, ["AvBCA", ""], ["ACBA", ""], Some(["ACBvA", ""])),
-        (one, ["AvBCA", ""], ["ACBA", ""], None),
-        (one, ["ABCvA", ""], ["ACBA", ""], None),
-        (one, ["AvBA", ""], ["ACBA", ""], Some(["AvCBA", ""])),
-        (both, ["ABCA", "ACvBA"], ["ABCA", ""], Some(["ABvCA", ""])),
-        (both, ["AvBCwA", ""], ["BCB", ""], Some(["BCwvB", ""])),
-        (one, ["ABvCD", "DCBA"], ["ACBD", "DBCA"], Some(["ACBD", "DBvCA"])),
+    // The line, its stops after the edit, and where its waypoints are then.
+    for (before, after, want) in [
+        (["AvBCDEAB", "BAEDCBA"], ["AXBCDEAB", "BAEDCBA"], ["AvXBCDEAB", "BAEDCBA"]),
+        (["AvB", "BCABA"], ["AXB", "BCABA"], ["AvXB", "BCABA"]),
+        (["AvBCA", "ACBA"], ["AXBCA", "ACBA"], ["AvXBCA", "ACBA"]),
+        (["OAvB", "BAO"], ["OB", "BO"], ["OvB", "BO"]),
+        (["OAvB", "BAO"], ["OA", "AO"], ["OvA", "AO"]),
+        (["1vB", "B1"], ["2B", "B2"], ["2vB", "B2"]),
+        (["O1vB", "B1O"], ["O3B", "B3O"], ["O1vB", "B1O"]),
+        (["AvBCA", ""], ["ACBA", ""], ["ACBvA", ""]),
+        (["AvwBCA", ""], ["ACBA", ""], ["ACBwvA", ""]),
+        (["ABCvA", ""], ["ACBA", ""], ["AvCBA", ""]),
+        (["AvBA", ""], ["ACBA", ""], ["AvCBA", ""]),
+        (["ABCA", "ACvBA"], ["ABCA", ""], ["ABvCA", ""]),
+        (["AvBCwA", ""], ["BCB", ""], ["BCwvB", ""]),
+        (["ABvCD", "DCBA"], ["ACBD", "DBCA"], ["ACBD", "DBvCA"]),
+        (["ABvCDBC", "CBDCBA"], ["ABDBC", "CBDBA"], ["ABvDBC", "CBDBA"]),
     ] {
         let mut line = Circuit::of(before.map(lap));
-        line.set_runs(&Along { two_way }, Circuit::of(after.map(lap)).runs().clone());
-        let got = (!line.against()).then(|| shown(&line));
-        assert_eq!(got, want.map(|laps| laps.map(String::from)), "{before:?} to {after:?}, two-way {two_way}");
+        line.set_runs(&Along, Circuit::of(after.map(lap)).runs().clone());
+        assert_eq!(shown(&line), want, "{before:?} to {after:?}");
     }
 
     // A balloon's stem grows: a new first stop, and the old one still made on the way back.

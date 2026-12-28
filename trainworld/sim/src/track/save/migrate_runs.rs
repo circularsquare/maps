@@ -1,6 +1,6 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
-use crate::track::circuit::{hop_between, laps_with, Circuit};
+use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Ground};
 use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules, View};
 use crate::track::runs::{autofill, has_unserved, serve_unserved, stops_at, stops_closed, PathHint, Stand};
 use crate::track::vias::{listed_stops, TrackSpot};
@@ -33,7 +33,10 @@ impl Network {
     }
 
     fn hop_of_stops(&self, run: &[RunStop], v: &SavedVia) -> usize {
-        hop_between(self, &run.iter().map(|s| s.node).collect::<Vec<_>>(), &v.spot, v.stops, v.row as usize)
+        let stops: Vec<u32> = run.iter().map(|s| s.node).collect();
+        let found = find_hop(&stops, (Some(v.stops.0), Some(v.stops.1)), v.row as usize);
+        let side = |k: usize| self.added(&v.spot, stops[k], stops[k + 1]);
+        if passed_before(&[(side(found.first), side(found.last))]) == 1 { found.first } else { found.last }
     }
 
     /// `d`'s lists with the waypoints `saved`, and those whose run has no stops yet: they wait at its start.

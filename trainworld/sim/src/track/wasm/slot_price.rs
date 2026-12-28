@@ -109,16 +109,14 @@ pub(super) struct Placed {
 }
 
 impl Placed {
-    pub(super) fn new(net: &Network, id: u32, line: &LineData, from: &EditFrom) -> Option<Placed> {
+    pub(super) fn new(net: &Network, id: u32, line: &LineData, from: &EditFrom) -> Placed {
         let mut ld = line.clone();
-        if !settle_edit(net, id, &mut ld, false) {
-            return None;
-        }
+        settle_edit(net, id, &mut ld, false);
         let split = match routing_base(net, id, &ld, from.see(net, &ld)) {
             std::borrow::Cow::Owned(split) => Some(split),
             std::borrow::Cow::Borrowed(_) => None,
         };
-        Some(Placed { ld, split })
+        Placed { ld, split }
     }
 
     fn routed(&self) -> &LineData {
@@ -214,8 +212,8 @@ fn price_slots(
     // lay one where it saves more than 20 s (D1).
     let off = || crate::track::net::Candidates { not_partway: through.is_some(), ..Default::default() };
     // (kept: splitting a loop searches a lap)
-    let placed: Vec<std::cell::OnceCell<Option<Placed>>> = vec![Default::default(); slots.n];
-    let placed = |i: usize, line: &LineData| placed[i].get_or_init(|| Placed::new(net, id, line, &from)).as_ref();
+    let placed: Vec<std::cell::OnceCell<Placed>> = vec![Default::default(); slots.n];
+    let placed = |i: usize, line: &LineData| placed[i].get_or_init(|| Placed::new(net, id, line, &from));
     // What the commit of `ld` builds costs, given its route on existing track, and that route where nothing is laid. None
     // too where it can't come to `limit` over new crossovers, or needs them and `limit` is None.
     let price = |ld: &LineData, result: &Result<(LineData, SlotPrice), LineData>, limit: Option<f64>| -> Option<(RouteCost, Option<LineData>)> {
@@ -262,7 +260,7 @@ fn price_slots(
             None if slots.n < 2 && initial.is_none() => vec![0.0; slots.n],
             None => (0..slots.n).map(|i| {
                 let line = (slots.line)(i)?;
-                net.hover.step(|| SlotFloorAsk(line.clone()), || placed(i, line).map_or(0.0, |p| p.floor(net, id, &from)))
+                net.hover.step(|| SlotFloorAsk(line.clone()), || placed(i, line).floor(net, id, &from))
             }).collect::<Option<_>>()?,
         };
         let mut order: Vec<_> = (0..slots.n).collect();
@@ -297,7 +295,7 @@ fn price_slots(
                 line: line.clone(), to_beat, limit, xo_limit, auto_xo, bounded, allow_dup: slots.allow_dup, retry: !slots.left_out.is_empty(), through,
             };
             let priced = net.hover.step(ask, || {
-                let place = placed(i, line)?;
+                let place = placed(i, line);
                 let ld = &place.ld;
                 let view = from.see(net, ld);
                 let route = |limit| route_base(net, id, std::borrow::Cow::Borrowed(place.routed()), view, limit);
