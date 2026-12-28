@@ -1837,16 +1837,11 @@ fn set_exact_runs_for(t: &mut crate::track::wasm::TrackApi, id: u32, fwd_stops: 
     if !d.exact || d.bus.is_some() || d.ferry.is_some() || fwd_stops.len() < 2 || back_stops.len() < 2 {
         return 1;
     }
-    d.circuit.update_runs(|runs| runs[0] = fwd_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect());
-    d.circuit.update_runs(|runs| runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect());
+    d.circuit.set_runs(net, [fwd_stops, back_stops].map(|stops| stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect()));
     if !crate::track::net::CycleInput::on_track(net, id, &mut d, crate::track::net::View::Planned) {
         return 1;
     }
-    d.circuit.update_runs(|runs| for run in runs {
-        for rs in run {
-            rs.pin = crate::track::runs::Pin::Pinned;
-        }
-    });
+    d.circuit.each_stop(|rs| rs.pin = crate::track::runs::Pin::Pinned);
     t.run(crate::track::world::Op::Line { id, data: Some(d) })
 }
 

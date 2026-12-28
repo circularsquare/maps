@@ -134,6 +134,9 @@ impl TurnState {
 impl Network {
     fn crossing_issue(&self, c: &Crossing, edges: &[u32]) -> Issue {
         let overlap = c.kind == CrossKind::Overlap;
+        if !overlap && [c.e1, c.e2].iter().any(|&e| self.edge_kind[e as usize].spec().ring) {
+            return Issue::FlatCrossing { e1: c.e1, e2: c.e2 };
+        }
         let ramp = if overlap {
             0
         } else {
@@ -281,8 +284,11 @@ impl Network {
                 out.push(Issue::GroundOverWater { edge: e, s });
             }
         }
-        if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > WATER_SPAN_MAX {
+        if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > spec.water_span_m {
             out.push(Issue::WaterTooLong { edge: e });
+        }
+        if spec.ring && (!self.one_each_way(e) || !self.edge_recs[e as usize].blueprint_nodes().is_empty()) {
+            out.push(Issue::Tracks { edge: e });
         }
     }
 
@@ -350,16 +356,17 @@ impl Network {
 
     /// The longest stretch of viaduct or cut and cover over unbroken water that runs through edge
     /// `e`, m, counting the same stretch on the edges meeting it at a node in the water (T-1930).
-    /// Stops adding past `WATER_SPAN_MAX`.
+    /// Stops adding past its kind's `water_span_m`, which every piece it can meet shares.
     pub(super) fn bridged_water_through(&self, e: u32) -> f64 {
         const TOL: f64 = 1.0;
         let len = self.edge_len[e as usize];
+        let most = self.edge_kind[e as usize].spec().water_span_m;
         let mut best = 0.0f64;
         for r in self.bridged_water(e) {
             let mut total = r[1] - r[0];
             for (which, touches) in [(0u32, r[0] <= TOL), (1, r[1] >= len - TOL)] {
-                if touches && total <= WATER_SPAN_MAX {
-                    total += self.bridged_water_beyond(e, which, &mut vec![e], WATER_SPAN_MAX - total);
+                if touches && total <= most {
+                    total += self.bridged_water_beyond(e, which, &mut vec![e], most - total);
                 }
             }
             best = best.max(total);
@@ -493,6 +500,9 @@ impl Network {
         if lowest < highest.spec().join_group {
             out.push(Issue::JoinsOwnOnly { node: n, kind: highest });
         }
+        if p.ends().len() > 1 && self.edge_kind[(p.ends()[0] >> 1) as usize].spec().ring && (p.ends().len() > 2 || self.one_sided(n)) {
+            out.push(Issue::Tracks { edge: p.ends()[0] >> 1 });
+        }
         let on_busway = busway || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
         if on_busway && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
             out.push(Issue::BuswayStation { node: n });
@@ -527,6 +537,23 @@ impl Network {
                 out.push(Issue::Tracks { edge: c >> 1 });
             }
         }
+    }
+
+    /// Whether the cable piece `e` is part of carries more than one line: it is one rope, however many pieces it is drawn
+    /// in. Not in `check_line`, by which a second line would break the one already there.
+    pub(crate) fn ring_shared(&self, e: u32) -> bool {
+        let ring = |o: u32| self.edge_ok(o) && self.edge_kind[o as usize].spec().ring;
+        if !ring(e) { return false; }
+        let (mut rope, mut lines, mut i) = (vec![e], vec![], 0);
+        while let Some(&p) = rope.get(i) {
+            lines.extend_from_slice(self.lines_on_edge(p));
+            for n in [self.edge_a[p as usize], self.edge_b[p as usize]] {
+                let next: Vec<u32> = self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&o| ring(o) && !rope.contains(&o)).collect();
+                rope.extend(next);
+            }
+            i += 1;
+        }
+        lines.iter().any(|l| *l != lines[0])
     }
 
     /// The node sequence of a line's path, or the first problem with it.

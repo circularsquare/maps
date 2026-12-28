@@ -3,12 +3,12 @@ use super::*;
 #[test]
 fn t7299_owned_fleets_replace_all_counts() {
     let mut a = api();
-    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     a.set_fleets(&[12, 11]);
-    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0, 0]);
-    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11]);
-    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1, 10]);
+    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11, 12]);
+    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 11]);
     a.set_fleets(&[]);
     assert_eq!(a.fleets(), [0; FLEETS]);
 }
@@ -411,6 +411,80 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     assert_eq!(b_needed[0], 0);
 }
 
+/// A cable's cabins turn onto the other track at both ends, need no crossover, and run as close as their gap allows.
+#[test]
+fn t7883_cabins_go_round_at_both_ends() {
+    use crate::track::wasm::service::{HELD_CAP, HELD_LIMIT};
+    let up = |x: f64, y: f64| [0.0, 0.0, x, y, 1.0];
+    for shape in ["inside the piece", "at the piece's ends", "at a joint"] {
+        let mut a = api();
+        a.set_cash(1e6);
+        a.set_route_kind(TrackKind::Cable as u8);
+        assert_eq!(a.add_route(&[up(0.0, 0.0), up(1800.0, 600.0)].concat(), &[1000.0, 0.0, 0.0, 1.0], 2, false), 0, "{shape}: {}", a.issues());
+        let e = live_edges(&a)[0];
+        let nodes = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+        if shape == "at a joint" {
+            let from = [1.0, nodes[1] as f64, 1800.0, 600.0, 1.0];
+            assert_eq!(a.add_route(&[from, up(2600.0, 1200.0)].concat(), &[], 2, false), 0, "{shape}: {}", a.issues());
+        }
+        let stops = if shape == "inside the piece" {
+            [(300.0, 0.0, "West"), (1480.0, 360.0, "East")].map(|(x, y, name)| {
+                assert_eq!(a.add_station_as(2, e, x, y, 20, name.into(), crate::track::wasm::draw::TEMPLATE_SIDE, 2, x, y), 0, "{shape}: {}", a.issues());
+                a.last_stations()[0]
+            })
+        } else {
+            [(nodes[0], "West"), (nodes[1], "East")].map(|(n, name)| tool_station(&mut a, n, 20, name))
+        };
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{shape}: {}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{shape}: {}", a.issues());
+        // (the switch to headways keeps the trains it has, the next one sets its own)
+        for h in [60, 12] {
+            assert_eq!(a.set_auto_headway(id, h, h, h), 0, "{shape}: {}", a.issues());
+        }
+
+        let pieces = live_edges(&a).len();
+        assert_eq!(pieces, if shape == "at a joint" { 2 } else { 1 }, "{shape}: a crossover was laid");
+        assert_ne!(a.set_station_upgrade(&stops, crate::track::upgrades::TERMINAL, true), 0, "{shape}");
+        assert!(matches!(a.issues[..], [Issue::OneTrackHere { .. }]), "{shape}: {:?}", a.issues);
+        assert_eq!(live_edges(&a).len(), pieces, "{shape}: a Terminal laid a crossover");
+
+        let runs = |a: &TrackApi| [0, 1].map(|r| a.w.svc.lines[id as usize].runs[r].piece_path(&a.w.net));
+        let [out, back] = runs(&a);
+        let partners: Vec<_> = out.iter().rev().map(|&p| a.w.net.partner_entry(p).unwrap()).collect();
+        assert_eq!(back, partners, "{shape}");
+        let ls = &a.w.svc.lines[id as usize];
+        assert!(!a.w.net.line_broken[id as usize] && ls.ends.iter().all(|e| e.station.is_some() && e.alt.is_none() && e.why.is_none()), "{shape}: {:?}", ls.ends);
+        let run_s: f64 = ls.runs.iter().map(|r| r.free.arr.last().unwrap()).sum();
+        assert!((ls.round_trip[0] - (run_s + 120.0)).abs() < 1e-6, "{shape}: {} against {run_s}", ls.round_trip[0]);
+        let cabins = ls.trains;
+        let gap = ls.round_trip[0] / cabins[0] as f64;
+        assert_eq!(cabins[0], auto_trains(ls.round_trip[0], 12), "{shape}");
+        assert!(gap <= 12.0 * crate::track::world::AUTO_SLACK, "{shape}: a cabin every {gap} s");
+        assert!(a.w.svc.cap.resources_of_line(&a.w.net, id).is_empty(), "{shape}");
+        assert_eq!(a.set_auto_headway(id, 5, 12, 12), 0, "{shape}: {}", a.issues());
+        assert_eq!((a.w.svc.lines[id as usize].trains, a.line_row_headways(id)), (cabins, vec![12; 3]), "{shape}: 5 s runs as 12");
+        assert!(a.w.net.line_tph[id as usize].iter().all(|&t| t <= 300.0), "{shape}: {:?}", a.w.net.line_tph[id as usize]);
+
+        let mut b = api();
+        assert!(b.load(&a.save()), "{shape}");
+        assert_eq!((runs(&b), b.w.svc.lines[id as usize].trains, b.line_type(id)), ([out, back], cabins, TrainType::Cabin as u8), "{shape}");
+        assert_eq!((a.fleets()[10], b.fleet_needed()[10]), (cabins[0], cabins[0]), "{shape}");
+
+        // (the switch to counts keeps the cabins it has too)
+        for n in [cabins[0], 500] {
+            assert_eq!(a.set_train_counts(id, n, n, n), 0, "{shape}: {}", a.issues());
+        }
+        let (ls, tph) = (&a.w.svc.lines[id as usize], a.w.net.line_tph[id as usize]);
+        let (n, fit) = (ls.trains[0], ls.round_trip[0] / 12.0);
+        assert!(tph.iter().all(|&t| t <= 300.0) && tph[0] > 299.0, "{shape}: {tph:?}");
+        assert!((fit * 0.999..fit + 1.0).contains(&(n as f64)), "{shape}: 500 cabins set, {n} run where {fit} fit");
+        assert_eq!(a.fleets()[10], n, "{shape}: cabins bought");
+        let held = a.line_row_held(id);
+        assert_eq!((held[HELD_LIMIT], held[HELD_CAP]), (12.0, n as f64), "{shape}: the panel's limits");
+    }
+}
+
 /// T-7691, docs/track-and-service.md "Trains and lines": what each type of train has, in numbers.
 #[test]
 fn t7691_type_rows_hold_todays_values() {
@@ -427,6 +501,7 @@ fn t7691_type_rows_hold_todays_values() {
         (TrainType::MediumBoat, 45.0, 0.15, 0.15, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
         (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
         (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 3.5, 9, 2.5, Some(TrackKind::RubberTyred)),
+        (TrainType::Cabin, 21.6, 1.0, 1.0, 30.0, 60.0, 10.0 / 240.0, 1, None, 0.3, 0.0, 10, 0.1, Some(TrackKind::Cable)),
     ];
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
     for (t, top_kmh, accel, brake, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
@@ -446,8 +521,8 @@ fn t7691_type_rows_hold_todays_values() {
     assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
     let trains = [TrainType::Train, TrainType::HighSpeed].map(TrainType::spec);
     assert_eq!(trains.map(|s| (s.top_kmh, s.accel, s.dwell_s, s.riders_scale)), [(140.0, 1.0, 30.0, 0.9375), (320.0, 0.8, 60.0, 0.875)]);
-    // T-7997: what each pays the track per train-km under the next rules, nothing by water
-    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5]);
+    // T-7997: what each pays the track per train-km under the next rules, nothing by water or cable
+    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }
@@ -455,10 +530,10 @@ fn t7691_type_rows_hold_todays_values() {
 /// T-7691, docs/track-and-service.md "Trains and lines": a line's stops give its type, and a pick counts at train stations alone.
 #[test]
 fn t7691_a_lines_type_follows_its_stops_and_pick() {
-    use TrainType::{HighSpeed, Intercity, Metro, Monorail, RubberTyred, Train, Tram};
-    assert_eq!([0, 1, 2, 3, 4].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail, RubberTyred]);
+    use TrainType::{Cabin, HighSpeed, Intercity, Metro, Monorail, RubberTyred, Train, Tram};
+    assert_eq!([0, 1, 2, 3, 4, 5].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail, RubberTyred, Cabin]);
     for pick in [Metro, Intercity, HighSpeed] {
-        assert_eq!([0, 1, 2, 3, 4].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail, RubberTyred]);
+        assert_eq!([0, 1, 2, 3, 4, 5].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail, RubberTyred, Cabin]);
     }
 
     // T-7984: the type's longest train caps what a line runs, never what it was asked for

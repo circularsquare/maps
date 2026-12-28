@@ -181,6 +181,32 @@ listeners.webglcontextlost();
 eq(loading.graphicsLossPlace(), "game", "nothing calculating");
 listeners.webglcontextrestored();
 
+// 5. T-8062: only the game's own scripts' errors stop a start, and a crash line keeps what Safari was evaluating.
+const page = "https://example.invalid/trainworld/?track=1";
+for (const [file, own] of [
+  ["https://example.invalid/trainworld/assets/index-a1.js", true],
+  ["", false],
+  ["user-script:3", false],
+  ["safari-web-extension://abc/content.js", false],
+  ["https://accounts.google.com/gsi/client", false],
+  ["https://example.invalid/cdn-cgi/inject.js", false],
+  ["https://example.invalid/trainworld/", false],
+] as const) eq(loading.ownError({ filename: file }, page), own, `own file: ${file}`);
+// Safari's stacks, on events that name no file
+for (const [stack, own] of [
+  ["start@https://example.invalid/trainworld/assets/x.js:1:2", true],
+  ["@https://example.invalid/trainworld/assets/x.js:1:2", true],
+  ["@user-script:3:5\nglobal code@user-script:9:1", false],
+  ["@https://example.invalid/trainworld/?track=1:3:5", false],
+  ["f@https://other.invalid/trainworld/assets/x.js:1:2", false],
+] as const) eq(loading.ownError({ filename: "", error: { stack } }, page), own, `own stack: ${stack}`);
+eq(loading.ownError({}, page), false, "an event with no file name");
+eq(loading.ownError({ filename: undefined, error: null }, page), false, "nor an error");
+const safari = (what: string) => `undefined is not an object (evaluating ${what})`;
+eq(crash.failureLine(safari("'a.b[i].$c_d'")), safari("'a.b[i].$c_d'"), "a chain of names stays");
+for (const what of [`'names["Home"].x'`, "'f(x).y'", "'a + b'"]) eq(crash.failureLine(safari(what)), safari("<text>"), `not a chain: ${what}`);
+eq(crash.failureLine("no line 'Red.Line'"), "no line <text>", "other quoted text goes");
+
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;
 console.log("crashCount.test.ts: ok");

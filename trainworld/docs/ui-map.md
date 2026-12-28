@@ -887,7 +887,11 @@ those who got on, less the load carried on.
   drained yellow and sad ones 45% towards blue, and its hair colour is drawn from the country's weights (black
   for about 9 in 10 in East, Southeast and South Asia); elsewhere the yellow face and evenly drawn
   hair [T-1907]. Three sprites on a 2D canvas over the network; a frame loop
-  runs only while a face is alive. Not in the demand views' way: the bubbles draw over them.
+  runs only while a face is alive. Not in the demand views' way: the bubbles draw over them. One face
+  in 100 that has no rare expression says something in a small speech bubble, in a language of the
+  station's country, and lives 3.5 s [T-5887]: an arriving remark, a phone hello, a greeting for the
+  local time or the way to another running line at the complex. Where `map/facePhrases.ts` has no
+  phrase there is no bubble, never one in another language.
 - **Sound** (WebAudio, no files): one soft sine note as the train pulls in, the line's own, one of the 12 semitones from C5
   [T-706]: a city's first five lines (a line's city is where its first stop is) take C, E, G, D, A in
   that order, later lines a semitone from their number. The note is chosen once, when the arrival

@@ -253,6 +253,8 @@ pub struct LineSvc {
     /// A ferry line (T-2193): run like a bus line (`bus` holds its ports as stops), every stop a port.
     pub ferry: bool,
     pub brt: bool,
+    /// What it runs; None for a bus line.
+    pub train: Option<TrainType>,
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
     pub timed: Option<TimingKey>,
@@ -270,7 +272,7 @@ impl Default for LineSvc {
             asymmetric: false, runs: Default::default(), stand: Default::default(), cars: 0, car_crush: super::boarding::CRUSH_PER_CAR,
             train_len: 0.0, round_trip: [0.0; SLOTS], loop_meet: None, trains: [0; SLOTS],
             delay: [0.0; SLOTS], shift: 0.0, bus: None, ferry: false,
-            brt: false, timed: None, only: Default::default(),
+            brt: false, train: None, timed: None, only: Default::default(),
         }
     }
 }
@@ -356,6 +358,14 @@ impl LineSvc {
     /// A line with no track: a bus or a ferry line.
     pub fn is_bus(&self) -> bool {
         self.bus.is_some()
+    }
+    /// Whether its trains take a place on its track, so they wait for others and others for them.
+    pub fn holds_track(&self) -> bool {
+        self.train.is_some_and(|t| t.spec().holds_track)
+    }
+    /// The most trains an hour it runs whatever its track takes (`TrainSpec::min_gap_s`).
+    pub fn max_tph(&self) -> f64 {
+        match self.train.map_or(0, |t| t.spec().min_gap_s) { 0 => f64::INFINITY, gap => 3600.0 / gap as f64 }
     }
     /// T-4897: number of stops on run `r` (equals `stops.len()` for every symmetric line, bus and ferry;
     /// may differ on run 1 of an asymmetric exact line).

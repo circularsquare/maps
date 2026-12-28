@@ -584,10 +584,13 @@ pub struct SavedStops {
     pub plats: Vec<(u32, u8, u8)>,
 }
 
-/// Filled by `decode`, taken by `home_saved` (`stations`) and `migrate_runs` (`lines`), written back by `encode` while present.
+/// Filled by `decode`, taken by `home_saved` (`stations`), `migrate_runs` (`lines`) and `own_vias` (`vias`), written back by
+/// `encode` while present.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct LoadTable {
     pub lines: Vec<SavedStops>,
+    /// Each line's waypoints, as `LRW1` and `LRW2` have them.
+    pub vias: std::collections::BTreeMap<u32, Vec<super::save::SavedVia>>,
     /// Saved bundle-0 slot lists per station node, in file order; filled by `decode`, taken by `home_saved`.
     pub stations: std::collections::BTreeMap<u32, Vec<u8>>,
 }
@@ -704,13 +707,13 @@ impl LineData {
     /// trains the line's own track can take. (A kept return's change is `Touch::backs`; stops changing kind under the
     /// line, or another boat, are found by what the line stands, `TrackWorld::services_settle`.)
     pub fn same_route(&self, o: &LineData) -> bool {
-        self.stops == o.stops && self.path == o.path && self.circuit.runs() == o.circuit.runs() && self.circuit.vias() == o.circuit.vias()
+        self.stops == o.stops && self.path == o.path && self.circuit == o.circuit
             && self.one_way == o.one_way && self.pick == o.pick && self.limit == o.limit
     }
 
     /// T-4771: its `StopRules`, as line `line`'s, borrowing `rr` from `run_rules`.
     pub fn rules<'a>(&'a self, rr: &'a RunRules, line: u32) -> StopRules<'a> {
-        StopRules { ones: &rr.ones, plats: &rr.plats, vias: self.circuit.vias(), line: Some(line), run: 0 }
+        StopRules { ones: &rr.ones, plats: &rr.plats, vias: Some(&self.circuit), line: Some(line), run: 0 }
     }
 }
 
@@ -730,14 +733,15 @@ pub struct StopRules<'a> {
     pub plats: &'a [(u32, u8, u8)],
     /// The line whose rules these are (a hidden twin is its parent). None: a line that does not exist yet.
     pub line: Option<u32>,
-    pub vias: &'a [super::vias::Via],
+    /// The line, for its waypoints.
+    pub vias: Option<&'a Circuit>,
     /// T-5175: which run is being routed (0 = forward along `stops`, 1 = return along `back_run`).
     pub run: u8,
 }
 
 impl<'a> StopRules<'a> {
     /// A line that does not exist yet: none of them.
-    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], vias: &[], line: None, run: 0 };
+    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], vias: None, line: None, run: 0 };
     /// These for line `line`.
     pub fn for_line(self, line: u32) -> StopRules<'a> {
         StopRules { line: Some(line), ..self }
@@ -947,11 +951,12 @@ pub enum Issue {
     BridgeNoRoomJunction,
     /// `BridgeNoRoom` where the water is too near the end of built track.
     BridgeNoRoomBuilt,
-    /// A viaduct or cut and cover tunnel over more than `WATER_SPAN_MAX` of unbroken water (T-1930).
+    /// A viaduct or cut and cover tunnel over more than its kind's `water_span_m` of unbroken water (T-1930).
     WaterTooLong { edge: u32 },
     Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool, ramp: u16 },
     /// T-5439: a rebuild of track (level, type or track count) that would make a flat crossing of `e1` and `e2` not
-    /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross.
+    /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross. Also any crossing of a cable
+    /// less than a level apart (`TrackSpec::ring`).
     FlatCrossing { e1: u32, e2: u32 },
     NoSuchNode { node: u32 },
     NoSuchEdge { edge: u32 },
@@ -1520,8 +1525,6 @@ pub struct Network {
     pub conns_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
-    /// `line_vias` are as a save holds them, counted in the lines' rows, until `own_vias`.
-    pub vias_in_rows: bool,
     /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
     /// repair (`pair_window`/`off_track_in`) and split-direction migration (`store_old_side_ways`),
     /// then cleared right after. Never saved.

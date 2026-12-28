@@ -11,6 +11,12 @@ test('parses the Deletes block only', () => {
   assert.deepEqual(parseDeletes(BRIEF), { symbols: ['partner_back', 'keep_backs'], files: ['sim/src/back.rs'], net: { op: '<=', n: -5 } });
   assert.equal(parseDeletes('# nothing'), null);
   assert.deepEqual(parseDeletes('## Deletes\nfiles: (paths that must not exist)\n').files, []);
+  const nothing = parseDeletes('## Deletes\nsymbols: none\nfiles:\n');
+  assert.deepEqual(nothing, { symbols: [], files: [], net: null });
+  assert.deepEqual(deleteFailures(nothing, { hits: none, exists: () => false, pairs: [] }), []);
+  const net = (value) => deleteFailures(parseDeletes(`## Deletes\nnet lines: ${value}\n`), { hits: none, exists: () => false, pairs: [] });
+  assert.match(net('minus 50')[0], /net lines: minus 50/);
+  assert.deepEqual(net('none'), []);
 });
 
 test('CRLF line endings parse identically to LF', () => {

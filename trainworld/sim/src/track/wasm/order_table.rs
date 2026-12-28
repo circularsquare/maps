@@ -4,7 +4,7 @@ use super::platforms::RouteMemo;
 use super::slot_price::Price;
 use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
 use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, PathHint, Runs};
-use crate::track::net::{path_edge, with_part, LineView, RouteCost, TurnCosts, View};
+use crate::track::net::{path_edge, with_part, Circuit, LineView, RouteCost, TurnCosts, View};
 use crate::track::runs::{stand_at, RunStop};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -461,7 +461,7 @@ pub(super) fn quickest_runs(
     api: &mut TrackApi,
     id: u32,
     d: &LineData,
-) -> (Option<(Runs, RouteMemo)>, Option<RouteMemo>) {
+) -> (Option<(Circuit, RouteMemo)>, Option<RouteMemo>) {
     #[cfg(test)]
     PRICED.set(0);
     #[cfg(test)]
@@ -488,17 +488,19 @@ pub(super) fn quickest_runs(
     }
     let auto = api.turnbacks_enabled();
     let mut base = d.clone();
-    if net.line_ok(id) { base.circuit.set_runs(net.line_runs(id).clone()); }
+    if net.line_ok(id) { base.circuit = net.circuit(id).clone(); }
+    // Beside the new stop, the click may have put a waypoint next to a stop that another order has elsewhere.
+    let origin = if after.is_subset(&before) { &d.circuit } else { &base.circuit };
     let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, p_auto), res)| {
         let pick = res.as_ref().ok()?;
         (*pid == id && *p_auto == auto && pick.line.circuit.runs() == d.circuit.runs() && pick.price.cost.is_finite()
             && net.line_data(id).as_ref() == Some(&base))
             .then_some(pick.price)
     });
-    let price = |net: &Network, runs: &Runs, initial| {
+    let price = |net: &Network, circuit: &Circuit, initial| {
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
-        super::slot_price::choose_runs_in(net, id, &base, &[LineData { circuit: base.circuit.with_runs(runs.clone()), ..base.clone() }], auto, initial)
+        super::slot_price::choose_runs_in(net, id, &base, &[LineData { circuit: circuit.clone(), ..base.clone() }], auto, initial)
             .map(|v| (v.1, v.3)).filter(|v| v.0.cost.is_finite())
     };
     let mut clicked_route: Option<RouteMemo> = None;
@@ -507,13 +509,13 @@ pub(super) fn quickest_runs(
             if let Some(p) = pick_price {
                 #[cfg(test)]
                 if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-                    let fresh = super::slot_price::choose_runs_in(net, id, &base, &[LineData { circuit: base.circuit.with_runs(d.circuit.runs().clone()), ..base.clone() }], auto, None)
+                    let fresh = super::slot_price::choose_runs_in(net, id, &base, &[LineData { circuit: d.circuit.clone(), ..base.clone() }], auto, None)
                         .map(|v| v.1).filter(|p| p.cost.is_finite());
                     let key = |p: Price| (p.cost.key(), p.on_track);
                     assert_eq!(fresh.map(key), Some(key(p)), "stale pick price for line {id}");
                 }
                 *best = Some(p);
-            } else if let Some((own, route)) = price(net, d.circuit.runs(), None) {
+            } else if let Some((own, route)) = price(net, &d.circuit, None) {
                 *best = Some(own);
                 *clicked_route = Some(route);
             }
@@ -587,7 +589,7 @@ pub(super) fn quickest_runs(
 
     let cx = crate::track::complexes::ComplexesOnce::new();
     let mut seen = vec![stops.clone()];
-    let mut winner: Option<(Runs, RouteMemo)> = None;
+    let mut winner: Option<(Circuit, RouteMemo)> = None;
     for indices in orders {
         let mut order: Vec<_> = indices.iter().map(|&i| stops[i]).collect();
         if order.iter().position(|&s| s == anchor).unwrap() * 2 >= n { order.reverse(); }
@@ -599,10 +601,11 @@ pub(super) fn quickest_runs(
             s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))
         )) { continue; }
         let Some(bound) = current_best(net, &mut best, &mut clicked_route) else { return (winner, clicked_route); };
-        if let Some((own, route)) = price(net, &runs, Some(bound)) {
+        let circuit = origin.with_runs(net, runs);
+        if let Some((own, route)) = price(net, &circuit, Some(bound)) {
             if own.ahead(bound, auto, EPS) {
                 best = Some(own);
-                winner = Some((runs, route));
+                winner = Some((circuit, route));
             }
         }
     }
@@ -618,7 +621,7 @@ fn run_seg_times(net: &Network, d: &LineData, r: usize, path: &[PathEntry]) -> V
     let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
     let sn = net.stop_nodes_for(path, &nodes);
     let turns = net.stop_turns(&sn, path);
-    let rules = crate::track::net::StopRules { vias: d.circuit.vias(), run: r as u8, ..crate::track::net::StopRules::NONE };
+    let rules = crate::track::net::StopRules { vias: Some(&d.circuit), run: r as u8, ..crate::track::net::StopRules::NONE };
     let Some((at, _)) = net.match_rows(&sn.nodes, &nodes, &crate::track::runs::both_stands(d.circuit.runs(), d.one_way), &turns, rules, &sn.arr) else {
         return vec![0.0; run.len() - 1];
     };

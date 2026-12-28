@@ -107,7 +107,7 @@ impl Network {
         let kind = |c: &u32| self.edge_kind[(c >> 1) as usize];
         ends.iter().map(kind).find(|k| k.spec().family == 0).or_else(|| ends.first().map(kind)).unwrap_or(TrackKind::Regular)
     }
-    /// The track family of a station stop (0 rail or not a track station, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro).
+    /// The track family of a station stop (0 rail or not a track station, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable).
     pub fn stop_family(&self, n: u32) -> u8 {
         if self.node_ok(n) && self.platform_len(n) > 0 && self.station_berth(n).is_none() {
             self.node_kind(n).spec().family
@@ -557,19 +557,20 @@ impl Network {
                         && !crate::track::runs::any_pinned(d.circuit.runs())
                         && d.circuit.runs()[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
                     if empty || stale_clone {
-                        d.circuit.set_runs(crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, hint));
+                        d.circuit.set_runs(self, crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, hint));
                     }
                 } else if let Some(o) = &old {
                     if d.circuit.runs() == o.circuit.runs() && d.stops != o.stops {
-                        d.circuit.set_runs(crate::track::runs::autofill(self, d.circuit.runs(), &d.stops, d.one_way, hint));
+                        d.circuit.set_runs(self, crate::track::runs::autofill(self, d.circuit.runs(), &d.stops, d.one_way, hint));
                     }
                 }
                 d.sync_stops(self);
                 let balloon = d.balloon();
-                if d.exact && d.circuit.update_runs(|runs| crate::track::runs::fill_exact_blanks(self, runs, balloon)) {
-                        d.circuit.update_runs(|runs| crate::track::runs::share_ends(runs, d.loop_kind));
+                if d.exact {
+                    d.circuit.update_runs(self, |runs| if crate::track::runs::fill_exact_blanks(self, runs, balloon) {
+                        crate::track::runs::share_ends(runs, d.loop_kind);
+                    });
                 }
-                self.place_vias(d);
             }
         }
         self.write_line_with_service(id, data, old, running)
@@ -591,7 +592,7 @@ impl Network {
                 let is_rail = d.bus.is_none() && d.ferry.is_none();
                 let kind = if is_rail && stops_closed(&d.stops) { d.loop_kind } else { LoopKind::None };
                 if is_rail && super::line_runs_once(&d) {
-                    d.circuit.update_runs(|runs| runs[1].clear());
+                    d.circuit.update_runs(self, |runs| runs[1].clear());
                     d.back = None;
                 }
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
@@ -622,7 +623,7 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_pick[i] = d.pick;
                 self.line_exact[i] = is_exact;
-                self.line_circuit[i] = if is_rail { d.circuit } else { Default::default() };
+                self.line_circuit[i] = if is_rail { d.circuit.stored() } else { Default::default() };
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]

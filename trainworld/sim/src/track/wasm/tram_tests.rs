@@ -225,12 +225,12 @@ fn a_tram_line_from_an_old_save_turns_in_two_minutes() {
     // an exact line's stop on the way back only is not in its list, so it doesn't make the line a tram's
     let mut exact = d.clone();
     exact.exact = true;
-    exact.circuit.update_runs(|runs| runs[1].insert(1, crate::track::runs::RunStop::auto(station_at(&b, -1000.0, 0.0))));
+    exact.circuit.update_runs(net, |runs| runs[1].insert(1, crate::track::runs::RunStop::auto(station_at(&b, -1000.0, 0.0))));
     exact.sync_stops(net);
     assert_eq!((&exact.stops, priced(&exact)), (&d.stops, priced(&d)));
 
     let order = [-1000.0, 1500.0, 4000.0].map(|x| station_at(&b, x, 0.0));
-    d.circuit.set_runs(crate::track::runs::autofill(net, d.circuit.runs(), &order, false, crate::track::runs::PathHint::Search(View::Planned.into())));
+    d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &order, false, crate::track::runs::PathHint::Search(View::Planned.into())));
     assert_eq!(priced(&d), TurnCosts { terminus_s: 120.0, dwell_s: 30.0 });
 }
 
@@ -1642,8 +1642,7 @@ fn t7429_load_keeps_the_stops_of_an_end_loop() {
     a.allow_invariant_breaks();
     let mut d = a.w.net.line_data(l).unwrap();
     assert_eq!((d.circuit.runs()[0].len(), d.circuit.runs()[1].len()), (5, 5), "First, Mid, K, Mid, First both ways round");
-    d.circuit.update_runs(|runs| runs[0].remove(3));
-    d.circuit.update_runs(|runs| runs[1].remove(1));
+    d.circuit.update_runs(&a.w.net, |runs| (runs[0].remove(3), runs[1].remove(1)));
     d.back.as_mut().unwrap().stops = d.circuit.runs()[1].iter().map(|s| s.node).collect();
     a.w.net.set_line(l, Some(d)).unwrap();
     assert_eq!(a.w.net.line_stops(l).len(), 4, "First, Mid, K, First");

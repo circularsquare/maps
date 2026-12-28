@@ -17,10 +17,14 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { boardedBy, QUEUE_STRIDE, stoppedAt, tripLoad, waitingAt, type BoardHour } from "../game/boarding";
 import { clock } from "../game/clock";
+import { membersOf } from "../game/complexes";
+import { complexes } from "../game/complexView";
 import { ridesOn, run0Stretch, runStops } from "../game/lineRuns";
+import { shiftAt } from "../game/localTime";
+import { hourOfDay } from "../game/periods";
 import { display } from "../game/ui";
 import type { LineInput, StationInput } from "../game/types";
-import { world } from "../game/world";
+import { linesAtMap, world } from "../game/world";
 import { Faces, type Mood, type PlatformSpot } from "./faces";
 import { lineAt, platformShapeAt, profileS, stationIndexOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
@@ -266,8 +270,22 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     if (d.faces && off >= 1) {
       const count = Math.min(MAX_FACES_PER_TRAIN, Math.floor(off / RIDERS_PER_FACE + Math.random()));
       const spot = count > 0 ? platformSpot(overlay.renderer.net, s, board, q) : null;
-      if (spot) faces.spawn(s.id, s.lng, s.lat, spot, count, mood);
+      if (spot) faces.spawn(s.id, s.lng, s.lat, spot, count, mood, () => near(s, vl.line));
     }
+  };
+
+  /** The local hour at `s`, and the names of the running, shown lines at its complex other than
+   * the one `from` goes by. */
+  const near = (s: StationInput, from: LineInput) => {
+    const w = world.peek()!, atMap = linesAtMap(w);
+    const names = new Set<string>();
+    for (const id of membersOf(complexes.peek(), s.id)) {
+      for (const l of atMap.get(id) ?? []) {
+        if (w.lineStats[l.id]?.status === "running" && !hidden.lines.has(l.num) && l.name.trim()) names.add(l.name);
+      }
+    }
+    names.delete(from.name);
+    return { hour: hourOfDay(clock.now() + shiftAt(s.lng, s.lat)), lines: [...names] };
   };
 
   const sync = () => {

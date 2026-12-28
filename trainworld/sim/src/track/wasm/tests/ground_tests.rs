@@ -317,7 +317,7 @@ fn upkeep_by_kind_and_level() {
     use crate::track::cost::{track_upkeep, track_upkeep_km, tracks_share};
     use crate::track::params::{live_rules_for_test, next_rules_for_test, TrackKind::*};
     // at ground, on a viaduct, in cut and cover, bored
-    let check = |rows: [(TrackKind, [f64; 4]); 7]| {
+    let check = |rows: [(TrackKind, [f64; 4]); 8]| {
         assert_eq!(rows.map(|r| r.0), TrackKind::ALL);
         for (kind, want) in rows {
             for (level, want) in [0, 1, -1, -2].into_iter().zip(want) {
@@ -330,7 +330,7 @@ fn upkeep_by_kind_and_level() {
     };
     let _live = live_rules_for_test();
     let rail = [35.0, 50.0, 100.0, 130.0];
-    check([(Regular, rail), (HighSpeed, [52.5, 75.0, 150.0, 195.0]), (StreetTram, [21.0, 30.0, 60.0, 78.0]), (Tram, rail), (Busway, rail), (Monorail, rail), (RubberTyred, rail)]);
+    check([(Regular, rail), (HighSpeed, [52.5, 75.0, 150.0, 195.0]), (StreetTram, [21.0, 30.0, 60.0, 78.0]), (Tram, rail), (Busway, rail), (Monorail, rail), (RubberTyred, rail), (Cable, rail)]);
     assert!(TrackKind::ALL.iter().all(|k| k.spec().upkeep_cut == 0.0) && TrainType::ALL.iter().all(|t| t.spec().wear_train_km == 0.0));
     // published play to the bit: the length times the rate times the kind's share of double track
     for kind in TrackKind::ALL {
@@ -340,7 +340,7 @@ fn upkeep_by_kind_and_level() {
     }
     let _next = next_rules_for_test();
     let cut = [15.0, 30.0, 80.0, 110.0];
-    check([(Regular, cut), (HighSpeed, [32.5, 55.0, 130.0, 175.0]), (StreetTram, [11.0, 20.0, 50.0, 68.0]), (Tram, [25.0, 40.0, 90.0, 120.0]), (Busway, rail), (Monorail, cut), (RubberTyred, cut)]);
+    check([(Regular, cut), (HighSpeed, [32.5, 55.0, 130.0, 175.0]), (StreetTram, [11.0, 20.0, 50.0, 68.0]), (Tram, [25.0, 40.0, 90.0, 120.0]), (Busway, rail), (Monorail, cut), (RubberTyred, cut), (Cable, rail)]);
 }
 
 #[test]

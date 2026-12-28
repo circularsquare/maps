@@ -438,7 +438,7 @@ impl TrackWorld {
             if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) {
                 continue;
             }
-            let vias_gone = aff_ids.binary_search(&l).is_ok() && net.line_vias(l).iter().any(|v| !net.via_live(v));
+            let vias_gone = aff_ids.binary_search(&l).is_ok() && net.circuit(l).all_vias().any(|(_, _, v)| !net.via_live(&v));
             let clear = if pool.binary_search(&l).is_ok() && net.line_broken.get(l as usize).copied().unwrap_or(false) {
                 let stored_back: &[PathEntry] = net.line_back.get(l as usize).and_then(Option::as_ref).map_or(&[], |b| &b.path);
                 net.gone_entry([net.line_path(l), stored_back]).is_some()
@@ -450,7 +450,7 @@ impl TrackWorld {
             }
             let Some(mut d) = net.line_data(l) else { continue };
             if vias_gone {
-                d.circuit.update_vias(|vias| vias.retain(|v| net.via_live(v)));
+                d.circuit.retain_vias(|_, v| net.via_live(v));
             }
             if clear {
                 d.path.clear();
@@ -494,6 +494,8 @@ impl TrackWorld {
                 }
             }
         }
+        let edited = lines.iter().filter(|&&l| self.net.line_ok(l)).filter_map(|&l| self.net.line_path(l).first().map(|&p| super::net::path_edge(p)));
+        issues.extend(alive.iter().copied().chain(edited).find(|&e| self.net.ring_shared(e)).map(|edge| Issue::Tracks { edge }));
         // T-3889: no edit puts a train line on tram track, also a line it only carries (T-5417 leaves those unchecked above)
         let mut on: Vec<u32> = alive.iter().flat_map(|&e| self.net.lines_on_edge(e).iter().copied()).filter(|l| !lines.contains(l)).collect();
         on.sort_unstable();

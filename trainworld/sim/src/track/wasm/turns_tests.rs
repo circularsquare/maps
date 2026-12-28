@@ -481,7 +481,7 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     let back: Vec<u32> = stops.iter().rev().copied().collect();
     let priced = [false, true].map(|converting| {
         a.w.net.conns_old = converting;
-        a.w.net.plain_cycle([&stops, &back], None, &[], View::Planned).is_some()
+        a.w.net.plain_cycle([&stops, &back], None, None,View::Planned).is_some()
     });
     assert_eq!(priced, [true, false]);
 
@@ -581,9 +581,9 @@ fn check_saved_detours(mut a: TrackApi) {
     for l in [0, 1] {
         assert!((0..2).any(|slot| a.add_line_via(l, around, slot, 0.5) == 0), "{}", a.issues());
         let mut d = a.w.net.line_data(l).unwrap();
-        d.circuit.update_vias(|vias| vias.clear());
+        d.circuit.retain_vias(|_, _| false);
         if l == 1 {
-            d.circuit.run_mut(0)[1].pin = crate::track::runs::Pin::Pinned;
+            d.circuit.restand(|runs| runs[0][1].pin = crate::track::runs::Pin::Pinned);
         }
         a.w.net.set_line(l, Some(d)).unwrap();
     }
@@ -623,7 +623,7 @@ fn check_saved_loop_detour() {
     let around = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by(|&x, &y| net.edge_len[x as usize].total_cmp(&net.edge_len[y as usize])).unwrap();
     assert!((0..2).any(|slot| a.add_line_via(0, around, slot, 0.5) == 0), "{}", a.issues());
     let mut d = a.w.net.line_data(0).unwrap();
-    d.circuit.update_vias(|vias| vias.clear());
+    d.circuit.retain_vias(|_, _| false);
     a.w.net.set_line(0, Some(d)).unwrap();
     a.w.derive_pending();
     let long = trip(&a);
@@ -1589,7 +1589,7 @@ fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
     for (l, runs, rows) in [(0, [&calls[..], &skips], [w, m, s, b]), (1, [&skips[..], &calls], [b, s, m, w])] {
         add_line(&mut a, l, runs[0][0], runs[1][0]);
         let mut d = a.w.net.line_data(l).unwrap();
-        d.circuit.set_runs(runs.map(|run| run.iter().map(|&n| crate::track::net::RunStop::auto(n)).collect()));
+        d.circuit.set_runs(&a.w.net, runs.map(|run| run.iter().map(|&n| crate::track::net::RunStop::auto(n)).collect()));
         assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "line {l} routes");
         assert_eq!(d.stops, rows, "line {l} lists M in either case");
         assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "line {l}: {}", a.issues());
@@ -1751,7 +1751,7 @@ fn t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover() {
         let (net, run) = (&a.w.net, &a.w.svc.lines[0].runs[0]);
         let turn = a.w.svc.position(net, 0, 0, run.node_s[net.path_reversals(net.line_path(0))[0]]).0;
         assert!(!a.line_broken(0) && turn < x, "{what}: turns at {turn:.0} m");
-        let &[via] = net.line_vias(0) else { panic!("{what}: {:?}", net.line_vias(0)) };
+        let [via] = net.line_vias(0)[..] else { panic!("{what}: {:?}", net.line_vias(0)) };
         assert!((net.via_xy(&via).0 - x).abs() < 0.1, "{what}: the waypoint is at {:?}", net.via_xy(&via));
         moved += (via.piece != e) as usize;
     }
@@ -1776,10 +1776,10 @@ fn t7447_a_crossover_at_a_dead_end_gets_its_x() {
 /// A load lays crossovers where it always did, so a waypoint near the dead end leaves the line broken as it was. The track
 /// is drawn towards the dead end: a crossover laid there then leaves the waypoint on the piece the save names.
 fn t7447_a_load_repair_lays_no_crossover_at_a_dead_end() {
-    let (mut a, stops) = dead_end_line(&[4000.0, 1900.0], None);
+    let (mut a, _) = dead_end_line(&[4000.0, 1900.0], None);
     let (piece, key, m) = dead_end_spot(&a, 1990.0);
     let mut d = a.w.net.line_data(0).unwrap();
-    d.circuit.set_vias(vec![crate::track::vias::Via { piece, key, s: m as f32, hop: (stops[0], stops[1]), hop_idx: 0, run: 0 }]);
+    d.circuit.insert_via(0, 0, 0, crate::track::vias::TrackSpot { piece, key, s: m as f32 });
     assert_eq!(a.commit_unrouted(0, &d, vec![], crate::track::wasm::crossovers::EditKind::Add), 0, "{}", a.issues());
     assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
     let mut old = api();
@@ -1877,7 +1877,7 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
         assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
         a.settle_owed();
         let passes = |a: &TrackApi| {
-            let &[v] = a.w.net.line_vias(0) else { return false };
+            let [v] = a.w.net.line_vias(0)[..] else { return false };
             let x = crate::track::geom::pos_at(a.w.net.edge_pieces(v.piece), v.s as f64).0;
             (x - 2240.0).abs() < 1.0 && turn(a) < x
         };

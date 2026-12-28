@@ -622,6 +622,8 @@ impl Network {
             .map(|(p, w)| { let (x, y, _) = geom::pos_at(self.edge_pieces(p), if w == 0 { 0.0 } else { self.edge_len[p as usize] }); (p, w, x, y) })
             .collect();
         let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
+        // Its cabins wait for nothing, so nothing crosses a ring on its level.
+        let ring = [ie, i_f].iter().any(|&p| self.edge_kind[p].spec().ring);
         let eligible = |s1, s2, x: f64, y: f64| {
             if ends.iter().any(|&(_, _, nx, ny)| frame::wrap_dx(nx - x).hypot(ny - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
                 return None;
@@ -643,7 +645,7 @@ impl Network {
             }
             let kind = if overlap {
                 CrossKind::Overlap
-            } else if dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0) {
+            } else if !ring && dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0) {
                 CrossKind::Flat(cost::level_of(z1))
             } else {
                 CrossKind::Bad

@@ -261,7 +261,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
   tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
   (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; under the next rules 75 m on tram and busway track and 86 m on
-  monorail, `NEXT_TRACK_SPECS`; rubber-tired metro track, next rules only, 60 m: 10%, 80 km/h). Shorter ramps are refused ("Not enough room to
+  monorail, `NEXT_TRACK_SPECS`; rubber-tired metro track, next rules only, 60 m: 10%, 80 km/h; a cable 20 m). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
   or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
@@ -275,6 +275,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 #### Track settings
 
+- **A cable** (T-7883; no button draws one yet) is a kind of track, always double, one track each way (R115, R116,
+  `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, crosses at most 1 km of open water (`water_span_m`), joins
+  only cable, never branches and carries one line, however many pieces it is drawn in. Its platforms are 20 m, and its price is US$7M a km on any ground.
+  Its stations take no Terminal.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually
   drawn tracks.) **Single track** is the track bar's other count (any track type, T-3352; high-speed track costs 0.9x double and upkeep 0.9x, single tram 0.6x its price): cheaper, one
@@ -1718,11 +1722,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Train kinds** (T-817; Anita 2026-10-21): **normal** (top speed 160
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram, monorail, rubber-tired metro, metro, intercity and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
+  these two, tram, monorail, rubber-tired metro, metro, intercity, the cabins of a cable and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
   does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
   (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
-  (`Network::fit_kind`); at tram stops, monorail stations and rubber-tired metro stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro and cable stations the stops alone give the type. The game offers metro and intercity under the next rules alone (`picksFor` in app/src/game/trainPicks.ts).
+  A cable's cabins (10 riders) turn onto the other track at each end in 60 s and wait for nothing: like buses and boats
+  they hold no track or platform (`TrainSpec::holds_track`). At most 300 an hour run, one every 12 s (`TrainSpec::min_gap_s`,
+  `LineSvc::max_tph`): a shorter headway becomes 12 s and more cabins than that takes are not kept, as on full track.
   Under the next rules (T-8014) a normal train tops out at 140 km/h and carries 150 riders a car (225 packed), and a
   high-speed train accelerates at 0.8 m/s² (the bands below scale with it), stands 60 s at a stop and carries 140 a car
   (210 packed).
@@ -1904,9 +1911,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (T-6979). Left for later (T-3981, T-2920):
   clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, T-6488, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::circuit`): a rail line may
-  hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
-  bound to one run and a hop among that run's own stops (`run`: `0` out, `1` back; `hop_idx`; `run_stop_nodes`), at
-  most 4 a hop. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
+  hold points it passes through without stopping, each on one single track (a piece's track at a place along it). A
+  line has one list per run, out and back, with its stops and waypoints in the order trains pass them (`Circuit`), at
+  most 4 waypoints between two stops. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
   through its waypoints in order without repeating a directed `(piece, window, dir)` segment across sub-legs, each the
   first arrival on its own track. It counts only on the stretch the trains travel (`travelled`): one farther along the
   piece than they go before reversing past a switch is not passed, and they never shunt farther to reach it. A new
@@ -1924,20 +1931,23 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
   requested stop order. Taking a stop off an open line takes it off the line's ring (`ring.rs` `drop_stops`, `drop_visits`)
   and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
-  way that leaves it. Trains run on to it and turn there. Other stop edits, and those of a loop, keep each waypoint on its own occurrence (nearest forward `(a, b)` span to
-  `(hop_idx, hop_idx + 1)` before falling back to an adjacent stop or nearest hop). The place is set when the line's
-  stops are written (`place_vias`), never from its route: only a waypoint whose track is gone is dropped, and a live one
+  way that leaves it. Trains run on to it and turn there. Any other edit compares each run with itself, by station, when the
+  line's stops are written (`Circuit::set_runs`): a change at one place moves no waypoint, and a stop put in between the
+  same two stops goes on the side of it that adds least straight distance, unless the click named the row. Where the stops
+  come in a new order, a waypoint between P and Q goes where its own run has P and later Q, else where the other run
+  does, else (on track that runs both ways) where its run has Q right before P, else beside whichever of the two is left.
+  Its place never comes from the line's route: only a waypoint whose track is gone is dropped, and a live one
   its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
   span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
-  the run's own stops, after its own. A reorder that runs a one-way waypoint's stops the other way moves it to the run that passes them in
-  its order, else the reorder is refused (T-6040). Setting a loop One way is never refused over a waypoint: the way
+  the run's own stops, after its own. A reorder that leaves a waypoint on one-way track with its two stops the other way round
+  is refused, unless the other run has them in order (T-6040). Setting a loop One way is never refused over a waypoint: the way
   back's waypoints that also work forward move to the forward run and the rest come off, those that moved too when the
   loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
   (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
-  `save-levels/T-5175.level`), both counted in the line's rows; a load turns them into own places once (`own_vias`). The line tool puts one with a Shift click on track and takes it out with a click on its
+  `save-levels/T-5175.level`), both counted in the line's rows; a load puts them in the line's lists once (`own_vias`), those of a run still without stops when it gets them. The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").
 - **Boarding-only and disembarking-only stops** (T-4013, T-4333; `LineData::only`, `BusRoute::only`,
   `TrackApi::set_stop_only`, notes/T-4013.md, notes/T-4333.md): a stop of a rail line (train or tram) or a bus line can
@@ -2525,7 +2535,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   mask in the pack (T-030), and outside every pack's mask from the world's coarse mask (T-1285).
 - **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 and up, the bridge a ground segment
   becomes included) or a cut and cover tunnel (-1) is refused over more than 30 km of unbroken
-  water (`WATER_SPAN_MAX`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
+  water, 1 km for a cable (`TrackSpec::water_span_m`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
   along the track and across edges that meet at a node in the water. Bored tunnels (-2 and down) have no
   limit, and a bored stretch ends the count. No depth is known, so there is no depth rule. Track
   already built is not refused again, but an edit touching it is checked.

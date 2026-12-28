@@ -13,7 +13,7 @@ fn t6348_unpinned_one_way_waits_for_the_return_side() {
     let side = net.arrive_side(*second).unwrap();
     assert_ne!(net.arrive_side(*first), Some(side));
     let mut line = net.line_data(l).unwrap();
-    line.circuit.update_runs(|runs| runs[1].insert(1, RunStop { one: true, side, ..RunStop::auto(d) }));
+    line.circuit.update_runs(net, |runs| runs[1].insert(1, RunStop { one: true, side, ..RunStop::auto(d) }));
     let input = CycleInput::of(net, l, &line, crate::track::net::View::Planned).unwrap();
     let c = input.runs();
     let visits = run_visits(net, &c, 1, &path);

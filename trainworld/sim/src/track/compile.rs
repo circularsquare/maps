@@ -824,8 +824,8 @@ impl Network {
                         if connect(a, b) {
                             nt.moves.push((a as u16, b as u16));
                         }
-                    } else if (station || bare) && x.track == y.track {
-                        // T-5049: real loops only — same-track reversal (`x.arrive && y.leave`, i.e., `way == 3`), no invisible cross-track teleports
+                    } else if station && y.track == self.turn_track(x.track) || bare && y.track == x.track {
+                        // T-5049: a train reverses on its own track (`way == 3`); only a ring takes it to another here
                         nt.turns.push((a as u16, b as u16));
                     }
                 }
@@ -1422,6 +1422,12 @@ impl Network {
         }
     }
 
+    /// The track a train standing on `t` at a station turns back onto: a ring's other one, else its own.
+    pub(crate) fn turn_track(&self, t: TrackId) -> TrackId {
+        let r = self.track(t);
+        r.partner.filter(|_| self.edge_kind[r.piece as usize].spec().ring).unwrap_or(t)
+    }
+
     /// The entries a train arriving on path entry `p` may turn back onto at its node (the node's turn moves).
     pub fn turns_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
         self.table_d(p).into_iter().flat_map(move |d| self.table_from(p, d, true).chain(self.cut_from(p, d, true))).map(|(q, k, _)| (q, k))
@@ -1457,7 +1463,7 @@ impl Network {
     }
 
     /// T-4037: `table_from` for entry `p` arriving at a cut inside its piece (an anchor): the move is the next part on
-    /// the same track, and a turn stays on that track where it runs both ways.
+    /// the same track, and a turn is on its `turn_track` where that runs the other way.
     /// No compiled table holds them, so crossing tests and
     /// badges never see them; the piece end index is `usize::MAX`. Nothing where `p` does not end at a cut.
     pub(super) fn cut_from(&self, p: PathEntry, d: u32, turns: bool) -> Vec<(PathEntry, usize, u32)> {
@@ -1465,7 +1471,8 @@ impl Network {
         if !self.at_cut(p) || self.track_of(p).is_none() {
             return out;
         }
-        let (k, dir, u) = (path_part(p), path_dir(p), self.d_track(d));
+        let (k, dir, t) = (path_part(p), path_dir(p), self.d_track(d));
+        let u = if turns { self.turn_track(t) } else { t };
         let q = if turns {
             with_part(self.track_entry(u, 1 - dir), k)
         } else {
@@ -1478,11 +1485,11 @@ impl Network {
     }
 
     /// The entries a train may arrive on to turn back into path entry `p` where it starts (the inverse of
-    /// `turns_from`): at a cut, the same part on the same track running the other way (`way == 3`); at a node,
+    /// `turns_from`): at a cut, the same part on its `turn_track` running the other way; at a node,
     /// its ends' arrivals whose turn moves reach `p`.
     pub fn turns_into(&self, p: PathEntry) -> Vec<PathEntry> {
         if self.from_cut(p) {
-            if let Some(u) = self.track_of(p) {
+            if let Some(u) = self.track_of(p).map(|t| self.turn_track(t)) {
                 let q = with_part(self.track_entry(u, 1 - path_dir(p)), path_part(p));
                 if self.track_of(q) == Some(u) {
                     return self.windows_into(q).collect();

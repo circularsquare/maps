@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { countGraphicsFailure } from "../game/account";
 import { world } from "../game/world";
-import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietText, unitQuietMs } from "../game/loading";
+import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, ownError, quietText, unitQuietMs } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -201,13 +201,13 @@ function startWatchdog() {
     loadCannotFinish(t(started ? "loadingScreen.demandTimeout" : "loadingScreen.simTimeout", { time: mins }) + (step ? ` (${step})` : ""), !started, report); // i18n-ignore: the step is for the report
   }, WATCH_MS);
   window.addEventListener("error", (e) => {
-    if (setupFinished || startupFailed) return;
+    if (setupFinished || startupFailed || !ownError(e)) return;
     startupFailed = true;
     const reason = e.error instanceof Error ? e.error.message : e.message;
     // T-4073: the graphics were lost while the page started (Safari after its GPU process went down: every WebGL
     // answer is null, so a shader "fails"): the graphics' failure, not the page's
     if (reason?.includes(GL_LOST) || contextsLost() || !freshContextWorks()) graphicsLostAtStart(reason);
-    else loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true, `page setup threw: ${reason}`); // i18n-ignore
+    else loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true, `page setup threw (window): ${reason}`); // i18n-ignore
   });
 }
 /** the page's setup already failed (only its first error is the cause) */

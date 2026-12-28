@@ -85,9 +85,11 @@ export const rowSpans = (c: Cuts, r: Row): [number, number][] => rowGroups(r).ma
 export const rowHoursText = (c: Cuts, r: Row): string => rowSpans(c, r).map(([a, b]) => `${a % 24}-${b % 24 || 24}`).join(", ");
 /** A row's hours as the clock writes them, for hovers: ["06:00-10:00", ...]. */
 export const rowHourSpans = (c: Cuts, r: Row): string[] => rowSpans(c, r).map(([a, b]) => hourSpan(a % 24, b % 24 || 24));
+/** The hour of the day, 0 to 23, at time `t` (seconds, negative before the first midnight). */
+export const hourOfDay = (t: number): number => (Math.floor(t / 3600) % 24 + 24) % 24;
 /** The row of a line of `n` rows in force at local time `t` (seconds), by its hours `c`. */
 export function rowAt(c: Cuts, n: number, t: number): number {
-  const h = (Math.floor(t / 3600) % 24 + 24) % 24;
+  const h = hourOfDay(t);
   const i = [0, 1, 2, 3, 4].find((k) => { const [a, b] = stretch(c, k); return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); }) ?? 0;
   return rowOfPeriod(n, i);
 }
@@ -138,7 +140,7 @@ export const hourSpan = (a: number, b: number): string => `${hourText(a)}-${hour
 /** The period at time `t` (seconds), as an index into PERIODS. Callers pass local time (T-309):
  * each region's periods run on its own hours. */
 export function periodAt(t: number): number {
-  const h = (Math.floor(t / 3600) % 24 + 24) % 24;
+  const h = hourOfDay(t);
   return PERIODS.findIndex((p) => h >= p.from && h < p.to);
 }
 
