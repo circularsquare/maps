@@ -58,7 +58,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: T-7302's later landings free about 16 of the band record's 44 bytes per segment. First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
-- T-7720 [P3] {L:loading} One worker layout in the code (taking, 2026-12-28, agent t7720)
+- T-7720 [P3] {L:loading} One worker layout in the code
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
@@ -87,7 +87,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint on unjoined track gets its answer at once
+- T-7805 [P2] {L:edit-speed} A waypoint on unjoined track gets its answer at once (taking, 2026-12-28, agent t7805)
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -98,9 +98,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s; Warsaw line 5: 2,174.1 s against 2,178.7 s (12-27). See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute
-  - Context: Found by T-7781's builder on master: big save, line 227, a waypoint put in the stop list one row off its place takes 55.3 s, against 0.2 s in the right row. The route search runs away when the line must double back. notes/T-7781.md; row hovers could draw routes once fast (code in WIP commit 11c7507ff).
-  - Goal: It takes about as long as in the right row, with the same route.
 - T-8125 [P2] {L:edit-speed} {after:T-7805} The route estimate reverses a train only where it could
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
@@ -133,7 +130,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
-- T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence
+- T-8161 [P2] {L:small-fixes} Refused track says why in one short sentence (taking, 2026-12-28, agent t8161)
   - Context: Anita, 12-28, on issues.crossing (three sentences): 'also this rejection is too verbose. we dont need to say all this.' It becomes 'One track is still on its ramp where they cross.' Other refusals of track and stations run as long or say what to do: a list old to new goes to her first (docs/text-style.md example 28).
   - Goal: Every refusal says what is in the way in one short sentence, in all languages, and nothing about what to do.
 - T-8164 [P2] {L:small-fixes} Station length set on Auto holds for every mode
@@ -353,7 +350,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
 - T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code
-  - Context: Landing 2 is in. Left is landing 3: the middle pull and shared_mid go (4 bytes a segment). Until then, lines sharing one track are drawn on top of each other close in, once bundles open, and the middle pull still moves lines off their place.
+  - Context: Landing 3 is in (12-28), the last one: the middle pull and shared_mid are gone. Both things its report still waited for came: the full Rust run (GitHub, stack21) and Anita's yes to R38. Nothing is left; the orchestrator closes it.
   - Goal: One line drawing in the code, the ?places switch and shared_mid column gone, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
@@ -380,19 +377,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7751 [P2] {L:track-simplify} No automatic crossover stays that its line doesn't use
-  - Context: Landings 1 and 2 are in, landing 3 isn't built (notes/T-7751-count-l3.md). Left: line T4B on the big save gets a crossover its trains never cross, kept for 0.0012 s of rounding, and a player would pay for it. Plan: notes/T-7751-plan3.md, built by T-8115's builder first, as its own commit
-  - Goal: The game keeps no automatic crossover that no line uses
-  - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed). Landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28; the 4 saved lines in notes/T-7960.md
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs (taking, 2026-12-28, agent t7758)
+- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
-- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops (taking, 2026-12-28, agent t7763)
+- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
   - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
@@ -402,9 +395,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8065 [P3] {L:track-simplify} A line's way back keeps no second stop list
   - Context: Plan judged by the track lead 12-28 (top of notes/T-8065-plan.md): RoutedBack.stops goes, the line's own list stays as the player's rows. Two landings, the route check and one-way readers first, then the field. The planner adds the missing parts, then a plan check. After T-7783 landing A, which edits the same files. The loop part is a task again, T-8165
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
-- T-8106 [P3] {L:track-simplify} A waypoint stays after the stop before it
-  - Context: {after:T-8054} Landing A of notes/T-8106-plan.md, accepted by the track lead and checked, both folded in at its top. Building in the cloud (builder 2) since 12-28 07:21 on its T-8054; held-saves, edit-work, the save tests and the game run here.
-  - Goal: One short rule finds a waypoint's place, and a one way loop can be turned round past any waypoint
 - T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
   - Goal: A fifth waypoint between two stops goes in like any other
@@ -457,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8090 [P3] {L:track-rework} {after:T-7751} Drawn crossovers between two kinds curve as the slower kind
+- T-8090 [P3] {L:track-rework} Drawn crossovers between two kinds curve as the slower kind
   - Context: From T-7751: a crossover a player draws between two kinds of track is checked with the larger radius (manual_crossover.rs xo_room, 50 m for high speed) but laid as the slower kind (25 m for regular), so some that would fit are refused. No player is known to have hit it. Ask TrackKind::slower, as automatic ones do.
   - Goal: A drawn crossover fits wherever its track would really fit
 - T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
@@ -494,7 +484,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
   - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
-- T-8145 [P2] {L:real-networks} New cities' lines have real names, colors and sides
+- T-8145 [P2] {L:real-networks} New cities' lines have real names, colors and sides (taking, 2026-12-28, agent t8145)
   - Context: The look at 23 trial cities (notes/T-8073-look.md): 17 show a flaw. One line listed once per service pattern, train numbers or map ids as names, shuttles, zoo railways and two-station stubs as lines, commuter lines without their colors, trams or metros on the wrong side (rom lis bru sto, jak). General rules in realauto.py, not city by city.
   - Goal: The 23 cities can ship: main lines carry real names and colors, each runs on its metro's side, no stray lines
 - T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
@@ -555,7 +545,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8150 [P2] {L:checks} The board shows built work until it has landed
+- T-8150 [P2] {L:checks} The board shows built work until it has landed (taking, 2026-12-28, agent t8150)
   - Context: Anita, 12-28, looking for the waypoint work: 'i also dont see anything about waypoints here'. Built trees are released, so they vanish while they wait or are checked in a landing round. A Claude builder resumed by message (t7805) isn't shown either. trainworld/board/build.py _waiting_items, _landing_items.
   - Goal: Every task that is built but not landed stands on the board as waiting to land or landing, and a resumed builder as working.
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py

@@ -3,6 +3,31 @@
   "line": "",
   "items": [
     {
+      "id": "c088",
+      "text": "adding a waypoint in a place that makes the line double back is two to three times quicker on large networks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8115",
+      "by": "t8115",
+      "at": "2026-12-28T15:50:50Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
+      "id": "c087",
+      "text": "corners added to train track with the tram tool selected are no longer laid for tram speeds",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7999",
+      "by": "t7999",
+      "at": "2026-12-28T14:29:17Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "reshape speed fix alongside unpublished maglev mode"
+    },
+    {
       "id": "c086",
       "text": "shift-clicking a stop back to both ways puts it back where it was on the line",
       "edited": null,
