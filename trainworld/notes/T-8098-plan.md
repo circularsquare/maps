@@ -99,7 +99,7 @@ Crossing, all to `moves_cross`:
 ## What the player will see
 
 At a wide station throat, trains on tracks that never touch stop waiting for each other. The junction mark, its card and the flyover offer go where nothing
-crosses. The other way round, a line curving very gently over its neighbour now gets a mark and waits it was missing. Lines without false waits run a little quicker, so some need fewer trains or fit more. A flyover already bought stays and does no harm. Real crossings
+crosses. The other way round, a line curving very gently over its neighbour now gets a mark and waits it was missing. Lines freed of false waits run a little quicker, so some need fewer trains or fit more. A flyover already bought stays and does no harm. Real crossings
 keep their mark.
 
 No rule wording changes, no new text. One changelog item.
