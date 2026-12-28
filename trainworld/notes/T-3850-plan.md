@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-28 13:30 (orchestrator, answering t3850's question 2):** 8083 runs with friends off and Community on, same data. Reload now and finish step 6. Then the landing gates, and report. Question: "Ready for step 6. Step 5 passed after enabling feedback, including Hide name and Keep. Please restart 8083 with friends off and Community still on, preserving data, and tell me when to reload."
 
+**Call made mid-build, 12-28 13:36 (orchestrator, to t3850):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t3850-T-3850-final-20261228133356182692-neon.md. Check each finding against the code, fix the real ones and name the others.
+
 **Simpler than the last plan, and planned here:**
 1. Each person has at most one word about another person: `yes`, `no` or `block`. Two yeses are a friendship and a lone yes is a request, so there are no separate lists to keep in step, and asking and accepting are the same call.
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
