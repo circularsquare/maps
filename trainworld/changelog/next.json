@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c058",
+      "text": "fixed trains not turning at stations where a two-way single track joins only one track of a double",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8107",
+      "by": "agent",
+      "at": "2026-12-28T06:12:03Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "t8099-1",
       "text": "fixed platforms on one-way track that could not be picked again after their stop was removed",
       "edited": null,
