@@ -1055,7 +1055,10 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   (once) and the saved game's card its reason until that slot opens, and is there for feedback reports (T-3774). A
   real network's new game that fails still starts empty in its new slot. The start menu's New game always takes a new slot, even with nothing
   saved (T-728); the original slot `autosave` is only ever an old one.
-- **Real networks** [T-731]: `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
+
+#### Real networks
+
+- [T-731] `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
   Toronto and Sendai, made by hand from timetables, and [T-3225] the cities in `pipeline/realauto.json`
   (big metros that have a pack), made with no hand work from noritetsu's OSM
   extract: route relations cut to the pack, intercity, high-speed and heritage trains left out (Kansai and Nagoya
@@ -1067,8 +1070,21 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   train with no line of its own every half hour; a light-rail route on main-line track with 5 or more
   stops at least 1 km apart, as OSM maps Berlin's S-Bahn, runs commuter trains at commuter speed on its
   own track [T-3265]), names in Latin letters where OSM has them (Cyrillic
-  transliterated, Chinese in pinyin), and a route whose line the track model cannot run (a terminal
-  with more tracks than a node takes) left out. A line of either kind with no room to turn back at its real last stop
+  transliterated, Chinese in pinyin). In automatic cities a train number of four or more digits gives
+  way to the two end names. A missing label takes the English name, then the ends. Opposite platforms
+  can have different names. Equal station keys or stops within 250 m match. With matching ends either
+  way round, patterns sharing at least 80% of their combined stops keep the longer pattern and pool
+  trips. Count matches in both directions and use the smaller count, subtracting it once from the
+  combined length. Routes of one kind and name (even reversed) with matching ends join when each
+  covers at least 80% of the other's stops on their longest patterns.
+  Leave out unopened services, museum, zoo and national park operators, and routes missing all their
+  listed track. A train with at most three stops inside on each run is left out above 150 km of
+  mapped track on any run or with under half its listed ways present, counting each way once.
+  Light rail and monorails entirely within 3.3 km of one scheduled large or medium airport with an
+  IATA code are internal shuttles. An airport link with every stop inside and either end that close
+  keeps running even above the usual 15 km mean stop spacing [T-8145].
+  A route whose line the track model cannot run (a terminal
+  with more tracks than a node takes) is left out. A line of either kind with no room to turn back at its real last stop
   ends at the station `pipeline/realnet_ends.json` names, and a row that no longer fits its network stops the
   build (`pipeline/realnet.py ship` copies them from realnet's game
   files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
@@ -1091,6 +1107,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   cash, ledgers and stars of a new game. They are built and settled in the game's Mercator frame
   and saved with their settled rates, so a start loads them without settling again
   (a converted save loses its rates and settles in full, 40 s and more for London) [T-3233].
+
+#### Backups and versions
+
 - **Backups** [T-744, T-1826]: in the same store, the slot's record without its picture, in four
   tiers `backup:<slot>:t0` to `:t3` (`writeBackup`, `planBackups` in workers/saveFile.ts). An
   autosave at least 10 wall minutes after tier 0's backup becomes tier 0; the backup it replaces

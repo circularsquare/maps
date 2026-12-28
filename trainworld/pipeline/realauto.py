@@ -20,7 +20,9 @@ rail, tram, monorail) with two or more stops in the pack's boundary (+1 km), les
     construction or disused;
   - routes whose ways are mostly high-speed track, or mostly preserved or tourist railway;
   - routes mostly outside the pack: under half their stops inside, unless 8 or more are;
-  - routes whose stops inside lie over 15 km apart on average (intercity trains).
+  - routes whose stops inside lie over 15 km apart on average, except airport links inside the pack;
+  - unopened routes, routes missing all their listed track, long-distance stubs, internal airport
+    shuttles and museum, zoo or national park services (route_drop).
 A relation's stops are put right by its own ways (`tidy_stops`: sorted along the track when listed out of order,
 off-track and repeated stops out (and a train route's nameless end stop beside a named one), a shuttle's
 out-and-back relation read as its first half, and for train and
@@ -261,6 +263,9 @@ def pick_name(t, cc=""):
     return n
 
 
+ARROW = re.compile(r"\s*(?:<?[=\-–—]>|<[=\-–—]|[←→↔⇄⇆⇒⇐⇔⟷])\s*")
+
+
 def line_name(t, cc):
     """A route's or route master's name for a line with no usable ref: as `pick_name`, but Chinese in
     spaced pinyin (a line's long name run together is unreadable), and OSM's "Label: A => B"
@@ -273,12 +278,12 @@ def line_name(t, cc):
     if ": " in n:
         label, rest = n.split(": ", 1)
         n = label if any(ch.isdigit() for ch in label) else rest
-    return re.sub(r"\s*<?=>\s*", " - ", n)
+    return ARROW.sub(" - ", n)
 
 
 def pick_ref(t):
     r = t.get("ref", "")
-    return r if r and (latin(r) or r.replace(" ", "").isdigit()) else ""
+    return r if r and not ARROW.search(r) and (latin(r) or r.replace(" ", "").isdigit()) else ""
 
 
 def load_region(cc):
@@ -300,6 +305,131 @@ def coords(cc):
     return ids[o], x[o] / 1e7, y[o] / 1e7
 
 
+AIRPORT_M = 3300
+NON_TRANSIT = re.compile(r"museum|\bzoo\b|national park", re.I)
+
+
+def metres(a, b):
+    return math.hypot((a[0] - b[0]) * math.cos(math.radians(a[1])), a[1] - b[1]) * 111195
+
+
+def airports_near(bounds):
+    from market_zones import scheduled_airports
+    w, s, e, n = bounds
+    dy = AIRPORT_M / 111195
+    dx = dy / math.cos(math.radians(max(abs(s), abs(n))))
+    ports = ((float(r["longitude_deg"]), float(r["latitude_deg"])) for r in scheduled_airports())
+    return [(x, y) for x, y in ports if w - dx <= x <= e + dx and s - dy <= y <= n + dy]
+
+
+def track_ways(ms):
+    return [r for ty, r, role in ms if ty == "w" and role in ("", "forward", "backward")]
+
+
+def route_drop(tags, paths, tracks, ways, xy_of, inside, airports):
+    listed = set().union(*tracks)
+    found = {w for w in listed if w in ways}
+    if listed and not found:
+        return "no track in extract"
+    if any(UNOPENED.search(t.get(key, "")) for t in tags for key in ("name", "name:en")):
+        return "not running"
+    kind = tags[0]["route"]
+    if kind == "train" and found and all(sum(map(inside, p)) <= 3 for p in paths):
+        def length(w):
+            pts = [p for n in ways[w][1] if (p := xy_of(n)) is not None]
+            return sum(metres(a, b) for a, b in zip(pts, pts[1:]))
+        if len(found) < len(listed) / 2 or any(sum(length(w) for w in found & set(ws)) > 150000 for ws in tracks):
+            return "long-distance stub"
+    if any(NON_TRANSIT.search(t.get(key, "")) for t in tags for key in ("operator", "network")):
+        return "non-transit operator"
+    if kind in ("light_rail", "monorail") and any(all(metres(a, x) <= AIRPORT_M for p in paths for x in p) for a in airports):
+        return "airport shuttle"
+
+
+def route_name(tags, raw, row):
+    names = [x["tags"]["name"] for x in row if x["tags"]["name"]]
+    ends = f"{names[0]} - {names[-1]}" if names else ""
+    if raw[0]["route"] == "train" and re.search(r"\d{4}", tags["ref"]) and ends:
+        tags.update(ref="", name=ends)
+    if not tags["ref"] and not tags["name"]:
+        english = next((t["name:en"] for t in [tags, *raw] if t.get("name:en")), "")
+        tags["name"] = ARROW.sub(" - ", english) or ends
+    return tags["ref"] or tags["name"]
+
+
+def finish_routes(el, shapes, rels, ways, xy_of, inside, airports, drop, master, cc):
+    """Join only after stop order, platform names and each relation's interval are settled."""
+    import realnet
+    nodes = {e["id"]: e for e in el if e["type"] == "node"}
+    relations = {e["id"]: e for e in el if e["type"] == "relation"}
+    groups = defaultdict(list)
+    for i in relations:
+        groups[master.get(i, i)].append(i)
+
+    def stops(i):
+        members = relations[i]["members"]
+        return [nodes[m["ref"]] for m in members if m["role"].startswith("stop")] or [nodes[m["ref"]] for m in members]
+
+    def near(a, b):
+        return metres(a, b) <= realnet.NEAR_M
+
+    def same(p, q):
+        return (realnet.near_ends(p, q, near) and realnet.matches(p, q, near) >= realnet.SAME_STOPS * len(p)
+                and realnet.matches(q, p, near) >= realnet.SAME_STOPS * len(q))
+
+    candidates = defaultdict(list)
+    joined = defaultdict(list)
+    labels = {}
+    for i, ids in sorted(groups.items()):
+        if i in relations:
+            tags = relations[i]["tags"]
+        else:
+            t = rels[i][0]
+            tags = {**t, "name": line_name(t, cc), "ref": pick_ref(t)}
+        rows = [stops(j) for j in ids]
+        paths = [[(x["lon"], x["lat"]) for x in row] for row in rows]
+        raw = [rels[j][0] if j in rels else relations[j]["tags"] for j in dict.fromkeys([*ids, i])]
+        tracks = [track_ways(rels[j][1]) for j in ids if j in rels]
+        reason = route_drop(raw, paths, tracks, ways, xy_of, inside, airports)
+        if reason:
+            drop(reason, tags)
+            continue
+        kind = raw[0]["route"]
+        name = route_name(tags, raw, max(rows, key=len))
+        labels[i] = tags
+        path = max(paths, key=len)
+        bucket = candidates[kind, min(name, " - ".join(reversed(name.split(" - "))))]
+        first = next((j for j, p in bucket if len(path) >= 2 and same(p, path)), i)
+        if first == i and name and len(path) >= 2:
+            bucket.append((i, path))
+        joined[first].append(i)
+
+    keys = {}
+    masters = []
+    merged_shapes = defaultdict(list)
+    next_id = min(0, min(groups, default=0), min(relations, default=0)) - 1
+    for first, group in joined.items():
+        ids = [j for i in group for j in groups[i]]
+        key = f"r{first}"
+        if first not in relations or len(group) > 1:
+            mid = first
+            if first in relations:
+                mid = next_id
+                next_id -= 1
+            key = f"m{mid}"
+            masters.append({"type": "relation", "id": mid, "tags": {**labels[first], "type": "route_master"},
+                            "members": [{"type": "relation", "ref": j, "role": ""} for j in ids]})
+        keys.update(dict.fromkeys(ids, key))
+        for i in group:
+            old = f"r{i}" if i in relations else f"m{i}"
+            if old in shapes:
+                merged_shapes[key].extend(shapes[old])
+    shapes.clear()
+    shapes.update(merged_shapes)
+    el[:] = [e for e in el if e["type"] == "node" or e["id"] in keys] + masters
+    return keys
+
+
 def cut(pack, rels, stops, ways, xy_of):
     """The pack's route relations as Overpass JSON (what realnet's `osm` adapter reads), and why the
     rest were dropped."""
@@ -308,8 +438,13 @@ def cut(pack, rels, stops, ways, xy_of):
     from shapely import prepared
     from shapely.geometry import Point
     cc = region_of(pack)
-    bnd = prepared.prep(realnet.boundary(pack))
-    w, s, e, n = realnet.boundary(pack).bounds
+    boundary = realnet.boundary(pack)
+    bnd = prepared.prep(boundary)
+    w, s, e, n = boundary.bounds
+    airports = airports_near(boundary.bounds)
+
+    def in_pack(ll):
+        return w <= ll[0] <= e and s <= ll[1] <= n and bnd.contains(Point(ll))
     k = math.cos(math.radians((s + n) / 2))
     masters = defaultdict(list)
     for rid, (t, ms) in rels.items():
@@ -317,8 +452,10 @@ def cut(pack, rels, stops, ways, xy_of):
             for ty, r, _ in ms:
                 if ty == "r":
                     masters[r].append(rid)
+    master = {}
+
     def route_key(rid):
-        return f"m{max(masters[rid])}" if masters.get(rid) else f"r{rid}"
+        return f"m{master[rid]}" if rid in master else f"r{rid}"
     why = Counter()
     gone = defaultdict(list)
     routes = defaultdict(set)
@@ -336,21 +473,19 @@ def cut(pack, rels, stops, ways, xy_of):
             if ty != "n" or not role.startswith(("stop", "platform")):
                 continue
             ll = (stops[r][1], stops[r][2]) if r in stops else xy_of(r)
-            if ll is not None:
-                pts.append((r, role, ll))
-        # stops, else platforms (realnet's adapter does the same)
-        st = [q for q in pts if q[1].startswith("stop")] or pts
-        inside = [q for q in st if w <= q[2][0] <= e and s <= q[2][1] <= n and bnd.contains(Point(q[2]))]
+            pts.append((r, role, ll))
+        listed_stops = [q for q in pts if q[1].startswith("stop")] or pts
+        st = [q for q in listed_stops if q[2] is not None] or [q for q in pts if q[2] is not None]
+        inside = [q for q in st if in_pack(q[2])]
         if len(inside) < 2:
             continue
         if t.get("service") in SKIP_SERVICE or t.get("highspeed") == "yes":
             drop("service tag", t)
             continue
-        if t.get("state") in SKIP_STATE or any(t.get(f"{x}:route") for x in ("disused", "proposed")) or \
-                re.search(r"out of service|disused|abandoned|closed", t.get("name:en", "") + " " + t.get("name", ""), re.I):
+        if t.get("state") in SKIP_STATE or any(t.get(f"{x}:route") for x in ("disused", "proposed")):
             drop("not running", t)
             continue
-        wt = [ways[r][0] for ty, r, role in ms if ty == "w" and r in ways and role in ("", "forward", "backward")]
+        wt = [ways[r][0] for r in track_ways(ms) if r in ways]
         if wt and sum(x.get("highspeed") == "yes" for x in wt) > MOSTLY * len(wt):
             drop("high-speed track", t)
             continue
@@ -362,24 +497,24 @@ def cut(pack, rels, stops, ways, xy_of):
             continue
         gap = [math.hypot((a[2][0] - b[2][0]) * k, a[2][1] - b[2][1]) * 111195 for a, b in zip(inside, inside[1:])]
         if sum(gap) / len(gap) > MAX_SPACING_M:
-            drop("stops far apart", t)
-            continue
+            if inside != listed_stops or not any(metres(a, end[2]) <= AIRPORT_M for a in airports for end in (st[0], st[-1])):
+                drop("stops far apart", t)
+                continue
         if t.get("route") == "light_rail" and wt and len(inside) >= HEAVY_STOPS and sum(gap) / len(gap) >= HEAVY_SPACING_M and \
                 sum(x.get("railway") == "rail" or (x.get("usage") in HEAVY_USAGE and x.get("electrified") != "no") for x in wt) > MOSTLY * len(wt):
             heavy.append(rid)
         keep.append(rid)
+        if masters.get(rid):
+            master[rid] = max(masters[rid])
         routes[route_key(rid)].update(r for r, _, _ in inside)
         for r, _, ll in st:
             nodes[r] = ll
     as_mapped = stops
     renamed = place_names(stops, routes, k)
     stops = {**stops, **renamed}
-    kept = set(keep)
     shapes = defaultdict(list)
     reordered, added = {}, Counter()
 
-    def in_pack(ll):
-        return w <= ll[0] <= e and s <= ll[1] <= n and bnd.contains(Point(ll))
     import numpy as np
     stop_ids = np.array(sorted(stops), dtype=np.int64)
 
@@ -388,7 +523,7 @@ def cut(pack, rels, stops, ways, xy_of):
     pending = {}
     for rid in keep:
         t, ms = rels[rid]
-        wl = [ways[r][1] for ty, r, role in ms if ty == "w" and r in ways and role in ("", "forward", "backward")]
+        wl = [ways[r][1] for r in track_ways(ms) if r in ways]
         q = chain(wl, xy_of, k)
         if len(q) >= 2:
             label = " ".join(str(x) for x in [t.get("name"), t.get("name:en"), t.get("ref"), t.get("service")] + [rels[m][0].get("name") for m in masters.get(rid, [])])
@@ -434,10 +569,6 @@ def cut(pack, rels, stops, ways, xy_of):
         if rid in reordered:
             mem = [{"type": "node", "ref": r, "role": "stop"} for r in reordered[rid]]
         el.append({"type": "relation", "id": rid, "tags": tags, "members": mem})
-    for mid in sorted({m for rid in keep for m in masters.get(rid, [])}):
-        t, ms = rels[mid]
-        el.append({"type": "relation", "id": mid, "tags": {**t, "name": line_name(t, cc), "ref": pick_ref(t)},
-                   "members": [{"type": "relation", "ref": r, "role": ""} for ty, r, _ in ms if ty == "r" and r in kept]})
     for r, (lon, lat) in nodes.items():
         tg = stops[r][0] if r in stops else {}
         el.append({"type": "node", "id": r, "lon": lon, "lat": lat, "tags": {"name": pick_name(tg, cc)}})
@@ -452,6 +583,9 @@ def cut(pack, rels, stops, ways, xy_of):
             if r not in nodes:
                 el.append({"type": "node", "id": r, "lon": lon, "lat": lat, "tags": {"name": nm}})
     track_lines = [{x: L[x] for x in ("line", "name", "route", "from", "to", "stops", "km", "covered", "source", "id")} | {"names": L["names"]} for L in found]
+    keys = finish_routes(el, shapes, rels, ways, xy_of, in_pack, airports, drop, master, cc)
+    keep = [r for r in keep if r in keys]
+    heavy = [r for r in heavy if r in keys]
     kinds = Counter(rels[r][0].get("route") for r in keep)
     written = {x["id"]: x["tags"]["name"] for x in el if x["type"] == "node"}
     endings = Counter()
@@ -462,7 +596,7 @@ def cut(pack, rels, stops, ways, xy_of):
     platform_names = {"worded": endings["worded"], "bare": endings["bare"],
                       "left": sorted({n for n in written.values() if re.search(r"[0-9０-９]\s*[)）]?$", n)})}
     # realnet's osm adapter takes these as its `lines` (a regex on "name | name:en | ref | r<id>")
-    lines = stated_rows(stated(pack), {rid: pick_ref(rels[rid][0]) for rid in keep}, route_key, heavy)
+    lines = stated_rows(stated(pack), {rid: pick_ref(rels[rid][0]) for rid in keep}, keys.get, heavy)
     if heavy:
         lines.append([relations_re(heavy), {"train_m": realnet.OSM_TRAIN_M["commuter"], "kmh": realnet.OSM_KMH["commuter"]}])
     return {"elements": el, "shapes": shapes, "lines": lines,
@@ -479,7 +613,7 @@ ADD_FRAC = 0.15
 ADD_KINDS = ("train", "subway")
 SKIPS_STOPS = re.compile(r"express|rapid|limited|semi|\bexp\b|liner|rapide|expres|\bRE\d|\bICE?\b|快|急|特|準|экспресс|ekspres", re.I)
 ADD_TRAIN_SPACING_M = 5000.0
-UNOPENED = re.compile(r"planned|opening soon|under construction|proposed|zaijian|future|closed", re.I)
+UNOPENED = re.compile(r"planned|opening soon|under construction|proposed|zaijian|future|closed|out of service|disused|abandoned|\bu/c\b", re.I)
 _ONTRACK_KINDS = ("train", "subway", "light_rail", "tram", "monorail")
 
 

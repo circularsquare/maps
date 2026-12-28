@@ -850,8 +850,7 @@ def airport_orphans(ports, zones):
 def airport_check():
     """Every registered pack's outline against OurAirports' scheduled large and medium airports with FR24 passengers
     (market_zones' sources), listed as airport_misfits; written to artifacts/trainworld/airport-zones.json."""
-    from market_zones import OURAIRPORTS_CSV, flights
-    import csv
+    from market_zones import flights, scheduled_airports
     pax = collections.Counter()
     f = json.loads(flights().read_text(encoding="utf-8"))
     fr = {k: (v[0], v[1]) for k, v in f["airports"].items()}
@@ -859,15 +858,12 @@ def airport_check():
         pax[a] += n
         pax[b] += n
     ports = []
-    with open(OURAIRPORTS_CSV, encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            if r["scheduled_service"] != "yes" or r["type"] not in ("large_airport", "medium_airport") or not r["iata_code"]:
-                continue
-            lon, lat = float(r["longitude_deg"]), float(r["latitude_deg"])
-            # FR24 keeps some old codes (Berlin's BER is SXF): its airports within 5 km stand in
-            n = pax[r["iata_code"]] or sum(pax[k] for k, (x, y) in fr.items() if abs(y - lat) < 0.1
-                                           and km_between(lon, lat, x, y) <= 5.0)
-            ports.append((r["iata_code"], r["name"], lon, lat, n, r["iso_country"]))
+    for r in scheduled_airports():
+        lon, lat = float(r["longitude_deg"]), float(r["latitude_deg"])
+        # FR24 keeps some old codes (Berlin's BER is SXF): its airports within 5 km stand in
+        n = pax[r["iata_code"]] or sum(pax[k] for k, (x, y) in fr.items() if abs(y - lat) < 0.1
+                                       and km_between(lon, lat, x, y) <= 5.0)
+        ports.append((r["iata_code"], r["name"], lon, lat, n, r["iso_country"]))
     pk = packs()
     country = {c["id"]: c["country"] for c in json.loads(REGISTRY.read_text(encoding="utf-8"))["cities"]}
     rows = {r["id"]: r for r in json.loads(OUT.read_text(encoding="utf-8"))["metros"]}

@@ -128,14 +128,17 @@ AIR_SOURCE = "airports: OurAirports (public domain), chosen and flagged direct b
 HOTEL_SOURCE = "hotel rooms: OpenStreetMap; pipeline/holiday_places.csv (T-6846)"
 
 
-def airports_by_zone(reg, only=None):
-    """Per registered zone id (of `only`, else all): its airports' [lon, lat], and for each the places
-    it flies to directly."""
-    ports = []
+def scheduled_airports():
     with open(OURAIRPORTS_CSV, encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if r["scheduled_service"] == "yes" and r["type"] in ("large_airport", "medium_airport") and r["iata_code"]:
-                ports.append((r["iata_code"], float(r["longitude_deg"]), float(r["latitude_deg"]), r["type"]))
+                yield r
+
+
+def airports_by_zone(reg, only=None):
+    """Per registered zone id (of `only`, else all): its airports' [lon, lat], and for each the places
+    it flies to directly."""
+    ports = [(r["iata_code"], float(r["longitude_deg"]), float(r["latitude_deg"]), r["type"]) for r in scheduled_airports()]
     pax, routes, fr = {}, {}, {}
     if flights().exists():
         f = json.loads(flights().read_text(encoding="utf-8"))

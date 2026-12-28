@@ -654,9 +654,39 @@ def is_piece(small, big):
     return any(tuple(big[i:i + n]) == tuple(small) for i in range(len(big) - n + 1))
 
 
+NEAR_M = 250
+SAME_STOPS = 0.8
+
+
+def near_ends(p, q, near):
+    return (near(p[0], q[0]) and near(p[-1], q[-1])) or (near(p[0], q[-1]) and near(p[-1], q[0]))
+
+
+def matches(p, q, near):
+    return sum(any(near(a, b) for b in q) for a in p)
+
+
 def build_lines(src, trips, xy, cxy=(0.0, 0.0)):
     """Lines of one source from its trips; `xy` station positions, `cxy` the count point."""
     name, min_share, min_trips = src["name"], src.get("min_share", 0.05), src.get("min_trips", 4)
+    near_m = src.get("near_m")
+
+    def near(a, b):
+        return a == b or math.dist(xy[a], xy[b]) <= near_m
+
+    def shared(p, q):
+        if not near_m:
+            return len(set(p) & set(q))
+        return min(matches(p, q, near), matches(q, p, near))
+
+    def twins(p, q):
+        if p[0] == q[0] and p[-1] == q[-1] and len(set(p) & set(q)) / len(set(p) | set(q)) >= SAME_STOPS:
+            return True
+        if not near_m or not near_ends(p, q, near):
+            return False
+        common = shared(p, q)
+        return common / (len(p) + len(q) - common) >= SAME_STOPS
+
     lines = []
     by_route = defaultdict(list)
     for t in trips:
@@ -689,9 +719,13 @@ def build_lines(src, trips, xy, cxy=(0.0, 0.0)):
             # the same ends and nearly the same stops as a busier pattern: a variant of it (a stop
             # skipped one way for works, say), not a service of its own; splitting it off would
             # halve the frequency riders see
-            if any(c[0] == k[0] and c[-1] == k[-1] and len(set(c) & set(k)) / len(set(c) | set(k)) >= 0.8 for k in kept):
-                continue
-            kept.append(c)
+            for i, k in enumerate(kept):
+                if twins(c, k):
+                    if near_m and len(c) > len(k):
+                        kept[i] = c
+                    break
+            else:
+                kept.append(c)
         if not kept:
             kept = [cnt.most_common(1)[0][0]]
         # every trip goes to a kept pattern: one it is a contiguous piece of (most stops first),
@@ -702,7 +736,7 @@ def build_lines(src, trips, xy, cxy=(0.0, 0.0)):
             if hosts:
                 assign[c] = max(hosts, key=lambda k: cnt.get(k, 0))
                 continue
-            ov = [(len(set(c) & set(k)) / len(c), cnt.get(k, 0), k) for k in kept]
+            ov = [(shared(c, k) / len(c), cnt.get(k, 0), k) for k in kept]
             best = max(ov)
             assign[c] = best[2] if best[0] >= 0.5 else None
         # hop times by station pair and level, over every trip of the route
@@ -1509,7 +1543,7 @@ def auto_city(pack, region):
     return {"pack": pack, "region": region, "out": os.path.join(OUT, f"{pack}_real.json"),
             "what": f"{pack}'s rail network from noritetsu's OSM extract, default frequencies (T-3225, automatic)",
             "sources": [{"name": "osm", "adapter": "osm", "file": os.path.join(OUT, f"osm_{pack}.json"), "min_share": 0.05, "min_trips": 4,
-                         "split_tph": True}]}
+                         "split_tph": True, "near_m": NEAR_M}]}
 
 
 def _register_auto():

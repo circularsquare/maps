@@ -13,6 +13,23 @@ def named(rows, routes=()):
 
 
 class Places(unittest.TestCase):
+    def test_route_labels(self):
+        tags = {"ref": "A ↔ B", "name": "Tram: A → B"}
+        self.assertEqual(realauto.pick_ref(tags), "")
+        self.assertEqual(realauto.line_name(tags, ""), "A - B")
+        row = [{"tags": {"name": name}} for name in ("", "North", "South")]
+        train = {"route": "train", "ref": "IC 1234", "name": "Intercity"}
+        self.assertEqual(realauto.route_name(train, [train], row), "North - South")
+        self.assertEqual(train["ref"], "")
+        master = {"name": "", "ref": ""}
+        self.assertEqual(realauto.route_name(master, [{"route": "train", "name:en": "Circle"}], row), "Circle")
+
+    def test_unlisted_track_is_different_from_missing_track(self):
+        def reason(ways):
+            return realauto.route_drop([{"route": "subway"}], [[(0, 0), (1, 0)]], [ways], {}, None, None, [])
+        self.assertIsNone(reason([]))
+        self.assertEqual(reason([42]), "no track in extract")
+
     def test_worded_endings(self):
         for was, now in (("Central, Platform 9", "Central"), ("Epping Station, Platform 1", "Epping"),
                          ("Paris Gare du Nord – Voie 41", "Paris Gare du Nord"), ("Atocha - Vía 1", "Atocha"),
