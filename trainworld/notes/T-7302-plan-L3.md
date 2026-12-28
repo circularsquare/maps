@@ -2,6 +2,30 @@
 
 Written 2026-12-28 by the track lead, read in tree t7302 (landing 2 as built, base bf61581c1; nothing run). The check's three fixes (`T-7302-L3-check.md`) are in. Takes over from "Changes, landing 3" and "Files, landing 3" in `T-7302-plan.md`; its Step 0 still holds and is named below. **Start after landing 2 is on master.** One landing, about 70 min, Claude Opus. Paths are under `trainworld/`.
 
+## Settled after the build: one stroke until the places are in (track lead, 12-28 night; by reading and from the builder's picture)
+
+The picture (`artifacts/trainworld/scratch/t7302c/first-seconds-before-after.png`) shows what this plan missed: round an island station the line's two tracks are drawn apart, and it gets nearly twice as wide,
+with round ends, until its places are in. **Not accepted**, however long it lasts: goal Lines 1 says one width. The double (about 2 px to the side) is fine.
+
+**Rule: until a line has its places, its way back isn't drawn where it runs on the same piece of track as its way out, while the map is too far out to tell the two tracks apart.**
+
+So it keeps one width and sits on the track of its way out: about 2 px to the side on a double and 4 px round an island at zoom 15. Then it slides to its place, as now. Closer in, where a double opens into two tracks,
+both are drawn on their own tracks as built.
+
+- Where: `rowStrokes` in `networkLines.ts`. For a row that draws itself (`drawnBy` < 0), of run 1, without places, on a piece where a row of run 0 draws itself too, neither of them faded.
+- How: such a crossover already exists. `F_PAIR_XO` is hidden until the double's middle opens (`rendererShaders.ts`, `pairXo && lm < 2`). Give the row that flag and the lane value of a plain double, so it opens at the same zoom.
+  **[guess]** that nothing else in the flag gets in the way: read its readers first (`drawnJoins.ts`, `rendererShaders.ts`).
+- The stroke stays in the buffer, only hidden, so trains, picking and `rowSegs` keep theirs. Don't leave it out.
+- Not a second way to move a line: nothing is moved.
+- About 10 lines. **Stop and tell me** if it needs a new attribute or more than about 30 lines, or if a train of the way back is drawn elsewhere than now.
+
+`drawnJoins.test.ts` without "lone member at a 7 m cut": right. The app reads joins only once the places are in (`placesFinal` in `clockInvariants.ts`), and that jog is the line on its own rail.
+
+**To show**: the same picture again (double and island, zoom 15, first seconds and settled), one at the zoom where the double opens, and one of a line just made through an island station. Two times on the big save: from the first
+drawn line to its places at opening, and the same for a line just made. An edit to a line that has places keeps them (`keepPlaces`), so this is only for opening and for new lines.
+
+**Anita's question** (a-2026-12-28-2) said "about 1 px", which is wrong. It is withdrawn, and the track lead asks again with the new picture and the two times. **The landing waits for that answer; a yes to the old question doesn't count.**
+
 ## The rule
 
 **A line stroke is drawn at its stored place, or on its own rail when it has none. No other code moves it sideways.**
@@ -12,7 +36,7 @@ Nothing simpler: the column, its easing and its shader term have no other reader
 
 ## What the player will see
 
-For the seconds before a line's place arrives (a save just opened, a line just made, or places that couldn't be worked out), a line on one track of a double sits on its own track instead of nearer the double's middle: about 1 px at zoom 15, more beside a wide island platform. Then it moves to its place, as now. Settled (orchestrator, 12-27). Nothing else changes. No text, no changelog item.
+For the seconds before a line's place arrives (a save just opened, a line just made, or places that couldn't be worked out), a line on one track of a double sits on its own track instead of nearer the double's middle: about 2 px at zoom 15, about 4 px beside an island platform, always one line wide (see the top). Then it moves to its place, as now. Settled (orchestrator, 12-27). Nothing else changes. No text, no changelog item.
 
 **Not asked for:** nothing.
 
@@ -61,7 +85,7 @@ Less work: each drawn line point loses a middle and an eased sum, and a message 
 - trainworld/app/src/workers/railPolylines.ts#*
 - trainworld/app/src/workers/protocolState.ts#DrawnLineRow
 - trainworld/app/src/workers/linePlaces.test.ts#*
-- trainworld/app/src/map/networkLines.ts#windowPoints#addAlong
+- trainworld/app/src/map/networkLines.ts#windowPoints#addAlong#rowStrokes
 - trainworld/app/src/map/networkEdges.ts#railProfile#railProfiles#railOffAt#railFractions
 - trainworld/app/src/map/trackStrokes.ts#StrokeBuilder#LanePoints#railOffsetsM
 - trainworld/app/src/map/bandConstants.ts#*
