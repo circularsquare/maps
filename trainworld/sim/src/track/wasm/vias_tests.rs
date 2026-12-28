@@ -1385,6 +1385,17 @@ fn t7618_a_waypoint_click_builds_what_its_hover_showed() {
     add(&mut a);
     assert!(crossovers(&a) > 0 && len(&a) < around - 1000.0, "{} m, {around} m around", len(&a));
 
+    // Track joined to nothing: the waypoint goes in and the line is broken.
+    let (mut a, _) = line();
+    assert_eq!(a.add_route(&ends(free(3000.0, -2000.0), free(4000.0, -2000.0)), &[], 1, false), 0, "{}", a.issues());
+    let apart = piece_near(&a, 3500.0, -2000.0);
+    let hover = a.via_path(1, apart, 0, 0.5);
+    assert_eq!(a.add_line_via(1, apart, 0, 0.5), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.line_vias(1).len(), 6, "{}", a.issues());
+    assert!(a.line_broken(1));
+    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[1]));
+
     let (mut a, _) = line();
     add(&mut a);
     assert_eq!((crossovers(&a), len(&a)), (0, around), "premise: Auto-build off");

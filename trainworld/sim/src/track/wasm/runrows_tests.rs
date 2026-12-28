@@ -189,8 +189,8 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     // counted from the stop
     let back: Vec<_> = s.back.iter().map(|r| (r[0] as u32, r[1] as u32, r[4] as u32, r[5] as u32, r[6])).collect();
     assert_eq!(back[1].0, loop_back, "{}", s.show());
-    assert_eq!(back[2..5], [(stem, 1, 1, 0, 0.0), (stem, 1, 1, 1, 0.0), (stem, 1, 1, 2, 0.0)], "{}", s.show());
-    assert!(s.own.iter().filter(|r| r[0] as u32 == stem).all(|r| r[1] == 0.0 && r[6] == 0.0), "out along the stem's first track: {}", s.show());
+    assert_eq!(back[2..5], [(stem, 0, 1, 0, 0.0), (stem, 0, 1, 1, 0.0), (stem, 0, 1, 2, 0.0)], "{}", s.show());
+    assert!(s.own.iter().filter(|r| r[0] as u32 == stem).all(|r| r[1] == 1.0 && r[6] == 0.0), "out along the stem's second track: {}", s.show());
     assert_eq!(a.toggle_stop(l, b), 0, "{}", a.issues());
     assert!(a.owes_trains());
     assert_eq!(sent(&a, l).back, s.back, "return trains still use the previous run");
@@ -231,12 +231,16 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
 /// a line using the same two-way track both ways stays a mirror.
 #[test]
 fn t4814_by_track_return_sends_back_rows() {
-    let (a, quads, [l0, _l1, l2]) = super::trackdraw_tests::four_tracks();
-    let s0 = sent(&a, l0);
-    for &q in &quads {
-        let fwd = s0.own.iter().find(|r| r[0] as u32 == q).expect("l0 fwd row on quad");
-        if let Some(ret) = s0.back.iter().find(|r| r[0] as u32 == q) {
-            assert_eq!(fwd[1], ret[1], "same two-way track on piece {q}: {}", s0.show());
+    let (a, quads, [l0, l1, l2]) = super::trackdraw_tests::four_tracks();
+    for (line, slot) in [(l0, 0.0), (l1, 1.0)] {
+        let s = sent(&a, line);
+        for &q in &quads {
+            let fwd = s.own.iter().find(|r| r[0] as u32 == q).expect("fwd row on quad");
+            assert_eq!(fwd[1], slot, "piece {q}: {}", s.show());
+            if !s.has(MIRROR) {
+                let ret = s.back.iter().find(|r| r[0] as u32 == q).expect("back row on quad");
+                assert_eq!(fwd[1], ret[1], "same two-way track on piece {q}: {}", s.show());
+            }
         }
     }
     let s2 = sent(&a, l2);
@@ -244,7 +248,7 @@ fn t4814_by_track_return_sends_back_rows() {
     for q in quads {
         let fwd = s2.own.iter().find(|r| r[0] as u32 == q).expect("fwd row on quad");
         let ret = s2.back.iter().find(|r| r[0] as u32 == q).expect("back row on quad");
-        assert_ne!(fwd[1], ret[1], "return runs on partner track on piece {q}: {}", s2.show());
+        assert_eq!((fwd[1], ret[1]), (2.0, 3.0), "return runs on partner track on piece {q}: {}", s2.show());
         assert_eq!((fwd[6], ret[6]), (-1.0, -1.0));
     }
     // T-7086: when both runs share the same track of a paired double piece (e.g. a double stub fed by single track),

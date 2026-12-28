@@ -284,7 +284,7 @@ fn a_long_route_bridges_slivers_beside_a_river() {
         let scaled = a.w.net.frame().scaled();
         let f = geom::fit_in(&verts, scaled);
         let wet = bridge::water(a.w.net.water_mask.as_ref(), &f, true);
-        let b = bridge::over(&f, &verts, &wet, [Lv::GROUND, Lv::of(1)], [true, true]).unwrap().unwrap();
+        let b = bridge::over(&f, &verts, &wet, [Lv::GROUND, Lv::of(1)], [true, true], geom::ramps().per_level).unwrap().unwrap();
         // one bridge over both, its ramps right beside the water, its corners the ones drawn
         assert_eq!((b.v.len(), b.ramps.len()), (verts.len(), 2), "phase {k}");
         let g = a.w.net.fit_line(&b);
@@ -477,6 +477,65 @@ fn an_end_on_track_over_water() {
     assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
     assert!(a.issue_kinds().starts_with("BridgeNoRoom"), "{}", a.issue_kinds());
     assert_eq!(level_at_x(&a, 1000.0), 0);
+
+    // T-8158, T-8159: a blueprint loose end whose lifted stub would hit a +1 station stays at
+    // ground level and the drawn piece shortens its first ramp down to the floor (or refuses with
+    // BridgeNoRoom where even the floor has no room); without the station the stub is lifted.
+    for (kind, kmh) in [(TrackKind::Maglev, 600.0), (TrackKind::HighSpeed, 320.0)] {
+        for blocked in [true, false] {
+            for &d in &[60.0, 170.0, 300.0, 385.0] {
+                for &far in &[619.0 + d + 150.0 + 100.0, 619.0 + 3000.0] {
+                    if !blocked && d != 385.0 {
+                        continue;
+                    }
+                    let mut a = api();
+                    let (bx, by) = base(&a);
+                    let k = a.w.net.k_at(by);
+                    if blocked {
+                        let mut cross = ends(&a, (310.0 * k, -500.0 * k), (310.0 * k, 500.0 * k));
+                        (cross[4], cross[9]) = (1.0, 1.0);
+                        assert_eq!(a.add_route(&cross, &[], 2, false), 0, "{}", a.issue_kinds());
+                        let ce = alive(&a)[0];
+                        assert_eq!(a.add_station(0, ce, bx + 310.0 * k, by, 200, "Over".into()), 0, "{}", a.issues());
+                    }
+                    a.set_route_hsr(kind == TrackKind::HighSpeed);
+                    a.set_route_kind(kind as u8);
+                    a.set_design_speed(kmh);
+                    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (619.0 * k, 0.0)), &[], 2, false), 0, "{}", a.issue_kinds());
+                    let before = alive(&a);
+                    water(&mut a, &[((619.0 + d) * k, (619.0 + d + 150.0) * k)]);
+                    let end = (0..a.w.net.node_count() as u32)
+                        .find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - bx - 619.0 * k).abs() < 1.0 && (a.w.net.node_y[n as usize] - by).abs() < 1.0)
+                        .unwrap();
+                    let e = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + far * k, by, 0.0];
+                    let tag = format!("{kind:?} blocked={blocked} d={d} far={far}");
+                    let pv = a.preview_route(&e, &[], 2, false);
+                    if blocked && d == 60.0 {
+                        assert_eq!(pv[0], 0.0, "{tag}: {}", a.issue_kinds());
+                        assert_eq!(a.issue_kinds(), "BridgeNoRoom", "{tag}");
+                        assert_ne!(a.add_route(&e, &[], 2, false), 0, "{tag}");
+                        assert_eq!(a.issue_kinds(), "BridgeNoRoom", "{tag}");
+                        assert_eq!(level_at_x(&a, 619.0 * k), 0, "{tag}");
+                        continue;
+                    }
+                    assert_eq!(pv[0], 1.0, "{tag}: {}", a.issue_kinds());
+                    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{tag}: {}", a.issue_kinds());
+                    assert!(problems(&a).is_empty(), "{tag}: {:?}", problems(&a));
+                    if !blocked {
+                        assert_eq!(level_at_x(&a, 619.0 * k), 1, "{tag}");
+                        continue;
+                    }
+                    assert_eq!(level_at_x(&a, 619.0 * k), 0, "{tag}");
+                    let new_e = alive(&a).into_iter().find(|id| !before.contains(id)).unwrap();
+                    bridge_ok(&a, new_e);
+                    let (s0, s1) = a.w.net.edge_data(new_e).unwrap().ramps[0].span();
+                    let rlen = s1 - s0;
+                    let want = d - bridge::SHORE;
+                    assert!((rlen - want).abs() <= WATER_STEP, "{tag}: first ramp {rlen} vs {want}");
+                }
+            }
+        }
+    }
 }
 
 #[test]

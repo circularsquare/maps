@@ -1,12 +1,11 @@
-//! T-4811 (stage 1 of T-4809): each run's track as the sim runs it, sent to the app in place of its guesses
-//! (`line_path_windows`, `line_path_tracks`, `line_back_tracks`).
+//! Each run names its track by slot, counted from the left looking from a to b.
 
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::net::{part_field, path_dir, path_edge, path_key, EndWhy, PathEntry};
 use crate::track::service::Run;
 
-/// Numbers per row: piece, track, w0, w1, dir, stretch, pair.
+/// Numbers per row: piece, slot, w0, w1, dir, stretch, pair.
 pub const ROW: usize = 7;
 /// `line_run_rows`' flags: run 1 is run 0 backward on each track's partner (its rows are not sent), trains carry on
 /// forward into the next run at the end of run 0 / run 1 (else they reverse there), the end of run 0 / run 1 spreads
@@ -19,11 +18,15 @@ pub const SPREADS_1: f64 = 16.0;
 pub const WHY_0: f64 = 32.0;
 pub const WHY_1: f64 = 256.0;
 
+fn partner(net: &Network, p: PathEntry) -> Option<TrackId> {
+    net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key == path_key(p)).and_then(|t| net.paired_partner(t))
+}
+
 /// The rows of `path`, one per track per stretch: the parts of a track a path runs in a row within one stretch are one row
-/// (a stretch is the way from a stop to the next, `stretch` per entry). `[piece, track, w0, w1, dir, stretch, pair]`:
-/// `track` the track's index among its piece's (`track_rows`' order); `w0`, `w1` the window of the piece it runs, as
+/// (a stretch is the way from a stop to the next, `stretch` per entry). `[piece, slot, w0, w1, dir, stretch, pair]`:
+/// `slot` the track's position from the left; `w0`, `w1` the window of the piece it runs, as
 /// fractions of its length from its end a, `dir` 0 a to b; `pair`, where the piece's tracks are drawn as a pair
-/// (two tracks keeping to their sides: not `drawn_by_track`), the lower track index of the pair the track is one of; else -1.
+/// (two tracks keeping to their sides: not `drawn_by_track`), the lower slot of the pair; else -1.
 /// `wins`: each entry's window (`Run::window`, `Network::line_windows`).
 fn rows(net: &Network, path: &[PathEntry], wins: &[Option<(f64, f64)>], stretch: &[u32]) -> Vec<[f64; ROW]> {
     let mut out: Vec<[f64; ROW]> = vec![];
@@ -32,13 +35,13 @@ fn rows(net: &Network, path: &[PathEntry], wins: &[Option<(f64, f64)>], stretch:
         let len = net.edge_len.get(e as usize).copied().unwrap_or(0.0).max(1e-9);
         let (a, b) = wins.get(i).copied().flatten().unwrap_or((0.0, len));
         let (w0, w1) = ((a / len).clamp(0.0, 1.0), (b / len).clamp(0.0, 1.0));
-        let tracks: Vec<TrackId> = net.piece_tracks(e).collect();
-        let at = tracks.iter().position(|&t| net.track(t).key == path_key(p)).unwrap_or(0);
-        let pair = tracks.get(at).and_then(|&t| net.paired_partner(t)).and_then(|q| tracks.iter().position(|&x| x == q)).map_or(-1, |j| at.min(j) as i32);
-        if let Some(r) = out.last_mut().filter(|r| r[0] == e as f64 && r[1] == at as f64 && r[4] == dir as f64 && r[5] == s as f64) {
+        let recs = &net.edge_recs[e as usize];
+        let slot = recs.slot_of(path_key(p)).unwrap_or(0);
+        let pair = partner(net, p).and_then(|q| recs.slot_of(net.track(q).key)).map_or(-1, |j| slot.min(j) as i32);
+        if let Some(r) = out.last_mut().filter(|r| r[0] == e as f64 && r[1] == slot as f64 && r[4] == dir as f64 && r[5] == s as f64) {
             (r[2], r[3]) = (r[2].min(w0), r[3].max(w1));
         } else {
-            out.push([e as f64, at as f64, w0, w1, dir as f64, s as f64, pair as f64]);
+            out.push([e as f64, slot as f64, w0, w1, dir as f64, s as f64, pair as f64]);
         }
     }
     out
@@ -51,11 +54,7 @@ pub(super) fn mirrors(net: &Network, path: &[PathEntry], back: &[PathEntry]) -> 
             net.reverse_entry(a) == b && {
                 // A paired piece negates `sampleSide` when mirrored (putting run 1 on the partner track), so
                 // `MIRROR` holds only when the two runs take opposite tracks there; unpaired pieces have side 0.
-                let paired = net
-                    .piece_tracks(path_edge(a))
-                    .find(|&t| net.track(t).key == path_key(a))
-                    .and_then(|t| net.paired_partner(t))
-                    .is_some();
+                let paired = partner(net, a).is_some();
                 if paired { path_key(a) != path_key(b) } else { path_key(a) == path_key(b) }
             }
         })
