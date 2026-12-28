@@ -118,7 +118,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
   - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
   - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
-- T-8172 [P3] {L:small-fixes} {waits:T-8019 on master} Merging tracks show no bare rails by the line
+- T-8172 [P3] {L:small-fixes} {waits:T-8019 on master and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -455,7 +455,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Zoomed out, a planned crossover is a pixel or two and the planned line is drawn over it. Anita, 12-28, planning a line that needs new crossovers: 'it would be useful to be able to see at a glance where crossovers rae being built, so like draw the blueprints over the line in this case'.
   - Goal: Zoomed out, every crossover waiting for Construct can be seen on top of a planned line
   - Other: the track lead's plan comes as notes/T-<id>-plan.md
-- T-8185 [P1] {L:track-rework} A line leaves its track at a wide station's mouth
+- T-8185 [P1] {L:track-rework} {waits:the look at Anita's save on live and on master, then the track lead's plan} A line leaves its track at a wide station's mouth
   - Context: Anita, 12-28 14:26, live 15382, new Hong Kong game: at a four track station a line swings out at the mouth with sharp corners, while bare gray rails cross it. The banner check says nothing is wrong. Her words: 'line still having weird issues again. thought we fixed these darn'.
   - Goal: At that station the line lies on its rails, smooth, and a check would catch it if it came back
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
