@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win (2026-12-28): closed without code: Already cured on master: line 28's stop hover costs 2.5 G, was 50.6. notes/T-7811.md.
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too (2026-12-28): On a loop run both ways, shift-click makes a stop one way and back, with the same hints as on other lines. On any line the stop goes back where it was; before, it or another stop could end up in the wrong place. Close check (Astra): done.
 - T-8054 [P1] {L:track-simplify} Edits name a stop by its place in the circle (2026-12-28): Moving or removing a stop on an open line changes that one stop; loops still keep a copy of their first stop (T-8055). Nothing changes for a player. Close check (Astra): done.
 - T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules (2026-12-28): Maglev can be built as its own kind of track, with its own stations and trains that run at up to 600 km/h, at the plan's prices; old saves open unchanged. Close check (Neon): done.

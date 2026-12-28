@@ -88,10 +88,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
-- T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win
-  - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
-  - Goal: That hover takes under a third of 50.6 G with the same answer
-  - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
@@ -125,6 +121,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
   - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
   - Goal: You read it before paying, and it is true of what the click then does
+- T-8149 [P2] {L:small-fixes} The page shows the pink train while its scripts load (taking, 2026-12-28, agent t8149)
+  - Context: Anita, 12-28, about T-8088's logo on the blank page: 'it looks a bit cold. i'm wondering if we could reuse a version of this loading thing. with the pink train. doesnt have to be animated if thats hard. would be nice to have a progress bar.' She sent the loading card.
+  - Goal: The blank page shows the loading card's pink train, the word Loading and an honest progress bar, and passes into the real card or start menu without a jump.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -511,7 +510,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs (taking, 2026-12-28, agent t8043)
+- T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs
   - Context: Found planning T-8034 (notes/T-8034-plan.md): demand_mem passes the solver only bus stretches and gaps, so the landing's figure diff misses changes to tram stops, stairs, passages, spans, islands and carry-on runs. Its --next run also uses today's riders a car for Train and High speed (notes/T-8014.md, end).
   - Goal: demand_mem gives the solver every network input the game does, under today's and the next rules
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
