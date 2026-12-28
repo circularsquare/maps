@@ -32,6 +32,16 @@ Hers, 12-27: "we should be able to filter in lines view exact mode though, like 
 
 Landing 2, the statistics, has its own plan: notes/T-8070-plan.md.
 
+## Settled after the check (12-27)
+
+- `MODES[...]` may no longer be indexed by a line's rank: `lineTypeRank` gives 0 to 8. placeLineOrder.ts:20 (`MODES.map(() => 0)`), LinesTab.tsx:266 and :302
+  go by `LINE_TYPES`, or bus and ferry lines crash.
+- StationTimetable.tsx:258-260 reads `LINE_TYPE_RANK` directly, with no `?? 9`.
+- Landing 1 defines `LineType` in transitModes.ts; landing 2 only uses it.
+- The stored filter is converted one way. A browser that goes back to an older version of the game shows all lines again, which is fine: say so in the
+  report, build nothing for it.
+- The comment about colors 15 apart is in transitModes.ts:24-26.
+
 ## Readers (paths under app/src/)
 
 | Thing | Readers | Owner after |
@@ -114,7 +124,6 @@ The old `modes` entry is converted on load and not kept.
 - `trainworld/app/src/ui/LinesGear.tsx#*`
 - `trainworld/app/src/ui/LinesTab.tsx#*`
 - `trainworld/app/src/ui/inspector/StationTimetable.tsx#DeparturesToday`
-- `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-inspectors.md`
 - `trainworld/docs/ui-panels.md`
 

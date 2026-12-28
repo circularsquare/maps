@@ -5,7 +5,7 @@ train), the readers, the order and the tests of both. After T-8068. Hers, 12-27:
 
 ## What changes
 
-1. **transitModes.ts**: `TRANSIT_MODES` becomes `TRANSIT_TYPES`, the bar order, and defines `LineType`. `TransitMode` is that without metro and intercity. `TransitShares`, `TRANSIT_COLOURS`, `transitName` and `transitParts` go by line type. `lineMode` becomes a line type lookup; the function of the same name in lineShapeState.ts is another one and stays.
+1. **transitModes.ts**: `TRANSIT_MODES` becomes `TRANSIT_TYPES`, the bar order, (`LineType` is there since landing 1). `TransitMode` is that without metro and intercity. `TransitShares`, `TRANSIT_COLOURS`, `transitName` and `transitParts` go by line type. `lineMode` becomes a line type lookup; the function of the same name in lineShapeState.ts is another one and stays.
 2. **widgets.tsx**: `TransitSegs` keys by type. `SHOW_MODES` is no longer exported; only `ModeToggles` reads it.
 3. **StationTimetable.tsx**: counts, filter buttons and line order go by `LINE_TYPES`. The fold from landing 1 goes.
 4. **`stationInspector.scheduledMode`**: metro and intercity branches in all 16 languages. Trap: without them the text falls through to "ferries", with no error.
@@ -20,6 +20,9 @@ checks each bar in point 5 for one.
 
 - Bar order: ferry, monorail, tram, rubber-tired, metro, train, high speed, intercity, bus.
 - The comment in palette.ts or transitModes.ts that promises 15 apart says what holds now.
+
+- **One exception:** the two bars inside a city's hover on the far-zoom map (intercityView.ts:432, :436) can't be hovered themselves. They split like the
+  others and get no names there: the city's panel has the breakdown. The orchestrator tells Anita.
 
 ## Strings
 
