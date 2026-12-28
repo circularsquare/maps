@@ -21,9 +21,23 @@
     "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-25",
-    "title": "Fill Malaysia's empty land with six new zones?",
-    "text": "Fill Malaysia's and Brunei's empty land with six new zones, and may I download the map file for it (256 MB)?\nMap: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\orchestrator\\mys-gaps\\malaysia-gaps.png\nAbout 1.4 million people there are in no zone today, because districts with under 20 people per square km were skipped. The new zones: Jerantut and Gerik (center of the peninsula), Limbang (beside Brunei), Marudi and Kapit (Sarawak), Nabawan (Sabah), 128,000 to 352,000 people each. Two zones we have would grow and lose nothing: Kuching gets Lundu and Simunjan, Bandar Seri Begawan gets Temburong. Riders on existing Malaysian networks can shift a little, because the whole country's trips are worked out again; I haven't measured how much.\nThe file: OpenStreetMap's Malaysia, Singapore and Brunei extract from Geofabrik, 256 MB, https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf . We had it in November and deleted it after that build.\nMy pick: yes to both. It takes about 1.5 hours and goes in after tonight's Europe rebuild, the 1.2 and the airport counts, so 12-29 at the earliest.",
+    "id": "a-2026-12-28-28",
+    "title": "Is the bundled lines goal met?",
+    "text": "Goal L3 (Lines and trains on the map, 3): 'A line leaves its track only to run beside lines it would otherwise overlap. They run as one bundle, in one steady order, until it can't cover all their tracks.' Its last open task is done: the old line drawing is out of the code (T-7302). Can it be marked as met? What still shows: while you zoom in and a bundle opens (about zoom 16 to 16.7), a line can cover its neighbor for a moment, for example on 7th Avenue near Times Square in Traffic view; and in New York some lines still cross and cross back within a short stretch. She closed the tasks about both on 12-23 (no more work on the line drawing, 8800 looks fine). I'd mark it as met.",
+    "since": "2026-12-28",
+    "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-28-30",
+    "title": "Terminals use every platform trains can reach",
+    "text": "T-7911, about 12 players, the top complaint in the 12-28 sweep. One rule: at a Terminal left on Any platform, trains use every platform they can get into and out of. (1) With three or more platforms a line uses all it can reach by track, not two, and lines share them: 30 trains an hour a pair as now, 60 for four. (2) Trains that turn past the station let riders off at the first platform, turn, and pick riders up at the platform on the way back; today they stop only at the first. No Terminal, or a platform you picked: nothing changes. The game still lays only the one X crossover a Terminal gets today; the player draws others.\nRow E30, old: 'A turn stands on its arrival platform track, and on its partner too where a line ends unpicked at a Terminal and scissors or a branch join them.' New: 'Trains turn on one platform, or where a line ends unpicked at a Terminal, on every platform they can get into and out of.'\nOK to plan and build this, with the new row?",
+    "since": "2026-12-28",
+    "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-28-31",
+    "title": "Botswana and Zimbabwe next, before the West Africa batch?",
+    "text": "Add Botswana (2.8 million people) and Zimbabwe (17.4 million) next, after Malaysia? They're the only two countries in Africa besides Libya whose population and building tiles we already have, for about 99% of their people. The strip along the Zambezi in northern Zimbabwe (about 160,000 people) has to wait for the tile server.\nIt needs two OpenStreetMap country files from Geofabrik: Zimbabwe 174 MB, Botswana 84 MB.\nRiders in South African games near the border can shift a little, since those cities get neighbors; not measured.\nMy pick: yes. Libya stays with the West Africa batch, so Algeria, Tunisia and Egypt are only updated once.",
     "since": "2026-12-28",
     "by": "world",
     "role": "world"
