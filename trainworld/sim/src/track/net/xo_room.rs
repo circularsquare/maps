@@ -1032,17 +1032,31 @@ impl Network {
     /// is asked for: it goes wherever a normal one does.
     pub(in crate::track) fn turn_has_spot(&self, need: &TurnNeed, facing: bool) -> bool {
         let (station, Some((edge, start_s, fwd, slots))) = (need.station, self.arrival_start(need)) else { return false };
+        self.spot_beside(need, facing)
+            || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, &mut vec![edge])
+            || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
+    }
+
+    /// Whether a Terminal's leg (the facing one where `facing`) has a spot: beside the other leg, or in the open within
+    /// the throat.
+    pub(in crate::track) fn leg_has_room(&self, need: &TurnNeed, facing: bool) -> bool {
+        let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
+        self.spot_beside(need, facing)
+            || self.spot_on_side(need.station, edge, start_s, fwd, slots, None, None, Fit::Tight, Walk::Throat).is_some()
+    }
+
+    /// Whether a crossover on the arrival side for `need` has room for another beside it (the facing leg where `facing`).
+    fn spot_beside(&self, need: &TurnNeed, facing: bool) -> bool {
+        let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
         // (asked inside the walk: a leg with no room across it must not hide one on another branch)
-        let across_mate = self.throat_walk(station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
+        let found = self.throat_walk(need.station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
             let last = branch.last()?;
             let (x, mid_e, w, pair, _) =
                 self.crossover_at_node_info(last.far_node, path_edge(last.entry), u32::from(path_dir(last.entry) == 0), last.slots, Some(!facing), View::Planned)?;
             let st = self.crossover_stretch(x).filter(|st| st.edge == mid_e)?;
             self.parallel_host_slot_free(&st, pair, Fit::Tight, Some(facing == (w == 1))).then_some(())
         });
-        across_mate.is_some()
-            || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, &mut vec![edge])
-            || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
+        found.is_some()
     }
 
     /// Whether `spot_at_step` finds a tight spot at `st` or on any way on from it (`any_steps`); `seen` is the pieces walked.

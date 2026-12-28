@@ -209,6 +209,51 @@ try {
   });
   console.log('delete, undo, undo, redo', JSON.stringify(del), JSON.stringify(dels), JSON.stringify(await settle('a delete and undos')));
   if (!dels.undo || !dels.undo2 || !dels.redo || dels.miss !== '' || !dels.drawn) fail('the undo of a delete was not drawn at its click, or an undo or redo was refused: ' + JSON.stringify(dels));
+  // T-7966: an undo while a stop click's trains are still being worked out leaves the line as the click before it did; and the
+  // undo of an edit refused after such a click takes nothing back, and the trains are still worked out
+  const stopsNow = () => page.evaluate((line) => window.t4170.wm.world.peek().save.lines.find((l) => l.num === line).stops.map(Number), site.line);
+  const [s1, s2, s3] = (await stopsNow()).slice(1, -1);
+  const quick = await page.evaluate(async ([line, s1, s2]) => {
+    const { wm } = window.t4170;
+    const a = await wm.edit({ op: 'toggleStop', line, station: s1 });
+    const as = await Promise.all([wm.edit({ op: 'toggleStop', line, station: s2 }), wm.edit({ op: 'undo' })]);
+    return [a, ...as].map((x) => x.ok);
+  }, [site.line, s1, s2]);
+  console.log('two stop clicks, the second undone', JSON.stringify(quick), JSON.stringify(await settle('two stop clicks and an undo')));
+  const afterQuick = await stopsNow();
+  if (quick.some((ok) => ok !== true) || afterQuick.includes(s1) || !afterQuick.includes(s2)) fail('the undo of the second of two stop clicks: ' + JSON.stringify({ quick, s1, s2, afterQuick }));
+  const mixed = await page.evaluate(async ([line, s3]) => {
+    const { wm } = window.t4170;
+    const as = await Promise.all([wm.edit({ op: 'toggleStop', line, station: s3 }), wm.edit({ op: 'removeStation', node: 98765432 }), wm.edit({ op: 'undo' })]);
+    return as.map((x) => x.ok);
+  }, [site.line, s3]);
+  console.log('a stop click, a refused edit, undo', JSON.stringify(mixed), JSON.stringify(await settle('a stop click, a refused edit and its undo')));
+  const afterMixed = await stopsNow();
+  if (!mixed[0] || mixed[1] || afterMixed.includes(s3)) fail('the undo of a refused edit after a stop click: ' + JSON.stringify({ mixed, s3, afterMixed }));
+
+  // T-7966: an undo sent as the waypoint it takes back is answered finds its trains not worked out: it is answered with the line's old
+  // path, before the network with those trains comes
+  const via = await page.evaluate(async (num) => {
+    const { wm } = window.t4170, c = window.tw.client, w = wm.world.peek(), line = w.save.lines.find((l) => l.num === num);
+    const vias = () => (wm.world.peek().lineStats[line.id].vias ?? []).length, before = vias();
+    const path = w.lineStats[line.id].path, edge = path[path.length >> 1] >> 1;
+    const recv = c.receive, seen = [];
+    let patch = false; // whether the map patch covered the undo, the later of the two
+    c.receive = (m) => {
+      if (m.kind === 'applied') patch = !!m.patch;
+      if (m.kind === 'edited' || m.kind === 'state' && !m.state.rows) seen.push(m.kind);
+      return recv(m);
+    };
+    const as = [await wm.edit({ op: 'lineVia', line: num, edge, slot: 0, at: 0.5 }), await wm.edit({ op: 'undo' })];
+    const atAnswer = seen.length;
+    const t0 = performance.now();
+    while (!seen.includes('state', atAnswer) && performance.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 20));
+    c.receive = recv;
+    return { ok: as.map((a) => a.ok), patch, seen, atAnswer, before, after: vias() };
+  }, site.line);
+  console.log('a waypoint and its undo', JSON.stringify(via), JSON.stringify(await settle('a waypoint and its undo')));
+  if (via.ok.some((ok) => ok !== true) || !via.patch || via.after !== via.before) fail('a waypoint and its undo: not as set up: ' + JSON.stringify(via));
+  if (!via.seen.includes('state', via.atAnswer)) fail('the undo of a waypoint was answered only after its trains: ' + JSON.stringify(via));
 
   // 5. edits answered by their rows alone (no network follows): a rename through the platform op, a line's name
   const rowsOnly = await page.evaluate(async (site) => {

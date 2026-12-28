@@ -2909,8 +2909,8 @@ fn domestic_levels_move_only_own_residents_domestic_trips() {
     }
 }
 /// T-3919: the market, given the tram flags as the worker gives every population, holds a tram as the commutes do
-/// (`DemandApi::set_network`): three quarters of a car a section, and its stops tram stops, so a cell walks to at
-/// most `TRAM_SLOTS` of them. Without the flags it would hold the tram as a train, and its riders differ.
+/// (`DemandApi::set_network`): the cars sent, and its stops tram stops, so a cell walks to at most `TRAM_SLOTS` of
+/// them. Without the flags its stops would be ordinary stations, and its riders differ.
 #[test]
 fn longer_trips_see_the_tram_lines_as_commutes_do() {
     use crate::demand::kernel::TRAM_SLOTS;
@@ -2936,13 +2936,13 @@ fn longer_trips_see_the_tram_lines_as_commutes_do() {
     let open = |tram: bool| {
         let mut a = api();
         let net = NetIn { tram: if tram { vec![1, 0] } else { vec![] }, ..Default::default() };
-        a.set_network(&xy, &n, &stops, &times, &[1., 1., 1., 6., 6., 6.], &[4., 4.], net).unwrap();
+        a.set_network(&xy, &n, &stops, &times, &[1., 1., 1., 6., 6., 6.], &[3., 4.], net).unwrap();
         a.set_fares(0., 0., &[0.; 18]).unwrap();
         a
     };
     let (mut a, mut plain) = (open(true), open(false));
     let svc = a.svc.as_ref().unwrap();
-    assert_eq!(svc.cars, vec![3., 4.], "the market's tram: three quarters of a car a section");
+    assert_eq!(svc.cars, vec![3., 4.], "the market's tram: the cars sent");
     assert_eq!(svc.st_tram, vec![true, true, true, true, true, true, false, false], "the stations only the tram serves");
     // the cell at place 0 walks to the three nearest of its six tram stops, as a commute's would
     let near = |a: &IntercityApi| {

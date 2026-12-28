@@ -680,7 +680,7 @@ export function nodeSetsOf(a: TrackApi, ids: Uint32Array): NodeSets {
   return s;
 }
 
-export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
+export function readHeavy(a: TrackApi, id: number, ok: boolean, runRows?: Float64Array): Heavy {
   return {
     stops: [...a.line_stops(id)],
     path: [...a.line_path(id)],
@@ -693,7 +693,7 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hexOf(c)))(a.line_group_outer_colour(id, k)) })),
     backStops: [...a.line_back_stops(id)],
     backRun: a.line_exact_asymmetric(id) ? [...a.line_back_run_stops(id)] : undefined,
-    runRows: runRowsOf(a.line_run_rows(id)),
+    runRows: runRowsOf(runRows ?? a.line_run_rows(id)),
     fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
     stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
     stretchSpeeds: ok ? [...a.line_stretch_speeds(id)] : [],

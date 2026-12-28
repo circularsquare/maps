@@ -32,7 +32,7 @@ fn with_line(n: usize, x0: f32, y: f32, step: f32, cars: f32) -> (DemandApi, Vec
 #[test]
 fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     // five tram stops 150 m apart across the centre, 100 m north of it
-    let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
+    let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 1.5);
     api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     let trams: Vec<usize> = (0..net.st_x.len()).filter(|&s| net.tram_only(s)).collect();
@@ -50,34 +50,30 @@ fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     }
     assert!(near_centre > 0);
     // without the flags the same stops are ordinary and fill the list
-    let (mut plain, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
+    let (mut plain, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 1.5);
     plain.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
     let net = DemandApi::period_net(plain.svc.as_ref().unwrap(), 0);
     assert!((0..net.st_x.len()).all(|s| !net.tram_only(s)));
 }
 
-/// A tram has three quarters of a car per section, and a tram stop that a metro line also serves is
-/// not a tram-only stop.
+/// docs/demand-worldwide.md "Walking and riding to a station": a tram stop that a metro line also serves is not a
+/// tram-only stop.
 #[test]
-fn tram_sections_are_three_quarters_of_a_car() {
-    let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
-    api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
-    assert_eq!(api.svc.as_ref().unwrap().cars, vec![10.0, 8.0, 1.5]);
-    // another tram line through a metro station makes that station an ordinary one
-    let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 0.0, 150.0, 2.0);
+fn a_tram_stop_a_metro_serves_is_not_tram_only() {
+    let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 0.0, 150.0, 1.5);
     api.set_network(&xy, &counts, &stops, &times, &tph, &cars, NetIn { tram: vec![0, 0, 1], ..Default::default() }).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((0..net.st_x.len()).filter(|&s| net.tram_only(s)).count(), 4, "the stop merged into the metro station is not tram-only");
 }
 
 /// A tram along a corridor carries at least what the bus it replaces does when the two board alike: same
-/// stops, same trains an hour, same hop times; the bus is a Standard one (`BUS_CARS`), the tram two sections of three
-/// quarters. Since T-3910 a tram trip pays the 2 + 2 boarding minutes at its ends and a bus trip none (T-3856), so
+/// stops, same trains an hour, same hop times; the bus is a Standard one (`BUS_CARS`), the tram two sections (1.5
+/// cars). Since T-3910 a tram trip pays the 2 + 2 boarding minutes at its ends and a bus trip none (T-3856), so
 /// with the cost on the tram carries less than the bus on this corridor, but still a good part of it.
 #[test]
 fn a_tram_carries_at_least_the_bus_it_replaces() {
     let load = |tram: bool, boarding: bool| {
-        let cars = if tram { 2.0 } else { crate::demand::network::BUS_CARS };
+        let cars = if tram { 1.5 } else { crate::demand::network::BUS_CARS };
         let (mut api, xy, counts, stops, times, tph, c) = with_line(8, -3500.0, 600.0, 1000.0, cars);
         if !boarding {
             api.base.train_in_min = 0.0;
@@ -113,8 +109,8 @@ fn a_per_line_input_of_the_wrong_length_is_an_error() {
 }
 
 /// T-3909: the everyday layer, given the tram flags as the worker gives both populations, solves on the network the
-/// commutes do (a tram's three quarters of a car, the same tram-only stops); with no flags it would hold the tram as
-/// a train, and its tram riders differ.
+/// commutes do (the cars sent, the same tram-only stops); with no flags its stops would be ordinary stations, and its
+/// tram riders differ.
 #[test]
 fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     use crate::demand::everyday::EverydayApi;
@@ -129,7 +125,7 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     }
     let h = h.to_string();
     let open = |tram: bool| {
-        let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
+        let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 1.5);
         let mut ev = EverydayApi::beside_with(&api, &h, &b, &[]).unwrap();
         let net = || NetIn { tram: if tram { vec![0, 0, 1] } else { vec![] }, ..Default::default() };
         api.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();
@@ -138,7 +134,7 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     };
     let (api, mut ev) = open(true);
     let (a, e) = (api.svc.as_ref().unwrap(), ev.engine().svc.as_ref().unwrap());
-    assert_eq!(e.cars, vec![10.0, 8.0, 1.5], "the everyday layer's tram: three quarters of a car a section");
+    assert_eq!(e.cars, vec![10.0, 8.0, 1.5], "the everyday layer's tram: the cars sent");
     assert_eq!(e.st_tram, a.st_tram);
     assert_eq!(e.st_tram.iter().filter(|&&t| t).count(), 5);
     assert!(e.same_layout(a), "the everyday layer's network is the commutes'");
