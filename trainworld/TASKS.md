@@ -204,7 +204,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8079 [P1] {L:small-fixes} {after:T-7775} Status shows how long builds take and wait
   - Context: Anita 12-27: 'after the fixes are in, lets keep measuring and if it's still longer than expected, keep investigating.' Later builds took 8 min instead of 3 for a day unnoticed. The run records already hold each build's time (notes/T-7775-builds-2026-12-27.md).
   - Goal: handoff.py status gives the last 6 hours' median for first and later builds and the wait for cores, and flags later builds over 4 minutes
-- T-8086 [P1] {L:small-fixes} {waits:a time agreed with world data, beside T-7559's night run} Domestic long trips get their last step
+- T-8086 [P1] {L:small-fixes} Domestic long trips get their last step
   - Context: Anita 12-27, to the Domestic session: 'oh yes, want', in 0.6; 'also dont want the 1.2x to be applied twice for abroad.' Pipeline only: a domestic_multiplier in longhaul.json on the registry's domestic and each row's fh; FAR_W is shared with trips abroad and stays. Plan: notes/T-7600-plan.md, 'The last step'.
   - Goal: Domestic long trips carry her factor once, trips abroad are equal to the digit, rows are frozen and synced
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
