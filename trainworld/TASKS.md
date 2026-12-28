@@ -45,9 +45,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
-- T-8187 [P2] {L:solve-speed} A running line at an unbuilt station gets no riders
-  - Context: A player's shared Boston game: Green Line A and the Orange Line run, but going out their trains stand at a planned station joined to the listed one. Construct and the built check cover only the way back, and packService then drops the whole line from the riders. Plan: notes/T-8187-plan.md
-  - Goal: A line whose trains run gets its riders, and its trains pass a station that isn't built
 
 ## Demand
 
@@ -91,7 +88,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could
+- T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could (taking, 2026-12-28, agent t8125)
   - Context: Big save: pointing at joined track 5.7 km off line 227 takes about 80 s (piece 5248), a waypoint a row off its place 48-114 G, and one on a planned way round 556-594 G (built: 400-434 G), left by T-8142. The estimate that aims the search lets a train reverse anywhere, ruling nothing out. notes/T-8125-plan.md counts first.
   - Goal: All three take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
@@ -115,9 +112,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
-- T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
-  - Context: Left by T-8161: groundOverWater, radiusTooSmall, builtStationLevel, nodeInUse, stationTrack, pendingMove, buildingTooWide and buildingNoStation still say more than what is in the way. New texts go to Anita, old to new, as T-8161's did on 12-28.
-  - Goal: Every refusal says what is in the way in one short sentence, and nothing about what to do
 - T-8172 [P3] {L:small-fixes} {waits:T-8184 on master (same drawing code) and T-8185's look (if track ends don't meet, hiding the rails hides the fault)} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
@@ -237,7 +231,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load (taking, 2026-12-28, agent t7985)
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
@@ -250,20 +244,13 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind
-  - Context: Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. T-7883's test line (Central Park, 3 stops, 0.8 km) gets about 34,700 rides a day, too many: report them before and after. After T-8043.
-  - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
-  - Other: Plan: notes/T-7883-trips-plan.md
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode (taking, 2026-12-28, agent t8152)
   - Context: {after:T-8151} {after:T-8137} Cable stage 6: text only, Sonnet, about an hour, no plan check needed. Before 0.6. Not beside T-8181 (params.rs#CABLE_TRACK); T-8181 and T-8182 may land after it, then run wiki_build.py again. Plan: notes/T-7883-wiki-plan.md
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
-- T-8180 [P2] {L:other-modes} Maglev lines look different from regular ones zoomed out
-  - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
-  - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
 - T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8182 [P2] {L:other-modes} {waits:T-8144 on master (params.rs); then one Neon run with T-8137, plan checked} Trains cost 50 cents more per car-km to run
+- T-8182 [P2] {L:other-modes} {waits:T-8152 on master (params.rs); then one Neon run with T-8137} Trains cost 50 cents more per car-km to run
   - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
   - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
 - T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
@@ -337,10 +324,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused
-  - Context: Found in T-6187, on master too: a tangent curve asked at exactly the kind's smallest radius comes out 1 mm under it (tangent_arc's rounded points, then design_radii's floor, geom.rs), so preview_route says RadiusTooSmall. Second one: design_corners (stroke.rs) sets 29 m where four tracks need 31. notes/T-6187.md.
-  - Goal: A curve the game itself proposes at the smallest radius can be built
-- T-8189 [P3] {L:track-drawing} {after:T-8144} Lead-ins reach the radius they are asked for
+- T-8189 [P3] {L:track-drawing} Lead-ins reach the radius they are asked for
   - Context: Drawing with corners or moving a piece's end, the first curve off a track is sized for the wrong turn and comes out about 6% too tight; at the smallest radius it is refused. Crossovers use the same sizing. From T-8144's review.
   - Goal: The first curve off a track has the design speed's radius, and the tightest one offered is accepted.
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
@@ -559,7 +543,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
 - T-7559 [P2] {L:borders} {goal:D6} {waits:world data's word tonight, 12-28 (its big run)} Commute and everyday border multipliers for each border
-  - Context: First step built (notes/T-7559-plan.md), runs the night of 12-28. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows long trip multipliers beside trips that include commutes. Her 12-23: a lot of work before showing it. China to Hong Kong is 48% over; Donegal moved 28% when Britain was solved alone.
+  - Context: First step on master, its run is on 12-28 (notes/T-7559-plan.md). Left: China to Hong Kong is 48% over; Donegal moves 28% when Britain is solved alone; a multiplier is the same both ways, real commuting isn't; everyday trips were never fitted; the country view mixes long trips with commutes (Anita, 12-23: a lot of work before showing it).
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
 - T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
