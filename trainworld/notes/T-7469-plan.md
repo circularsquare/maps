@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-28 12:52 (orchestrator, to t7469):** The game on 6109 should now be freshly opened on your present code. First check that http://localhost:6109/src/workers/clockSaveOpen.ts has savedLines; if it doesn't, hand back at once and say so. Then repeat your probe once, finish the remaining checks, and report.
 
+**Call made mid-build, 12-28 12:55 (orchestrator, answering t7469's question 1):** Yes, go ahead on 6103: that is your game now and it has savedLines. 6109 was the old one. Run the probe there, finish the remaining checks, and report. Question: "Resume says check :6109 and hand back if stale, but the new launch assigned :6103. The current hosted game on :6103 has savedLines confirmed via play.mjs, while the retired :6109 refuses connection. I recommend running the authorized probe once against :6103. Proceed there or hand back?"
+
 **Read notes/T-7469-check3.md with this plan (orchestrator, 12-28): its corrections and file list win over the text below.** The comparison already lives in the sim
 (`load_changes`), so the work is: every save writes which lines ran, and every load hands that list over. Settled: the first line is 'Your save was updated. Trains need real track
 to turn back.'; a v0.5 save without the list names no stopped lines on its first opening, the early betas of T-7570 included; no code for T-7554's one save. Community views keep
