@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-28 08:08 (orchestrator, answering t8127's question 4):** Port 6163 serves your present files; leave 6162. The worker half is accepted. For the record in your note: on typical the looks took 10 and 18% of round zero's pass time; say in seconds how much later the last trips arrive there, since a small save should not load slower for this. Go on with the page half. Question: "Page edits ready, please start fresh Vite and tell me port. Big worker passes matched all 965, all 96 looks, busiest 0.34% and other 1.52%. Typical worker diagnostic matched all 40 with all three looks, 10.1% and 18.4% of round zero pass time there. Applying section 7 threshold to big as approved. Both named tests passed."
 
+**Call made mid-build, 12-28 08:09 (orchestrator, answering t8127's question 5):** Agreed, no second run: the landing's typical pair, which is mine, judges the final delay. Keep the work added (0.9 and 1.7 s on two workers) in the note. Finish the page half, checks, report. Question: "Typical worker added 0.923 and 1.725 seconds of work on the two workers, with group barriers. I will record the typical page run through final. Can you report actual paired final delay in your landing pair, or should I run a second typical through final with looks off? I recommend landing since the check on shared cores cannot judge wall time."
+
 Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
 **From the check (12-28, notes/T-8127-check.md, passed with these fixes; they win over the text below):**
