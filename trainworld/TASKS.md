@@ -189,9 +189,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
-- T-8067 [P2] {L:small-fixes} The Lines gear's Show icons take the mode colors
-  - Context: Anita 12-27, with a picture of the gear's Show row: 'these icons should be colored with the normal mode colors.' MODE_ICON_COLOURS, as ModeIcons does on the track bar; on and off stay clear, in light and dark.
-  - Goal: Each Show icon has its mode's usual color, and it is clear which are on
 - T-8078 [P1] {L:small-fixes} {after:T-8074} A running line stops when a drawn crossover is constructed
   - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
@@ -581,7 +578,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 ## Held features
 
 ## Code health
-- T-7596 [P1] {L:accounts-server} The account's old backups are deleted on the server
+- T-7596 [P1] {L:accounts-server} {waits:the server's counted pass, then Anita's yes to deleting} The account's old backups are deleted on the server
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Compare a pass with notes/T-3821-plan.md's probe, then Anita's yes to switch deleting on before then.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
@@ -613,14 +610,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. It also compares each line's riders in its panel with demand's at day 1, after the reload and at day 50 (from T-5909). About 60 min.
   - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
   - Other: player report: change trains and stops on an intercity line, undo, and the profit must come back (from T-6287)
-- T-6606 [P2] {L:checks} {goal:T1} Passing tracks and four new layouts join the edit table
+- T-6606 [P2] {L:checks} {goal:T1} {waits:T-8017, T-8050 and T-7781, which change what its rows lay} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
   - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
   - Other: notes/T-6573-plan.md
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} First speed comparison on the laptop
+- T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
