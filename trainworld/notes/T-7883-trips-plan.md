@@ -1,5 +1,7 @@
 # Cable cars stage 5: trips (plan, 12-28)
 
+**Call made mid-build, 12-28 15:46 (orchestrator, to t8151):** Neon's review has one finding, a doc word: docs/demand-kernel.md:216 still says DemandNetwork.ferry, it is DemandNetwork.kind now (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8151-T-8151-code-written-20261228154302845933-neon.md). Fix it, then finish: this tree's WASM, typecheck, the filtered Rust tests of the files you changed, the app tests of the worker files, gates. Then the proof: (1) the typical save through the riders tool (demand_mem with the save's own network, as T-8043 left it, notes/T-8043.md has the command): 9,642,124 rail trips a day on master and the same to the last digit here; a different total means stop and report by line. (2) T-7883's Central Park cable line (3 stops, 0.8 km; notes/T-7883 files say where the scene is), rides a day before and after. The 34,700 before was already thought too many, so say what a cabin line that short is now capped by. Run (1) and (2) side by side only if the core ledger has room, 2 to 4 cores in all. If (2) needs a game you can't start, leave it and name it. Fate: done when all is green.
+
 T-8151, stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session. Checked 12-28
 (notes/T-7883-trips-check.md, simplest, PASS WITH FIXES; the fixes are folded in here).
 
