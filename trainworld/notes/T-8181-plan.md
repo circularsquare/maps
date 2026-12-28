@@ -14,17 +14,19 @@ straight to it (`wasm/stroke.rs` `tangent_arc`). At a cabin's 21.6 km/h that rad
 cable curves for 9 m after a 30 degree tower and 33 m or more after a right angle, and the tower stands in the middle of the curve.
 
 ## The one rule
-**A cable turns only at a tower or a station's end: every corner of it is as tight as the kind allows, 3 m, whatever the target speed.** Its two
-ropes are 2 m either side of the middle, so the inner one still turns on 1 m. At 3 m a corner is over within 1 m of the tower at 30 degrees and
-3 m at a right angle, which the tower covers. No new kind of joint and no new edit: the pieces, undo, the ghost and Shift work as they do.
+**A cable turns only at a tower or a station's end: every corner of it is laid on 4 m, whatever the target speed.** Its two
+ropes are 2 m either side of the middle, so the inner one turns on 2 m. A corner is over within about 1 m of the tower at 30 degrees and
+4 m at a right angle. No new kind of joint and no new edit: the pieces, undo, the ghost and Shift work as they do.
 
 ## What changes
-1. `params.rs`, the cable's row: `min_radius` 3 (12 now). `BUSWAY_MIN_RADIUS` stays the busway's.
+1. `params.rs`, the cable's row: `min_radius` 3 (12 now), and a new column, the radius its corners are laid on: 4. The metre between them is for rounding:
+   places are kept to the millimetre, which moves a slight corner's radius by a few percent, and a corner a hair under the smallest is refused
+   (`geom.rs` `at_least`, 1e-6 m of slack) [R]. `BUSWAY_MIN_RADIUS` stays the busway's.
 2. **The radius a corner is laid for** is worked out in several places as "the target speed's radius, never under the kind's smallest". It becomes one
-   method on the kind, `lay_radius(aim)`: the kind's smallest for cable, else today's rule. Callers [R]: `edit_cap` and `design_corners`
+   method on the kind, `lay_radius(aim)`: the column's radius where the kind has one, else today's rule. Callers [R]: `edit_cap` and `design_corners`
    (`stroke.rs`, reshape and node drags), the route's `cap` (`route.rs:981`), the ghost (`ghost_tangent`, `stroke.rs:813`), the lead-in shapes in
-   `beside.rs:164, 211, 227`. The kind says so with a column in its row (`sharp: true` for cable), never a test on the cable by name.
-3. **The drawing.** The map drops points closer than 8 m to the last one kept (`MIN_SEG_M`), so a 2 to 5 m corner may lose its middle and be cut
+   `beside.rs:164, 211, 227`. Never a test on the cable by name.
+3. **The drawing.** The map drops points closer than 8 m to the last one kept (`MIN_SEG_M`), so a 2 to 6 m corner may lose its middle and be cut
    across, and the ropes, drawn 2 m off the middle, may leave a notch on the outside of a corner [I]. Look first (below). If it shows, keep
    the corner's own point for a cable's stroke, so both sides meet there on the shared axis with a round cap (hers: "still rounded caps").
 4. **The towers' blocks** (`app/src/map/gradeMarks.ts`, the `M_TOWER` part of the fragment shader). Now a block is a whole track wide across the wire,
@@ -34,7 +36,7 @@ ropes are 2 m either side of the middle, so the inner one still turns on 1 m. At
    Sketch, now against planned: `artifacts/trainworld/scratch/t7581/cable/cable-towers-1.png` (`towers.py`; my shares, to be judged in the game).
 5. Nothing else: `cable_towers` already puts one tower at the bend by a click (any corner within 40 m of it) [R], and it now stands on the click.
 
-**Cabins** take the corner as every vehicle takes a bend, by its radius: 6.5 km/h at 3 m, so about 3 s lost at each bent tower, none at a straight one
+**Cabins** take the corner as every vehicle takes a bend, by its radius: 7.5 km/h at 4 m, so about 3 s lost at each bent tower, none at a straight one
 (21.6 km/h at 33 m today). Kept: no exception for one kind, and a real cable that turns has a slow wheelhouse there. A corner of a degree or
 two costs the same 3 s [I]; if a cable clicked nearly straight shows that, say so in the report.
 
@@ -48,16 +50,19 @@ tower with no notch; the blocks read as small guides on the wire and don't vanis
 The app: `issues.ts:41` names the radius in its refusal ("3 m"), from the generated `trackSpecs.ts`.
 
 ## Old games
-None: cable cars aren't published, and don't publish them before this lands. A cable laid on 8800 before it keeps its curves until drawn again.
+Cable cars aren't published, and don't publish them before this lands. **A cable already laid in a save on 8800 loads and runs as before and keeps its
+curves** [R]: a corner's place is saved, and its radius too where the tool set one, so nothing is laid again on load, and 3 m as the smallest refuses nothing
+that 12 m allowed. Dragging one of its towers or corners keeps the old curve too (`design_corners` never narrows a corner that had a wider one). To get
+it straight, delete it and draw it again. No conversion: only Anita's own test cables have the curves. The slimmer blocks show on old cables at once.
 
 ## Tests
-- The cable row's smallest radius in `params.rs` and the app's table (generated).
+- The cable row's two radii in `params.rs` and the app's table (generated).
 - New: a cable drawn by clicks at 0, 30 and 90 degrees: past 5 m from each tower every point is within 0.05 m of the straight between them; the same
-  after a node drag; at target speeds of 21.6 and 160 km/h.
+  after a node drag; at target speeds of 21.6 and 160 km/h; and none is refused at 0.2, 1 and 3 degrees.
 - Any other expected value that changes is asked about first.
 
 ## Docs
-`docs/track-and-service.md`, "The segment's shape": a cable's corners are always 3 m, whatever the target speed. `docs/ui-map.md`: "where the cable bends" stays
+`docs/track-and-service.md`, "The segment's shape": a cable's corners are always laid on 4 m, whatever the target speed. `docs/ui-map.md`: "where the cable bends" stays
 true. Changelog: cable cars are new in 0.6, no line. No text a player reads.
 
 ## Production files
@@ -68,5 +73,5 @@ true. Changelog: cable cars are new in 0.6, no line. No text a player reads.
 **Order:** after T-7883 stage 4 is on master. T-8158 also edits the drawing tools' ramps: whichever is second rebases.
 
 ## Not checked
-Whether anything else in the simulation takes a radius under 4 m badly (a passage, a platform right after a corner). Close-in tram loops at 15 m are the
+Whether anything else in the simulation takes a radius this small badly (a passage, a platform right after a corner). Close-in tram loops at 15 m are the
 tightest track so far.

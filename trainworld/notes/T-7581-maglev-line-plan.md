@@ -86,8 +86,8 @@ through `node trainworld/checks/play.mjs`; `node trainworld/checks/gates.mjs --c
 `app/src/map/networkLines.ts`, `lineAhead.ts`, `networkTypes.ts`, `rendererShaders.ts`, `rendererDraw.ts`, `renderer.ts` (the uniform's name); `app/src/game/shadeTable.ts`; `app/src/diagram/graph.ts`, `draw.ts`,
 `regions.ts`, `shared.ts`. Tests: `map/strokeWidth.test.ts` and the schematic's. Docs: `ui-map.md`, `ui-diagram.md`.
 
-**Order:** after cable stage 4 (t7883b), which has uncommitted work in the map drawing, and after T-7911's first landing, which changes
-`networkLines.ts` too. Free of T-8158. Line numbers here are from master on 12-28; find the places by name.
+**Order:** after cable stage 4 (t7883b), which has uncommitted work in the map drawing. T-7911's first landing changes other
+functions of `networkLines.ts` (the check), so it needn't wait for that. Free of T-8158. Line numbers here are from master on 12-28; find the places by name.
 
 ## Not checked
 - The look in the game itself: the sketch copies the shader's edge smoothing by hand.
