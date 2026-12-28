@@ -271,9 +271,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8159 [P2] {L:other-modes} Track over water doesn't blame a platform behind it
   - Context: {after:T-8158} Anita, 12-28: 'if i put it near the water, it's like assuming something about how i want the ramp and then saying a platform blocks it.' The river is closer than the 750 m ramp, so the game lifts the piece laid before into Fitler Square's platform. Replayed on her save; fix about 40 lines, notes/T-7581-maglev-ramps.md.
   - Goal: A lifted piece that hits something is dropped, shorter ramps are tried, and otherwise it says 'Not enough space for bridge ramps'.
-- T-8180 [P2] {L:other-modes} {waits:Anita's pick of the middle, asked in New modes; then T-7883 stage 4 and T-7911 part 1 on master} Maglev lines look different from regular ones zoomed out
+- T-8180 [P2] {L:other-modes} {waits:New modes' new pictures with a light gray middle (Anita's pick, 12-28), then T-7883 stage 4 on master} Maglev lines look different from regular ones zoomed out
   - Context: Anita, 12-28: 'zoomed out i think maglev lines look identical to normal lines, when i feel like they should look kinda like high speed lines with a different middle.' Plan: notes/T-7581-maglev-line-plan.md; she picks the middle first. After T-7911's first landing (networkLines.ts) and cable stage 4.
   - Goal: A maglev line is told apart from a regular and a high speed line wherever high speed is, on the map and the schematic
+- T-8181 [P2] {L:other-modes} {waits:New modes' plan, then T-7883 stage 4 on master} A cable runs straight between its towers and stations
+  - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
+  - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -297,7 +300,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3413 [P3] {L:community} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
-- T-3850 [P3] {L:community} Friend requests and messages (taking, 2026-12-28, agent t3850)
+- T-3850 [P3] {L:community} Friend requests and messages
   - Context: {after:T-8173} Anita 12-28: no friend codes, no Add friend button ('sure drop'); messages are decided once friends is out ('decide later'). Opt-in, off by default, search by whole name. This is landing 1b, the game part, of notes/T-3850-plan.md (checked 12-28), and her inbox page; a translation batch before the publish.
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
@@ -438,7 +441,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
   - Context: Written by a cloud builder (d92ea18db, d2845985d on origin/claude/busy-meitner-43a701); its review says FIX 1 (artifacts/trainworld/review/cloud-T-8108-code-written-neon.md). A joint dropped on a built ramp is accepted and Construct then refuses. joints_follow refuses it with SplitPoint, as net/paths.rs does, plus a test. New tree once T-8057 is on master, Neon.
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
-- T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby (taking, 2026-12-28, agent t8126)
+- T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
   - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
   - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
 - T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
@@ -451,7 +454,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
-- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track
+- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track (taking, 2026-12-28, agent t8175)
   - Context: Anita, 12-28, on dropping R70: 'yeah lets drop it'. The run with it off refused nothing and overlapped nothing (notes/T-8175.md). Step 2 removes the rule and its code, about 45 minutes, Neon. Plan: notes/T-8175-plan2.md
   - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
   - Other: notes/T-6334-candidates.md, section G
