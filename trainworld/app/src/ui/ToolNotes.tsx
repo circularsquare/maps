@@ -2,9 +2,9 @@
 // hints/messages; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, type AskRow, display, stopRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
+import { ask, type AskRow, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
-import { choosing, startup } from "../game/loading";
+import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
 import { InvariantPill } from "./InvariantPill";
 import { savesOpen } from "./SavesPanel";
@@ -25,7 +25,7 @@ import { AchievementToasts } from "./Achievements";
 import { BasemapNote } from "./BasemapNote";
 import { InstallBanner, installBannerApplies } from "./InstallBanner";
 import { RetryNote } from "./RetryNote";
-import { markLegacyAsked } from "../workers/clockClient";
+import { markLegacyAsked, purchaseText } from "../workers/clockClient";
 import { displayedStopCount } from "../game/exactRows";
 import { t } from "../i18n";
 
@@ -314,6 +314,15 @@ export function ToolNotes() {
         : { no: t("modal.close") }),
     };
   }, [pending, changes, ready, w]);
+  // T-8016: the notice of cars bought at opening waits until it can be seen: no loading card or menu over it, and no
+  // question of the load's own open or coming (which takes the notice's place)
+  const bought = loadBought.value;
+  const seen = !loadingCardShown() && !choosing.value && !savesOpen.value && !ask.value && !pending && !changes.length;
+  useEffect(() => {
+    if (VIDEO || !bought || !seen) return;
+    loadBought.value = null;
+    say(purchaseText(bought));
+  }, [bought, seen]);
   return (
     <div id="tools">
       <AchievementToasts />

@@ -419,7 +419,9 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.upkeepFactor = 1;
   a.set_cash(h.cash + unsettleAfter(h.clock));
   setMode(h.mode === "sandbox" ? "sandbox" : "normal");
-  cs.loan = mode === "sandbox" ? null : loanFromSave(h);
+  // paid only in the player's own game as they left it: a game from a real start, or one only looked at, pays nothing
+  a.buy_missing(mode !== "sandbox" && !fresh && saves.loadingInto !== "");
+  cs.loan = mode ==="sandbox" ? null : loanFromSave(h);
   cs.opened = h.opened;
   mainState.convertedOnLoad = converted;
   restart(h.clock, from, !fresh && (decoded.header.level ?? 0) <= LEGACY_04_LEVEL ? "v0.4" : undefined);
