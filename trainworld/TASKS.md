@@ -51,9 +51,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
-  - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
-  - Goal: A city the lines reach settles without waiting for the whole save
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: T-7302's later landings free about 16 of the band record's 44 bytes per segment. First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
@@ -62,14 +59,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions
-  - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
-  - Goal: The cause of the growth is known, and it is gone or worth what it costs
-  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-8085 [P3] {L:loading} {after:T-7302} Keep less of the drawn network in memory
   - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
+- T-8127 [P2] {L:loading} The city you look at shows figures while loading (taking, 2026-12-28, agent t8127)
+  - Context: Lost on 12-21 with T-7305: while a big save loads, the city in view waits about 190 s for its trips. Second plan (notes/T-8127-plan.md): the load's workers solve every city's morning first and send each city's figures at once: about 20 s after the lines, a pan at once. Astra, 85 min, after its check.
+  - Goal: While a save loads, the city on screen gets an estimate within seconds, marked as calculating, and the save isn't ready later
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -96,12 +92,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick
-  - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
-  - Goal: An undo costs no more than the edit it takes back, on both big saves
-  - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
-  - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Left: a smaller landing 3, a place that is the same line is priced once (hover at 5515 about 161 to 114 G, by reading), after T-7751 landing 2; then close, the 2 seconds stay unmet there.
+  - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
@@ -110,12 +102,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute
   - Context: Found by T-7781's builder on master: big save, line 227, a waypoint put in the stop list one row off its place takes 55.3 s, against 0.2 s in the right row. The route search runs away when the line must double back. notes/T-7781.md; row hovers could draw routes once fast (code in WIP commit 11c7507ff).
   - Goal: It takes about as long as in the right row, with the same route.
-- T-8121 [P2] {L:edit-speed} {after:T-7549} Trying a crossover's place doesn't cut the track
-  - Context: Places for a crossover or branch are tried by cutting the piece and throwing both halves away, up to thousands of times in one edit on a big network. Readers and size: notes/T-7549-L1.md, Review 2.
-  - Goal: A place is tried without making the two halves, with the same answers, and edit-work shows less
-- T-8124 [P3] {L:edit-speed} Crossover places read the stored curves
-  - Context: Left after T-8121: spot_on_piece and spot_between (xo_room.rs) still fit the line again only to read where its pieces begin and end, which edge_pieces has stored; stretch_plan (paths.rs) repeats planned_cut's lookup; add_point (wasm/edits.rs) calls split_plan only to ask whether a cut is possible.
-  - Goal: Trying a crossover's place fits no line, with the same places found
 - T-8125 [P2] {L:edit-speed} {after:T-7805} The route estimate reverses a train only where it could
   - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
   - Goal: Both take a few seconds at most on the big save, with the same answers
@@ -253,7 +239,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules (taking, 2026-12-28, agent t7999)
+- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
@@ -261,18 +247,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8072 [P3] {L:other-modes} A tram's share of a train stands in one place
-  - Context: TRAM_CARS in demand/api/service.rs multiplies what ridersScale already says, so the same share stands in two places. Send a tram's cars times its ridersScale and delete the multiply. No figure changes. Found writing notes/T-7795-plan.md.
-  - Goal: One place says how much of a train a tram is
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
-- T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds
-  - Context: wiki/fares.md says 16 cars every ten minutes from Tokyo to Osaka lose money and 5 to 8 cars profit. Written before the 0.6 upkeep and train prices, so a player following it may lose money. Before 0.6. notes/T-8071.md.
-  - Goal: The advice matches the 0.6 figures, or goes
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
+- T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
+  - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
+  - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -310,10 +293,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
-  - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
-  - Goal: A thin spit of land stays joined to the mainland in the schematic.
-  - Other: notes/pr-survey-2026-12-17.md
 - T-7628 [P1] {L:map-look} {waits:12-28 evening, two days after 0.5.2 went out} Count lost map graphics after the next release
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -335,8 +314,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6187 [P3] {L:track-drawing} Ghost on a tight curve matches the track it lays
-  - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
+- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track
+  - Context: Her 12-11 playtest. By reading, ordinary two-track curves can't disagree any more (notes/T-6187.md). What's left: with 3 or more tracks, or tracks further apart, ghost_tangent in stroke.rs uses the plain smallest radius and the worker route_min_radius. One line, then one look at a tight U-turn, two tracks and four. After T-7999.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
@@ -364,10 +343,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
-  - Context: Landing A is in: t1174 runs on the typical save and trips come out the same, to the trip, after each restart. The AWS timing runs moved to the typical save with T-8080. Left: check edit-size, and the Rust tests that only run on request or read New York's network (T-8081 takes those).
-  - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
-  - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York. From T-7410: if the line-order test stays, it reads the save given with --save and its scale is checked. From T-7424: the seven tests reading the missing nyc_real_track.json are deleted or moved to a player's save; if deleted, say what still checks the trip explorer and ferries on a big network
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
@@ -383,19 +358,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
-- T-7761 [P3] {L:track-simplify} One list of crossovers a planned station will remove
-  - Context: From the bug fix review (T-7746): that fact is handed through a dozen functions in two forms. About 55 to 85 lines fewer. An out-of-date list would fail quietly, so it is worked out where it is read or checked by a test.
-  - Goal: One shared list replaces the two forms, with nothing changed for players
-  - Other: notes/T-7746-stations.md family 2
 - T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
-  - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
+  - Context: First of two landings, planned and checked (notes/T-7763-plan.md): the sim sends each piece cut into its stretches, and the red, the length and the parts a click names come from it. No delete changes. Landing 2 is T-8133. After T-7999, which holds two of its files.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends (taking, 2026-12-28, agent t8050)
+- T-8050 [P1] {L:track-simplify} A line is one circle of stops, with no ends
   - Context: Landing C of T-8011's plan (outline at the end of notes/T-8011-plan.md), after T-8017. Anita 12-27: get rid of the end of a line. Today a normal line is still a way out and a way back that store each end stop twice. Needs its own plan, checked. Opus.
   - Goal: No edit asks whether a stop is an end, and an end stop is stored once
 - T-8054 [P1] {L:track-simplify} {waits:T-8050, whose code it changes} Edits name a stop by its place in the circle
-  - Context: {after:T-8050} Landing C2 of notes/T-8050-plan.md, section 15: Ring, cut and the end twins of open lines go, and an edit that names a place changes the one list, waypoints and all. About 220 lines out, 90 in. Opus, 170 min.
+  - Context: Landing 1 built in the cloud (b1e630a66 on tw/t8050, notes/T-8054.md on its branch), suites passed; review, the count on the held saves, t6205, edit-work and a game look here. Its landings 2 and 3 aren't needed (T-8106's plan).
   - Goal: No edit asks how a line's end is stored
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
@@ -404,8 +375,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the 12-27 study of fixes (T-7902, T-7500, T-7508, T-7554, T-7661). RoutedBack.stops repeats what return_rows works out, and readers that mean one way match the merged LineData.stops. The app shows one row per merged stop, so that contract is settled first. Needs a plan by the track lead, starting with a count of readers. Opus. Takes in T-7669: each lap stops at a listed station on every pass where its own track has a platform (lap_stops, since T-7661); every_pass goes; a loop drawn against a one-sided platform came out four laps long; notes/T-7661-check.md point 6, notes/T-7661-decisions.md.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
 - T-8106 [P3] {L:track-simplify} {after:T-8054} A waypoint stays after the stop before it
-  - Context: Out of T-7781. When a line's stops come as a new list, about 140 lines look for each waypoint's place again. T-8050-plan.md section 7 has the simpler rule. Also goes: refusing to turn a one way loop round past a one way waypoint, and the limit of four waypoints between two stops. Needs a plan by the track lead
+  - Context: {after:T-8054} Landing A of notes/T-8106-plan.md, accepted by the track lead and checked, both folded in at its top. Building in the cloud (builder 2) since 12-28 07:21 on its T-8054; held-saves, edit-work, the save tests and the game run here.
   - Goal: One short rule finds a waypoint's place, and a one way loop can be turned round past any waypoint
+- T-8129 [P3] {L:track-simplify} Any number of waypoints between two stops
+  - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
+  - Goal: A fifth waypoint between two stops goes in like any other
+- T-8133 [P3] {L:track-simplify} The delete tool's list also says station or track
+  - Context: Second landing of notes/T-7763-plan.md {after:T-7763}: the page still chooses station or track and gets it wrong in rare places: a platform past a joint, a very short stretch between two cuts, a station not drawn at this zoom. Its section 5 has three small extras that wait for Anita.
+  - Goal: Pointing at a platform always means that station, and a delete never takes a station away from the pointer
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -433,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
-  - Context: 6 of 1,838 lines stop when a new game opens (12-26): Hong Kong 19, Berlin 43, 131 and 132, Osaka 3, Fukuoka 9; more stop on a rebuild, mostly because a crossover's cut in or beside a curve is refused. Melbourne's short tram 96 stops on a rebuild with T-8102, so Melbourne isn't shipped again before landing 1. Plan: notes/T-7549-plan.md.
+  - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7783 [P2] {L:track-rework} {after:T-8054} One message adds, drops or moves a stop or waypoint
@@ -458,17 +435,31 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8108 [P3] {L:track-rework} {waits:Anita's yes to a station refusal on track with a waiting move} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game. Plan: notes/T-8108-plan.md (Sonnet, about an hour).
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
-- T-8116 [P3] {L:track-rework} A Terminal says when its crossover doesn't fit
-  - Context: Anita, 12-17: her Terminal got no automatic crossover because passing tracks were in the way, and nothing said so (was T-6903, kept in T-7751). Also T-6898: when the game refuses a line's automatic crossovers, the player sees a different fault. Needs a plan and one new string.
-  - Goal: A Terminal whose crossover can't be laid says so in a short message
-  - Other: notes/T-7751.md, last part; notes/her-playtest-2026-12-17-evening.md; notes/T-8013-plan.md points 24 and 25
+- T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
+  - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
+  - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
-  - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
+  - Context: The trial is built and judged (notes/T-8073.md): 23 cities could be offered, which waits for Anita; the lines left out are T-8132.
   - Goal: She sees which cities come out right on their own, and what stops the rest
+- T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped
+  - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
+  - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
+- T-8131 [P2] {L:real-networks} New games on a real network keep its running side
+  - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
+  - Goal: A new game on any real network runs on the side its save was built with, from one source
+- T-8132 [P2] {L:real-networks} A crossover finds a place before or after a bend
+  - Context: Landing 1 of notes/T-8132-plan.md {after:T-8116}, checked, track lead agrees. 22 lines are left out of 11 rebuilt and trial cities. On about 8 the nearest place for the crossover at the line's end lies in a sharp bend and the game gives up there. San Francisco's L and one of Milan's 3s aren't explained: settled first, with a stop rule.
+  - Goal: A line that ends just before a sharp bend gets its crossover before or after it, for players and for the city builder
+- T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing
+  - Context: Landing 2 of notes/T-8132-plan.md {after:T-8132}: a line end short of room to turn runs on by half a platform at most (realshared.py), so 13 lines still don't fit. Lift the limit only, no bend rule; then build 11 cities with lines left out and five complete ones (about 17 min, mine), and look at ends moved over 100 m.
+  - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
+- T-8138 [P2] {L:real-networks} Why two city lines have no room to turn (taking, 2026-12-28, agent t8132p)
+  - Context: San Francisco's L (SF Zoo) and one of Milan's 3s (Gratosoglio) are left out of their city builds though by length a crossover fits. Step 1 of section 2 in notes/T-8132-plan.md: a probe, no fix. The files are only on this computer.
+  - Goal: The cause of both is known, and whether T-8132 or T-8135 cures them
 
 ## Held features
 
@@ -486,7 +477,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
-  - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
+  - Context: Code health, drawing area. Done: 3, 4, 6 (T-7309), 7 and 10. Not worth doing: 5 (T-7394) and 9 (12-28: 90 minutes to split one long function, about 30 lines fewer, no duplicate or fault behind it). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.
@@ -504,7 +495,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
+- T-7323 [P3] {L:checks} {waits:Anita's yes to delete both extra reads} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
@@ -527,9 +518,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault (taking, 2026-12-28, agent t8061)
-  - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
-  - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
@@ -537,6 +525,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8093 [P1] {L:landings} {waits:Anita's OK on a rule's wording} Full tests run in the cloud count for a landing
   - Context: After every sim landing agent-tree.mjs finish runs the full Rust tests on this computer, unless that exact sim/ passed here; on 12-27 cores were full for over four hours. Cloud builders already run both suites on a pushed commit. A plan first: how a result is tied to the exact code, and what still runs here.
   - Goal: A landing no longer waits for cores to run tests the cloud has run on the same code
+- T-8134 [P2] {L:landings} Landing reads Windows' program list whatever its text (taking, 2026-12-28, agent t8134)
+  - Context: checks/agent-tree.mjs windowsProcesses got broken JSON on 12-28 and refused a landing; the next read was fine. Probably PowerShell's old console character set turning curly quotes in some command line into plain ones (not proven). Setting its output to UTF-8 should cure it.
+  - Goal: A landing is never refused because some program's command line has odd characters
+- T-8136 [P2] {L:landings} A game check always runs the builder's present code
+  - Context: checks/dev-nowatch.mjs reads each app file once, so after an edit a builder tests old code. On 12-28 two builders lost a game run and a question each to it. play.mjs start can ask the server to forget what it read before it opens the page; open pages still never reload.
+  - Goal: play.mjs start opens the app as the tree has it now, without a restart
+- T-8139 [P2] {L:landings} A finished builder's run ends though a game is open
+  - Context: On 12-28 t8131's Astra wrote its report at 07:52, but codex.exe stayed alive until the orchestrator stopped it at 08:11, so nothing was reported. The likely cause, not proven: a game it had started itself on a second port was still open. codex_agent.py could act on turn.completed with a final message.
+  - Goal: A builder's report arrives when it is written, whatever it left running
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

@@ -30,7 +30,7 @@ import { stationUpkeepLine, trackUpkeepLines } from "./trackPrice";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { atLevel, joins, stationLevelPart, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
+import { atLevel, joins, stationLevelPart, trackLook, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "../game/trackSpecs";
 
 // 6 T-1270's terrain, 7 T-1929's roads crossed at ground level, 8 and 9 T-1281's, 10 and 11 T-1464's
@@ -47,7 +47,7 @@ function quoteSpec(row: number) {
 const LENGTH_ROW: Record<TrackSpec["name"], MessageKey> = {
   regular: "blueprint.lengthLevel", highSpeed: "blueprint.lengthLevel", tram: "blueprint.lengthLevelTram",
   streetTram: "blueprint.lengthLevelStreetTram", busway: "blueprint.lengthLevelBusway", monorail: "blueprint.lengthLevelMonorail",
-  rubberTyred: "blueprint.lengthLevelRubberTyred", cable: "blueprint.lengthLevel",
+  rubberTyred: "blueprint.lengthLevelRubberTyred", maglev: "blueprint.lengthLevelMaglev", cable: "blueprint.lengthLevel",
 };
 /** the quote row of tram cars (sim `blueprint_quote`; 14 is a ferry route) */
 const TRAM_CARS = 15;
@@ -113,7 +113,10 @@ function rowTip(r: BlueprintItem) {
       factors.push([t("blueprint.costFactor"), "", adds.reduce((s, [, m]) => s + m, mult(level))]);
     } else lvl(level);
     if (r.tracks !== spec.quoteRows[0]) factors.push([t("blueprint.singleTrack"), "", SINGLE_TRACK_COST]);
-    if (spec.priceScale !== 1) factors.push([t("blueprint.hsrTrack"), "", spec.priceScale]);
+    if (spec.priceScale !== 1) {
+      const name = spec === TRACK_SPECS.highSpeed ? t("blueprint.hsrTrack") : t("trackInspector.name", { kind: trackLook({ kind: spec.id }) });
+      factors.push([name, "", spec.priceScale]);
+    }
   } else if (r.kind === 1) {
     const b = STATION_FIXED_M + stationLevelPart(level);
     base = t("blueprint.baseCostStation", { price: mil(b), level: lowerWord(levelName(level)) });

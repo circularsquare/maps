@@ -100,13 +100,13 @@ export type EditOp =
   | { op: "removeEdge"; edge: EdgeId }
   /** reshape blueprint track (T-064): its PIs replaced (moved, or a radius set), same ends;
    * `design` (T-1898): as a route's, for the corners it moves or adds */
-  | { op: "edgePis"; edge: EdgeId; pis: CornerInput[]; design?: number; hsr?: boolean }
+  | { op: "edgePis"; edge: EdgeId; pis: CornerInput[]; design?: number; track?: number }
   /** move a blueprint node (T-093) to pack metres x, y; the blueprint track there follows */
-  | { op: "moveNode"; node: NodeId; x: number; y: number; design?: number; hsr?: boolean }
+  | { op: "moveNode"; node: NodeId; x: number; y: number; design?: number; track?: number }
   /** The spot in pack metres projects onto the planned alignment when a move is pending. */
   | { op: "addPoint"; edge: EdgeId; x: number; y: number }
   /** move several blueprint nodes together by dx, dy pack metres (T-475) */
-  | { op: "moveNodes"; nodes: NodeId[]; dx: number; dy: number; design?: number; hsr?: boolean }
+  | { op: "moveNodes"; nodes: NodeId[]; dx: number; dy: number; design?: number; track?: number }
   /** several blueprint stretches on one level, shape kept, one undoable edit (T-815); pieces that cannot
    * change are left out, counted in the answer's `skipped` */
   | { op: "edgesLevel"; edges: EdgeId[]; level: Level }
@@ -340,7 +340,7 @@ export type EditOp =
   /** T-2679: the reference country, whose fares the Money tab's multiples are of; changes no fare */
   | { op: "fareRef"; country: string }
   /** T-1626: the fare multiplier on high-speed lines */
-  | { op: "fareHsr"; mul: number }
+  | { op: "fareRail"; railFare: import("../game/fareCurve").RailFare; mul: number }
   /** T-2194: the fare multiplier on ferry lines; T-3892: of one boat size (game/fareCurve.ts `Boat`), Medium if none */
   | { op: "fareFerry"; mul: number; boat?: 0 | 1 | 2 }
   /** T-3028: the fare multiplier on bus lines; T-3915: on BRT lines with `brt` */
@@ -475,17 +475,18 @@ export type ToClock =
    * network, trips and boarding once no stop click has come for a moment; a stop click before then joins them */
   /** `game` (T-3734): the game the edit was made in, `loaded`'s `game` when it was made; one of another game is refused
    * unapplied. Only edits queued behind others carry it (stop edits); an edit without one is the game in hand's. `sent`
-   * (T-4281): when the page posted it (wall ms, `performance.timeOrigin` + now), so its answer says what it waited behind. */
-  | { kind: "edit"; seq: number; op: EditOp; early?: boolean; rows?: boolean; click?: boolean; game?: number; sent?: number;
+   * (T-4281): when the page posted it (wall ms, `performance.timeOrigin` + now), so its answer says what it waited behind.
+   * `sign`: where the worker sees whether its train work is called off (`signForEdit` in workers/stopSign.ts) */
+  | { kind: "edit"; seq: number; op: EditOp; early?: boolean; rows?: boolean; click?: boolean; game?: number; sent?: number; sign?: string;
       picture?: { node: number; id: number; stations: number[] } }
   /** what a route would cost and whether it can be built; answered with "preview" */
   | ({ kind: "preview"; seq: number } & RouteAsk)
   /** what giving blueprint track new PIs would do (T-064); answered with "preview" */
-  | { kind: "previewEdge"; seq: number; edge: EdgeId; pis: CornerInput[]; design?: number; hsr?: boolean }
+  | { kind: "previewEdge"; seq: number; edge: EdgeId; pis: CornerInput[]; design?: number; track?: number }
   /** what moving a blueprint node would do (T-093); answered with "preview", one part per edge */
-  | { kind: "previewNode"; seq: number; node: NodeId; x: number; y: number; design?: number; hsr?: boolean }
+  | { kind: "previewNode"; seq: number; node: NodeId; x: number; y: number; design?: number; track?: number }
   /** the same for several nodes moved together (T-475) */
-  | { kind: "previewNodes"; seq: number; nodes: NodeId[]; dx: number; dy: number; design?: number; hsr?: boolean }
+  | { kind: "previewNodes"; seq: number; nodes: NodeId[]; dx: number; dy: number; design?: number; track?: number }
   /** previews up to `seq` are no longer wanted (a newer one waits, or the run ended): one not yet
    * started, or waiting for water masks, is answered `stale` at once (T-1039); handled outside
    * the queue */

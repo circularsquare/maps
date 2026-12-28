@@ -286,8 +286,7 @@ pub struct NetIn {
     /// Those points' x, y after one another, in the units of the call's stations: the pack's plane, or longitude and
     /// latitude (`set_network_ll`).
     pub bus_pts: Vec<f64>,
-    /// Per line, 1 on tram track (T-2926): `TRAM_CARS` of a car per tram section (so it holds three quarters of the
-    /// riders), boarding with no penalty, and a station only tram lines serve is a tram stop (`access::TRAM_SLOTS`).
+    /// Per line, 1 on tram track (T-2926): a station only tram lines serve is a tram stop (`access::TRAM_SLOTS`).
     pub tram: Vec<u8>,
     /// Per line, 1 for a ferry, which never pays the stairs (T-3888, `Params::train_in_min`). A bus never pays them.
     pub ferry: Vec<u8>,
@@ -415,7 +414,7 @@ impl Service {
             stop_xy,
             times: d_times,
             tph,
-            cars: cars.iter().enumerate().map(|(l, &c)| if tram.get(l).copied().unwrap_or(false) { c * TRAM_CARS } else { c }).collect(),
+            cars: cars.to_vec(),
             span,
             gaps,
             islands,

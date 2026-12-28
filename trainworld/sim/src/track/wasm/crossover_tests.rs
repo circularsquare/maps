@@ -379,6 +379,12 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
         }),
         "no crossover crammed into 10 m gap at C"
     );
+    a.take_changed_lines();
+    assert_eq!(a.set_station_upgrade(&[nc], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(a.w.svc.lines[l2 as usize].ends.iter().any(|x| x.station == Some(nc) && x.why == Some(crate::track::net::EndWhy::NoRoom)));
+    // only the reason moved: the line is still handed to the app
+    assert!(a.take_changed_lines().contains(&l2));
 
     // 2. When C DOES have tight room (30 m between B and C: B at 1000, C at 1150, D at 1280) AND E has a distant
     // turnback, Line 2 still aggressively builds a short-turn crossover on C's arrival side!

@@ -33,6 +33,8 @@ Read from the code on master, 2026-12-24. Nothing was run. All line counts are g
 
 ## 2. gone-crossovers: one list of crossovers that blueprint stations will remove
 
+**Closed 12-28 (T-7761):** no index. `crossovers_in_way` is the one owner and nothing stores its answer; a shared list would be wrong, since a built station, a price with some stations off and a hover each need a different one. In passing only: the three `track_on` functions share one opening check.
+
 - Fixes: T-7329.
 - Now: the fact is passed two ways. The platform walks take a flag and collect `passed_xos`; the spread code works out
   `gone_crossovers` in six places and hands the list down through about ten functions to `SkipXo::Only`.

@@ -120,6 +120,7 @@ export interface MoneyState {
     basis?: "usd";
     income?: number;
     hsr?: number;
+    maglev?: number;
     ferry?: number;
     ferrySmall?: number;
     ferryLarge?: number;

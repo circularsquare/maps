@@ -20,3 +20,21 @@ The same two fail in both runs. Both come from maglev (T-7999), and both look li
 **Skipped:** no new names. The same 22 as in `T-8089-cloud.md`, 11 of them in the plain run.
 
 **Still to run on the computer with the files:** the saves command in `T-8064.md`, because the save format and `sim/src/track` change.
+
+## Second run: with the two tests brought up to date
+
+Commit tested: 534c20018e676d07ea7c8249b5a18522da466f56, one commit on c5053064, only the two test files. The same clone and commands.
+
+| Run | Passed | Failed | Ignored |
+|---|---|---|---|
+| Plain | 1437 | 0 | 41 |
+| With demand | 1773 | 0 | 50 |
+
+- `fleet_tests.rs`, what `fleets()` gives, old to new. All three came out as reasoned:
+  - Line 7, as many counts as fleets: `1..11` to `1..12`. The list set on line 6 gets its 12th count.
+  - Line 9, too few counts: `[12, 11]` and nine zeros to ten zeros.
+  - Line 11, one count too many: `[9, …, 1, 10, 11]` to `[9, …, 1, 10, 11, 12]`. Line 10 now sets 13 counts, so there is still one too many to drop.
+- `tram_tests.rs`: the hash 17197394539786562401 to 15548223924599586689. It now leaves out byte 20 of the save, the body level, so a new level
+  alone no longer changes it: the same value comes out with `BODY_LEVEL` at 18 and at 19. A new field in a save still changes it, as it should.
+
+**Skipped:** no new names.

@@ -447,6 +447,16 @@ fn closed_loop_no_lap_back_gets_no_turn_row() {
 
     let fs = faults(&a, &[l], &[u32::MAX]);
     assert!(fs.iter().all(|f| f.reason != 3), "NoLapBack loop must not get reason 3: {fs:?}");
+
+    // T-8116: broken for another reason than before, it is handed over with the new one
+    a.w.settle_owed();
+    let was = a.line_issue(l);
+    a.take_changed_lines();
+    assert_eq!(a.delete_edge(e[1]), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(a.line_broken(l));
+    assert_ne!(a.line_issue(l), was);
+    assert!(a.take_changed_lines().contains(&l));
 }
 
 #[test]

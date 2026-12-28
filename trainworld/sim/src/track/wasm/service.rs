@@ -972,9 +972,9 @@ impl TrackWorld {
         self.net.line_ok(id) && self.net.line_broken[id as usize]
     }
 
-    /// A broken line runs nothing; while an answered edit owes its service, the stored one is from before the break.
+    /// While an edit owes service, the stored service can predate a line's removal or break.
     pub(super) fn svc_any(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        (!self.line_broken(l)).then(|| self.svc.lines.get(l as usize)).flatten()
+        (self.net.line_ok(l) && !self.net.line_broken[l as usize]).then(|| self.svc.lines.get(l as usize)).flatten()
     }
 
     /// Phase counts and phase data must describe the same service even before an answered edit settles.

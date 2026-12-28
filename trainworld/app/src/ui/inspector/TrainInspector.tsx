@@ -19,6 +19,7 @@ import { following, toggleFollow } from "../../map/cameraFollow";
 import { Chip, Icon, Row } from "../widgets";
 import { OneRider } from "./OneRider";
 import { TrainStops } from "./TrainStops";
+import { TRAIN_TYPES } from "../../game/trackSpecs";
 import { Speedometer } from "./Speedometer";
 import { profileLine, profileRun } from "../../map/profiles";
 import { scheduleShown } from "./SchedulePanel";
@@ -61,7 +62,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
             <div>{t("trainInspector.nextStop")}</div>
             <div>{next >= 0 ? name.get(stops[next]) : t("trainInspector.terminus")}</div>
           </div>
-          <Speedometer profile={profile} dep={dep} />
+          <Speedometer topKmh={st.type && TRAIN_TYPES[st.type].topKmh} profile={profile} dep={dep} />
         </div>
       ) : (
         <p class="muted">{t("trainInspector.finished", { vehicle: vehicleOf(st) })}</p>

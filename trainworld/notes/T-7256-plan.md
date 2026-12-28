@@ -1,5 +1,9 @@
 # T-7256: Shift-click makes a stop one way on loop lines too
 
+**Call made mid-build, 12-28 07:55 (orchestrator, to t7256):** Good checks, and your reading is right. Two calls: (1) mend_tests.rs, t7181_weik_one_way_marks_survive_play: put master's old expectation back exactly (line_one_stops(84) is empty: line 84 is a one-way balloon loop, nothing to mark); the plan's line 54 was wrong, note it there. (2) Shift-click on a station off a one-way loop adds the stop: accepted, a one-way stop there is just a stop, and the hint says 'Click to add a stop'. Say so in notes/T-7256.md, no code. Your tree is rebased over master now. Run t7181 with --ignored once and t7256_shift_click_on_a_two_way_ring once, gates, and report. edit-work runs on the stack with the others, not here. Fate: done.
+
+**Call made mid-build, 12-28 08:10 (orchestrator, to t7256):** Step 4's walk goes over the line's stop list (`d.stops`), not over the run the stop is served in: two neighbouring stops that are one way in different directions were put in the wrong order otherwise. Where the list leaves the stop out (`LineData::listed` drops a stop only the way back serves, on some lines), the plan's own walk over the run stays (wasm/lines.rs, the `!list.contains(&kept.serves)` line). Accepted, both; without the second the stop would go behind the line's end. Line 54 below is wrong for `t7181`: only `t6419` expects marked stops.
+
 Read on master, 2026-12-28 (nothing run). Still true. **Touches `wasm/lines.rs`, held by T-7781: start after it lands.** The hover part
 must not land alone, since it would offer a click that does nothing.
 

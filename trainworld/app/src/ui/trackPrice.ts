@@ -6,7 +6,7 @@ import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
 import { stationUpkeep, upkeepRateAt } from "../game/regionRules";
 import type { Level, TrackEdge } from "../game/types";
-import { atLevel, drawingSpec, flatRate, isTram, specOf, TRACK_SPECS, trackLook, type TrackSpec } from "../game/trackKinds";
+import { atLevel, drawingSpec, flatRate, specOf, TRACK_SPECS, trackLook, trackMode, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_TRACK_COST } from "../game/trackSpecs";
 import { builtShare, tracksShare } from "../game/trackShare";
 import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
@@ -78,8 +78,9 @@ export function trackUpkeepLines(edges: readonly TrackEdge[], m: MoneyState, add
 
 /** The upkeep hover's lines about the lines on a piece of track: how they share it and what their trains pay on top. */
 export function lineUpkeepLines(e: TrackEdge, m: MoneyState): string[] {
-  if (specOf(e) === TRACK_SPECS.busway) return [t("trackInspector.buswayUpkeepShare")];
-  const kind = isTram(e) ? "tram" : "train", price = wearRate(kind, m);
+  const mode = trackMode(e);
+  if (mode === "bus") return [t("trackInspector.buswayUpkeepShare")];
+  const kind = mode === "tram" ? "tram" : "train", price = wearRate(mode === "hsr" ? "highSpeed" : mode, m);
   return [t("trackInspector.upkeepShare"), ...(price ? [t("trackInspector.upkeepWear", { price, unit: distUnit(), kind })] : [])];
 }
 

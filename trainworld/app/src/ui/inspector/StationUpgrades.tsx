@@ -9,7 +9,7 @@ import { BUILDING_PER_M2, offeredRectangle } from "../../game/buildings";
 import { buildingDraft, buildingOf } from "../../game/buildingView";
 import { complexOf } from "../../game/complexView";
 import { groundScale } from "../../game/coords";
-import { END_WHY, endWhyAt, endWhyText } from "../../game/endWhy";
+import { END_WHY, endWhys, endWhyText } from "../../game/endWhy";
 import { tool } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
@@ -83,10 +83,16 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   );
 }
 
-/** Why a line ending at `s`, which has a terminal, still turns on one platform; none while the sim has yet to count the terminal. */
-function terminalWhy(s: StationInput): string | undefined {
+/** Why the lines ending at `s` turn on one platform, 0 where one of them has no reason. */
+function stationEndWhy(s: StationInput): number {
   const ids = stationNodes(s.id);
-  const why = Math.max(0, ...ids.flatMap(linesAt).map((line) => endWhyAt(line, world.value?.lineStats[line.id], ids)));
+  const whys = ids.flatMap(linesAt).flatMap((line) => endWhys(line, world.value?.lineStats[line.id], ids));
+  return whys.includes(0) ? 0 : Math.max(0, ...whys);
+}
+
+/** `stationEndWhy` of a station with a terminal, as text; none while the sim has yet to count the terminal. */
+function terminalWhy(s: StationInput): string | undefined {
+  const why = stationEndWhy(s);
   return why === END_WHY.noTerminal ? undefined : endWhyText(why, stationVehicle(s));
 }
 
@@ -122,8 +128,10 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
     // blueprint and paid at Construct
     const a = await ahead({ cost: !on && s.built && !track ? price : 0 }).send(() => edit({ op: "stationUpgrade", nodes: [s.num], bit: u.bit, on: !on }));
     if (!a.ok) return;
-    if (!on) say(a.charge > 0 && !track ? t("stationUpgrades.built", { name: u.name, station: s.name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name }));
-    else if (s.built) say(t("stationUpgrades.removed", { name: u.name, station: s.name }));
+    if (!on) {
+      const done = a.charge > 0 && !track ? t("stationUpgrades.built", { name: u.name, station: s.name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name });
+      say(u.bit === UPGRADE.terminal && stationEndWhy(s) === END_WHY.noRoom ? `${done} ${endWhyText(END_WHY.noRoom, stationVehicle(s))}` : done);
+    } else if (s.built) say(t("stationUpgrades.removed", { name: u.name, station: s.name }));
   };
   if (u.bit === UPGRADE.waitingRoom && housed && !on) return (
     <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.does(stationVehicle(s))}\n${housedText()}`}>

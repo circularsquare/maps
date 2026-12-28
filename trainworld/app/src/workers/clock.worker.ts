@@ -234,7 +234,8 @@ async function processStops(clicks: StopClick[]) {
   const first = clicks[0], { line, autoFast } = first.op;
   const fold = { clicks, split: false };
   cs.stopFolds.set(first.seq, fold);
-  const msg: ToClock = { ...first, op: { op: "toggleStops", line, autoFast, stations: clicks.map(c => c.op.station) } };
+  // (the last click's sign: each click called off the one before it)
+  const msg: ToClock = { ...first, sign: clicks[clicks.length - 1].sign, op: { op: "toggleStops", line, autoFast, stations: clicks.map(c => c.op.station) } };
   await lappedAsync(msgLap(msg), () => processMessage(msg));
   if (!fold.split) return;
   cs.stopFolds.delete(first.seq);
@@ -576,9 +577,9 @@ async function masksFor(op: EditOp, fresh = false) {
   const a = cs.api!;
   if (op.op === "route" && !fresh && maskedRoute === routeKey(op)) return;
   if (op.op === "route") await withMasks(() => a.preview_route(...routeArgs(a, op)), routePoints);
-  else if (op.op === "edgePis") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_edge(op.edge, cornersArr(op.pis))), routePoints);
-  else if (op.op === "moveNode") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
-  else if (op.op === "moveNodes") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_move_nodes(new Uint32Array(op.nodes), op.dx, op.dy)), nodePoints);
+  else if (op.op === "edgePis") await withMasks(() => (reshapeFor(a, op), a.preview_edge(op.edge, cornersArr(op.pis))), routePoints);
+  else if (op.op === "moveNode") await withMasks(() => (reshapeFor(a, op), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
+  else if (op.op === "moveNodes") await withMasks(() => (reshapeFor(a, op), a.preview_move_nodes(new Uint32Array(op.nodes), op.dx, op.dy)), nodePoints);
   // T-1577: a bus is timed from the street speeds of the zones it crosses
   else if (op.op === "addBusLine" || op.op === "busRoute") await ensureStreets(zonesOfPoints(op.route, 3));
 }
@@ -601,7 +602,7 @@ function runSetting(op: EditOp): Setting {
   const applied = () => { const r = apply(op).r; if (TRAITS[op.op].journal === "unjournalled") noteUnjournalled(); return r; };
   const plain = (ok: boolean): Setting => ({ ok, issues: [], charge: 0, drawn: false });
   switch (op.op) {
-    case "fares": case "fareScale": case "fareCityScale": case "fareByCity": case "fareHsr": case "fareFerry": case "fareBus": case "fareTransfer": case "fareLine": case "fareZones": {
+    case "fares": case "fareScale": case "fareCityScale": case "fareByCity": case "fareRail": case "fareFerry": case "fareBus": case "fareTransfer": case "fareLine": case "fareZones": {
       // T-3567: a line's own multiple for a line that is gone is refused
       const ok = applied() === 0 || op.op !== "fareLine";
       // T-3740: a removed area's stations come out of it, which the map and panels show
@@ -793,7 +794,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // A new line needs settled services for a full map patch. Its word and panel rows can go ahead.
   const owedRows = TRAITS[op.op].rowsFirst && a.owes();
   const skipPatch = service || named || msg.rows || owedRows;
-  const patch = skipPatch ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
+  // The line's stops and path go ahead of the trains it owes, and the answer with them: a stop click, and an undo or redo of one
+  // whose trains aren't worked out.
+  const stopsFirst = !!TRAITS[op.op].lineStops || (op.op === "undo" || op.op === "redo") && a.owes_trains();
+  const patch = skipPatch ? undefined : mapPatch(a, [], stopsFirst ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !skipPatch) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
@@ -867,11 +871,11 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     if (answered) send({ kind: "networkAbandoned", seq: msg.seq });
     else { answered = true; failAnswer(msg); }
   };
-  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || shareRows, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
+  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || stopsFirst, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
-  trips && a.has_riders() ? editSteps(service) : undefined);
+  trips && a.has_riders() ? editSteps(service) : undefined, msg.sign);
 }
 
 async function handlePreviewMove(msg: Extract<ToClock, { kind: "previewNode" | "previewNodes" }>) {

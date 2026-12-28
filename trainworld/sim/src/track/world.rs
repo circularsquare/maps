@@ -294,14 +294,15 @@ impl RunSnap {
 /// T-4272: what the edits answered from what they touch (`commit_local`, `step_local`) left for their services: what they
 /// touched and derived, put together, and where the entry that takes what the services moved sits (`from`). `trains`: one
 /// of them can move a running line's trains. T-4442 (her 11-27 yes): those that can are owed together too, so a quick run
-/// of clicks is worked out as one edit; `later` counts the clicks after the first, `run` is on each one's undo entry.
+/// of clicks is worked out as one edit; `clicks` counts them, none once all are undone with the train work begun (T-7966),
+/// `run` is on each one's undo entry.
 struct Owed {
     t: super::net::Touch,
     stored_stops: Vec<std::sync::OnceLock<Option<Box<LineSvc>>>>,
     der: super::net::Derived,
     from: OwedFrom,
     trains: bool,
-    later: u32,
+    clicks: u32,
     run: u64,
     /// T-7316: pre-run `LineSvcs`, moves, and flat rate tables taken before the first click applied.
     snap: RunSnap,
@@ -315,7 +316,7 @@ struct Owed {
 }
 
 /// T-4442: owed train work begun: how many pieces are done (`stage`). `stale`:
-/// a click was owed together since, so it begins again over all of them, from `Owed::snap`; after the
+/// a click was owed together since or taken back, or the settle was called off, so it begins again over all of them, from `Owed::snap`; after the
 /// settle (`RATES_SET`), with the rates and departures put back as they were then (`put_back_run`).
 struct Part {
     stage: u8,

@@ -1,7 +1,10 @@
 //! T-7859: a stop or waypoint clicked back to how it was before the click just made takes that click back, by its own
 //! inverse, as an edit of its own: settled again as a new edit, the line would find its room on full track taken.
+//! T-7966: and a click undone before its train work is worked out leaves the owed run, which then has one click fewer.
 
 use super::*;
+use super::history::Apply;
+use super::ops::sets_rates;
 use std::collections::BTreeMap;
 
 /// What a click changes on a line: the stops it takes off and adds, or the waypoint it takes out (its place in `vias`).
@@ -76,7 +79,7 @@ impl TrackWorld {
         let (inv, rates) = &last.step;
         let own_rates = match &self.owed {
             Some(o) => {
-                o.later == 0 && matches!(o.from, OwedFrom::Click { first } | OwedFrom::Redo { first, .. } if first + 1 == self.undo.len())
+                o.clicks == 1 && matches!(o.from, OwedFrom::Click { first } | OwedFrom::Redo { first, .. } if first + 1 == self.undo.len())
             }
             None => !rates.unknown,
         };
@@ -97,5 +100,105 @@ impl TrackWorld {
         let track_stays = moved.peek().is_none()
             || moved.any(|(&e, d)| d.map_or_else(|| net.edge_recs[e as usize].is_crossover(), |d| d.tracks.is_crossover()));
         (others_keep && stations_stay && track_stays).then(|| inv.clone())
+    }
+
+    /// Whether the newest edit is the newest click of the owed run `o`, and can leave it. One whose inverse sets a line's
+    /// service can't (T-6567: restoring it needs the whole undo to put its rates back).
+    pub(super) fn takes_back(&self, o: &Owed) -> bool {
+        matches!(o.from, OwedFrom::Click { first } if o.clicks > 0 && self.undo.len() == first + o.clicks as usize)
+            && self.undo.last().is_some_and(|b| !sets_rates(&self.net, &b.step.0))
+    }
+
+    /// T-6460, T-7966: takes the newest click out of the owed run, without running services or buying trains. Train work
+    /// begun begins again without it, and with no click left puts the rates back and settles nothing. None where it can't
+    /// (`takes_back`, `owed_rejoins`). `to_redo`: it goes on the redo history.
+    pub fn take_back_local(&mut self, to_redo: bool) -> Option<EditResult> {
+        if !self.takes_back(self.owed.as_ref()?) || !self.owed_rejoins() {
+            return None;
+        }
+        let (again, mut t, der) = self.apply_and_derive_raw(self.undo.last()?.step.0.clone(), true).ok()?;
+        t.cuts.clear();
+        let (_, back) = self.undo.pop()?.step;
+        self.impact.clear();
+        let dirty = Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), ..Default::default() };
+        let trains = self.trains_read(&t, &der);
+        let o = self.owed.as_mut()?;
+        o.clicks -= 1;
+        if o.clicks == 0 && o.part.is_none() {
+            self.owed = None;
+        } else {
+            o.join(t, der, trains);
+            o.reset_stops();
+        }
+        if to_redo {
+            self.redo.push(((again, back), self.undo.len(), vec![]));
+        }
+        Some(EditResult::unpriced(dirty))
+    }
+
+    /// T-7966: the redo of a click undone before its train work was worked out is the click again, its train work owed.
+    /// None where the redo goes another way (nothing changed).
+    pub fn redo_click(&mut self) -> Option<Result<EditResult, Vec<Issue>>> {
+        let last = self.redo.last()?;
+        if !last.0.1.unknown || last.1 != self.undo.len() || !last.2.is_empty() || !self.owed_rejoins() {
+            return None;
+        }
+        let entry = self.redo.pop()?;
+        match self.commit_local_with(entry.0.0.clone(), Apply::Restore, true) {
+            Ok(Local::Answered(r)) => {
+                self.undo.last_mut()?.step.1.other_setting = entry.0.1.other_setting;
+                Some(Ok(r))
+            }
+            Ok(Local::Whole) => {
+                self.redo.push(entry);
+                None
+            }
+            Err(e) => {
+                self.redo.push(entry);
+                Some(Err(e))
+            }
+        }
+    }
+
+    /// `put_back_run` for the run's begun work, which keeps the lines put back until it begins again.
+    pub(super) fn put_back_part(&mut self, p: &mut Part, o: &Owed) {
+        let put = self.put_back_run(&o.snap, &o.set_rates);
+        p.begun.put.extend(put);
+        p.begun.put.sort_unstable();
+        p.begun.put.dedup();
+    }
+
+    /// T-4442: owed train work begun again after its settle set rates (`Part::stage`): every line's rates, trains,
+    /// what the settle kept and departures as they were before the run (`snap`), the weekends settled on their own or
+    /// not as then, and no weekend service if there was none, so the work begun again starts
+    /// where one piece for every click owed would. The lines put back, which the rebuild reschedules (as an undo's).
+    fn put_back_run(&mut self, snap: &RunSnap, set_rates: &[(u32, [f32; SLOTS], LineAsk)]) -> Vec<u32> {
+        self.first = None;
+        let mut set = Vec::new();
+        for l in 0..self.net.line_count() {
+            let id = l as u32;
+            if !self.net.line_ok(id) || !snap.line_ok(id) {
+                continue;
+            }
+            let sr = set_rates.iter().find(|e| e.0 == id);
+            if sr.is_none() && snap.same_rates(self, l) {
+                continue;
+            }
+            let Some(mut want) = snap.line_rates_of(id) else { continue };
+            if let Some(&(_, tph, ask)) = sr {
+                (want.tph, want.ask) = (tph, ask);
+            }
+            if self.line_rates_of(id).as_ref() != Some(&want) {
+                set.push((id, want));
+            }
+        }
+        let lines = self.put_rates(&set);
+        self.net.rest_solved = snap.tables.rest_solved;
+        self.put_phases(&set);
+        if snap.rest_none {
+            self.svc_rest = None;
+        }
+        self.svc.note_changed(&lines);
+        lines
     }
 }

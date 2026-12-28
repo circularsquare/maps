@@ -24,9 +24,6 @@ pub const BUS_RIDE_WEIGHT: f32 = 1.1;
 /// The least a bus line's expected wait counts, however often it runs (Anita 2026-11-24, T-4224: "waits at least 2
 /// minutes"). A line's headway counts as at least twice this, which is also what its boarding share is worked from.
 pub const BUS_MIN_WAIT_MIN: f32 = 2.0;
-/// The share of a train car's riders a tram section takes, in route choice. Boarding has its own copy, the tram's
-/// `TrainSpec::riders_scale`.
-pub const TRAM_CARS: f32 = 0.75;
 /// T-4079: a bus stop's walks to change reach this far, m, against `Params::xfer_walk_m` (300) between
 /// stations: at 300 m a dense bus network's stops all joined (notes/T-4079.md).
 pub const BUS_WALK_M: f32 = 150.0;
@@ -167,12 +164,12 @@ impl Network {
     pub fn back_stop(&self, k: usize) -> u32 {
         self.back_stops.get(k).copied().unwrap_or(self.line_stops[k])
     }
-    /// Whether line `l` is a bus line (T-1577): its vehicle holds less than a tram section, the smallest rail vehicle
-    /// (every bus size does, T-5565: a Standard bus `BUS_CARS`, an Articulated one half a car), whatever its stops are (a
-    /// short bus between two train stations has no bus-only stop), or it has a bus-only stop.
+    /// Whether line `l` is a bus line (T-1577): its vehicle holds no more than the largest bus (`BUS_SIZE_CARS`),
+    /// whatever its stops are (a short bus between two train stations has no bus-only stop), or it has a bus-only stop.
     #[inline]
     pub fn bus_line(&self, l: usize) -> bool {
-        self.line_crush.get(l).is_some_and(|&c| c > 0.0 && c < TRAM_CARS * super::api::CRUSH_PER_CAR)
+        let largest = BUS_SIZE_CARS.into_iter().fold(0.0, f32::max);
+        self.line_crush.get(l).is_some_and(|&c| c > 0.0 && c <= largest * super::api::CRUSH_PER_CAR)
             || self.line_stops[self.line_off[l] as usize..self.line_off[l + 1] as usize].iter().any(|&st| self.bus_only(st as usize))
     }
     /// T-3888: whether line `l`'s trips can pay the stairs: a train or a tram, not a bus or a ferry

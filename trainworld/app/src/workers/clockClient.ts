@@ -26,7 +26,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool } from "../game/ui";
+import { reshapeSettings, display, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -66,7 +66,7 @@ import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingRows, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
 import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
-import { callOffFor, signFor } from "./stopSign";
+import { callOffFor, signFor, signForEdit } from "./stopSign";
 import {
   downloadSave, endOpening, gameStamp, lastSlot, leavingGame, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
@@ -1587,17 +1587,18 @@ export class ClockClient {
     // T-4145: an undo names the newest edit still out, so it takes back nothing when that one is refused
     if ((op.op === "undo" || op.op === "redo") && op.after === undefined && this.pending.size) op = { ...op, after: Math.max(...this.pending.keys()) };
     pendingSent(seq, op, this.pending.size === 0, early === "rows");
+    const sign = signForEdit(op);
     if (early === "rows") {
       this.stopsOut++;
       this.lastStopSent = performance.now();
-      this.post({ kind: "edit", seq, op, rows: true, ...stamp });
+      this.post({ kind: "edit", seq, op, rows: true, sign, ...stamp });
       return new Promise((res) => this.pending.set(seq, (a) => {
         this.stopsOut--;
         if (this.stopsOut === 0 && this.heldReads.size) { clearTimeout(this.heldTimer); this.releaseHeld(); }
         res(a);
       }));
     }
-    this.post(early === true ? { kind: "edit", seq, op, early, ...stamp } : early === "click" ? { kind: "edit", seq, op, click: true, ...stamp } : { kind: "edit", seq, op, ...stamp });
+    this.post(early === true ? { kind: "edit", seq, op, early, sign, ...stamp } : early === "click" ? { kind: "edit", seq, op, click: true, sign, ...stamp } : { kind: "edit", seq, op, sign, ...stamp });
     this.sent.set(seq, { what: op.op, at: performance.now() });
     return new Promise((res) => this.pending.set(seq, res));
   }
@@ -1609,16 +1610,16 @@ export class ClockClient {
 
   /** What giving blueprint track new PIs would do (T-064); shares the one-in-flight queue. */
   previewEdge(edge: number, pis: CornerInput[], cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, ...reshapeSettings() }), cb);
   }
 
   /** What moving a blueprint node to pack metres (x, y) would do (T-093); the same queue. */
   previewNode(node: number, x: number, y: number, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewNode", seq, node, x, y, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewNode", seq, node, x, y, ...reshapeSettings() }), cb);
   }
 
   previewNodes(nodes: number[], dx: number, dy: number, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewNodes", seq, nodes, dx, dy, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewNodes", seq, nodes, dx, dy, ...reshapeSettings() }), cb);
   }
 
   /** Whether a station could be placed here (T-311): the worker tries `addStation` and rolls it

@@ -1,5 +1,13 @@
 # T-8002: the Modes window shows every mode's figures
 
+**Call made mid-build, 12-28 07:23 (orchestrator, to t8002):** Maglev (tw/t7999, still being edited in its tree) and you now change the same three files: game/format.ts (wearRate takes a TrainType: the same line in both, fine), game/trackSpecs.ts and ui/trackPrice.ts. Maglev lands first and owns ui/trackPrice.ts: its hover fix there reads each kind's wear through wearRate. Leave trackPrice.ts as master has it unless your window can't work without a change there, and in trackSpecs.ts add only what your window reads. No answer needed; I tell you when maglev is on master and you rebase.
+
+**Call made mid-build, 12-28 07:25 (orchestrator, to t8002):** You stopped at the right place. The simulation and your generator are right, the plan's numbers were not: $48M and $58M are an 80 m monorail station (0.4 + 0.6 x 80 / 200 = 0.64 of $75M and $90M), which the sketch used. The plan's rule stands (200 m or the kind's longest if shorter; monorail's longest is 120 m), so the expected values are $57M and $68.4M, shown rounded as the window rounds the others. The platform length a price is for must be readable in the window: if the plan's column title says 200 m, a shorter kind's cell needs its own length, in the plan's way if it has one, else in the cell's hover. If any other figure differs from modes-sheet.txt for the same kind of reason, the game's table wins: list it with both values in the report and go on. Finish the window, CSS, phone, pictures (light and dark, beside the sketch), typecheck, gates and the tests as briefed. A finished tree says Code written, Fate: done.
+
+**Call made mid-build, 12-28 07:32 (orchestrator, to t8002):** The code review runs beside you (Neon); its findings reach you as an answer. Go on now with what it doesn't hold up: typecheck, gates, the probe in the browser and the pictures. Pictures into artifacts/trainworld/scratch/t8002/: the whole window light and dark on a computer (sheet-light.png, sheet-dark.png), the phone (sheet-phone.png), and one hover with a platform length; put the sketch beside the light one and list what differs. Check by hand in the game: open from the gray plus, tick and untick a mode, the track bar follows, close, open again, and the figures of one metro, one bus and one ferry against what their own panels say. No full Rust suite in your tree: the cloud runs it with the round. Take checks/t8002-probe.mjs out before the report. Then Code written again with the strings as they are shown.
+
+**Call made mid-build, 12-28 07:37 (orchestrator, to t8002):** Neon's code review (artifacts/trainworld/review/t8002-T-8002-code-written-20261228073235476716-neon.md): all four findings are to be built, before the final pictures. (1) app_tables.rs: stopAddsS and perHour use limit, not v. (2) The platform length hover is one message with the length as a value, 'Platforms of {length}', only where a kind's length is shorter than the column's 200 m, BRT included. (3) Screen reader words for the train, rider and country price icons, levels a mode can't have hidden from it, and the scrolling tables reachable by keyboard. (4) The speed hover: 'Buses in town, faster in open country', no period. New hidden words need all 16 languages too. No answer needed.
+
 New modes, landing 15 part 2, second half (notes/T-7581-plan.md). Written 12-27 by reading master 156d74de4; nothing was run. Checked 12-27 (notes/T-8002-check.md): the simplest model; its fixes are folded in. After T-8001 (boxes) and T-7997 (which follows T-7996): the upkeep columns are theirs. T-7998 and T-7999 may land before or after: their modes come in through the tables.
 
 Hers: 12-24, one player-facing table that "lays out all the values, colors values by how good they are"; 12-26, "we can probably have the choose modes panel and the table / modes sheet be the same thing", then "yep that looks great". The sketch she said yes to: `artifacts/trainworld/scratch/t7581/modes-sheet.png`.
@@ -45,7 +53,7 @@ Prices are the ones before a country's factor, as the Money tab's hovers give th
    - `perHour` is 3600 over (`section_s` + top speed / `SIGNAL_BRAKE`), the spacing capacity.rs uses. `section_s` is the track's, so a match over every type says which track it is: tram track for a tram, none for a boat, and no `perHour` then.
 
    **A track kind**: `grade` (`LEVEL_H` / `ramp_floor`), and `stationM` at 0, +1 and -1, none below the kind's `lowest_level`.
-   - The platform is 200 m or the kind's longest if shorter (`200.min(platform.1)`). `station_cost_k` doesn't cut it itself: at 200 m a monorail station comes out at $75M, and it is $48M.
+   - The platform is 200 m or the kind's longest if shorter (`200.min(platform.1)`). `station_cost_k` doesn't cut it itself: at 200 m a monorail station comes out at $75M, and at its longest, 120 m, it is $57M.
    - `station_cost_k` reads the rules of the thread it runs in, and the generator writes both sets. Its body moves to a helper that takes the `&TrackSpec`; `station_cost_k` calls that with `kind.spec()`.
 
    Both of these go through `row()`, so they land in the one generated table (T-7795). A list in a column works there.
@@ -84,6 +92,7 @@ What differs from the sketch she said yes to, and why:
 6. The hovers that told how a number was worked out are gone (her rule of 10-30).
 7. No cable car until players can build one (T-7883's row in the type table alone doesn't put it here), and none of the two "today" rows, which were for her. Until landings 7 and 8 the trains, grades and tram stops have today's figures.
 8. New figures the sketch lacked or had otherwise: ferries' and buses' turning; BRT's stop adds 18 s, not 28; a busway's stations above and below ground; tram's upkeep as a range.
+9. A monorail station is $57M on the ground and $68M raised, where the sketch had $48M and $58M: those were for an 80 m platform, and the window prices each kind's longest up to 200 m, which for monorail is 120 m. The game's prices haven't changed.
 
 ## Strings for Anita's review
 
@@ -150,7 +159,7 @@ About 260 lines plus text, 90 min, Sonnet: the sketch and this table settle what
 ## Test and run
 
 - The generated file's own test (`track_specs_file_is_current`) covers the new columns. No other unit test.
-- Once, by script in the scratch folder: the generated averages, stop times and trains per hour against `modes-sheet.txt` for types whose numbers are the same in both (monorail, the three boats, high speed's "today" row, the plain bus), within 1, and monorail's station at $48M and $58M. A bigger gap means one of the two is wrong: say which.
+- Once, by script in the scratch folder: the generated averages, stop times and trains per hour against `modes-sheet.txt` for types whose numbers are the same in both (monorail, the three boats, high speed's "today" row, the plain bus), within 1, and monorail's station at $57M and $68.4M (the sketch's $48M and $58M are for 80 m). A bigger gap means one of the two is wrong: say which.
 - Typecheck, Rust tests. One game run: the window light and dark at full width, at 375 px wide scrolled halfway, and with miles; a box ticked there still adds its icon; a fare changed in the Money tab shows in the Fare column. The light picture at full width goes to the orchestrator for Anita.
 - Budget row: UI, plus Rust tests.
 

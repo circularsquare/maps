@@ -251,6 +251,8 @@ export class StopMarkers {
   private oneStops = new Set<string>();
   /** T-7496: the stops only one direction's trains stop at (`LineStats.stopRuns`) */
   private oneRun = new Set<string>();
+  /** the line can't be a loop run both ways: a loop run one way has one lap, and a broken one's stats don't say which it is */
+  private oneLap = false;
   private index = new Map<string, number>();
   private netSeen: unknown = null;
   private size = 0;
@@ -419,6 +421,7 @@ export class StopMarkers {
       this.oneWay = new Map(Object.entries(st?.oneWayAt ?? {}));
       this.oneStops = new Set(st?.oneStops ?? []);
       this.oneRun = new Set(Object.keys(st?.stopRuns ?? {}));
+      this.oneLap = this.closedLine() && (!st?.loop || st.oneWay);
       this.vias = st?.vias ?? [];
       this.linesByNum = new Map(w.save.lines.map((l) => [l.num, l]));
       this.box.style.setProperty("--c", this.colour);
@@ -1287,16 +1290,17 @@ export class StopMarkers {
 
   private stationWords(id: string, op: Op<"toggleStop" | "oneWayStop">): (string | HTMLElement)[] {
     const name = this.nameOf(id);
-    // T-3711, T-7496: the shift-click, a stop of an open line served one way or both ways again. Whether trains can pass
-    // an end takes a whole route search, so that waits for the click; an end they pass already (a half dot) is one way.
-    // On an exact line a shift-click is a waypoint.
+    // T-3711, T-7496: the shift-click, a stop served one way or both ways again: not on a loop run one way, nor a loop's
+    // first stop. Whether trains can pass an end takes a whole route search, so that waits for the click; an end they
+    // pass already (a half dot) is one way. On an exact line a shift-click is a waypoint.
     const ends = this.line?.stops ?? [];
+    const loop = this.closedLine();
     const passedEnd = this.oneWay.has(id) && (id === ends[0] || id === ends[ends.length - 1]);
-    const canOne = !this.exact && !this.closedLine() && ends.length >= 3 && !passedEnd;
+    const canOne = !this.exact && !this.oneLap && ends.length >= (loop ? 4 : 3) && !(loop && id === ends[0]) && !passedEnd;
     const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : canOne && !this.oneRun.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
     const isOneWayStation = this.oneWayStations.has(id);
     const oneWayNote = isOneWayStation ? [t("stopMarkers.oneWay")] : [];
-    const shiftAdd = touchInput.peek() || this.exact || this.closedLine() || isOneWayStation ? [] : [t("stopMarkers.shiftAddOneWay")];
+    const shiftAdd = touchInput.peek() || this.exact || this.oneLap || isOneWayStation ? [] : [t("stopMarkers.shiftAddOneWay")];
     const on = isStop(this.tierOf(id));
     if (op.op === "oneWayStop") return on ? [name, ...shift] : [name, ...oneWayNote, ...shiftAdd];
     if (on) return [name, t("stopMarkers.remove"), ...shift, ...this.loopHint(id)];

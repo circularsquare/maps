@@ -12,7 +12,7 @@
 //   node trainworld/checks/t4153-net.mjs [seeds] [steps] [asia|nyc|<file.save>]   (from the maps root; 2 seeds of 12 steps
 //     on asia, about 10 min; nyc about 2 min; a world save is laid as nyc's)
 //   --self-test=speeds (asia): a line's train speeds are taken from the last build whatever lies in the way (a piece moved
-//     or phases changed), and a station on shared track in the middle of the longest line must fail the check (stage 11)
+//     or phases changed), and a speed limit on the longest running rail line must fail the check (stage 11)
 //   --self-test=stations: a station's numbers are kept unless its own node's row changed, and a copy of the line sharing
 //     the most track (its stops then served by one more line) must fail the check
 //   --self-test=<pass> (a patched pass with one input left out, each with its own edits: splits, legs, lined, facilities,
@@ -72,7 +72,6 @@ console.error = (...a) => errors.push(a.join(' '));
 app.postCfg.patchMode = 'check';
 if (SELF === 'stations') app.stationSelfTest(true);
 if (SELF === 'fault' && !process.env.NOFAULT) app.setFault(faultArg);
-if (SELF === 'speeds' && !process.env.NOFAULT) app.setFault('speeds');
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -765,6 +764,7 @@ SCENES['pass-reads'] = (api, o, rnd) => {
 const weights = { building: 2, byBuilding: 4, byStation: 3, aroundStation: 4, nearChange: 3, shortShared: 2, trunkStation: 3, stationAtNode: 3, stationOnLine: 3, removeStation: 3, copyLine: 3, removeLine: 2, setStops: 2, undo: 4, redo: 2, trackStation: 3, routeFromNode: 2, deleteEdge: 2, doubleUp: 2, moveNode: 2, construct: 2, oneWay: 2 };
 
 let builds = 0, dropped = 0, rowsStates = 0, moves = 0, failures = 0;
+let speedMismatch = false;
 const applied = {};
 for (let seed = 1; seed <= SEEDS && !failures; seed++) {
   const api = load(), rnd = rng(seed * 7919), o = ops(api, rnd);
@@ -806,16 +806,24 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     }
   }
   if (SELF === 'speeds') {
-    // (a station on track the longest line shares, in its middle)
-    const m = o.model(), count = new Map(), at = new Map(m.nodes.map((q) => [q.id, q]));
-    for (const l of m.rail) for (const p of new Set(Array.from(api.line_path(l.id), (q) => q >> 1))) count.set(p, (count.get(p) ?? 0) + 1);
-    const best = m.rail.reduce((a, b) => (api.line_path(b.id).length > api.line_path(a.id).length ? b : a)), path = Array.from(api.line_path(best.id));
-    const k = path.findIndex((q, i) => i >= path.length / 3 && count.get(q >> 1) > 1), e = m.edges.find((x) => x.id === path[k] >> 1);
-    const a = at.get(e.a), b = at.get(e.b);
-    api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Birch');
+    // Nearby limits keep the run lengths and phase counts the cache requires for reuse.
+    const running = [...app.posted.lines.values()].filter((l) => l.ok && !l.bus && l.running && Math.max(...l.trains) > 0);
+    if (!running.length) throw new Error('speeds self-test needs a running rail line with trains');
+    const best = running.reduce((a, b) => b.path.length > a.path.length ? b : a);
+    if (api.set_line_limit(best.id, 41) !== 0) throw new Error(`could not set the baseline limit on line ${best.id}`);
     app.forget();
     state();
-    if (errors.length) { console.log(`detected  seed ${seed}, a station on edge ${e.id} of line ${best.id}: ${errors[0].slice(0, 300)}`); failures++; break; }
+    const before = app.netWork.speedsKept;
+    const clean = errors.length === 0;
+    if (!process.env.NOFAULT) app.setFault('speeds');
+    const result = api.set_line_limit(best.id, 40);
+    app.forget();
+    state();
+    const kept = app.netWork.speedsKept - before;
+    speedMismatch = clean && result === 0 && kept > 0 && errors.length === 1 &&
+      /^T-1029 check: .* in track\.trainSpeed$/.test(errors[0]);
+    console.log(`seed ${seed}, speed limit on line ${best.id} (result ${result}), kept ${kept}: ${errors.join(' | ') || 'no mismatch'}`);
+    break;
   }
   if (SELF === 'stations') {
     // (a copy of the line sharing the most track with others: its stops gain a line)
@@ -854,8 +862,12 @@ if (!SELF && !failures) {
   if (errors.length) { console.log(`FAIL  owed stop scenes: ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
 }
 console.log(`${builds} checked builds, ${dropped} dropped part way, ${rowsStates} rows states, ${moves} anchor moves; edits applied: ${Object.entries(applied).map(([k, v]) => k + ' ' + v).join(', ')}; line entries' strokes copied: ${app.netWork.entriesAll}; runs' passing places kept ${app.netWork.passKeptAll}, worked out ${app.netWork.passMadeAll}; builds with the samples' tables kept ${app.netWork.laidAll} (tables written in place ${app.netWork.tablesAll}); train speeds' entries taken from the last build ${app.netWork.speedsKept}, worked out ${app.netWork.speedsMade}`);
+if (SELF === 'speeds') {
+  console.log(`${speedMismatch ? 'PASS' : 'FAIL'}  t4153 net self-test (speeds): expected only a track.trainSpeed mismatch with speeds kept`);
+  process.exit(speedMismatch ? 0 : 1);
+}
 if (SELF) {
-  const what = SELF === 'fault' ? `the ${faultArg} pass leaves out one input` : SELF === 'speeds' ? "train speeds are taken from the last build whatever lies in the way" : "stations' numbers are kept unless their own node changed";
+  const what = SELF === 'fault' ? `the ${faultArg} pass leaves out one input` : "stations' numbers are kept unless their own node changed";
   console.log(`${failures ? 'PASS' : 'FAIL'}  t4153 net self-test (${SELF === 'fault' ? faultArg : SELF}): ${failures ? `the check fails when ${what}` : `the check did not notice when ${what}`}`);
   process.exit(failures ? 0 : 1);
 }

@@ -59,16 +59,20 @@ export const F_SPLIT = 8192;
 export const F_BUSWAY = 16384;
 export const F_MONORAIL = F_BUSWAY;
 export const F_RUBBER = F_HSR | F_BUSWAY;
+export const F_MAGLEV = F_HSR | F_TRAM;
 export const F_LOOK = F_HSR | F_TRAM | F_BUSWAY;
 export const BUSWAY_LOOK = F_TRAM | F_BUSWAY;
 export const F_CABLE = F_HSR | F_TRAM | F_BUSWAY;
 /** The share of a train line's width a line with this look is drawn at. */
 export const lookWidth = (flags: number) => {
-  const look = flags & F_LOOK;
-  return look === F_CABLE ? CABLE_WIDTH : look === F_TRAM || look === BUSWAY_LOOK ? TRAM_WIDTH : 1;
+  const look = lineLook(flags);
+  return look === F_CABLE ? CABLE_WIDTH : look === F_TRAM ? TRAM_WIDTH : 1;
 };
 /** What a line's strokes take of the look of the track under them. High speed is the line's own setting. */
-export const lineLook = (flags: number) => flags & ((flags & F_LOOK) === F_CABLE ? F_LOOK : F_TRAM);
+export function lineLook(flags: number) {
+  const look = flags & F_LOOK;
+  return look === F_CABLE ? F_CABLE : look === F_TRAM || look === BUSWAY_LOOK ? F_TRAM : 0;
+}
 /** T-6137: Direction-view track looks packed into bits 16-21 of `a_flags` (above `F_HOLE`, float32-exact below 2^24):
  * two 3-bit looks, L (bits 16-18) and R (bits 19-21), each way (1 a to b, 2 b to a, 3 both) plus 4 when player-set; 0 none. */
 export const LOOK_SHIFT = 16;

@@ -487,7 +487,7 @@ impl TrackApi {
             return self.add_point_move_plan(id, x, y);
         }
         let s = self.w.net.project(id, x, y).0;
-        if let Err(i) = self.w.net.split_plan(id, s) {
+        if let Err(i) = self.w.net.split_joint(id, s) {
             return self.refuse(i);
         }
         let node = self.w.net.alloc_node();
@@ -590,7 +590,7 @@ impl TrackApi {
                 (k, floor)
             })
             .collect();
-        let cap = edit_cap(self.route_cap, self.route_hsr, d.kind);
+        let cap = edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind);
         design_corners(net, &mut d, &moved, &made, cap);
         let line = relaid(net, id, &mut d, &moved);
         let (tracks, kind) = (d.tracks.n(), d.kind);
@@ -1221,7 +1221,7 @@ impl TrackApi {
                 let leave = if ports.side[k] == 1 { h } else { h + PI };
                 // which of `v` this edit placed or moved, with its pre-edit radius (0 for new lead-ins)
                 let mut made: Vec<Option<f64>> = vec![None; v.len()];
-                let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_hsr, d.kind));
+                let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind));
                 if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
                     let (ox, oy) = (v[0].x - net.node_x[i], v[0].y - net.node_y[i]);
@@ -1360,18 +1360,20 @@ impl TrackApi {
     /// Take back the edit just made without leaving it on the redo stack (tries `take_back_local` first
     /// so an owed click is taken back without paying its train work; in dry mode, undoes the trial commit).
     pub fn take_back(&mut self) {
-        if self.dry.is_none() {
-            if let Some(r) = self.w.take_back_local() {
-                self.crossover_offer = None;
-                if !self.w.owes() {
-                    self.owed_from = None;
-                }
-                let _ = self.done(Ok(r));
-                return;
-            }
+        if self.dry.is_none() && self.take_back_owed(false) {
+            return;
         }
         let _ = self.step(false);
         if self.dry.is_none() { self.w.clear_redo(); }
+    }
+    /// The newest click taken out of the owed run, where it can be (`take_back_local`); whether it was.
+    fn take_back_owed(&mut self, to_redo: bool) -> bool {
+        let Some(r) = self.w.take_back_local(to_redo) else { return false };
+        self.crossover_offer = None;
+        if !self.w.owes() {
+            self.owed_from = None;
+        }
+        self.done(Ok(r)) == 0
     }
     pub(super) fn step(&mut self, redo: bool) -> u32 {
         self.crossover_offer = None;
@@ -1382,6 +1384,15 @@ impl TrackApi {
                 self.w.unsketch(inv);
             }
             return 0;
+        }
+        if !redo && self.take_back_owed(true) {
+            return 0;
+        }
+        if redo && self.answer_first {
+            if let Some(r) = self.w.redo_click() {
+                self.edit_start();
+                return self.settle(r.map(|r| (r, 0.0)).map_err(ChargeError::Issues), None);
+            }
         }
         self.pay_owed();
         let at = self.edit_start();
@@ -1422,12 +1433,13 @@ impl TrackApi {
         v.join("\n")
     }
 
-    /// A question that changes nothing begins: until `end_question` the page may call it off (`Hover::called_off`).
+    /// A question that changes nothing begins, or the settle piece of `settle_owed_step`: until `end_question` the page may
+    /// call it off (`Hover::called_off`).
     pub fn begin_question(&self) {
         self.w.net.hover.begin_question();
     }
 
-    /// Whether the question was called off, so its answer is no answer.
+    /// Whether it was called off, so a question's answer is no answer and the train work begins again.
     pub fn end_question(&self) -> bool {
         self.w.net.hover.end_question()
     }

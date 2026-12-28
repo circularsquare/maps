@@ -251,7 +251,7 @@ fn shift_only(a: &mut TrackApi, l: u32, st: u32) -> bool {
 }
 
 /// T-7496, Anita 2026-12-22: shift-clicks on two double branches that rejoin send one direction down each, the line's
-/// last stop included.
+/// last stop included, but not a last stop trains can't run straight through.
 #[test]
 fn t7496_shift_clicks_split_two_double_branches() {
     use test_util::scenes::{split_doubles, teardrop_tail};
@@ -374,6 +374,29 @@ fn t7496_shift_clicks_split_two_double_branches() {
         }
     }
     assert!(left.is_empty(), "{left:?}");
+
+    // A shift-click on an end trains can't run straight through changes nothing and says why.
+    use test_util::scenes::{straight, y_junction};
+    let refused = |a: &mut TrackApi, l: u32, st: u32| {
+        let before = a.w.net.line_data(l);
+        assert_ne!(a.one_way_stop(l, st), 0);
+        assert_eq!(a.issue_kinds(), "TurnsBackHere");
+        assert_eq!(a.w.net.line_data(l), before, "nothing changes");
+    };
+    let mut s = straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let end = end_station(&mut s.a, 4000.0, 0.0);
+    let [st_a, st_b, st_c] = [s.stations[0], s.stations[1], s.stations[2]];
+    for stops in [vec![st_a, st_b, st_c, end], vec![st_a, st_b, st_c], vec![st_a, st_b]] {
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        s.a.settle_owed();
+        refused(&mut s.a, l, *stops.last().unwrap());
+    }
+    let mut y = y_junction();
+    assert_eq!(y.a.add_stop(y.main_line, y.branch), 0, "{}", y.a.issues());
+    y.a.settle_owed();
+    let last = *y.a.w.net.line_stops(y.main_line).last().unwrap();
+    refused(&mut y.a, y.main_line, last);
 }
 
 /// T-7460: a line that turns at a bare track end partway, over a crossover that is there, takes the shift-click on its
@@ -465,30 +488,4 @@ fn way_back_loads(planned_stop: bool) {
         assert_eq!(b.w.svc.lines[l as usize].running, given, "{ctx}");
         assert_eq!(planned(&b), [!given, true], "{ctx}: no track but the way back is built, and that only where the line then runs");
     }
-}
-
-/// T-7496: a shift-click on an end trains can't run straight through changes nothing and says why.
-#[test]
-fn t7496_shift_click_refuses_an_end_trains_cannot_pass() {
-    use test_util::scenes::{straight, y_junction};
-    let refused = |a: &mut TrackApi, l: u32, st: u32| {
-        let before = a.w.net.line_data(l);
-        assert_ne!(a.one_way_stop(l, st), 0);
-        assert_eq!(a.issue_kinds(), "TurnsBackHere");
-        assert_eq!(a.w.net.line_data(l), before, "nothing changes");
-    };
-    let mut s = straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
-    let end = end_station(&mut s.a, 4000.0, 0.0);
-    let [st_a, st_b, st_c] = [s.stations[0], s.stations[1], s.stations[2]];
-    for stops in [vec![st_a, st_b, st_c, end], vec![st_a, st_b, st_c], vec![st_a, st_b]] {
-        let l = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
-        s.a.settle_owed();
-        refused(&mut s.a, l, *stops.last().unwrap());
-    }
-    let mut y = y_junction();
-    assert_eq!(y.a.add_stop(y.main_line, y.branch), 0, "{}", y.a.issues());
-    y.a.settle_owed();
-    let last = *y.a.w.net.line_stops(y.main_line).last().unwrap();
-    refused(&mut y.a, y.main_line, last);
 }
