@@ -47,6 +47,7 @@ BRT, Ferry. Then two short paragraphs:
 | levels-and-tunnels.md, terrain.md, water.md, upkeep.md | maglev's multiples; a cable's one price anywhere |
 | fares.md | maglev's fare multiple beside high speed's |
 | perceived-minutes.md, walking-to-stations.md | cable cars beside buses and ferries wherever boarding minutes are named |
+| waiting-and-changing.md, full-trains.md | cable cars beside buses and ferries: no minutes for getting on; a cabin holds its own number |
 | line-capacity.md | cabins don't wait for each other; the closest they run |
 | station-upgrades.md | whether maglev and cable stations take each upgrade, read from the code |
 | index.md | the two pages; `ferries` and `buses` lines stay |
@@ -61,7 +62,9 @@ A page that has no sentence on the thing for monorail either gets none for these
 - `python trainworld/tools/wiki_build.py`, then `--check`. Read the built pages once in `wiki/read/`: every figure plausible, no
   "0", no long decimals.
 - Docs: read "Cable" in track-and-service.md, R115 and R116 in track-rules.md, "Cable cars" in ui-map.md, the tool's section in
-  ui-building.md and SPEC.md's list of modes against the code. Fix what is stale ("no button draws one yet", the old price, the 1 km over water).
+  ui-building.md, the mode lists in ui-panels.md and SPEC.md's list of modes against the code. Fix what is stale ("no button draws one yet", the old price, the 1 km over water).
+- T-8181 (straight cables) and T-8182 (running costs) may land after this. Bends, corner speeds and running costs are therefore
+  markers only, with no sentence on how a cable bends. Whichever lands later builds `wiki/read/` again (`--check` fails until it does).
 - The changelog item for cable cars is stage 4's; none here.
 
 ## Strings for Anita
@@ -92,6 +95,8 @@ marker; no doc says anything about cables that the code doesn't do.
 - `trainworld/wiki/fares.md`
 - `trainworld/wiki/perceived-minutes.md`
 - `trainworld/wiki/walking-to-stations.md`
+- `trainworld/wiki/waiting-and-changing.md`
+- `trainworld/wiki/full-trains.md`
 - `trainworld/wiki/line-capacity.md`
 - `trainworld/wiki/station-upgrades.md`
 - `trainworld/wiki/read/`
@@ -100,4 +105,5 @@ marker; no doc says anything about cables that the code doesn't do.
 - `trainworld/docs/track-rules.md`
 - `trainworld/docs/ui-map.md`
 - `trainworld/docs/ui-building.md`
+- `trainworld/docs/ui-panels.md`
 - `trainworld/SPEC.md`
