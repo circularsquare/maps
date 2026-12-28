@@ -1074,7 +1074,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   run when the saves are built, never in the game); lines on the same real track share double-track
   pairs, as many as their trains need [T-1305]; a station has one stop on a track, midway between the places
   its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
-  next node or platform runs on past its stop by what is missing, short of any other platform or junction, so trains have
+  next node or platform runs on past its stop by what is missing (the two ends of a line of two stops by half each), so trains have
   room to turn [T-8102, T-8135]; a hop with no real track near (trams, monorails, people
   movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Track lies on its
   real level [T-1773, `pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a

@@ -1194,8 +1194,8 @@ FAR_END_M = 100.0
 
 
 def print_moved_ends(model):
-    """Each line end `track_model` ran on past its stop, or that something was in the way of, to look at: on the surface
-    it may stand in water, which the pipeline doesn't know, and one over FAR_END_M is far from its real stop."""
+    """Each line end `track_model` ran on past its stop, to look at: on the surface it may stand in water, which the
+    pipeline doesn't know, and one over FAR_END_M is far from its real stop."""
     from shapely.geometry import LineString
     from shapely.strtree import STRtree
     nodes, edges = model["nodes"], model["edges"]
@@ -1205,15 +1205,8 @@ def print_moved_ends(model):
         crossed = any(not {edges[j]["a"], edges[j]["b"]} & set(end["nodes"]) and geoms[j].intersects(new)
                       for new in [LineString([end["from"], nodes[end["nodes"][0]]["xy"]])] for j in tree.query(new))
         n = nodes[end["nodes"][0]]
-
-        def level(x):
-            return "on the surface" if x["level"] == 0 else f"level {x['level']}"
         print(f"  {'FAR ' if end['m'] > FAR_END_M else ''}end moved out: {n['station']['name']} {end['m']:.0f} m, "
-              f"{len(end['nodes'])} platform tracks, {level(n)}{', across other track' if crossed else ''}")
-        if end["held_by"] is not None:
-            by = nodes[end["held_by"]]
-            print(f"    held back, {end['short']:.0f} m short of room to turn: "
-                  f"{'the platform at ' + by['station']['name'] if by['station'] else 'a junction'} ({level(by)}) is in the way")
+              f"{len(end['nodes'])} platform tracks, {'on the surface' if n['level'] == 0 else 'level %d' % n['level']}{', across other track' if crossed else ''}")
 
 
 # Pieces the graph cannot tell apart, split by hand (T-1305 stage 2): stacked lines both in tunnel

@@ -9,8 +9,7 @@ platform tracks than one (PLAT_LOAD: a terminus fed by one pair, London Bridge, 
 Junction); where more than one end or platform meets on a side, a junction node stands past the
 platforms' end, as the drawing tool puts one (nearer, where the next node that side is closer).
 A line end with under TURN_CLEAR between its platform and the next node or platform, where trains
-turn, stands farther out by what is missing, its track running on past the stop, but never through another platform
-or a junction: there it stops short (T-8135).
+turn, stands farther out by what is missing, its track running on past the stop (T-8135).
 A group with no stops is one
 plain or junction node. Every node gets a heading from its ends, and every edge leaves it along
 that heading through a lead point, as `realsave` does for a station. A line changing pair at a
@@ -454,36 +453,8 @@ def track_model(doc, polys, net):
     def one_sided(g):
         return len(set(g_side[g][1].values())) == 1
 
-    # what no line end may run on through: other platforms, and nodes where 3 or more track ends meet
-    n_ends = Counter(node_of.values())
-    for chain, sids in g_chain.values():
-        n_ends.update({j: len(sids) for _, j in chain})
-    n_ends.update(n for link in link_edges for n in link)
-    n_ends.update(n for n, _, _ in stub_of.values())
-    junctions = [n for n, k in n_ends.items() if k >= 3 and not nodes[n]["station"]]
-
-    def platform_line(g, n):
-        """Where the platform of station node n, one of group g's, lies: all of it on the track's side at a dead end."""
-        hv, sides = g_side[g][0], set(g_side[g][1].values())
-        at, reach = np.array(nodes[n]["xy"]), platform_reach(nodes[n]["station"]["platform"], one_sided(g))
-        return LineString([at - reach * (0 in sides) * hv, at + reach * (1 in sides) * hv])
-
-    def room_past(g, far, way, want):
-        """How far the platform tracks of dead end g can run on `way`, up to `want`, and the node in the way if any.
-        `far`: the node its track leads to."""
-        others = [(n, Point(nodes[n]["xy"])) for n in junctions]
-        others += [(n, platform_line(g2, n)) for g2, (_, sids) in g_chain.items() if g2 != g for n in sids]
-        room, held_by = want, None
-        for sid in g_chain[g][1]:
-            at = np.array(nodes[sid]["xy"])
-            run = LineString([at, at + want * way])
-            for n, shape in others:
-                met = run.intersection(shape.buffer(NUDGE)) if n != far and run.distance(shape) < NUDGE else None
-                if met and Point(at).distance(met) < room:
-                    room, held_by = Point(at).distance(met), n
-        return room, held_by
-
-    # line ends short of room to turn, moved out before any edge is laid: an edge's leads start at its nodes
+    # line ends short of room to turn, moved out before any edge is laid: an edge's leads start at its nodes. All are
+    # measured before any moves: the two ends of a line of two stops share the room between them, so each moves by half
     moved_ends = []
     for g, (chain, sids) in g_chain.items():
         if not sids or not one_sided(g):
@@ -492,25 +463,25 @@ def track_model(doc, polys, net):
         e = groups[g][0]
         inward = hv if side[e] == 1 else -hv
         at = np.array(nodes[sids[0]]["xy"])
-        plat = nodes[sids[0]]["station"]["platform"]
-        far = chain[0][1] if chain else node_of[(e[0], e[1], 1 - e[2])]
+        shared = False
         if chain:
             free = float((np.array(nodes[chain[0][1]]["xy"]) - at) @ inward)
         else:
-            b = nodes[far]
+            far = (e[0], e[1], 1 - e[2])
+            b = nodes[node_of[far]]
             line = LineString(pair_poly[e[:2]])
             free = abs(line.project(Point(b["xy"])) - line.project(Point(at)))
             if b["station"]:
-                free -= platform_reach(b["station"]["platform"], one_sided(find((e[0], e[1], 1 - e[2]))))
-        want = TURN_CLEAR - (free - platform_reach(plat, True))
-        if not want >= 1.0:  # nan on a piece of no length
-            continue
-        out, held_by = room_past(g, far, -inward, want)
+                shared = one_sided(find(far))
+                free -= platform_reach(b["station"]["platform"], shared)
+        want = TURN_CLEAR - (free - platform_reach(nodes[sids[0]]["station"]["platform"], True))
+        if want >= 1.0:  # nan on a piece of no length
+            moved_ends.append((sids, at, (want / 2 if shared else want) * inward))
+    for sids, _, by in moved_ends:
         for n in sids:
-            nodes[n]["xy"] = (np.array(nodes[n]["xy"]) - out * inward).round(3).tolist()
-        moved_ends.append({"nodes": sids, "m": round(out, 1), "from": at.tolist(), "short": round(want - out, 1), "held_by": held_by})
-    st["line ends moved out"] = sum(1 for m in moved_ends if m["m"] >= 1.0)
-    st["line ends held back"] = sum(1 for m in moved_ends if m["held_by"] is not None)
+            nodes[n]["xy"] = (np.array(nodes[n]["xy"]) - by).round(3).tolist()
+    moved_ends = [{"nodes": sids, "m": round(float(np.hypot(*by)), 1), "from": at.tolist()} for sids, at, by in moved_ends]
+    st["line ends moved out"] = len(moved_ends)
 
     def add_edge(a, b, ha, da, hb, db, poly):
         """An edge a to b leaving a along da * ha and b along db * hb, the polyline between."""
@@ -519,8 +490,9 @@ def track_model(doc, polys, net):
         la, lb = A + lead * da * ha, B + lead * db * hb
         seg = np.hypot(*np.diff(poly, axis=0).T)
         cum = np.concatenate([[0.0], np.cumsum(seg)])
-        lo = np.hypot(*(A - poly[0])) + lead + 10
-        hi = cum[-1] - (np.hypot(*(B - poly[-1])) + lead + 10)
+        # how far along the piece each lead ends: a node moved out past the piece's end takes nothing off it
+        lo = (A - poly[0]) @ (da * ha) + lead + 10
+        hi = cum[-1] - ((B - poly[-1]) @ (db * hb) + lead + 10)
         inner = [p for p in poly[(cum > lo) & (cum < hi)]]
         # points that would turn the track sharply off a lead (a node away from the piece's end,
         # a short piece) go: the trace would fit them with the tightest curve and trains crawl
