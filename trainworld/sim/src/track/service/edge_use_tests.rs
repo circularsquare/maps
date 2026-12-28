@@ -128,7 +128,8 @@ fn t8157_end_turn_stands_combine_both_platforms() {
     }
 
     // Adding the line's own boarding-only leaving (run 0) and disembarking-only arriving (run 1): still boardable.
-    assert_eq!(a.set_stop_only(line, s.first, pack_only(BOARD_ONLY, ALIGHT_ONLY)), 0, "{}", a.issue_text());
+    assert_eq!(a.set_stop_only(line, s.first, 0, BOARD_ONLY), 0, "{}", a.issue_text());
+    assert_eq!(a.set_stop_only(line, s.first, 1, ALIGHT_ONLY), 0, "{}", a.issue_text());
     let span = a.line_span(line);
     let ls = &a.w.svc.lines[l];
     assert_eq!(ls.stop_only_at(0, 0), BOARD_ONLY);
@@ -138,6 +139,7 @@ fn t8157_end_turn_stands_combine_both_platforms() {
     }
 
     // Undo line setting, set both platforms disembarking only: nobody boards.
+    assert_eq!(a.undo(), 0, "{}", a.issue_text());
     assert_eq!(a.undo(), 0, "{}", a.issue_text());
     set_plat_use(a, s.first, p_dep, 3);
     let span = a.line_span(line);
