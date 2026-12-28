@@ -23,8 +23,8 @@ Track lead, 2026-12-28, second version, after Anita tried it herself. She said y
   arrival platform only, and the part about lines that stop counts only for a stop with no platform yet. The way to the outer tracks probably costs more than that; to be measured on her setup.
 - **Without a Terminal there is one platform**, whatever the track allows (`end_turn`, `EndWhy::NoTerminal`). Hers, 2026-11-30.
 
-**Being changed (ask a-2026-12-28-47, waits for Anita):** the click no longer plans a Terminal (point 7). Without one, a click on another platform moves the stop, as today, and the hover says to build a terminal. The wording of
-R93, R67, D1 and D2 that stands is in `notes/T-7911-plan.md`, not below.
+**Changed 12-28, her yes (a-2026-12-28-47: "these changes are fine. yes new crossover rule"):** a click never buys or plans a Terminal. Without one, a click on another platform moves the stop, as today, and
+the hover says "Build a terminal to use more than one platform".
 
 ## The design: at a line's last station, lit means used
 
@@ -36,8 +36,8 @@ R93, R67, D1 and D2 that stands is in `notes/T-7911-plan.md`, not below.
    itself afterwards (hers, 12-22, T-7432).
 6. A platform trains can't get into and out of: the click plans the crossovers with their price, as clicks do now. Where they don't fit, the hover says so.
 
-7. **Terminal.** More than one platform still needs the upgrade (hers, 12-24: "yes using both platforms at end of line needs terminal"). At a station without one, the click that adds a
-   second platform plans the upgrade too, with its price, so nobody has to know about it first. A new stop at a station without one gets one platform, a free one if there is one.
+7. **Terminal.** More than one platform needs the upgrade (hers, 12-24: "yes using both platforms at end of line needs terminal"). At a station without one, a click on another platform moves the stop there and
+   buys nothing: on a built station a Terminal is paid at once and is final. The hover's second line says to build one. A new stop there gets one platform, a free one if there is one.
 
 At stations in the middle of a line a click moves the stop, as now (with Exact stops it adds one). Several platforms there can use the same list later.
 
@@ -116,7 +116,7 @@ Picture: `artifacts/trainworld/review/platform-signs-2026-12-28.png` (a drawing,
 | Turn back sign, not lit | Move the stop to this platform | Allow {line} to turn back at this platform |
 | Turn back sign, lit | Remove the stop at this platform | Disallow {line} from turning back at this platform |
 | The only lit one | Remove the stop at this platform | keep |
-| Second line, no Terminal yet and one platform lit | new | Adds a terminal |
+| Second line, no Terminal, on a platform that isn't lit | new | Build a terminal to use more than one platform |
 | < and > | Add a stop at this platform | keep |
 
 Hers, with "terminate" changed to "turn back", the game's word (`docs/text-style.md` word list). Gone: "Pick platforms", "Any platform", "Turn back on any platform", "Trains use any platform here".
@@ -124,20 +124,19 @@ Hers, with "terminate" changed to "turn back", the game's word (`docs/text-style
 ## Rule wording (her yes 12-28: "fine" to R93, E30 and D2, "first 3 seem good" to R67, R71 and R48)
 
 - **R93** old: At a turning end with multiple places and arrival buttons, A opens the end to any platform and clicking it lit removes the stop (R67, R71).
-  New: Where a line turns back at its last station, clicking a platform lets trains turn back there too, clicking a lit one takes it off, and taking off the last one removes the stop.
+  New: At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop.
 - **E30** old: A turn stands on its arrival platform track, and on its partner too where a line ends unpicked at a Terminal and scissors or a branch join them.
   New: Trains turning back at a line's last station use whichever of its lit platforms is free, whichever way its track runs; using more than one needs a Terminal.
   (Approved 12-28.)
 - **The lean, in "What the player set stays"** old: An Auto stop leans 1.5 s toward the platform fewest lines pass through without stopping, then the one fewest other lines use (Anita, 2026-12-21).
   New: the same, then: A new stop at a line's last station takes the platforms fewest other lines use, if that adds at most 60 s to the round trip.
   (Her 12-28: "i think we shouldnt do 'however many secconds that adds' that sounds like it might cause weird long detours. should probably have some limit. idk. 60s?")
-- **D1 and D2, being reworded.** She approved a D2 with "the fewest" on 12-28, then said the fewest isn't the goal. My draft drops D2 and has D1 cover it:
+- **D1 and D2** (her yes 12-28: "yes new crossover rule"). D2 goes; D1 covers it.
   - D1 old: The game lays new crossovers only where the line has no round trip without them, or one saves more than 20 s.
-  - D1 new, draft: The game lays new crossovers only where trains can't turn back on a platform the line uses without them, or one saves more than 20 s.
+  - D1 new: The game lays new crossovers only where a line has no round trip or can't turn back on a platform it uses without them, or one saves over 20 s.
   - D2 old, to go: A Terminal station always gets arrival-side scissors on the arrival track and its partner, whatever the cycle needs.
-  - To her once the plan has checked that nothing is lost.
 - **R67** old: Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop.
-  New: the same, then: Platforms where the line turns back follow R93.
+  New: Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop (turning back at Terminals: R93).
 - **R71** old: Each exact stop in `made`, ring laps too, gets a numbered row; only A or a numbered stop fills a circle.
   New: Each exact stop in `made`, ring laps too, gets a numbered row; only a numbered stop fills circles, one for each platform it uses.
 - **R48** old: Running an exact line pins all stops except ends open to any platform, and every click changes just one stop.

@@ -3,23 +3,23 @@
 Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28; nothing was run. [R] = read in the code, [I] = inferred, so check it first. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. T-8157 is read as built in `.tw-trees/t8157`. It hasn't landed; landing 2 needs it first (`Run::stands`, `rail_line`, `station_rows`).
 
 ## Calls by the track lead, 12-28
-- **D1's new wording and D2 going** wait for Anita. Landings 1 to 5 don't depend on them; landing 6 does.
+- **D1's new wording and D2 going**: her yes 12-28: "these changes are fine. yes new crossover rule".
 - **Buying a Terminal** lights a second platform for lines whose end was never clicked. Settled: it is what buying one does today.
 - **The two reworded messages** go through the normal string review, not a question of their own.
 - **Adding a second stop at the last station** with the + in the line's list (Exact stops) stays possible: while that + is on, the station shows today's arrows, not the turn back signs, and a click adds a numbered
   stop. The design keeps this (point 2), and players use it now to run trains on past a station.
-- **No Terminal by click** (changes what Anita approved, so it waits for her; landings 1 to 3 don't depend on it). On a built station an upgrade is paid at once and is final, and a player who only wants
+- **No Terminal by click** (hers 12-28: "i agree we shouldnt really offer terminal by just clicking second platform"). On a built station an upgrade is paid at once and is final, and a player who only wants
   another platform would buy one by accident. At a station without a Terminal, built or blueprint, a click on another platform moves the stop, as today, and the hover gets a second line: "Build a terminal to use
   more than one platform". At a Terminal, clicks add and take off.
 - **No price on the hover:** crossovers show theirs after the click, as now.
-- **R93 and R67 in 30 words or fewer** (wait for her too), counted as `checks/track-rules.mjs` does:
+- **R93 and R67 in 30 words or fewer** (her yes 12-28), counted as `checks/track-rules.mjs` does:
   - R93, 29: "At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop."
   - R67, 30: "Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop (turning back at Terminals: R93)." The draft with "at a
     Terminal" counts 31.
 - **Publishing:** 4 and 5 are not published without 6. On 8800 they can be tried one by one.
 
 ## Say first
-1. **D2 can go, and D1's draft wording loses something.** "Where trains can't turn back on a platform the line uses" leaves out lines with no round trip for another reason (a switch between stops, a loop, a reversal partway). D1 instead, 30 words: **"The game lays new crossovers only where a line has no round trip or can't turn back on a platform it uses without them, or one saves over 20 s."** Needs Anita's yes.
+1. **D2 can go, and D1's draft wording loses something.** "Where trains can't turn back on a platform the line uses" leaves out lines with no round trip for another reason (a switch between stops, a loop, a reversal partway). D1 instead, 30 words: **"The game lays new crossovers only where a line has no round trip or can't turn back on a platform it uses without them, or one saves over 20 s."** Her yes 12-28.
 2. **`propose_cycle` stays for the line's own round trip and isn't run once per platform.** Three reasons, all [R]: it searches a whole round trip, so an edit would pay one search more per lit platform; it prefers the spot nearest the platform (R80), so six platforms could get a crossover each; it may answer with a turn past the station, which isn't turning on that platform. The 20 s half has nothing to do there [I]: inside 450 m a train runs the same metres whichever crossover it takes, and the 40 km/h cap starts only past 450 m (R73). `lay_turn` is reused.
 3. **Exact stops, no Terminal, a platform the player picked: the click keeps adding a second stop, as today.** The track lead leaned to moving it. Anita asked for the opposite on 12-19 (T-7165): "i dont want it to move the stop you already clicked when you click another platform at the same station ... only automatic stops can be moved". So R67 needs no other words, and the `t7165` tests keep their results. The platforms that would add a stop keep today's arrows, one-way check included, since trains run on through the first stop there.
 4. **Joined stations:** the list holds platforms of the stop's own station piece. Platforms on the other piece are clicked as today. The save format has room for them.
