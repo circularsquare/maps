@@ -230,7 +230,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so
+- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (taking, 2026-12-27, agent t8049)
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
 - T-8053 [P3] {L:small-fixes} Upkeep hover on track without lines skips the lines
@@ -242,6 +242,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8060 [P3] {L:small-fixes} Tutorial and trip hovers say buses, boats and rides
   - Context: From T-8022's plan ('Not asked for'): the tutorial's crowding hover on a bus or ferry line says 'More trains would run mostly empty', and a trip's other routes can say 'waiting for a train with room' whatever they run. New strings in 15 languages.
   - Goal: Both hovers name what the line or trip runs, or say ride
+- T-8062 [P2] {L:small-fixes} Errors from other scripts don't stop the game starting
+  - Context: 13 phone rows in 0.5.2, none in 0.5.1.1: 'page setup threw: undefined is not an object'. Likely in-app browsers' own scripts: the start's error listener takes any window error, and since 0.5.2 the start waits once. notes/phone-setup-error-2026-12-27.md. LoadingScreen.tsx: after T-8049.
+  - Goal: Only the game's own errors stop a start, and a crash row says where its error came from
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -495,7 +498,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code (taking, 2026-12-27, agent t7302)
+- T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code
   - Context: Folds in T-7747 (the shared_mid column, about 900 lines; first test the new drawing on crossovers between doubles and joints of three and four tracks) and T-7189 (3 small gaps on her saves; check whether they remain). Anita 12-23: no more work on the drawing itself. Starts once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, the ?places switch and shared_mid column gone, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
@@ -673,6 +676,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The reviews of 12-24 think about 30% of the text can go without losing a rule: history, repeats, quoted game texts. The track doc splits into seven files, and the interface principles get a short page of their own.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
+- T-8063 [P3] {L:cleanup} The inspectors doc is a third shorter
+  - Context: Part of T-7697: rows 5 to 7 of the cut plan in notes/docs-review/ui-2.md, the trip explorer to its own file. Rules on what may go: notes/T-7697-plan.md.
+  - Goal: An agent finds the inspector rules in one short file, and none is lost
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
@@ -766,9 +772,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
-- T-8056 [P1] {L:checks} The idle nudge lists every task that can start (taking, 2026-12-27, agent t8056)
+- T-8056 [P1] {L:checks} The idle nudge lists every task that can start
   - Context: notes/idle-slots-2026-12-27.md, part A only (Neon's check: idle-slots-check.md): start_now, hold and unhold, stopped agents don't count, no core count. The Stop hook waits until this is tried for two days.
   - Goal: The nudge names every startable task with its command and none that is held or built
+- T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
+  - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
+  - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
