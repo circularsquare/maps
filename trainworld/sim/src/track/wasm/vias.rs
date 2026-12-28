@@ -483,6 +483,20 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
     };
     #[cfg(not(test))]
     let on_track = |last: f64| run_pass1(true, last);
+    #[cfg(test)]
+    if crate::track::net::bound_mode() == crate::track::net::Bound::Check && from.running && !places.is_empty() {
+        let cand0 = with_via(d, places[0]);
+        let view0 = from.see(net, &cand0);
+        if view0.view != crate::track::net::View::AsBuilt {
+            let as_built = crate::track::net::LineView { view: crate::track::net::View::AsBuilt, own: view0.own };
+            for &p in places {
+                let cand = with_via(d, p);
+                if let Some(cy) = route_via_cand(net, id, &cand, false, f64::INFINITY, as_built) {
+                    assert!(cy.past, "picks_built refused a built via trip on line {id}");
+                }
+            }
+        }
+    }
     let pick = |b: OnTrackTrip| ViaPick { place: places[b.i], runs: Some(b.runs) };
     let mut best = on_track(near);
     if best.as_ref().is_some_and(|b| RouteCost::may_hide(b.cost.past, near)) && !net.hover.paused() {

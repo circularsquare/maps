@@ -303,8 +303,47 @@ impl Network {
         EditFrom { running: self.runs_built(l, &own), own }
     }
 
-    /// Whether all the player set on a line is constructed: its stops' stations, the platforms picked and the track
-    /// under its waypoints, save the crossovers `own`. `stops` counts where `runs` names none yet.
+    /// Whether piece `e` may be used by a built rail or tram trip (saving the line's own unbuilt crossovers `own`).
+    pub(super) fn piece_built(&self, e: u32, own: &[u32]) -> bool {
+        self.edge_ok(e) && !self.edge_barred(e, true) && (self.edge_built[e as usize] || own.contains(&e))
+    }
+
+    /// Breadth-first walk over live pieces satisfying `ok`, starting from `starts`, stopping early when `stop(e)` holds.
+    pub(super) fn walk_pieces(
+        &self,
+        starts: impl IntoIterator<Item = u32>,
+        mut ok: impl FnMut(u32) -> bool,
+        mut stop: impl FnMut(u32) -> bool,
+    ) -> (std::collections::HashSet<u32>, bool) {
+        use std::collections::{HashSet, VecDeque};
+        let mut seen = HashSet::new();
+        let mut queue = VecDeque::new();
+        for e in starts {
+            if self.edge_ok(e) && ok(e) && seen.insert(e) {
+                queue.push_back(e);
+            }
+        }
+        while let Some(e) = queue.pop_front() {
+            if stop(e) {
+                return (seen, true);
+            }
+            for m in self.piece_nodes(e) {
+                if !self.node_ok(m) {
+                    continue;
+                }
+                for next in self.pieces_of(m) {
+                    if self.edge_ok(next) && ok(next) && seen.insert(next) {
+                        queue.push_back(next);
+                    }
+                }
+            }
+        }
+        (seen, false)
+    }
+
+    /// Whether all the player set on a line is constructed (its stops' stations, the platforms picked and the track
+    /// under its waypoints, save the crossovers `own`) and one joined part of the built track holds a place to stand
+    /// for every stop and every waypoint. `stops` counts where `runs` names none yet.
     pub(super) fn picks_built(&self, runs: &Runs, stops: &[u32], vias: &Circuit, own: &[u32]) -> bool {
         let station = |n: u32| self.node_ok(n) && self.station_built(n);
         let stops_built = if runs[0].is_empty() {
@@ -314,7 +353,38 @@ impl Network {
                 station(s.node) && station(s.serves) && s.place.filter(|_| s.is_pinned()).is_none_or(|p| self.place_built(s.node, p))
             })
         };
-        stops_built && vias.all_vias().map(|x| x.2).filter(|v| self.via_live(v)).all(|v| self.path_built(&[entry(v.piece, v.key, 0)], own))
+        if !stops_built {
+            return false;
+        }
+        let mut via_pieces = vec![];
+        for v in vias.all_vias().map(|x| x.2).filter(|v| self.via_live(v)) {
+            if !self.path_built(&[entry(v.piece, v.key, 0)], own) {
+                return false;
+            }
+            via_pieces.push(v.piece);
+        }
+        let stop_places: Vec<[u32; 2]> = if runs[0].is_empty() {
+            stops.iter().map(|&n| RunStop::auto(n).stand().places()).collect()
+        } else {
+            runs.iter().flatten().map(|s| s.stand().places()).collect()
+        };
+        if via_pieces.is_empty() && stop_places.is_empty() {
+            return true;
+        }
+        let mut seeds: Vec<u32> = if let Some(&first) = via_pieces.first() {
+            vec![first]
+        } else {
+            stop_places[0].into_iter().flat_map(|n| self.pieces_of(n)).collect()
+        };
+        seeds.sort_unstable();
+        seeds.dedup();
+        HopBounds::with(self, |bounds| {
+            seeds.into_iter().any(|seed| {
+                let Some(part) = bounds.built_part(self, seed, own) else { return false };
+                via_pieces.iter().all(|e| part.contains(e))
+                    && stop_places.iter().all(|places| places.iter().any(|&n| self.pieces_of(n).any(|e| part.contains(&e))))
+            })
+        })
     }
 
     /// `line_constructed` for a line as saved: a two-way line saved with no return ran back on its partner tracks.
@@ -587,40 +657,22 @@ impl Network {
 
     /// `joined_by` any of `targets`: one walk for them all, over at the first it reaches.
     pub fn joined_any(&self, a: u32, targets: &[u32], tram: bool) -> bool {
-        let ends = |n: u32| match self.anchor_of(n).filter(|x| !self.edge_barred(x.0, tram)) {
-            Some((e, _)) => vec![self.edge_a[e as usize], self.edge_b[e as usize]],
-            None => vec![n],
-        };
-        let anchor = self.anchor_of(a).map(|x| x.0);
-        if anchor.is_some() && targets.iter().any(|&b| self.anchor_of(b).map(|x| x.0) == anchor) {
+        if targets.contains(&a) {
             return true;
         }
-        let from = ends(a);
-        let mut to: Vec<u32> = targets.iter().flat_map(|&b| ends(b)).collect();
-        to.sort_unstable();
-        let mut seen = vec![false; self.node_count()];
-        let mut queue = std::collections::VecDeque::from(from.clone());
-        for &n in &from {
-            seen[n as usize] = true;
+        if !self.node_ok(a) {
+            return false;
+        }
+        let to: std::collections::HashSet<u32> = targets.iter().copied()
+            .filter(|&b| self.node_ok(b))
+            .flat_map(|b| self.pieces_of(b))
+            .filter(|&e| self.edge_ok(e) && !self.edge_barred(e, tram))
+            .collect();
+        if to.is_empty() {
+            return false;
         }
         // Nearest first, so a joined hover is over at the nearest stop.
-        while let Some(n) = queue.pop_front() {
-            if to.binary_search(&n).is_ok() {
-                return true;
-            }
-            for &c in self.ports_at(n).ends() {
-                if self.edge_barred(c >> 1, tram) {
-                    continue;
-                }
-                for m in self.piece_nodes(c >> 1) {
-                    if !seen[m as usize] {
-                        seen[m as usize] = true;
-                        queue.push_back(m);
-                    }
-                }
-            }
-        }
-        false
+        self.walk_pieces(self.pieces_of(a), |e| !self.edge_barred(e, tram), |e| to.contains(&e)).1
     }
 
     /// T-3021: the quickest way on from a path's last node, round a loop of track and back onto the
