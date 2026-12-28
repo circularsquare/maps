@@ -68,7 +68,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
 - T-8127 [P2] {L:loading} The city you look at shows figures while loading
-  - Context: {goal:P3} Measured for T-7241 on the big save: a city the lines reach shows no trips for about 140 s after panning there while the save loads; one they don't reach shows in 1.5 s. The first round holds everything back (canEstimateZone in demandClient.ts is off while loading). Players use the map then. notes/T-7241.md.
+  - Context: Lost on 12-21 with T-7305: while a big save loads, the city in view waits about 190 s for its trips. Second plan (notes/T-8127-plan.md): the load's workers solve every city's morning first and send each city's figures at once: about 20 s after the lines, a pan at once. Astra, 85 min, after its check.
   - Goal: While a save loads, the city on screen gets an estimate within seconds, marked as calculating, and the save isn't ready later
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
@@ -251,7 +251,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
-- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures
+- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures (taking, 2026-12-28, agent t8002)
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
@@ -411,7 +411,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7134 [P3] {L:track-rework} {waits:Anita's yes to R17's wording (a-2026-12-28-5)} A platform on a two-way track serves both directions
   - Context: Her 12-19: 'i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now'. R17 says such a platform serves both; on a 3-track bundle's two-way middle track the code serves one. Plan first; if not simple, keep today's and reword R17, with her OK.
   - Goal: A single platform on a two-way track serves trains both ways, or R17 says what the game does
-- T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
+- T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too (taking, 2026-12-28, agent t7256)
   - Context: Her 12-20 yes (a-2026-12-20-25): 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a loop run both ways the click already takes one way off, but the hover gives no hint, and a stop left on the way out can't be set back (wasm/lines.rs). One-way loops need nothing.
   - Goal: Shift-click makes a stop one way on any line, loops included
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
