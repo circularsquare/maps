@@ -352,8 +352,7 @@ impl IntercityApi {
     /// `crowd_with_external` takes them), for a window's pairs solved beside a market frozen at its
     /// last round's crowding. False with no network.
     pub fn solve_crowded(&mut self, q: usize, total: &[f32]) -> bool {
-        let t = self.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        self.solve_at(q, Some(t.as_deref().unwrap_or(total)))
+        self.solve_at(q, Some(&Service::in_total(&self.svc, total)))
     }
     /// T-1607: drop period `q`'s result, which another worker holds (`DemandApi::forget_period`).
     pub fn forget_period(&mut self, q: usize) {
@@ -361,17 +360,20 @@ impl IntercityApi {
             *p = None;
         }
     }
+    /// `DemandApi::rests` (T-7916).
+    pub fn rests(&self, q: usize, total: &[f32]) -> bool {
+        let Some(st) = self.per(q) else { return false };
+        rests(&st.g, &st.net, &st.p, &st.seen, st.at_base(), &st.fac, &Service::in_total(&self.svc, total))
+    }
     pub fn crowd_with_external(&mut self, q: usize, total: &[f32]) -> bool {
-        // T-4094: the page's totals, on the snapshot's route nodes
-        let t = self.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        let total = t.as_deref().unwrap_or(total);
+        let total = &*Service::in_total(&self.svc, total);
         let Some(st) = self.per(q) else { return false };
         let Some((fac, left)) = round_costs(&st.g, &st.net, &st.p, total) else {
             return false;
         };
         let t = now_ms();
         let mut st = self.per[q].take().unwrap();
-        if settled(&mut st.seen, &total[..st.g.rn_line.len()]) || ((st.uniform || st.round == 0) && fac == st.fac && left == st.g.rn_left) {
+        if settled(&mut st.seen, &total[..st.g.rn_line.len()]) || same_costs(&st.g, st.at_base(), &st.fac, &fac, &left) {
             st.round += 1;
             st.ms = now_ms() - t;
             self.per[q] = Some(st);
@@ -421,8 +423,7 @@ impl IntercityApi {
     /// `DemandApi::cap_with_external` (T-1070). The longer trips' figures by pair, corridor and
     /// station fall by the share of all the market's rail trips that still fit.
     pub fn cap_with_external(&mut self, q: usize, total: &[f32]) -> bool {
-        let t = self.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        let total = t.as_deref().unwrap_or(total);
+        let total = &*Service::in_total(&self.svc, total);
         let Some(st) = self.per.get_mut(q).and_then(|p| p.as_mut()) else { return false };
         let Some(fit) = capacity_fit(&st.g, &st.net, &st.p, total) else { return false };
         if !fit.any {

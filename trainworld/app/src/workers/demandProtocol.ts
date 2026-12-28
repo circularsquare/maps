@@ -1,6 +1,7 @@
 import type { CityId } from "../game/cities";
 import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { FareArea } from "../game/fareCurve";
+import type { PieceId } from "../game/loadLeft";
 import type { AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
 import type { PurposeKey } from "../game/purposes";
@@ -272,8 +273,6 @@ export type ToDemand =
   | { kind: "close"; ids: CityId[]; markets?: CityId[]; bare?: boolean }
   /** solve every period of this worker on `net`: free flow, then `rounds` crowding rounds */
   | { kind: "solve"; version: number; net: DemandNetwork; rounds: number;
-      /** T-4343: a load's crowding rounds each take this much of the first round's time (the browser's last measured ratio), sizing the units no passes time yet */
-      later?: number;
       /** T-327: start each crowding round only once `go` allows it */
       barrier?: boolean;
       /** T-409: the market's zones as one, so its clusters merge through it */
@@ -592,13 +591,21 @@ export type FromDemand =
    * stage's mean unit time, ms (0: not known). T-3599: `left`, each stage's units not ended by their
    * expected ms from the last passes; `blind`, the size (populations) of those with none; `cur`, the unit
    * in hand's (null: none), `curSize` its size; `sizeMs`, this solve's ms a population (from its units with
-   * none once one has ended); T-4343: `blindLate`, `viewBlindLate`, `curLate` and `sizeMsLate` the same for the units of the crowding rounds after the first, each timed by its own round once one has ended, `sizedLate` their size ended (T-4211); `ran`, `ranExp` and `ranN`, this solve's units ended with one, their ms as run
+   * none once one has ended); `ran`, `ranExp` and `ranN`, this solve's units ended with one, their ms as run
    * and as expected and how many; `viewLeft`, `viewBlind` and `curView` the same for the units before the
    * zone in view's figures; `leftQ`, `ranQ`, `expQ`, `nQ` and `curQ` the whole solve's by period; T-4361: `gapLeft` and `viewGapLeft`, the ms between units still to come
    * (those to the end and to the view's figures), at the mean gap this solve's units had in their stage so far (0 before one has shown) */
   /** T-3781: a barrier solve's period `period` of round `round` started here (its `result` ends it); a report's
    * diagnosis names the period a quiet worker is in */
   | { kind: "unit"; version: number; round: number; period: number }
+  /** T-7916: a whole solve in step's time left (game/loadLeft.ts): every piece this worker will calculate each pass, in
+   * order; each cluster's number, stations and line stops; and the number of the one solved ahead (`plan.ahead`) */
+  | { kind: "pieces"; version: number; pieces: PieceId[]; groups: [number, number, number][]; ahead: number | null }
+  /** one of them run in round `round`, in `ms` */
+  | { kind: "pass"; version: number; round: number; piece: PieceId; ms: number }
+  /** after `round` of a cluster's period, which of its pieces here the next rounds would skip (`rests`), maybe none;
+   * round -1: kept from an earlier solve, so never run */
+  | { kind: "rests"; version: number; round: number; cluster: number; period: number; pieces: PieceId[] }
   | {
       kind: "work";
       version: number;
@@ -612,11 +619,6 @@ export type FromDemand =
       cur: number | null;
       curSize: number;
       sizeMs: [number, number];
-      blindLate: [number, number];
-      viewBlindLate: [number, number];
-      curLate: boolean;
-      sizeMsLate: [number, number];
-      sizedLate: [number, number];
       ran: [number, number];
       ranExp: [number, number];
       ranN: [number, number];

@@ -313,12 +313,18 @@ export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "n
     cs.midLoad = false;
   }
 }
-/** `xy` (x, y pairs, world metres) without the stations in inactive cities, whose riders are no one's to load */
-function activeStations(xy: Float64Array): Float64Array {
-  if (!inactiveCities().length) return xy;
-  const out: number[] = [];
-  for (let k = 0; k + 1 < xy.length; k += 2) if (!inactiveAt(...packLngLat(xy[k], xy[k + 1]))) out.push(xy[k], xy[k + 1]);
-  return Float64Array.from(out);
+/** `xy` (x, y pairs, world metres) without the stations in inactive cities, whose riders are no one's to load, and
+ * `stops` (`TrackApi.save_line_stops`) as each line's places in it, where two or more are left */
+function activeStations(xy: Float64Array, stops: Uint32Array): { xy: Float64Array; lines: number[][] } {
+  const out: number[] = [], place: number[] = [], all = !inactiveCities().length;
+  for (let k = 0; k + 1 < xy.length; k += 2) {
+    const on = all || !inactiveAt(...packLngLat(xy[k], xy[k + 1]));
+    place.push(on ? out.length / 2 : -1);
+    if (on) out.push(xy[k], xy[k + 1]);
+  }
+  const lines: number[][] = [];
+  for (let k = 0; k < stops.length; k += 1 + stops[k]) lines.push(Array.from(stops.subarray(k + 1, k + 1 + stops[k]), (i) => place[i]).filter((i) => i >= 0));
+  return { xy: Float64Array.from(out), lines: lines.filter((l) => l.length > 1) };
 }
 function busiestAnchorCell(st: Float64Array): [number, number] | null {
   const f = cs.frame;
@@ -369,8 +375,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     const at = busiestAnchorCell(st);
     const cur = anchor();
     if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) setAnchor(makeAnchor(at[0], at[1], cur.version + 1));
-    const ahead = activeStations(st.slice(3));
-    send({ kind: "stationsAhead", xy: ahead, fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
+    send({ kind: "stationsAhead", ...activeStations(st.slice(3), TrackApi.save_line_stops(net)), fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
   }
   // T-1539: the demand result kept for this save's network can show while the network is worked out
   // (China's 17-42 s); awaited here, since the load below holds the worker

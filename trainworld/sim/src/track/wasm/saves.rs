@@ -22,6 +22,11 @@ const ERAS_TAG_3: &[u8; 4] = b"ERA3";
 /// T-3542: `ERA4` eras are `ERA3`'s with the pieces of moved hours (`Service::eras_hours`).
 const ERAS_TAG_4: &[u8; 4] = b"ERA4";
 
+/// The stations `save_stations` lists, in its order, which `save_line_stops` counts places in.
+fn built_stations(net: &Network) -> impl Iterator<Item = u32> + '_ {
+    (0..net.node_count() as u32).filter(|&k| net.node_ok(k) && net.platform_len(k) > 0 && net.station_built(k))
+}
+
 /// A save's network bytes and its eras, if it has any, whether they carry phases and whether
 /// every slot (`ERA3`).
 pub(super) fn split_eras(bytes: &[u8]) -> (&[u8], Option<(&[u8], bool, bool, bool)>) {
@@ -518,11 +523,26 @@ impl TrackApi {
     pub fn save_stations(bytes: &[u8]) -> Vec<f64> {
         let Ok(net) = save::decode(bytes) else { return vec![] };
         let mut out = vec![net.frame_kind as u8 as f64, net.origin_lon, net.origin_lat];
-        for k in 0..net.node_count() as u32 {
-            let i = k as usize;
-            if net.node_ok(k) && net.platform_len(i as u32) > 0 && net.station_built(i as u32) {
-                out.extend([net.node_x[i], net.node_y[i]]);
-            }
+        for i in built_stations(&net) {
+            out.extend([net.node_x[i as usize], net.node_y[i as usize]]);
+        }
+        out
+    }
+    /// T-7916: a save's lines beside `save_stations`: per line, how many of those stations it stops at, then each
+    /// one's place in that list, in the line's order. Sizes the loading card's time left before the network is worked
+    /// out. A bus line's stops are only known then, so it has none here.
+    pub fn save_line_stops(bytes: &[u8]) -> Vec<u32> {
+        let Ok(net) = save::decode(bytes) else { return vec![] };
+        let mut place = vec![u32::MAX; net.node_count()];
+        for (k, i) in built_stations(&net).enumerate() {
+            place[i as usize] = k as u32;
+        }
+        let mut out = vec![];
+        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
+            let at = out.len();
+            out.push(0);
+            out.extend(net.line_stops(l).iter().map(|&s| place[s as usize]).filter(|&p| p != u32::MAX));
+            out[at] = (out.len() - at - 1) as u32;
         }
         out
     }

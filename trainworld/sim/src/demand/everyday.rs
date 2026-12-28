@@ -2,7 +2,7 @@
 //! Coarse destination gravity is integrated by deterministic stratified cell samples. Endpoint
 //! distances, the exclusion under `MIN_TRIP_KM`, walking and regional overlap use the actual sampled cells.
 use super::{
-    api::{fare_extra_usd, fare_x_usd, scale_triples, DemandApi, PEAK_HOUR_FACTOR},
+    api::{fare_extra_usd, fare_x_usd, scale_triples, DemandApi, Service, PEAK_HOUR_FACTOR},
     clock::now_ms,
     days::{day_rate, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
     kernel::*,
@@ -2145,13 +2145,14 @@ impl EverydayApi {
             *p = None;
         }
     }
+    /// `DemandApi::rests` (T-7916).
+    pub fn rests(&self, q: usize, total: &[f32]) -> bool {
+        let Some(Some(st)) = self.per.get(q) else { return false };
+        rests(&st.g, &st.net, &st.p, &st.seen, st.uniform, &st.fac, &Service::in_total(&self.engine.svc, total))
+    }
     pub fn crowd_with_external(&mut self, q: usize, total: &[f32]) -> bool {
-        // T-4094: the page's totals, on the snapshot's route nodes
-        let t = self.engine.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        let total = t.as_deref().unwrap_or(total);
-        let Some(Some(st)) = self.per.get(q) else {
-            return false;
-        };
+        let total = &*Service::in_total(&self.engine.svc, total);
+        let Some(Some(st)) = self.per.get(q) else { return false };
         // the crowding and the waits for full trains (T-188) from every population's loads
         let Some((fac, left)) = round_costs(&st.g, &st.net, &st.p, total) else {
             return false;
@@ -2159,7 +2160,7 @@ impl EverydayApi {
         let t = now_ms();
         let mut st = self.per[q].take().unwrap();
         st.round += 1;
-        if !settled(&mut st.seen, &total[..st.g.rn_line.len()]) && (!st.uniform || fac != st.fac || left != st.g.rn_left) {
+        if !settled(&mut st.seen, &total[..st.g.rn_line.len()]) && !same_costs(&st.g, st.uniform, &st.fac, &fac, &left) {
             st.uniform = false;
             st.fac = fac;
             set_crowding(&mut st.g, &st.fac);
@@ -2193,8 +2194,7 @@ impl EverydayApi {
     /// entries at the end it sets out from that still fit, those stations weighed as its access
     /// costs weigh them.
     pub fn cap_with_external(&mut self, q: usize, total: &[f32]) -> bool {
-        let t = self.engine.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
-        let total = t.as_deref().unwrap_or(total);
+        let total = &*Service::in_total(&self.engine.svc, total);
         let Some(Some(st)) = self.per.get(q) else { return false };
         let Some(fit) = capacity_fit(&st.g, &st.net, &st.p, total) else { return false };
         if !fit.any || self.engine.sz.is_none() {

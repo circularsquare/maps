@@ -2,7 +2,7 @@
 // T-6202: every wait that shows a bar or a time left (the load card, the solve still running after it, a zone loading on
 // the map, the status tag's) stores only when it began and its bar's place (`Wait`). Each tick its owner works out the
 // time left fresh from what is measured now, so it may go up; `tickWait` turns that into the bar, time gone over time gone
-// plus left, never back. Until the work itself measures the time left (a solve's passes, an edit's bounded units) it is a
+// plus left, never back. Until the work itself measures the time left (a load's first pass, an edit's bounded units) it is a
 // guess and the bar stops at half (T-4264, `barPlace`).
 
 export type Stage = "game" | "convert" | "data" | "demand";
@@ -10,18 +10,6 @@ export type Stage = "game" | "convert" | "data" | "demand";
 /** the time left of a stretch expected to take `whole` ms, `gone` ms into it: never under a fifth of the time gone, so a
  * stretch running over its figure still shows some time */
 export const leftOf = (whole: number, gone: number) => Math.max(whole - gone, gone / 5);
-
-/** T-6202: a solve's time left to the end of round `to`, measured by its passes (crowding rounds): null before the first
- * lands; each pass still to go as long as the last one took, or while only the first is in, as the first's time x `later`
- * (this browser's later-to-first ratio, `loadPace`). `start`: when the solve was sent. */
-export function passesLeft(r: { start: number; roundAt?: readonly number[]; published: number }, to: number, later: number, now: number): number | null {
-  const at = r.roundAt, p = r.published;
-  if (p < 0 || at?.[p] === undefined || (p > 0 && at[p - 1] === undefined)) return null;
-  // (the round waited for is in: with packs still opening a fifth of the time since would be a figure for nothing)
-  if (p >= to) return 0;
-  const pass = p === 0 ? (at[0] - r.start) * later : at[p] - at[p - 1];
-  return leftOf((to - p) * pass, now - at[p]);
-}
 
 /** T-6202: a wait that shows a bar or a time left: when it began and its bar's place; nothing else, so no figure of
  * before has to be repaired */
@@ -51,30 +39,6 @@ export function rememberWait(key: string, rec: WaitRecord) {
     const keep = Object.entries(all).slice(-11);
     localStorage.setItem(LAST_WAIT, JSON.stringify(Object.fromEntries([...keep, [key, rec]])));
   } catch { /* storage unavailable */ }
-}
-/** How this browser's last game load compared with the model, for a game it has not loaded before (T-1195; T-6184: "-v2":
- * `solve` before it was the solve stage's time over the model's, often 1 from a short load).
- * `solve`: the card's solve's own time, from its sending to the card going, over the model's for it (`solveMs`); 1.6 with
- * none timed (126 s against 78.5 s modelled on Anita's New York save): a faster browser's first load reads up to about
- * twice long until its first pass lands. T-1479: `later`, each crowding round's time over the first round's
- * (notes/T-1479.md: 0.26 on all-China, 0.6 on New York, 0.8 on Japan; T-6202: 0.6 with none timed, erring high so the
- * first measured figure drops rather than rises);
- * T-4211: `lateRate`, the ms a population of all a load's later units took over the first round's (New York on 1 worker 1.06-1.17;
- * the first later round's alone 1.9), 0 until a load has timed one */
-const LOAD_PACE = "anitabuilder-load-pace-v2";
-export interface Pace { solve: number; later: number; lateRate: number }
-export const FIRST_PACE = 1.6;
-export const LATER_GUESS = 0.6;
-export function loadPace(): Pace {
-  try {
-    const p = JSON.parse(localStorage.getItem(LOAD_PACE) || "null");
-    if (p && p.solve > 0) return { solve: p.solve, later: p.later > 0 ? p.later : LATER_GUESS, lateRate: p.lateRate > 0 ? p.lateRate : 0 };
-  } catch { /* storage unavailable */ }
-  return { solve: FIRST_PACE, later: LATER_GUESS, lateRate: 0 };
-}
-export function rememberPace(p: Pace) {
-  const clamp = (x: number) => Math.min(10, Math.max(0.3, x));
-  try { localStorage.setItem(LOAD_PACE, JSON.stringify({ solve: clamp(p.solve), later: Math.min(1.5, Math.max(0.1, p.later)), lateRate: p.lateRate > 0 ? Math.min(3, Math.max(0.5, p.lateRate)) : 0 })); } catch { /* storage unavailable */ }
 }
 
 /** T-1479: the time left as the card says it, rough on purpose (T-1654: always a figure, never a count

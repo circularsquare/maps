@@ -1032,8 +1032,8 @@ onTrackAhead((net) => {
   noteLoad("track in the page"); // i18n-ignore: diagnostics, not shown to players
 });
 
-onStationsAhead((xy, fine, built, home, costs) => {
-  stationsAhead(xy, fine, built, costs ?? null);
+onStationsAhead((xy, lines, fine, built, home, costs) => {
+  stationsAhead(xy, lines, fine, built, costs ?? null);
   // T-1539: the camera on the loading save's network now, so its cached figures can show before it is worked out
   if (client.fitPending) fitAhead(xy, home);
   realmsAhead(xy);

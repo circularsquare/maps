@@ -243,7 +243,8 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `editCap.ts`, `lineFigures.ts`: 4x clock cap while edits are unsettled
 - `loading.ts`: startup gate, clock hold, start-menu state
 - `loadBar.ts`, `loadBarCore.ts`, `loadText.ts`: loading bar stages, timings, text
-- `editLeft.ts`: time-left estimate for solves
+- `loadLeft.ts`: time left of a load or other whole calculation run in step
+- `editLeft.ts`: time left of an edit's calculation
 - `busy.ts`: busy tag and frame-holding estimates
 - `stepTimes.ts`: DEV per-step edit timing log
 - `invariants.ts`: track, station, line, pack and edit rules checked at state, pack and edit boundaries; each break logged once as `[invariant] <rule> <id>: <cause>`, on dev servers and localhost only (`invariantsOn()`). `?published=1` skips these checks and runtime track checks, on the page and in the clock worker. Explicit `invariants=1` still requests runtime track checks.

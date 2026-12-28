@@ -28,7 +28,7 @@ import { patientFetch } from "./patientFetch";
 import { FetchLine } from "./fetchLine";
 import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
-import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
+import { isMarket, lastLoad, marketItem, marketZone, type Layout } from "./demandLoadModel";
 import { type BinGz, binGzOf, gunzip, isGzip, unpackBin } from "./packZip";
 import { fetchBytes } from "./rangeFetch";
 import type { DemandClient } from "./demandClient";
@@ -67,7 +67,9 @@ export class DemandClientPacks {
   /** T-351: zones opened in every worker ahead of a station (`prefetchViewed`, `stationsAhead`) */
   private prefetched = new Set<CityId>();
   /** `arrived`: the loaded game's network is in */
-  ahead: { svc: Service; markets: Set<CityId>; arrived?: boolean } | null = null;
+  ahead: { svc: Service; layout: Layout; markets: Set<CityId>; arrived?: boolean } | null = null;
+  /** T-7916: when the last loaded save's stations came (performance.now()), which its opening is counted from */
+  stationsAt = -Infinity;
   /** T-899: a saved game's pick has not yet moved the camera to the save's own view, so the zone in view is
    * only the page's default (New York): nothing loads for the view until the save's stations or network arrive
    * (or after 10 s, if neither does). */
@@ -244,9 +246,10 @@ export class DemandClientPacks {
    * takes the clock worker several seconds on a big game (Japan's about 8), so the zones the stations
    * reach and the markets `wantsMarket` will want for them start downloading and opening now, as
    * `ensure` opens them once the network arrives. They count as prefetched, so no solve covers one
-   * the network turns out not to reach; a market it does not want is closed (`settleAhead`).
+   * the network turns out not to reach; a market it does not want is closed (`settleAhead`). T-7916: `lines`, each line's
+   * stops as places in that list, size the time left meanwhile and nothing else: the service made here has none.
    */
-  stationsAhead(xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+  stationsAhead(xy: Float64Array, lines: number[][], fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
     this.endKeeping();
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
     this.h.levels.lodReset(fine, built);
@@ -258,7 +261,8 @@ export class DemandClientPacks {
     const stations: Service["stations"] = [];
     for (let k = 0; k + 1 < xy.length; k += 2) stations.push({ id: "", x: xy[k], y: xy[k + 1] });
     const svc: Service = { fare: { base: 0, perKm: 0 }, stations, lines: [] };
-    this.ahead = { svc, markets: new Set() };
+    this.ahead = { svc, layout: { stations, lines }, markets: new Set() };
+    this.stationsAt = performance.now();
     void loadFootprints(this.nearOf(svc).near).then(() => {
       const a = this.ahead;
       if (a?.svc !== svc || this.h.failed) return;

@@ -380,6 +380,13 @@ pub(super) struct Period {
     pub(super) e_walk_base: f64,
     pub(super) e_frac: Arc<Vec<f32>>,
 }
+impl Period {
+    /// `kernel::same_costs`' `uniform`, where a period solved at given crowding (`solve_crowded`, not uniform) also
+    /// skips its first round at the same costs.
+    pub(super) fn at_base(&self) -> bool {
+        self.uniform || self.round == 0
+    }
+}
 /// A period's figures by open corridor, its nonzero entries only (T-1611): a cluster's pairs touch
 /// few of the world's corridors, and a dense table a period and part was most of a market part's
 /// memory on all of China (250,000 corridors, 4 MB a period and part). Read as the dense table it

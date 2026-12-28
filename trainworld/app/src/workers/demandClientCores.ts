@@ -8,6 +8,7 @@ import { BACK_DAY, DEMAND_DAYS, OUT_DAY, rushRun, type DemandDay } from "../game
 import { display } from "../game/ui";
 import { lighter } from "../game/lighter";
 import type { WorkPart } from "../game/demand";
+import type { Tally } from "../game/loadLeft";
 import { periodsOfWorker } from "./demandPack";
 import { addressLimited, deviceGB, memBudget, smallDevice } from "./deviceMemory";
 import { PERIODS } from "../game/periods";
@@ -269,6 +270,8 @@ export interface Solve {
   /** T-1733: per solving worker, how many clusters it solves locally first (`plan.local`), and
    * whether `whole` went */
   localPlans?: number[];
+  /** T-7916: a whole solve in step's pieces as the workers plan and finish them, its time left (`wholeLeft`) */
+  tally?: Tally;
   /** T-2729: per solving worker, an edit's solve's last `work` */
   work?: WorkPart[];
   /** T-3599, ?debug=1: every `work` as it came, by worker */
@@ -351,17 +354,9 @@ export const SOLVING_SHARE = 0.175;
  * the work (`busiestShare`), fitted on measured loads to the final (New York and all-China on 1 to 3 workers,
  * notes/T-3373.md) and on one edit's whole solve (North America, 296 s on 1 worker and 188 on 2, T-3868); notes/T-3932.md */
 export const LOAD_SERIAL = 0.4, EDIT_SERIAL = 0.17;
-const solveRates = new Map<number, number>();
-/** a load's solve stage on `workers` solving workers as a share of its time on one (EDIT_SERIAL, not LOAD_SERIAL:
- * the data stage is timed apart; T-4211) */
-export const solveRate = (workers: number) => {
-  let v = solveRates.get(workers);
-  if (v === undefined) solveRates.set(workers, v = EDIT_SERIAL + (1 - EDIT_SERIAL) * busiestShare(workers, true));
-  return v;
-};
 /** T-3932, T-6184: a wait of `ms` timed on `from` solving workers, on `to`: times r(to) / r(from), r(k) = f + (1 - f) x the
  * busiest of k workers' share of the work (f: LOAD_SERIAL for a load, EDIT_SERIAL for an edit); one under PACE_SOLVE_MS
- * stays as it was, being mostly what workers do not share. The one rule for Settings' "a load takes about" and the load card. */
+ * stays as it was, being mostly what workers do not share. The rule for Settings' "a load takes about". */
 export function waitOn(ms: number, from: number, to: number, f: number, barrier: boolean): number {
   const r = (k: number) => f + (1 - f) * busiestShare(k, barrier);
   return ms < PACE_SOLVE_MS ? ms : (ms * r(to)) / r(from);
@@ -472,7 +467,7 @@ export const LOCAL_CHAIN_MS = 60000;
  * a slow local solve (all of Japan's) gets both after it */
 export const HOLD_QUIET_MS = 10000;
 /** T-3925: a newer network stops an edit's whole solve and starts again while under this share of it has run (by
- * the time left, `unitsLeft`), and the edits solved one after another without a final began less than one such solve
+ * the time left, `unitsLeft` or in step `wholeLeft`), and the edits solved one after another without a final began less than one such solve
  * ago, so building steadily still lands a final within about two solves of the first edit (T-1734). Past about 40%
  * the held edit's local result on top of the running final shows its lines sooner than a restarted whole solve,
  * which has no local stage (on the NA save, notes/T-3925.md) */

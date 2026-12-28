@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::bus;
-use crate::track::wasm::test_util::api_bare as api;
+use crate::track::wasm::test_util::{api_bare as api, tool_station};
 
 /// A bus line along x from `x` for 6 km, buses every 10 minutes.
 fn bus(a: &mut TrackApi, x: f64) -> u32 {
@@ -81,9 +81,10 @@ fn speeds_that_speak_nowhere_along_a_route_time_nothing_again() {
     assert_ne!(times(&a, &[line]), before);
 }
 
-/// T-4193: a save's bus routes' points, read without deriving it, are the loaded network's bus routes' points
+/// docs/architecture.md "Loading, panics and memory": a save's bus routes' points (T-4193) and line stops, read without
+/// deriving it, are the loaded network's
 #[test]
-fn save_bus_points_are_the_loaded_bus_routes() {
+fn save_bus_points_and_line_stops_are_the_loaded_ones() {
     let mut a = api();
     bus(&mut a, 0.0);
     let gone = bus(&mut a, 100_000.0);
@@ -97,6 +98,44 @@ fn save_bus_points_are_the_loaded_bus_routes() {
     assert_eq!(TrackApi::save_bus_points(&bytes), routes);
     assert!(TrackApi::save_bus_points(&api().save()).is_empty(), "no bus line");
     assert!(TrackApi::save_bus_points(b"not a save").is_empty());
+
+    // the line stops: two tracks 50 km apart, four stations each; a line on all of the first, one on three of the second
+    let mut a = api();
+    let mut lines = vec![];
+    for (y, calls) in [(0.0, vec![0, 1, 2, 3]), (50_000.0, vec![0, 1, 3])] {
+        let mut ns: Vec<u32> = vec![];
+        for i in 0..3 {
+            let from = ns.last().map_or([0.0, 0.0, 0.0, y, -1.0], |&n| [1.0, n as f64, 0.0, 0.0, 0.0]);
+            let ends: Vec<f64> = from.into_iter().chain([0.0, 0.0, (i + 1) as f64 * 3000.0, y, -1.0]).collect();
+            assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+            if i == 0 {
+                ns.push(a.nodes_info().chunks_exact(10).find(|c| c[1] == 0.0 && c[2] == y).unwrap()[0] as u32);
+            }
+            ns.push(a.route_end());
+        }
+        let st: Vec<u32> = ns.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 120, &format!("S{y}-{i}"))).collect();
+        let l = a.new_line_id();
+        let calls: Vec<u32> = calls.into_iter().map(|k: usize| st[k]).collect();
+        assert_eq!(a.set_line_with_trains(l, &calls, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        lines.push(l);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let bytes = a.save();
+    let mut b = api();
+    assert!(b.load(&bytes));
+    let at = |v: &[f64], k: usize| [v[3 + 2 * k], v[4 + 2 * k]];
+    let (xy, got) = (TrackApi::save_stations(&bytes), TrackApi::save_line_stops(&bytes));
+    let mut k = 0;
+    for l in 0..lines.len() as u32 {
+        let n = got[k] as usize;
+        let places: Vec<[f64; 2]> = got[k + 1..k + 1 + n].iter().map(|&p| at(&xy, p as usize)).collect();
+        let loaded: Vec<[f64; 2]> = b.line_stops(l).iter().map(|&s| [b.w.net.node_x[s as usize], b.w.net.node_y[s as usize]]).collect();
+        assert_eq!(places, loaded, "line {l}");
+        assert!(n >= 3);
+        k += 1 + n;
+    }
+    assert_eq!(k, got.len());
+    assert!(TrackApi::save_line_stops(b"not a save").is_empty());
 }
 
 /// T-4193: street speeds put in before a load time its buses in the load's one settle, to the figures the load

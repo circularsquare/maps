@@ -520,6 +520,7 @@ export class DemandClient {
           if (rest.length) this.pub.unsettled = new Set(rest);
         }
         // the load in hand ends with the card: the other zones show their own bars (`zoneProgress`)
+        this.bars.rememberLoad();
         this.bars.endJob();
         loadProgress.value = null;
         this.bars.zoneProgress();
@@ -789,9 +790,9 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   return c;
 }
 
-/** T-889: a loading save's built stations (clockClient's onStationsAhead). */
-export function stationsAhead(xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
-  client?.packs.stationsAhead(xy, fine, built, costs);
+/** T-889: a loading save's built stations and its lines' stops (clockClient's onStationsAhead). */
+export function stationsAhead(xy: Float64Array, lines: number[][], fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+  client?.packs.stationsAhead(xy, lines, fine, built, costs);
 }
 
 /** T-1539: a loading save's network key (clockClient's onNetAhead); T-5453: `saved`, the game just written's. */

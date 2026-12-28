@@ -115,14 +115,10 @@ function bothSides(side: Side, own: PartSum, other: PartSum): Float32Array {
   return asF32(t);
 }
 
-// One round of period q for the cluster. Periods are independent. Every population of a
-// cluster advances from one frozen load vector of the whole cluster, never from whichever
-// population happened to run first. False if a newer network came meanwhile.
-async function step(r: RunState, c: JobCluster, round: number, q: number, skip?: Set<Population>): Promise<boolean> {
-  const { job, sp, solvesQ, othersOf, sideOf, tools: { sumAll, ownOfIn, comeRaw, comeOf } } = r;
-  // the cluster's segment loads, boardings and alightings per route node: the crowding and
-  // the waits for full trains (T-188) the round is solved with
-  const N = state.jobNodes;
+// The cluster's segment loads, boardings and alightings per route node in period q: the crowding and
+// the waits for full trains (T-188) a round is solved with
+function clusterLoads(r: RunState, c: JobCluster, q: number) {
+  const { solvesQ, sideOf, tools: { sumAll } } = r, N = state.jobNodes;
   // T-1607: the populations this worker solves of a shared period, and the other side's loads
   const side = sideOf(c, q) ?? "all", here = (a: Population) => onSide(side, a) && solvesQ(a, q);
   const ownLoads = (): PartSum => {
@@ -139,6 +135,30 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
     const other = await partner(r, c, q, rd);
     return other && bothSides(side, ownLoads(), other);
   };
+  return { side, here, ownLoads, loads };
+}
+
+// T-7916: which of this worker's pieces the next rounds will skip (`rests`), told to the page for the time left as soon as
+// every partner's loads of the round are in: with `wait` false, only of the periods whose are in now. Each period of
+// `due` is told once a round, before its next step moves its loads.
+async function tellRests(r: RunState, due: Set<{ c: JobCluster; q: number }>, round: number) {
+  const { job, othersOf, numberOf, pieceOf, tools: { ownOfIn } } = r;
+  for (const d of due) {
+    const { c, q } = d, cluster = numberOf.get(c)!, { side, here, loads } = clusterLoads(r, c, q), key = `${job.version}:${cluster}:${q}:${round}`;
+    if (side === "held" ? !othersOf(c, q).every((j) => inbox.has(`${key}:${j}`)) : side !== "all" && !inbox.has(key)) continue;
+    due.delete(d);
+    const total = await loads(round);
+    if (!total) return;
+    sendMessage({ kind: "rests", version: job.version, round, cluster, period: q, pieces: c.solveOrder.filter((a) => here(a) && a.rests(q, ownOfIn(c, a, total))).map((a) => pieceOf(c, a, q)) });
+  }
+}
+
+// One round of period q for the cluster. Periods are independent. Every population of a
+// cluster advances from one frozen load vector of the whole cluster, never from whichever
+// population happened to run first. False if a newer network came meanwhile.
+async function step(r: RunState, c: JobCluster, round: number, q: number, skip?: Set<Population>): Promise<boolean> {
+  const { job, sp, othersOf, tells, pieceOf, tools: { ownOfIn, comeRaw, comeOf } } = r;
+  const N = state.jobNodes, { side, here, ownLoads, loads } = clusterLoads(r, c, q);
   const ownOf = (a: Population, total: Float32Array) => ownOfIn(c, a, total);
   const sourceOf = (rd: number, a: Population, k: number): string => {
     const suffix = side === "held" ? ", split" : side !== "all" ? ", shared" : "";
@@ -174,7 +194,9 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
       const rec = crowdOr(a, q, ownOf(a, total), "whole", (k) => sourceOf(round - 1, a, k), (d) => { info = d; });
       if (rec) noteRecovered(rec, { ...info, version: job.version, period: q, round });
     }
-    addPass(a, q, round, performance.now() - t1);
+    const ms = performance.now() - t1;
+    addPass(a, q, round, ms);
+    if (tells) sendMessage({ kind: "pass", version: job.version, round, piece: pieceOf(c, a, q), ms });
     // a population's pass is up to a second of one call: let a waiting query or a newer
     // network in between
     await yieldNow();
@@ -732,7 +754,7 @@ async function runEarly(r: RunState) {
 }
 
 async function runBarrier(r: RunState) {
-  const { job, sp, ctx, only, jobLocal, sharing, solversOf, activeQ, spPart, sideOf, shared, onlyLines, groups, roundExp, groupView, sizeB, tools: { figures } } = r;
+  const { job, sp, ctx, only, jobLocal, sharing, solversOf, activeQ, spPart, sideOf, shared, onlyLines, groups, roundExp, roundSize, groupView, tells, numberOf, piecesOf, tools: { figures } } = r;
   for (let g = 0; g < groups.length && !r.stale; g++) {
     const late = groups[g];
     // a group solved ahead sends its cluster's figures alone; the last group's results are the
@@ -744,11 +766,14 @@ async function runBarrier(r: RunState) {
     roundsHeld.fill(-1);
     for (const c of late) setUp(r, c);
     if (!(await agreeKeep(r, late))) { r.stale = true; break; }
-    if (state.work) for (const c of late) for (const q of state.units) if (c.reuse & (1 << q) || !sideOf(c, q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); state.work.plan(1, -1, x === null ? null : -x, groupView(g), q, sizeB(c, round), round > 0); }
+    if (state.work) for (const c of late) for (const q of state.units) if (c.reuse & (1 << q) || !sideOf(c, q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); state.work.plan(1, -1, x === null ? null : -x, groupView(g), q, roundSize(c, round)); }
+    if (tells) for (const c of late) for (const q of state.units) if (c.reuse & (1 << q)) sendMessage({ kind: "rests", version: job.version, round: -1, cluster: numberOf.get(c)!, period: q, pieces: piecesOf(c, q, c.solveOrder) });
+    const due = new Set<{ c: JobCluster; q: number }>();
     for (let round = 0; round <= job.rounds && !r.stale; round++) {
       // T-327: a worker ahead holds its last round until every worker has finished it
       while (round > 0 && state.units.length && !state.pending && !goAllows(job.version, g, round)) await waitWake();
       if (state.pending) { r.stale = true; break; }
+      if (round > 0) await tellRests(r, due, round - 1);
       // T-1543: a rough solve's free flow in parts first; the opens waiting go on once it is out,
       // and this worker's own round 0 follows (its results only stand in for missing parts)
       let parted = false;
@@ -773,10 +798,11 @@ async function runBarrier(r: RunState) {
         const est = round === 0 && !!only && from !== undefined && from !== q;
         for (const c of late) {
           if (c.reuse & (1 << q) || !sideOf(c, q)) continue;
-          if (est && estimate(c, from, q, new Set())) { r.estimated = true; state.work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0); state.work?.end(false); continue; }
-          state.work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0);
+          if (est && estimate(c, from, q, new Set())) { r.estimated = true; state.work?.begin(1, roundExp(c, q, round), groupView(g), q, roundSize(c, round)); state.work?.end(false); continue; }
+          state.work?.begin(1, roundExp(c, q, round), groupView(g), q, roundSize(c, round));
           if (!(await step(r, c, round, q))) { r.stale = true; break; }
           state.work?.end();
+          if (tells && round < job.rounds) { due.add({ c, q }); await tellRests(r, due, round); }
         }
         release_skims();
         if (r.stale) break;

@@ -1,8 +1,9 @@
-// The loading bars' model (app/src/game/loadBarCore.ts). T-6202: every wait's time left is worked out fresh each tick, by
-// a solve's passes once the first is in, else a guess; T-4264 (Anita, 11-25): a bar on a guess never shows past half; on
+// The loading bars' model (app/src/game/loadBarCore.ts) and a whole solve's time left (game/loadLeft.ts, T-7916). T-6202:
+// every wait's time left is worked out fresh each tick; T-4264 (Anita, 11-25): a bar on a guess never shows past half; on
 // a measured share it runs from its place to the top, never back.
 //   node --experimental-strip-types trainworld/checks/load-bar-model.mjs
-import { barPlace, GUESS_TOP, BAR_TOP, leftOf, passesLeft, loadPace, rememberPace, FIRST_PACE, LATER_GUESS, tickWait } from '../app/src/game/loadBarCore.ts';
+import { barPlace, GUESS_TOP, BAR_TOP, leftOf, tickWait } from '../app/src/game/loadBarCore.ts';
+import { dealt, loadLeft, newTally, notePiece, notePlan, noteRests, planOf, rememberSpeed, startSpeed } from '../app/src/game/loadLeft.ts';
 import { editLeftOf } from '../app/src/game/editLeft.ts';
 
 const results = [];
@@ -52,30 +53,11 @@ const report = (name, ok, detail = '') => { results.push(ok); console.log(`${ok 
     const got = editLeftOf([p], now, prior);
     report(`units bound the time left: ${name} -> ${want}`, got !== null && got.bounded === want, JSON.stringify(got));
   }
-  // T-4211: with a prior lateRate, a dear first late unit does not spike the remaining late work (both hand and rest blend with prior),
-  // and a slightly high lateRate does not pile its excess into the last round
-  const lateBase = { left: [0, 0], cur: null, curLate: true, curSize: 5, sizeMs: [0, 1000], blind: [0, 60], blindLate: [0, 60], sizedLate: [0, 6], sizeMsLate: [0, 2200] };
-  const lateEarly = editLeftOf([part(lateBase)], 0, { ...prior, tailMs: 1500, lateRate: 1.1 });
-  report('late blend: dear first late unit stays near prior', lateEarly !== null && lateEarly.ms < 75_000 && lateEarly.ms > 65_000, JSON.stringify(lateEarly));
-  const lateEnd = editLeftOf([part({ ...lateBase, curSize: 3, blind: [0, 16], blindLate: [0, 16], sizedLate: [0, 51], sizeMsLate: [0, 950] })], 0, { ...prior, tailMs: 1500, lateRate: 1.1 });
-  report('late blend: last round follows measured late rate, not leftover budget', lateEnd !== null && lateEnd.ms < 19_000 && lateEnd.ms > 15_000, JSON.stringify(lateEnd));
 }
 
-// T-6202: `leftOf` and `passesLeft`, on the T-6191 run's card (sent at 19 s, passes in at 76, 119 and 154 s; the card goes
-// at the third, round 2; a browser with no load timed)
 {
   report('leftOf: the whole less the time gone', leftOf(100_000, 30_000) === 70_000);
   report('leftOf: spent, a fifth of the time gone', leftOf(100_000, 150_000) === 30_000);
-  const run = (published, roundAt) => ({ start: 19_000, roundAt, published });
-  const at = [76_000, 119_000, 154_000];
-  report('passes: none before the first', passesLeft(run(-1, undefined), 2, LATER_GUESS, 50_000) === null);
-  const first = passesLeft(run(0, at.slice(0, 1)), 2, LATER_GUESS, 76_000);
-  report('passes: the first in, two to go at its time x later', Math.abs(first - 68_400) < 1e-6, String(first));
-  const second = passesLeft(run(1, at.slice(0, 2)), 2, LATER_GUESS, 119_000);
-  report('passes: the second in, one to go at its own time', second === 43_000, String(second));
-  const spent = passesLeft(run(1, at.slice(0, 2)), 2, LATER_GUESS, 179_000);
-  report('passes: one running over, a fifth of the time since the last', spent === 12_000, String(spent));
-  report('passes: the round waited for in, nothing left', passesLeft(run(2, at), 2, LATER_GUESS, 160_000) === 0);
 }
 
 // T-6202: `tickWait`: no figure keeps the bar where it is with no time; a guess fills to half at most; a measured share runs
@@ -98,40 +80,57 @@ const report = (name, ok, detail = '') => { results.push(ok); console.log(`${ok 
   report('measured: past half to near the top, never back through a rise', !back && top > 0.95 && top <= BAR_TOP, `top ${(100 * top).toFixed(1)}%`);
 }
 
-// T-6202: her New York card with the T-6191 run's timings, ticked every 0.1 s as the game does (pick 0, network 9 s, packs
-// open over 10 s, solve sent at 19 s, passes at 76, 119, 154 s; no load timed here: pace FIRST_PACE, later LATER_GUESS;
-// the model 78.5 s at pace 1). From the network to the card, the time left rises only in the tick a pass lands, and the
-// bar passes half only after the first.
+// T-7916: a whole solve's time left (game/loadLeft.ts) on two cities and their trips to each other, one period of the work
+// on one worker: pieces of 6.9, 3.1, 13.8, 6.2 and 10 s at speed 1
 {
-  const model = 78_500 * FIRST_PACE, at = [76_000, 119_000, 154_000], w = { since: 0, best: 0 };
-  let prevLeft = null, prevShown = 0, badRise = null, earlyHalf = null, back = false, at76 = null, at119 = null;
-  for (let t = 9000; t < 154_000; t += 100) {
-    const published = at.filter((x) => x <= t).length - 1;
-    const data = Math.max(0, 19_000 - t);
-    const passes = t >= 19_000 ? passesLeft({ start: 19_000, roundAt: at.slice(0, published + 1), published }, 2, LATER_GUESS, t) : null;
-    const left = data + (passes ?? (t >= 19_000 ? leftOf(model, t - 19_000) : model));
-    const r = tickWait(w, { now: t, left, measured: passes !== null });
-    const landed = at.some((x) => x > t - 100 && x <= t);
-    if (prevLeft !== null && r.leftMs > prevLeft + 1e-6 && !landed) badRise ??= t;
-    if (r.shown > GUESS_TOP + 1e-9 && passes === null) earlyHalf ??= t;
-    if (r.shown < prevShown - 1e-9) back = true;
-    if (t === 76_000) at76 = r; if (t === 119_000) at119 = r;
-    prevLeft = r.leftMs; prevShown = r.shown;
-  }
-  report('NY card: the time left rises only as a pass lands', badRise === null, badRise === null ? '' : `rose at ${badRise} ms`);
-  report('NY card: past half only once the first pass is in', earlyHalf === null, earlyHalf === null ? '' : `at ${earlyHalf} ms`);
-  report('NY card: never back', !back);
-  report('NY card: at the first pass, 68 s left, end 144 s', Math.round(at76.leftMs / 1000) === 68, `${(at76.leftMs / 1000).toFixed(1)} s, ${(100 * at76.shown).toFixed(0)}%`);
-  report('NY card: at the second, 43 s left', at119.leftMs === 43_000, `${(at119.leftMs / 1000).toFixed(1)} s, ${(100 * at119.shown).toFixed(0)}%`);
-}
+  const sizes = { cities: new Map([['a', 10_000], ['b', 20_000]]), groups: [{ ms: 10_000, cities: ['a', 'b'] }], share: [1], zones: 2, stops: 10 };
+  const near = (a, b) => Math.abs(a - b) < 1e-6, GAP = 500, guess = dealt(sizes, 1, () => 0);
+  const ids = guess[0].pieces.map(({ c, id, ev, q }) => ({ c, id, ev, q })), size = [6900, 3100, 13_800, 6200, 10_000];
+  const left = (t, now = 0, start = 1, to = 0, at = []) => loadLeft(sizes, t.plans[0] ? t.plans : guess, t, start, to, now, { at });
+  report('time left: at the start, the guess', near(left(newTally()), 40_000 + GAP), String(left(newTally())));
+  report('time left: the start speed scales it', near(left(newTally(), 0, 2), 80_000 + GAP));
 
-// the pace (T-6184): none timed reads FIRST_PACE and LATER_GUESS, and the old key's pace (a solve of 1 from a short load) is not read
-{
-  const store = new Map([['anitabuilder-load-pace', JSON.stringify({ data: 1, game: 1, solve: 1 })]]);
+  const sent = () => { const t = newTally(); notePlan(t, 0, planOf(ids, new Map([[0, 10_000]])), 0); return t; };
+  const t = sent();
+  report("time left: the piece in hand's time comes off", near(left(t, 2000), 38_000 + GAP));
+  // (6.9 s guessed took 13.8: the 23.1 s of cities left at (13.8 + 0.2 x 30) / (6.9 + 0.2 x 30))
+  notePiece(t, 0, ids[0], 0, 13_800, 13_800);
+  report('time left: a finished piece moves the speed of its kind alone', near(left(t, 13_800), 23_100 * 19_800 / 12_900 + 10_000 + GAP), String(left(t, 13_800)));
+
+  const less = newTally();
+  notePlan(less, 0, planOf(ids.slice(0, 2), new Map()), 0);
+  report("time left: a worker's plan replaces the guess", near(left(less), 10_000 + GAP), String(left(less)));
+
+  const done = sent();
+  let now = 0;
+  ids.forEach((p, i) => notePiece(done, 0, p, 0, size[i], (now += size[i])));
+  report('time left: the last piece done and its pass in, nothing', left(done, now, 1, 0, [now]) === 0);
+  const next = left(done, now, 1, 1, [now]);
+  noteRests(done, 0, 0, 0, [ids[2]]);
+  const rests = left(done, now, 1, 1, [now]);
+  // (known rests: the others run at their own time, no share of it guessed to rest)
+  report('time left: a resting piece is zero', near(next, 40_000 * 0.77 + GAP) && near(rests, 26_200 + GAP), `${next} ${rests}`);
+  const kept = sent();
+  noteRests(kept, 0, 0, -1, ids.slice(0, 4));
+  report('time left: pieces kept from an earlier solve never run', near(left(kept), 10_000 + GAP));
+
+  const two = newTally();
+  notePlan(two, 0, planOf([{ c: 0, id: 'a', ev: false, q: 0 }, { c: 1, id: 'b', ev: false, q: 0 }], new Map(), 0), 0);
+  const part = (o) => loadLeft(sizes, two.plans, two, 1, 0, 0, o);
+  report('time left: only the group ahead is waited for', near(part({ only: true }), 10_000 + GAP), String(part({ only: true })));
+  report('time left: else its every pass, then the others', near(part({}), 10_000 * (1 + 0.77 + 0.57 + 0.46) + 4 * GAP + 20_000 + GAP), String(part({})));
+
+  const store = new Map();
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  report('no pace timed: FIRST_PACE and LATER_GUESS, the old key ignored', loadPace().solve === FIRST_PACE && FIRST_PACE === 1.6 && loadPace().later === 0.6, JSON.stringify(loadPace()));
-  rememberPace({ solve: 1.2, later: 0.5, lateRate: 0 });
-  report('a timed pace is read back from the -v2 key', loadPace().solve === 1.2 && loadPace().later === 0.5 && store.has('anitabuilder-load-pace-v2'));
+  report('speed: 1 with no load timed', startSpeed() === 1);
+  const kinds = [];
+  for (const x of [1.5, 0.1, 40]) {
+    const r = sent();
+    ids.forEach((p, i) => notePiece(r, 0, p, 0, x * size[i], 0));
+    rememberSpeed(sizes, r);
+    kinds.push(startSpeed());
+  }
+  report('speed: the last long load\'s, within 0.5 to 5', near(kinds[0], 1.5) && kinds[1] === 0.5 && kinds[2] === 5, kinds.join(' '));
 }
 
 console.log(results.every(Boolean) ? 'load-bar-model PASSED' : 'load-bar-model FAILED');

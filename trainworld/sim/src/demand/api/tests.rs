@@ -12,6 +12,18 @@ pub(super) fn small_pack() -> (String, Vec<u8>) {
     pack::write(&city)
 }
 
+/// The small pack's everyday trips, its errands and leisure where `api`'s jobs are.
+fn small_everyday(api: &DemandApi) -> crate::demand::everyday::EverydayApi {
+    let (h, mut b) = small_pack();
+    let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
+    for name in ["errand_jobs", "leisure_jobs"] {
+        let offset = b.len();
+        b.extend(api.city.jobs.iter().flat_map(|v| v.to_le_bytes()));
+        h["arrays"].as_array_mut().unwrap().push(serde_json::json!({"name": name, "dtype": "f32", "per": "cell", "count": api.city.len(), "offset": offset}));
+    }
+    crate::demand::everyday::EverydayApi::new(&h.to_string(), &b).unwrap()
+}
+
 /// The small pack and two crossing lines.
 pub(super) fn small() -> (DemandApi, Vec<f32>, Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>, Vec<f32>) {
     let (h, b) = small_pack();
@@ -404,6 +416,34 @@ fn uncrowded_rounds_repeat_the_estimate_exactly() {
     let free = crowded.seg(0);
     crowded.crowd(0);
     assert_ne!(crowded.seg(0), free, "a crowded network moves in a round");
+}
+
+/// docs/demand-runtime.md "Solving clusters": `rests` says ahead of a crowding round whether it runs a pass. Yes: the
+/// round leaves every load the same to the bit; no, on a crowded network: it moves them. Commutes and everyday trips.
+#[test]
+fn a_piece_that_rests_keeps_its_loads_in_the_next_round() {
+    let bits = |v: Vec<Vec<f32>>| v.concat().iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    macro_rules! check {
+        ($api:expr, $cars:expr, $times:expr, $rests:expr) => {{
+            let mut api = $api;
+            let (_, xy, n, stops, times, tph, _) = small();
+            api.set_network(&xy, &n, &stops, &times, &tph, $cars).unwrap();
+            assert!(!api.rests(0, &[]), "nothing solved yet");
+            assert!(api.solve(0));
+            let was = vec![api.seg(0), api.board(0), api.alight(0)];
+            assert!(was[0].iter().any(|&v| v > 0.0));
+            let total: Vec<f32> = was.concat().iter().map(|v| v * $times).collect();
+            assert_eq!(api.rests(0, &total), $rests);
+            assert_eq!(api.rests(0, &total), $rests, "asking changes nothing");
+            assert!(api.crowd_with_external(0, &total));
+            assert_eq!(bits(vec![api.seg(0), api.board(0), api.alight(0)]) == bits(was), $rests);
+            assert!(api.rests(0, &total), "settled: priced on these loads already");
+        }};
+    }
+    check!(small().0, &[400.0, 400.0], 1.0, true);
+    check!(small().0, &[10.0, 8.0], 50.0, false);
+    check!(small_everyday(&small().0), &[400.0, 400.0], 1.0, true);
+    check!(small_everyday(&small().0), &[10.0, 8.0], 50.0, false);
 }
 
 /// T-124: a change to one level's trains keeps the other levels' periods, and re-solving
@@ -1995,14 +2035,7 @@ fn commute_lengths_match_two_times_gravity_total() {
     let homes: f64 = (0..z.n).map(|i| z.pop[i] * api.home_k[i] as f64).sum();
     let jobs: f64 = (0..z.n).map(|i| z.jobs[i] * api.work_k[i] as f64).sum();
     assert!((homes / total - 1.0).abs() < 1e-4 && (jobs / total - 1.0).abs() < 1e-4, "{homes} {jobs} {total}");
-    let (h, mut b) = small_pack();
-    let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
-    for name in ["errand_jobs", "leisure_jobs"] {
-        let offset = b.len();
-        b.extend(api.city.jobs.iter().flat_map(|v| v.to_le_bytes()));
-        h["arrays"].as_array_mut().unwrap().push(serde_json::json!({"name": name, "dtype": "f32", "per": "cell", "count": api.city.len(), "offset": offset}));
-    }
-    let e = crate::demand::everyday::EverydayApi::new(&h.to_string(), &b).unwrap();
+    let e = small_everyday(&api);
     assert!(e.totals.iter().sum::<f64>() > 0.0);
     assert!((0..e.totals.len()).all(|k| e.lens[k * 6 * N_LEN..][..cut].iter().all(|&v| v == 0.0)));
 }
