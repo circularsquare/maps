@@ -75,7 +75,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | on master 12-27 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | landed (68319932f) | |
 | 4 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md): her yes to both rules 12-27; read again on master and looked at a second time 12-27; in review with two fixes 12-27 | nothing | T-7985; not T-7996, T-7997, T-7998 or T-7999 (params.rs) |
 | on master 12-27 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | landed (d0cdb6ddb) | |
-| 5 | T-7795 the switch goes: the new rules are the only ones (notes/T-7795-plan.md, written 12-27) | T-7883; its check; Anita on games kept at the "next" address (asked 12-27) | T-8004 (own tree); not T-7999, T-8002 |
+| 5 | T-7795 the switch goes: the new rules are the only ones (notes/T-7795-plan.md, written 12-27) | T-7883 and the four trees its plan names; checked, fixes in; Anita has no games at the "next" address to keep (12-27: "no") | T-8004 (own tree); not T-7999, T-8002 |
 | 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7883, T-7795; checked, fixes in | T-7995 |
 | 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997, T-7795; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
 | dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The rule is T-8016 | | |

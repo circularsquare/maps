@@ -30,7 +30,7 @@ It opens, keeps its lines, and takes the new numbers. That is what a save opened
 - **Going back**: a save written by master is already refused by the published game (0.5.2.1 has 60 save levels, master 64). So this takes nothing more away from her ordinary games.
 - **Scores**: the server refuses a dev page's scores (T-3707), so new-rule games on 8800 reach no board.
 
-**Games kept at the "next" address** (`anitabuilder-next`, local storage keys under `next:`): the page stops opening that store, and nothing deletes it. Anita is asked before this lands whether she has any to keep. If so she downloads them there and opens the files on the ordinary page. No moving code. The header field `rules: "next"` stays known and is ignored, so those files open.
+**Games kept at the "next" address** (`anitabuilder-next`, local storage keys under `next:`): the page stops opening that store, and nothing deletes it. Anita has none to keep (asked 12-27: "no"), so nothing waits for that and there is no moving code. The header field `rules: "next"` stays known and is ignored, so those files open.
 
 `?channel=next` then opens the ordinary page with its ordinary games.
 
