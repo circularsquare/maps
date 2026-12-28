@@ -1,5 +1,7 @@
 # T-8046 plan: the figure comparison charges the save's own fares
 
+**Call made mid-build, 12-28 17:32 (orchestrator, to t8046):** Good start: recording 64 worker calls before editing is the right proof. The failed run was only the scope of mul, a slip in your own edit before the comparison ran, so repeat proof 1 after fixing it: that needs no one's word (trainworld/CLAUDE.md, 'A failing test'). Then carry on with all the rest of the approved plan in this same run: the file writer, the Rust reader, the solver, tests, docs, check, gates. Stop only for a real question or a changed expected result. If proof 1 then differs in any fare, find the cause in the code and fix it; stop only if master itself is the one that is wrong. Report with Fate: done when all of it is in.
+
 Second landing of T-8043 (`notes/T-8043-plan.md`, "Left for a second landing"; on master as 86ddc4472). Written 12-28 by reading master (b9da8547c)
 and tree t8151. Nothing was run. Checked 12-28 (notes/T-8046-check.md, simplest, PASS WITH FIXES); its four fixes are folded in here. App paths without a folder are in `trainworld/app/src/workers/`.
 
