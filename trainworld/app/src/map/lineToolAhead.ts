@@ -156,6 +156,7 @@ export function lineGuess(op: EditOp): Show | null {
     case "lineLook":
       return op.colour === undefined ? null : { colours: new Map([[op.line, rgb(op.colour)]]) };
     case "lineType": return fields(op.line, { type: op.type });
+    case "lineTypes": return { fields: new Map(op.lines.map((id) => [`line:${id}`, { type: op.type }])) };
     case "lineOneWay": return fields(op.line, { oneWay: op.oneWay });
     case "lineExact": return fields(op.line, { exact: op.on });
     case "lineFareDist": return fields(op.line, { fareDist: op.dist });

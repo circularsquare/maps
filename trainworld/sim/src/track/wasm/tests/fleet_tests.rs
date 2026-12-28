@@ -650,6 +650,119 @@ fn t7691_a_lines_type_follows_its_stops_and_pick() {
         assert_eq!(a.undo(), 0);
         runs(&mut a, 20, train);
     }
+
+    // T-7985: stop-to-stop type comparisons, car limits, batch switch undo and car quote.
+    faster_lines_checks_stop_spacing_and_car_limit();
+    set_line_types_batch_undo_and_cars_quote();
+}
+
+fn lay_corridor(a: &mut TrackApi, y: f64, xs: &[f64], kind: TrackKind, platform: u16) -> Vec<u32> {
+    a.set_route_kind(kind as u8);
+    a.set_design_speed(kind.spec().v_cap_kmh);
+    let mut nodes = Vec::with_capacity(xs.len());
+    for (i, &x) in xs.iter().enumerate() {
+        if i == 0 { continue; }
+        let from = if i == 1 { [0.0, 0.0, xs[0], y, -1.0] } else { [1.0, nodes[i - 1] as f64, 0.0, 0.0, 0.0] };
+        let ends: Vec<f64> = from.iter().chain([0.0, 0.0, x, y, -1.0].iter()).copied().collect();
+        let before = a.nodes_info().len() / 10;
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "y={y} x={x}: {}", a.issues());
+        if i == 1 {
+            let ni = a.nodes_info();
+            nodes.push(ni[before * 10] as u32);
+        }
+        nodes.push(a.route_end());
+    }
+    nodes.into_iter().enumerate().map(|(i, n)| tool_station(a, n, platform, &format!("S{y}_{i}"))).collect()
+}
+
+fn faster_lines_checks_stop_spacing_and_car_limit() {
+    let mut a = api();
+    a.set_cash(1e8);
+    let add = |a: &mut TrackApi, stops: &[u32], cars: u8, kind: TrainType, name: &str| -> u32 {
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, stops, 2, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{name}: {}", a.issues());
+        if kind != TrainType::Train && kind != TrainType::Tram {
+            assert_eq!(a.set_line_type(id, kind as u8), 0, "{name}: {}", a.issues());
+        }
+        if cars > 0 {
+            assert_eq!(a.set_line_cars(id, cars), 0, "{name}: {}", a.issues());
+        }
+        id
+    };
+
+    let s_close = lay_corridor(&mut a, 0.0, &[0.0, 1000.0, 2000.0], TrackKind::Regular, 300);
+    let train_close = add(&mut a, &s_close, 8, TrainType::Train, "TrainClose");
+    let train_13cars = add(&mut a, &s_close, 13, TrainType::Train, "Train13");
+    let train_one_stop = add(&mut a, &[s_close[0]], 4, TrainType::Train, "OneStop");
+
+    let s_far = lay_corridor(&mut a, 2000.0, &[0.0, 4000.0, 8000.0], TrackKind::Regular, 200);
+    let train_far = add(&mut a, &s_far, 8, TrainType::Train, "TrainFar");
+
+    let mixed_xs = [0.0, 500.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0, 3500.0, 4000.0, 4500.0, 19500.0];
+    let s_mixed = lay_corridor(&mut a, 4000.0, &mixed_xs, TrackKind::Regular, 200);
+    let train_mixed = add(&mut a, &s_mixed, 8, TrainType::Train, "TrainMixed");
+
+    let s_hsr_close = lay_corridor(&mut a, 6000.0, &[0.0, 3000.0, 6000.0], TrackKind::HighSpeed, 200);
+    let hsr_close = add(&mut a, &s_hsr_close, 8, TrainType::HighSpeed, "HsrClose");
+
+    let s_hsr_far = lay_corridor(&mut a, 8000.0, &[0.0, 10000.0, 20000.0], TrackKind::HighSpeed, 200);
+    let hsr_far = add(&mut a, &s_hsr_far, 8, TrainType::HighSpeed, "HsrFar");
+
+    let s_tram = lay_corridor(&mut a, 10000.0, &[0.0, 1000.0, 2000.0], TrackKind::Tram, 80);
+    let tram = add(&mut a, &s_tram, 2, TrainType::Tram, "Tram");
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    let metro = a.faster_lines(TrainType::Train as u8, TrainType::Metro as u8);
+    assert!(metro.contains(&train_close), "1 km Train line should be listed: {metro:?}");
+    assert!(!metro.contains(&train_13cars), "13-car Train line exceeds Metro limit: {metro:?}");
+    assert!(!metro.contains(&train_far), "4 km Train line should not be listed: {metro:?}");
+    assert!(!metro.contains(&train_mixed), "uneven line with 15 km hop should not be listed: {metro:?}");
+    assert!(!metro.contains(&hsr_close), "HighSpeed line never listed in Train->Metro: {metro:?}");
+    assert!(!metro.contains(&tram), "Tram line should not be listed: {metro:?}");
+    assert!(!metro.contains(&train_one_stop), "one-stop line should not be listed: {metro:?}");
+
+    let intercity = a.faster_lines(TrainType::HighSpeed as u8, TrainType::Intercity as u8);
+    assert!(intercity.contains(&hsr_close), "3 km HighSpeed line should be listed against Intercity: {intercity:?}");
+    assert!(!intercity.contains(&hsr_far), "10 km HighSpeed line should not be listed: {intercity:?}");
+    assert!(!intercity.contains(&tram), "Tram line should not be listed: {intercity:?}");
+    assert!(!intercity.contains(&train_one_stop), "one-stop line should not be listed: {intercity:?}");
+}
+
+fn set_line_types_batch_undo_and_cars_quote() {
+    let mut a = api();
+    a.set_cash(1e8);
+    let s1 = lay_corridor(&mut a, 0.0, &[0.0, 1000.0, 2000.0], TrackKind::Regular, 200);
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &s1, 2, 2, 1, 30.0, 180.0, 0, 0, "Close".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_cars(l1, 6), 0);
+
+    let s2 = lay_corridor(&mut a, 3000.0, &[0.0, 8000.0], TrackKind::Regular, 200);
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &s2, 2, 2, 1, 30.0, 180.0, 0, 0, "Long".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_cars(l2, 6), 0);
+    assert_eq!(a.set_auto_headway(l2, 300, 300, 300), 0, "{}", a.issues());
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let fleet_before = a.fleets();
+    let cash_before = a.cash();
+
+    let quote = a.line_types_cars(&[l1, l2], TrainType::Metro as u8);
+    assert!(quote[0] > 0, "switching a long headway line to Metro should need extra cars: {quote:?}");
+    assert_eq!(a.line_type(l1), TrainType::Train as u8);
+    assert_eq!(a.line_type(l2), TrainType::Train as u8);
+    assert_eq!(a.fleets(), fleet_before);
+    assert_eq!(a.cash(), cash_before);
+
+    assert_eq!(a.set_line_types(&[l1, l2], TrainType::Metro as u8), 0, "{}", a.issues());
+    assert_eq!(a.line_type(l1), TrainType::Metro as u8);
+    assert_eq!(a.line_type(l2), TrainType::Metro as u8);
+    assert_eq!(a.fleets()[0], fleet_before[0] + quote[0]);
+    assert!((a.last_train_charge() - quote[0] as f64 * CAR_PRICE).abs() < 1e-6);
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.line_type(l1), TrainType::Train as u8);
+    assert_eq!(a.line_type(l2), TrainType::Train as u8);
 }
 
 #[test]

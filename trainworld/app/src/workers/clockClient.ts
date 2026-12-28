@@ -27,7 +27,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { reshapeSettings, display, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool } from "../game/ui";
+import { reshapeSettings, display, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -279,6 +279,10 @@ export function setHome(place: string | null) {
 /** T-5258: remember that this save has been offered the legacy station redraw modal. */
 export function markLegacyAsked() {
   current?.post({ kind: "legacyAsked" });
+}
+/** T-7985: remember that this save has handled the v0.6 train-type notice/offer. */
+export function markTypesAsked() {
+  current?.post({ kind: "typesAsked" });
 }
 /** T-2124: achievement steps met (game/achievements.ts); the worker keeps each from the first time. */
 export function postAchievements(got: Record<string, Omit<import("./saveFile").Achieved, "at">>) {
@@ -671,6 +675,7 @@ export class ClockClient {
   private fitNext = false;
   private fitState = false;
   private checkLegacyState = false;
+  private checkTypesState = false;
   private pendingChanges: number[] = [];
   private pendingBought: VehiclePurchase | null = null;
   fitNextGame() { this.fitNext = true; }
@@ -1036,6 +1041,10 @@ export class ClockClient {
         this.checkLegacyState = false;
         legacyPromptPending.value = world.value.save.stations.some((s) => s.legacy);
       }
+      if (this.checkTypesState) {
+        this.checkTypesState = false;
+        typesPromptPending.value = true;
+      }
       if (this.pendingChanges.length) {
         loadChanges.value = this.pendingChanges;
         this.pendingChanges = [];
@@ -1257,6 +1266,8 @@ export class ClockClient {
         const realLoad = msg.from !== "new" && opened;
         this.checkLegacyState = realLoad && !msg.skipLegacyPrompt;
         legacyPromptPending.value = false;
+        this.checkTypesState = realLoad && !msg.skipTypesPrompt;
+        typesPromptPending.value = false;
         this.pendingChanges = realLoad ? msg.changes ?? [] : [];
         loadChanges.value = [];
         this.pendingBought = realLoad ? msg.bought ?? null : null;

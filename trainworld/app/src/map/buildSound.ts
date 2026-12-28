@@ -28,7 +28,7 @@ function soundOf(i: Intent): BuildSound | null {
       const s = world.peek()?.save.stations.find((x) => x.num === i.node);
       return s && s.length !== i.platform ? "pop" : null;
     }
-    case "setTrainCount": case "setHeadway": case "nudgeRow": case "resetMoves": case "lineCars": case "lineType": case "lineOneWay": case "lineExact": case "lineLimit":
+    case "setTrainCount": case "setHeadway": case "nudgeRow": case "resetMoves": case "lineCars": case "lineType": case "lineTypes": case "lineOneWay": case "lineExact": case "lineLimit":
     case "setStops": case "toggleStop": case "oneWayStop": case "platformStop": case "dropExactStop": case "addExactStopAfter": case "dropStop": case "endLineAt": case "stopPassed": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "groupMembers":
     case "busSpacing": case "busHand": case "busHandStop": case "busBrt": case "busSize": // T-2940: a bus line's stops, as a train line's
     case "addTrack": case "addPoint": case "edgesLevel": case "edgesKind": case "flying": case "discardMoveGroup":

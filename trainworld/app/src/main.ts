@@ -25,7 +25,7 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -881,7 +881,7 @@ window.addEventListener("keydown", (e) => {
   // node or corner being dragged goes back (T-093, T-064); a half-drawn route is dropped, and the
   // next Esc leaves the tool (tools.key); with no tool on, the selection clears, then the diagram closes (below).
   if (e.key === "Escape" && ask.peek()) {
-    if (!ask.peek()?.update) ask.value = null;
+    dismissAsk();
     e.preventDefault();
     return;
   }
@@ -1214,7 +1214,7 @@ if (DEBUG) {
       if (anyPending()) reasons.push("an edit not shown yet");
       return reasons;
     },
-    startup, legacyPromptPending, loadChanges, today,
+    startup, legacyPromptPending, typesPromptPending, loadChanges, today,
     invariants: invariantRows,
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
     figures: { peaks: figuresPeaks, stopped: figuresStopped, why: figuresWhy }, // T-3314, T-7172: the longest quiet seen, and the notice's signals

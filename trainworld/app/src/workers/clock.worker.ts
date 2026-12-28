@@ -1068,6 +1068,13 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       saves.dirty = true;
     }
   },
+  typesAsked: () => {
+    if (!cs.typesAsked) {
+      cs.typesAsked = true;
+      saves.dirty = true;
+      void autosave(); // persist immediately so closing the tab soon after answering does not re-ask
+    }
+  },
   lineNotes: (msg) => {
     let added = false;
     for (const [id, v] of Object.entries(msg.notes)) if (!cs.lineNotes.has(id)) { cs.lineNotes.set(id, v); added = true; }

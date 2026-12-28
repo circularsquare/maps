@@ -994,6 +994,28 @@ pub fn widen(raw: &[[f64; 2]], len: f64, half: f64) -> Vec<[f64; 2]> {
     out
 }
 
+/// The track kind `kind` is built for (None for boats).
+pub fn own_track(kind: TrainType) -> Option<TrackKind> {
+    use TrainType::*;
+    match kind {
+        Train | Metro | Intercity => Some(TrackKind::Regular),
+        HighSpeed => Some(TrackKind::HighSpeed),
+        Tram => Some(TrackKind::Tram),
+        SmallBoat | MediumBoat | LargeBoat => None,
+        // Dedicated track families already say which train runs on them.
+        own => Some(TrackKind::ALL.into_iter().find(|k| TrainType::of_line(k.spec().family, Train) == own).unwrap()),
+    }
+}
+
+/// Time from stop to stop on straight level track at the lower of the type's and its own track's
+/// top speed, one stop's wait included.
+pub fn stop_to_stop_s(kind: TrainType, metres: f64) -> f64 {
+    let s = kind.spec();
+    let v = s.top_kmh / 3.6;
+    let limit = own_track(kind).map_or(v, |k| v.min(k.v_cap()));
+    run(&[[0.0, limit]], &[0.0, metres], &[], &[0.0; 2], &[], s.motion()).duration + f64::from(s.dwell_s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -318,13 +318,52 @@ impl TrackApi {
     /// are all train stations. It buys the cars the line needs beyond the spare ones of that type's fleet; the ones it ran
     /// stay as spares.
     pub fn set_line_type(&mut self, id: u32, code: u8) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        let pick = TrainType::PICKS.into_iter().find(|&t| t as u8 == code);
-        let Some(pick) = pick.filter(|&t| d.bus.is_none() && d.ferry.is_none() && (t == TrainType::Train || self.w.net.stops_family(&d.stops) == 0)) else {
-            return self.refuse(Issue::LineSchedule { line: id });
-        };
-        d.pick = pick;
-        self.run(Op::Line { id, data: Some(d) })
+        self.set_line_types(&[id], code)
+    }
+    /// Pick the type of train for several lines in one undo step (`Op::Batch`).
+    pub fn set_line_types(&mut self, ids: &[u32], code: u8) -> u32 {
+        if ids.is_empty() { return 0; }
+        match self.line_types_batch(ids, code) {
+            Ok(op) => self.run(op),
+            Err(issue) => self.refuse(issue),
+        }
+    }
+    /// Cars `set_line_types(ids, code)` would buy beyond what the game owns, by fleet (`FLEET_ROWS`).
+    pub fn line_types_cars(&mut self, ids: &[u32], code: u8) -> Vec<u32> {
+        self.pay_owed();
+        if ids.is_empty() { return vec![]; }
+        let Ok(op) = self.line_types_batch(ids, code) else { return vec![] };
+        self.batch_quote(op, &super::crossovers::MovedCrossovers::default(), None)
+            .map_or_else(Vec::new, |(_, buy)| buy.to_vec())
+    }
+    /// Ids of built lines running `from` that `to` would cover from first stop to last sooner on straight level track
+    /// and whose trains fit `to`'s car limit.
+    pub fn faster_lines(&self, from: u8, to: u8) -> Vec<u32> {
+        let Some(from) = TrainType::ALL.into_iter().find(|&t| t as u8 == from) else { return vec![] };
+        let Some(to) = TrainType::ALL.into_iter().find(|&t| t as u8 == to) else { return vec![] };
+        let max_cars = u32::from(to.spec().max_cars);
+        let net = &self.w.net;
+        let mut out = vec![];
+        for (i, s) in self.w.svc.lines.iter().enumerate() {
+            let id = i as u32;
+            if !s.built || !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || net.line_type(id) != from || s.cars > max_cars {
+                continue;
+            }
+            let stops = &s.runs[0].stop_s;
+            if stops.len() < 2 {
+                continue;
+            }
+            let (mut t_from, mut t_to) = (0.0, 0.0);
+            for w in stops.windows(2) {
+                let d = (w[1] - w[0]).max(0.0);
+                t_from += profile::stop_to_stop_s(from, d);
+                t_to += profile::stop_to_stop_s(to, d);
+            }
+            if t_to < t_from {
+                out.push(id);
+            }
+        }
+        out
     }
     /// Per stretch between stops of run 0 (T-817): the highest speed the trains reach there, the
     /// highest the limits allow, km/h, and what sets that limit: 0 the trains' top speed, 1 the
@@ -473,6 +512,22 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    fn line_type_op(&self, id: u32, code: u8) -> Result<Op, Issue> {
+        let Some(mut d) = self.w.net.line_data(id) else { return Err(Issue::NoSuchLine { line: id }) };
+        let pick = TrainType::PICKS.into_iter().find(|&t| t as u8 == code);
+        let Some(pick) = pick.filter(|&t| d.bus.is_none() && d.ferry.is_none() && (t == TrainType::Train || self.w.net.stops_family(&d.stops) == 0)) else {
+            return Err(Issue::LineSchedule { line: id });
+        };
+        d.pick = pick;
+        Ok(Op::Line { id, data: Some(d) })
+    }
+
+    fn line_types_batch(&self, ids: &[u32], code: u8) -> Result<Op, Issue> {
+        let ops: Result<Vec<Op>, Issue> = ids.iter().map(|&id| self.line_type_op(id, code)).collect();
+        let ops = ops?;
+        Ok(if ops.len() == 1 { ops.into_iter().next().unwrap() } else { Op::Batch(ops) })
+    }
+
     fn kept_unbuilt(&mut self) -> f64 {
         self.kept_now();
         let [total, built] = self.kept.costs(&self.w);

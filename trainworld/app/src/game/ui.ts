@@ -456,7 +456,7 @@ const NETWORK_VIEWS = new Set(["line", "group", "busStop", "station", "track", "
 export function closeNetworkView() {
   if (NETWORK_VIEWS.has(selection.peek()?.kind ?? "")) selection.value = null;
 }
-export type AskRow = { icon: keyof typeof Icon; text: string; lines: number[]; stations?: number[] };
+export type AskRow = { icon: keyof typeof Icon; text: string; lines: number[]; stations?: number[]; limit?: number };
 /** A question waiting in a centered modal (T-096/T-113: removing something
  * constructed): `run` on the yes button, `stay` (if any) on the no button or Esc. `lines`: a row each
  * under the text, after the line's bullet (T-859: what a removal does to lines). */
@@ -467,13 +467,23 @@ type AskBase = {
   alt?: { label: string; run: () => void };
   plain?: boolean;
   safe?: boolean;
+  locked?: boolean;
   lines?: { line: number; text: string }[];
   update?: { rows: AskRow[]; redraw?: string };
 };
 export type AskPrompt = AskBase & ({ yes: string; run: () => void } | { yes?: undefined; run?: undefined });
 export const ask = signal<AskPrompt | null>(null);
+/** Dismiss the open confirmation modal, calling its `stay` callback. Unless `force`, a `locked` dialog stays open. */
+export function dismissAsk(force = false) {
+  const q = ask.peek();
+  if (!q || (q.locked && !force)) return;
+  ask.value = null;
+  q.stay?.();
+}
 /** T-5226: a loaded save has legacy unfaced anchor stations; once the game is ready, offer to update them for free. */
 export const legacyPromptPending = signal(false);
+/** T-7985: a loaded pre-0.6 save has not yet had its train-type notice/offer checked. */
+export const typesPromptPending = signal(false);
 export const loadChanges = signal<number[]>([]);
 /** The cars a game bought as it opened, until the notice says so. */
 export const loadBought = signal<VehiclePurchase | null>(null);

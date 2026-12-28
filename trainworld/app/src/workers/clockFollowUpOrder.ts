@@ -87,6 +87,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   guide: "flush",
   home: "flush",
   legacyAsked: "flush",
+  typesAsked: "flush",
   wholeState: "flush",
   diagram: "flush",
   diagramCut: "flush",

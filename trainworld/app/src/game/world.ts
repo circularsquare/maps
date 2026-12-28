@@ -255,7 +255,7 @@ export function refusalText(op: EditOp, issues: string[]): string {
 /** What a refused-for-money edit would have paid for: line edits cost vehicles only, track edits construction. An edit
  * that names no line names no vehicle. */
 function buysOf(op: EditOp): Buys | undefined {
-  const buys = TRAITS[op.op].buys, line = (op as { line?: number }).line;
+  const buys = TRAITS[op.op].buys, line = (op as { line?: number }).line ?? (op as { lines?: number[] }).lines?.[0];
   return buys !== "trains" ? buys : line === undefined ? undefined : lineVehicle(line);
 }
 

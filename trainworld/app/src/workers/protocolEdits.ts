@@ -315,6 +315,7 @@ export type EditOp =
   /** a line's train length in cars, 0 for the most its shortest platform fits (T-733) */
   | { op: "lineCars"; line: number; cars: number }
   | { op: "lineType"; line: number; type: TrainType }
+  | { op: "lineTypes"; lines: number[]; type: TrainType }
   | { op: "lineOneWay"; line: number; oneWay: boolean }
   /** T-2987: a rail line's speed limit in km/h, 0 for none */
   | { op: "lineLimit"; line: number; kmh: number }
@@ -444,6 +445,8 @@ export type ToClock =
   | { kind: "home"; home: string | null }
   /** T-5258: the legacy station redraw modal has been offered for this save */
   | { kind: "legacyAsked" }
+  /** T-7985: the v0.6 train-type notice/offer has been handled for this save */
+  | { kind: "typesAsked" }
   /** T-1029: the client could not take a state as changes to the last: post the next whole */
   | { kind: "wholeState" }
   /** T-2159: the network diagram is shown (its graph follows every network state) or hidden */
@@ -618,6 +621,8 @@ export type ToClock =
         | { what: "lineNudges"; line: number; weekend?: boolean }
         | { what: "lineMoveCount"; line: number }
         | { what: "lineAutospace"; line: number }
+        | { what: "fasterLines"; from: TrainType; to: TrainType }
+        | { what: "lineTypesCars"; lines: number[]; type: TrainType }
         | { what: "lineDaily"; line: number; weekend?: boolean }
         | { what: "trainRoom"; line: number; share?: number; run: number; dep: number }
         | { what: "lineMarks"; line: number }

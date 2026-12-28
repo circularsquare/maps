@@ -353,6 +353,7 @@ export const cs = {
   guideWanted: false,
   home: undefined as string | undefined,
   legacyAsked: false,
+  typesAsked: false,
   pageModded: [] as string[],
   modded: undefined as string[] | undefined,
   borders: {} as Record<string, number>,
