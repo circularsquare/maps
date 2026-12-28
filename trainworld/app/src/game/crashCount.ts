@@ -66,4 +66,12 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
   effect(() => { const why = figuresWhy.value; if (why) report("figures", why); });
   effect(() => { const line = demandRecovered.value; if (line) report("recovered", failureLine(line)); });
   effect(() => { if (startFilesRetried.value) report("files", "start files in after another try"); });
+  // page-start.js's note that the page's own files failed or ran late, on this load or the one before it
+  try {
+    const page = sessionStorage.getItem("tw-page-start");
+    sessionStorage.removeItem("tw-page-start");
+    if (page) report("page", failureLine(`page files: ${page}`));
+  } catch {
+    // storage refused: such a start goes uncounted
+  }
 }

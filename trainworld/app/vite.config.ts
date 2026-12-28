@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { oneNear } from "./src/game/oneNear";
+import { isRtl, LANGS } from "./src/i18n/intl";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // TW_PACKS: a frozen copy instead (pipeline/freeze.py build, T-928)
@@ -390,6 +391,31 @@ function asciiWorkerAssets(): Plugin {
   };
 }
 
+/** page-start.js inline at index.html's marker, with its two texts in every language. */
+function pageStart(): Plugin {
+  const marker = "<!--page-start-->";
+  return {
+    name: "tw-page-start",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
+        const texts = Object.fromEntries(LANGS.map((lang) => {
+          const m = JSON.parse(readFileSync(resolve(here, `src/i18n/messages/${lang}.json`), "utf8")) as Record<string, string | undefined>;
+          const said = m["clockClient.startTimeout"], button = m["demandStopped.reload"];
+          if (!said || !button) throw new Error(`page-start.js: ${lang}.json lacks one of its two texts`);
+          return [lang, [said, button, isRtl(lang) ? "rtl" : "ltr"]];
+        }));
+        const script = readFileSync(resolve(here, "page-start.js"), "utf8").replace(/^\s*\/\/.*\r?\n/gm, "")
+          .replace("__TEXTS__", () => JSON.stringify(texts).replace(/</g, "\\u003c"));
+        if (!html.includes(marker)) throw new Error(`page-start.js: index.html has no ${marker}`);
+        // the website's Jekyll reads these as its own
+        if (/\{\{|\{%/.test(script)) throw new Error("page-start.js: the inline script holds {{ or {%");
+        return html.replace(marker, () => `<script>\n${script}</script>`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // Served under /trainworld/ by maps/serve.py, so every URL in the build must be relative.
   base: "./",
@@ -400,5 +426,5 @@ export default defineConfig({
   // T-682: the real-network layer reads noritetsu's tiles beside the game (map/realNetwork.ts); 8800 serves them
   // at /noritetsu/ and sends no CORS headers, so the dev server passes the path through
   server: { proxy: { "/noritetsu": "http://localhost:8800" } },
-  plugins: [packs(), buildStamp(), demandKey(), sharedRegistry(), marketAssets(), asciiWorkerAssets()],
+  plugins: [packs(), pageStart(), buildStamp(), demandKey(), sharedRegistry(), marketAssets(), asciiWorkerAssets()],
 });

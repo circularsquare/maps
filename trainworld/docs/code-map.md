@@ -230,6 +230,7 @@ Vite 8 + TypeScript 7 + MapLibre GL 6.13 + Preact 11 signals (no Vite TSX plugin
 Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 - `src/main.ts`: wires map, workers, UI, URL switches
+- `page-start.js`: inline in the page; one reload, then a message, when its own files fail or hang
 - `src/perfFlags.ts`: `?perfOff=...` A/B switches
 - `src/same.ts`: `sameNumbers` (`Object.is` each) and `sameBytes` (bit for bit), the one copy of each
 - `src/video.tsx`: video recording overlay entry

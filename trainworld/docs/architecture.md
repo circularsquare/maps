@@ -674,6 +674,15 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   (`game/boundaries.ts`). The clock worker is ready without any water mask: masks, outlines, place
   lists and boundaries are fetched per zone as the view, track or a search needs them (T-302,
   T-400, T-404; docs/zones.md 6).
+  **The page's own files** [T-8049] (main.ts and what it imports, the stylesheet) are answered for by
+  `app/page-start.js`, inline in the page ahead of its content policy (`vite.config.ts` `pageStart`), until
+  `startLoadingGate` hands over to the watchdog and the failure screen. Only files under the page's own folder
+  count, so another site's or an extension's changes nothing. A failed one gets one reload (the
+  script's after 1 s, the stylesheet's at once, since the game's scripts don't wait for it); after a reload, or offline,
+  the page shows "did not finish downloading" with a Reload page button. A start with no answer for 90 s
+  shows the same without stopping the download. The next load that gets in counts it (`game/crashCount.ts`).
+  The unstyled game runs on behind that message, so index.html itself holds `#map { contain: size }`: the map
+  sizes its canvases from `#map`, and a `#map` sized by its canvases grows them without end.
   A download the game waits on gives up after 45 s with no headers or no byte of its body (the
   account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`, T-3313), so a
   connection that died without an error fails like any other instead of holding every solve or sync
