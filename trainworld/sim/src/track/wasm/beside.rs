@@ -81,8 +81,8 @@ impl TrackApi {
         let level = Lv::of_levels(ends[9]);
         let line_at = |s: f64| line_at(&f, side, spacing, k, s);
         let exact = (da - gap).abs() < 0.05;
-        // T-5437: an open-ground start `beside_start` placed is never moved: on this run's line it runs along it, beside
-        // another run (past a junction) it comes in like any start off the line
+        // T-5437: an open-ground start `beside_start` placed for this route's `spacing` is not moved again: on this run's
+        // line it runs along it, beside another run (past a junction) it comes in like any start off the line
         let pinned = !a.2 && self.beside_from.is_some();
         let on_line = if pinned { exact } else { (da - gap).abs() <= gap / 2.0 || !a.2 && da <= gap * 3.0 };
         let start_on = on_line && (a.2 || exact);
@@ -219,8 +219,8 @@ impl TrackApi {
     }
 
     /// T-5437: `route_op` with a start placed beside track (`set_route_beside`'s `from_edge`) moved onto the line there
-    /// first, so every way the route is then laid starts from that one spot. `beside_from` stays set while `route_op`
-    /// runs only if it placed one, for `beside_ends` to keep it there.
+    /// first, so every way the route is then laid starts from that one spot, the gap being that of the stretch to the
+    /// end. `beside_from` stays set while `route_op` runs only if it placed one, for `beside_ends` to keep it there.
     pub(super) fn route_op_placed(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         let to = self.route_beside.filter(|_| pis.is_empty());
         let placed = self.beside_from.and_then(|from| {
@@ -302,10 +302,12 @@ impl TrackApi {
     }
 
     /// How far from the run of track holding `ea` and `eb` (or through `eb` when they don't connect)
-    /// a route of `tracks` is drawn beside it, m (`route_pitch` between their nearest tracks).
+    /// a route of `tracks` is drawn beside it, m: `route_pitch` from the outermost track on `side` (`start_side_on`'s)
+    /// of the pieces from `ea` to `eb`.
     pub(super) fn beside_gap(&self, ea: u32, eb: u32, side: f64, tracks: u8) -> f64 {
-        let run = self.beside_pieces(ea, eb, side).map(|r| (r, ea)).or_else(|| Some((self.beside_pieces(eb, eb, 0.0)?, eb)));
-        let near_outer = run.map_or(0.0, |(r, on)| self.run_outer(&r, on));
+        // `side` is by `ea`'s direction, which says nothing about a run not holding `ea`
+        let run = self.beside_pieces(ea, eb, side).map(|r| (r, ea, side)).or_else(|| Some((self.beside_pieces(eb, eb, 0.0)?, eb, 0.0)));
+        let near_outer = run.map_or(0.0, |(r, on, side)| self.run_outer(&r, on, eb, side));
         let new_outer = outer_offset_at(tracks as usize, self.route_pitch);
         pair_gap(self.route_pitch, near_outer, new_outer)
     }
@@ -349,11 +351,21 @@ impl TrackApi {
         asides.into_iter().map(|a| a - base).collect()
     }
 
-    /// The outermost track of `run` from the line `beside_run` gives it, `on`'s, m.
-    fn run_outer(&self, run: &[(u32, bool)], on: u32) -> f64 {
-        run.iter().zip(self.run_asides(run, on)).fold(0.0, |out, (&(e, rev), aside)| {
+    /// How far the outermost track of `run`'s pieces from `on` to `to` lies from the line `beside_run` gives it, `on`'s,
+    /// m: on `side` of `on` (+1 left a->b), or either side where 0.
+    fn run_outer(&self, run: &[(u32, bool)], on: u32, to: u32, side: f64) -> f64 {
+        let at = |e: u32| run.iter().position(|r| r.0 == e);
+        let i = at(on).unwrap_or(0);
+        let j = at(to).unwrap_or(i);
+        let side = if run.get(i).is_some_and(|r| r.1) { -side } else { side };
+        let asides = self.run_asides(run, on);
+        (i.min(j)..=i.max(j)).fold(0.0, |out, k| {
+            let ((e, rev), aside) = (run[k], asides[k]);
             let recs = &self.w.net.edge_recs[e as usize];
-            (0..recs.n() as usize).map(|s| (recs.slot_off_m(s).on_copy(!rev).own_line_m() + aside).abs()).fold(out, f64::max)
+            (0..recs.n() as usize)
+                .map(|s| recs.slot_off_m(s).on_copy(!rev).own_line_m() + aside)
+                .map(|v| if side == 0.0 { v.abs() } else { v * side })
+                .fold(out, f64::max)
         })
     }
 
@@ -477,8 +489,8 @@ const JOIN_RADIUS_REL: f64 = 0.01;
 const JOIN_KINK_RAD: f64 = 1e-4;
 
 /// The line's point at chainage `s` along alignment `f`, `spacing` to `side` of it (`k` plane units per ground
-/// m): the one rule placing a start, an end and every point between, so a start put on the line stays there however
-/// the end moves.
+/// m): the one rule placing a start, an end and every point between. `spacing` is the stretch's (`beside_gap`), so an
+/// end dragged past a wider part moves the whole line out, its start too, on the same side.
 fn line_at(f: &geom::Fit, side: f64, spacing: f64, k: f64, s: f64) -> (f64, f64) {
     let (x, y, th) = geom::pos_at(&f.pieces, s);
     let o = side * spacing * k;

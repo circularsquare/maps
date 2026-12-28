@@ -458,7 +458,7 @@ fn t7617_joints_whose_lines_do_not_meet() {
                 let (p, q) = (m.rail(e, 0, 0), m.rail(e, 0, 1));
                 assert!((p.1 - q.1).abs() < 0.01, "{tag}, beside from {x0}: {p:?} to {q:?} is not along the track");
                 let gap = p.1 * side - near(&m, x0, a).max(near(&m, x1, b));
-                // (more on the side a track was deleted from: the gap is taken from the outermost track on either side)
+                // (up to a track more where a wider part of the stretch lies on that side)
                 assert!(gap > 3.99 && gap < 8.01, "{tag}, beside from {x0}: {gap:.3} m from the track");
                 assert_eq!(m.a.undo(), 0, "{tag}");
             }

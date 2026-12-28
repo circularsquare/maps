@@ -51,6 +51,34 @@ fn beside_start_stays_put() {
     let pv = s.preview_route(&[0.0, 0.0, 800.0, 10.0, 0.0, 0.0, 0.0, 3000.0, 10.0, 0.0], &[], 1, false);
     assert_eq!(pv[0], 1.0, "single beside single: {}", s.issues());
     assert!((first(&pv).1 - 4.0).abs() < 0.01, "single beside single at {:?}", first(&pv));
+
+    // T-6906: with a passing track on one side of a station, each side is measured from its own outermost track, and
+    // only along the stretch beside; whichever way the track was drawn
+    for (x0, x1) in [(0.0, 6000.0), (6000.0, 0.0)] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_route_tangent(true);
+        a.set_track_spacing(4.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, x0, 0.0, 0.0, 0.0, 0.0, x1, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e = live(&a)[0];
+        assert_eq!(a.add_station(2, e, 1000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+        let m = a.last_stations()[0];
+        assert_eq!(a.add_passing_tracks(&[m]), 0, "{}", a.issues());
+        // passing tracks lie both sides: take off the one on the -y side
+        let at = |a: &TrackApi, x: f64| super::test_util::scenes::piece_near(a, x, 0.0);
+        let st = at(&a, 1000.0);
+        let low = (0..4).find(|&s| a.w.net.track_pos_at(st, a.w.net.edge_recs[st as usize].recs()[s].key, a.w.net.project(st, 1000.0, 0.0).0).1 < -5.0);
+        assert_eq!(a.delete_station_track(&[st], &[low.expect("a track 6 m out") as u8], &[], m), 0, "{}", a.issues());
+        let (st, far) = (at(&a, 1000.0), at(&a, 4000.0));
+        assert!(st != far && a.w.net.edge_recs[st as usize].n() == 3 && a.w.net.edge_recs[far as usize].n() == 2, "{:?}", live(&a).iter().map(|&p| (p, a.w.net.node_x[a.w.net.edge_a[p as usize] as usize], a.w.net.node_x[a.w.net.edge_b[p as usize] as usize], a.w.net.edge_recs[p as usize].n())).collect::<Vec<_>>());
+        for (piece, x, plus, minus) in [(st, 1000.0, 10.0, 6.0), (far, 4000.0, 6.0, 6.0)] {
+            for y in [1.0, -1.0] {
+                let side = a.start_side_on(piece, &[0.0, 0.0, x, 20.0 * y, 0.0]);
+                let want = if y > 0.0 { plus } else { minus };
+                let gap = a.beside_gap(piece, piece, side, 1);
+                assert!((gap - want).abs() < 1e-6, "drawn from {x0}, at {x}, y side {y}: {gap} m, not {want}");
+            }
+        }
+    }
 }
 
 /// The one piece there is, a curve that ramps up and down on it, split by the player's split edit 50 m before the ramp up

@@ -619,8 +619,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   run of track holding the start's piece (`from_edge`) and `to_edge` (walked through plain joints and
   stations, joined across branch nodes between them when they differ — fewest
   pieces, preferring more tracks then the leg toward the start's side — any track count, at most 400 pieces) ends on the line
-  `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus each side's
-  outermost track offset; the run's widest piece decides)
+  `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus the new
+  track's outer offset plus that of the outermost track on the line's own side, over the pieces from the start's to
+  `to_edge`; a passing track on the other side or further along makes no difference, and an end dragged past a wider
+  part moves the whole line out, its start too. Where the start's side is unknown, or the two pieces don't connect
+  (`to_edge` alone then), the largest offset on either side)
   and runs along it, sharing a bundle with the run's pieces between where it starts and ends for any track kind and any track count (T-3949, T-6318, "Quad
   track" above); stations along the run push the new track clear of their platforms through their stored spread (R16),
   matching Add a track: `express_verts` on the run's track as fitted, cut where the route starts and
