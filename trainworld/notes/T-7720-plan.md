@@ -43,24 +43,31 @@ Both switches, the unsplit layout, the separate market set and the non-exact sum
 VERDICT: simplest
 
 ## Production files
-- `trainworld/app/src/workers/demandWorkerNet.ts`
-- `trainworld/app/src/workers/exactSum.ts#SPLIT#SUM_FLAGS`
+- `trainworld/app/src/workers/demandWorkerNet.ts#*`
+- `trainworld/app/src/workers/exactSum.ts#SPLIT`
+- `trainworld/app/src/workers/exactSum.ts#SUM_FLAGS`
 - `trainworld/app/src/workers/demandClient.ts#constructor`
-- `trainworld/app/src/workers/demandClientCores.ts#poolBytes#solvingShare#marketsOfWorkers`
-- `trainworld/app/src/workers/demandClientMemory.ts#marketsOf#marketsMsg#dealPeriods#auxGroups`
-- `trainworld/app/src/workers/demandClientSolve.ts#postSolve#receive`
+- `trainworld/app/src/workers/demandClientCores.ts#poolBytes`
+- `trainworld/app/src/workers/demandClientCores.ts#solvingShare`
+- `trainworld/app/src/workers/demandClientCores.ts#marketsOfWorkers`
+- `trainworld/app/src/workers/demandClientMemory.ts#marketsOf`
+- `trainworld/app/src/workers/demandClientMemory.ts#marketsMsg`
+- `trainworld/app/src/workers/demandClientMemory.ts#dealPeriods`
+- `trainworld/app/src/workers/demandClientMemory.ts#auxGroups`
+- `trainworld/app/src/workers/demandClientSolve.ts#postSolve`
+- `trainworld/app/src/workers/demandClientSolve.ts#receive`
 - `trainworld/app/src/workers/demandClientCache.ts#keyBase`
 - `trainworld/app/src/workers/demandLoadModel.ts#wholeLeft`
-- `trainworld/app/src/workers/demandProtocol.ts`
-- `trainworld/app/src/workers/demandFocus.ts`
-- `trainworld/app/src/workers/demand.worker.ts`
-- `trainworld/app/src/workers/demandWorkerState.ts#newSum#termOf#inOrder`
-- `trainworld/app/src/workers/demandWorkerPlan.ts`
-- `trainworld/app/src/workers/demandWorkerSolve.ts`
+- `trainworld/app/src/workers/demandProtocol.ts#*`
+- `trainworld/app/src/workers/demandFocus.ts#*`
+- `trainworld/app/src/workers/demand.worker.ts#*`
+- `trainworld/app/src/workers/demandWorkerState.ts#newSum`
+- `trainworld/app/src/workers/demandWorkerState.ts#termOf`
+- `trainworld/app/src/workers/demandWorkerState.ts#inOrder`
+- `trainworld/app/src/workers/demandWorkerPlan.ts#*`
+- `trainworld/app/src/workers/demandWorkerSolve.ts#*`
 - `trainworld/app/src/workers/demandWorkerMarket.ts#sendsTable`
-- `trainworld/app/src/workers/demandWorkerTools.ts`
-- `trainworld/app/src/workers/demandWorkerQuery.ts`
-- `trainworld/app/src/workers/demandQueries.ts`
+- `trainworld/app/src/workers/demandWorkerTools.ts#*`
+- `trainworld/app/src/workers/demandWorkerQuery.ts#*`
+- `trainworld/app/src/workers/demandQueries.ts#*`
 - `trainworld/app/src/game/memoryCheck.ts#memoryNeed`
-
-(I wrote the folders from memory of the read. The builder confirms them with one `git grep -n "SPLIT\|SUM_FLAGS"`.)

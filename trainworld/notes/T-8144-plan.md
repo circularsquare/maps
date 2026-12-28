@@ -45,7 +45,10 @@ VERDICT: simplest (`floor_mm` alone is one line, but cures only cause 1)
 
 ## Production files
 - `trainworld/sim/src/track/geom.rs#design_radii`
-- `trainworld/sim/src/track/params.rs#floor_mm#min_centre_radius` (`min_centre_radius` is new)
-- `trainworld/sim/src/track/wasm/stroke.rs#tangent_arc#design_corners`
-- `trainworld/sim/src/track/wasm/draw.rs#route_min_radius#trace_start`
+- `trainworld/sim/src/track/params.rs#floor_mm`
+- `trainworld/sim/src/track/params.rs#min_centre_radius`
+- `trainworld/sim/src/track/wasm/stroke.rs#tangent_arc`
+- `trainworld/sim/src/track/wasm/stroke.rs#design_corners`
+- `trainworld/sim/src/track/wasm/draw.rs#route_min_radius`
+- `trainworld/sim/src/track/wasm/draw.rs#trace_start`
 - `trainworld/sim/src/track/wasm/route.rs#route_op_ramped`
