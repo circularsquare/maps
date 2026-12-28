@@ -125,7 +125,7 @@ fn passing_tracks_let_the_express_by() {
     let free = |l: u32| w.svc.lines[l as usize].runs[0].free.duration / 60.0;
     eprintln!("free: local {:.1} min, express {:.1} min", free(local), free(express));
     // without them, timetabled just ahead of a local (T-2419): every 12 minutes each it still catches
-    // the local ahead and loses most of its 10.7 minute gain; with locals every 30 most trips get
+    // the local ahead and loses most of its 14.2 minute gain; with locals every 30 most trips get
     // through first
     for (lev, most) in [(HIGH, 8.0), (MEDIUM, 2.0)] {
         eprintln!("level {lev} without: local +{:.1?} express +{:.1?}", over(&w, local, lev), over(&w, express, lev));
