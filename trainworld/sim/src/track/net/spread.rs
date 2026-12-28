@@ -720,30 +720,23 @@ impl Network {
         built.get(i) == Some(&true) && tracks[i].recs().iter().any(|r| r.key == key && !r.planned)
     }
 
+    pub(crate) fn pushes_differ(old: &[Push], new: &[Push]) -> bool {
+        if old.len() != new.len() { return true; }
+        let by_span = |a: &Push, b: &Push| (a.piece, a.key).cmp(&(b.piece, b.key))
+            .then_with(|| a.s[0].total_cmp(&b.s[0])).then_with(|| a.s[1].total_cmp(&b.s[1]));
+        let (mut old_s, mut new_s) = (old.to_vec(), new.to_vec());
+        old_s.sort_unstable_by(by_span);
+        new_s.sort_unstable_by(by_span);
+        !old_s.iter().zip(&new_s).all(|(a, b)| a.piece == b.piece && a.key == b.key && a.d.gap(b.d).abs() <= 1e-3
+            && (a.s[0] - b.s[0]).abs() <= 1e-3 && (a.s[1] - b.s[1]).abs() <= 1e-3
+            && (a.l[0] - b.l[0]).abs() <= 1e-3 && (a.l[1] - b.l[1]).abs() <= 1e-3)
+    }
+
     pub(crate) fn moves_built_tracks(&self, old: &[Push], new: &[Push]) -> bool {
         let built = |p: &&Push| Self::built_track(&self.edge_built, &self.edge_recs, p.piece, p.key);
-        let mut old_built: Vec<_> = old.iter().filter(built).copied().collect();
-        let mut new_built: Vec<_> = new.iter().filter(built).copied().collect();
-        if old_built.len() != new_built.len() {
-            return true;
-        }
-        let by_span = |a: &Push, b: &Push| {
-            (a.piece, a.key)
-                .cmp(&(b.piece, b.key))
-                .then_with(|| a.s[0].total_cmp(&b.s[0]))
-                .then_with(|| a.s[1].total_cmp(&b.s[1]))
-        };
-        old_built.sort_unstable_by(by_span);
-        new_built.sort_unstable_by(by_span);
-        !old_built.iter().zip(&new_built).all(|(a, b)| {
-            a.piece == b.piece
-                && a.key == b.key
-                && a.d.gap(b.d).abs() <= 1e-3
-                && (a.s[0] - b.s[0]).abs() <= 1e-3
-                && (a.s[1] - b.s[1]).abs() <= 1e-3
-                && (a.l[0] - b.l[0]).abs() <= 1e-3
-                && (a.l[1] - b.l[1]).abs() <= 1e-3
-        })
+        let old_built: Vec<_> = old.iter().filter(built).copied().collect();
+        let new_built: Vec<_> = new.iter().filter(built).copied().collect();
+        Self::pushes_differ(&old_built, &new_built)
     }
 
     /// T-5170: compute station `n`'s spread from its platforms for a platform edit (or held-plan validation /
@@ -1837,15 +1830,17 @@ impl Network {
         (active, off)
     }
 
-    fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
-        if active.is_empty() {
-            return Some((0.0, 0.0));
-        }
+    /// Planned spread pushes for the active (not switched-off) members of `n`'s held group, shared by `held_price` and `held_rails_rows`.
+    pub(crate) fn active_held_pushes(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<Vec<Push>> {
+        if active.is_empty() { return Some(vec![]); }
         let before = self.spread_before(n, self.stored_spread_group(n).0);
         let ask = SpreadAsk { node: n, planned: true, before: Some(&before), built_only: !off.is_empty(), room: Room::Others(off), ..Default::default() };
         let (nodes, plats) = gather_members(active, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
-        let pushes = self.solve_cluster(&nodes, &plats, active.to_vec(), ask).1.ok()?;
-        Some(self.pushes_price(&pushes))
+        self.solve_cluster(&nodes, &plats, active.to_vec(), ask).1.ok()
+    }
+
+    fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
+        Some(self.pushes_price(&self.active_held_pushes(active, off, n, widen)?))
     }
 
     /// Active members and full planned spread price (US$M) for a built station with held sides (or a hovered edge add).

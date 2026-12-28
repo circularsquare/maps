@@ -721,12 +721,12 @@ impl TrackApi {
         .unwrap_or_default()
     }
 
-    /// Blueprint rail polylines of held unbuilt stations (`!station_built && station_planned`), as Construct lays them.
+    /// Blueprint rail polylines of held stations (`station_planned`), as Construct lays them.
     /// Empty `(edges, nodes)` does a full pass (at load); otherwise checks held stations on or near `edges` and touched `nodes`.
     /// Layout: empty when nothing to update, else `[full (1/0), per station: node_id, rails_len, ...rail_polylines_in]`.
     /// A station with `rails_len == 0` tells the page's per-station cache to drop it.
     pub fn held_rails_rows(&mut self, edges: &[u32], nodes: &[u32]) -> Vec<f64> {
-        let is_held = |net: &Network, sn: u32| net.node_ok(sn) && !net.station_built(sn) && net.station_planned(sn);
+        let is_held = |net: &Network, sn: u32| net.node_ok(sn) && net.station_planned(sn) && !net.station_off(sn);
         let full = edges.is_empty() && nodes.is_empty();
         let mut held: BTreeSet<u32> = BTreeSet::new();
         let mut drop: BTreeSet<u32> = BTreeSet::new();
@@ -734,7 +734,7 @@ impl TrackApi {
             let net = &self.w.net;
             if full {
                 for n in 0..net.node_count() as u32 {
-                    if net.node_ok(n) && !net.station_built(n) && net.station_planned(n) {
+                    if is_held(net, n) {
                         held.insert(net.spread_node(n));
                     }
                 }
@@ -786,13 +786,22 @@ impl TrackApi {
         }
         let mut out = vec![full as u8 as f64];
         for sn in held {
-            let (ops, drawn) = planned_spreads(&self.w.net, std::iter::empty(), std::iter::once(sn), true);
-            if drawn.is_empty() {
+            let (active, off) = self.w.net.held_members(sn, None);
+            let Some(pushes) = self.w.net.active_held_pushes(&active, &off, sn, None) else {
+                if !full {
+                    out.extend([sn as f64, 0.0]);
+                }
+                continue;
+            };
+            let stored: Vec<_> = active.iter().flat_map(|&m| self.w.net.stored_spread(m)).copied().collect();
+            let drawn: Vec<u32> = pushes.iter().chain(stored.iter()).map(|p| p.piece).collect();
+            if !Network::pushes_differ(&stored, &pushes) || drawn.is_empty() {
                 if !full {
                     out.extend([sn as f64, 0.0]);
                 }
                 continue;
             }
+            let ops = crate::track::world::cluster_spread_ops(&self.w.net, sn, &active, pushes);
             let inv = if ops.is_empty() { None } else { self.w.sketch(Op::Batch(ops), false).ok() };
             let rails = super::polylines::rail_polylines_in(&self.w.net, &drawn);
             if let Some(inv) = inv {

@@ -519,8 +519,9 @@ impl TrackApi {
                     _ => None,
                 });
                 if let Some((piece, key, mid, face)) = at {
-                    // Blueprint platforms are never built yet, even when their sides are laid for blueprint track spread.
-                    let laid = if face_blueprint(face) {
+                    // Blueprint platforms are never built yet, even when their sides are laid for blueprint track spread;
+                    // an unbuilt station with held planned sides and no laid sides has nothing laid yet either.
+                    let laid = if face_blueprint(face) || (!net.station_built(n) && face & FACE_SIDES == 0 && face_plan(face) != 0) {
                         0
                     } else if face & FACE_SIDES != 0 {
                         face
@@ -532,7 +533,7 @@ impl TrackApi {
                     let f = if face_plan(face) != 0 { face_planned(face) } else { laid };
                     let up_is_left = up_is_piece_left(net, piece, mid, right);
                     let held = |right_side: bool| {
-                        net.station_built(n) && face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
+                        face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
                     };
                     r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
                     if net.station_built(n) && (f & FACE_SIDES) != FACE_SIDES {
