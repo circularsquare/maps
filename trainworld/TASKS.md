@@ -79,7 +79,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
-  - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
+  - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: T-7302's later landings free about 16 of the band record's 44 bytes per segment. First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
 - T-7720 [P3] {L:loading} One worker layout in the code
@@ -233,9 +233,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (taking, 2026-12-27, agent t8049)
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
-- T-8053 [P3] {L:small-fixes} Upkeep hover on track without lines skips the lines
-  - Context: On track with no lines the upkeep hover still says "The lines here share it by their trains per day." (try of 0.5.2.1, 12-27).
-  - Goal: The sentence shows only where a line runs
 - T-8057 [P2] {L:small-fixes} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
@@ -389,19 +386,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7997 [P2] {L:other-modes} Track upkeep follows trains under the next rules
-  - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
-  - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
-  - Other: Plan: notes/T-7997-plan.md
-- T-7999 [P2] {L:other-modes} {after:T-7997} Maglev track, stations and trains under the next rules
+- T-7999 [P2] {L:other-modes} Maglev track, stations and trains under the next rules
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
-- T-8002 [P2] {L:other-modes} {after:T-7997} The Modes window shows every mode's figures
+- T-8002 [P2] {L:other-modes} The Modes window shows every mode's figures
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8004 [P2] {L:other-modes} {after:T-7997} Judge the new modes' numbers on the new long trips
+- T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips
   - Context: Hers, 12-25: 0.6 carries the long trips changes too, and she hopes cheaper upkeep for quiet lines makes up for lost demand.
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
@@ -575,6 +568,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
+- T-8065 [P3] {L:track-simplify} {after:T-8054} A line's way back keeps no second stop list
+  - Context: From the 12-27 study of fixes (T-7902, T-7500, T-7508, T-7554, T-7661). RoutedBack.stops repeats what return_rows works out, and readers that mean one way match the merged LineData.stops. The app shows one row per merged stop, so that contract is settled first. Needs a plan by the track lead, starting with a count of readers. Opus.
+  - Goal: Code that means one way reads that way's own stops, and none are stored twice
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
