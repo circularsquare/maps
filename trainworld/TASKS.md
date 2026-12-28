@@ -127,7 +127,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
-- T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
+- T-8003 [P2] {L:edit-speed} {waits:being built with T-8006} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
   - Goal: A click waits at most about 2 seconds behind the loop buttons' question
 - T-8006 [P2] {L:edit-speed} One long search under a hover holds up a click (taking, 2026-12-27, agent t8006)
@@ -506,7 +506,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6873 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Platforms of different lengths on one piece of track
   - Context: Folds in T-6874: a station placed level with a built one joins it as one station (sketch: notes/T-6318-plan-L3.md; its price is open). On 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level (notes/T-6318-plan-L2.md). Held under her 12-16 rule until the track goals are done.
   - Goal: A station click lays platforms of the length the bar shows, and one level with a built station joins it
-- T-6334 [P2] {L:track-rework} {goal:T8} Track rules: the rows the rework changed, folded
+- T-6334 [P2] {L:track-rework} {goal:T8} {waits:the track simplifying (T-8050, T-8054, T-7781, T-7302)} Track rules: the rows the rework changed, folded
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
