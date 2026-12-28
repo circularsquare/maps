@@ -154,13 +154,14 @@ The last two show from 0.05 min, each with one plain line under the equation say
 
 - With a bubble selection, a click on an inter-city bubble (a whole place zoomed out, a 6 km area up close) opens the
   trip between the selection and it.
-- So does a trip tool trip with an end outside the focused zone's cells. The two ends' own 6 km areas come first, the
-  open area of each place nearest its end within 6 km, when the pair has a road answer, so the trips and the Drive row
-  are these two points' whichever zone is focused. Else the cell of the end inside (homes for the
-  start, destinations for the end) goes to the far 6 km area with trips with it nearest the other end, within 6 km, else
-  the nearest such place within 60 km, else the two places whole, as when both ends are outside: the places of the zones
-  the two ends are in, else those whose centres are nearest within 60 km. A city centre where few people live has almost
-  no longer trips of its own, so its cell finds no far end and the two whole places answer.
+- So does a trip tool trip with an end outside the focused zone's cells. Each end belongs to the place clicked: that of
+  the zone it is in, else the one whose centre is nearest within 60 km. No place, or the same one at both ends, is no
+  answer. The trips worked out so far only decide how closely the places are answered. With one end inside, its cell
+  (homes for the start, destinations for the end) goes to the other place's 6 km area with trips with it nearest that
+  end, within 6 km, else to that place whole. Where the cell has no trips with that place, and when both ends are
+  outside, the two places answer: as the ends' own 6 km areas (the open area of each place nearest its end within 6 km)
+  when the pair has a road answer, so the trips and the Drive row are these two points' whichever zone is focused, else
+  whole. A city centre where few people live has almost no longer trips of its own, so there the two places answer.
 - Every other pair of ends (the table in notes/T-885.md): a Shift box over inter-city bubbles takes them as one far end
   (each asked, then merged: `mergeMarketPeriods`, trips added, times trip weighted, the five biggest routes kept); a zone
   selected in the city view, then another zone's bubble (or a Shift box over several) is the market between the two
