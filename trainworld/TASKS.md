@@ -88,8 +88,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} Pointing a waypoint at unused track is quick
-  - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
+- T-7805 [P2] {L:edit-speed} {after:T-8115} Pointing a waypoint at unused track is quick
+  - Context: On the big save, pointing at track the line doesn't use takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075, joined to nothing). It holds up clicks. Still needed after T-7781. Goes after T-8115, which changes the same functions; count first, see the top of notes/T-7805-plan.md
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
 - T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win
@@ -123,7 +123,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} {waits:Anita's yes to a station refusal on track with a waiting move} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way (taking, 2026-12-28, agent t8100)
+- T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way
   - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
   - Goal: In every language the card names each way apart, and its counts and waits are true
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -470,10 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8118 [P2] {L:real-networks} Shipped real networks open in the game (taking, 2026-12-28, agent t8118)
-  - Context: realnet.py's gamesave and ship stamp a save with the registry's first city, now Toronto. Since 85ec9e752 (T-6947) the game goes by the world id, so a network shipped now is refused as another world's. The 41 shipped ones say nyc and still open. No network can ship before this. Found on Seoul, notes/T-5640.md.
-  - Goal: gamesave and ship stamp what the game checks, from one source, and a newly shipped network opens.
-- T-8119 [P3] {L:real-networks} Seoul's Line 6 runs round its loop
+- T-8119 [P3] {L:real-networks} Seoul's Line 6 runs round its loop (taking, 2026-12-28, agent t8119)
   - Context: Cause found by reading (notes/T-8119.md): realcorridors.py line_items joins two runs on one piece of track after dropping a short one between them, even where their ends don't meet, so the line runs back round the whole loop. Fix: join only runs whose ends are within SNAP. Check on the kept corridor files which other cities' lines change.
   - Goal: A line that ends in a loop runs round it and stops at each station in turn; then Seoul is built and shipped.
 
