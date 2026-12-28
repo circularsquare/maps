@@ -653,7 +653,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A job that says it touches no code starts at once, and gates.mjs --deletes passes a plan that deletes nothing (both "none" and empty list)
   - Other: checks/overlap.mjs, the hotspots rule
 - T-7775 [P1] {L:landings} Builders wait far less for Rust builds
-  - Context: Landing A is in: one Rust test build a run, and an unchanged WASM isn't rebuilt. Left: judge the wait on a normal evening once T-7947's shared build folders are in; if the wait is still long, consider putting the tests in their own crate (from T-6521).
+  - Context: Each tree keeps its own build folder (landed 12-27). Left: judge the wait on a normal evening from the run records; builds meet the target, queueing for cores (7-14 min) still delays tests.
   - Goal: A Rust change's tests start within about 3 minutes on a normal evening, and a one-function edit's test build takes at most half of what it did
   - Other: notes/build-waits-2026-12-24.md (being written)
 - T-7779 [P3] {L:checks} No false moved rail alarm after a delete
@@ -781,7 +781,7 @@ Short fields; the full context is in each task's notes file.
 - T-7248 [P4] {L:small-fixes} Street and real-route ghosts don't wait on trip calculating
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
-- T-8069 [P4] {L:small-fixes} Four outdated statements about demand in docs and comments
+- T-8069 [P4] {L:small-fixes} {waits:cloud builder 2 is building it} Four outdated statements about demand in docs and comments
   - Context: From shortening demand-worldwide.md, listed with the right values in notes/T-7697.md: zones.md:525 (weekend commutes), network.rs:80 (island change), enrich_medical.py:26 (decay), upgrades.ts:20 (station building change). Nothing a player sees.
   - Goal: Each says what the code does
 - T-8077 [P4] {L:small-fixes} {after:T-7795} Unused testing options leave the page address
