@@ -269,12 +269,12 @@ function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[]
       const n = st.count, o = idx[k * 2];
       const segLen = (j: number) => Math.hypot(st.seg[j * 4 + 2] - st.seg[j * 4], st.seg[j * 4 + 3] - st.seg[j * 4 + 1]);
       const total = n ? st.dist[n - 1] + segLen(n - 1) : 0;
-      const order = pieceOf(p >> 1)!.order, on = byPiece?.get(p >> 1)?.runs, bothWays = passes.has(p ^ 1);
+      const on = byPiece?.get(p >> 1)?.runs, bothWays = passes.has(p ^ 1);
       // (over a piece the line passes both ways, a run's track belongs to the pass going its way)
       const uses = (run: 0 | 1, rail: number, f: number) => {
         if (!rail || !on) return true;
-        const q = on[run], t = order[rail - 1];
-        for (let i = 0; i < q.length; i += 4) if (q[i] === t && f >= q[i + 1] && f <= q[i + 2] && (!bothWays || (q[i + 3] ^ run) === (p & 1))) return true;
+        const q = on[run], slot = rail - 1;
+        for (let i = 0; i < q.length; i += 4) if (q[i] === slot && f >= q[i + 1] && f <= q[i + 2] && (!bothWays || (q[i + 3] ^ run) === (p & 1))) return true;
         return false;
       };
       for (let j = 0; j < n; j++) {

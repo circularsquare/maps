@@ -1,9 +1,9 @@
 /**
  * T-4811 (stage 1 of T-4809): where each run of a line's trains runs, as the sim sends it (`TrackApi.line_run_rows`).
- * A row is one track's stretch of one piece between two stops: `[piece, track, w0, w1, dir, stretch, pair]`, `ROW` numbers.
- * `track` is the track's index in its piece's `ClockEdge.offsets`; `w0`, `w1` the window of the piece it runs over as
+ * A row is one track's stretch of one piece between two stops: `[piece, slot, w0, w1, dir, stretch, pair]`, `ROW` numbers.
+ * `slot` counts from the left looking from a to b; `w0`, `w1` the window of the piece it runs over as
  * fractions from its end a; `dir` 0 a to b; `stretch` the stops passed since the run began (0 from the first to the second);
- * `pair` the lower track index of the pair of tracks the piece draws as one (two tracks keeping to their sides), -1 for a
+ * `pair` the lower slot of the pair of tracks the piece draws as one (two tracks keeping to their sides), -1 for a
  * track drawn alone.
  */
 export const ROW = 7;
@@ -146,7 +146,7 @@ export function backPathOf(rr: RunRows | undefined): number[] {
   return rr && rr.back.length ? foldPath(rr.back, backPaths, rr) : NO_PATH;
 }
 
-/** Where a line's two runs go on one piece: per run, flat `[track, w0, w1, dir]`; `key` the same as text */
+/** Where a line's two runs go on one piece: per run, flat `[slot, w0, w1, dir]`; `key` the same as text */
 export interface PieceTracks { runs: [number[], number[]]; key: string }
 const pieceTracks = new WeakMap<RunRows, Map<number, PieceTracks>>();
 
@@ -179,12 +179,6 @@ export function piecesReached(rr: RunRows | undefined): Set<number> {
   return out;
 }
 
-/** Whether the line's trains run on track `track` of `piece`. A mirrored run's rows back are not sent: on a pair drawn
- * as one they take the other track. */
-export function runsOnTrack(rr: RunRows, piece: number, track: number): boolean {
-  const on = (rows: readonly number[], partner: boolean) => {
-    for (let i = 0; i < rows.length; i += ROW) if (rows[i] === piece && (rows[i + 1] === track || (partner && rows[i + 6] >= 0))) return true;
-    return false;
-  };
-  return on(rr.own, rr.mirror) || on(rr.back, false);
+export function runsOnTrack(rr: RunRows, piece: number, slot: number): boolean {
+  return runTracks(rr)?.get(piece)?.runs.some((run) => run.some((value, i) => i % 4 === 0 && value === slot)) ?? false;
 }
