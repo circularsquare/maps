@@ -1,6 +1,6 @@
 # Click the platforms a line may use
 
-Track lead, 2026-12-28, second version, after Anita tried it herself. She said yes to the design 12-28; and to the rule wording, with a limit of 60 s for free platforms; two small wording changes (E30, D2) are with her. Nothing built. Replaces this morning's version (in git, 703022de9) and T-7911's
+Track lead, 2026-12-28, second version, after Anita tried it herself. She said yes to the design 12-28; and to the rule wording, with a limit of 60 s for free platforms. All wording is approved, and "this general tsructure is good to build". Nothing built. Replaces this morning's version (in git, 703022de9) and T-7911's
 "any means every platform". What players say: `notes/T-7911-what-players-want.md`.
 
 ## Her words, 12-28 afternoon
@@ -68,6 +68,8 @@ use the bottom 2 tracks to turn. other people are probably also making this sort
   notice the directions.
 - **Crossovers:** one X on the double, before it widens, lets trains reach all seven and get back from all seven. That is "the fewest" in D2: laid once, and more platforms cost no more crossovers. A chain of
   crossovers between neighbours is only for stations where no such X fits within 450 m.
+- **The riskiest part is laying the crossovers** (hers, 12-28: "might be a bit hard to do. but yeah we can discuss if that turns out to be hard", "the messiest / riskiest part of it"). Crossovers a player placed are
+  used like any other ("of course"), and nothing is laid where the lit platforms already work. If "the fewest" can't be kept true, back to her with the wording that can.
 - **The price of it:** all trains go through that one X, so at some number of trains it is the limit, not the platforms. Capacity has to count that and say so.
 - **Any set of platforms can be chosen.** Hers, 12-28: "would pairing make it so that you can't choose any pair of platforms? thats slightly annoying / would be confusing to players." So a track's partner plays no
   part in turning back: not in what can be clicked, what is used together, the default, or where crossovers go.
@@ -121,13 +123,13 @@ Hers, with "terminate" changed to "turn back", the game's word (`docs/text-style
   New: Where a line turns back at its last station, clicking a platform lets trains turn back there too, clicking a lit one takes it off, and taking off the last one removes the stop.
 - **E30** old: A turn stands on its arrival platform track, and on its partner too where a line ends unpicked at a Terminal and scissors or a branch join them.
   New: Trains turning back at a line's last station use whichever of its lit platforms is free, whichever way its track runs; using more than one needs a Terminal.
-  ("whichever way its track runs" was added after her yes and waits for her.)
+  (Approved 12-28.)
 - **The lean, in "What the player set stays"** old: An Auto stop leans 1.5 s toward the platform fewest lines pass through without stopping, then the one fewest other lines use (Anita, 2026-12-21).
   New: the same, then: A new stop at a line's last station takes the platforms fewest other lines use, if that adds at most 60 s to the round trip.
   (Her 12-28: "i think we shouldnt do 'however many secconds that adds' that sounds like it might cause weird long detours. should probably have some limit. idk. 60s?")
 - **D2** old: A Terminal station always gets arrival-side scissors on the arrival track and its partner, whatever the cycle needs.
   New: A Terminal station always gets the fewest crossovers that let trains turn back on every platform the line uses there, whatever the cycle needs.
-  ("the fewest" was added after her yes and waits for her.)
+  (Approved 12-28.)
 - **R67** old: Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop.
   New: the same, then: Platforms where the line turns back follow R93.
 - **R71** old: Each exact stop in `made`, ring laps too, gets a numbered row; only A or a numbered stop fills a circle.
