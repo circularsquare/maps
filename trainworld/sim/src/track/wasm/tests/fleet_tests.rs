@@ -539,8 +539,8 @@ fn t7883_cabins_go_round_at_both_ends() {
     let corner = a.w.net.fit_shape(&a.w.net.edge_vertices(e)).vert_s[1];
     assert!(planned.iter().any(|s| (s - corner).abs() < 0.1), "no tower at {corner} among {planned:?}");
     assert!(planned.windows(2).all(|w| w[1] - w[0] < TOWER_GAP_M + 0.1), "{planned:?}");
-    assert!(planned[0] <= TOWER_GAP_M / 2.0 && len + 700.0 - planned[planned.len() - 1] <= TOWER_GAP_M / 2.0 + 0.1, "{planned:?}");
-    assert_eq!(planned.len(), 7, "{planned:?}");
+    assert!(planned[0] < 0.1 && (len + 700.0 - planned[planned.len() - 1]).abs() < 0.1 && planned.iter().any(|s| (s - len).abs() < 0.1), "{planned:?}");
+    assert_eq!(planned.len(), 8, "{planned:?}");
 
     let (mx, my) = along(950.0);
     assert_eq!(a.add_station_as(2, f, mx, my, 20, "Mid".into(), crate::track::wasm::draw::TEMPLATE_SIDE, 2, mx, my), 0, "{}", a.issues());
@@ -550,9 +550,9 @@ fn t7883_cabins_go_round_at_both_ends() {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let left: Vec<f64> = planned.into_iter().filter(|s| (s - len - 350.0).abs() > 1.0).collect();
+    let left = &planned[1..planned.len() - 1];
     let built = towers(&a, 1.0);
-    assert!(built.len() == 6 && built.iter().zip(&left).all(|(x, y)| (x - y).abs() < 0.1), "a tower at the station: {built:?}, {left:?}");
+    assert!(built.len() == 6 && built.iter().zip(left).all(|(x, y)| (x - y).abs() < 0.1), "a tower at the station: {built:?}, {left:?}");
 
     let ls = &a.w.svc.lines[id as usize];
     for r in 0..2 {

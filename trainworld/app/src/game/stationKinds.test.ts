@@ -22,7 +22,7 @@ function same(got: unknown, want: unknown, msg: string) {
   if (a !== b) throw new Error(`${msg}: got ${a}, want ${b}`);
 }
 
-same(TRACK_STATION_KINDS.map((k) => buildPlatforms[k].peek()), [240, 60, 80, 120, 200], "saved lengths, out of range back to the start");
+same(TRACK_STATION_KINDS.map((k) => buildPlatforms[k].peek()), [240, 60, 80, 120, 200, 20], "saved lengths, out of range back to the start");
 same(buildPlatforms.auto.peek(), 240, "with no saved Auto length, Auto starts at the train length");
 
 const ranges = () => TRACK_STATION_KINDS.map((k) => {
@@ -30,13 +30,16 @@ const ranges = () => TRACK_STATION_KINDS.map((k) => {
   return [stepPlatform(track, track.platform[0], -1), stepPlatform(track, track.platform[1], 1)];
 });
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "bus", "port"], "kinds as the boxes start");
-same(ranges(), [[60, 400], [20, 80], [40, 120], [40, 200], [40, 320]], "ranges");
+same(ranges(), [[60, 400], [20, 80], [40, 120], [40, 200], [40, 320], [20, 20]], "ranges");
 setModeChecked("monorail", true);
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "bus", "port"], "kinds with Monorail ticked");
 setModeChecked("rubberTyred", true);
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "rubberTyred", "bus", "port"], "kinds with Rubber-tired metro ticked too");
 setModeChecked("maglev", true);
 same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "rubberTyred", "maglev", "bus", "port"], "kinds with Maglev ticked too");
+
+setModeChecked("cable", true);
+same(STATION_KIND_IDS.filter(stationKindShown), ["rail", "tram", "monorail", "rubberTyred", "maglev", "cable", "bus", "port"], "kinds with Cable car ticked too");
 
 // T-8164: Auto's length holds for every kind, clamped to each kind's range; picked kinds keep their own
 stationChoice.value = "auto";
@@ -49,8 +52,8 @@ const autoAt = (len: number) => {
     return [stationLength.peek(), stationPlatform.peek().peek()];
   });
 };
-same(autoAt(300), [[300, 300], [80, 300], [120, 300], [200, 300], [300, 300]], "300 m on Auto clamps per kind while bar stays 300");
-same(autoAt(20), [[60, 20], [20, 20], [40, 20], [40, 20], [40, 20]], "20 m on Auto clamps to each kind's shortest");
+same(autoAt(300), [[300, 300], [80, 300], [120, 300], [200, 300], [300, 300], [20, 300]], "300 m on Auto clamps per kind while bar stays 300");
+same(autoAt(20), [[60, 20], [20, 20], [40, 20], [40, 20], [40, 20], [20, 20]], "20 m on Auto clamps to each kind's shortest");
 stationPlatform.peek().value = 300;
 
 stationChoice.value = "tram";
@@ -67,8 +70,9 @@ same(
     monorailPlatform: stored.build?.monorailPlatform,
     rubberPlatform: stored.build?.rubberPlatform,
     maglevPlatform: stored.build?.maglevPlatform,
+    cablePlatform: stored.build?.cablePlatform,
   },
-  { autoPlatform: 300, platform: 240, tramPlatform: 80, monorailPlatform: 80, rubberPlatform: 120, maglevPlatform: 200 },
+  { autoPlatform: 300, platform: 240, tramPlatform: 80, monorailPlatform: 80, rubberPlatform: 120, maglevPlatform: 200, cablePlatform: 20 },
   "stored settings hold autoPlatform and each kind's own length",
 );
 

@@ -2,13 +2,14 @@
 
 import type { MoneyState } from "../workers/protocol";
 import { FLEET_FIELDS } from "../workers/saveFile";
-import { FLEETS, fleetStock, trainFleet } from "./fleets";
+import { FLEETS, fleetMode, fleetStock, trainFleet } from "./fleets";
 
 const check = (what: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
 };
 const state = (fleets: number[]) => ({ fleets, fleetsNeeded: FLEET_FIELDS.map(() => 0) }) as unknown as MoneyState;
 
+check("cabin mode", fleetMode(trainFleet("cabin")), "cable");
 const spareCars = state(FLEET_FIELDS.map((_, i) => (i === 0 ? 5 : 0)));
 check("a monorail line beside spare ordinary cars", fleetStock(spareCars, trainFleet("monorail")), { owned: 0, needed: 0, price: 3 });
 

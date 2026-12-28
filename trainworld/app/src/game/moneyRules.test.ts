@@ -197,12 +197,21 @@ const { boughtUpkeep } = await import("./regionRules");
 // docs/track-and-service.md "Track upkeep by trains": a km of each kind of track on the ground, on a viaduct, in cut and cover
 // and bored, US$k a day, as the track model's t7997_track_upkeep_by_kind_and_level has it, and what 100 trains a day over 10 km
 // of it add for their line
-const { edgeUpkeepAt, upkeepFactorOver } = await import("./regionRules");
+const { edgeUpkeepAt, nodeUpkeepOf, upkeepFactorOver } = await import("./regionRules");
 const { TRACK_SPECS } = await import("./trackSpecs");
 const { wearShare } = await import("./runningCost");
 const rates = { economy: 100, upkeepTrackKm: 350, upkeepViaductKm: 500, upkeepCutKm: 1000, upkeepBoredKm: 1300, upkeepSingle: 0.6 };
 const uncut = [35, 50, 100, 130], cut = [15, 30, 80, 110];
-const kindRates = { regular: cut, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: uncut, monorail: cut, rubberTyred: cut, cable: uncut, maglev: [85, 130, 280, 370] };
+const stationRates = { ...rates, upkeepStation: 100, upkeepStationUnder: 400, upkeepStop: 20, upkeepBusStation: 10, upkeepPort: 20, upkeepOnePlatform: 0.6 };
+for (const level of [1, 3, 5]) {
+  const kind = TRACK_SPECS.cable.id;
+  assert(edgeUpkeepAt({ built: true, tracks: 2, kind, lengthM: 1000, levelMin: level, levelMax: level }, rates) === 10000, `cable at +${level}`);
+  assert(nodeUpkeepOf(stationRates, { level, kind }) === 2000, `cable station at +${level}`);
+}
+assert(nodeUpkeepOf(stationRates, { level: 1 }) === 10000, "train station");
+assert(nodeUpkeepOf(stationRates, { level: 0, tram: true }) === 2000, "tram stop");
+assert(nodeUpkeepOf(stationRates, { level: 0, port: true }) === 2000, "port");
+const kindRates = { regular: cut, highSpeed: [32.5, 55, 130, 175], streetTram: [11, 20, 50, 68], tram: [25, 40, 90, 120], busway: uncut, monorail: cut, rubberTyred: cut, cable: [7, 10, 20, 26], maglev: [85, 130, 280, 370] };
 for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((level, k) => {
   for (const [tracks, share] of [[2, 1], [1, 0.6]]) {
     const got = edgeUpkeepAt({ built: true, tracks, kind: TRACK_SPECS[name as keyof typeof TRACK_SPECS].id, lengthM: 1000, levelMin: level, levelMax: level }, rates) / 1000;
@@ -273,4 +282,9 @@ assert(upkeepScale("IN") < 1, "India's prices are under the world's");
 close(useOf("rail", both), 300 * (0.1 + 0.1 + 0.05 + 0.1 + 0.1) * scale, "a train's riders");
 close(useOf("bus", both, { stops: [] }), 300 * 0.02 * scale, "a bus's riders");
 close(useOf("cached", { ...both, alight: undefined }), 400 * (0.1 + 0.1 + 0.05 + 0.1 + 0.1) * scale, "as many get off as on where a result has no alightings");
+const { useByStop } = await import("./moneyRules");
+const cableWorld = mixedLine("cable");
+const cableStops = cableWorld.save.stations.map(s => ({ ...s, kind: TRACK_SPECS.cable.id, level: 3, tram: undefined, brt: undefined, port: undefined }));
+const use = useByStop(cableWorld, cableWorld.save.lines[0], both, m, new Map(cableStops.map(s => [s.id, s])));
+close(use[0].per[0] * m.economy, 300 * 10 * upkeepScale("IN"), "a cable station's riders");
 console.log("moneyRules.test: ok");

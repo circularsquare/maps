@@ -14,8 +14,8 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
 - **The Modes window** [T-4334, T-7981; `game/modes.ts`, `ui/ModesSheet.tsx`]:
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
-  type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Maglev, one for Streets (Bus) and one
-  for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail, Rubber-tired metro and Maglev are ticked by
+  type pop-up on a phone) opens it. It has a box for High speed, one for Tram, one for Monorail, one for Rubber-tired metro, one for Maglev, one for Cable car, one for Streets (Bus) and one
+  for Water (Ferry), under the groups Trains, Own track, Streets and Water; train has none. All but Monorail, Rubber-tired metro, Maglev and Cable car are ticked by
   default, kept per browser in `saved.build.modes`. A mode's build controls are offered while its box is
   ticked or the game already has some of it (lines, track, stations or ports, blueprint included); such a box
   is ticked and locked. What the game has is counted when it opens, after a copied network is pasted in, after
@@ -143,12 +143,15 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   The second row: coloured mode icons (`ModeIcons` over `trackTypeIcons()`) for **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378, T-7067: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked; on a phone the type button shows the picked type's icon in its colour and opens the icon group above the bar], then three icon buttons, **Single track** (one line), **Double track** (two lines)
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count
-  (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type, High speed and Tram too [T-3352]
+  (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type except Busway and Cable car [T-3352]
   (0.6x of the type's price); More can be high speed [T-3126];
   while Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and no level below its
   lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
   retype: picking it raises a lower drawing level, and the next type puts that level back [T-7979]; picking single clears More. While Rubber-tired metro is offered, **Rubber-tired metro** stands after Monorail, with no
-  real-network snap, at every level. **Maglev** follows it with the same level and snap choices. More of tram is off-street tram track, so
+  real-network snap, at every level. **Maglev** follows it with the same level and snap choices.
+  **Cable car** starts at +3 and goes down to +1. It keeps automatic ramps and has no real-network snap.
+  Its two tracks run one each way, 4 m apart, with a fixed design speed of 21.6 km/h. The next type restores the drawing level.
+  More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
   count picked and More's count (`build.tracks`, `build.more`).
   Then the **snap switch** ("Snap to real world network") [T-727]:
@@ -198,9 +201,11 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
-- **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
-  **Train station** (the default), **Tram stop**, **Monorail station** (while Monorail is offered), **Rubber-tired metro station** (likewise), **Maglev station** (40 to 320 m, initially 200 m), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
-  on a phone one button showing the picked kind, which opens them above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
+- **The station bar**, one row: first what the tool places [T-3999], icon buttons with their names as hovers,
+  **Train station** (the default), **Tram stop**, **Monorail station** (while Monorail is offered), **Rubber-tired metro station** (likewise), **Maglev station** (40 to 320 m, initially 200 m), **Cable car station**, **Bus station** and **Port**, remembered per browser (`build.stationKind`);
+  on a phone one button showing the picked kind, which opens them above the bar. A cable station always has two 20 m side platforms.
+  The length, template and count controls are hidden for it, including on Auto over a cable.
+  Other kinds have **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
   **Island platform**, **Single platform** and **Side platforms on outer tracks** (T-3963, T-3979, T-5166, T-6316, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** between two tracks, joined in a Y or separate, of the same family and level auto-snaps a tapering
   wedge across both when the clear platform width is 4 m and over, up to 30 m, and the platforms face each other for at

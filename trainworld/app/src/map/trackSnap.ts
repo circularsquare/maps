@@ -4,7 +4,7 @@ import { trackBuilt } from "../game/remove";
 import { railHitPx } from "./strokeWidth";
 import type { NetworkRenderer } from "./renderer";
 import { buildMode } from "../game/buildMode";
-import { besideOn, singleTrack, stationTrack, trackSettings, tool, trackSpacing } from "../game/ui";
+import { besideOn, singleTrack, stationTrack, trackSettings, tool, drawingSpacing } from "../game/ui";
 import { joins, specOf } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
@@ -513,14 +513,14 @@ export function spotFamily(tk: Tools, s: Snap): number | undefined {
 }
 
 /** T-1685: with Snap beside on, open ground within BESIDE_PX of a piece's outermost track on the pointer's side: the
- * nearest such piece, and the pointer's spot brought to at most the beside gap (`trackSpacing` plus that side's and
+ * nearest such piece, and the pointer's spot brought to at most the beside gap (`drawingSpacing` plus that side's and
  * the new track's outer offsets, as `beside_gap`) from it (local units). T-5437: the sim alone puts a start that near
  * onto the line beside the track, level with it and on its side */
 export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx: number; ly: number } | null {
   const { w, n } = tk.snapMap;
   const at = pointerLocal(tk.overlay, px, py);
   if (!besideOn.peek() || !n || !at || tk.freeClick) return null;
-  const spacing = trackSpacing.peek();
+  const spacing = drawingSpacing.peek();
   const newOuter = (Math.max(1, buildMode(true).count) - 1) / 2 * spacing;
   // (not from `at[2]`, which has a quarter to spare)
   const pxPerM = tk.pxPerMetre(at[0], at[1]);

@@ -538,8 +538,8 @@ impl TrackWorld {
         let (mut edges, mut nodes, mut lines) = (vec![], vec![], vec![]);
         for f in &faults {
             match f.was {
-                Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => edges.push(edge),
-                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => edges.extend([e1, e2]),
+                Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } | Issue::Cable { edge, .. } => edges.push(edge),
+                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => edges.extend([e1, e2]),
                 Issue::NodeHeading { node, .. }
                 | Issue::JoinsOwnOnly { node, .. }
                 | Issue::BuswayStation { node }

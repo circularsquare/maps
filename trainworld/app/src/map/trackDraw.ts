@@ -7,7 +7,7 @@ import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { describeIssues } from "../game/issues";
-import { autoRamp, buildWaysFor, trackSettings, trackType, designSpeed, flyoverSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing } from "../game/ui";
+import { autoRamp, buildWaysFor, trackSettings, trackType, designSpeed, flyoverSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, drawingSpacing } from "../game/ui";
 import { drawingSpec, TRACK_SPECS } from "../game/trackKinds";
 import { edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -278,7 +278,7 @@ function routeSettings(streetLine?: number[]) {
   const spec = drawingSpec(trackType.peek(), streetLine !== undefined);
   const common = { tracks, through: true, design: designSpeed.peek(), ...(ways ? { ways } : {}), track: spec.id };
   return spec === TRACK_SPECS.streetTram ? { ...common, streetLine, ramp: false }
-    : { ...common, flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ramp: autoRamp.peek() && !trackSettings.peek().plain };
+    : { ...common, flyover: flyoverSpeed.peek(), spacing: drawingSpacing.peek(), ramp: autoRamp.peek() && trackSettings.peek().ramps };
 }
 
 export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = tk.hoverBeside, at: Snap | null = tk.hover) {
@@ -371,8 +371,8 @@ export function requestPreview(tk: Tools): boolean {
 
 /** T-4210, T-5443: the drawing tool's settings for a ghost laid on the page, as `routeReq` sends them */
 export function tangentSpec(tk: Tools): TangentSpec {
-  const { kind, plain } = trackSettings.peek();
-  return { level: tk.freeLevel(), design: designSpeed.peek(), kind: kind.id, tracks: buildMode(true).count, spacing: plain ? 4 : trackSpacing.peek() };
+  const { kind } = trackSettings.peek();
+  return { level: tk.freeLevel(), design: designSpeed.peek(), kind: kind.id, tracks: buildMode(true).count, spacing: drawingSpacing.peek() };
 }
 
 /** T-5443: whether the worker lays the segment to `h` as the tangent route from its start, which the page can lay too:

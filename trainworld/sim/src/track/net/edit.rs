@@ -162,6 +162,10 @@ impl Network {
     pub fn line_tram(&self, l: u32) -> bool {
         self.stops_tram(self.line_stops(l))
     }
+    pub(crate) fn line_holds_track(&self, l: u32) -> bool {
+        !self.is_bus(l) && self.line_type(l).spec().holds_track
+    }
+
     /// The type of train or boat line `l` runs. A bus line has none; don't ask for one.
     pub fn line_type(&self, l: u32) -> TrainType {
         match &self.line_ferry[l as usize] {

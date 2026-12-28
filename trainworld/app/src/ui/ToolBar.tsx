@@ -158,7 +158,7 @@ function TargetSpeed() {
   );
 }
 
-function AdvancedSettings({ plain }: { plain: boolean }) {
+function AdvancedSettings({ plain, ramps }: { plain: boolean; ramps: boolean }) {
   return (
     <div class="tb-adv">
       {!plain && <div class="tb-row">
@@ -170,7 +170,7 @@ function AdvancedSettings({ plain }: { plain: boolean }) {
       </div>}
       <div class="tb-row">
         <span class="build-toggles">
-          {!plain && <button class={"btn icon" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
+          {ramps && <button class={"btn icon" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
             onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
           <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
@@ -198,7 +198,7 @@ function AdvancedSettings({ plain }: { plain: boolean }) {
 function TrackBar() {
   const lv = buildLevel.value;
   const tt = trackType.value;
-  const { plain, snaps, look, real, priceTip, kind: { lowestLevel } } = TRACK_TYPES[tt];
+  const { plain, ramps, snaps, look, real, priceTip, kind: { lowestLevel } } = TRACK_TYPES[tt];
   const tram = snaps === "tram";
   const n = buildMode().count;
   const m = moneyState.value;
@@ -261,7 +261,7 @@ function TrackBar() {
           {!plain && <button class="btn tb-narrow tb-speed-btn" aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
             onClick={() => toggle("speed")}>{speedShown(designSpeed.value).split(" ")[0]}</button>}
         </div>
-        {adv && <AdvancedSettings plain={plain} />}
+        {adv && <AdvancedSettings plain={plain} ramps={ramps} />}
       </div>
       {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (
@@ -311,7 +311,7 @@ function StationBar() {
         {/* on a phone the kind is one button that opens the choices above the bar, as the track type; hidden when only Train is left (T-4481) */}
         {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: kindColour && iconInk(kindColour) }} onClick={() => setOpen(!open)}><KindIcon /></button>}
         {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
-        <>
+        {stationKind.value !== "cable" && <>
           <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>
           <Stepper value={carsText(Math.round(len.value / CAR_M))} sizes={Array.from({ length: MAX_CARS }, (_, i) => carsText(i + 1))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
             const to = stepPlatform(platformRange.value, len.value, s);
@@ -320,7 +320,7 @@ function StationBar() {
             return undefined;
           }} />
           <StationTemplates disabled={!applies} />
-        </>
+        </>}
       </div>
     </div>
     {hasKinds && open && <div class="tool-bar-pop">{kinds((k) => { inClickOrder(() => (stationChoice.value = k)); setOpen(false); })}</div>}

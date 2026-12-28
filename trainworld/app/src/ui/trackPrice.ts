@@ -4,10 +4,11 @@
 import { distUnit, levelName, levelUpkeepLine, millions, money, perDistance, smallMoney, trackRate, wearRate } from "../game/format";
 import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
-import { stationUpkeep, upkeepRateAt } from "../game/regionRules";
-import type { Level, TrackEdge } from "../game/types";
+import { stationUpkeepOf, upkeepRateAt } from "../game/regionRules";
+import type { Level, StationInput, TrackEdge } from "../game/types";
 import { atLevel, drawingSpec, flatRate, specOf, TRACK_SPECS, trackLook, trackMode, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_TRACK_COST } from "../game/trackSpecs";
+import { trainForMode } from "../game/trainTypes";
 import { builtShare, tracksShare } from "../game/trackShare";
 import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
 import { levelKeyName } from "./toolKeys";
@@ -80,12 +81,12 @@ export function trackUpkeepLines(edges: readonly TrackEdge[], m: MoneyState, add
 export function lineUpkeepLines(e: TrackEdge, m: MoneyState): string[] {
   const mode = trackMode(e);
   if (mode === "bus") return [t("trackInspector.buswayUpkeepShare")];
-  const kind = mode === "tram" ? "tram" : "train", price = wearRate(mode === "hsr" ? "highSpeed" : mode, m);
+  const kind = mode === "tram" ? "tram" : "train", price = wearRate(trainForMode(mode), m);
   return [t("trackInspector.upkeepShare"), ...(price ? [t("trackInspector.upkeepWear", { price, unit: distUnit(), kind })] : [])];
 }
 
-/** The blueprint total's line for a station that pays the usual station price (not a tram stop, bus station or port). */
-export function stationUpkeepLine(level: number, m: MoneyState): string {
-  const v = { price: money(stationUpkeep(m, level)), rider: smallMoney(m.upkeepRider * m.economy) };
+/** The base price before any one-platform discount. */
+export function stationUpkeepLine({ level, kind }: Pick<StationInput, "level" | "kind">, m: MoneyState): string {
+  const v = { price: money(stationUpkeepOf(m, { level, kind })), rider: smallMoney(m.upkeepRider * m.economy) };
   return t(Math.round(level) < 0 ? "trackInspector.upkeepStationUnderRiders" : "trackInspector.upkeepStationRiders", v);
 }

@@ -269,7 +269,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; rubberPlatform: number; maglevPlatform: number; autoPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; rubberPlatform: number; maglevPlatform: number; cablePlatform: number; autoPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -522,7 +522,7 @@ export const purposeFilter = signal<PurposeFilter>("all");
  * to carry over. */
 export const relatedLines = signal(true);
 /** What the station tool places, in the bar's order. */
-export const STATION_KIND_IDS = ["rail", "tram", "monorail", "rubberTyred", "maglev", "bus", "port"] as const;
+export const STATION_KIND_IDS = ["rail", "tram", "monorail", "rubberTyred", "maglev", "cable", "bus", "port"] as const;
 export type StationKind = typeof STATION_KIND_IDS[number];
 /** The track each kind of station stands on (a BRT station and a port stand on none) and the platform length a new
  * browser starts with, m; here so that game/modes.ts `STATION_KINDS`, which imports this file, can spread it. */
@@ -532,6 +532,7 @@ export const STATION_TRACKS = {
   monorail: { track: TRACK_SPECS.monorail, start: 80, saved: "monorailPlatform" },
   rubberTyred: { track: TRACK_SPECS.rubberTyred, start: 120, saved: "rubberPlatform" },
   maglev: { track: TRACK_SPECS.maglev, start: 200, saved: "maglevPlatform" },
+  cable: { track: TRACK_SPECS.cable, start: 20, saved: "cablePlatform" },
   bus: { track: undefined },
   port: { track: undefined },
 } as const satisfies Record<StationKind, { track: TrackSpec; start: number; saved: string } | { track: undefined }>;
@@ -640,7 +641,7 @@ export const pickLevels = computed<readonly Level[]>(() => (display.value.trackL
 export const offeredLevel = (l: Level, lowest: number = trackSettings.peek().kind.lowestLevel): Level =>
   Math.max(-levelReach.peek(), lowest, Math.min(levelReach.peek(), display.peek().trackLevels === "any" ? fifths(l) : Math.round(l)));
 const savedLevel = saved.build?.level;
-export const buildLevel = signal<Level>(offeredLevel(initial.look === "tram" ? 0 : typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1));
+export const buildLevel = signal<Level>(offeredLevel(initial.startLevel ?? (typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1)));
 // the drawing level comes back within them when the setting narrows or the kind changes
 effect(() => { levelReach.value; trackType.value; const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; });
 /** T-1822: this browser has finished the Getting started guide once, so new games start without it. */
@@ -695,7 +696,7 @@ export const DESIGN_GUARD = 1_000_000;
 export const FLYOVER_MAX = 320;
 export type DesignSpeed = number;
 export const clampDesign = (kmh: number, max: number): number => (Number.isFinite(kmh) ? Math.round(Math.max(DESIGN_MIN, Math.min(max, kmh)) * 1000) / 1000 : TRACK_SPECS.regular.vCapKmh);
-const designKind = (row: typeof initial) => row.plain ? TRACK_SPECS.tram : row.kind;
+const designKind = (row: typeof initial) => row.look === "tram" ? TRACK_SPECS.tram : row.kind;
 const defaultDesign = designKind(initial).vCapKmh;
 export const designSpeed = signal<DesignSpeed>(typeof saved.build?.design === "number" ? clampDesign(saved.build.design, DESIGN_GUARD) : defaultDesign);
 /** T-3169: the speed real flyovers' crossing legs are laid out for where they have the room, km/h
@@ -708,6 +709,7 @@ export const TRACK_SPACING_MIN = 4, TRACK_SPACING_MAX = 20;
 export const TRACK_SPACINGS = [4, 5, 6, 8, 10, 12, 16, 20] as const;
 export const clampSpacing = (m: number): number => (Number.isFinite(m) ? Math.round(Math.max(TRACK_SPACING_MIN, Math.min(TRACK_SPACING_MAX, m)) * 100) / 100 : TRACK_SPACING_DEFAULT);
 export const trackSpacing = signal<number>(typeof saved.build?.spacing === "number" ? clampSpacing(saved.build.spacing) : TRACK_SPACING_DEFAULT);
+export const drawingSpacing = computed(() => trackSettings.value.plain ? TRACK_SPACING_DEFAULT : trackSpacing.value);
 /** T-6080: per-slot directions chosen in the track tool's Advanced picker (0 automatic, 1 forward, 2 back, 3 two-way);
  * reset when track count changes, not saved. */
 export const buildWays = signal<number[]>([]);
@@ -793,11 +795,11 @@ export function setTrackType(t: TrackType) {
     if (next.snaps === "tram" && quadTrack.peek()) snapStreets.value = false;
     if (before === TRACK_TYPES[2]) designBeforeType = designSpeed.peek();
     // Tram and Busway share the tram's level
-    if (before.look !== "tram" || next.look !== "tram") {
+    if (before.startLevel === null || before.startLevel !== next.startLevel) {
       // a browser that opened on Tram has no level of the player's to put back
-      const own = levelBeforeType ?? (before.look === "tram" ? 1 : buildLevel.peek());
-      const to = next.look === "tram" ? 0 : offeredLevel(own, next.kind.lowestLevel);
-      levelBeforeType = next.look === "tram" || to !== own ? own : null;
+      const own = levelBeforeType ?? (before.startLevel !== null ? 1 : buildLevel.peek());
+      const to = offeredLevel(next.startLevel ?? own, next.kind.lowestLevel);
+      levelBeforeType = next.startLevel !== null || to !== own ? own : null;
       buildLevel.value = to;
     }
     if (designKind(before) !== designKind(next)) {

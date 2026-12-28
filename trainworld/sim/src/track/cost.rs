@@ -620,19 +620,15 @@ pub fn upkeep_km_along(vert: &[[f64; 2]]) -> f64 {
     vert.iter().map(|v| level_of(v[1]).blend(|l| track_upkeep_km(l as i32, l as i32))).fold(track_upkeep_km(0, 0), f64::max)
 }
 
-/// A station's price on track of `kind`: the rail formula, or a stop's own (`TrackSpec::station_flat`).
 pub fn station_cost_k(kind: TrackKind, level: Lv, platform: u16, tracks: u8, wet: bool) -> f64 {
-    match kind.spec().station_flat {
-        None => station_cost(level, platform, tracks, wet),
-        Some((flat, share)) => {
-            let at = |l: Lv| STATION_FIXED_200 + l.blend(|w| at_level(&STATION_LEVEL_200, w));
-            let price = match share {
-                None => flat * at(level) / at(Lv::GROUND),
-                Some(share) => level.blend(|w| if w == 0 { flat } else { share * at(Lv::of(w)) }),
-            };
-            price * if wet { WATER_COST } else { 1.0 }
-        }
-    }
+    let at = |l: Lv| STATION_FIXED_200 + l.blend(|w| at_level(&STATION_LEVEL_200, w));
+    let price = match kind.spec().station_price {
+        StationPrice::Rail => return station_cost(level, platform, tracks, wet),
+        StationPrice::Flat(price) => return price,
+        StationPrice::LevelSteps(flat) => flat * at(level) / at(Lv::GROUND),
+        StationPrice::RailShare { ground, share } => level.blend(|w| if w == 0 { ground } else { share * at(Lv::of(w)) }),
+    };
+    price * if wet { WATER_COST } else { 1.0 }
 }
 
 /// Upkeep rate of a station at a level, real US$ a day (T-2619): underground (-1 and down) or not.

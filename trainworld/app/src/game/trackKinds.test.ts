@@ -22,6 +22,9 @@ same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorai
 setModeChecked("maglev", true);
 same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "rubberTyred", "maglev", "busway"], "types with Maglev ticked too");
 
+setModeChecked("cable", true);
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "rubberTyred", "maglev", "cable", "busway"], "types with Cable car ticked too");
+
 // the level a type moves is put back by the next type
 buildLevel.value = -2;
 const levels = [buildLevel.peek()];
@@ -30,4 +33,8 @@ for (const type of ["monorail", "tram", "monorail", 2] as const) {
   levels.push(buildLevel.peek());
 }
 same(levels, [-2, 0, 0, 0, -2], "-2, Monorail, Tram, Monorail, Regular");
+setTrackType("cable");
+same(buildLevel.peek(), 3, "cable starts at +3");
+setTrackType(2);
+same(buildLevel.peek(), -2, "regular level after cable");
 console.log("trackKinds: ok");

@@ -1,5 +1,6 @@
 // T-5449: Crowding Panel and StationUpgrades share passing-track state/price unpacking and bulk removability rules.
 // Run with: npx vite-node src/game/upgradeEligibility.test.ts
+import { TRACK_SPECS } from "./trackSpecs";
 import type { StationInput } from "./types";
 import {
   packStationUpgradeCost,
@@ -24,6 +25,12 @@ function station(num: number, extra: Partial<StationInput> = {}): StationInput {
     upgrades: 0,
     ...extra,
   } as StationInput;
+}
+
+const cable = station(0, { kind: TRACK_SPECS.cable.id });
+for (const bit of [UPGRADE.terminal, UPGRADE.passing, UPGRADE.waitingRoom, UPGRADE.parkRide]) {
+  const expected = bit === UPGRADE.terminal || bit === UPGRADE.passing ? "ineligible" : "available";
+  assert(upgradeCellState(cable, bit, { oneTrack: false, housed: false, passingBarred: false }) === expected, `cable upgrade ${bit}`);
 }
 
 // 1. Parity between StationUpgrades (`upgradeCost`) and CrowdingUpgrades (`upgradeCosts`) for all passing states.

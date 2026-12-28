@@ -389,7 +389,7 @@ impl Network {
     pub(crate) fn causes(&self, i: &Issue) -> Vec<Vec<u32>> {
         match *i {
             Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } => vec![vec![edge]],
-            Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => vec![vec![e1, e2]],
+            Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => vec![vec![e1, e2]],
             // (planned track can be off the way of a node because of the planned track it meets there)
             Issue::NodeHeading { node, edge } if self.edge_ok(edge) && !self.edge_built[edge as usize] => vec![self.node_ports[node as usize].ends().iter().map(|&c| c >> 1).collect()],
             Issue::NodeHeading { edge, .. } => vec![vec![edge]],

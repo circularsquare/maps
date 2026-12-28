@@ -34,7 +34,7 @@ import type { TipLine } from "./networkTips";
 import { elevationFact } from "./trackTagRows";
 import { flatLoadRow } from "./capacityMarkers";
 import type { WorldView } from "../game/types";
-import { hidden, LEVEL_HIDDEN_GLSL, levelHidden, pickSkip } from "./visibility";
+import { hidden, MODE_BIT, LEVEL_HIDDEN_GLSL, levelHidden, pickSkip } from "./visibility";
 
 /** Blueprint and drawing badge radius by zoom, CSS px (the track is 0.85 px wide at zoom 9 and 6.6
  * at 15); a built badge's is `quietBadgeRadius`. */
@@ -198,7 +198,7 @@ void mark() {
     vec2 q = abs(vec2(dot(v_p, vec2(cos(v_m.w), sin(v_m.w))), dot(v_p, vec2(-sin(v_m.w), cos(v_m.w)))));
     float beam = max(${CABLE_K} * track, u_dpr);
     vec2 bar = q - vec2(0.5 * beam, off);
-    vec2 grip = abs(q - vec2(0.0, off)) - vec2(0.7, 0.35) * track;
+    vec2 grip = abs(q - vec2(0.0, off)) - vec2(min(0.7 * track, 0.25 * u_tower.x), 0.35 * track);
     float d = min(max(bar.x, bar.y), length(max(grip, 0.0)) + min(max(grip.x, grip.y), 0.0) - 0.15 * track);
     float dot_r = max(0.35 * track, 0.14 * u_tower.x);
     float white = cov(length(q) - dot_r), body = max(cov(d), cov(length(q) - dot_r - beam * 0.5));
@@ -390,7 +390,7 @@ export class GradeMarks {
     gl.uniform1f(u.u_ends, ends && ramp > 0 ? 1 : 0);
     if (ends) gl.uniform1fv(u.u_rw, ends.w);
     gl.uniform1f(u.u_thick, ends ? ends.thick : 0);
-    gl.uniform4fv(u.u_tower, tower);
+    gl.uniform4fv(u.u_tower, hidden.modes & MODE_BIT.cable ? [0, 0, 0, 0] : tower);
     gl.uniform3fv(u.u_track, TRACK_RGB);
     gl.uniform1i(u.u_no_bp, which === "built" && hidden.blueprints ? 1 : 0);
     gl.bindVertexArray(s.vao);

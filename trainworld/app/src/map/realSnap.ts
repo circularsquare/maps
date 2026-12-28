@@ -14,7 +14,7 @@ import type { PiInput, RouteEnd } from "../workers/protocol";
 import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { effect } from "@preact/signals";
-import { designSpeed, display, singleTrack, trackSpacing } from "../game/ui";
+import { designSpeed, display, singleTrack, drawingSpacing } from "../game/ui";
 import { buildMode } from "../game/buildMode";
 import { dataUrl } from "../game/dataBase";
 import { regionsJson } from "./regionsJson";
@@ -372,7 +372,7 @@ export class RealSnap {
     s.phase = "search";
     s.t0 = performance.now();
     setTimeout(() => this.redraw(), SLOW_MS + 20);
-    this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: buildMode(true).count, level: this.level(), tol: TOL_M, design: designSpeed.peek(), spacing: trackSpacing.peek(), mode: this.mode });
+    this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: buildMode(true).count, level: this.level(), tol: TOL_M, design: designSpeed.peek(), spacing: drawingSpacing.peek(), mode: this.mode });
   }
 
   private finish(s: Spot, phase: "done" | "none" | "off") {

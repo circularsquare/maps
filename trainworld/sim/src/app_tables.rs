@@ -45,7 +45,7 @@ fn render_ts() -> String {
             format!("newCars: {}", s.new_cars.map_or("null".into(), |n| n.to_string())),
             format!("runTrainKm: {}", s.run_train_km), format!("runCarKm: {}", s.run_car_km), format!("runWorldPrices: {}", s.run_world_prices), format!("wearTrainKm: {}", s.wear_train_km),
             format!("carPrice: {}", crate::track::wasm::FLEET_ROWS[s.fleet].price), format!("fleet: {}", s.fleet),
-            format!("pick: {}", TrainType::PICKS.contains(&kind)),
+            format!("pick: {}", TrainType::PICKS.contains(&kind)), format!("holdsTrack: {}", s.holds_track),
         ];
         row(&mut out, &name, fields, &[6]);
     }

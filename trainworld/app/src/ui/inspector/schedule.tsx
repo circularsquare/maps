@@ -97,11 +97,13 @@ export const dailyCount = (n: DailyTrains, st: Pick<LineStats, "oneWay">): strin
 
 /** What limits a rail line per level (T-679): the shortest headway its box takes, in seconds, with the other
  * lines as they run (Infinity: full), and the spot named as the capacity alerts name it ("Turning at West"). */
-export interface Limit { s: number; what: string }
+export interface Limit { s: number; what: string | null }
 export const NO_LIMITS: (Limit | null)[] = [null, null, null];
 
 /** "Turning at West takes one train every 4 min at most", or with no room left "... is full" */
-export const limitText = (lim: Limit, vehicle: Vehicle) => t("schedule.limit", { full: !Number.isFinite(lim.s), what: lim.what, time: Number.isFinite(lim.s) ? headway(3600 / lim.s) : "", vehicle });
+export const limitText = (lim: Limit, vehicle: Vehicle) => lim.what === null
+  ? t("schedule.limitCable", { time: headway(3600 / lim.s) })
+  : t("schedule.limit", { full: !Number.isFinite(lim.s), what: lim.what, time: Number.isFinite(lim.s) ? headway(3600 / lim.s) : "", vehicle });
 
 const headwayText = (s: number) => (s > 0 ? headwaySet(s) : t("schedule.noHeadway"));
 
