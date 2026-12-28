@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end (taking, 2026-12-28, agent t8188)
   - Context: Measured, notes/T-8188.md: an old trip is drawn for 180 s after it arrives, but the train's next trip can leave sooner when it was moved for the 90 s least gap. One train then shows twice for 2 to 89 s: about a third of turnarounds on a tight line, at any end.
   - Goal: A line draws as many trains as it runs, and none appears or vanishes at a line's end
-- T-8199 [P2] {L:small-fixes} A late train vanishes when the hour changes
+- T-8199 [P2] {L:small-fixes} {waits:T-8188 on master (trainGuard.ts); then Sonnet, plan checked} A late train vanishes when the hour changes
   - Context: Left by T-8188: the sim's trip list for an hour (Service::trips, t.end > t0) leaves out a trip that ended before the hour by the timetable, though its late train is still drawn. The train is gone until its next trip leaves, 2 to 4 minutes in the test scene; master does it too.
   - Goal: A train running late stays on the map through the change of hour
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -266,9 +266,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8182 [P2] {L:other-modes} {waits:T-8144 on master (params.rs); then one Neon run with T-8137, plan checked} Trains cost 50 cents more per car-km to run
   - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
   - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
-- T-8198 [P3] {L:other-modes} Bus lines can run and stop differently each way
-  - Context: Anita 12-28: Discord players find one-way bus loops, and choosing where buses stop in each direction, clunky or impossible; 'we should do it at some pt'. Today both ways share one road and every placed stop; only a closed loop runs one way, by right click and a switch. A player asked 11-18 too (1794733621-93499520). Related: requests g030, g238.
-  - Goal: A player can give a bus line another road back, make a stop serve one direction, and set a loop one way while drawing it.
+- T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
+  - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
+  - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -450,6 +450,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
+- T-8200 [P2] {L:track-rework} A loop run both ways lists each stop once (taking, 2026-12-28, agent t8200)
+  - Context: Anita 12-28: a line with a loop at its end, run both ways, looks like the line run twice: the stop list repeats every stop of the shared part and draws the line crossing itself. The panel already draws such a loop properly when it runs one way.
+  - Goal: The stop list shows each stop once, with the loop drawn as a loop at the end, whichever way it runs.
+- T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway
+  - Context: Anita 12-28: 'making the headway halved'. Run both ways, half the trains go around each way and share the rest of the line, evenly spaced; the panel shows the gap between trains going the same way around, twice the wait there. Riders already get the real wait.
+  - Goal: The headway shown and typed is the one on the shared part of the line; trains and riders do not change.
+- T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list
+  - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
+  - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way

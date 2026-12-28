@@ -1,5 +1,3 @@
-I couldn't save this: my tools here are read-only, so nothing is in `notes/`. It is ready to paste in as `trainworld/notes/T-8199-plan.md`. I ran nothing.
-
 # T-8199 plan: a late train stays on the map when the hour changes
 
 12-28. [R] = read in tree t8188, which lands first. [I] = inferred. Paths are under `trainworld/` unless they start with `trainworld/`.
@@ -53,7 +51,7 @@ A late train carries on through the change of hour. It can still be clicked and 
 - **Neighbor that must stay the same**, in that test: a trip that ended more than 20 minutes before 07:00 is not in the list.
 - Two tests compare the hour's list with a plain one-hour window and need the new window as setup: `wasm/tests/blueprint_tests.rs:625` and `boarding/tests.rs:1991`. Expected results stay. Any other changed result: stop and report.
 - One game run, the 6-platform scene in `notes/T-8188.md`, master and tree: from 1 minute before to 5 minutes after an hour change with a late train, count the seconds each train in service isn't drawn. Master: 2 to 4 minutes for the late one. Tree: 0. If no train is late at the change in 2 runs, stop and report the shape needed.
-- Done: `agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app`, `node trainworld/checks/gates.mjs --change fix`. Budget row: edit speed.
+- Done: `agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/ts-test.mjs`, `node trainworld/checks/gates.mjs --change fix`. Budget row: edit speed.
 
 ## Docs
 - `docs/ui-map.md` "Never through the train ahead": the 20 minutes is also how far back an hour's list reaches.
