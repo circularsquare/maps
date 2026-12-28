@@ -2721,7 +2721,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   A rebuild takes whole pieces and never changes how many tracks they have: that is Add a track's and Delete's. A
   station on a picked piece changes with it, charged as a station at a picked piece's end is, and a ramp beyond keeps
   off the platforms of stations on that track. Only the Delete tool names a part of a piece: the stretch between two
-  cuts or between one and the piece's end (`part_at`, T-4518), where stations on the piece and planned branches and
+  cuts or between one and the piece's end (`delete_stretches`, T-4518, T-7763), where stations on the piece and planned branches and
   crossovers joined to it are its cuts (`pick_cuts`).
   An unused blueprint extension leaves a constructed line's endpoint stopping position, run
   time and capacity unchanged. Planned lines preview the full planned station geometry (T-108).

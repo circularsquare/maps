@@ -554,6 +554,7 @@ use world_data::pack_mask_in;
 mod beside;
 mod crossings;
 mod crossovers;
+mod delete_stretches;
 mod links;
 mod oneway;
 mod limits;

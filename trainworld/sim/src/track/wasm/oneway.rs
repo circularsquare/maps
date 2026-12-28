@@ -118,12 +118,6 @@ impl TrackApi {
         self.delete_station_track(edges, slots, parts, u32::MAX)
     }
 
-    /// T-5123, T-5164: the track `delete_track_parts` would remove, for the delete tool's ghost: flat (piece, from, to)
-    /// triples in metres along each piece; empty when refused (`issue_kinds` says why).
-    pub fn track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
-        self.station_track_removal_spans(edges, slots, parts, u32::MAX)
-    }
-
     /// T-5430: `delete_track_parts` clicked at station `at` (whose platform stretch the pointer is on; `u32::MAX` none):
     /// the tracks go through that station too (`through_station`).
     pub fn delete_station_track(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> u32 {
@@ -136,13 +130,21 @@ impl TrackApi {
         self.apply_removal(pre, &targets, &[])
     }
 
-    /// T-5430: the track `delete_station_track` would remove, as `track_removal_spans`.
+    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: a dry run of the edit.
+    pub fn station_track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
+        super::links::flat_rows(self.removal_rows(&[], |a| a.delete_station_track(edges, slots, parts, at)))
+    }
+}
+
+#[cfg(test)]
+impl TrackApi {
+    /// T-5430: the track `delete_station_track` would remove, for tests comparing against `delete_stretches`.
     pub fn station_track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
         self.issues.clear();
         match self.track_plan(edges, slots, parts, at) {
             Ok((_, plan)) => {
                 self.release(&plan.fresh.0, &plan.fresh.1);
-                plan.spans
+                super::links::spans_from_took(&plan.took, false)
             }
             Err(i) => {
                 self.refuse(i);
@@ -151,13 +153,6 @@ impl TrackApi {
         }
     }
 
-    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: a dry run of the edit.
-    pub fn station_track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
-        super::links::flat_rows(self.removal_rows(&[], |a| a.delete_station_track(edges, slots, parts, at)))
-    }
-}
-
-impl TrackApi {
     /// The ops run before the plan (`through_station`'s), and the plan made with them sketched.
     fn track_plan(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Result<(Vec<Op>, super::links::RemovalPlan), Issue> {
         let mut targets = self.track_remove_targets(edges, slots, parts)?;
@@ -165,6 +160,9 @@ impl TrackApi {
         let plan = self.plan_with_pre(&pre, &targets, &[], false)?;
         Ok((pre, plan))
     }
+}
+
+impl TrackApi {
 
     /// T-5430: a track removed at station `at` goes through it, as any track without a platform there does
     /// (`plan_removal`): its platform there goes with it while the station keeps another (the last stays, so the click

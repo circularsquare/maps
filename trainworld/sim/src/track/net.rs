@@ -1783,6 +1783,7 @@ pub use rail_end::{EndShift, NodePlace};
 pub(crate) use rail_end::{parts_across, RailEnd, StraightJoint};
 mod beside;
 mod stations;
+pub(crate) use stations::PlatformOn;
 pub use stations::HomePick;
 pub(crate) use stations::{END_PAD, PlatformChain, PlatformHop, PlatformStop};
 mod edit;

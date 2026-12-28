@@ -1098,17 +1098,6 @@ impl TrackApi {
         out
     }
 
-    /// T-4518: the part of piece `edge` (`Network::part_nodes`: between the stations on it, or a piece end) at its point
-    /// nearest (`x`, `y`), for a pick between stations; `u32::MAX` (the whole piece) where `edge` is not live.
-    pub fn part_at(&self, edge: u32, x: f64, y: f64) -> u32 {
-        let net = &self.w.net;
-        if !net.edge_ok(edge) {
-            return WHOLE;
-        }
-        let s = net.project(edge, x, y).0;
-        net.pick_cuts(edge).iter().filter(|a| a.1 < s).count() as u32
-    }
-
     /// T-3060: how the edges the last `rebuild_quote` changes would look after it, five numbers each: id, track
     /// type, track count, lowest and highest level.
     pub fn rebuild_quote_looks(&self) -> Vec<f64> {
