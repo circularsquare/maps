@@ -36,5 +36,29 @@
     "text": "Rule R38 would lose its second half.\nOld: \"Each track draws at its true offset, one width per view, zoom and kind; a line on or off a double shifts toward its middle, still covering its own track.\"\nNew: \"Each track draws at its true offset, one width per view, zoom and kind.\"\nWhat a player sees: only the first seconds after a save opens or a line is made (about 9 s and 8.5 s on the big save, one run each). Until the game has worked out where the line goes, it sits on one track of the double instead of near the middle, about 2 px to the side at zoom 15 and about 4 px at an island station, with a small step there. Then it moves to its place, as now. The settled map stays the same.\nWhy: the code for that shift is only used in those seconds, and without it only one thing moves lines sideways.\nPicture, first seconds on the left, settled on the right: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t7302c\\island-sheet.png\nIs the new wording OK?",
     "since": "2026-12-28",
     "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-28-8",
+    "title": "Terminal hover: say when no crossover fits",
+    "text": "When you build a Terminal and there is no room for a crossover near it, the game will now say so right after you build: \"No room to fit a crossover, so trains turn back on one platform.\" Should the Terminal button's hover say the same before you click? It is paid at once and not refunded, so you'd know before paying. I'd say yes; it is a small addition. (Same sentence, only at stations where nothing fits.)",
+    "since": "2026-12-28",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-9",
+    "title": "Drop the trial of quick extra reads",
+    "text": "On December 20 you said yes to a trial: beside the check of each simulation plan, three quick extra reads by a small model. We agreed to keep them only if fewer than 20% of first code reviews then changed the plan (it was 30%). After 39 plans it is 28%, and the two extra reads after a build found no bug the main review missed in the last nine. They did find 24 small real things over 39 plans. I'd delete both. The rule text that goes, in docs/orchestrator/agents.md: \"Three Helium reads of each simulation plan (a trial on 20 plans, T-7323): beside the plan check, run gemini_audit.py ... all three at once. The planner (or you, for a plan already checked) takes the findings that hold up against the code and ignores the rest. Add the plan to the tally in notes/T-7323.md, and fill in its last column after its first review.\" New: nothing. In docs/orchestrator/landing.md, old: \"At Code written for simulation work the two Helium reads run alongside the main review. The builder gets all completed reads together, even when the main review passes. Add the row to notes/T-7323.md.\" New: nothing. OK to delete both?",
+    "since": "2026-12-28",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-10",
+    "title": "New cities with a real network",
+    "text": "The trial build of about 40 new real world networks is done. 23 came out with every line running and no big gaps in the source: Mumbai, Bengaluru, Busan, Kaohsiung, Kunming, Ningbo, Kuala Lumpur, Jakarta, Dubai, Riyadh, Tashkent, Hamburg, Rome, Lisbon, Stockholm, Brussels, Barcelona, Washington, Montreal, Rio, Buenos Aires, Sydney and Chicago (Melbourne is coming back anyway). Should these go into 0.6 as cities you can start with a real network? I'd say yes, after a look at each on the map. The others (Munich, Manchester, Milan, Amsterdam, Boston, San Francisco, Prague, Vienna and a few more) wait for a fix or for better source data.",
+    "since": "2026-12-28",
+    "by": "orch15",
+    "role": "main"
   }
 ]

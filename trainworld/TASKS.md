@@ -419,7 +419,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
-  - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways; checking and shipping them is T-8128. Toronto (506, 510, 512) is still to build. Landing 2 (a nameless end stop beside a named one) only if Fukuoka's JE needs it. Plan: notes/T-7549-plan.md.
+  - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7783 [P2] {L:track-rework} {after:T-8054} One message adds, drops or moves a stop or waypoint
@@ -464,6 +464,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8131 [P2] {L:real-networks} New games on a real network keep its running side (taking, 2026-12-28, agent t8131)
   - Context: REAL_LEFT in app/src/game/runningSide.ts is a second list beside pipeline/realauto.json's left: it lacks Nagoya, Fukuoka, Sapporo, Hiroshima and Melbourne, so a new game there flips the left-hand network to the right (clockSaveOpen.ts). Found by world data 12-28, by reading. Use the side the save keeps.
   - Goal: A new game on any real network runs on the side its save was built with, from one source
+- T-8132 [P2] {L:real-networks} Real networks build with no line left out
+  - Context: From T-8128 and T-8073: each line still left out in 45 rebuilt and trial cities has one of two causes. No room for crossovers at an end (14 of 18, Osaka's two, Hong Kong Tramways): a nameless twin stop beside a named one, and realshared.py's push-out cap. Too tight a curve where a crossover goes (4, Moscow 43).
+  - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 
 ## Held features
 
