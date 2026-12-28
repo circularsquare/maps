@@ -378,6 +378,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A player's pictures show both lines on the outer tracks at a 4-track stop, so the express waits behind the slow train on the main track. T-7193 covers only two lines that both stop. Needs a repro.
   - Goal: The slow train waits on the side track and the express passes on the main one
   - Other: Report 1798127386, notes/player-bugs-2026-12-24.md
+- T-8089 [P3] {L:passing-tracks} {after:T-8028} Locals keep their next trip when an express passes close
+  - Context: On lines set by train count that share a merge, a local that waits for an express can miss its next trip: 529 of 8,790 a weekday on the big save, 25 on the typical one. T-8028 mends only trains timed with a moved one. From the track lead; steps in the notes.
+  - Goal: Such a local makes its trip unless an express would run through it
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
