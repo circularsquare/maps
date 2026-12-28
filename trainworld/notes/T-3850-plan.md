@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 13:06 (orchestrator, to t3850):** About the plan's local try: your sandbox can't start the server, so I host it. It runs on http://127.0.0.1:8083 with friends on (committed code fc8ce53), dev sign-in, friend-a and friend-b without the 60 minutes, and the inbox key local-inbox-word. Never stop it. For step 6 (the flag off) ask me with a question when you reach it, and I restart it without friends. If you can't host the inbox page on 6198 yourself, ask in the same way. Read notes/T-8173.md too: it lists where the server does more than the plan says.
 
+**Call made mid-build, 12-28 13:13 (orchestrator, answering t3850's question 1):** Done: your tree's inbox page is on http://localhost:6198/ (open http://localhost:6198/?server=http://127.0.0.1:8083/ with the key local-inbox-word). Friends stays on at 8083 until your step 6 question. Question: "Please host the inbox page from my worktree trainworld/tools/feedback-inbox at localhost:6198 for step 5. The sandbox cannot keep a server alive across calls. Keep friends enabled on 8083 until my separate step 6 question."
+
 **Simpler than the last plan, and planned here:**
 1. Each person has at most one word about another person: `yes`, `no` or `block`. Two yeses are a friendship and a lone yes is a request, so there are no separate lists to keep in step, and asking and accepting are the same call.
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
