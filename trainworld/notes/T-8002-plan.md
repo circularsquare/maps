@@ -1,5 +1,7 @@
 # T-8002: the Modes window shows every mode's figures
 
+**Call made mid-build, 12-28 07:23 (orchestrator, to t8002):** Maglev (tw/t7999, still being edited in its tree) and you now change the same three files: game/format.ts (wearRate takes a TrainType: the same line in both, fine), game/trackSpecs.ts and ui/trackPrice.ts. Maglev lands first and owns ui/trackPrice.ts: its hover fix there reads each kind's wear through wearRate. Leave trackPrice.ts as master has it unless your window can't work without a change there, and in trackSpecs.ts add only what your window reads. No answer needed; I tell you when maglev is on master and you rebase.
+
 New modes, landing 15 part 2, second half (notes/T-7581-plan.md). Written 12-27 by reading master 156d74de4; nothing was run. Checked 12-27 (notes/T-8002-check.md): the simplest model; its fixes are folded in. After T-8001 (boxes) and T-7997 (which follows T-7996): the upkeep columns are theirs. T-7998 and T-7999 may land before or after: their modes come in through the tables.
 
 Hers: 12-24, one player-facing table that "lays out all the values, colors values by how good they are"; 12-26, "we can probably have the choose modes panel and the table / modes sheet be the same thing", then "yep that looks great". The sketch she said yes to: `artifacts/trainworld/scratch/t7581/modes-sheet.png`.
