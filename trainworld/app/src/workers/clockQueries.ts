@@ -9,6 +9,7 @@ import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints 
 import { linesPeriods, pastFares, today } from "./clockMoney";
 import { cs, editWaitsBehind, messageWaitsBehind, packLngLat, send, worldXY } from "./clockState";
 import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
+import { isDown, signsWork } from "./stopSign";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
 type SyncQuery = Exclude<QueryMsg["q"], { what: "lineProfile" }>;
@@ -129,11 +130,26 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineFollowSegments: (a, q) => a.line_follow_segments(q.line, q.period, q.weekend),
 };
 
+let sign = "";
+(globalThis as { twCalledOff?: () => boolean }).twCalledOff = () => isDown(sign);
+
+/** What `ask` gives; null where the page called it off by its sign at `url` meanwhile. */
+function unlessCalledOff(api: TrackApi, url: string, ask: () => Float64Array): Float64Array | null {
+  sign = url;
+  api.begin_question();
+  let off = false, data: Float64Array;
+  try { data = ask(); } finally {
+    // (a panic in `ask` still holds the model, and is the error to report)
+    try { off = api.end_question(); } catch { /* as above */ }
+  }
+  return off ? null : data;
+}
+
 export async function handleQuery(msg: QueryMsg) {
   const q = msg.q;
   const hover = q.what === "clickPath" || q.what === "viaPath" || q.what === "platformReach";
   const skip = () => send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
-  if ((hover || q.what === "loopTiers") && await editWaitsBehind()) return skip();
+  if (msg.sign && await editWaitsBehind()) return skip();
   const a = cs.api!;
   if (q.what === "lineProfile") {
     // T-2734: worked between the other messages, and answered when done
@@ -150,8 +166,9 @@ export async function handleQuery(msg: QueryMsg) {
   let ms = 0;
   for (;;) {
     const t0 = performance.now(), api = cs.api!;
-    const data = fn(api, q);
+    const data = msg.sign && signsWork() ? unlessCalledOff(api, msg.sign, () => fn(api, q)) : fn(api, q);
     ms += performance.now() - t0;
+    if (!data) return skip();
     if (!hover || !api.pointer_paused()) return send({ kind: "answer", seq: msg.seq, data, ms }, [data.buffer]);
     // The track model keeps what a paused hover worked out, so the next call goes on from there.
     // (no model: a timer's panic took it, and its repair waits in the queue)

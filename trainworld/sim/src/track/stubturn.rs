@@ -418,7 +418,16 @@ impl Network {
             if forked && distance > super::throat::THROAT_MAX_M {
                 continue;
             }
+            let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
+            let slot = slot as usize;
             out.push(p);
+            // T-8074: single track drawn on this piece doesn't cut it until it is built (T-7422), so what the walk passes
+            // inside `p` is marked here; it goes on, for lines running already
+            for q in self.windows_ahead(p).skip(1) {
+                if super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot)), |_| false) {
+                    passed.push(None);
+                }
+            }
             let n = self.path_nodes(p).1;
             // (an anchor's cut is always a station's; an unbuilt station still offers its own turn for planned lines
             // while letting the walk continue past it so running lines keep their turn until Construct)
@@ -456,8 +465,6 @@ impl Network {
                 walks.push((out.clone(), passed.clone()));
                 forked |= self.entry_built(p);
             }
-            let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
-            let slot = slot as usize;
             let ports = &self.ports_at(n);
             let w = 1 - end;
             let Some(mine) = ports.find(e, w) else { continue };

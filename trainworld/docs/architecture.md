@@ -575,8 +575,12 @@ Web first, so it can be shared as a link.
   pointer moves (`clickPath`, `viaPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
   the worker, the newest waiting on the page. One works for half a second at a time and stops between two places
   (sim `track/hover.rs`); if any message waits in the queue then, it is answered `skipped`, and the page asks it again
-  behind that message if the pointer is still there. It goes on from the places done, which an edit drops. A pointer
-  that has left posts `pointerMoved`, an empty message, to end it. Their answers carry the
+  behind that message if the pointer is still there. It goes on from the places done, which an edit drops. An edit, a
+  save or another game, and a pointer that has left, also call it off in the middle of a search, as they do the loop
+  buttons' question (`loopTiers`; the pointer only where it was asked for a tag). No message reaches a worker while WASM runs,
+  so the question carries an object URL, which the page revokes and the search tries to read a few times a second
+  (`workers/stopSign.ts`). It leaves nothing behind but the places finished, and is answered `skipped`. The click on the very thing hovered
+  calls nothing off: it takes over the hover's answer. Their answers carry the
   dry run's `line_polylines` rows for the hover ghost (`platformReach` when `path` is set). Each `platformReach`
   read checks one button. The page asks about the hovered button first (with `path`), then the others one at a time
   without rows while the pointer stays over that station's buttons. The target for

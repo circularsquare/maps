@@ -1838,9 +1838,10 @@ pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvc
     let mut out: LineHolds = lines.iter().enumerate().filter(|x| wanted(x.0)).map(|(l, ls)| {
         (l as u32, std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] }))))
     }).collect();
-    // T-4444: only the resources of the lines wanted, in resource order, so the holds come out in the same order
     let some: Option<Vec<u32>> = want.map(|w| cap.resources_of_lines((0..w.len() as u32).filter(|&l| w[l as usize]), true));
     let mut td: Vec<(u32, u8, u32, usize, f64, f64)> = vec![]; // (line, run, node, lev, at, delay) deduplicated across platform sets
+    // Collected and sorted before summing so swap_remove's resource order cannot shift stop_holds by a ULP.
+    let mut sd: Vec<(u32, u8, u8, u32, f64)> = vec![];
     for r in some.unwrap_or_else(|| (0..cap.res.len() as u32).collect()).into_iter().map(|r| r as usize) {
         let delay = delay_of(r);
         if let Tag::Follow { line } = cap.tag[r] {
@@ -1860,7 +1861,7 @@ pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvc
                 if is_term {
                     td.push((u.line, u.run, cap.res[r].node, lev, u.at, d));
                 } else if u.stop >= 0 {
-                    out.get_mut(&u.line).unwrap()[u.run as usize][lev].1[u.stop as usize] += d;
+                    sd.push((u.line, u.run, lev as u8, u.stop as u32, d));
                 } else {
                     let span = if u.end > 0.0 { (u.end as f64 - u.at).max(0.0) } else { 0.0 };
                     out.get_mut(&u.line).unwrap()[u.run as usize][lev].0.push(Hold { s: u.at, delay: d, span });
@@ -1868,12 +1869,19 @@ pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvc
             }
         }
     }
+    sd.sort_unstable_by(|a, b| (a.0, a.1, a.2, a.3).cmp(&(b.0, b.1, b.2, b.3)).then_with(|| a.4.total_cmp(&b.4)));
+    for g in sd.chunk_by(|a, b| a.0 == b.0) {
+        let line_out = out.get_mut(&g[0].0).unwrap();
+        for &(_, run, lev, stop, d) in g {
+            line_out[run as usize][lev as usize].1[stop as usize] += d;
+        }
+    }
     td.sort_unstable_by_key(|x| (x.0, x.1, x.2, x.3, x.4.to_bits()));
     for g in td.chunk_by(|a, b| (a.0, a.1, a.2, a.3, a.4.to_bits()) == (b.0, b.1, b.2, b.3, b.4.to_bits())) {
         let best = g.iter().max_by(|a, b| a.5.total_cmp(&b.5)).unwrap();
         out.get_mut(&best.0).unwrap()[best.1 as usize][best.3].0.push(Hold { s: best.4, delay: best.5, span: 0.0 });
     }
-    for l in out.values_mut() { for r in l { for lev in r { lev.0.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.delay.total_cmp(&b.delay))); } } }
+    for l in out.values_mut() { for r in l { for lev in r { lev.0.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.delay.total_cmp(&b.delay)).then(a.span.total_cmp(&b.span))); } } }
     out
 }
 

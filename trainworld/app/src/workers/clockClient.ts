@@ -65,6 +65,7 @@ import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingRows, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
 import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
+import { callOffFor, signFor } from "./stopSign";
 import {
   downloadSave, endOpening, gameStamp, lastSlot, leavingGame, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
@@ -253,10 +254,6 @@ let moddedWhy: string[] = [];
 export function postModded(why: string[]) {
   moddedWhy = why;
   current?.post({ kind: "modded", why });
-}
-/** The pointer has left what the running hover question is about. */
-export function postPointerMoved() {
-  current?.post({ kind: "pointerMoved" });
 }
 /** T-1822: keep the Getting started card's progress in the save. */
 export function saveGuide(guide: GuideSave) {
@@ -737,8 +734,9 @@ export class ClockClient {
   private readsOut = new Map<string, { posts: number; at: number; p: Promise<Float64Array> }>();
   post(msg: ToClock, transfer: Transferable[] = []) {
     if (tracing() && msg.kind === "edit") trace("clock-post", { seq: msg.seq, edit: editTrace(msg.op) });
-    // (a clock report, several a second, changes nothing a question in flight reads, nor does the pointer)
-    if (msg.kind !== "clock" && msg.kind !== "pointerMoved") this.posts++;
+    // (a clock report, several a second, changes nothing a question in flight reads)
+    if (msg.kind !== "clock") this.posts++;
+    callOffFor(msg);
     if (this.worker && this.booted) this.worker.postMessage(msg, transfer);
     else this.waiting.push([msg, transfer]);
   }
@@ -1500,7 +1498,7 @@ export class ClockClient {
   }
   private sendQuery(q: ClockQ, key: string, poll: boolean): Promise<Float64Array> {
     const seq = ++this.seq;
-    this.post({ kind: "query", seq, q });
+    this.post({ kind: "query", seq, q, sign: signFor(q) });
     const at = performance.now();
     this.sent.set(seq, { what: q.what, at });
     if (poll) this.pollsOut.set(seq, at);

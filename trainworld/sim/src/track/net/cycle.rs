@@ -1215,6 +1215,11 @@ impl<'a> Pass<'a> {
         }
         let mut best: Option<((bool, f64, bool, usize), usize, Option<(Candidate, f64)>)> = None;
         while let Some(Heap(hpast, f, _, _, i)) = heap.pop() {
+            if self.settled & crate::track::hover::LOOK_MASK == 0 && net.hover.called_off() {
+                // (no answer, and not one for want of memory)
+                (best, labels) = (None, vec![]);
+                break;
+            }
             let (cost, st, from_shunt) = (labels[i].cost, labels[i].st, labels[i].shunt);
             if best_at[&st] != i {
                 continue;

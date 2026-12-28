@@ -261,6 +261,19 @@ fn a_game_saved_while_trains_change_over_loads_the_same() {
         assert!((x.line, x.run) == (y.line, y.run) && (x.draw - y.draw).abs() < 0.5 && (x.end - y.end).abs() < 0.5, "{x:?} against {y:?}");
     }
     assert_smooth(&mut back, t, t + 3.0 * 3600.0, t, "after loading");
+
+    // T-8020: a line that isn't running when the game loads drops its saved eras, a running one keeps them
+    let before = w.svc.before_edit(&w.net, t, None);
+    counts(&mut w, short, [4, 4, 4]);
+    w.svc.note_changes(&w.net, &before, t);
+    assert!(!w.svc.eras_of(long as usize).is_empty());
+    assert!(!w.svc.eras_of(short as usize).is_empty());
+    let eras = w.svc.encode_eras(&w.net);
+    let mut back = TrackWorld::new(super::save::decode(&super::save::encode(&w.net)).unwrap());
+    back.svc.lines.make_mut(short as usize).running = false;
+    back.svc.decode_eras(&eras, true, false, false).unwrap();
+    assert!(!back.svc.eras_of(long as usize).is_empty(), "running line keeps its saved era");
+    assert!(back.svc.eras_of(short as usize).is_empty(), "non-running line drops its saved era");
 }
 
 #[test]

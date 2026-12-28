@@ -77,7 +77,7 @@ pub struct Network {
     /// everywhere.
     pub gap_f: Vec<f32>,
     /// T-3978: per route node (as `kernel::build_graph` numbers them), its island platform id (0 where the platform
-    /// has tracks on one edge only); a change between two route nodes with the same non-zero id counts 1 fixed minute
+    /// has tracks on one edge only); a change between two route nodes with the same non-zero id counts 0 fixed minutes
     /// instead of 2 (decision 23). Empty: none.
     pub rn_island: Vec<u32>,
     /// Each station's upgrades, `track::upgrades` bits (T-1281): park and ride cuts a ride's fixed
