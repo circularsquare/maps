@@ -71,7 +71,7 @@ Her sentence for the notice, 12-28, was "high speed train acceleration has been 
 
 Neon's text review is done (12-28): the lead is fine, and the notice is its wording, nearer to hers. **Anita approved all of these 12-28** ("yes all fine except" the offer's second sentence, which is now in her own words). Nothing here waits for her.
 
-Changelog: none now; it belongs to 0.6's item about train types.
+Changelog: one item under the group "new modes!" (c104 in changelog/next.json, `add ... --area track --under c104`): `an old save can switch lines with close stations to Metro when you open it`.
 
 ## Production files
 

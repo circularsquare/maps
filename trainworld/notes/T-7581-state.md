@@ -18,6 +18,8 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - T-8158 with T-8159, maglev's ramps (notes/T-8158-plan.md): coded, not reviewed. Its one failing test is settled in the plan, point 8 of "What changes": the test is right, `station_room` on master scales a ground length by the map's stretch. The fix is one line.
 - Then T-8151, cable stage 5 (notes/T-7883-trips-plan.md), after T-7883 and T-8043; last T-8152, stage 6, docs and wiki (notes/T-7883-wiki-plan.md), after T-8151, T-8002 and T-8137. T-8117, cable car texts, after T-7883.
 
+**Changelog for 0.6** (12-28): the groups "new modes!" (c104) and "train, tram and ferry changes" (c095) are in changelog/next.json, by newmodes, 13 lines. T-7985 adds its own under c104. A number that changes before 0.6 changes its line too. Anita sees them with the whole changelog before the release.
+
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
 2. When T-8002 is on 8800, tell her the Modes window can be opened there. When T-7985 is built, look at its two screenshots.
