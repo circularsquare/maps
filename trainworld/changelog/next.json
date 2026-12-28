@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8078-1",
+      "text": "fixed lines stopping when you construct a crossover or branch across the track their trains turn back on. the crossover they need instead is now planned when you draw it, and constructed with it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8078",
+      "by": "t8078",
+      "at": "2026-12-28T05:16:39Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c056",
       "text": "resetting a line's moved trains also puts back the trains timed with them",
       "edited": null,

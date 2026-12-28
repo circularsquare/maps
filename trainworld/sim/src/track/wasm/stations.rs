@@ -889,7 +889,7 @@ impl TrackApi {
                     let mut touched: Vec<u32> = planned.iter().map(|p| p.piece).collect();
                     touched.sort_unstable();
                     touched.dedup();
-                    self.commit_station_relay(ops, &touched, &[], |a, op| a.attempt_with(op, dry, None, &want))
+                    self.commit_station_relay(ops, &touched, &[], &[], |a, op| a.attempt_with(op, dry, None, &want))
                 } else {
                     self.attempt_with(Op::Batch(ops), dry, trial.map(|out| (made.as_slice(), out)), &want)
                 }
@@ -1499,9 +1499,10 @@ impl TrackApi {
         ops: Vec<Op>,
         touched: &[u32],
         old_xos: &[u32],
+        cut_off: &[u32],
         mut commit: impl FnMut(&mut Self, Op) -> u32,
     ) -> u32 {
-        let laid = self.relay_station_ops(&ops, touched, old_xos);
+        let laid = self.relay_station_ops(&ops, touched, old_xos, cut_off);
         if !laid.ops.is_empty() {
             let mut all = ops.clone();
             all.extend(laid.ops);

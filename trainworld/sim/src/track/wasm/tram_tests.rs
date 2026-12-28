@@ -1595,6 +1595,9 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7429_load_without_a_stored_return();
     t7429_load_keeps_the_stops_of_an_end_loop();
     t7429_load_leaves_waiting_lines_waiting();
+    super::crossover_tests::t8078_a_line_keeps_its_turn_past_what_is_built_there();
+    super::crossover_tests::t8078_construct_at_one_end_leaves_the_other_planned();
+    super::crossover_tests::t8078_a_planned_branch_takes_no_turn_once_its_junction_is_real();
 }
 
 fn t7429_load(a: &TrackApi) -> TrackApi {
