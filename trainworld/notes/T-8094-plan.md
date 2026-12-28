@@ -84,6 +84,14 @@ Osaka's 3 on their next rebuild, perhaps halving right figures. Proposed text:
   First look up 5 real timetables (Frankston, Belgrave, Madrid C-5, Berlin M2, Mumbai Western) to see what an equal tag means. My guess at the rule: one equal value on every tagged pattern is the
   route's, shared; different values are each pattern's own. Goal: those five routes run within a third of their real peak trains.
 
+## Production files
+
+- `trainworld/pipeline/realauto.py#*`
+- `trainworld/pipeline/realnet.py#*`
+- `trainworld/pipeline/realnet_ends.json`
+- `trainworld/pipeline/test_realauto_places.py`
+- `trainworld/docs/architecture.md`
+
 ## Size
 About +45 lines in realauto.py, a 60-line test. Worker about 15 minutes; the extracts and three builds are the orchestrator's (Melbourne's took about 18 minutes).
 
