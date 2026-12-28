@@ -1,9 +1,8 @@
 // docs/ui-map.md "Lines sharing track"
-// T-7029, T-7148: I5's drawn join check places every stroke end through lineShiftPx (shared with STROKE_VS),
-// with the shader's own drawn spread allowance 0.5 * |S_a - S_b| and visible gap threshold max(1 px, 0.25 * min width).
+// T-7029, T-7148: I5's drawn join check places every stroke end where STROKE_VS draws it, with the shader's own drawn spread allowance 0.5 * |S_a - S_b| and visible gap threshold max(1 px, 0.25 * min width).
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
-import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writePlace, writeRailOff } from "./bandConstants";
+import { newBand, writePlace, writeRailOff } from "./bandConstants";
 import { PLACE_KEYS, PLACE_SCALE, placeScale, PLACE_STRIDE } from "./linePlace";
 import { bandView, drawnEnd, drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
 import { kAtY, pxPerUnitAt, WORLD_ANCHOR } from "./geo";
@@ -17,8 +16,9 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-const closeView: BandView = { zoom: 15.7, placeScale: placeScale(15.7, 1), px: 1, pitch: 10, line: 8.58, on: 1, closed: 1, perM: 1, G: 4, gapPx: 1 };
-const end = (y: number, lane: number, metres: number, slot = 0, lineK = LINE_K): DrawnEnd => ({
+const closeView: BandView = { zoom: 15.7, placeScale: placeScale(15.7, 1), px: 1, line: 8.58, closed: 1, perM: 1, G: 4 };
+/** An end drawn `metres` along its axis from its stroke. */
+const end = (y: number, lane: number, metres: number, lineK = LINE_K): DrawnEnd => ({
   x: 0,
   y,
   axis: { x: 0, y: 1 },
@@ -26,7 +26,7 @@ const end = (y: number, lane: number, metres: number, slot = 0, lineK = LINE_K):
     const width = v.line * lineK;
     const growth = lineGrowth(v.G, width);
     return {
-      shift: lineShiftPx(v.on, v.line * slot, metres * v.perM, v.line, 0, 1),
+      shift: metres * v.perM,
       spread: lineSpreadPx(lane * v.G, growth, width, 0),
       width,
     };
@@ -59,7 +59,7 @@ assert(Math.abs(g6.gap - 2) < 1e-9 && g6.gap <= g6.threshold, `2 px step on 8.58
 
 // 7. T-7138: 1.5 px step on a 4 px tram line is a gap (1 px floor).
 const tramView: BandView = { ...closeView, line: 4 };
-const g7 = joinGapPx(end(0, 0, 0, 0, LINE_K * TRAM_WIDTH), end(1.5, 0, 0, 0, LINE_K * TRAM_WIDTH), tramView);
+const g7 = joinGapPx(end(0, 0, 0, LINE_K * TRAM_WIDTH), end(1.5, 0, 0, LINE_K * TRAM_WIDTH), tramView);
 assert(g7.threshold === 1 && Math.abs(g7.gap - 1.5) < 1e-9 && g7.gap > g7.threshold, `1.5 px step on 4 px tram line should hit 1 px floor, got ${g7.gap} / ${g7.threshold}`);
 
 // 8. T-7147 at growth 0.5: single pulled to S_pair / 2 from a pair's middle reads 0 px.
@@ -87,10 +87,7 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     const pair = makeRow(0, 0, 23, 0, -1, LINE_PAIR | LINE_STROKE, [0, 0, 0, 100 * k, 0, 0]);
     const before = makeRow(0, 0, 23, 0, 0, 0, [0, y, 0, 100 * k, y, 0]);
     const after = makeRow(0, 1, 23, 0, -1, 0, [100 * k, y, 0, 200 * k, y, 0]);
-    const band = newBand(2), profile = new Float32Array(KNOT);
-    profile[8] = 1;
-    const write = bendWriter([], { profile, count: 1, first: 0, base: 0 });
-    writeBandEnd(band, 1, 0, 0, 0, side * 3.5, write);
+    const band = newBand(2);
     writeRailOff(band, 1, 0, side * 3.5);
     const lane = Math.round(1.75 * LANE_ONE);
     const line = { key, rows: [before, after], strokes: [pair] };

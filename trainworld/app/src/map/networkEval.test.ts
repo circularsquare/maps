@@ -6,7 +6,7 @@ import { kAtY } from "./geo";
 import { placeAt, placeScale } from "./linePlace";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
-import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt, type TrainLook } from "./networkEval";
+import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
@@ -418,16 +418,16 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     const count = track.length, len = (count - 1) * STEP_M;
     const rows = placeRows(count, place);
     const builder = new StrokeBuilder(true);
-    builder.add(stroke.flatMap(([x, y]) => [x, y, 0]), 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rows);
+    builder.add(stroke.flatMap(([x, y]) => [x, y, 0]), 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, rows);
     const lines = builder.build(), samples = Float32Array.from(track.flat());
-    const sampleBand = new Float32Array(count * 2), sampleCurve = new Float32Array(count * 2), walk = strokeWalk(), span = { first: 0, end: lines.count, from: 0, to: 1, rev: reverse };
-    for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, span, i / (count - 1), false, track[i][0], track[i][1], STEP_M, sampleBand, sampleCurve, i * 2);
+    const sampleBand = new Float32Array(count), sampleCurve = new Float32Array(count * 2), walk = strokeWalk(), span = { first: 0, end: lines.count, from: 0, to: 1, rev: reverse };
+    for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, span, i / (count - 1), false, track[i][0], track[i][1], STEP_M, sampleBand, sampleCurve, i);
     const meta = packMeta(1, profiles.map((p) => [p, 0, 1, len, len] as const));
     const n = {
       samples, sampleSide: new Float32Array(count).fill(side), sampleBand, sampleCurve, lines, meta,
       lineTable: Float32Array.of(0, count, len, STEP_M), phases: Float32Array.of(0, 0, 1, 0),
     } as unknown as NetworkBuffers;
-    const look: TrainLook = { bandM: width / K, band: sampleBand, bandOn: 1, pitch: 0, place: { table: lines.places!, scale, closed: 1, width } };
+    const look = { table: lines.places!, scale, closed: 1, width };
     /** the stroke's ends as drawn */
     const drawn = stroke.map(([x, y], i) => {
       const [mx, my] = placeAt(rows, i, scale);
@@ -447,20 +447,20 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
 
   // The train shader's own `placeSample` and `shiftAt`, over what the renderer uploads for them (`placeRefs`)
   const shaderAt = ({ n, look, len }: ReturnType<typeof build>, gr: number, s: number) => {
-    const count = n.lineTable[1], refs = new Float32Array(count * 4), px = 3, glsl = placeShader(look.place!.table);
-    for (let i = 0; i < count; i++) if (n.sampleCurve![2 * i]) placeRefs(refs, i * 4, n.lines.band!, look.place!.table, Math.abs(n.sampleCurve![2 * i]) - 1, n.sampleCurve![2 * i + 1]);
+    const count = n.lineTable[1], refs = new Float32Array(count * 4), px = 3, glsl = placeShader(look.table);
+    for (let i = 0; i < count; i++) if (n.sampleCurve![2 * i]) placeRefs(refs, i * 4, n.lines.band!, look.table, Math.abs(n.sampleCurve![2 * i]) - 1, n.sampleCurve![2 * i + 1]);
     const mix = (a: number | number[], b: number | number[], t: number): any => Array.isArray(a) ? a.map((v, k) => v + ((b as number[])[k] - v) * t) : a + ((b as number) - a) * t;
-    const sample = new Function("i", "curveTexel", "placeBetween", "u_place_scale", glslBody(TRAIN_VS, "vec3 placeSample(")) as
-      (i: number, texel: (i: number) => object, between: typeof glsl.placeBetween, z: number) => number[];
-    const placeSample = (i: number) => sample(i, (k) => ({ xyz: { x: refs[k * 4], y: refs[k * 4 + 1], z: refs[k * 4 + 2] } }), glsl.placeBetween, scale);
-    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_places", "u_place_closed", glslBody(TRAIN_VS, "float shiftAt(").replace(/return \(g_run[\s\S]*/, "")) as
-      (lb: { z: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, on: boolean, closed: number) => number;
+    const sample = new Function("i", "texelFetch", "tc", "u_curve", "placeBetween", "u_place_scale", glslBody(TRAIN_VS, "vec3 placeSample(")) as
+      (i: number, fetch: (table: Float32Array, i: number) => object, tc: (i: number) => number, curve: Float32Array, between: typeof glsl.placeBetween, z: number) => number[];
+    const placeSample = (i: number) => sample(i, (table, k) => ({ xyz: { x: table[k * 4], y: table[k * 4 + 1], z: table[k * 4 + 2] } }), (k) => k, refs, glsl.placeBetween, scale);
+    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_place_closed", glslBody(TRAIN_VS, "float shiftAt(")) as
+      (lb: { y: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, closed: number) => number;
     const d = gr ? len - s : s;
     const [p, b, f] = [d, d - 5, d + 5].map((x) => {
       const [X, Y, side] = lineAt(n, 0, x), at = Math.max(0, Math.min(len, x)) / STEP_M, i = Math.min(Math.floor(at), count - 2);
       const [mx, my, share] = mix(placeSample(i), placeSample(i + 1), at - i);
-      const z = mix(n.sampleBand![2 * i + 1], n.sampleBand![2 * i + 3], at - i);
-      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ z }, share, side, kAtY(Y) * px, gr, mix, true, look.place!.closed) };
+      const m = mix(n.sampleBand![i], n.sampleBand![i + 1], at - i);
+      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ y: m }, share, side, kAtY(Y) * px, gr, mix, look.closed) };
     });
     // main's steps with a camera looking straight down: x right, y up
     const chord = { x: f.x - b.x, y: f.y - b.y }, l = Math.hypot(chord.x, chord.y), dir = [chord.x / l, -chord.y / l], nrm = [-dir[1], dir[0]];

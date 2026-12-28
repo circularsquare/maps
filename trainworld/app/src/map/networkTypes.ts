@@ -37,9 +37,6 @@ export const F_PLACEMENT = 32;
 export const F_TURNBACK = 128;
 /** High-speed track (T-817), and lines over it: a thin centre line along the stroke. */
 export const F_HSR = 256;
-/** A line segment inside an ease or where its band's knots differ (T-1799): strokeLod
- * never merges it with segments either side, whose Traffic view shift may differ. */
-export const F_EASE = 512;
 /** A crossover drawn over its pair, shown as the pair's middle opens (T-7087). */
 export const F_PAIR_XO = 1024;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */
@@ -82,7 +79,7 @@ export const LANE_HALF_M = 2;
 /** T-2258: the shortest segment of built track and line strokes, plane m. The shader shifts a band
  * or a parted track sideways along its segment's own normal, and points arrive as float32 plane
  * metres (1-2 m apart far from the frame's origin, as all of Japan is), so a shorter segment, or
- * one of no length where a band's knot meets an edge's end, pointed anywhere and drew its round
+ * one of no length at an edge's end, pointed anywhere and drew its round
  * cap off its band, a rounded prong. A chord this long strays under 0.1 m from a 100 m curve. */
 export const MIN_SEG_M = 8;
 
@@ -117,15 +114,12 @@ export interface Strokes<P extends Pts = Float32Array> {
   /** 2 per segment (T-658): how far apart its two tracks are drawn at its start and end, 0 (single
    * track, one track on the centre line) to LANE_ONE (4 m), wider at islands; absent: all double */
   lane?: Uint8Array;
-  /** Two end blocks per segment (bandConstants.ts), shared with Direction-view track tangents. */
+  /** `BAND_STRIDE` words per segment (bandConstants.ts): a line's rows in `places` or track's Direction-view tangents, the
+   * across axes and the rail offsets */
   band?: Int16Array;
-  /** Contact pitch and slope change per bend, indexed by line ends. */
-  bends?: Float32Array;
-  bendGeneration?: number;
+  /** line strokes only: the stored places (linePlace.ts), only added to until `bendGeneration` changes */
   places?: Int16Array;
-  /** line strokes, per segment, at its start and end (T-6077): its place among its line's knots, 3.25 a quarter of
-   * the way from knot 3 to knot 4; -1 alone */
-  knot?: Float32Array;
+  bendGeneration?: number;
   count: number;
 }
 
@@ -339,8 +333,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   /** per sample of `samples`: how far apart its track's two tracks are drawn there (T-658), 0
    * single track to 1 double, as `Strokes.lane`; absent: 1 */
   sampleLane?: Float32Array;
-  /** per sample of `samples`, 2 (T-1799): its line's band's shift there, line widths left of run 0's
-   * direction, and metres from its track to its ribbon's middle (T-2132); absent: 0 */
+  /** per sample of `samples`: metres left of run 0's direction from its track's centre line to its line's stroke; absent: 0 */
   sampleBand?: Float32Array;
   /** Signed local stroke segment plus one and fraction along it. The sign follows the run's travel. */
   sampleCurve?: Float32Array;

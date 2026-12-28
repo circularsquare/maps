@@ -24,13 +24,13 @@ export type StrokeKind = "track" | "lines";
 export type StrokeMode = "whole" | "same" | "patch";
 
 /** values per segment of each array of a set */
-const WIDTH = { seg: 4, colour: 1, edge: 1, level: 1, flags: 1, dist: 1, lane: 2, stretch: 1, band: BAND_STRIDE, knot: 2, speed: 1, trainSpeed: 1 } as const;
+const WIDTH = { seg: 4, colour: 1, edge: 1, level: 1, flags: 1, dist: 1, lane: 2, stretch: 1, band: BAND_STRIDE, speed: 1, trainSpeed: 1 } as const;
 type Field = keyof typeof WIDTH;
 type TypedArray = Float32Array | Uint32Array | Uint8Array | Int16Array;
 const FIELDS: Record<StrokeKind, readonly Field[]> = {
   // (`band`: T-6137's vertex tangents)
   track: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "band", "speed", "trainSpeed"],
-  lines: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "stretch", "band", "knot"],
+  lines: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "stretch", "band"],
 };
 const make = (f: Field, n: number): TypedArray => (f === "colour" || f === "edge" ? new Uint32Array(n) : f === "lane" ? new Uint8Array(n) : f === "band" ? new Int16Array(n) : new Float32Array(n));
 
@@ -72,7 +72,6 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
     else if (f === "band" && a) copyBands(out.band as Int16Array, to, a as Int16Array, 0, n, bendStart);
     else if (a) out[f].set(a, to * WIDTH[f]);
     else if (f === "lane") out[f].fill(LANE_ONE, to * 2, (to + n) * 2);
-    else if (f === "knot") out[f].fill(-1, to * 2, (to + n) * 2);
     else if (f === "colour" || f === "edge" || f === "flags") out[f].fill(p[f] ?? 0, to, to + n);
   }
 }
@@ -95,10 +94,7 @@ function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: n
     }
     at += p.strokes.count;
   }
-  if (table) {
-    s.places = table.subarray(0, end);
-    s.bends = new Float32Array();
-  }
+  if (table) s.places = table.subarray(0, end);
   return s;
 }
 
@@ -241,7 +237,6 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
     if (!old || !tail || old.length % PLACE_STRIDE || tail.length % PLACE_STRIDE || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
     if (range ? range.start * PLACE_STRIDE !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
     const table = new Int16Array(old.buffer, 0, old.length + tail.length);
-    out.bends = prev.bends;
     out.places = table;
     out.bendGeneration = prev.bendGeneration;
     writes.push(() => table.set(tail, old.length));

@@ -3,12 +3,12 @@
 // them by less than a fraction of a pixel; closer in, only the chunks whose box touches the view are
 // drawn. Both keep the segments' order, which decides which line is drawn over which (T-190).
 
-import { BAND_END, BAND_SHARE, BAND_STRIDE, bandDiffers, copyBands, joinBand, looksAt, newBand, placeRow, sameEnd } from "./bandConstants";
+import { BAND_SHARE, copyBands, joinBand, looksAt, newBand, placeRow, readRailOff, sameEnd } from "./bandConstants";
 import { pxPerUnitAt } from "./geo";
 import type { ViewPlanes } from "./gl";
 import { placeLodError } from "./linePlace";
 import { lineRampPx } from "./strokeWidth";
-import { F_EASE, type Strokes } from "./networkTypes";
+import type { Strokes } from "./networkTypes";
 
 /** instances per culled chunk, and boxes per box of the next level up */
 export const CHUNK = 16;
@@ -204,9 +204,9 @@ export function runBreak(s: Strokes, b: number, a = b - 1): boolean {
   if (s.colour[b] !== s.colour[a] || s.edge[b] !== s.edge[a] || s.level[b] !== s.level[a] || s.flags[b] !== s.flags[a]) return true;
   if (s.stretch && s.stretch[b] !== s.stretch[a]) return true;
   if (!band) return false;
-  if (places) return !sameEnd(band, (b - 1) * BAND_STRIDE + BAND_END, band, b * BAND_STRIDE, places, places);
-  // Even an easing confined to Traffic would become a chord if merged.
-  return !!s.stretch && (bandDiffers(band, a, b, s.bends) || (s.flags[a] & F_EASE) !== 0);
+  if (places) return !sameEnd(band, b - 1, 1, band, b, 0, places, places);
+  // A rail offset that changes along the run would become a chord if merged.
+  return !!s.stretch && [[a, 1], [b, 0], [b, 1]].some(([i, side]) => readRailOff(band, i, side) !== readRailOff(band, a, 0));
 }
 
 /**
@@ -260,7 +260,7 @@ export function simplifiedLater(s: Strokes, sig: Float32Array, tol: number, spee
 
 /** a simplified copy's arrays for `m` merged segments of `s` */
 function mergedArrays(s: Strokes, m: number, speed: Float32Array | null): Strokes {
-  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, bends: s.bends, places: s.places, band: s.band ? newBand(m) : undefined, count: m };
+  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, places: s.places, band: s.band ? newBand(m) : undefined, count: m };
 }
 
 /** merged segments `from` to `to` of a simplified copy `out` of `s` (`first`: each one's first segment) */

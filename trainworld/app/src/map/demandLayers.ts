@@ -13,7 +13,7 @@ import type { PurposeFilter } from "../game/purposes";
 import type { LineInput, LineStats, WorldView } from "../game/types";
 import type { NetworkBuffers } from "./networkTypes";
 import type { NetworkLayers } from "./renderer";
-import { LINE_VIEW_WIDTH } from "./bandConstants";
+import { LINE_VIEW_WIDTH } from "./strokeWidth";
 import { widthsOn, type LineWidths } from "./trafficHold";
 import { checkPatches, freshly, freshNow, PerRecord, sameBuilt } from "../game/worldDiff";
 import { backBaseOf } from "./networkEval";

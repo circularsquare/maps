@@ -8,7 +8,6 @@ import { type ChunkBoxes } from "./strokeLod";
 import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
-import { FIXED_PITCH, pitchAt } from "./bandConstants";
 import { LINE_K, lineRampPx, TRAM_WIDTH } from "./strokeWidth";
 
 /** The render epoch moves to the start of each game hour. */
@@ -65,9 +64,6 @@ export const LANE_M = 2 * LANE_HALF_M, LANE_GROW_PX = 4, LANE_PART_PX = 7, LANE_
  * the individual tracks by around 20%" so the riders waiting behind them show), reached at
  * LANE_NARROW_PX; trains keep their 3 m. */
 export const LANE_NARROW = 0.2, LANE_NARROW_PX = 16;
-/** T-1799 (Anita, 2026-10-29): lines sharing track fold into one stroke as a line's width falls
- * through these CSS px zoomed out (about zoom 9.5 to 10) */
-export const BAND_FOLD_PX = [1.25, 1.75] as const;
 /** T-2058: with a line picked, the others' width share and how far their colour is mixed towards the
  * casing's, drawn solid (Anita: "thin and faded") */
 export const MUTE = [0.45, 0.5] as const;
@@ -95,8 +91,6 @@ export function placesClosed(linePx: number, gap: number) {
   const { start, end } = bandFold(linePx);
   return Math.max(0, Math.min(1, (end - gap) / (end - start)));
 }
-
-export const bandStrength = (linePx: number, gap: number) => smoothstep(...BAND_FOLD_PX, linePx) * placesClosed(linePx, gap);
 
 /** The widths double track is drawn with at `zoom`, by the size of 4 m on screen at scale `k`: the gap in CSS
  * px, the growth and parting (0-1, width ramps only: every track sits at its true offset at every zoom, track-rules
@@ -127,7 +121,6 @@ export interface ViewStrokeSetup {
   boxLimit: boolean;
   /** `placesClosed`, which doubles part by in both views */
   closed: number;
-  pitch: number;
   trafficUniform: 0 | 1;
   oneWayChevrons: boolean;
 }
@@ -137,7 +130,7 @@ export function viewStrokeSetup(
   zoom: number,
   lanes: { gap: number },
   k: number,
-  flags: { lineBands: boolean; paint: boolean; hasTrafficPlaces?: boolean; lineScale?: number },
+  flags: { lineBands: boolean; paint: boolean; hasTrafficPlaces?: boolean },
 ): ViewStrokeSetup {
   const traffic = view === "traffic";
   const wLineCss = lineRampPx(zoom, 1, k);
@@ -145,10 +138,9 @@ export function viewStrokeSetup(
   const boxLimit = !placed || traffic; // view: ridersWidth
   const closed = placesClosed(wLineCss, lanes.gap);
   const bandOn = placed ? closed : 0;
-  const pitch = traffic ? FIXED_PITCH : pitchAt(zoom, flags.lineScale); // view: ribbonFittedOnce
   const trafficUniform: 0 | 1 = traffic ? 1 : 0; // view: ridersWidth
   const oneWayChevrons = !flags.paint && !traffic; // view: oneWayChevrons
-  return { bandOn, placed, boxLimit, closed, pitch, trafficUniform, oneWayChevrons };
+  return { bandOn, placed, boxLimit, closed, trafficUniform, oneWayChevrons };
 }
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is
@@ -231,7 +223,6 @@ export interface PickedStrokes { vao: StrokeVao; ranges: number[] | null; from: 
 
 export interface StrokeVao {
   placeTex?: import("./rendererStrokes").KeptTex;
-  bendTex?: import("./rendererStrokes").KeptTex;
   vao: WebGLVertexArrayObject;
   count: number;
   /** the per-segment width multipliers, rewritten by `setLayers` */
@@ -256,12 +247,8 @@ export interface StrokeVao {
 
 export type TexName = "phases" | "meta" | "samples" | "bendAt" | "bends" | "lines" | "colours" | "fill" | "cars" | "stretch" | "stationLine" | "platformOffsets" | "lane" | "curve" | "slevel" | "tail";
 
-/** `a_wmul` for `n` plain segments: width 1, no Traffic view band shift (T-1799) */
-export function plainWmul(n: number): Float32Array {
-  const v = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) v[i * 3] = 1;
-  return v;
-}
+/** `a_wmul` for `n` plain segments: width 1 */
+export const plainWmul = (n: number) => new Float32Array(n).fill(1);
 
 /** `a_full` for `n` segments (2 a segment: the traffic mark, from `marks` or 0, on track (T-6169) its local units
  * along its piece from end a (`Strokes.dist`, the Profit view's parts); and the local units

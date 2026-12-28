@@ -29,7 +29,7 @@ export interface StrokeCpu {
   lane: Uint8Array | undefined;
   /** T-1799: `Strokes.band`, BAND_STRIDE an instance; absent, all 0 */
   band: Int16Array | undefined;
-  /** 3 an instance (width, the Traffic view's band shift at its start and end); null: 1, 0, 0 */
+  /** its width as a multiple of the line width; null: 1 */
   wmul: Float32Array | null;
   /** 2 an instance (the traffic mark, where along its run it starts, T-2184); null: 0, 0 */
   full: Float32Array | null;
@@ -81,7 +81,7 @@ export class StrokeGather implements StrokeCpu {
     attrib("a_flags", 1, gl.FLOAT);
     attrib("a_speed", 1, gl.FLOAT);
     attrib("a_lane", 2, gl.UNSIGNED_BYTE, false, true);
-    this.wmulBuf = attrib("a_wmul", 3, gl.FLOAT);
+    this.wmulBuf = attrib("a_wmul", 1, gl.FLOAT);
     this.fullBuf = attrib("a_full", 2, gl.FLOAT);
     const bb = gl.createBuffer()!;
     this.bufs.push(bb);
@@ -102,10 +102,10 @@ export class StrokeGather implements StrokeCpu {
     this.flags = new Float32Array(cap);
     this.speed = new Float32Array(cap);
     this.lane = new Uint8Array(cap * 2);
-    this.wmul = new Float32Array(cap * 3);
+    this.wmul = new Float32Array(cap);
     this.full = new Float32Array(cap * 2);
     this.band = new Int16Array(cap * BAND_STRIDE);
-    const bytes = [16, 4, 4, 4, 4, 4, 2, 12, 8, BAND_STRIDE * 2];
+    const bytes = [16, 4, 4, 4, 4, 4, 2, 4, 8, BAND_STRIDE * 2];
     this.bufs.forEach((b, i) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, cap * bytes[i], gl.DYNAMIC_DRAW);
@@ -159,20 +159,17 @@ export class StrokeGather implements StrokeCpu {
       copy(flags, at, cpu.flags, start, n);
       copy(speed, at, cpu.speed, start, n);
       if (cpu.lane) copy(lane, at * 2, cpu.lane, start * 2, n * 2);
-      if (cpu.wmul) copy(wmul, at * 3, cpu.wmul, start * 3, n * 3);
+      if (cpu.wmul) copy(wmul, at, cpu.wmul, start, n);
       if (cpu.full) copy(full, at * 2, cpu.full, start * 2, n * 2);
       if (cpu.band) copy(band, at * BAND_STRIDE, cpu.band, start * BAND_STRIDE, n * BAND_STRIDE);
       at += n;
     }
     if (!cpu.lane) lane.fill(LANE_ONE, 0, total * 2);
-    if (!cpu.wmul) {
-      wmul.fill(0, 0, total * 3);
-      for (let i = 0; i < total; i++) wmul[i * 3] = 1;
-    }
+    if (!cpu.wmul) wmul.fill(1, 0, total);
     if (!cpu.full) full.fill(0, 0, total * 2);
     if (!cpu.band) band.fill(0, 0, total * BAND_STRIDE);
     const data: ArrayBufferView[] = [seg, colour, edge, level, flags, speed, lane, wmul, full, band];
-    const per = [4, 1, 1, 1, 1, 1, 2, 3, 2, BAND_STRIDE];
+    const per = [4, 1, 1, 1, 1, 1, 2, 1, 2, BAND_STRIDE];
     this.bufs.forEach((b, i) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data[i], 0, total * per[i]);

@@ -587,7 +587,8 @@ function sampleValuesDiffer(a: LineSamples, b: LineSamples): number {
   let out = 0;
   if (a.lane.length !== b.lane.length || a.band.length !== b.band.length) out = 2;
   for (let k = 0; !out && k < a.lane.length; k++) if (a.lane[k] !== b.lane[k]) out = 2;
-  for (let k = 0; !out && k < a.band.length; k++) if (a.band[k] !== b.band[k] || a.curve[k] !== b.curve[k]) out = 2;
+  for (let k = 0; !out && k < a.band.length; k++) if (a.band[k] !== b.band[k]) out = 2;
+  for (let k = 0; !out && k < a.curve.length; k++) if (a.curve[k] !== b.curve[k]) out = 2;
   const sa = a.c.strokes.stretch, sb = b.c.strokes.stretch;
   for (let k = 0; k < a.count; k++) {
     const fa = a.rel[k], fb = b.rel[k];
@@ -628,8 +629,8 @@ const movesTrains = (c: LineEntry) => !!c.strokes.places?.length;
  * it is on (`sampleOnStroke`, `xy` the samples' places from `first`), as the Traffic view's is. */
 function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly EntryStroke[], bus: boolean, drawn: ReadonlyMap<number, LanePoints<Float64Array>>, xy: Float64Array, first: number, wins: readonly number[], cuts: readonly (EntryCuts | null)[]): LineSamples {
   const n = path.length, ks = entrySamples(lens, count, step);
-  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(movesTrains(c) ? count * 2 : 0);
-  const curve = new Float32Array(band.length);
+  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(movesTrains(c) ? count : 0);
+  const curve = new Float32Array(band.length * 2);
   /** how far along entry `j`, which ends `end` m along the run, sample `k` is, 0 to 1 */
   const entryShare = (j: number, k: number, end: number) => (lens[j] > 0 ? Math.max(0, Math.min(1, 1 - (end - k * step) / lens[j])) : 0);
   /** the share of entry `j`'s piece, from a to b, `t` of the way along the entry */
@@ -681,7 +682,7 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
         stroke = cut.stroke[i];
         rel[k] = stroke?.first ?? -1;
       }
-      if (band.length && stroke) sampleOnStroke(c.strokes, walk, stroke, pieceShare(j, t), (path[j] & 1) === 1, xy[q], xy[q + 1], step, band, curve, k * 2, WORLD_ANCHOR);
+      if (band.length && stroke) sampleOnStroke(c.strokes, walk, stroke, pieceShare(j, t), (path[j] & 1) === 1, xy[q], xy[q + 1], step, band, curve, k, WORLD_ANCHOR);
     }
   }
   return { c, path, count, step, lens, rel, lane, band, curve, ks, mixed };
@@ -862,7 +863,7 @@ export function buildLines(
   const sampleStroke = tab(tk?.stroke, () => new Int32Array(nSamples).fill(-1));
   const sampleLane = tab(tk?.lane, () => new Float32Array(nSamples).fill(1));
   const sampleCurve = tab(tk?.curve, () => new Float32Array(nSamples * 2));
-  const sampleBand = tab(tk?.band, () => new Float32Array(nSamples * 2));
+  const sampleBand = tab(tk?.band, () => new Float32Array(nSamples));
   const sampleStretch = tab(tk?.stretch, () => new Float32Array(Math.max(1, nSamples)).fill(-1));
   const sampleStrokeBase = new Int32Array(r.lineTable.length / 4);
   const slotsSeen: SampleTables["slots"] = new Map();
@@ -886,7 +887,7 @@ export function buildLines(
   const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints<Float64Array>, rev: boolean, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false, row?: DrawnLineRow): number => {
     const wp = whole ? { pts: dr.lpts, lane: dr.lane, across: dr.across, mid: dr.mid } : windowPoints(dr.lpts, dr.lane, w0, w1, dr.across, dr.mid);
     const places = row?.places && (whole ? row.places : sampleAlong(wp.pts, row.pts, row.places, 0, 1, placeLooks(row.places, row.pts.length / 3) * PLACE_STRIDE));
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, undefined, undefined, undefined, undefined, undefined, wp.across, places ? undefined : wp.mid, places);
+    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, undefined, wp.across, places ? undefined : wp.mid, places);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
@@ -1108,7 +1109,7 @@ export function buildLines(
         putEntries(sampleStroke, first, sm!, (f) => f, laid);
         putRange(sampleLane, first, count, sm!.lane, 1, laid);
         putRange(sampleCurve, first * 2, count * 2, sm!.curve.length ? sm!.curve : null, 0, laid);
-        putRange(sampleBand, first * 2, count * 2, sm!.band.length ? sm!.band : null, 0, laid);
+        putRange(sampleBand, first, count, sm!.band.length ? sm!.band : null, 0, laid);
       }
       // Only the map splits single track at a station. Its simulation side is zero.
       if (splitEdge.size && sampleSide) for (let j = 0; j < path.length; j++) {
@@ -1141,7 +1142,7 @@ export function buildLines(
     putRange(sampleStretch, w.first, w.count, null, -1, true);
     putRange(sampleLane, w.first, w.count, null, 1, true);
     putRange(sampleCurve, w.first * 2, w.count * 2, null, 0, true);
-    putRange(sampleBand, w.first * 2, w.count * 2, null, 0, true);
+    putRange(sampleBand, w.first, w.count, null, 0, true);
   }
   return {
     allLines, maxLine, lineColours, lineCars, lineCapacity, lineTail,

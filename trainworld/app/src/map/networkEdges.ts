@@ -643,7 +643,7 @@ export function buildEdges(
       const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
       const f0 = flagsOf(0);
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
-      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, undefined, undefined, from, undefined, undefined, lp.across);
+      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, from, lp.across);
       // per-segment flags kept whenever any rail's flags differ from rail 0's (`TrackStrokes.flags`)
       let segFlags: number[] | null = null;
       // each stroke segment's segment of the edge's given points, for its speed
@@ -653,7 +653,7 @@ export function buildEdges(
       for (const [j, m] of (lp.more ?? []).entries()) {
         const f: number[] = [], fj = flagsOf(j + 1);
         if (fj !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
-        b.add(m.pts, TRACK, e.id, fj, false, fractionAlong(lp.lpts, m.pts[0], m.pts[1]) * lptsLen, undefined, 0, undefined, undefined, f);
+        b.add(m.pts, TRACK, e.id, fj, false, fractionAlong(lp.lpts, m.pts[0], m.pts[1]) * lptsLen, undefined, 0, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
         if (segFlags) while (segFlags.length < b.count) segFlags.push(fj);
       }
