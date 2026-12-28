@@ -668,7 +668,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8033 [P3] {L:code-health} {after:T-7916} Tests hold when the city in view is calculated
   - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
   - Goal: Putting each of the three old conditions back makes a test fail
-- T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct (taking, 2026-12-27, agent t8034)
+- T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
   - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
 
