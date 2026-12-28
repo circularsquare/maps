@@ -25,6 +25,40 @@ thread_local! {
     static POOL: std::cell::RefCell<Vec<Buf>> = const { std::cell::RefCell::new(vec![]) };
 }
 
+/// Where a cut falls: the node there, its chainage, and the shape's piece holding it, with the place and heading before rounding.
+struct Joint {
+    node: NodeData,
+    s: f64,
+    piece: usize,
+    at: (f64, f64, f64),
+}
+
+/// The joint of a cut at chainage `s` of a line of this shape (pieces, heights, length) and ramps. Err: no cut can go there. `planned`: the
+/// chainage of a planned junction there. `e`: the piece the issue names.
+fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps): (Lv, &[LaidRamp]), s: f64, planned: Option<f64>, e: u32) -> Result<Joint, Issue> {
+    use crate::track::lateral::q64;
+    let mut s = planned.unwrap_or(s);
+    if !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
+        return Err(Issue::SplitPoint { edge: e });
+    }
+    // An existing plan already chose its boundary. Recover that exact boundary from
+    // fixed point without moving the cut to another one on a reshaped host.
+    for p in pieces {
+        for b in [p.s0, p.s0 + p.len] {
+            if planned.map_or_else(|| (s - b).abs() < 2.0, |ps| q64(ps) == q64(b)) {
+                s = b;
+            }
+        }
+    }
+    if geom::on_ramp(vert, s - 1.0, s + 1.0) {
+        return Err(Issue::SplitPoint { edge: e });
+    }
+    let piece = geom::piece_at(pieces, s);
+    let at = pieces[piece].at(s - pieces[piece].s0);
+    let level = heights::slice(from, ramps, s, len).0;
+    Ok(Joint { node: NodeData { x: quant(at.0), y: quant(at.1), level, flying: false }, s, piece, at })
+}
+
 impl Drop for Search<'_> {
     fn drop(&mut self) {
         let mut buf = std::mem::take(&mut self.buf);
@@ -677,6 +711,26 @@ impl Network {
         self.split_plan_in(e, s)
     }
 
+    /// T-8121: `split_plan_at`'s node and chainage alone, for a caller that only tries the place: read off the piece's stored shape, with no
+    /// fit. Only between edits: an op in a batch comes before `derive`, and `Op::Split` cuts what the ones before it left.
+    pub(crate) fn split_joint(&self, e: u32, s: f64) -> Result<(NodeData, f64), Issue> {
+        if !self.edge_ok(e) {
+            return Err(Issue::NoSuchEdge { edge: e });
+        }
+        let (from, shape) = (self.node_level[self.edge_a[e as usize] as usize], (self.edge_pieces(e), self.edge_vert(e), self.edge_len[e as usize]));
+        if cfg!(test) {
+            let f = self.fit_line(&self.edge_line(e));
+            assert!(shape == (&f.pieces[..], &f.vert[..], f.len), "piece {e} cut at {s} before its shape was derived");
+        }
+        joint(shape, (from, self.laid_ramps(e)), s, self.planned_cut(e, s), e).map(|j| (j.node, j.s))
+    }
+
+    /// The chainage of the planned junction at `s` on piece `e`.
+    fn planned_cut(&self, e: u32, s: f64) -> Option<f64> {
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        nodes.iter().find(|b| b.s == crate::track::lateral::q64(s)).map(|b| b.chainage())
+    }
+
     /// Where a drawn end that cuts piece `e` at chainage `s` goes (T-3690, T-7411): `s` where the cut as it snaps is
     /// `SPLIT_ROOM` clear of every junction on the piece, planned ones and its two ends alike; else the first such spot
     /// `CUT_ROOM` or more in from the junction it is too near and from the next one. Err: that junction, where the cut
@@ -696,7 +750,7 @@ impl Network {
         let hi = nodes.get(next).map_or((len, self.edge_b[i]), |b| (b.chainage(), b.node));
         let room = |at: f64| (at - lo.0).min(hi.0 - at);
         let clear = |at: f64| room(at) >= SPLIT_ROOM + ROUNDING;
-        let snapped = |s: f64| self.split_plan_at(e, s).map(|p| p.3);
+        let snapped = |s: f64| self.split_joint(e, s).map(|p| p.1);
         let mut at = s;
         if (SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
             match snapped(s) {
@@ -723,7 +777,6 @@ impl Network {
     /// Host stretch between chainages `lo` and `hi` on piece `e` without applying a split or sketch.
     /// Returns the stretch's line (both endpoints, interior corners and ramps).
     pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Line, Issue> {
-        use crate::track::lateral::q64;
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
@@ -732,16 +785,14 @@ impl Network {
             return Err(Issue::SplitPoint { edge: e });
         }
         let mut line = self.edge_line(e);
-        let nodes = self.edge_recs[e as usize].blueprint_nodes();
-        let planned = |s: f64| nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
         let mut s_lo = 0.0;
         if lo > 1e-6 {
-            let (_, _, second, at) = self.cut_line(&line, lo, planned(lo), e)?;
+            let (_, _, second, at) = self.cut_line(&line, lo, self.planned_cut(e, lo), e)?;
             line = second;
             s_lo = at;
         }
         if hi < len - 1e-6 {
-            let planned_hi = planned(hi).map(|ps| ps - s_lo);
+            let planned_hi = self.planned_cut(e, hi).map(|ps| ps - s_lo);
             line = self.cut_line(&line, hi - s_lo, planned_hi, e)?.1;
         }
         Ok(line)
@@ -749,32 +800,11 @@ impl Network {
 
     /// `line` cut at chainage `s`: the node there, the two parts and where the cut fell. `e`: the piece an issue names.
     pub(super) fn cut_line(&self, line: &Line, s: f64, planned: Option<f64>, e: u32) -> Result<(NodeData, Line, Line, f64), Issue> {
-        use crate::track::lateral::q64;
         let f = self.fit_line(line);
         let v = &line.v[..];
-        let mut s = planned.unwrap_or(s);
-        let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
-        if !room.contains(&s) {
-            return Err(Issue::SplitPoint { edge: e });
-        }
-        // An existing plan already chose its boundary. Recover that exact boundary from
-        // fixed point without moving the cut to another one on a reshaped host.
-        for p in &f.pieces {
-            for b in [p.s0, p.s0 + p.len] {
-                if planned.map_or_else(|| (s - b).abs() < 2.0, |ps| q64(ps) == q64(b)) {
-                    s = b;
-                }
-            }
-        }
-        if geom::on_ramp(&f.vert, s - 1.0, s + 1.0) {
-            return Err(Issue::SplitPoint { edge: e });
-        }
-        let (level, second) = heights::slice(line.from, &line.ramps, s, f.len);
-        let ramps = [heights::slice(line.from, &line.ramps, 0.0, s).1, second];
-        let j = geom::piece_at(&f.pieces, s);
-        let piece = f.pieces[j];
-        let (x, y, th) = piece.at(s - piece.s0);
-        let node = NodeData { x: quant(x), y: quant(y), level, flying: false };
+        let Joint { node, s, piece: j, at: (x, y, th) } = joint((&f.pieces, &f.vert, f.len), (line.from, &line.ramps), s, planned, e)?;
+        let (piece, level) = (f.pieces[j], node.level);
+        let ramps = [(0.0, s), (s, f.len)].map(|(a, b)| heights::slice(line.from, &line.ramps, a, b).1);
         let marker = Corner::new(node.x, node.y, 0.0);
         let (mut p1, mut p2): (Vec<Corner>, Vec<Corner>);
         let (mut w1, mut w2): (Vec<f64>, Vec<f64>);
@@ -896,8 +926,7 @@ impl Network {
     pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
         use crate::track::lateral::q64;
         let nodes = self.edge_recs[e as usize].blueprint_nodes();
-        let planned = nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
-        let (node, p1, p2, s) = self.cut_line(&self.edge_line(e), s, planned, e)?;
+        let (node, p1, p2, s) = self.cut_line(&self.edge_line(e), s, self.planned_cut(e, s), e)?;
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);

@@ -297,7 +297,7 @@ impl TrackApi {
             if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
                 return Err(Issue::SplitPoint { edge });
             }
-            let (nd, _, _, at) = net.split_plan_at(edge, s)?;
+            let (nd, at) = net.split_joint(edge, s)?;
             if at < SPLIT_ROOM - 1e-6 || at > len - SPLIT_ROOM + 1e-6 {
                 return Err(Issue::SplitPoint { edge });
             }

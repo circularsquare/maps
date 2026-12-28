@@ -658,8 +658,9 @@ impl Network {
     }
 
     /// Validate one split point `s` on piece `e`: `SPLIT_ROOM` from both ends, post-snap chainage within
-    /// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage.
-    pub(in crate::track) fn split_point_ok(&self, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<f64, Issue> {
+    /// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage and
+    /// the level there.
+    pub(in crate::track) fn split_point_ok(&self, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<(f64, Lv), Issue> {
         let refuse = Issue::SplitPoint { edge: e };
         if !self.edge_ok(e) {
             return Err(refuse);
@@ -668,7 +669,7 @@ impl Network {
         if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
             return Err(refuse);
         }
-        let (nd, _, _) = self.split_plan(e, s)?;
+        let (nd, _) = self.split_joint(e, s)?;
         let at = self.project(e, nd.x, nd.y).0;
         if at < SPLIT_ROOM - PROJECT_EPS || at > len - SPLIT_ROOM + PROJECT_EPS {
             return Err(refuse);
@@ -680,7 +681,7 @@ impl Network {
         if self.split_blocked_by_other_platform(e, s, slots) || self.split_blocked_by_other_platform(e, at, slots) {
             return Err(Issue::NoRoomForCrossover { edge: e });
         }
-        Ok(at)
+        Ok((at, nd.level))
     }
 
     fn single_chain(&self, start_e: u32, start_w: u32, max_dist: f64, station: u32, fit: Fit) -> Vec<SingleSeg> {
@@ -729,7 +730,7 @@ impl Network {
         let d = self.track_off_at(e, recs[slots[1]].key, clicks[1]).gap(self.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
         let least = fit.least_len(d, self.edge_kind[e as usize].spec().min_radius);
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
-        let (lo_at, hi_at) = (self.split_point_ok(e, lo, Some(slots))?, self.split_point_ok(e, hi, Some(slots))?);
+        let ((lo_at, _), (hi_at, _)) = (self.split_point_ok(e, lo, Some(slots))?, self.split_point_ok(e, hi, Some(slots))?);
         let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
         if self.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
             return Err(refuse);
@@ -803,7 +804,7 @@ impl Network {
             if lo < a - 1e-6 || hi > b + 1e-6 || hi - lo < least - 1e-6 {
                 return false;
             }
-            let (Ok((nd0, _, _)), Ok((nd1, _, _))) = (self.split_plan(e, lo), self.split_plan(e, hi)) else {
+            let (Ok((nd0, _)), Ok((nd1, _))) = (self.split_joint(e, lo), self.split_joint(e, hi)) else {
                 return false;
             };
             let (lo_at, hi_at) = (self.project(e, nd0.x, nd0.y).0, self.project(e, nd1.x, nd1.y).0);
@@ -817,7 +818,6 @@ impl Network {
             turn.is_none_or(|t| self.far_turn_run(e, far, (!near_hi) as usize, slots, t).is_some())
                 && self.crossover_span(e, [lo, hi], slots, fit).is_ok()
         };
-        let mut fit_pieces: Option<Vec<(f64, f64)>> = None;
         for (fa, fb) in free {
             let (a, b) = (fa.max(w0), fb.min(w1));
             // (a crossover found further on than `near_limit` is refused, by up to a projection's error at each side)
@@ -839,11 +839,7 @@ impl Network {
                 return Some([lo2, hi2]);
             }
             // T-5049: curvature-proof sliding search — jump past arc-end snap zones and step s_len down from want to least.
-            let pcs = fit_pieces.get_or_insert_with(|| {
-                let f = self.fit_shape(&self.edge_vertices(e));
-                f.pieces.iter().map(|p| (p.s0, p.s0 + p.len)).collect()
-            });
-            let mut extra: Vec<f64> = pcs.iter().flat_map(|&(ps0, ps1)| [ps0, ps1]).collect();
+            let mut extra: Vec<f64> = self.edge_pieces(e).iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
             if fit.plat_clear(false).is_none() {
                 let margin = fit.own_plat_clear();
                 for p in self.platforms_on(e, margin) {
@@ -920,7 +916,7 @@ impl Network {
             if near_hi {
                 free.reverse();
             }
-            let pcs: Vec<f64> = self.fit_shape(&self.edge_vertices(seg_a.edge)).pieces.iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
+            let pcs: Vec<f64> = self.edge_pieces(seg_a.edge).iter().flat_map(|p| [p.s0, p.s0 + p.len]).collect();
             let a_key = self.edge_recs[seg_a.edge as usize].recs()[0].key;
             let a_kind = self.edge_kind[seg_a.edge as usize];
             let a_v = self.v_cap(seg_a.edge);
@@ -965,18 +961,15 @@ impl Network {
                         let (bi, s_b) = proj.get()?;
                         let sb = &chain_b[bi];
                         let (s_near, s_far) = if seg_a.fwd { (tlo, thi) } else { (thi, tlo) };
-                        let a_at = self.split_point_ok(seg_a.edge, s_far, Some([0, 0])).ok()?;
+                        let (a_at, a_level) = self.split_point_ok(seg_a.edge, s_far, Some([0, 0])).ok()?;
                         if a_at < a - PROJECT_EPS || a_at > b + PROJECT_EPS || (a_at - s_near).abs() < least - PROJECT_EPS {
                             return None;
                         }
-                        let b_at = self.split_point_ok(sb.edge, s_b, Some([0, 0])).ok()?;
+                        let (b_at, b_level) = self.split_point_ok(sb.edge, s_b, Some([0, 0])).ok()?;
                         if busy_b[bi].iter().any(|&(ba, bb)| (s_b > ba && s_b < bb) || (b_at > ba && b_at < bb)) {
                             return None;
                         }
-                        let (Ok((nd_a, _, _)), Ok((nd_b, _, _))) = (self.split_plan(seg_a.edge, s_far), self.split_plan(sb.edge, s_b)) else {
-                            return None;
-                        };
-                        if nd_a.level != nd_b.level {
+                        if a_level != b_level {
                             return None;
                         }
                         Some(SplitSpot { a: (seg_a.edge, s_far, seg_a.fwd), b: (sb.edge, s_b, sb.fwd) })

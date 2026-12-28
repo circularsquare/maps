@@ -484,7 +484,7 @@ impl TrackApi {
             return self.add_point_move_plan(id, x, y);
         }
         let s = self.w.net.project(id, x, y).0;
-        if let Err(i) = self.w.net.split_plan(id, s) {
+        if let Err(i) = self.w.net.split_joint(id, s) {
             return self.refuse(i);
         }
         let node = self.w.net.alloc_node();

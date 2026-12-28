@@ -814,7 +814,7 @@ impl TrackApi {
         // The single runs along the tail up to where the cut snaps.
         let mut snapped = [None, None];
         if let XoEnd::Split { edge, s, .. } = req.ends[tail_k] {
-            let (nd, _, _, at) = net.split_plan_at(edge, s)?;
+            let (nd, at) = net.split_joint(edge, s)?;
             let last = tail_k * (req.segs.len() - 1);
             let seg = &mut req.segs[last];
             *(if seg.fwd == (tail_k == 1) { &mut seg.s1 } else { &mut seg.s0 }) = at;
