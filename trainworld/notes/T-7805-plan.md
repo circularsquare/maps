@@ -2,6 +2,21 @@
 
 Written 2026-12-26 by the track lead. Read on master d3d97cded; one probe run (big save loaded, `artifacts/trainworld/scratch/t7497/joinvia.mjs`, which walks the track without asking which way trains go). Check: `T-7805-check.md`, pass with one fix, taken in. One landing, Claude Opus, about 60 min. **After T-7777 landing 2** (makes `cut_off`) **and T-7727 landing 2** (rewrites the answers of `via_slot`).
 
+## Judged again with T-7781 on master (track lead, 12-28; by reading, nothing run)
+
+**Still needed, and after T-8115.** T-7781 changed who asks `via_slot`, not how it searches: `price_vias` still prices new crossovers for every place without a floor or a limit (`best3`), and nothing asks `cut_off` for a waypoint's track.
+T-8115 is being built in the same two functions. It bounds the existing-track search first (twice the least time), then crossovers, then existing track without a limit. It leaves the crossover search and track joined to nothing as they are.
+
+What changes in this plan, for the builder:
+
+1. **Count first, on master with T-8115 in**: 227 on 5248, each step apart. 35 on 4075 is joined to nothing and still needs `cut_off`; never run it on master.
+2. "The change", item 1, follows T-8115's order: ask `cut_off` with new crossovers before anything is priced (no: T-7727 landing 2's answer at once), and on existing track alone only before the last search without a limit (no: skip it).
+   `cut_off` has its `with` now, and starts from a `RunStop`; it still needs a start from a piece's track.
+3. "The change", item 2, is about the crossover step only: floors, cheapest first, and the best trip so far as its limit, inside the steps T-8115 leaves.
+4. The limits under "Done" are against master in the same run, so master with T-8115 in. If 227 on 5248 is under about 2 s there already, item 2 is dropped and only `cut_off` is built.
+
+A short check of these four points before the build. T-8115's own follow-up (an estimate that knows which way trains go) is not part of this.
+
 ## Does T-7777 landing 2 cover it? Half, so it stays a task of its own
 
 | Spot | Joined to the line? | What answers it |
