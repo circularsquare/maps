@@ -46,9 +46,9 @@ each way; even with a sixth of them in the busiest hour that is about 920, below
    never needs.
 2. **sim, `api/service.rs`**: `NetIn.kind: Vec<u8>` replaces `tram` and `ferry`. `check` refuses a wrong length and an unknown code.
    `Service.kind` replaces `pier` and is compared where `pier` was; `tram_stops` reads kind Tram. `api/pass.rs` passes it on.
-3. **sim, `pack_save_net`** and `bin/demand_mem.rs`, `bin/frontier.rs`: they fill the kind too. `demand_mem`'s stored networks have none:
-   a line with bus stretches is a bus. In `pack_save_net` a rail line's cars take its type's `riders_scale` (today a cabin or a tram
-   section counts as a whole car there; `frontier.rs` already does this). `bin/calib.rs` has only trains: check, no change expected.
+3. **sim, the tools**: T-8043 deletes `pack_save_net` and has `demand_mem` read a net the game packed, through `GameNet` in network.rs, so the
+   kind comes from the app's own packing: `GameNet` reads `kind` in place of the tram and ferry keys. `bin/frontier.rs` sets the kind where it
+   sets `tram` now, a bus included. `bin/calib.rs` has only trains: check, no change expected.
 4. **App**: `SnapshotLine.cable?: true` (protocolDemand.ts), set in `clockDemand.ts` from the line's type beside `tram`, carried in
    `demandClientCores.ts`, and in `demandCache.ts`'s key only when set, so **no stored day of an existing game goes stale**. In
    `demandPack.ts` one function gives a line's kind (ferry, else bus by its `catches`, else tram, else cable, else train) and the
@@ -90,7 +90,7 @@ code tells a line's kind from its vehicle's size.
 
 ## Production files
 
-- `trainworld/sim/src/demand/network.rs#LineKind#Network#bus_line#stairs_line#pack_save_net#PackedSave`
+- `trainworld/sim/src/demand/network.rs#LineKind#Network#bus_line#stairs_line#GameNet`
 - `trainworld/sim/src/demand/api/service.rs#NetIn#Service#tram_stops`
 - `trainworld/sim/src/demand/api/pass.rs#*`
 - `trainworld/sim/src/demand/mem.rs#*`
