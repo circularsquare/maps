@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8028 [P2] {L:small-fixes} Moving a train can make its neighbor skip a trip (2026-12-27): closed without code: in at 5dcdb17d2: a player's moved train no longer makes the train timed with it miss its next trip; the wider case is T-8089.
+- T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops (2026-12-27): Waypoints are entries among a line's stops, and edits keep each one where the player put it. Old saves and clips are converted on load. A stop can also go between the two stops of a loop that has a waypoint on one-way track. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips (2026-12-27): closed without code: in at bf61581c1: all six saves measured but the Metro offer on the big one, which New modes doesn't need; its proposal goes to Anita.
 - T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way (2026-12-27): closed without code: in at d1b1fcdfb: one owner fetches every worker's files, with one retry rule; the four restart cases pass.
 - T-8068 [P2] {L:other-modes} The Lines gear filters by exact type of line (2026-12-27): Show in the Lines gear has a button for each type of line: metro, train, intercity and high speed, where the first three were one. Only the Lines tab filters this way. A cable car line counts as Train for now. Close check (Neon): done.
