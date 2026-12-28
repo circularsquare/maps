@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8086 [P1] {L:small-fixes} Domestic long trips get their last step (2026-12-27): longhaul.json has a domestic multiplier, in at 1, which world data can set for its night run. It applies once to trips inside a country, and comparisons with real figures divide it out again. Close check (Neon): done.
+- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (2026-12-27): When a script or stylesheet of the game fails to load, the page reloads once by itself, and if that fails too it says so with a Reload button, where before it stayed blank. Close check (Neon): done.
+- T-7734 [P3] {L:small-fixes} Drop the plainer drawing fallback for lines (2026-12-27): closed without code: not built: only a day and a half of 0.5.2 reports so far, and drawing straight onto the canvas is the likely next try for a player whose track is still gone; it saves about 12 lines.
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set (2026-12-27): closed without code: not reproducible: one report from 12-18 on a 12-15 beta, no save, none like it since. What it describes changed in 0.5.1 and 0.5.2 (T-7137, 8d74f8ea4, 2bb86e512). Reopen on a save; the switchback half is T-7125.
 - T-8079 [P1] {L:small-fixes} Status shows how long builds take and wait (2026-12-27): handoff.py status has one line with the median time of a tree's first test build, one after a rebase and a later one, and the median wait for cores. Slow builds are flagged. Close check (Neon): done.
 - T-8087 [P2] {L:small-fixes} No compile check just before a filtered test (2026-12-27): closed without code: agent_cargo.py skipped the check before filtered tests already (T-7804); builders ran it themselves because their brief still said so. The brief now says to run a test alone, and check once at the end.

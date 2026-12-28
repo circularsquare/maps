@@ -31,28 +31,31 @@ It follows the Faces switch in Settings and has no switch of its own.
 | ko | 도착! | 벌써? | 드디어 | 사람 많다… |
 | zh-Hans | 到了！ | 真快 | 终于到了 | 好挤啊 |
 | zh-TW | 到了！ | 好快 | 終於到了 | 好擠喔 |
-| yue | 到喇！ | 好快 | 等咗好耐 | 好逼啊 |
+| yue | 到喇！ | 好快 | 等咗好耐 | 好逼呀 |
 | es | ¡llegamos! | ¡qué rápido! | por fin | cuánta gente |
-| pt | chegamos! | já? | finalmente | que lotado |
+| pt | chegamos! | já? | finalmente | quanta gente |
 | fr | on y est ! | déjà ? | enfin | quel monde |
 | de | da sind wir! | schon da? | na endlich | so voll hier |
 | it | eccoci! | di già? | finalmente | che folla |
 | nl | we zijn er! | nu al? | eindelijk | wat druk |
 | pl | jesteśmy! | już? | nareszcie | ale tłok |
 | ru | приехали! | уже? | наконец-то | ну и толпа |
-| tr | geldik! | ne çabuk | nihayet | çok kalabalık |
-| ar | وصلنا! | بهذه السرعة؟ | أخيرًا | زحمة |
+| tr | geldik! | ne çabuk | sonunda | çok kalabalık |
+| ar | وصلنا! | بسرعة! | أخيرًا | زحمة |
 | id | sampai! | cepat ya | akhirnya | penuh banget |
 | th | ถึงแล้ว! | เร็วจัง | ถึงสักที | คนเยอะจัง |
-| vi | đến rồi! | nhanh ghê | mãi mới tới | đông quá |
+| vi | đến rồi! | nhanh quá | mãi mới đến | đông quá |
 
-**Countries.** en: US GB IE AU NZ SG. en, fr: CA. ja: JP. ko: KR. zh-Hans: CN. zh-TW: TW. yue: HK MO. es: ES MX AR CL CO PE UY EC BO PY VE CR PA GT CU DO.
-pt: BR PT. fr: FR. nl, fr: BE. de, fr, it: CH. de: DE AT. it: IT. nl: NL. pl: PL. ru: RU. tr: TR. ar: SA AE QA KW BH OM JO LB SY IQ EG LY TN DZ MA YE.
+**Countries.** en: US CA GB IE AU NZ SG. ja: JP. ko: KR. zh-Hans: CN. zh-TW: TW. yue: HK MO. es: ES MX AR CL CO PE UY EC BO PY VE CR PA GT CU DO.
+pt: BR PT. fr: FR. de: DE AT. it: IT. nl: NL. pl: PL. ru: RU. tr: TR. ar: SA AE QA KW BH OM JO LB SY IQ EG LY TN DZ MA YE.
 id: ID. th: TH. vi: VN.
-**Left out on purpose:** India and other countries where the language changes from city to city. The game knows only the country here, and Hindi in
+**Left out on purpose:** Switzerland, Belgium, India and other countries where the language changes from city to city. The game knows only the country here, and Hindi in
 Chennai would be wrong in a way players notice. They come when someone wants them, by state.
 
 **Changelog:** one item, area schematic (the map): "riders at stations sometimes say something in the local language". **Docs:** two sentences in `docs/ui-map.md` "Faces".
+
+**From the check (T-5887-check.md):** clear the kept bubbles on `tw-fontchange` and when the pixel ratio changes (as `labelLayout.ts` does), so a late font leaves no wrong
+widths; `i18n-ignore` works per line, so each Latin row needs it. The countries and phrases above have its corrections in.
 
 **Checks** (budget row: UI, text): `npm run check --prefix trainworld/app`, `node trainworld/checks/gates.mjs`, and one screenshot at zoom 16 of a busy
 station in Tokyo with `SAY_CHANCE` set to 1 for that run only (put it back before the report). Look at it for one bubble over another and for text cut off.
