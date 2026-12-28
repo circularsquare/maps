@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 11:15 (orchestrator, to t8158):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t8158-T-8158-code-written-20261228111318449730-opus.md. Check each finding against the code, fix the real ones and name the others.
 
+**Call made mid-build, 12-28 11:36 (orchestrator, to t8158):** Good work. One thing is left before it lands: route_op_as now makes a checked sketch per candidate lift, so count what an edit costs. Build the WASM (agent_cargo.py wasm) and run edit-work.mjs t8158 --saves typical and, at the same time, --saves big. Change no code unless a step's work goes up by more than a few percent; then say which step and why before changing anything. Do not run the full Rust tests again on unchanged code. Report the two verdicts in 10 lines, ready to land, with Fate.
+
 Written 12-28 from reading master and from replays on master's WASM (09:19), on Anita's save and on small made-up scenes. Nothing is built.
 **Checked 12-28 (notes/T-8158-check.md: simplest, pass with fixes); the fixes are in, see "The check's points" at the end.**
 How the causes were found: notes/T-7581-maglev-ramps.md. **Where that note's "fix I'd plan" differs, this file counts.**
