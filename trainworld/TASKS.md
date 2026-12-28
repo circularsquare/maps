@@ -406,9 +406,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
-  - Context: Four player reports on 0.4.7 (12-05, 12-06, 12-11, 12-14; Discord EagleLord 12-06). The fare rule was rewritten 12-15, but nobody has shown that this fixed it. Test: two lines with different fares meet at a station, one is edited, the game is saved and opened again; both keep their fares. Close if that passes. About 15 minutes.
-  - Goal: Two lines with different fares meeting at a station keep their fares after one is edited, saved and opened again.
 - T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US
   - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
@@ -554,12 +551,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
+- T-8074 [P2] {L:track-rework} A new line isn't sent back past a drawn crossover
+  - Context: From T-7229's list of misread places (notes/T-7229-diagnosis3.md). By reading, not run: a planned line turns back against the track past a crossover drawn but not built, and may stop running once it is constructed. Step 1 is a test on master; if it holds, close. Opus, about 60 min.
+  - Goal: A line made beside a drawn crossover still runs once both are constructed
+  - Other: Plan: notes/T-8074-plan.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
-- T-7131 [P3] {L:timetables} A pair of timed lines averages on weekends only
-  - Context: From the 0.5.0.4 release findings (T-4510): when one of two timed lines is released alone, or a pair is timed later, the pair's averaged offset shows on weekends only. Saves are fine. Reach: few.
-  - Goal: A pair of timed lines averages the same on weekdays and weekends however it was timed.
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
@@ -702,11 +700,8 @@ Also T-1344's Paris and London items if those metros are rebuilt.
 T-1345's LODES lumps (T-043).
 
 ### China's next rebuild
-- T-4918 [P3] {L:region-redraws} People in no zone, added at their country's next rebuild
-  - Context: Inhabited land in no zone: Lakshadweep, Car Nicobar, San Andres, the Galapagos, Con Dao, Fernando de Noronha (her 11-30: islands get a little priority), Solola (0.56M), Bhamo (0.44M), Carora (0.20M), Isfahan's strip (about 100,000), Altamira, Itaituba, Sharurah, Dawid Kruiper and central Malaysia (a player's ask). By country: notes/zone-fixes-by-country.md
-  - Goal: Each is in a zone after its country's next rebuild.
-- T-5059 [P2] {L:region-redraws} Zone border fixes, made at their country's next rebuild
-  - Context: Specs ready for Belarus, Egypt, Russia (pls) and Colombia pieces; Kharga alone, Abu Dhabi and Al Ain apart, Norway's islands to Ostfold, players' four (Madrid west, Almalyk and Samarkand, Dazhou, Chicago), two Pakistani names in capitals. By country: notes/zone-fixes-by-country.md and notes/T-5059.md. A redraw needs her look at a map first.
+- T-5059 [P2] {L:region-redraws} Missing people and wrong zone borders, fixed at country rebuilds
+  - Context: People in no zone, islands first (her 11-30): Lakshadweep, the Nicobars, San Andres, the Galapagos, Con Dao, Fernando de Noronha; also Solola, Bhamo, Carora, central Malaysia. Land in the wrong zone: Belarus, Egypt, Russia, Colombia, Abu Dhabi, Norway, Vietnam's four merges, players' four. By country: notes/zone-fixes-by-country.md, notes/T-5059.md. A redraw needs her look at a map first.
   - Goal: Every listed fix ships with its country's next rebuild.
   - Other: notes/T-5059.md
 - T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
@@ -741,9 +736,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
-- T-6712 [P3] {L:world-rebuild} US long trips go to the right places
-  - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
-  - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
+- T-6712 [P3] {L:world-rebuild} New York sends too few long trips to Florida
+  - Context: Coast to coast is fixed by the new long trips (New York - Los Angeles 77,900 to 13,900 a day, real 18,800). Florida got further off: New York - Miami area 32,100 to 17,900 (real 51,900), Tampa 11,200 to 6,700 (12,300), Orlando still 10,500 (25,700). Real is DB1B air plus NextGen vehicles. notes/T-6712.md
+  - Goal: New York's trips to Miami, Orlando and Tampa near real, without bringing coast to coast back up.
   - Other: notes/T-5960-level-plan.md
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Visitors from far away already arrive at hotels (T-7840); their trip to the sight is left: Mount Rushmore draws 0.3M a year of 2.4M, also Jiuzhaigou, Chichen Itza. Locals' half: a shorter decay, by tourist share. Not urgent, her 12-25. Sim change plus one data column.
