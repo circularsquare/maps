@@ -2276,10 +2276,11 @@ fn the_explorer_counts_commutes_as_the_selection() {
 /// The world composition as the app opens it: the market rows of the registry's zones (T-776:
 /// market-rows.json, in registry order) and the packs of `ids` (all that exist with None).
 /// The tests that read real places' packs return early when a pack is missing: `data/packs` is not in
-/// the open-source copy.
+/// the open-source copy. With `TW_DATA_REQUIRED=1`, set where a pass counts for a landing, they fail instead.
 pub(crate) fn have_packs(root: &str, ids: &[&str]) -> bool {
     match ids.iter().find(|id| !std::path::Path::new(&format!("{root}/data/packs/{id}.market.json")).exists()) {
         Some(id) => {
+            assert!(std::env::var("TW_DATA_REQUIRED").as_deref() != Ok("1"), "data/packs/{id}.market.json is missing");
             eprintln!("skipping: data/packs/{id}.market.json is missing (packs are not in the open-source copy)");
             false
         }

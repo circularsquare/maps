@@ -28,6 +28,11 @@ export function testMaster(dir, commit, { run, tell }) {
   const [landed, now, tree] = [[maps(), commit], [maps(), 'master'], [dir, 'HEAD']].map(([at, ref]) => git(at, 'rev-parse', `${ref}:trainworld/sim`));
   if (now !== landed) return 'full Rust tests skipped: a newer sim/ is on master, and its landing runs them';
   if (tree !== landed) throw new Error(`${dir} no longer holds the landed sim/, so master is untested: run agent_cargo.py test --full in the main tree`);
+  if (masterTests().state !== 'green') {
+    // Starts GitHub's run, which agent_cargo.py waits for instead of testing here.
+    try { git(maps(), 'push', '-q', 'origin', 'master:refs/heads/tw/master-tests'); }
+    catch (e) { tell(`master not pushed to tw/master-tests for GitHub's run of the full Rust tests: ${e.stderr || e.message}`); }
+  }
   tell(`landed; running the full Rust tests on master's sim/ in ${path.basename(dir)}`);
   try {
     run(pythonExe(), [path.join(dir, 'trainworld/tools/agent_cargo.py'), 'test', '--full', '--force'],
