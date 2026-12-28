@@ -1,5 +1,10 @@
 # T-8132 plan
 
+**From the track lead (12-28 07:54), who agrees with the rule; these count over the text below:**
+- **Built on T-8116**, which changes other functions in `net/xo_room.rs` and `wasm/crossovers.rs`: start once it is on master. Its "No room to fit a crossover" asks the same search, so a Terminal before a sharp bend then gives the right reason.
+- **A Terminal's second crossover** can go beside the first: `turn_has_spot` finds that place with `parallel_host_slot_free`, not `spot_on_piece`. Say in the report whether, in a bend, the second can be too tight while the first is fine (it would count as room and then fail to lay). Report it like `spot_between`; no second fix unless one of the counted lines needs it.
+- `lay_on_part` uses `spot_on_piece` too, so crossovers partway along a line get the check: right as it is.
+
 **Two landings, so two tasks.** Landing 1 changes the sim (where a crossover may go). Landing 2 changes the pipeline (how far a line end runs on). Landing 2 is measured on landing 1, so it goes second.
 
 **Read this first**
