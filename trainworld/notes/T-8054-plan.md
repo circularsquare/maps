@@ -118,7 +118,7 @@ Nothing. No text, no changelog item. What could change by mistake, and what guar
 - `trainworld/sim/src/track/wasm/plats_tests.rs#real_auto_beats_departing_copy`
 - `trainworld/sim/src/track/wasm/balloon_tests.rs#stop_after_turning`
 
-**Landings 2 and 3**, for their own tasks: circuit.rs, ring.rs, wasm/platforms.rs, wasm/stop_places.rs `ring_places`, wasm/lines.rs `end_line_at`, the tests in section 7, `trainworld/docs/track-and-service.md` ("Every click on an exact line changes one stop"), `trainworld/docs/track-rules.md` (R48's code cell), `trainworld/docs/code-map.md`. Not `slot_price.rs`, `one_way_stop_in` or `set_line_exact`, which section 15 lists.
+**Landings 2 and 3** aren't built: T-8106's plan makes them unneeded (12-28).
 
 ## 10. Done when
 
