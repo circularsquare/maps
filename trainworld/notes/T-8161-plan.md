@@ -181,7 +181,7 @@ B: picked track can change to a level where it crosses other track. Before, that
 - `trainworld/app/src/map/stationTool.ts#checkGhost`
 
 Also:
-- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, and the 15 languages' files in `trainworld/app/src/i18n/messages/` and `trainworld/app/src/i18n/sources/` (through `trainworld/checks/l10n.mjs merge`)
+- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, and the 15 languages' files beside it (through `trainworld/checks/l10n.mjs merge`)
 - `trainworld/docs/track-and-service.md`
 
 ## Estimate
