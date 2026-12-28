@@ -1,23 +1,28 @@
-# T-8058 plan: count how long the trip workers wait for each other on a load
+# T-8058 plan: workers no longer stop for each other between rounds
 
-First step only: a count, no change to the game. Helium. The save is T-7519's (notes/T-7519.md: 50 lines, 690 stations), then New York.
+The count is in notes/T-8058.md (0.5.2.1, 2 workers): waiting between rounds is 17% of the slowest worker's time on the typical save and 11% on New York. The goal
+says drop it when it is over 5%. The largest part is `goAllows`: a worker may not start round r before every worker has finished round r - 1 and the page has
+said so. The loads a worker really needs from the others have a wait of their own (`loads(round - 1)`), so this one is a second stop.
 
-1. From the code, name each point where a demand worker waits for the others between rounds of a save's first calculation
-   (`trainworld/app/src/workers/`, notes/T-7518-plan.md has the list as of 12-24; check it against master).
-2. Load each save once from the published 0.5.2.1 build with 2 workers, and read per worker and round: time calculating, time
-   waiting. Use counters the game already logs; if there are none, a temporary print in your own tree, taken out before the report.
-3. Report a table (worker, round, calculating, waiting) and one figure per save: waiting as a share of the first calculation on the
-   slowest worker.
+**Change:** a worker starts its next round as soon as the loads it needs are there. The `goAllows` wait in `runBarrier` goes, and with it the `go` message, `state.go`
+and their types. Trips stay the same to the bit: every sum still waits for its own inputs.
 
-**Decides:** over 5% on the middle save, the report proposes the smallest change that drops the wait, with what it would do to trip
-figures (they may not change). At 5% or under, say so and the task closes.
+**What the stop was for (T-327), to be settled by reading before it goes:** a worker ahead keeps its last round until every worker has finished it. Something on
+the page may rely on that: (1) bubbles, clicks and hovers asked during a load, which must never mix two rounds or wait much longer than today; (2) what each worker still
+holds of round r - 1 when another asks for it; (3) `tellRests`, which sends a round's rests after the stop; (4) the group solved ahead (`s.ahead`), an edit that comes in
+midway (`state.pending`), the rough solve, a phone's single worker; (5) memory: a fast worker one or two rounds ahead must not hold more rounds at once.
+If one of these needs the stop, keep it for that case only, or stop and report; no new wait and no new message in its place.
 
-Not in it: skipping quiet rounds (it changes figures and needs Anita's yes), T-7916's card, T-7919's early colors.
+**Checks:** typecheck; the demand worker tests; the typical save and New York opened with 2 workers, then 3, before and after: trips the same to the bit, the wait counted
+the same way as in T-8058.md, highest memory before and after; a click and a hover during round 1 answered with one round's figures. Seconds aren't judged.
 
 ## Production files
 
-- `trainworld/notes/T-8058.md`
-
-## Checks
-
-One load per save, at most 15 minutes of game time together; seconds are rough on this shared computer, shares are what counts.
+- `trainworld/app/src/workers/demandWorkerSolve.ts#runBarrier`
+- `trainworld/app/src/workers/demandWorkerSolve.ts#step`
+- `trainworld/app/src/workers/demandWorkerSolve.ts#tellRests`
+- `trainworld/app/src/workers/demandWorkerState.ts#goAllows`
+- `trainworld/app/src/workers/demandClientSolve.ts#*`
+- `trainworld/app/src/workers/demand.worker.ts#*`
+- `trainworld/app/src/workers/demandProtocol.ts#*`
+- `trainworld/docs/demand-runtime.md`
