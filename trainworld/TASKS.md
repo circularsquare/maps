@@ -74,7 +74,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
-  - Context: Step 1 is in (typical save: colors at 43 s where master took 63, the final at 61 s on both). Left: the smoke's color limit on a first opening (measured 41 s on 3 cores), then step 2 of notes/T-7919.md if its numbers call for it.
+  - Context: Nothing is left: the smoke rule is in and step 2 isn't called for. The coordinator closes it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
 - T-7920 [P3] {L:loading} Trip numbers always belong to the network on the map (taking, 2026-12-27, agent t7920)
   - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.

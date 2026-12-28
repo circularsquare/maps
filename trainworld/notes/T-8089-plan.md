@@ -101,6 +101,8 @@ None. Take out step 1's count before the report.
 - `trainworld/docs/track-and-service.md`
 - `trainworld/wiki/slower-trains.md`
 
+## Tests
+
 Tests: `agent_cargo.py test timing`, `test overtake`, then `test --full` once. About 90 minutes, a third of it step 1. Opus: it changes what trains do, and a wrong call here is quiet.
 
 VERDICT: simplest
