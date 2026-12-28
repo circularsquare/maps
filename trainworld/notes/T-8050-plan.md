@@ -240,3 +240,9 @@ Goes: `leave_copy`, `reclose_exact_loop`, the rest of `share_ends`, `share_run_e
 **Estimate:** 20 min for the first step, 90 more if built. Opus.
 
 VERDICT: simplest
+
+**Also: `runs` beside `laps` (T-8017's review, 12-27).** T-8017 puts stops and waypoints in one list per run (`Circuit.laps`), but keeps the
+stops-only `Runs` next to it for its readers, and most edits still make new `Runs` and place the waypoints again. That costs about 115 lines
+and about 200 more than before in all; it was accepted as a step, not as the end. Settle here which edits change `laps` directly and whether
+`Runs` becomes a view of it, and in which landing (this one, T-8054 or T-7781) the second list goes. Neon's list of each piece and its lines:
+artifacts/trainworld/review/t8017-T-8017-code-written-20261227191202107581-neon.md.
