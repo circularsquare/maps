@@ -456,7 +456,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
 - T-8186 [P2] {L:track-rework} {waits:the track lead's plan} Tracks crossing 100 m away show a junction at stations
-  - Context: Second half of Anita's Tong Mi report (T-8185). Her red double and a yellow single cross about 100 m north of node 35. order_ends flips their order at the node, so the game shows a full junction at the station's mouth and holds trains 5 min 4 s. Measured in notes/T-8185.md. Waits to know if they are on one level.
+  - Context: Second half of T-8185, Anita's Tong Mi. Her red double runs 5 to 6 m under a yellow single about 100 m north of node 35. rail_pairs_hit drops the heights, so order_ends flips their order at the node: a full junction with 5 min 4 s of delay, all false. Measured in notes/T-8185.md. Its landing needs the riders comparison.
   - Goal: A station shows a junction only where tracks at its mouth join or cross
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
