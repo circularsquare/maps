@@ -421,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
-  - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
+  - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Anita 12-22: a card for every save. 12-28: its first line is 'Your save was updated. Trains need real track to turn back.'; an older save leaves stopped lines out the first time it opens.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
