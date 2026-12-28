@@ -1482,6 +1482,17 @@ fn waypoints_keep_their_order_without_a_stop() {
     let run = before.circuit.rows()[0].run as usize;
     assert_eq!(before.circuit.rows().iter().map(|v| (v.run as usize, v.hop_idx)).collect::<Vec<_>>(), [(run, 0), (run, 1)], "premise: a waypoint each side of B");
     assert_eq!(before.circuit.runs()[run].iter().map(|x| x.node).collect::<Vec<_>>()[1], b);
+
+    // B's other platform put in on the hop to B goes on the side of the waypoint asked for.
+    let (net, ring) = (&s.a.w.net, before.ring().unwrap());
+    let old = before.circuit.runs()[run][1];
+    let other = crate::track::runs::RunStop { side: 1 - old.side, place: Some(net.side_places(b, 1 - old.side)[0]), ..old };
+    for (split, hop) in [(0, 1), (1, 0)] {
+        let line = before.recut(net, &ring, &ring.insert(&[ring.places[run][0]], other, None), Some(split));
+        assert_eq!(line.circuit.runs()[run][1..3], [other, old]);
+        assert_eq!(line.circuit.rows().iter().map(|v| (v.run as usize, v.hop_idx)).collect::<Vec<_>>(), [(run, hop), (run, 2)], "{split} waypoints before it");
+    }
+
     assert_eq!(s.a.remove_exact_stop(l, run as u32, 1), 0, "{}", s.a.issues());
     let hop = if run == 0 { (a, c) } else { (c, a) };
     assert_eq!(s.a.w.net.line_vias(l).iter().map(|v| (v.s, v.hop)).collect::<Vec<_>>(), before.circuit.rows().iter().map(|v| (v.s, hop)).collect::<Vec<_>>());

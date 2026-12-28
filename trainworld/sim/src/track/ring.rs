@@ -230,7 +230,7 @@ impl LineData {
                 for i in (first..first + n).map(|i| i % n) {
                     at = edit.to[i].unwrap_or(at);
                     let (vias, next) = (&ring.vias[i], (at + 1) % m);
-                    let new = edit.to[i].is_some() && !edit.to.contains(&Some(next)) && edit.stops[next].serves != ring.stops[(i + 1) % n].serves;
+                    let new = edit.to[i].is_some() && !edit.to.contains(&Some(next)) && edit.stops[next] != ring.stops[(i + 1) % n];
                     let before = if !new {
                         vias.len()
                     } else if let Some(split) = split {
