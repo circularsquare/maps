@@ -112,7 +112,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits (taking, 2026-12-28, agent t8140)
   - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
   - Goal: You read it before paying, and it is true of what the click then does
-- T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines (taking, 2026-12-28, agent t8153)
+- T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines
   - Context: At Shin-Osaka (0.5.2, report 1798408322, two pictures) picking one of six tracks lists the lines of another; inside and outside look swapped against the station panel and the trains drawn. Perhaps the same: Andy picks platform 4 and the panel shows 3 (0.5.1, 1798209216). T-7971 changed the highlight only, as far as read.
   - Goal: The lines listed, the trains drawn and the platform number agree on every track of a wide station
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
@@ -184,7 +184,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
+- T-7838 [P2] {L:demand-ideas} {waits:a last look for a model that meets her 12-25 rule (notes/T-7838-plan4.md); none: it closes, as she said} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
 - T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
