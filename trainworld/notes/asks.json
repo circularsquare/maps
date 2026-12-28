@@ -28,9 +28,25 @@
     "by": "newmodes"
   },
   {
-    "id": "a-2026-12-28-24",
-    "title": "Shorter texts for six more refusals when placing track",
-    "text": "Same shortening as for the ramp refusal, dropping the parts that say what to do. 1. 'This would make a new flat crossing.' (goes: Put one of the tracks on another level.) 2. 'Another track crosses here on the same level.' (goes: Move the platform or put one of the tracks on another level.) 3. 'Can't branch off a ramp.' (goes: Use a flat stretch of track.) 4. 'Too close to the end of a piece of track, or on a ramp.' (goes: Stations, junctions and branches need 5 m of track on each side.) 5. 'Viaducts and cut and cover tunnels cannot cross more than X of open water.' (goes: Use a bored tunnel.) 6. 'Not enough room to change level. Each level needs 120 m of ramp.' (was: Each level up or down needs at least 120 m of ramp.) OK?",
+    "id": "a-2026-12-28-25",
+    "title": "Fill Malaysia's empty land with six new zones?",
+    "text": "Fill Malaysia's and Brunei's empty land with six new zones, and may I download the map file for it (256 MB)?\nMap: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\orchestrator\\mys-gaps\\malaysia-gaps.png\nAbout 1.4 million people there are in no zone today, because districts with under 20 people per square km were skipped. The new zones: Jerantut and Gerik (center of the peninsula), Limbang (beside Brunei), Marudi and Kapit (Sarawak), Nabawan (Sabah), 128,000 to 352,000 people each. Two zones we have would grow and lose nothing: Kuching gets Lundu and Simunjan, Bandar Seri Begawan gets Temburong. Riders on existing Malaysian networks can shift a little, because the whole country's trips are worked out again; I haven't measured how much.\nThe file: OpenStreetMap's Malaysia, Singapore and Brunei extract from Geofabrik, 256 MB, https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf . We had it in November and deleted it after that build.\nMy pick: yes to both. It takes about 1.5 hours and goes in after tonight's Europe rebuild, the 1.2 and the airport counts, so 12-29 at the earliest.",
+    "since": "2026-12-28",
+    "by": "world",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-28-26",
+    "title": "Airport trains in real cities",
+    "text": "Real cities leave out trains with very long gaps between stops, and that drops real airport trains: KLIA Ekspres in Kuala Lumpur, the Leonardo Express in Rome, Arlanda in Stockholm. Keep them in the new cities, and in the others when they are rebuilt? My pick: yes.",
+    "since": "2026-12-28",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-27",
+    "title": "Flat crossings: allow them when existing track changes level too?",
+    "text": "Drawing new track may make a flat crossing. Changing the level or type of track that is already there is refused when it would make one. Allow it there too? My pick: yes; then only cable cars are refused, with 'Cable cars can't cross other track on the same level.' For a station: 'Another track crosses the platform here.' End of track and ramp, by what is placed: 'Too close to the end of the track. A station needs 5 m of track on each side.' and 'Can't place a station on a ramp.' (junction, branch and crossover the same way).",
     "since": "2026-12-28",
     "by": "orch15",
     "role": "main"
