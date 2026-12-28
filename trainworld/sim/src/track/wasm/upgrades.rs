@@ -11,6 +11,26 @@ pub(super) const NEIGHBOUR_FARE_M: f64 = 2000.0;
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// [line, outward reason, return reason] for each running line after building the Terminals together.
+    pub fn terminal_whys(&mut self, nodes: &[u32], lines: &[u32]) -> Vec<f64> {
+        use crate::track::net::EndWhy;
+        self.dry(true, |a| {
+            let mut rows = vec![];
+            if a.set_station_upgrade(nodes, upgrades::TERMINAL, true) != 0 {
+                return rows;
+            }
+            for &line in lines {
+                let ls = crate::track::service::build_line(&a.w.net, line);
+                // Match line_run_rows: a missing line must not count as a turn using both platforms.
+                if ls.ok && !ls.runs[0].segs.is_empty() {
+                    let back = ls.live_runs() > 1 && !ls.runs[1].segs.is_empty();
+                    rows.extend([line as f64, EndWhy::code(ls.ends[0].why), EndWhy::code(if back { ls.ends[1].why } else { None })]);
+                }
+            }
+            rows
+        }).value
+    }
+
     /// Add or remove one station upgrade (`upgrades::TERMINAL` and the like) at each of `nodes`, in
     /// one edit. On a constructed station it is paid at once and final, and removing one refunds
     /// nothing; at blueprint stations only it is an undoable blueprint edit. 1 when nothing changed.

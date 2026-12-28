@@ -17,7 +17,7 @@ import { shownStation } from "../../map/stationAhead";
 import { useClockQuery } from "../useClockQuery";
 import { Price } from "../MoneyText";
 import { Icon, shakeEl } from "../widgets";
-import { priceLines, UPGRADE_ICONS, UpgradeButton } from "./StationUpgrades";
+import { priceLines, UPGRADE_ICONS, UpgradeButton, useTerminalHover } from "./StationUpgrades";
 
 export interface UpgradeColumn {
   /** Closing stop of a loop (same station as stop 0): renders empty cell, deduplicated from bulk actions. */
@@ -42,6 +42,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
   const busy = useRef(false);
   const buildBtn = useRef<HTMLButtonElement>(null);
   const removeBtn = useRef<HTMLButtonElement>(null);
+  const hover = useTerminalHover(u.bit === UPGRADE.terminal ? toBuild : []);
 
   const builtCost = toBuild.reduce((sum, s) => sum + (s.built ? priceOf(s) : 0), 0);
   const anyRemoveBuilt = toRemove.some((s) => s.built);
@@ -112,7 +113,9 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
   };
 
   const buildTip = toBuild.length
-    ? `${t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length })}\n${priceLines(toBuild, priceOf)}`
+    ? [t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length }),
+       ...hover.warnings.map(({ name, text }) => t("tripText.labelValue", { label: name, value: text })),
+       priceLines(toBuild, priceOf)].join("\n")
     : undefined;
   const removeTip = toRemove.length
     ? `${t("crowdingPanel.removeAllTip", { name: u.name, count: toRemove.length })}${anyRemoveBuilt ? `\n${t("crowdingPanel.noRefund")}` : ""}`
@@ -128,6 +131,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
         <div class="cp-upg-bulk">
           <button
             ref={buildBtn}
+            {...hover.events}
             type="button"
             class="btn text mini cp-bulk-btn"
             disabled={!toBuild.length}

@@ -810,7 +810,11 @@ pub(super) fn design_kmh(kmh: f64) -> f64 {
 pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, scaled: bool, kmh: f64, kind: u8, hsr: bool, tracks: u8, pitch: f64, start_rows: &[f64]) -> Vec<f64> {
     let level = Lv::of_levels(level);
     let kind = TrackKind::from_u8(kind).filter(|k| k.spec().family != 0).unwrap_or_else(|| TrackKind::from_hsr(hsr));
-    let cap = design_radius(design_kmh(kmh)).max(kind.spec().min_radius);
+    use super::draw::{laid_tracks, per_track, route_min_radius, start_offset, start_per_track, START_ROW};
+    // Without an explicit rail pick the worker can carry on more tracks than the tool requests.
+    let eased = !start_rows.is_empty();
+    let tracks = if eased { (start_rows.len() / START_ROW) as u8 } else { tracks };
+    let cap = design_radius(design_kmh(kmh)).max(route_min_radius(kind, tracks, pitch));
     // a free end is placed on the millimetre grid (`resolve`)
     let to = Pi::new(tx, ty, 0.0, level).quantised();
     let (pis, circle) = tangent_arc(x, y, level, level, dir, (to.x, to.y), scaled, cap);
@@ -820,10 +824,6 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     verts.push(to);
     let made: Vec<usize> = (1..verts.len() - 1).collect();
     design_radii(&mut verts, &made, cap, scaled);
-    use super::draw::{laid_tracks, per_track, start_offset, start_per_track, START_ROW};
-    // Without an explicit rail pick the worker can carry on more tracks than the tool requests.
-    let eased = !start_rows.is_empty();
-    let tracks = if eased { (start_rows.len() / START_ROW) as u8 } else { tracks };
     let f = geom::fit_in(&verts, scaled);
     let cap_v = kind.v_cap_on(&f.vert);
     let old = geom::ramps().old;

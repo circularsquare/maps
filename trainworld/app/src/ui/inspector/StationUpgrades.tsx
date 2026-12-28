@@ -3,13 +3,14 @@
 // junction inspector's flyover does. The passage (the player's link, T-197) starts a pick of the
 // other station instead; its passages are listed below the row.
 
+import { useState } from "preact/hooks";
 import { millionsRange, money, perArea, roughDistance, upkeepHereLines } from "../../game/format";
 import { LINK_MAX_M } from "../../game/complexes";
 import { BUILDING_PER_M2, offeredRectangle } from "../../game/buildings";
 import { buildingDraft, buildingOf } from "../../game/buildingView";
 import { complexOf } from "../../game/complexView";
 import { groundScale } from "../../game/coords";
-import { END_WHY, endWhys, endWhyText } from "../../game/endWhy";
+import { END_WHY, endingRuns, endWhys, endWhyText } from "../../game/endWhy";
 import { tool } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
@@ -84,10 +85,44 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
 }
 
 /** Why the lines ending at `s` turn on one platform, 0 where one of them has no reason. */
-function stationEndWhy(s: StationInput): number {
+function stationEndWhy(s: StationInput, preview?: Map<number, number[]>): number {
   const ids = stationNodes(s.id);
-  const whys = ids.flatMap(linesAt).flatMap((line) => endWhys(line, world.value?.lineStats[line.id], ids));
+  const whys = ids.flatMap(linesAt).flatMap((line) =>
+    endWhys(line, world.value?.lineStats[line.id], ids, preview ? preview.get(line.num) ?? [] : undefined));
   return whys.includes(0) ? 0 : Math.max(0, ...whys);
+}
+
+function noRoomText(s: StationInput, preview?: Map<number, number[]>) {
+  return stationEndWhy(s, preview) === END_WHY.noRoom ? endWhyText(END_WHY.noRoom, stationVehicle(s)) : undefined;
+}
+
+export function useTerminalHover(stations: StationInput[]) {
+  const w = world.value;
+  const nodes = stations.map((s) => s.num);
+  const key = nodes.join(",");
+  const [asked, setAsked] = useState<{ key: string; version: number } | null>(null);
+  const current = asked?.key === key && asked.version === w?.version;
+  const ask = () => {
+    if (w && !current) setAsked({ key, version: w.version });
+  };
+  const lines = new Set<number>();
+  if (current) for (const s of stations) {
+    const ids = stationNodes(s.id);
+    for (const line of ids.flatMap(linesAt)) {
+      if (endingRuns(line, w?.lineStats[line.id], ids).length) lines.add(line.num);
+    }
+  }
+  const preview = useClockQuery(lines.size ? { what: "terminalWhys", nodes, lines: [...lines] } : null,
+    [key, w?.version, [...lines].join(",")], (data) => {
+      const rows = new Map<number, number[]>();
+      for (let i = 0; i < data.length; i += 3) rows.set(data[i], [data[i + 1], data[i + 2]]);
+      return rows;
+    }, true);
+  const warnings = preview ? stations.flatMap((s) => {
+    const text = noRoomText(s, preview);
+    return text ? [{ name: s.name, text }] : [];
+  }) : [];
+  return { events: stations.length ? { onPointerEnter: ask, onPointerMove: ask } : {}, warnings };
 }
 
 /** `stationEndWhy` of a station with a terminal, as text; none while the sim has yet to count the terminal. */
@@ -100,6 +135,7 @@ function terminalWhy(s: StationInput): string | undefined {
 export function UpgradeButton({ s, u, price, housed = false, noRoom = false, passingState = 0 }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean; noRoom?: boolean; passingState?: number }) {
   const track = u.bit === UPGRADE.passing;
   const on = track ? passingState > 0 : hasUpgrade(s.upgrades, u.bit);
+  const hover = useTerminalHover(!on && u.bit === UPGRADE.terminal ? [s] : []);
   const state = !on ? "" : (track ? passingState === 2 : s.built) ? " on" : " planned";
   const act = on
     ? t(s.built ? "stationUpgrades.actBuilt" : "stationUpgrades.actPlanned")
@@ -130,7 +166,8 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
     if (!a.ok) return;
     if (!on) {
       const done = a.charge > 0 && !track ? t("stationUpgrades.built", { name: u.name, station: s.name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name });
-      say(u.bit === UPGRADE.terminal && stationEndWhy(s) === END_WHY.noRoom ? `${done} ${endWhyText(END_WHY.noRoom, stationVehicle(s))}` : done);
+      const warning = u.bit === UPGRADE.terminal && noRoomText(s);
+      say(warning ? `${done} ${warning}` : done);
     } else if (s.built) say(t("stationUpgrades.removed", { name: u.name, station: s.name }));
   };
   if (u.bit === UPGRADE.waitingRoom && housed && !on) return (
@@ -138,9 +175,10 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
       <Ic />
     </button>
   );
-  const description = (on && u.bit === UPGRADE.terminal && terminalWhy(s)) || u.does(stationVehicle(s));
+  const description = hover.warnings[0]?.text || (on && u.bit === UPGRADE.terminal && terminalWhy(s)) || u.does(stationVehicle(s));
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={on}
+      {...hover.events}
       data-tip={`${u.name}\n${description}\n${priceLines([s], () => price)}\n${act}`}
       onClick={() => void toggle()}>
       <Ic />
