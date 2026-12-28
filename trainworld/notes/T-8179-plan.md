@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 13:56 (orchestrator, answering t8179's question 1):** Hand back now with Fate: left: the after pictures. Name your before picture's full path in the report. I resume you at once, and the runner opens a fresh game on your present code. Question: "The pre-started game on :6124 runs dev-nowatch.mjs so play.mjs reload nyc still serves the pre-edit movePlan.ts and clockMain.ts (verified via fetch). I cannot run play.mjs stop/start. Could you restart the :6124 Vite/game on my tree t8179 so I can capture the real after-fix screenshots (after, off, undo, construct), or advise how you want me to verify in-browser? All code edits, tsc, movePlan.test.ts, and gates.mjs are already green."
 
+**Call made mid-build, 12-28 13:57 (orchestrator, to t8179):** A fresh game on your present code should now be open, on the port this run gives you. Check first that its movePlan.ts is your edited one; if not, hand back at once. Then the after pictures: the same case and view as your before picture, planned; the plan taken off; after undo; after Construct. Report the full paths of all pictures, with Fate: done.
+
 Track lead, 12-28, from reading master; nothing was run. Outside check: pass with fixes, worked in (`T-8179-check.md`). [R] = read in the code, [I] = inferred, check first. App paths are under `trainworld/app/src/`.
 
 **What Anita saw (12-28).** A built double (orange line). Beside it she planned a double, then a station on that double, joined to the built one. The map drew her planned double twice: where she drew it, and where the station pushes it.
