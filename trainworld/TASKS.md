@@ -549,6 +549,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8103 [P2] {L:real-networks} {after:T-8094} A refused turnback says why, and another one is tried
   - Context: notes/T-7549-ends.md, fix 3: mend.rs cycle_line lays one crossover, throws the refusal away and drops the line. Leave that turn out, search again, return the reason. Look first at one RadiusTooSmall and one NodeHeading case. 7 trial lines, and about 35 of the shipped cities' on a rebuild. Opus.
   - Goal: No line is left out while its end has another place to turn, and each one left out has its reason in the report
+- T-8105 [P2] {L:real-networks} Lines ending on a city loop find their way back
+  - Context: Built with one station per place (T-8094), Sydney's T2 and T3 end at Museum on the City Circle and are left out: NoWayBack, with no turnback refused. With platforms as separate stations they ran. Melbourne tram 11 gives the same reason. Builds: scratch/t8073/realnet (before) and realnet-t8094b (after).
+  - Goal: Sydney T2 and T3 and Melbourne 11 run in a trial build
 
 ## Held features
 
