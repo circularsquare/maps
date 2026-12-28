@@ -92,10 +92,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could
-  - Context: After T-8115, big save: pointing at joined track 5.7 km off line 227 still takes about 80 s (piece 5248), and adding a waypoint a row off its place 48-114 G. By reading, the estimate that aims the search lets a train reverse at any node, so no place is ruled out. Plan 12-28: notes/T-8125-plan.md; it counts first
-  - Goal: Both take a few seconds at most on the big save, with the same answers
+  - Context: Big save: pointing at joined track 5.7 km off line 227 takes about 80 s (piece 5248), a waypoint a row off its place 48-114 G, and one on a planned way round 556-594 G (built: 400-434 G), left by T-8142. The estimate that aims the search lets a train reverse anywhere, ruling nothing out. notes/T-8125-plan.md counts first.
+  - Goal: All three take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
-- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game (taking, 2026-12-28, agent t8142)
+- T-8142 [P2] {L:edit-speed} A waypoint behind blueprint track doesn't freeze the game
   - Context: Counted in T-8115, on master too: on the big save a waypoint on a blueprint way round takes 573-610 G on line 227 (110-165 s) and 600-773 G on line 35. With only its middle built, line 227 wasn't done after 20 minutes. notes/T-8115.md.
   - Goal: Such a waypoint takes about as long as one on built track
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
