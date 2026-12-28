@@ -2,6 +2,12 @@
 
 Written 2026-12-28 by the track lead; this is the third version. The third check (`T-7805-check3.md`) found three ways the walk in the second one (46052b1f1) could refuse a waypoint a player can place, so the walk is gone. Read in T-8115's tree; nothing run. One landing, Claude Sonnet, about 35 min. **Start when T-8115 is on master.** Paths are under `trainworld/sim/src/track/`.
 
+## From the check (notes/T-7805-check4.md), part of the plan
+
+- One flood for all stops, never one per stop: `joined_any(a, targets, tram)` in net/paths.rs, stopping at the first target reached; `joined_by(a, b, tram)` calls it.
+- The tram flag as CycleInput::of and cut_off take it: `net.stops_tram(&stops) || net.path_tram(&d.path)`, not line_tram.
+- Under the test check, both price(&places) and price(&opposite) must be empty when the answer is no.
+
 ## What is slow
 
 On the big save, pointing a waypoint for line 35 at piece 4075 gave no answer in an hour. The piece is one of 22 that no track joins to the line. `price_vias` still prices every place, and each search runs to its memory limit.
@@ -38,6 +44,7 @@ Pointing a waypoint at track that isn't joined to the line gives its answer at o
 
 ## Production files
 
+- trainworld/sim/src/track/net/paths.rs#joined_by
 - trainworld/sim/src/track/wasm/vias.rs#via_slot
 - trainworld/sim/src/track/wasm/vias_tests.rs#t7618_a_waypoint_click_builds_what_its_hover_showed
 - trainworld/changelog/next.json
