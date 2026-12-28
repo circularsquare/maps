@@ -63,7 +63,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
 - T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions (taking, 2026-12-28, agent t7794)
-  - Context: Unnamed memory grew from about 581 to 750 MB across December's builds (r-75fff466), cause unknown. First fix the benchmark's label: what perf_bench calls native is mostly our own arrays (page, clock, trip workers), so record each one's array bytes and show the browser's own apart (Anita's yes, 12-27). checks/memory-breakdown.mjs already reads them. Then look for the growth.
+  - Context: Step 1 is done (12-28): perf_bench shows our own arrays apart from the browser's memory. On the typical save arrays are 167 MB and the browser's own 461 MB of what was called native (628 MB), so the growth of December (about 581 to 750 MB, r-75fff466) sits mostly in the browser's own part. notes/T-7794.md.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-8085 [P3] {L:loading} {after:T-7302} Keep less of the drawn network in memory
@@ -110,9 +110,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8115 [P2] {L:edit-speed} A waypoint one row off freezes edits for a minute
   - Context: Found by T-7781's builder on master: big save, line 227, a waypoint put in the stop list one row off its place takes 55.3 s, against 0.2 s in the right row. The route search runs away when the line must double back. notes/T-7781.md; row hovers could draw routes once fast (code in WIP commit 11c7507ff).
   - Goal: It takes about as long as in the right row, with the same route.
-- T-8121 [P2] {L:edit-speed} {after:T-7549} Trying a crossover's place doesn't cut the track
-  - Context: Places for a crossover or branch are tried by cutting the piece and throwing both halves away, up to thousands of times in one edit on a big network. Readers and size: notes/T-7549-L1.md, Review 2.
-  - Goal: A place is tried without making the two halves, with the same answers, and edit-work shows less
 - T-8124 [P3] {L:edit-speed} Crossover places read the stored curves
   - Context: Left after T-8121: spot_on_piece and spot_between (xo_room.rs) still fit the line again only to read where its pieces begin and end, which edge_pieces has stored; stretch_plan (paths.rs) repeats planned_cut's lookup; add_point (wasm/edits.rs) calls split_plan only to ask whether a cut is possible.
   - Goal: Trying a crossover's place fits no line, with the same places found
