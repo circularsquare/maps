@@ -2052,3 +2052,134 @@ fn t7350b_singapore_split_lines_run() {
     assert!(!h.line_broken(7), "Helsinki day-121 L7 must run (issue={})", h.line_issue(7));
     assert!(h.w.net.check_line(7).is_ok(), "Helsinki day-121 L7 check_line failed: {}", h.line_issue(7));
 }
+
+/// T-8106's count, for the held saves. `T8106_SAVES` is a folder, or several as in PATH, searched with their own folders.
+/// Loads each save and, where it is under 3 MB, makes edits to every line with waypoints, undoing each. Prints the saved
+/// waypoints that have neither of their stops left (NEITHER), where the old and the new rule put one differently (LOADING,
+/// EDIT) and how each edit ends (RESULT).
+#[test]
+#[ignore]
+fn t8106_where_waypoints_go() {
+    use crate::track::old_place::SAID;
+    let from = std::env::var_os("T8106_SAVES").expect("T8106_SAVES names a folder of saves");
+    let mut folders: Vec<_> = std::env::split_paths(&from).collect();
+    let mut files = vec![];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display())) {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|x| x == "save") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    let mut seen = std::collections::HashSet::new();
+    let (mut read, mut unread, mut lines, mut vias, mut edits, mut refused, mut stopped) = (0, 0, 0, 0, 0, 0, 0);
+    let mut loading = std::collections::BTreeMap::<String, usize>::new();
+    let mut editing = std::collections::BTreeMap::<String, usize>::new();
+    let kind = |said: &str| said.split('\t').next().unwrap().to_string();
+    for path in &files {
+        SAID.take();
+        let open = || std::panic::catch_unwind(|| {
+            let (level, raw) = save_net(path.to_str().unwrap()).unwrap();
+            let mut a = crate::track::wasm::test_util::api_rich();
+            a.w.allow_invariant_breaks();
+            a.set_load_level(level);
+            assert!(a.load(super::saves::split_eras(&raw).0));
+            a.w.allow_invariant_breaks();
+            a
+        });
+        let Ok(mut a) = open() else {
+            unread += 1;
+            println!("NOT READ {}", path.display());
+            continue;
+        };
+        let net = &a.w.net;
+        let with: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.line_vias(l).is_empty()).collect();
+        read += 1;
+        for said in SAID.take() {
+            *loading.entry(kind(&said)).or_default() += 1;
+            println!("LOADING {}\t{said}", path.display());
+        }
+        lines += with.len();
+        let small = std::fs::metadata(path).unwrap().len() < 3_000_000;
+        for l in with {
+            vias += a.w.net.line_vias(l).len();
+            let was = a.w.net.line_data(l).unwrap();
+            if !small || !seen.insert(format!("{:?} {:?} {}", was.circuit, was.stops, was.one_way)) {
+                continue;
+            }
+            let stops = was.stops.clone();
+            let n = stops.len();
+            let shut = n > 2 && stops[0] == stops[n - 1];
+            let mut asks: Vec<(String, Vec<u32>)> = vec![];
+            for i in 0..n {
+                let mut s = stops.clone();
+                s.remove(i);
+                asks.push((format!("take out {i}"), s));
+                if i + 2 < n {
+                    let mut s = stops.clone();
+                    s.swap(i, i + 1);
+                    asks.push((format!("swap {i}"), s));
+                }
+            }
+            let near = |k: usize| (0..a.w.net.node_count() as u32).filter(|&s| a.w.net.is_station(s) && !stops.contains(&s)).min_by(|&s, &t| {
+                let d = |s: u32| (a.w.net.node_x[s as usize] - a.w.net.node_x[stops[k] as usize]).hypot(a.w.net.node_y[s as usize] - a.w.net.node_y[stops[k] as usize]);
+                d(s).total_cmp(&d(t))
+            });
+            for i in 0..=n {
+                if let Some(x) = near(i.min(n - 1)) {
+                    let mut s = stops.clone();
+                    s.insert(i, x);
+                    asks.push((format!("put in {i}"), s));
+                }
+            }
+            asks.push(("turn round".into(), stops.iter().rev().copied().collect()));
+            asks.push(if shut { ("open".into(), stops[..n - 1].to_vec()) } else { ("close".into(), stops.iter().copied().chain([stops[0]]).collect()) });
+            type Do = Box<dyn Fn(&mut TrackApi) -> u32>;
+            let mut all: Vec<(String, Do)> = asks.into_iter().map(|(what, s)| (what, Box::new(move |a: &mut TrackApi| a.set_stops(l, &s)) as Do)).collect();
+            all.push(("one way".into(), Box::new(move |a| a.set_line_one_way(l, !a.w.net.line_one_way[l as usize]))));
+            if !shut {
+                for from_first in [false, true] {
+                    let s = if from_first { stops[0] } else { stops[n - 1] };
+                    all.push(("turn end".into(), Box::new(move |a| a.turn_end(l, s))));
+                }
+            }
+            for (what, edit) in all {
+                edits += 1;
+                SAID.take();
+                let code = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let code = edit(&mut a);
+                    a.settle_owed();
+                    code
+                }));
+                let mut said = SAID.take();
+                said.sort();
+                said.dedup();
+                for said in said {
+                    *editing.entry(kind(&said)).or_default() += 1;
+                    println!("EDIT {} line {l} {what} -> {code:?}\t{said}", path.display());
+                }
+                let ends = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let d = a.w.net.line_data(l).unwrap();
+                    let laps = [0, 1].map(|r| {
+                        let vias: Vec<_> = d.circuit.vias(r).map(|(hop, v)| format!("v{}@{hop}", v.piece)).collect();
+                        format!("{:?} {vias:?}", d.circuit.runs()[r].iter().map(|s| s.serves).collect::<Vec<_>>())
+                    });
+                    format!("one way {} broken {} {laps:?} {}", a.w.net.line_one_way[l as usize], a.line_broken(l), a.issue_kinds())
+                }));
+                println!("RESULT {} line {l} {what} -> {code:?} {ends:?}", path.file_name().unwrap().to_string_lossy());
+                refused += usize::from(matches!(code, Ok(1..)));
+                stopped += usize::from(code.is_err());
+                let undone = code.as_ref().is_ok_and(|&c| c != 0 || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| a.undo() == 0)).unwrap_or(false));
+                if !undone {
+                    let Ok(again) = open() else { break };
+                    a = again;
+                }
+            }
+        }
+    }
+    println!("T-8106: {read} saves read, {unread} not; {lines} lines with {vias} waypoints; loading {loading:?}; {edits} edits, {refused} refused, {stopped} stopped at a test's own check, {editing:?}");
+}
