@@ -429,7 +429,7 @@ impl TrackApi {
 
     /// Sketch `ops` into `out`; false where they are refused.
     fn lay_ops(&mut self, ops: Vec<Op>, out: &mut Laid) -> bool {
-        let Ok((inv, cuts)) = self.w.sketch_cuts(Op::Batch(ops.clone())) else { return false };
+        let Ok((inv, cuts)) = self.w.sketch_cuts(Op::Batch(ops.clone()), false) else { return false };
         out.sketched.push(inv);
         out.cuts.extend(cuts);
         out.ops.extend(ops);
