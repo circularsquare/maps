@@ -252,14 +252,14 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route stays at the station drawn to (blueprint too), and while drawing, the highlight and dashed link show the station each stop will belong to
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section. Preview (from T-7676): bus_quote sends no station today (wasm/bus.rs, app busLinks.ts)
-- T-7795 [P2] {L:other-modes} Delete the switch that hides the new modes (taking, 2026-12-28, agent t7795)
+- T-7795 [P2] {L:other-modes} Delete the switch that hides the new modes
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md; Plan: notes/T-7795-plan.md. Nothing of hers to keep at the next address (her "no", 12-27)
-- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6
+- T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6 (taking, 2026-12-28, agent t7883)
   - Context: Stage 1 is in: the simulation has the track kind, the cabin, its rules and saves. Left (notes/T-7883.md, 'Left after stage 1'): 2 towers and prices, 3 drawing, 4 bar icon and tools, 5 trip model, 6 docs and wiki. Before stage 4 Anita words two track goals.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
-  - Other: Plan: notes/T-7883-plan.md. Design: notes/T-7883-track-design.md
+  - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
 - T-7985 [P3] {L:other-modes} {waits:Anita's answer, through the New modes session} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
