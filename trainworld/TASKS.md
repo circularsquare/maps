@@ -416,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
-  - Context: Landing 1 is in (12-28). Eight cities built again: 836 of 840 lines run; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways; checking and shipping them is T-8128. Toronto (506, 510, 512) is still to build. Landing 2 (a nameless end stop beside a named one) only if Fukuoka's JE needs it. Plan: notes/T-7549-plan.md.
+  - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run; left out are Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways; checking and shipping them is T-8128. Toronto (506, 510, 512) is still to build. Landing 2 (a nameless end stop beside a named one) only if Fukuoka's JE needs it. Plan: notes/T-7549-plan.md.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7783 [P2] {L:track-rework} {after:T-8054} One message adds, drops or moves a stop or waypoint
