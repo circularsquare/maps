@@ -18,6 +18,8 @@
 
 **Call made mid-build, 12-28 13:40 (orchestrator, answering t3850's question 1):** Hand back as before, with Fate: left: the short look. I resume you at once with a fresh game. 8083 (friends and inbox on) and 6198 stay up. Question: "All three fixes are in my tree. Vite on 6199 still serves the previous Friends.tsx with !setting?.name instead of the null guard, verified via the hosted page. Please refresh Vite for the short look, or advise if I should hand back for a fresh game as before. Can you also keep 6198 available to unhide the test name if needed?"
 
+**Call made mid-build, 12-28 13:42 (orchestrator, to t3850):** A fresh game on your present code should now be open, on the port this run gives you. Check first that the served Friends.tsx has the null guard; if not, hand back at once. Then the short look: opening a friend's network and closing it comes back to the Friends tab with everything still there, and a search result stays while requests refresh. 8083 has friends and the inbox on, 6198 the inbox page (key local-inbox-word). Then report with Fate: done.
+
 **Simpler than the last plan, and planned here:**
 1. Each person has at most one word about another person: `yes`, `no` or `block`. Two yeses are a friendship and a lone yes is a request, so there are no separate lists to keep in step, and asking and accepting are the same call.
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
