@@ -1,5 +1,7 @@
 # T-7748 plan
 
+**Read notes/T-7748-check2.md with this plan (12-28).** Its corrections win over the text below: `askSim.ts` comes from T-7763 and is only imported, it has no `clear()`, and `busStops.ts` guards its answers with `gameStamp()` and the line. Start after T-7763 and T-8002 are on master.
+
 **From the check (12-28, notes/T-7748-check.md, PASS WITH FIXES). These count over the text below:**
 - The page also asks in two more places: while the route's first stop is taken out, within STATION_REACH_M + HAND_GAP_M (250 m) of the route's start; and for a click that isn't exact, near any station within HAND_STATION_REACH_M + NEAR_PASS_M (145 m). The sim exports these sums; the page holds no metres of its own.
 - `checks/t5495-clock-msg-table.mjs` names the "preview" questions and needs `busStopTry` too.
