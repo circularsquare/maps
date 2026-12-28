@@ -18,7 +18,7 @@ questions in `notes/asks.json`. Everything here is decided unless Anita changes 
 | Local demand (4) | [docs/demand.md](docs/demand.md); abroad: [docs/demand-worldwide.md](docs/demand-worldwide.md) |
 | The regional layer (5) | [docs/regional.md](docs/regional.md) |
 | Track, trains, capacity, money, boarding (6) | [docs/track-and-service.md](docs/track-and-service.md) |
-| Interface (8) | [panels](docs/ui-panels.md), [inspectors](docs/ui-inspectors.md), [network on the map](docs/ui-map.md), [demand views](docs/ui-demand-views.md), [building](docs/ui-building.md) |
+| Interface (8) | [panels](docs/ui-panels.md), [inspectors](docs/ui-inspectors.md), [trip explorer](docs/ui-trip-explorer.md), [network on the map](docs/ui-map.md), [demand views](docs/ui-demand-views.md), [building](docs/ui-building.md) |
 | Adding a country | [docs/adding-a-country.md](docs/adding-a-country.md); the runner [docs/world-run.md](docs/world-run.md); by hand [docs/adding-a-city-by-hand.md](docs/adding-a-city-by-hand.md) |
 
 ---

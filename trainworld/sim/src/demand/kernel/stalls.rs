@@ -156,19 +156,34 @@ pub const SETTLED: f64 = 0.03;
 /// crowding round always runs, as `seen` starts empty. Each population of a cluster gets the
 /// cluster's loads on its own route nodes (T-756), so it stops when those settle.
 pub fn settled(seen: &mut Vec<f32>, seg: &[f32]) -> bool {
-    if seen.len() == seg.len() {
-        let (mut moved, mut base) = (0f64, 0f64);
-        for (a, b) in seg.iter().zip(seen.iter()) {
-            moved += (a - b).abs() as f64;
-            base += *b as f64;
-        }
-        if moved < SETTLED * base {
-            return true;
-        }
+    if still(seen, seg) {
+        return true;
     }
     seen.clear();
     seen.extend_from_slice(seg);
     false
+}
+/// T-119: a crowding round at costs `fac` and `left` would solve what the round before did, at `at` and `g`'s waits:
+/// nothing is crowded enough to change a cost. `uniform`: every round so far ran at those costs.
+pub fn same_costs(g: &Graph, uniform: bool, at: &[f32], fac: &[f32], left: &[f32]) -> bool {
+    uniform && fac == at && left == &g.rn_left[..]
+}
+/// T-7916: whether a period's crowding round on `total` would skip its pass (`settled` or `same_costs`), asked ahead of
+/// it. Changes nothing.
+pub fn rests(g: &Graph, net: &Network, p: &Params, seen: &[f32], uniform: bool, at: &[f32], total: &[f32]) -> bool {
+    round_costs(g, net, p, total).is_some_and(|(fac, left)| still(seen, &total[..g.rn_line.len()]) || same_costs(g, uniform, at, &fac, &left))
+}
+/// `settled`'s comparison alone, for a question asked ahead of the round (`rests`).
+fn still(seen: &[f32], seg: &[f32]) -> bool {
+    if seen.len() != seg.len() {
+        return false;
+    }
+    let (mut moved, mut base) = (0f64, 0f64);
+    for (a, b) in seg.iter().zip(seen) {
+        moved += (a - b).abs() as f64;
+        base += *b as f64;
+    }
+    moved < SETTLED * base
 }
 
 // ---------------------------------------------------------------------------------------------

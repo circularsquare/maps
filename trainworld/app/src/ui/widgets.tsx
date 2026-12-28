@@ -452,7 +452,7 @@ export interface ModeIconOption<T> {
   tip?: string;
 }
 
-/** Coloured mode-icon button group shared by the station bar, track bar (desktop and phone) and selection bar. */
+/** Coloured mode-icon button group shared by the station bar, track bar (desktop and phone), selection bar and Lines gear. */
 export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children }: {
   options: readonly ModeIconOption<T>[];
   isOn: (v: T) => boolean;

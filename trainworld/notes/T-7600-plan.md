@@ -241,6 +241,18 @@ in any set, stop and ask, before the landing. After it, C is only ever reverted 
 limits: ok. No fixed speed or memory number. One limit goes, `CurveInvariant`: it held the 300-700 km handover smooth at the US's mean row; she doesn't mind smoothness (12-23 ~18:55), and the
 handover is unchanged.
 
+## The last step: domestic long trips x 1.2 (Anita, 12-27: "oh yes, want", in 0.6)
+Her standing call of 12-23 ("we fit to reality, and then apply 1.2"). It was in this plan as step 4 and was lost when mentions of it were taken out on 12-24 (7d35597cf), so the switch landed without it. **Every domestic long trip, nearby and faraway alike; trips abroad not at all**:
+"also dont want the 1.2x to be applied twice for abroad" (12-27). It comes after every fit and is never part of a comparison with real.
+- **Where abroad has its own**: `border_fit.py#MULTIPLIER`, inside each border number, which multiplies nearby and faraway trips across that border. A domestic pair never reads a border number, and an abroad pair never reads `domestic` or `fh` (`intercity.rs#factors`, `longtrip_fit.py#directed`). So the two can't meet, with one trap:
+  **`FAR_W` is shared** (`far_rate` makes both `fh` and `fx`). Never multiply `FAR_W`, `far_w` or `far_rate`'s answer for both.
+- **Change, pipeline only**: `longhaul.json` gets `"domestic_multiplier": 1.2` beside the fitted `domestic` 0.9993 and `far_w`, which stay as they are. `market_zones.registry_rule` leaves the key out and writes `domestic` x it; the line that first writes `row["fh"]` multiplies `far_rate`'s answer by it. `fx`, `tx`, `near_open` and `border_table` are not touched. No sim or app code.
+- **Comparisons with real** (`longtrip_fit.py --check`, `fit_board.py`, `survey_targets.py compare`) take it off domestic trips first, the way they treat the one abroad; if they don't treat that one, the report says so.
+- **Test** (`test_market_zones.py`): with the multiplier doubled, `domestic` and every `fh` double, and `fx`, `tx`, `near_open` and `border_table` stay the same.
+- **Done when**, old rows against new, same zone files: `fx`, `tx`, `near_open`, `g`, `a`, `ta`, `th` and the border table equal to the digit; `domestic` and every `fh` exactly 1.2 times (to the 7 digits stored); trips across three borders equal in the game, three domestic pairs 1.2 times.
+- **Cost**: all rows (7-8 min), then freeze and sync. More zone pairs pass the 0.01 cut: 7.3% in New York, 7.8% in Tokyo, 7.7% in Riyadh from nearby trips (measured 12-24, `T-7600-check.md`). The three solve sets once; over 15%, stop and ask.
+- **Order**: before T-8004 gives its verdict, since it judges the new modes on these trips. Builder about 30 min, a guess.
+
 ## Deleted in C (landing 0 lists its own)
 - `market_zones.build`: `zone_dg`, `zone_dt` (and in `checks/market_check.py:111`); files that have them stay valid. `longhaul.json`: the `domestic` block with every level. `domestic_by_country` in the registry rule, Rust and TypeScript. No second model stays; saves hold none of this.
 - `longtrip_fit.py`: `fit_level`, `europe_pair`, `fit_levels`, `level_table`, `group_of`, `members`, `domestic_by_group`, `level_groups`, `national_rows`, `band_parts`, `group_rates`, `at`, `spread`,

@@ -16,7 +16,7 @@ import {
 import { isMemoryFailure } from "../game/loadText";
 import { demandRecovered, figuresHole } from "../game/crashCount";
 import { markAlive, markStep, memoryResolve } from "../game/loading";
-import { loadPace } from "../game/loadBar";
+import { groupMs, newTally, notePiece, notePlan, noteRests, planOf } from "../game/loadLeft";
 import { PERIODS, periodsMatch } from "../game/periods";
 import { LOD_COARSE } from "./demandLod";
 import { DEBUG_LOD } from "./demandLodState";
@@ -27,7 +27,7 @@ import { MARKET_UNIT } from "./demandPlan";
 import { MARKET } from "./demandCache";
 import type { Box } from "./demandClusters";
 import { packService, PERIOD_STRIDE } from "./demandPack";
-import { EARLY_ROUND, isMarket, marketItem, marketZone, ROUNDS, unitsLeft } from "./demandLoadModel";
+import { EARLY_ROUND, isMarket, marketItem, marketZone, ROUNDS, serviceSizes, unitsLeft, wholeLeft } from "./demandLoadModel";
 import type { DemandClient } from "./demandClient";
 import {
   cityAt,
@@ -180,13 +180,13 @@ export class DemandClientSolve {
   }
 
   /** T-3925: a newer network (an edit, not a zone opened or at another level) stops `s`'s whole solve now
-   * (`RESTART_SHARE`); while the time left can't be told it waits. T-4617: a new border table always does. */
+   * (`RESTART_SHARE`); while an edit's solve's time left can't be told it waits. T-4617: a new border table always does. */
   private restarts(s: Solve): boolean {
     const w = this.h.waiting;
     if (!w || w.svc === s.svc) return false;
     // T-4617: under another border table every figure of the solve in hand is out of date: it stops at once, each time
     if ((w.svc.borders ?? "") !== (s.svc.borders ?? "")) return true;
-    const now = performance.now(), left = unitsLeft(s, this.h.computeN, now);
+    const now = performance.now(), left = s.barrier ? wholeLeft(this.h, s, serviceSizes(this.h, s.svc, s.cities), ROUNDS, now) : unitsLeft(s, this.h.computeN, now);
     if (left === null) return false;
     const ran = now - s.sentAt, all = ran + left;
     return ran < RESTART_SHARE * all && now - (s.restartFrom ?? s.sentAt) < all;
@@ -290,7 +290,7 @@ export class DemandClientSolve {
       prev.cutAfter = Math.round(performance.now() - prev.sentAt);
       solveRestarted.value++;
     }
-    this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
+    this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(barrier ? { tally: newTally() } : {}), ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
     this.h.pub.noteSolve(this.h.cur);
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
     if (!refresh) {
@@ -316,7 +316,7 @@ export class DemandClientSolve {
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}), ...(refused ? { fresh: true } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}), ...(refused ? { fresh: true } : {}) };
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();
     this.h.bars.progress(); // T-243: a held game's solve shows its progress even with nothing to load
@@ -590,10 +590,18 @@ export class DemandClientSolve {
       }
       return;
     }
+    if (msg.kind === "pieces" || msg.kind === "pass" || msg.kind === "rests") {
+      if (!s.tally || i >= this.h.computeN) return;
+      const now = performance.now();
+      if (msg.kind === "pieces") notePlan(s.tally, i, planOf(msg.pieces, new Map(msg.groups.map(([c, stations, stops]) => [c, groupMs(stations, stops)])), msg.ahead), now);
+      else if (msg.kind === "pass") notePiece(s.tally, i, msg.piece, msg.round, msg.ms, now);
+      else noteRests(s.tally, msg.cluster, msg.period, msg.round, msg.pieces);
+      return;
+    }
     if (msg.kind === "work") {
       if (i >= this.h.computeN) return;
       const w = (s.work ??= []);
-      w[i] = { stage: msg.stage, busy: msg.busy, done: msg.done, of: msg.of, unitMs: msg.unitMs, at: performance.now(), left: msg.left, blind: msg.blind, cur: msg.cur, curSize: msg.curSize, sizeMs: msg.sizeMs, blindLate: msg.blindLate, viewBlindLate: msg.viewBlindLate, curLate: msg.curLate, sizeMsLate: msg.sizeMsLate, sizedLate: msg.sizedLate, ran: msg.ran, ranExp: msg.ranExp, ranN: msg.ranN, viewLeft: msg.viewLeft, viewBlind: msg.viewBlind, curView: msg.curView, leftQ: msg.leftQ, ranQ: msg.ranQ, expQ: msg.expQ, nQ: msg.nQ, curQ: msg.curQ, gapLeft: msg.gapLeft, viewGapLeft: msg.viewGapLeft };
+      w[i] = { stage: msg.stage, busy: msg.busy, done: msg.done, of: msg.of, unitMs: msg.unitMs, at: performance.now(), left: msg.left, blind: msg.blind, cur: msg.cur, curSize: msg.curSize, sizeMs: msg.sizeMs, ran: msg.ran, ranExp: msg.ranExp, ranN: msg.ranN, viewLeft: msg.viewLeft, viewBlind: msg.viewBlind, curView: msg.curView, leftQ: msg.leftQ, ranQ: msg.ranQ, expQ: msg.expQ, nQ: msg.nQ, curQ: msg.curQ, gapLeft: msg.gapLeft, viewGapLeft: msg.viewGapLeft };
       if (!msg.busy && msg.done[0] + msg.done[1] > 0) s.lastUnitAt = w[i].at;
       if (!msg.busy && msg.stage === 0 && msg.done[0] > 0) s.localEndAt = w[i].at;
       if (msg.busy && msg.stage === 1 && s.wholeAt === undefined) s.wholeAt = w[i].at;

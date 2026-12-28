@@ -104,7 +104,7 @@ const { demandUpdating, finalWorld } = await import("../game/demand");
 const { DEMAND_DAYS } = await import("../game/days");
 const { demandRecovered } = await import("../game/crashCount");
 const { holeAsZero } = await import("./demandSums");
-const { ROUNDS } = await import("./demandLoadModel");
+const { loadSizes, ROUNDS, serviceSizes, wholeLeft } = await import("./demandLoadModel");
 const { CITIES } = await import("../game/cities");
 
 type SolveMsg = Extract<ToDemand, { kind: "solve" }>;
@@ -460,7 +460,7 @@ const clockAt = await import("../game/clock");
   assert(quick.h.waiting && quick.h.solver.firm() && !quick.starts.length, "an edit that will go at the solve's local result asks for none");
   const opening = held(0);
   Object.assign(opening.h, { hold: {} });
-  Object.assign(opening.h.cur!, { barrier: true });
+  Object.assign(opening.h.cur!, { barrier: true, sentAt: performance.now() - 60_000 }); // (well past the share an edit stops it in)
   opening.edit(800);
   await after(300);
   assert(opening.h.waiting && opening.starts.length === 1, "one made while a load's card is up is asked for the same way");
@@ -473,6 +473,13 @@ const clockAt = await import("../game/clock");
   assert(loaded.starts.length === 1, "a new game's zone in view does not wait for the last game's edit to be quiet");
   await after(300);
   assert(loaded.starts.length === 1, "and that edit asks for nothing any more");
+}
+
+// a line with no stops, or one, adds nothing to a load's guessed size (T-7916)
+{
+  const stations = [{ x: 0, y: 0 }, { x: 1000, y: 0 }], size = (lines: number[][]) => JSON.stringify(Object.values(loadSizes({ stations, lines }, [zone], () => 1e6)).map((v) => (v instanceof Map ? [...v] : v)));
+  assert(size([[], [0], [0, 1]]) === size([[0, 1]]), "lines under two stops count for nothing");
+  assert(size([[], [1]]) === size([]), "nor when there are no others");
 }
 
 // a load runs to its end: an edit made meanwhile goes on top of it, sent once (T-7944)
@@ -495,17 +502,17 @@ const clockAt = await import("../game/clock");
     assert(asked() === 1 && p.solves[0].barrier, "it is solved in step");
     const passes = (from: number, to = from) => { for (let r = from; r <= to; r++) for (const q of DAY) result(q, sums(r)); };
     const edit = (svc = network(2)) => { h.waiting = { svc, arrivedAt: performance.now() }; h.solver.flush(); return svc; };
-    /** `share` of the solve in hand has run, by its workers' units */
+    /** `share` of the solve in hand has run, by its time left */
     const ran = (share: number) => {
-      const at = performance.now();
-      h.cur!.sentAt = at - 100_000 * share;
-      h.cur!.work = [{ at, busy: false, stage: 1, done: [0, 1], of: [0, 2], left: [0, 100_000 * (1 - share)], blind: [0, 0], cur: null, curSize: 0, sizeMs: [0, 0], ran: [0, 1000], ranExp: [0, 1000], ranN: [0, 1], ranQ: [], expQ: [], leftQ: [] }] as unknown as Solve["work"];
+      const at = performance.now(), s = h.cur!, client = h as unknown as DemandClient;
+      s.sentAt = at - wholeLeft(client, s, serviceSizes(client, s.svc, s.cities), ROUNDS, at) * share / (1 - share);
     };
     return { ...p, passes, edit, ran, cardGoes: () => real.holdDone.call(h) };
   };
   {
-    const { h, solves, asked, passes, edit, cardGoes } = running();
+    const { h, solves, asked, passes, edit, ran, cardGoes } = running();
     passes(0, 1);
+    ran(0.5);
     const later = edit();
     assert(asked() === 1 && h.waiting && h.solver.firm(), "an edit during a load sends nothing");
     assert(!editHeld.peek() && !cardGoes(), "the time left stays the load's, and so does the card");
@@ -554,10 +561,13 @@ const clockAt = await import("../game/clock");
     past.ran(0.5);
     past.edit();
     assert(past.asked() === 1 && past.h.waiting, `past 40% of ${what} it waits`);
+    const fresh = running(solved);
+    fresh.edit();
+    assert(fresh.asked() === 2 && fresh.h.cur!.restartFrom !== undefined, `an edit before any of ${what} has run starts it again`);
   }
   // a worker of it runs out of memory while the edit's own zone is still opening
   {
-    const { h, asked, passes, edit, result, cardGoes } = running(), first = h.workers[0], N = 4;
+    const { h, asked, passes, edit, ran, result, cardGoes } = running(), first = h.workers[0], N = 4;
     const worker = (i: number) => ({ postMessage: i === 0 ? first.postMessage : none, terminate: none });
     delete (h.memCtrl as { allReady?: unknown }).allReady;
     Object.assign(h, { computeN: N, workers: Array.from({ length: N + 1 }, (_, i) => worker(i)), start: { workers: [] }, canEstimateZone: no });
@@ -565,6 +575,7 @@ const clockAt = await import("../game/clock");
     let open = false;
     Object.assign(h.packs, { acks: new Map(), ackedBy: [], allOpen: () => open && h.memCtrl.allReady() });
     passes(0);
+    ran(0.5);
     const later = edit();
     assert(h.solver.firm() && h.waiting, "the edit waits for the load");
     h.solver.receive(0, { kind: "failed", error: "RangeError: WebAssembly.Memory.grow(): Maximum memory size exceeded" } as unknown as FromDemand);
@@ -582,9 +593,10 @@ const clockAt = await import("../game/clock");
   }
   // its zone refined aside before the load has shown anything
   {
-    const { h, result, edit } = running(), asides = new DemandAside(h as unknown as DemandClient);
+    const { h, result, edit, ran } = running(), asides = new DemandAside(h as unknown as DemandClient);
     activeCity.value = zone;
     (h as { asides: unknown }).asides = asides;
+    ran(0.5);
     const svc = edit(), zeros = new Float32Array(16);
     const aside = () => {
       const got = newGot(ROUNDS);

@@ -1926,35 +1926,35 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   `tickWait` in `game/loadBarCore.ts`]: the loading card's, the whole solve still running after it (and a kept result's
   network solved again), each zone loading on the map, and the status tag's. A wait stores only when it began and its
   bar's place; the bar's fraction is the time gone over the time gone plus the time left, and the time left may go up.
-  A stretch timed as a whole (a model, a remembered load) counts down from it with the clock, never under a fifth of
-  the time spent in it (`leftOf`). Where the time left comes from:
-  - The card, before the network is in: this slot's last full load in this browser (by slot, the last 12, a new
-    game's under "new"; its time on the workers running now, as Settings' "a load takes about" has it). With none
-    remembered the card says Loading 0% with no time until the network is in (nothing known before it predicts the
-    wait). A file or backup being opened has none of its own (never the last game's) and is remembered under the slot
-    it goes into [T-2552].
-  - The card, once the network is in: the packs still to download and open (each city pack 450 ms plus 220 ms per
-    MB, market packs 20 ms per MB and 1.5 s for their composition, downloads at their rate), plus the solve. Before
-    the solve's first pass (crowding round) lands, the model: 34 s plus 148 ms a zone it covers plus 7.88 ms times
-    the square of its line stops (1 s for an empty network), on the workers running (fitted on 3), to the round the
-    card goes at (each round after the first at this browser's last load's ratio of the later rounds to the first,
-    0.6 before it has timed one; to the first estimate for a load that is not a game's), times this browser's pace
-    (its last game load's solve of 10 s or more against the model, 1.6 before it has timed one: Anita's machine, 126 s
-    against 78.5 s modelled), counted from the solve's sending. After the first pass, the passes (`passesLeft`): each
-    still to go as long as the last one took, or while only the first is in, the first's time times that later-pass
-    ratio [T-1479, T-2552]. The passes are the cluster solved ahead's when its zones end the card (T-402).
-  - The whole solve still running after the card: the same, to its last round.
+  Where the time left comes from:
+  - A whole solve's, from before it is sent to its end, is one rule [T-7916, `game/loadLeft.ts`]: for each pass
+    (crowding round) still to run, the busiest worker's unfinished pieces plus 0.5 s. A piece is one city's commutes,
+    one city's everyday trips or one connected group's trips between cities, in one of the five periods. It counts at
+    its guessed size times this load's speed, and once run at the time it last took, each later pass a share of the
+    first's (0.77, 0.57, 0.46). The guess goes by a city's stations, the line stops in its riders' reach and the trips
+    its stations serve; a group's by its stations and line stops. The speed starts at this browser's last long load's
+    against its guesses (1 with none, kept within 0.5-5) and moves with every piece of the first pass that ends. A
+    piece whose crowding has settled takes no time in the passes after (the workers say which: `rests`). The time
+    may rise now and then.
+  - The card: that, to the round the card goes at (to the first estimate for a load that is not a game's), of the
+    cluster solved ahead alone when its zones end the card (T-402). Until a game load's first piece ends, also what is
+    left of opening it: 2 s, 0.32 s a city and 6 s per 1,000 line stops from the save's stations being read, never
+    under what the downloads need at their rate. Before the save's stations are read, Loading 0% and no time. A load
+    that is not a game's, or a game's with packs still to open after its first piece, has its packs' time in place of the opening (each city pack 450 ms plus 220 ms per MB, market
+    packs 20 ms per MB and 1.5 s for their composition, downloads at their rate).
+  - The whole solve still running after the card: the same rule, to its last round.
   - A zone loading on the map outside the card: its packs still to download and open, plus, when the solves must
     cover it, the running whole solve's time left when that solve covers it, an edit's solve's workers' time left
-    when that covers it (else the model counted from its sending), else the whole model.
+    when that covers it (else a whole solve's counted from its sending, `leftOf`), else a whole solve's.
   - The status tag: the running whole solve's while a load's runs; else the workers' units' (Status, above), with a
     newer edit waiting behind the solve as long again; else as long as the last such wait took.
-  A model is the whole wait, so a quick one (a city opened by a pan) can read long until its first pass lands.
+  This slot's last full load in this browser (by slot, the last 12, a new game's under "new") is remembered for
+  Settings' "a load takes about" alone.
 - **Every bar passes half only on a measured time left** [T-4264, Anita 11-25; T-6202, her 12-11; `barPlace` in
-  `game/loadBarCore.ts`]: the card's, the status tag's and the zones' on the map. A guess (the model above, a
-  remembered load, the last such wait, packs still opening) fills the bar in step with its fraction to half at most,
-  and goes no further until the work is done or measured. Measured is a solve's time left by its passes once the
-  first has landed, the card's packs all open; an edit's by its workers' time left (`editLeftOf`) while it bounds
+  `game/loadBarCore.ts`]: the card's, the status tag's and the zones' on the map. A guess (a whole
+  solve's before its first pass, the last such wait, packs still opening) fills the bar in step with its fraction to
+  half at most, and goes no further until the work is done or measured. Measured is a whole solve's time left once its
+  first pass has landed, the card's packs all open; an edit's by its workers' time left (`editLeftOf`) while it bounds
   itself: every unit still to run timed at this solve's own pace (a unit of its stage has ended on that worker; the
   time between units, which no unit counts, at the mean each worker has measured in the stage so far [T-4361]) and
   none in hand past its time at that pace; and counted downloads (terrain). A measured share runs the bar from where
@@ -1970,7 +1970,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **Under the bar, the share done and the time left** [T-1479, T-1654, T-6202]: "42%" at its left, "About 2 min
   left" at its right, the time left of the moment (above). It counts down with the clock, and goes up a little when a
   pass runs slower than the last. Under 5 s "A few seconds left", under 55 s "About 40 s left" in tens
-  of seconds, under 90 s "About 1 min left", then whole minutes.
+  of seconds, under 90 s "About 1 min left", then whole minutes. Until the game is in, "No progress for 20 s" takes its
+  place while nothing moves (docs/architecture.md "Loading, panics and memory").
 - A city opened later (a pan, construction) shows its estimate at once and the crowding rounds
   refine it with the clock running; the status says "Calculating trips here…" until the zone in view's cluster has its final [T-421].
 - **After an edit** nothing changes until a final round: split, riders, bubbles and

@@ -526,8 +526,9 @@ export function routeCrowding(r: TripRoute) {
 }
 
 /** What the rides that waited for room run, for the words of that wait: their vehicle where it is one kind,
- * "ride" where the row sums rides of different kinds. */
-export const roomVehicle = (r: TripRoute): Vehicle | "ride" => ridesVehicle(r.legs.filter((l) => l.kind === "ride" && l.fullWaitMin >= 0.05));
+ * else "ride". A figure that compares routes takes all of them. */
+export const roomVehicle = (...rs: TripRoute[]): Vehicle | "ride" =>
+  ridesVehicle(rs.flatMap((r) => r.legs).filter((l) => l.kind === "ride" && l.fullWaitMin >= 0.05));
 
 /** T-3823: a market route as the market costs it: the first boarding waits the planned time (T-1430, the sim's
  * `planned_board_cost`: the least of half the headway, 5 min plus a sixth of it, and 30 min), the legs carrying
@@ -552,7 +553,7 @@ export const routeVehicle = (r: TripRoute): Vehicle | "ride" => ridesVehicle(r.l
 
 function ridesVehicle(rides: TripLeg[]): Vehicle | "ride" {
   const kinds = new Set(rides.map((l) => lineVehicle(l.line)));
-  return kinds.size === 1 ? [...kinds][0] : kinds.size === 0 ? "train" : "ride"; // i18n-ignore: code id
+  return kinds.size === 1 ? [...kinds][0] : "ride"; // i18n-ignore: code id
 }
 
 /** T-3822: a station pair's cost as the model counts it, perceived minutes: the walks (or the drive) at both ends,

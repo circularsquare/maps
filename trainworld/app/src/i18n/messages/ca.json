@@ -2512,7 +2512,7 @@
   "today.peak": "Ocupació màxima: {load}",
   "today.peakAt": "Ocupació màxima: {load} ({time})",
   "today.periodLoad": "Ocupació {span}: {load}",
-  "today.shortStretch": "{vehicle, select, tram {Només va ple un tram curt. Més tramvies anirien gairebé buits i podrien costar més del que guanyen.} other {Només va ple un tram curt. Més trens anirien gairebé buits i podrien costar més del que guanyen.}}",
+  "today.shortStretch": "{vehicle, select, tram {Només va ple un tram curt. Més tramvies anirien gairebé buits i podrien costar més del que guanyen.} bus {Només va ple un tram curt. Més autobusos anirien gairebé buits i podrien costar més del que guanyen.} boat {Només va ple un tram curt. Més vaixells anirien gairebé buits i podrien costar més del que guanyen.} other {Només va ple un tram curt. Més trens anirien gairebé buits i podrien costar més del que guanyen.}}",
   "today.travelDay": "Avui és un dia de sortida o tornada de vacances",
   "today.weekend": "Avui és cap de setmana",
   "toolBar.advanced": "Avançat",

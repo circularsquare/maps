@@ -2645,7 +2645,7 @@
   "today.peak": "Peak load {load}",
   "today.peakAt": "Peak load {load} at {time}",
   "today.periodLoad": "{span} load: {load}",
-  "today.shortStretch": "{vehicle, select, tram {Only a short stretch is crowded. More trams would run mostly empty, and may cost more than they earn.} other {Only a short stretch is crowded. More trains would run mostly empty, and may cost more than they earn.}}",
+  "today.shortStretch": "{vehicle, select, tram {Only a short stretch is crowded. More trams would run mostly empty, and may cost more than they earn.} bus {Only a short stretch is crowded. More buses would run mostly empty, and may cost more than they earn.} boat {Only a short stretch is crowded. More boats would run mostly empty, and may cost more than they earn.} other {Only a short stretch is crowded. More trains would run mostly empty, and may cost more than they earn.}}",
   "today.travelDay": "Today is a holiday travel day",
   "today.weekend": "Today is a weekend",
   "toolBar.advanced": "Advanced",

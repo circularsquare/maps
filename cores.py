@@ -65,6 +65,7 @@ import math
 import os
 import pathlib
 import re
+import runpy
 import sys
 import time
 
@@ -819,5 +820,20 @@ def main():
     sys.exit(__doc__)
 
 
+def shared_copy():
+    """The cores.py beside the ledger when this file is another tree's copy, else None. Everyone waits in one queue, so one program has to
+    decide it: an older copy at the head, on older rules, held up everyone behind it."""
+    main_copy = ledger_path().parent / "cores.py"
+    if main_copy.is_file() and not os.path.samefile(main_copy, __file__):
+        return main_copy
+    return None
+
+
 if __name__ == "__main__":
-    main()
+    other = shared_copy()
+    if other:
+        sys.path[0] = str(other.parent)
+        sys.argv[0] = str(other)
+        runpy.run_path(str(other), run_name="__main__")
+    else:
+        main()

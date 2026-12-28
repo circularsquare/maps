@@ -124,6 +124,8 @@ export class DemandClientMemory {
     const all = PERIODS.map((_, q) => q);
     this.periodsOf = [...Array.from({ length: n }, (_, i) => (this.h.holding ? all : periodsOfWorker(i, n))), []];
     this.marketsOf = this.h.holding ? this.periodsOf.slice(0, n) : marketsOfWorkers(n);
+    // (T-7916: what each worker said it would calculate is by the old deal)
+    if (this.h.cur?.tally) this.h.cur.tally.plans = [];
   }
   /** the aux worker's groups: each solving worker's periods (T-325); under the split one group of all */
   auxGroups(): number[][] {

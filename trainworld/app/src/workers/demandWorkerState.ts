@@ -509,13 +509,6 @@ export class Work {
   private sized: [number, number] = [0, 0];
   private sizedMs: [number, number] = [0, 0];
   private blindRan: [boolean, boolean] = [false, false];
-  /** T-4343: the crowding rounds after the first, apart: the part of `blind` and `viewBlind` they are, the unit in hand being one, and
-   * their own ms a population once one has ended (a round's pace is its own: New York's later rounds ran at 0.4 of the first) */
-  private blindLate: [number, number] = [0, 0];
-  private viewBlindLate: [number, number] = [0, 0];
-  private curLate = false;
-  private sizedLate: [number, number] = [0, 0];
-  private sizedLateMs: [number, number] = [0, 0];
   /** this solve's units with an expected ms ended so far: their ms as run and as expected */
   private ran: [number, number] = [0, 0];
   private ranExp: [number, number] = [0, 0];
@@ -546,19 +539,18 @@ export class Work {
   constructor(readonly version: number) {}
   /** `exp`: the units' expected ms in all, null when they have none (negative units, `exp` too, take
    * back units planned that will not run); `q` the units' period; `size` each one's populations */
-  plan(stage: 0 | 1, units: number, exp: number | null, view: boolean, q: number, size: number, late = false) {
+  plan(stage: 0 | 1, units: number, exp: number | null, view: boolean, q: number, size: number) {
     this.of[stage] += units;
     this.nLeft[stage] = Math.max(0, this.nLeft[stage] + units);
     if (view || (this.viewAll && stage === 1)) this.viewNLeft[stage] = Math.max(0, this.viewNLeft[stage] + units);
-    if (exp === null) { this.blind[stage] += units * size; if (late) this.blindLate[stage] += units * size; } else this.left[stage] += exp;
-    if (view || (this.viewAll && stage === 1)) { if (exp === null) { this.viewBlind[stage] += units * size; if (late) this.viewBlindLate[stage] += units * size; } else this.viewLeft[stage] += exp; }
+    if (exp === null) this.blind[stage] += units * size; else this.left[stage] += exp;
+    if (view || (this.viewAll && stage === 1)) { if (exp === null) this.viewBlind[stage] += units * size; else this.viewLeft[stage] += exp; }
     if (stage === 1 && q >= 0 && exp !== null) this.leftQ[q] += exp;
   }
-  begin(stage: 0 | 1, exp: number | null, view: boolean, q: number, size: number, late = false) {
+  begin(stage: 0 | 1, exp: number | null, view: boolean, q: number, size: number) {
     this.stage = stage;
     this.cur = exp;
     this.curSize = size;
-    this.curLate = late;
     this.curView = view || (this.viewAll && stage === 1);
     this.curQ = stage === 1 ? q : -1;
     this.t0 = performance.now();
@@ -572,10 +564,7 @@ export class Work {
       this.ms[s] += took;
       unitMsLast[s] = this.ms[s] / ++this.done[s];
     } else this.done[s]++;
-    if (ran && this.curSize > 0 && this.cur === null && this.curLate) {
-      this.sizedLate[s] += this.curSize;
-      this.sizedLateMs[s] += took;
-    } else if (ran && this.curSize > 0 && (this.cur === null || !this.blindRan[s])) {
+    if (ran && this.curSize > 0 && (this.cur === null || !this.blindRan[s])) {
       if (this.cur === null && !this.blindRan[s]) { this.blindRan[s] = true; this.sized[s] = this.sizedMs[s] = 0; }
       this.sized[s] += this.curSize;
       this.sizedMs[s] += took;
@@ -583,10 +572,6 @@ export class Work {
     if (this.cur === null) {
       this.blind[s] = Math.max(0, this.blind[s] - this.curSize);
       if (this.curView) this.viewBlind[s] = Math.max(0, this.viewBlind[s] - this.curSize);
-      if (this.curLate) {
-        this.blindLate[s] = Math.max(0, this.blindLate[s] - this.curSize);
-        if (this.curView) this.viewBlindLate[s] = Math.max(0, this.viewBlindLate[s] - this.curSize);
-      }
     } else {
       this.left[s] = Math.max(0, this.left[s] - this.cur);
       if (this.curView) this.viewLeft[s] = Math.max(0, this.viewLeft[s] - this.cur);
@@ -603,7 +588,6 @@ export class Work {
     this.endedStage = s;
     this.cur = null;
     this.curSize = 0;
-    this.curLate = false;
     this.curView = false;
     this.curQ = -1;
     this.send(false);
@@ -628,7 +612,7 @@ export class Work {
       return s[(s.length - 1) >> 1];
     };
     const gapLeft = (n: [number, number], inHand: boolean) => [0, 1].map((s) => gapOf(this.gaps[s]) * Math.max(0, n[s] - (inHand && this.stage === s ? 1 : 0))) as [number, number];
-    sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], sizedLate: [...this.sizedLate], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1, gapLeft: gapLeft(this.nLeft, busy), viewGapLeft: gapLeft(this.viewNLeft, busy && this.curView) });
+    sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1, gapLeft: gapLeft(this.nLeft, busy), viewGapLeft: gapLeft(this.viewNLeft, busy && this.curView) });
   }
 }
 

@@ -2512,7 +2512,7 @@
   "today.peak": "最高满载率{load}",
   "today.peakAt": "{time}达到最高满载率{load}",
   "today.periodLoad": "{span}满载率：{load}",
-  "today.shortStretch": "{vehicle, select, tram {只有一小段拥挤。加开的有轨电车大多会空着跑，可能花的比赚的还多。} other {只有一小段拥挤。加开的列车大多会空着跑，可能花的比赚的还多。}}",
+  "today.shortStretch": "{vehicle, select, tram {只有一小段拥挤。加开的有轨电车大多会空着跑，可能花的比赚的还多。} bus {只有一小段拥挤。加开的公交车大多会空着跑，可能花的比赚的还多。} boat {只有一小段拥挤。加开的船大多会空着跑，可能花的比赚的还多。} other {只有一小段拥挤。加开的列车大多会空着跑，可能花的比赚的还多。}}",
   "today.travelDay": "今天是长假出行日",
   "today.weekend": "今天是周末",
   "toolBar.advanced": "高级",

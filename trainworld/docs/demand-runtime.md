@@ -644,8 +644,8 @@ whole solve from starting. For the first 10 s of the local solve (`HOLD_QUIET_MS
 behind it is taken to go at its local result: no zone is refined aside and the time
 left counts no second solve; after that both as for any hold. **A newer edit stops a whole solve under 40% done** (T-3925, notes/T-3925.md): once a whole solve has started (`whole` sent, no worker has a local stage, or a solve with the barrier: a load, a zone just reached), a network that differs
 from its own (an edit; not a zone opened or at another level) is sent at once, cutting it short, while under 40% of
-it has run (time since sent against that plus the time left by its units, `unitsLeft`; while that can't be told, it
-waits) and the solves one after another without a final (`restartFrom`) began less than that solve's length
+it has run (time since sent against that plus the time left: a solve with the barrier's by its pieces, known from the
+start, `wholeLeft`; an edit's by its units, `unitsLeft`, and while that can't be told, it waits) and the solves one after another without a final (`restartFrom`) began less than that solve's length
 ago. So building steadily a final still lands within about two solves of the first edit. Past 40% the held edit's
 local result on top of that final shows its lines sooner than a restarted solve would: the workers stop between
 population passes, as for any newer network, and the cut solve has already put the edited cluster on its network,

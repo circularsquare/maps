@@ -660,7 +660,8 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   set up. A new game, from the menu or `?new=1`, opens its viewed zone
   bare (`startDemand`'s `newGame`). **A save's packs open while its network is worked out**
   [T-889]: the clock worker reads the save's built stations (`TrackApi.save_stations`) before it
-  derives the track and sends them (`stationsAhead`); the pool
+  derives the track and sends them (`stationsAhead`), with the stations each line stops at
+  (`save_line_stops`), which size the time left until the network is in [T-7916]; the pool
   downloads and opens the zones they reach and those zones' markets at once, as prefetched zones, so
   no solve covers one the network does not reach, and a market the network does not want closes. **The registry is split** [T-776]: `game/registry.json`,
   bundled with `zone-aliases.json` in one module shared by the page and workers,
@@ -683,7 +684,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   counts afresh. So a dead line gives up after about 140 s, inside the loading card's 3 minutes. The clock's pair given up
   fails the load at once with "The game's files did not finish downloading"; the trips' pair alone does too, but the game
   starts behind the screen and "Play without demand" opens it. A file the server no longer has (HTTP 404) says there is
-  a new version instead. Until the game is in, the card says "No progress for 20 s" and on once nothing has moved that long. An error thrown while the
+  a new version instead. Until the game is in, the card says "No progress for 20 s" and on once nothing has moved that long, in the time left's place until something moves again. An error thrown while the
   pick starts the game ends the load at once with its message. **Pack downloads stand in one line** (`FetchLine`,
   workers/fetchLine.ts, T-7989): city packs, market packs, slices of `market-zones.bin` and the market's rows, for the load,
   the focus pool and replacement workers alike, 64 at a time, since Chrome refuses requests once a tab has some 1,700
