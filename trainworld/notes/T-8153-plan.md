@@ -129,7 +129,7 @@ Nothing.
 - `trainworld/app/src/map/runRows.ts#runsOnTrack`
 - `trainworld/app/src/map/networkLines.ts#lineTrainSpeeds`
 
-Overlap: the plans of T-7249, T-7805, T-8158 and T-8161 (open 12-28) name none of these files. T-7249 holds `platpic.rs` `station_rows`, only read here.
+Overlap: the plans of T-7249, T-7805, T-8158 and T-8161 (open 12-28) name none of these files. T-7249 holds the station picture's rows (station_rows), only read here.
 
 ## Track rules and goals
 - Rows added 0, removed 0, reworded 0. The nearest is R37, which this keeps: "The map draws trains, lines and track only along the sim's per-track
