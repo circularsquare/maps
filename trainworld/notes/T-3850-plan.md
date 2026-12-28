@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-28 13:13 (orchestrator, answering t3850's question 1):** Done: your tree's inbox page is on http://localhost:6198/ (open http://localhost:6198/?server=http://127.0.0.1:8083/ with the key local-inbox-word). Friends stays on at 8083 until your step 6 question. Question: "Please host the inbox page from my worktree trainworld/tools/feedback-inbox at localhost:6198 for step 5. The sandbox cannot keep a server alive across calls. Keep friends enabled on 8083 until my separate step 6 question."
 
+**Call made mid-build, 12-28 13:19 (orchestrator, answering t3850's question 2):** Hand back now with Fate: left: the game run. I resume you at once, and the runner then opens a fresh game on your present code, on a new port it tells you. 8083 (friends on) and 6198 stay up. A slot from Saved games is fine for the run. Question: "The hosted Vite on 6123 still serves old account.ts without friendsState after navigating to acct=local. Friends tab setup timed out before testing the feature. Please restart Vite for my tree as CLAUDE.md describes, keep 8083 friends on, and confirm how to continue the one game run. I would use play.mjs reload and open a writable slot from Saved games."
+
 **Simpler than the last plan, and planned here:**
 1. Each person has at most one word about another person: `yes`, `no` or `block`. Two yeses are a friendship and a lone yes is a request, so there are no separate lists to keep in step, and asking and accepting are the same call.
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
