@@ -10,7 +10,7 @@ import { EARTH_R } from "../game/frame";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { length, moneyShort } from "../game/format";
-import { buildLevel, stationOnTram, stationPlatform, stationTrack, trackType } from "../game/ui";
+import { buildLevel, stationLength, stationOnTram, stationTrack, trackType } from "../game/ui";
 import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
@@ -92,7 +92,7 @@ function heading(tk: Tools, a: Free): number {
 }
 
 function piece(h: Free, phi: number) {
-  const plat = stationPlatform.peek().peek();
+  const plat = stationLength.peek();
   const [lng0, lat0] = toLngLat(h.lx, h.ly);
   const cos = Math.cos((lat0 * Math.PI) / 180), deg = 180 / Math.PI;
   // T-5447: a tram stop's piece takes the track bar's count as a station's does

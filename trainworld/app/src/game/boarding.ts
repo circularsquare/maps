@@ -10,7 +10,6 @@ import { BOATS, boatOf, type Boat } from "./boats";
 import { BUSES, busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
 import { ridesOn, run0Stretch, runStops } from "./lineRuns";
-import type { TrackSpec } from "./trackKinds";
 import { TRAIN_TYPES } from "./trackSpecs";
 import type { LineStats } from "./types";
 import { nextTrip, profileLine, profileRun } from "../map/profiles";
@@ -244,7 +243,7 @@ export function capacity(cars: number): { seats: number; rated: number; crush: n
 
 /** The platform lengths a player can set, m, a car apart. */
 /** A platform length stepped `dir` cars longer (negative: shorter), kept within the limits. */
-export const stepPlatform = (track: TrackSpec, lengthM: number, dir: number): number =>
+export const stepPlatform = (track: { readonly platform: readonly [number, number] }, lengthM: number, dir: number): number =>
   Math.max(track.platform[0], Math.min(track.platform[1], lengthM + dir * CAR_M));
 
 /** One platform of a station in the inspector: a line and direction. */

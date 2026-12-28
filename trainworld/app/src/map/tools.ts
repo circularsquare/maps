@@ -28,7 +28,7 @@ import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
-import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationLength, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -219,7 +219,7 @@ export class Tools {
       this.place();
     });
     effect(() => {
-      stationPlatform.value.value; stationKind.value; stationTemplate.value; stationTracks.value;
+      stationLength.value; stationKind.value; stationTemplate.value; stationTracks.value;
       this.hoverInput = null;
       this.stationKept = null;
       if (tool.value === "station") this.place();
@@ -446,8 +446,8 @@ export class Tools {
   autoProbe: ReadonlySet<number> | null = null;
   autoPick(at?: { px: number; py: number; lng: number; lat: number }) { return autoPick(this, at); }
   spotFamily(s: Snap): number | undefined { return spotFamily(this, s); }
-  /** the platform length a new station gets at a spot: each kind has its own (T-2926) */
-  platFor(_s?: Snap | null): number { return stationPlatform.peek().peek(); }
+  /** the platform length a new station gets at a spot, held to the track's range */
+  platFor(_s?: Snap | null): number { return stationLength.peek(); }
 
   /** what the station tool would try at the pointer, in order (T-671) */
   alts: Spot[] = [];

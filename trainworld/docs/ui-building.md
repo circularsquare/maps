@@ -212,10 +212,12 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   to a train station or tram stop (and stay active under **Auto** [T-5251]); under Bus station or Port they stay in place, greyed [T-5033]. Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
-  track, whatever type the track tool has picked [T-4010]. Tram stops and train stations each keep their own length (tram
-  2 cars to start, up to 4; train 10 cars to start, no cap of 4); the bar shows the length of the kind picked.
+  track, whatever type the track tool has picked [T-4010]. Each kind on track and Auto each keep their own length (tram
+  2 cars to start, up to 4; train 10 cars to start, up to 20; Auto starts at the train length and steps across every kind's
+  full range, 1 to 20 cars [T-8164]); the bar shows the length of the pick, and on Auto each placed station uses Auto's length
+  held to the nearest length its kind allows.
 - The level, the ramp switch, the track type, both target speeds, the Advanced row, the keep placing switch, the
-  snap and beside switches and both platform lengths are remembered per browser (localStorage with the other panel settings,
+  snap and beside switches and the platform lengths (each kind's and Auto's `autoPlatform`) are remembered per browser (localStorage with the other panel settings,
   not in the save) [T-468]; keep placing is on by default [T-942]. A browser with nothing remembered
   starts at +1, the first visit's level (ground track bridges water and ramps over other track, which
   brings refusals a new player has no reason to expect) [T-1822].
@@ -919,7 +921,9 @@ switch on, the track tool follows the real network the layer draws.
   hasn't loaded: open ground and a road no route runs on take the kind picked by hand. The ghost is that kind's, and the tag's trips row starts with that kind's toolbar icon (T-4135).
   A click, tap or the touch bar's confirm finds the kind again by the same rule at its own spot, and a zoom with the
   pointer still finds the ghost's again, so the two never disagree; with trams unticked in the gear their track is not
-  seen. Auto never starts an open-ground station.
+  seen. Auto keeps its own station length (`build.autoPlatform`, starting at the train length, stepping 1 to 20 cars) and
+  applies it to every kind of station placed on Auto, held to each kind's range; picked kinds keep their own lengths [T-8164].
+  Auto never starts an open-ground station.
 - How a new station is named: [track-and-service.md](track-and-service.md) 6.1. A double click on
   the name in its inspector renames it.
 

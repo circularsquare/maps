@@ -16,6 +16,7 @@ import type { PurposeFilter } from "./purposes";
 import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection, type LineVia } from "./types";
 import { TRACK_SPECS, TRACK_TYPES, type TrackSpec, type TrackType } from "./trackKinds";
 export type { TrackType } from "./trackKinds";
+import { stepPlatform } from "./boarding";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { GearMode } from "./modes";
 import type { Vehicle } from "./vehicle";
@@ -264,7 +265,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; rubberPlatform: number; maglevPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; rubberPlatform: number; maglevPlatform: number; autoPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -532,12 +533,25 @@ export type TrackStationKind = { [K in StationKind]: typeof STATION_TRACKS[K]["t
 export const TRACK_STATION_KINDS: readonly TrackStationKind[] = STATION_KIND_IDS.filter((k): k is TrackStationKind => STATION_TRACKS[k].track !== undefined);
 /** The kind of station that stands on track of family `family`. */
 export const stationKindOn = (family: number): TrackStationKind => TRACK_STATION_KINDS.find((k) => STATION_TRACKS[k].track.family === family) ?? "rail";
-/** Platform length for new stations of each kind on track, m, remembered in the browser (T-3015). */
-export const buildPlatforms = Object.fromEntries(TRACK_STATION_KINDS.map((k) => {
-  const { track, start, saved: field } = STATION_TRACKS[k], v: unknown = saved.build?.[field], [min, max] = track.platform;
-  // every range steps by a car's 20 m, as `PLATFORM_STEP` in sim/src/track/params.rs
-  return [k, signal<number>(typeof v === "number" && v >= min && v <= max && v % 20 === 0 ? v : start)];
+/** Full platform length range across all station kinds, m, for Auto's stepper. */
+const AUTO_PLATFORM_RANGE: { readonly platform: readonly [number, number] } = {
+  platform: [
+    Math.min(...TRACK_STATION_KINDS.map((k) => STATION_TRACKS[k].track.platform[0])),
+    Math.max(...TRACK_STATION_KINDS.map((k) => STATION_TRACKS[k].track.platform[1])),
+  ],
+};
+// every range steps by a car's 20 m, as `PLATFORM_STEP` in sim/src/track/params.rs
+const savedPlatform = (v: unknown, [min, max]: readonly [number, number], fallback: number): number =>
+  typeof v === "number" && v >= min && v <= max && v % 20 === 0 ? v : fallback;
+const kindPlatforms = Object.fromEntries(TRACK_STATION_KINDS.map((k) => {
+  const { track, start, saved: field } = STATION_TRACKS[k];
+  return [k, signal<number>(savedPlatform(saved.build?.[field], track.platform, start))];
 })) as Record<TrackStationKind, Signal<number>>;
+/** Platform length for new stations of each kind on track and for Auto, m, remembered in the browser (T-3015, T-8164). */
+export const buildPlatforms: Record<TrackStationKind | "auto", Signal<number>> = {
+  ...kindPlatforms,
+  auto: signal<number>(savedPlatform(saved.build?.autoPlatform, AUTO_PLATFORM_RANGE.platform, kindPlatforms.rail.peek())),
+};
 /** T-3332: new stations have their platform on one track (on double track the one nearer the pointer; on
  * single track a stop where trains cannot pass); remembered in the browser. */
 /** T-3963: the station tool's template (03-tools.md "The station tool"): side platforms, an island between two tracks,
@@ -590,8 +604,14 @@ export const stationKind = computed<StationKind | null>(() => (stationChoice.val
 export const stationTrack = computed<TrackSpec>(() => STATION_TRACKS[stationKind.value ?? "rail"].track ?? TRACK_SPECS.regular);
 /** A new station is a tram stop, drawn narrower (T-2926, T-4010). */
 export const stationOnTram = computed(() => stationTrack.value === TRACK_SPECS.tram);
-/** The remembered length the station tool places now and its bar steps. */
-export const stationPlatform = computed(() => buildPlatforms[stationKindOn(stationTrack.value.family)]);
+/** The remembered length the station bar steps: Auto's own on Auto, else the picked kind's. */
+export const stationPlatform = computed(() =>
+  stationChoice.value === "auto" ? buildPlatforms.auto : buildPlatforms[stationKindOn(stationTrack.value.family)]);
+/** The platform length a new station gets, held to the track under it. */
+export const stationLength = computed(() => stepPlatform(stationTrack.value, stationPlatform.value.value, 0));
+/** The platform range the station bar's stepper walks: all kinds on Auto, else the picked kind's track. */
+export const platformRange = computed<{ readonly platform: readonly [number, number] }>(() =>
+  stationChoice.value === "auto" ? AUTO_PLATFORM_RANGE : stationTrack.value);
 /** T-468: the track bar's settings below are remembered per browser with the rest of the
  * UI state; anything unreadable falls back to the defaults. */
 const choice = saved.build?.type;
@@ -837,7 +857,7 @@ if (typeof window !== "undefined") {
 void loadNunito().then(() => document.dispatchEvent?.(new Event("tw-fontchange")));
 effect(() => {
   if (VIDEO) return; // T-2774
-  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, type: trackType.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, ...Object.fromEntries(TRACK_STATION_KINDS.map((k) => [STATION_TRACKS[k].saved, buildPlatforms[k].value])), template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value, selectScope: selectScope.value, modes: buildModes.value }, guide: guideFinished.value, palette: linePalette.value, v: VERSION };
+  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, type: trackType.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, ...Object.fromEntries(TRACK_STATION_KINDS.map((k) => [STATION_TRACKS[k].saved, buildPlatforms[k].value])), autoPlatform: buildPlatforms.auto.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value, selectScope: selectScope.value, modes: buildModes.value }, guide: guideFinished.value, palette: linePalette.value, v: VERSION };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {
