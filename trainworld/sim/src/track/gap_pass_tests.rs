@@ -227,7 +227,7 @@ fn an_edit_works_out_only_the_components_it_touches() {
         let rev: Vec<u32> = nb[..4].iter().rev().copied().collect();
         let [path, _] = w.net.plain_cycle([&nb[..4], &rev], None, None, crate::track::net::View::Planned).unwrap().runs;
         (d.stops, d.path) = (nb[..4].to_vec(), path);
-        super::wasm::mend::cycle_line(&mut w, b2, d)
+        super::wasm::mend::cycle_line(&mut w, b2, d).0
     };
     let ops: Vec<(&str, Op, bool)> = vec![
         ("a headway", Op::AutoTrains { id: a2, auto: Some([780; 3]), trains: w.net.line_trains[a2 as usize] }, true),

@@ -296,6 +296,16 @@ pub enum GeomIssue {
     LevelRange(usize),
 }
 
+impl GeomIssue {
+    /// The same thing wrong, wherever on the line.
+    pub fn same_kind(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::RampTooShort(_, a), Self::RampTooShort(_, b)) => a == b,
+            _ => std::mem::discriminant(&self) == std::mem::discriminant(&other),
+        }
+    }
+}
+
 /// A fitted alignment.
 #[derive(Clone, Debug, Default)]
 pub struct Fit {
