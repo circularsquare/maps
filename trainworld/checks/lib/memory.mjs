@@ -112,6 +112,26 @@ export async function heaps(cdp, base, withWasm = false, { gc = false } = {}) {
   return out;
 }
 
+/** Wait after a GC until `read()` (MB) settles: two readings at least `stepMs` apart within `tolMB` after at least `minMs`, or `maxMs` elapsed. */
+export async function waitStableMB(read, { stepMs = 5000, tolMB = 5, maxMs = 30000, minMs = 10000 } = {}) {
+  const start = Date.now();
+  let prev = await read();
+  let prevAt = Date.now();
+  const samples = [{ ms: prevAt - start, mb: prev == null ? null : Math.round(prev) }];
+  if (prev == null) return { settled: false, waitedMs: prevAt - start, samples };
+  while (prevAt - start < maxMs) {
+    await new Promise((r) => setTimeout(r, Math.min(stepMs, maxMs - (prevAt - start))));
+    const cur = await read();
+    const now = Date.now();
+    samples.push({ ms: now - start, mb: cur == null ? null : Math.round(cur) });
+    if (cur == null) return { settled: false, waitedMs: now - start, samples };
+    if (now - start >= minMs && now - prevAt >= stepMs && Math.abs(cur - prev) <= tolMB) return { settled: true, waitedMs: now - start, samples };
+    prev = cur;
+    prevAt = now;
+  }
+  return { settled: false, waitedMs: Date.now() - start, samples };
+}
+
 /** Chrome's own accounting (memory-infra) for the processes whose name matches `procs` (the renderer by default): the
  * biggest allocators by effective size, MB, with the raw partitions, malloc, V8 isolates and Blink GC under `raw`.
  * `cdp` is a Playwright CDPSession (Tracing events). */

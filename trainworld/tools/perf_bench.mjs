@@ -48,7 +48,7 @@ import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
 import { HERE, TREE, MAPS, TREE_NAME, FILE_HOSTS, onlyHosts, readOnly, readDrawn, verifyBenchPage, refuseReferenceInTree, CORE_LEDGER, held, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
-import { MB, PANS, PLACES, heaps, liveOf, matchDemand, points, rawCdp } from '../checks/lib/memory.mjs';
+import { MB, PANS, PLACES, heaps, liveOf, matchDemand, points, rawCdp, waitStableMB } from '../checks/lib/memory.mjs';
 import { keptSave, PLAYER_SAVES } from '../checks/lib/player-saves.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
 import { badOptions, dataOf, drift, faults, findBuild, liveGame, refusal, report, unlike, workDone } from './perf_compare.mjs';
@@ -352,7 +352,7 @@ function contexts(raw, base) {
         known.set(r.targetId, k);
       }
       const m = await raw.send('Performance.getMetrics', {}, k.s).catch(() => null);
-      const row = { heap: r.used / MB, backing: r.backing / MB, cpu: m?.metrics?.find((x) => x.name === 'ThreadTime')?.value ?? null };
+      const row = { heap: r.used / MB, spare: Math.max(0, (r.total - r.used) / MB), backing: r.backing / MB, cpu: m?.metrics?.find((x) => x.name === 'ThreadTime')?.value ?? null };
       if (deep) row.wasm = r.wasm >= 0 ? r.wasm / MB : null;
       out[k.name] = row;
     }
@@ -386,9 +386,9 @@ async function demandMemory(page, ctx) {
 /** T-5452 / T-7794: the tab's memory by bucket, MB, from the newest process sample and a deep `probe` (`ctx`): GPU process,
  * page JS, clock (JS + WASM), solving, aux and unlabelled (`otherWasm`) WASM from Chrome's deep reading (with client rows
  * used only to label solving/aux, or fill in a demand context whose WASM couldn't be read), the other workers' JS,
- * ArrayBuffer backing stores (`buffers`, split into `pageBuffers`, `clockBuffers`, `demandBuffers`, `otherBuffers`), and
- * `browser`, what is left of the tab (Blink partitions, malloc, compiled code, WebGL client side: memory-breakdown.mjs
- * names them). `total` is every process of the run's Chrome. */
+ * ArrayBuffer backing stores (`buffers`, split into `pageBuffers`, `clockBuffers`, `demandBuffers`, `otherBuffers`),
+ * V8's committed-but-unused heap (`spare`, total minus used across all contexts), and `browser`, what is left of the tab
+ * (Blink partitions, malloc, compiled code, WebGL client side: memory-breakdown.mjs names them). `total` is every process of the run's Chrome. */
 async function memSnap(procs, ctx, { roles, unmatchedRows }) {
   await procs.cpu();
   const l = procs.w.last;
@@ -413,12 +413,13 @@ async function memSnap(procs, ctx, { roles, unmatchedRows }) {
   const demandBuffers = back(isDemand);
   const otherBuffers = back((k) => k !== 'page' && !isClock(k) && !isDemand(k));
   const buffers = pageBuffers + clockBuffers + demandBuffers + otherBuffers;
+  const spare = sum(entries.map(([, v]) => v.spare ?? 0));
   const tab = l.by.renderer ?? 0;
-  const browser = tab - page_ - clock - solving - aux - other - otherWasm - buffers;
+  const browser = tab - page_ - clock - solving - aux - other - otherWasm - buffers - spare;
   return Object.fromEntries(Object.entries({
     total: l.total, tab, gpu: l.by['gpu-process'] ?? 0,
     page: page_, clock, solving, aux, otherWasm, other,
-    pageBuffers, clockBuffers, demandBuffers, otherBuffers, buffers, browser,
+    pageBuffers, clockBuffers, demandBuffers, otherBuffers, buffers, spare, browser,
   }).map(([k, v]) => [k, Math.round(v)]));
 }
 
@@ -609,7 +610,6 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips, inte
     await page.waitForTimeout(2000);
     const cpu1 = await procs.cpu(), th1 = threadCpu(tabPid), ctx1 = await probe(true);
     const demand = await demandMemory(page, ctx1);
-    rec.memSettled = await memSnap(procs, ctx1, demand);
     rec.threadsLoad = threadDelta(th0, th1);
     rec.busy = busyPct(machine0, cpuSnap());
     rec.marks = await page.evaluate(() => window.__b.marks);
@@ -635,6 +635,18 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips, inte
     rec.cpuLoad = { renderer: (cpu1.renderer ?? 0) - (cpu0.renderer ?? 0), gpu: (cpu1['gpu-process'] ?? 0) - (cpu0['gpu-process'] ?? 0),
       byContext: Object.fromEntries(Object.entries(ctx1).map(([k, v]) => [k, v.cpu !== null && ctx0[k]?.cpu != null ? v.cpu - ctx0[k].cpu : v.cpu])) };
     rec.ctxEnd = ctx1;
+    // Wait after GC for PartitionAlloc / V8 to release freed pages (no forciblyPurge: players' tabs don't get one).
+    // Shared by memSettled and memPan so panGrowthMB compares like with like; reuse pre-wait WASM only when settled.
+    const settledSnap = async (pre) => {
+      const before = pre ?? await probe(true);
+      const settle = await waitStableMB(async () => { await procs.cpu(); return procs.w.last?.by.renderer ?? null; });
+      const ctx = await probe(!settle.settled);
+      if (settle.settled) for (const [k, v] of Object.entries(ctx)) if (k in before) v.wasm = before[k].wasm;
+      return { snap: await memSnap(procs, ctx, await demandMemory(page, ctx)), settle };
+    };
+    const { snap: memSettled, settle } = await settledSnap(ctx1);
+    rec.memSettle = settle;
+    rec.memSettled = memSettled;
     if (saveTo) {
       const download = page.waitForEvent('download', { timeout: 60000 });
       await page.evaluate(() => window.tw.client.post({ kind: 'export' }));
@@ -667,8 +679,9 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips, inte
         for (const d of [[400, 0], [0, 300], [-400, 0]]) { await page.evaluate((d) => { window.tw.map.panBy(d, { duration: 800 }); }, d); await page.waitForTimeout(2500); }
       }
       await page.waitForTimeout(30000);
-      const ctx = await probe(true);
-      rec.memPan = await memSnap(procs, ctx, await demandMemory(page, ctx));
+      const { snap, settle: panSettle } = await settledSnap();
+      rec.memPanSettle = panSettle;
+      rec.memPan = snap;
     }
     rec.ctxPeak = { ...ctxPeak };
     rec.procPeak = { ...procs.w.peak };
@@ -706,7 +719,8 @@ function summarise(rec) {
       demandWasm: dw.map((x) => Math.round(x)), demandWasmSum: Math.round(dw.reduce((a, b) => a + b, 0)),
       demandBuffers: db.map((x) => (x == null ? null : Math.round(x))), demandBuffersSum: Math.round(db.reduce((a, b) => a + (b ?? 0), 0)),
       ...(rec.memSettled ? { settled: rec.memSettled } : {}),
-      ...(rec.memPan ? { pan: rec.memPan, panGrowthMB: rec.memPan.total - (rec.memSettled?.total ?? 0) } : {}) },
+      ...(rec.memSettle?.settled === false ? { unsettled: true } : {}),
+      ...(rec.memPan ? { pan: rec.memPan, panGrowthMB: rec.memPan.total - (rec.memSettled?.total ?? 0), ...(rec.memPanSettle?.settled === false ? { panUnsettled: true } : {}) } : {}) },
     bytes: { bootMB: r1(rec.bootBytes / MB), allMB: r1(rec.bytes?.all / MB), packsMB: r1(rec.bytes?.packs / MB), requests: rec.bytes?.requests },
     work: { ...rec.counts, edit: rec.editCounts ?? null },
     edit: rec.edit, busy: rec.busy, errors: rec.errors.length,
@@ -726,6 +740,8 @@ function combine(sums) {
   const out = walk(ok);
   out.runs = ok.length;
   if (ok.length > 1) out.spread = { trips: r1(Math.max(...ok.map((x) => x.wall.trips)) / Math.min(...ok.map((x) => x.wall.trips)), 2), cpuLoad: r1(Math.max(...ok.map((x) => x.cpu.load)) / Math.min(...ok.map((x) => x.cpu.load)), 2), tabPeak: r1(Math.max(...ok.map((x) => x.mem.tabPeak)) / Math.min(...ok.map((x) => x.mem.tabPeak)), 2) };
+  if (ok.some((x) => x.mem?.unsettled)) out.mem.unsettled = true;
+  if (ok.some((x) => x.mem?.panUnsettled)) out.mem.panUnsettled = true;
   if (ok.length < sums.length) out.failedRuns = sums.length - ok.length;
   return out;
 }
@@ -764,7 +780,7 @@ function line(r) {
   const w = r.wall, c = r.cpu, m = r.mem, k = r.work;
   return [r.save.padEnd(9), 'track ' + w.trackShown + 's', 'map ' + w.firstMap + 's', 'trips ' + w.trips + 's', 'edit ' + w.editShows + '/' + w.editTrips + 's', 'cpu ' + c.load + '+' + c.edit + 's',
     'tab ' + m.tabPeak + 'MB', 'page ' + m.pageHeap, 'clock ' + m.clockWasm, 'demand ' + m.demandWasmSum, r.bytes.allMB + 'MB down',
-    ...(m.settled ? ['settled ' + m.settled.total + 'MB (gpu ' + m.settled.gpu + (m.settled.browser != null ? ', arrays ' + m.settled.buffers + ' [p' + m.settled.pageBuffers + '/c' + m.settled.clockBuffers + '/d' + m.settled.demandBuffers + '/o' + m.settled.otherBuffers + ']' + (m.settled.otherWasm != null ? ', otherWasm ' + m.settled.otherWasm : '') + ', browser ' + m.settled.browser : ', native ' + m.settled.native) + ')'] : []), ...(m.panGrowthMB != null ? ['pan +' + m.panGrowthMB + 'MB'] : []),
+    ...(m.settled ? ['settled ' + m.settled.total + 'MB' + (m.unsettled ? ' (unsettled)' : '') + ' (gpu ' + m.settled.gpu + (m.settled.browser != null ? ', arrays ' + m.settled.buffers + ' [p' + m.settled.pageBuffers + '/c' + m.settled.clockBuffers + '/d' + m.settled.demandBuffers + '/o' + m.settled.otherBuffers + ']' + (m.settled.otherWasm != null ? ', otherWasm ' + m.settled.otherWasm : '') + (m.settled.spare != null ? ', spare ' + m.settled.spare : '') + ', browser ' + m.settled.browser : ', native ' + m.settled.native) + ')'] : []), ...(m.panGrowthMB != null ? ['pan +' + m.panGrowthMB + 'MB' + (m.panUnsettled ? ' (unsettled)' : '')] : []),
     k.zones + ' zones', (k.markets ?? '?') + ' markets', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');
 }
 
@@ -772,7 +788,7 @@ function line(r) {
 
 /** big save, the city alone it is judged against (the T-5382 scorecard's pairs) */
 const PAIRS = [['na-nyc', 'nyc-alone'], ['asia-tyo', 'tyo-alone']];
-const BUCKETS = ['total', 'gpu', 'tab', 'page', 'pageBuffers', 'clock', 'clockBuffers', 'solving', 'aux', 'otherWasm', 'demandBuffers', 'other', 'otherBuffers', 'buffers', 'browser', 'native'];
+const BUCKETS = ['total', 'gpu', 'tab', 'page', 'pageBuffers', 'clock', 'clockBuffers', 'solving', 'aux', 'otherWasm', 'demandBuffers', 'other', 'otherBuffers', 'buffers', 'spare', 'browser', 'native'];
 const num = (x, d = 0) => (typeof x === 'number' && !Number.isNaN(x) ? String(r1(x, d)) : '-');
 const table = (head, rows) => [head, head.map(() => '---'), ...rows].map((r) => '| ' + r.join(' | ') + ' |').join('\n');
 
@@ -784,8 +800,8 @@ function trend() {
     const rows = all.filter((r) => r.save === save).slice(-last);
     const hasOld = rows.some((r) => r.mem?.settled?.native != null);
     console.log('\n### ' + save + ' (last ' + rows.length + ' lines; MB, s)\n');
-    console.log(table(['date', 'label', 'release', 'load s', 'edit s', 'down MB', 'settled', 'GPU', 'otherWasm', 'arrays', 'browser', ...(hasOld ? ['old native'] : []), 'pan +MB', 'note'],
-      rows.map((r) => [r.date.slice(0, 10), r.label, r.published ?? '-', num(r.wall?.trips), num(r.wall?.editShows, 1), num(r.bytes?.allMB), num(r.mem?.settled?.total), num(r.mem?.settled?.gpu), num(r.mem?.settled?.otherWasm), num(r.mem?.settled?.buffers), num(r.mem?.settled?.browser), ...(hasOld ? [num(r.mem?.settled?.native)] : []), num(r.mem?.panGrowthMB), r.noisy ? 'noisy' : ''])));
+    console.log(table(['date', 'label', 'release', 'load s', 'edit s', 'down MB', 'settled', 'GPU', 'otherWasm', 'arrays', 'spare', 'browser', ...(hasOld ? ['old native'] : []), 'pan +MB', 'note'],
+      rows.map((r) => [r.date.slice(0, 10), r.label, r.published ?? '-', num(r.wall?.trips), num(r.wall?.editShows, 1), num(r.bytes?.allMB), num(r.mem?.settled?.total), num(r.mem?.settled?.gpu), num(r.mem?.settled?.otherWasm), num(r.mem?.settled?.buffers), num(r.mem?.settled?.spare), num(r.mem?.settled?.browser), ...(hasOld ? [num(r.mem?.settled?.native)] : []), num(r.mem?.panGrowthMB), [r.noisy ? 'noisy' : '', r.mem?.unsettled ? 'unsettled' : '', r.mem?.panUnsettled ? 'pan unsettled' : ''].filter(Boolean).join(', ')])));
   }
   for (const [big, alone] of PAIRS) {
     const b = all.filter((r) => r.save === big && r.mem?.settled).at(-1);
