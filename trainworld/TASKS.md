@@ -487,7 +487,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8138: realsave.rs traces the track before a line's last stop and drops every point it can't round, however far the track strays. San Francisco's L loses 22 m, Milan's 3 shrinks from 164 to 33 m, so no crossover fits. Rule: a trace straying over twice its tolerance is refused; the fallback keeps the points. notes/T-8138.md.
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 - T-8146 [P2] {L:real-networks} New cities' lines have the right colors and side
-  - Context: Landing 2 of notes/T-8145-plan.md (2a to 2d), after T-8145 and T-8141: a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes.
+  - Context: Landing 2 (2a to 2d): a master line takes its members' color, blue is thrown away only in Japan, one palette color per name, the side is measured from the mapped tracks (Brussels and Milan were built on the wrong side). Sonnet, about 55 minutes, before 20:00 on 12-28. Plan: notes/T-8145-plan.md
   - Goal: Mumbai, Kuala Lumpur, Jakarta, Stockholm, Rome, Lisbon and Brussels can ship with true colors and sides
 
 ## Held features
