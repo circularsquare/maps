@@ -311,7 +311,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
   - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
   - Other: Plan: notes/T-8002-plan.md
-- T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips (taking, 2026-12-27, agent t8004)
+- T-8004 [P2] {L:other-modes} Judge the new modes' numbers on the new long trips
   - Context: Hers, 12-25: 0.6 carries the long trips changes too, and she hopes cheaper upkeep for quiet lines makes up for lost demand.
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
@@ -540,7 +540,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8090 [P3] {L:track-rework} {after:T-7751} Drawn crossovers between two kinds curve as the slower kind
   - Context: From T-7751: a crossover a player draws between two kinds of track is checked with the larger radius (manual_crossover.rs xo_room, 50 m for high speed) but laid as the slower kind (25 m for regular), so some that would fit are refused. No player is known to have hit it. Ask TrackKind::slower, as automatic ones do.
   - Goal: A drawn crossover fits wherever its track would really fit
-- T-8098 [P2] {L:track-rework} {waits:the track lead revises its plan (check failed 22:47)} Junction card counts tracks that never meet
+- T-8098 [P2] {L:track-rework} Junction card counts tracks that never meet (taking, 2026-12-27, agent t8098)
   - Context: A player on 12-27 (Nagoya, notes/T-8098.md): the card at a station throat says five tracks meet and lists waits between two groups of lines that share no track and no crossing; the up and down track of one group are apart too. Being diagnosed.
   - Goal: A junction holds only tracks that cross or join, and its waits are only between trains that can meet
 - T-8099 [P2] {L:track-rework} {waits:after T-8017 is on master} Picking platforms by hand on one-way tracks at a turnback
