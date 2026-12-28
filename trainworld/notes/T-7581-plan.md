@@ -317,6 +317,8 @@ The scripts are in `notes/T-7995-tools/`; a worker copies them to its scratch fo
 4. The track cut higher, so quiet track costs less.
 Upkeep by country stays as it is. Running costs go up only if every save earns more in C than in A with the setting found, by 10% and then 20%, and only while the lines below still hold (her 12-24: "we could probably raise running costs a bit").
 
+**Domestic long trips in B to E are a sixth below what 0.6 will have** (the orchestrator, 12-27; a step left out by mistake, put in by T-8086 around the night of 12-28). Trips abroad and short trips are right. B, C, D and E share the fault, so they compare soundly with each other. Every comparison with A is a little too dark for lines with domestic long trips, which would push towards softer numbers. So each count against A is read twice from the same JSONs: as measured, and with every line's fares raised by a fifth of its share of boardings on longer trips. That second reading is a rough upper end: it raises trips abroad too, but counts by boardings, while a long trip pays more than a short one. If both give the same setting, no game is run again. If they differ, the saves that decide it are counted again after T-8086, before any figure goes to Anita as a proposal.
+
 **Too hard** means any of these. They are my guesses to stop on, not limits of the game, and she sees them with the figures:
 - fewer than half of the lines that lost riders earn as much as in A;
 - a save's profit falls by more than a quarter from A, or a save goes to a loss;
