@@ -66,6 +66,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: On the big save the page's drawn network held 219 MB (12-21) and the clock worker keeps its own copy. T-7302 and the new line drawing already shrink it, so measure both copies again first. Anita asked 12-27 not to lose this.
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
+- T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open
+  - Context: Found by T-8185's save scan: a-realistic-united-korea day 1737 took about 450 s to open in Node, on a busy computer, with master's build and the tree's alike. Not timed in the browser yet: check that first, then what the time goes on.
+  - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -522,7 +525,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
-- T-7524 [P3] {L:checks} {goal:T7} {waits:the track lead's rule for how such a stored join opens} Drawn crossovers that are not real track are counted
+- T-7524 [P3] {L:checks} {goal:T7} {waits:the read-only trial in notes/T-7524-plan.md step 1; then the track lead} Drawn crossovers that are not real track are counted
   - Context: Counted 12-28: 9 of 41 held saves, all old, draw a grey diagonal from single track onto double track that carries on: 343 at 125 places, most in one save. About half carry a line's route, so they can't simply go. Table: artifacts/trainworld/scratch/t7524/T-7524.md. The check lands once those saves open clean.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
