@@ -88,7 +88,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
-- T-7973 [P2] {L:edit-speed} {waits:why platform 5515 on Boston now answers 'trains can't get there', where it said they can; then count again} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} {waits:the track lead's call whether a fourth step is worth it; 5515 was a false alarm (T-7973.md, end), real counts 92.7 and 113.8 G} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
