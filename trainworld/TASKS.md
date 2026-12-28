@@ -427,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} {waits:part 2 of T-7911 on master (polylines.rs); then its first part, Opus, tree t8179b} Blueprint track pushed by a planned station shows once
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8186 [P2] {L:track-rework} Track crosses under a level apart beside a junction
+- T-8186 [P2] {L:track-rework} Track crosses under a level apart beside a junction (taking, 2026-12-28, agent t8186)
   - Context: T-7617 (live since 0.5.2) lets it through by accident; at Tong Mi trains wait 5 min for track 5.7 m below. Anita 12-28: we should refuse it. notes/T-8186-plan.md.
   - Goal: Such track is refused, as everywhere else. Built track stays.
 - T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
