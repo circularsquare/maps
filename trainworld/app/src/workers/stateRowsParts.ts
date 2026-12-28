@@ -140,8 +140,6 @@ export interface Heavy {
   stopOnly: number[];
   /** T-5892: `[station, runs]` pairs (`TrackApi.line_stop_runs`) */
   stopRuns: number[];
-  /** T-3962: the stops the track chip shows (`TrackApi.line_stop_picks`) */
-  stopPicks: number[];
   /** T-4896: on exact stops (`TrackApi.line_exact`) */
   exact: boolean;
   /** T-5416: `TrackApi.line_visits`, on every rail line (a simple line's stops are Pinned or Auto too) */
@@ -319,7 +317,6 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     ...(heavy.vias.length ? { vias: heavy.vias } : {}),
     ...(heavy.stopOnly.length ? { stopOnly: heavy.stopOnly } : {}),
     ...(heavy.stopRuns.length ? { stopRuns: heavy.stopRuns } : {}),
-    ...(heavy.stopPicks.length ? { stopPicks: heavy.stopPicks } : {}),
     ...(heavy.exact ? { exact: true as const } : {}),
     ...(heavy.visits.length ? { visits: heavy.visits } : {}),
     loopKind,
@@ -706,7 +703,6 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean, runRows?: Float6
     vias: [...a.line_vias(id)],
     stopOnly: [...a.line_stop_only(id)],
     stopRuns: [...a.line_stop_runs(id)],
-    stopPicks: [...a.line_stop_picks(id)],
     exact: a.line_exact(id),
     visits: [...a.line_visits(id)],
   };

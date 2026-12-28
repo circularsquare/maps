@@ -5,8 +5,26 @@
 
 import { useEffect, useRef } from "preact/hooks";
 import { t } from "../../i18n";
-import type { StationInput, StopPicks } from "../../game/types";
+import type { StationInput } from "../../game/types";
 import { compass } from "../../game/oneTrack";
+
+/** A stop the track chip shows: run 0's heading through it (radians, world frame; run 1 the other way), and per
+ * run the station it stops at (null: it passes) and the stations it could stop at (`TrackApi::line_stop_picks`). */
+export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
+
+/** Unpack `TrackApi.line_stop_picks` by stop index. */
+export function stopPicksOf(v: Float64Array): Record<number, StopPicks> {
+  const out: Record<number, StopPicks> = {};
+  const st = (x: number) => (x < 0 ? null : String(x));
+  for (let k = 0; k + 3 < v.length; ) {
+    const index = v[k], heading = v[k + 1], at: [string | null, string | null] = [st(v[k + 2]), st(v[k + 3])];
+    k += 4;
+    const choices: [string[], string[]] = [[], []];
+    for (const r of [0, 1]) { const n = v[k++]; choices[r] = Array.from(v.subarray(k, k + n), String); k += n; }
+    out[index] = { heading, at, choices };
+  }
+  return out;
+}
 
 /** the picture: 14 px tall, one stroke per track */
 const W = 18, H = 14, PAD = 3;

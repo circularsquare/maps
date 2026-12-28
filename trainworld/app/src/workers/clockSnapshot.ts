@@ -5,7 +5,7 @@ import { isTram } from "../game/trackKinds";
 import { ascendingBy, checkPatches, freshNow, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { packToLngLat } from "../game/coords";
-import type { LineInput, LineStats, LineVia, MovePlanView, RowFigs, StationInput, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
+import type { LineInput, LineStats, LineVia, MovePlanView, RowFigs, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
 import { lineStatus } from "./clockPatchLines";
 import { ROW_FIGS_STRIDE } from "./infoRows";
@@ -29,20 +29,6 @@ function viasOf(v: number[]): LineVia[] {
   return Array.from({ length: Math.floor(v.length / 6) }, (_, k) => ({
     edge: v[6 * k], slot: v[6 * k + 1], at: v[6 * k + 2], index: v[6 * k + 3], gap: v[6 * k + 4], run: v[6 * k + 5],
   }));
-}
-
-/** T-3962: `TrackApi.line_stop_picks` by stop index */
-function stopPicksOf(v: number[]): Record<number, StopPicks> {
-  const out: Record<number, StopPicks> = {};
-  const st = (x: number) => (x < 0 ? null : String(x));
-  for (let k = 0; k + 3 < v.length; ) {
-    const index = v[k], heading = v[k + 1], at: [string | null, string | null] = [st(v[k + 2]), st(v[k + 3])];
-    k += 4;
-    const choices: [string[], string[]] = [[], []];
-    for (const r of [0, 1]) { const n = v[k++]; choices[r] = v.slice(k, k + n).map(String); k += n; }
-    out[index] = { heading, at, choices };
-  }
-  return out;
 }
 
 /** Flat node pairs (the clock worker's `links`) as station id pairs (T-197). */
@@ -596,7 +582,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       ...(l.oneStops?.length ? { oneStops: l.oneStops.map(String) } : {}),
       ...(l.vias?.length ? { vias: viasOf(l.vias) } : {}),
       ...(l.stopOnly?.length ? { stopOnly: byStation(l.stopOnly) } : {}),
-      ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
       ...(l.exact ? { exact: true as const } : {}),
       ...(l.visits ? { visits: l.visits } : {}),
       loop: l.loopKind === 1 ? "circle" : l.loopKind === 2 ? "balloon" : null, // i18n-ignore

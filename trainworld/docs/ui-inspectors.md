@@ -478,12 +478,13 @@ A block with no heading, only a rule above it:
   same bar like trains with the same split control; auto/spaced buses have it on their listed stops. Bus lists keep the
   control while stops are edited. The schedule panel's timetable, departures board and station timetable
   mark each stop per direction.
-- **The track chip** (`StopChip.tsx`, `TrackApi::line_stop_picks`, 04-stops in notes/T-3444-design): on a stop between the
-  ends whose two ways stop at different stations (a split's two legs, a one-track station and the platform beside it) or
-  where a way could stop at another station, a small picture right after the name, a stroke per station's track north first,
-  the ones the line stops on in its colour, the rest grey; hover one line per way. A click opens a list under the row, one
-  row per way with that way's choices as pictures, the one taken ringed; a pick is one edit for that way only
-  (`set_stop_pick`, the stop's stored pick). One row per stop, never one per station. Never on plain double or single track.
+- **The track chip** (`StopChip.tsx`, `TrackApi::line_stop_picks`, 04-stops in notes/T-3444-design): asked for by the open
+  panel (`lineStopPicks`), not kept in the line's row. On a stop between the ends whose two ways stop at different stations
+  (a split's two legs, a one-track station and the platform beside it) or where a way could stop at another station, a small
+  picture right after the name, a stroke per station's track north first, the ones the line stops on in its colour, the rest
+  grey; hover one line per way. A click opens a list under the row, one row per way with that way's choices as pictures, the
+  one taken ringed; a pick is one edit for that way only (`set_stop_pick`, the stop's stored pick). One row per stop, never
+  one per station. Never on plain double or single track.
 - **Rename stations** [`ui/inspector/RenameStops.tsx`]: an icon button after "Stops" (shown while editing stops too;
   pressing it there ends stop editing first) turns the list into a box per station, in the list's order, each filled with the
   name it shows; a bound station stands for its complex, so the bound stations of one complex share a box. The boxes follow

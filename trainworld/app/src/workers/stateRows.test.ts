@@ -69,3 +69,78 @@ for (const got of [first, second]) {
 }
 
 console.log("stateRows: edits after a water mask keep their quick reply; ok");
+
+// docs/ui-inspectors.md "Stops" (The track chip): a nearby station on another track changes a stop's choices
+// (`line_stop_picks`), so the line's kept row stays equal to a fresh whole read without stamping the line.
+{
+  const a = new TrackApi(LON, LAT, true);
+  a.set_cash(1e12);
+  const make = () => {
+    const r = new StateRows(), p = new PlatformLines();
+    const e: RowEnv = {
+      lngLat: (x, y) => [x / 1000, y / 1000],
+      periodHours: new Float64Array([4, 6, 4, 4, 6]),
+      platformLine: (api, id, x, y, platform) => p.of(api, id, x, y, platform, 1),
+      platformLineNow: (api, id, x, y, platform, changed) => p.peekOf(api, id, x, y, platform, 1, changed),
+      busRow: () => { throw new Error("no buses here"); },
+    };
+    return () => {
+      r.bind(a, "frame");
+      r.begin(a);
+      const edges = r.edges(a);
+      p.sync(edges);
+      const nodes = r.nodes(a, e);
+      const lines = r.lines(a, e, nodes);
+      p.setLines(lines);
+      return { edges, nodes, lines };
+    };
+  };
+  const readKept = make();
+  const route = (y: number) =>
+    assert(a.add_route(Float64Array.of(0, 0, 0, y, 0, 0, 0, 4000, y, 0), new Float64Array(), 2, false) === 0, `double at ${y}`);
+  route(0);
+  route(80);
+  const s0 = readKept();
+  const nodeAt = (nodes: readonly ClockNode[], x: number, y: number) => {
+    const n = nodes.find((m) => Math.hypot(m.x - x, m.y - y) < 5);
+    assert(n, `node at (${x}, ${y})`);
+    return n.id;
+  };
+  const edgeAt = (edges: readonly ClockEdge[], nodes: readonly ClockNode[], y: number) => {
+    const end = nodeAt(nodes, 0, y);
+    const e = edges.find((ed) => ed.a === end || ed.b === end);
+    assert(e, `edge at y=${y}`);
+    return e.id;
+  };
+  const e1 = edgeAt(s0.edges, s0.nodes, 0), e2 = edgeAt(s0.edges, s0.nodes, 80);
+  const n0 = nodeAt(s0.nodes, 0, 0), n1 = nodeAt(s0.nodes, 4000, 0);
+  assert(a.add_station(1, n0, 0, 0, 200, "P") === 0, "end P");
+  assert(a.add_station(1, n1, 4000, 0, 200, "Q") === 0, "end Q");
+  a.set_station_one(Float64Array.of(1500, -5));
+  assert(a.add_station(2, e1, 1500, 0, 120, "M") === 0, "middle M");
+  a.set_station_one(new Float64Array());
+  a.settle_owed();
+  const s1 = readKept();
+  const stationNear = (nodes: readonly ClockNode[], x: number, y: number) => {
+    const n = nodes.filter((m) => m.platform > 0).sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0];
+    assert(n, `station near (${x}, ${y})`);
+    return n.id;
+  };
+  const p = stationNear(s1.nodes, 0, 0), q = stationNear(s1.nodes, 4000, 0), m = stationNear(s1.nodes, 1500, 0);
+  const line = a.new_line_id();
+  assert(a.set_line_with_trains(line, Uint32Array.of(p, m, q), 4, 2, 0, 30, 180, 0, 0, "L") === 0, "line L");
+  a.settle_owed();
+  readKept();
+  const picksBefore = [...a.line_stop_picks(line)];
+
+  assert(a.add_station(2, e2, 1500, 80, 120, "N") === 0, "nearby N");
+  a.settle_owed();
+  const picksAfter = [...a.line_stop_picks(line)];
+  assert(JSON.stringify(picksAfter) !== JSON.stringify(picksBefore), `line_stop_picks changed: ${picksBefore} -> ${picksAfter}`);
+
+  const kept = readKept().lines.find((x) => x.id === line);
+  const whole = make()().lines.find((x) => x.id === line);
+  assert(kept && whole, "line row present");
+  assert(JSON.stringify(kept) === JSON.stringify(whole), `kept line row equals whole read:\nkept:  ${JSON.stringify(kept)}\nwhole: ${JSON.stringify(whole)}`);
+  console.log("stateRows: nearby station keeps line row in sync with whole read; ok");
+}

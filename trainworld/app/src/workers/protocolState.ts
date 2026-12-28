@@ -380,8 +380,6 @@ export interface ClockLine {
   stopOnly?: number[];
   /** T-5892: `[station, runs]` pairs where not both runs stop (bit 0 run 0, bit 1 run 1, `TrackApi::line_stop_runs`); absent when all stops have both */
   stopRuns?: number[];
-  /** T-3962: the stops the track chip shows, flat (`TrackApi::line_stop_picks`); absent for none */
-  stopPicks?: number[];
   /** T-4896: on exact stops (`TrackApi::line_exact`); absent when not */
   exact?: true;
   /** T-5244, T-5416: a rail line's stops per run in running order, seven numbers each (`TrackApi::line_visits`: run,

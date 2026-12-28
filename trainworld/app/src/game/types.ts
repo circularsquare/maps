@@ -286,9 +286,6 @@ export const BOARD_ONLY = 1, ALIGHT_ONLY = 2;
 export type StopOnly = typeof BOARD_ONLY | typeof ALIGHT_ONLY;
 /** T-4333: read run `r`'s stop-only kind (0 both, 1 boarding only, 2 disembarking only) from a packed byte. */
 export const onlyFor = (packed: number | undefined, r: 0 | 1): 0 | StopOnly => (((packed ?? 0) >> (r ? 2 : 0)) & 3) as 0 | StopOnly;
-/** T-3962: a stop the track chip shows: run 0's heading through it (radians, world frame; run 1 the other way), and per
- * run the station it stops at (null: it passes) and the stations it could stop at (`TrackApi::line_stop_picks`) */
-export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
 /** T-4929, T-4984, T-5175: a waypoint of a rail line, as `TrackApi::line_vias` lists it; `gap` is its exact hop index in `run` (0 forward, 1 return; -1 if none) */
 export interface LineVia { edge: number; slot: number; at: number; index: number; gap: number; run: number }
 
@@ -367,8 +364,6 @@ export interface LineStats {
   /** T-5892: bitmask of runs whose trains stop at each stop where not both do (bit 0 run 0, bit 1 run 1,
    * `TrackApi::line_stop_runs`); absent means both */
   stopRuns?: Record<string, number>;
-  /** T-3962: the stops the track chip shows, by stop index (`TrackApi::line_stop_picks`); absent for none */
-  stopPicks?: Record<number, StopPicks>;
   /** T-4896: on exact stops (`ClockLine.exact`); absent when not */
   exact?: true;
   /** T-5416: its stops per run, Pinned or Auto (`ClockLine.visits`, read with `exactRows`); absent for none */

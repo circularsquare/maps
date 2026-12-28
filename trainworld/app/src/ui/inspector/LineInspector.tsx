@@ -63,7 +63,7 @@ import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { marksFrom, markTip, type RouteMark } from "./lineMarks";
-import { StopChip, StopChipPop } from "./StopChip";
+import { StopChip, StopChipPop, stopPicksOf } from "./StopChip";
 import { ExactStops, ExactToggle, RowRemoveButton, useRailRows } from "./ExactStops";
 import { displayedStopCount } from "../../game/exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
@@ -606,6 +606,11 @@ function RailLineInspector({ id }: { id: string }) {
   const { kind, periods } = useLinePeriods(id, l);
   const editingStops = tool.value === "line" && !!l && lineDraft.value.line === l.num;
   const plain = own?.exact && own.visits?.length ? null : l;
+  const stopPicks = useClockQuery(
+    plain ? { what: "lineStopPicks", line: plain.num } : null,
+    [plain?.num, w?.version],
+    (d) => ({ line: plain!.num, stops: plain!.stops, byIndex: stopPicksOf(d) }),
+  );
   const { waypointRows } = useRailRows(plain?.num ?? -1, plain?.stops.length ?? 0, own?.vias, editingStops);
   // A gap index only holds for the world version it was picked in.
   const [pendingAt, setPendingAt] = useState<{ v: number; gap: number } | null>(null);
@@ -770,7 +775,7 @@ function RailLineInspector({ id }: { id: string }) {
     const dirLabels: [string, string] = st.loop
       ? [tr("schedulePanel.via", { station: name.get(l.stops[1] ?? "") ?? "" }), tr("schedulePanel.via", { station: name.get(l.stops[nStops - 2] ?? "") ?? "" })]
       : [tr("schedulePanel.to", { station: name.get(l.stops[nStops - 1] ?? "") ?? "" }), tr("schedulePanel.to", { station: name.get(l.stops[0] ?? "") ?? "" })];
-    const picks = st.stopPicks?.[i];
+    const picks = stopPicks && stopPicks.line === l.num && stopPicks.stops[i] === s ? stopPicks.byIndex[i] : undefined;
     const chipName = (m: string) => name.get(m) ?? "";
     return (
       <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + stopMarkClass(only, canSplit) + oneWayClass(oneWay)} data-r={drawn ? true : undefined}

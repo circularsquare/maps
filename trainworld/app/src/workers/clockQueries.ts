@@ -88,6 +88,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
   lineMarks: (a, q) => a.line_marks(q.line),
+  lineStopPicks: (a, q) => a.line_stop_picks(q.line),
   lineRelated: (a, q) => a.line_related(q.line),
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
   lineTrips: (a, q) => a.line_trips(q.line, q.t0, q.t1),
