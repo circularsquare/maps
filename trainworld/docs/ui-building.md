@@ -1126,8 +1126,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track"). Pieces that cannot
   change are left as they are: a piece with a constructed station on it at another
   level (construct the track, then rebuild), a piece with no room for its ramps to staying ends, and pieces the track model refuses
-  there (a ramp with no room, a crossing between levels)
-  or that would make a flat crossing not there before; those are tried group by group (pieces
+  there (a ramp with no room, a crossing between levels); those are tried group by group (pieces
   joined through moving nodes), then a refused group's pieces one by one with their
   ends kept. The message says how many changed ("9 of 12 pieces set to level +1. 3 could not
   change."), or that none could. The phone bar's one button's hover is the level's name ("Viaduct"),
@@ -1152,8 +1151,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   ramps to it (T-3087). While choices stand, the changed pieces are drawn on the map at their new track type
   and level (T-3060; `TrackApi::rebuild_quote_looks`, `game/pending.ts` `setPreview`): a piece that would end on a ramp keeps its
   look until rebuilt, and stations are not redrawn. When nothing can change, Rebuild asks nothing and says why (the track model's refusal, such
-  as "Trains can't run on tram track."). The price is the full price of the changed track, and of the
-  stations whose level or type changed (picked or not), built new at the new settings, with nothing back for what was there
+  as "Trains can't run on tram track."). The price is the full price of the changed track, of the
+  stations whose level or type changed (picked or not), and of any new or changed flat crossings on built track, built new at the new settings, with nothing back for what was there
   (Anita, 2026-11-10: "full new price, that feels more fair"); trains the longer round trips need are bought as
   for any edit. The hover shows the length and what it becomes, then the price; the question
   ("Rebuild 3.1 km of built track and 2 built stations to level +1 for $412M? Nothing is refunded for what

@@ -1256,7 +1256,7 @@
   "issues.dropStop": "这条线路必须保留这个停靠站。",
   "issues.edgeLoop": "轨道不能在同一个地方开始和结束。",
   "issues.fallback": "这里不能放置。",
-  "issues.flatCrossing": "这会产生新的平交。请将其中一条轨道移到另一高度。",
+  "issues.flatCrossing": "缆车不能在同一层级与其他轨道交叉。",
   "issues.groundOverWater": "地面轨道不能跨过水面。改用高架或隧道。",
   "issues.insertStop": "插入这个停靠站后，没有轨道能把这些车站连起来。检查一下轨道连接。",
   "issues.internal": "这次编辑失败了，已撤销。",

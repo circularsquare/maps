@@ -1256,7 +1256,7 @@
   "issues.dropStop": "這條路線必須保留這個停靠站。",
   "issues.edgeLoop": "軌道的起點和終點不能在同一個地方。",
   "issues.fallback": "這裡不能放置。",
-  "issues.flatCrossing": "這會產生新的平交。請將其中一條軌道移至另一高度。",
+  "issues.flatCrossing": "纜車不能在同一層級與其他軌道交叉。",
   "issues.groundOverWater": "地面軌道不能跨越水面。請選擇高架或隧道。",
   "issues.insertStop": "插入這個停靠站後，沒有軌道能連接這些車站。請檢查軌道的連接。",
   "issues.internal": "這次編輯失敗，已經復原。",

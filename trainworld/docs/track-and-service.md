@@ -2710,7 +2710,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   a junction, or a station that stayed), straight or with corners, ramps inside itself from that end (starting 2 m past
   any platform reaching in over the joint, ending before any platform on the piece, using its own ramp length per level
   or the kind's shortest where that fits); with no room it is refused, saying there is no room to change level.
-  The whole pick is tried at once; a refusal blames the pieces its problems name (a ramp with no room, a crossing,
+  The whole pick is tried at once; a refusal blames the pieces its problems name (a ramp with no room, a crossing between levels,
   for a problem on the track beyond, the picked piece at that station), which stay as they were while the rest
   changes whole, ramping only to them (T-3087).
   Rail and tram may join (T-3889), so a change of family takes any part of a stretch. It is tried whole, with its
@@ -2719,8 +2719,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   family get a platform their new kind allows (a tram stop's 20 to 80 m, a rail station's 60 m and up; a piece that
   would leave a station where the two meet is refused), and lines on it become tram or train lines by their stops, a tram line losing its pick and
   taking the new kind's dwell and turnaround. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
-  stations whose level at the platform middle or track type changed and of every station whose track changed family, and of the track beyond
-  the pick as far as it changes (its track and road crossings over that stretch), as if built new at the new
+  stations whose level at the platform middle or track type changed and of every station whose track changed family, of the track beyond
+  the pick as far as it changes (its track and road crossings over that stretch), and of each pair of built pieces whose flat-crossing cost changed, as if built new at the new
   settings, with nothing back for the old (`TrackWorld::commit_edit`, `EditMode`), plus the trains the lines
   then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
   A rebuild takes whole pieces and never changes how many tracks they have: that is Add a track's and Delete's. A

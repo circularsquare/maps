@@ -1256,7 +1256,7 @@
   "issues.dropStop": "La línea tiene que conservar esta parada.",
   "issues.edgeLoop": "La vía no puede empezar y terminar en el mismo lugar.",
   "issues.fallback": "Eso no se puede colocar aquí.",
-  "issues.flatCrossing": "Esto crearía un nuevo cruce a nivel. Pon una de las vías en otro nivel.",
+  "issues.flatCrossing": "Los teleféricos no pueden cruzar otras vías al mismo nivel.",
   "issues.groundOverWater": "La vía a nivel del suelo no puede cruzar agua. Elige viaducto o túnel.",
   "issues.insertStop": "Ninguna vía une estas estaciones con esa parada añadida. Revisa las conexiones de las vías.",
   "issues.internal": "Esa edición falló y se deshizo.",

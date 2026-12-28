@@ -586,7 +586,7 @@ impl TrackApi {
     /// blueprint station goes with the pick and ramps on the track beyond (T-3241, `plan_edges`).
     /// Blueprint pieces that cannot change are left out and counted in `last_skipped`: a
     /// crossover's diagonal, a piece with no room for its ramps to staying ends, and pieces the
-    /// track model refuses on that level or that would make a flat crossing not there now. Those
+    /// track model refuses on that level. Those
     /// leave the pick (the rest still move whole, ramping to them: T-3087), and are
     /// tried last one by one with their ends kept. Pieces already on the level are not counted. 1 when
     /// nothing changed.

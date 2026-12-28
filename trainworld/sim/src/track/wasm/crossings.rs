@@ -422,11 +422,11 @@ impl TrackApi {
                 }
                 Ok(seg) => {
                     if !*batch_kept {
-                        let r = self.w.keep_trial(kept, Op::Batch(batch_ops.to_vec()), |_| vec![]);
+                        let r = self.w.keep_trial(kept, Op::Batch(batch_ops.to_vec()));
                         debug_assert!(r.is_ok(), "accepted batch refused on keep: {r:?}");
                         *batch_kept = true;
                     }
-                    match self.w.keep_trial(kept, Op::Batch(seg.clone()), |_| vec![]) {
+                    match self.w.keep_trial(kept, Op::Batch(seg.clone())) {
                         Ok(()) => return Ok(seg),
                         Err(mut v) => {
                             let i = v.swap_remove(0);

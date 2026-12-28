@@ -141,7 +141,7 @@ impl Network {
     fn crossing_issue(&self, c: &Crossing) -> Issue {
         let overlap = c.kind == CrossKind::Overlap;
         if !overlap && [c.e1, c.e2].iter().any(|&e| self.edge_kind[e as usize].spec().ring) {
-            return Issue::FlatCrossing { e1: c.e1, e2: c.e2, cable: true };
+            return Issue::FlatCrossing { e1: c.e1, e2: c.e2 };
         }
         Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap }
     }

@@ -52,10 +52,9 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   "Cable:Branch": () => t("issues.cableBranch"),
   "Cable:Shared": () => t("issues.cableShared"),
   "Cable:Pair": () => t("issues.cablePair"),
-  "FlatCrossing:Cable": () => t("issues.cableCrossing"),
   "JoinsOwnOnly:Cable": () => t("issues.cableJoin"),
   "KeepsKind:Cable": () => t("issues.cableJoin"),
-  FlatCrossing: () => t("issues.flatCrossing"), // T-5439: `plan_edges` in sim/src/track/wasm/rebuild.rs
+  FlatCrossing: () => t("issues.flatCrossing"), // `crossing_issue` in sim/src/track/net/validate.rs (cables)
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),
   StationPorts: () => t("issues.stationHere"),

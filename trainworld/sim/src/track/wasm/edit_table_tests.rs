@@ -32,6 +32,8 @@ enum Edit {
     Point(f64),
     /// Draw a branch starting on the first crossover single in the network.
     BranchCrossover,
+    /// Move `piece` to level `lv`, checking that undo and redo match.
+    Level(f64),
     Construct,
     Lengthen(u16),
     RemoveStation,
@@ -148,6 +150,18 @@ impl Edit {
                 let xo = (0..api.w.net.edge_count() as u32).find(|&e| api.w.net.is_crossover_single(e)).expect("a crossover single");
                 let (x, y, _) = crate::track::geom::pos_at(api.w.net.edge_pieces(xo), api.w.net.edge_len[xo as usize] * 0.5);
                 api.add_route(&ends([2.0, xo as f64, x, y, 0.0], free(-350.0, -700.0)), &[], 1, false)
+            }
+            Level(lv) => {
+                let save = api.save();
+                let code = api.set_edges_level(&[*piece], *lv);
+                if code == 0 {
+                    let moved = api.save();
+                    assert_eq!(api.undo(), 0, "{}", api.issue_kinds());
+                    assert!(api.save() == save, "level {lv}: undo leaves something");
+                    assert_eq!(api.redo(), 0, "{}", api.issue_kinds());
+                    assert!(api.save() == moved, "level {lv}: redo differs");
+                }
+                code
             }
             Construct => api.construct_all(),
             Lengthen(len) => api.set_station_props(*station, *len, "S".into()),
@@ -471,6 +485,19 @@ fn near_a_junction() -> Vec<Row> {
         "SplitPoint:Crossover",
     ));
     rows.push(Row::refused("branch from a crossover".into(), over_a_crossover, BranchCrossover, "PointOnCrossover"));
+    rows.push(Row::laid(
+        "planned double to -1 across a built tunnel".into(),
+        || {
+            let mut a = api_rich();
+            a.set_auto_crossovers(false);
+            assert_eq!(a.add_route(&ends([0.0, 0.0, -900.0, 0.0, -1.0], [0.0, 0.0, 900.0, 0.0, -1.0]), &[], 2, false), 0, "{}", a.issue_kinds());
+            assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+            assert_eq!(a.add_route(&ends(free(0.0, 900.0), free(0.0, -900.0)), &[], 2, false), 0, "{}", a.issue_kinds());
+            let piece = a.route_pieces[0];
+            Layout { station: u32::MAX, api: a, piece, stretch: vec![] }
+        },
+        vec![Level(-1.0), Construct],
+    ));
     rows
 }
 
@@ -684,7 +711,7 @@ fn t7883_what_a_cable_refuses() {
     let is_pair = |i: &Issue| matches!(i, Issue::Cable { why: "Pair", .. });
     let is_branch = |i: &Issue| matches!(i, Issue::Cable { why: "Branch", .. });
     let is_shared = |i: &Issue| matches!(i, Issue::Cable { why: "Shared", .. });
-    let is_flat = |i: &Issue| matches!(i, Issue::FlatCrossing { cable: true, .. });
+    let is_flat = |i: &Issue| matches!(i, Issue::FlatCrossing { .. });
     type Try<'a> = Box<dyn Fn(&mut TrackApi) -> u32 + 'a>;
     type Why<'a> = Box<dyn Fn(&Issue) -> bool + 'a>;
     let cable = |from: [f64; 5], to: [f64; 5], tracks: u8| -> Try { Box::new(move |a| draw(a, TrackKind::Cable, from, to, tracks)) };
@@ -716,7 +743,7 @@ fn t7883_what_a_cable_refuses() {
             wrong.push(format!("{name}: {:?}", a.issues));
         }
         if *name == "a cable across train track" {
-            assert_eq!(a.issue_kinds(), "FlatCrossing:Cable");
+            assert_eq!(a.issue_kinds(), "FlatCrossing");
         }
         assert_eq!(a.save(), before, "{name}");
     }
@@ -730,6 +757,11 @@ fn t7883_what_a_cable_refuses() {
     for (name, go) in &allowed {
         assert_eq!(go(&mut a), 0, "{name}: {}", a.issue_kinds());
     }
+    // other track may be lowered into a flat crossing, but not onto a cable
+    let (over, before) = (piece_near(&a, 500.0, 300.0), a.save());
+    assert_ne!(a.set_edges_level(&[over], 1.0), 0);
+    assert!(!a.issues.is_empty() && a.issues.iter().all(is_flat), "{:?}", a.issues);
+    assert_eq!(a.save(), before);
 }
 
 fn narrow_island_layout() -> Layout {
