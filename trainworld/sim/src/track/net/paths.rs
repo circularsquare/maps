@@ -778,9 +778,8 @@ impl Network {
         let marker = Corner::new(node.x, node.y, 0.0);
         let (mut p1, mut p2): (Vec<Corner>, Vec<Corner>);
         let (mut w1, mut w2): (Vec<f64>, Vec<f64>);
-        // (plane metres from the cut to the nearest curve on each side)
-        let room: [f64; 2];
-        let k = self.k_at(y);
+        // (of the nearest corner on each side)
+        let tangent: [f64; 2];
         let inside_arc = piece.k != 0.0 && s > piece.s0 + 1e-9 && s < piece.s0 + piece.len - 1e-9;
         if inside_arc {
             let m = f.piece_at_vertex[j] as usize;
@@ -800,7 +799,7 @@ impl Network {
             p2.extend_from_slice(&v[m + 1..]);
             w2 = vec![r2];
             w2.extend_from_slice(&f.radius[m + 1..]);
-            room = [0.0; 2];
+            tangent = [t1, t2];
         } else {
             // On the straight of leg i (a boundary snap lands on a straight's leg too).
             let i = if piece.k == 0.0 {
@@ -814,7 +813,7 @@ impl Network {
             w1 = f.radius[..=i].to_vec();
             p2 = v[i + 1..].to_vec();
             w2 = f.radius[i + 1..].to_vec();
-            room = [i, i + 1].map(|c| (v[c].x - x).hypot(v[c].y - y) - f.tangent[c]);
+            tangent = [f.tangent[i], f.tangent[i + 1]];
         }
         p1.push(marker);
         w1.push(0.0);
@@ -822,14 +821,10 @@ impl Network {
         w2.insert(0, 0.0);
         p1.reverse();
         w1.reverse();
-        if room[0] <= FIT_TOL * k {
-            self.keep_curve(&mut p1, &mut w1, (x, y), th + std::f64::consts::PI, inside_arc);
-        }
+        self.keep_curve(&mut p1, &mut w1, (x, y, th + std::f64::consts::PI), tangent[0], inside_arc);
         p1.reverse();
         w1.reverse();
-        if room[1] <= FIT_TOL * k {
-            self.keep_curve(&mut p2, &mut w2, (x, y), th, inside_arc);
-        }
+        self.keep_curve(&mut p2, &mut w2, (x, y, th), tangent[1], inside_arc);
         // Keep every corner at its fitted radius.
         self.keep_radii(&mut p1, &w1);
         self.keep_radii(&mut p2, &w2);
@@ -837,40 +832,46 @@ impl Network {
         Ok((node, Line { v: p1, from: line.from, ramps: first }, Line { v: p2, from: level, ramps: second }, s))
     }
 
-    /// T-7549: `half`, a cut line's part from its joint on, whose first curve reaches the joint: every curve keeps its radius (`want`), and the
-    /// first corner gives way. It moves a millimetre or two, or goes where it hardly turns, whichever moves the rail least. `half[1]` is that
-    /// corner before rounding, `at` the joint before rounding, `th` the track's heading there. Where nothing fits, a corner of a cut `inside` its
-    /// curve goes to the nearest millimetre with the radius that fits; one at a curve's end stays as it is.
-    fn keep_curve(&self, half: &mut Vec<Corner>, want: &mut Vec<f64>, at: (f64, f64), th: f64, inside: bool) {
-        if half.len() < 3 {
+    /// T-7549: `half` is a cut line's part from its joint on. Where its first curve reaches the joint, every curve keeps its radius (`want`)
+    /// and the first corner gives way: it moves a millimetre or two, or goes where it hardly turns, whichever moves the rail least. `half[1]` is
+    /// that corner before rounding, `tangent` its curve's (plane m), `at` the joint before rounding and the track's heading there. Where nothing
+    /// fits, the corner of a cut `inside` its curve goes to the nearest millimetre with the radius that fits, and one at a curve's end stays.
+    fn keep_curve(&self, half: &mut Vec<Corner>, want: &mut Vec<f64>, at: (f64, f64, f64), tangent: f64, inside: bool) {
+        let gap = |a: &Corner, b: &Corner| (a.x - b.x).hypot(a.y - b.y);
+        let (start, th, k) = (Corner::new(at.0, at.1, 0.0), at.2, self.k_at(at.1));
+        if half.len() < 3 || gap(&start, &half[1]) - tangent > FIT_TOL * k {
             return;
         }
-        let ([joint, corner, next], k) = ([half[0], half[1], half[2]], self.k_at(at.1));
+        let [joint, corner, next] = [half[0], half[1], half[2]];
         let dir = |a: &Corner, b: &Corner| (b.y - a.y).atan2(b.x - a.x);
-        let gap = |a: &Corner, b: &Corner| (a.x - b.x).hypot(a.y - b.y);
         let on = dir(&corner, &next);
-        let chord = dir(&Corner::new(at.0, at.1, 0.0), &next);
+        // (tan of half the turn at `c`, and the curve's plane radius)
+        let bend = |a: f64, c: &Corner| (geom::wrap(dir(c, &next) - a).abs() / 2.0).tan();
+        let r = if want[1] > 0.0 { tangent / bend(th, &corner) } else { 0.0 };
         // (how far the rail moves: a corner by its distance from the curve's two straights, no corner by the curve's from the chord)
-        let mut tries = vec![(want[1] * k * (1.0 - geom::wrap(chord - th).cos()), None)];
+        let mut tries = vec![(r * (1.0 - geom::wrap(dir(&start, &next) - th).cos()), None)];
+        let legs = [th, on].map(f64::sin_cos);
         for (i, j) in (-4..=4).flat_map(|i| (-4..=4).map(move |j| (i, j))) {
             let c = Corner::new(quant(corner.x + i as f64 * QUANT), quant(corner.y + j as f64 * QUANT), quant(want[1]));
-            let (dx, dy) = (c.x - corner.x, c.y - corner.y);
-            tries.push(([th, on].map(|a| (dx * a.sin() - dy * a.cos()).abs()).into_iter().fold(0.0, f64::max), Some(c)));
+            let moved = legs.map(|(sin, cos)| ((c.x - corner.x) * sin - (c.y - corner.y) * cos).abs());
+            tries.push((moved[0].max(moved[1]), Some(c)));
         }
         tries.sort_by(|a, b| a.0.total_cmp(&b.0));
         // (only the half's first corners can change with the one at the joint)
         let near = half.len().min(6);
         for (_, c) in tries {
-            let mut p: Vec<Corner> = [joint].into_iter().chain(c).chain(half[2..near].iter().copied()).collect();
-            if geom::wrap(dir(&joint, &p[1]) - th).abs() > HEADING_TOL / 2.0 {
+            let leaves = dir(&joint, &c.unwrap_or(next));
+            // (most points without room at the joint need no fit to tell)
+            let short = c.is_some_and(|c| r * bend(leaves, &c) > gap(&joint, &c) + QUANT * k);
+            if short || geom::wrap(leaves - th).abs() > HEADING_TOL / 2.0 {
                 continue;
             }
+            let mut p: Vec<Corner> = [joint].into_iter().chain(c).chain(half[2..near].iter().copied()).collect();
             let w: Vec<f64> = [0.0].into_iter().chain(c.map(|c| c.radius)).chain(want[2..near].iter().copied()).collect();
             self.keep_radii(&mut p, &w);
             let f = self.fit_shape(&p);
-            let last = p.len() - 1;
             // (`keep_radii` leaves a radius this near)
-            let kept = (1..last.min(4)).all(|i| f.radius[i] >= w[i] - 0.01);
+            let kept = (1..(p.len() - 1).min(4)).all(|i| f.radius[i] >= w[i] - 0.01);
             let room = f.tangent[1] <= gap(&p[0], &p[1]) + 1e-4 * k && (c.is_none() || f.tangent[1] + f.tangent[2] <= gap(&p[1], &p[2]) + QUANT * k);
             if kept && room && !f.issues.iter().any(|i| matches!(i, geom::GeomIssue::ZeroLeg(_) | geom::GeomIssue::Reversal(_))) {
                 half.splice(1..2, c);
@@ -880,8 +881,8 @@ impl Network {
         }
         if inside {
             let c = Corner::new(quant(corner.x), quant(corner.y), 0.0);
-            let half_turn = geom::wrap(dir(&c, &next) - dir(&joint, &c)).abs() / 2.0;
-            want[1] = quant(want[1].min(gap(&joint, &c) / half_turn.tan() / k));
+            let fits = gap(&joint, &c) / bend(dir(&joint, &c), &c);
+            want[1] = quant(want[1] * (fits / r).min(1.0));
             half[1] = Corner { radius: want[1], ..c };
         }
     }
