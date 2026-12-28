@@ -1,6 +1,6 @@
 // T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, monorail, rubber-tyred, bus, ferry).
-// Plain mode lists across the UI (Show modes, Lines tab Type column and gear, Diagram mode buttons, Settings' Line
-// shapes, route-mode shortcut keys) derive from here. Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
+// Plain mode lists across the UI (Show modes, Diagram mode buttons, Settings' Line shapes, route-mode shortcut keys)
+// derive from here, as do the line types (Lines tab Type column and gear). Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
 // Modes window (ui/ModesSheet.tsx).
 
 import { effect, signal } from "@preact/signals";
@@ -10,7 +10,7 @@ import type { Icon } from "../map/icons";
 import { MODE_ICON_COLOURS } from "./palette";
 import { nextRules } from "./trackBuild";
 import { TRACK_TYPES } from "./trackKinds";
-import type { TransitMode } from "./transitModes";
+import type { LineType, TransitMode } from "./transitModes";
 import { autoKind, buildModes, setTrackType, STATION_TRACKS, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
 import type { Vehicle } from "./vehicle";
 
@@ -61,9 +61,25 @@ export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } =
 
 export const MODES: readonly ModeSpec[] = Object.values(MODE_BY_ID);
 
-/** Index in `MODES` (the Lines tab's Type column sort order). */
-export const MODE_RANK: Readonly<Record<TransitMode, number>> =
-  Object.fromEntries(MODES.map((m, i) => [m.id, i])) as Record<TransitMode, number>;
+export interface LineTypeSpec {
+  id: LineType;
+  name: MessageKey;
+  icon: keyof typeof Icon;
+  colour: string;
+}
+
+const { train, ...otherModes } = MODE_BY_ID;
+/** In the Lines tab's Type order. */
+export const LINE_TYPE_BY_ID: Readonly<Record<LineType, LineTypeSpec>> = {
+  metro: { id: "metro", name: "trainPicks.metro", icon: "metro", colour: MODE_ICON_COLOURS.metro },
+  train,
+  intercity: { id: "intercity", name: "trainPicks.intercity", icon: "intercity", colour: MODE_ICON_COLOURS.intercity },
+  ...otherModes,
+};
+export const LINE_TYPES: readonly LineTypeSpec[] = Object.values(LINE_TYPE_BY_ID);
+/** Index in `LINE_TYPES`. */
+export const LINE_TYPE_RANK: Readonly<Record<LineType, number>> =
+  Object.fromEntries(LINE_TYPES.map((m, i) => [m.id, i])) as Record<LineType, number>;
 
 /** Route-mode shortcut keys (lowercase), by mode id. */
 export const MODE_KEYS: Readonly<Partial<Record<TransitMode, string>>> =

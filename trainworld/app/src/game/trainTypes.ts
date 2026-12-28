@@ -2,15 +2,16 @@
 // rows too (boats.ts `BOATS`), but a ferry line's type is none: it has its boat.
 
 import { TRAIN_TYPES } from "./trackSpecs";
-import type { TransitMode } from "./transitModes";
+import type { LineType, TransitMode } from "./transitModes";
 
 export type TrainType = keyof typeof TRAIN_TYPES;
 
 /** The kind of line a train or boat type makes. */
-export const MODE_OF_TYPE: Readonly<Record<TrainType, TransitMode>> = {
-  train: "train", highSpeed: "hsr", tram: "tram", monorail: "monorail", rubberTyred: "rubberTyred", metro: "train", intercity: "train",
+export const LINE_TYPE_OF: Readonly<Record<TrainType, LineType>> = {
+  train: "train", highSpeed: "hsr", tram: "tram", monorail: "monorail", rubberTyred: "rubberTyred", metro: "metro", intercity: "intercity",
   smallBoat: "ferry", mediumBoat: "ferry", largeBoat: "ferry", cabin: "train",
 };
+export const modeOfLineType = (type: LineType): TransitMode => (type === "metro" || type === "intercity" ? "train" : type);
 
 /** The sim's number for a type is its row's place. */
 const ORDER = Object.keys(TRAIN_TYPES) as TrainType[];

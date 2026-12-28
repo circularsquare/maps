@@ -21,12 +21,13 @@ import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../g
 import { display, setDisplay, shade as uiShade } from "../../game/ui";
 import { natural, sortByLine } from "../../game/placeLineOrder";
 import { modeOf } from "../../game/vehicle";
-import { MODE_OF_TYPE, trainTypeOf } from "../../game/trainTypes";
+import { LINE_TYPE_OF, modeOfLineType, trainTypeOf } from "../../game/trainTypes";
 import { linesAtMap, linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Row, Segmented, SHOW_MODES } from "../widgets";
+import { LINE_TYPE_RANK } from "../../game/modes";
 import { ONLY_TIP } from "./stopOnly";
 import { dayKind, pickedTrain } from "./trainPick";
 
@@ -83,7 +84,7 @@ export function DeparturesToday({ nodes, stationName, shift }: { nodes: number[]
     (d) => {
       const by = new Map<TransitMode, number>();
       d.forEach((n, i) => {
-        const type = trainTypeOf(i), m = type ? MODE_OF_TYPE[type] : "bus";
+        const type = trainTypeOf(i), m = type ? modeOfLineType(LINE_TYPE_OF[type]) : "bus";
         by.set(m, (by.get(m) ?? 0) + n);
       });
       return by;
@@ -255,9 +256,8 @@ export function StationTimetableBody({
       else lineCounts.set(l.id, { l, mode, count: 1 });
       if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, mode, place: places ? placeOf(d.node) : "" });
     }
-    const modeRank = new Map<TransitMode, number>(SHOW_MODES.map(([m], i) => [m, i]));
     const lineList = sortByLine([...lineCounts.values()].sort(
-      (a, b) => (modeRank.get(a.mode) ?? 9) - (modeRank.get(b.mode) ?? 9) || natural(a.l.name, b.l.name),
+      (a, b) => LINE_TYPE_RANK[a.mode] - LINE_TYPE_RANK[b.mode] || natural(a.l.name, b.l.name),
     ), (x) => x.l);
     return { counts, lineList, filtered };
   }, [data, byNum, w, hiddenLines, places, display.value.placeLineOrder]);

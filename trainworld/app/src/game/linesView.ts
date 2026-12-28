@@ -3,8 +3,8 @@
 // game with other cities or kinds lists them all to start with.
 
 import { effect, signal } from "@preact/signals";
-import { MODE_RANK } from "./modes";
-import type { TransitMode } from "./transitModes";
+import { LINE_TYPE_RANK } from "./modes";
+import type { LineType, TransitMode } from "./transitModes";
 import { VIDEO } from "./ui";
 
 /** The columns a player may turn off; their ids are the sort keys. Name always shows; Near shows while sorted on. */
@@ -13,28 +13,35 @@ export const LINE_COLS: readonly LineCol[] = ["city", "riders", "money", "trains
 
 export interface LinesView {
   /** the kinds of line turned off */
-  modes: readonly TransitMode[];
+  types: readonly LineType[];
   /** the cities (zone ids) turned off */
   cities: readonly string[];
   cols: readonly LineCol[];
 }
 
 const KEY = "trainworld-lines-view";
-const EMPTY: LinesView = { modes: [], cities: [], cols: [] };
+const EMPTY: LinesView = { types: [], cities: [], cols: [] };
 
 /** 0.5 kept a kind as its place in this order. */
 const BY_PLACE: readonly TransitMode[] = ["train", "hsr", "tram", "bus", "ferry"];
-const modeKept = (m: unknown): TransitMode[] => {
-  const id = typeof m === "number" ? BY_PLACE[m] : m;
-  return typeof id === "string" && Object.hasOwn(MODE_RANK, id) ? [id as TransitMode] : [];
-};
+const known = (id: unknown): LineType[] => (typeof id === "string" && Object.hasOwn(LINE_TYPE_RANK, id) ? [id as LineType] : []);
+
+/** The types a stored entry turns off. An older entry has `modes`, where "train" stood for metro and intercity too. */
+export function typesOff(v: { types?: unknown; modes?: unknown }): LineType[] {
+  if (Array.isArray(v.types)) return v.types.flatMap(known);
+  if (!Array.isArray(v.modes)) return [];
+  return v.modes.flatMap((m) => {
+    const id = typeof m === "number" ? BY_PLACE[m] : m;
+    return id === "train" ? ["metro", "train", "intercity"] as const : known(id);
+  });
+}
 
 function load(): LinesView {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "null") as Partial<LinesView> | null;
     if (!v || typeof v !== "object") return EMPTY;
     return {
-      modes: Array.isArray(v.modes) ? v.modes.flatMap(modeKept) : [],
+      types: typesOff(v),
       cities: Array.isArray(v.cities) ? v.cities.filter((c) => typeof c === "string") : [],
       cols: Array.isArray(v.cols) ? v.cols.filter((c) => LINE_COLS.includes(c)) : [],
     };
