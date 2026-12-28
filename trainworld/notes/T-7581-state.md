@@ -24,11 +24,11 @@ players, and how a mode is picked. This session owns the design and the plan and
 1. Answered 12-27: with Modes and Advanced both gears in the track bar, hers: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."
    Modes becomes a gray plus, Advanced keeps its gear. With T-8001's builder.
 2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
-3. (asked 12-28) Goal Track 4, the list of when drawn track is refused, needs lines for a cable before stage 4 is built. My draft: "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The 1 km water line is gone: a cable takes the 30 km rule.
+3. Answered 12-28, "yes of course!": goal Track 4 gets two lines, "a cable car's cable would cross other track on the same level" and "a cable would branch, or join two cables that each have a line". The orchestrator puts them in GOALS.md.
 4. (her idea, 12-27; "we can leave it as is for now i think": no task, don't ask again) Cars, and walking, slower on hills, so that cable cars get riders: notes/T-7581-hills.md.
-5. (asked 12-27, again 12-28 with T-8004's figures) High speed lines with close stops in the load question of T-7985: my pick is yes. Boarding 1 + 1 isn't needed.
-6. (asked 12-28) The upkeep numbers stay as they are, $10 a rider included: my pick is yes. Plan, "All six saves, and the proposal".
-7. (asked 12-28) A cable car's towers are part of its price a km (US$10M), so towers clicked closer together cost nothing more: my pick. She said 12-26 "yeah charging for towers would make sense". Needed before stage 4.
+5. Answered 12-28 (to the orchestrator): no. High speed lines are never converted or offered a change; old games get a notice for those whose stops are so close that an Intercity would be faster. Her words are in notes/T-7581.md and in T-7985's plan. Boarding 1 + 1 isn't needed.
+6. Answered 12-28 (to the orchestrator): "new modes: yes upkeep seems fine." Every upkeep number stays, $10 a rider included.
+7. Answered 12-28, "yes of course!": a cable costs US$10M a km, towers included.
 
 One more thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
 player wanted loops of about 14 m, which 15 does not quite allow (plan, under the ramp table).
@@ -84,7 +84,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | any time before 0.6 | T-8016 a game that opens short of cars buys them then, below zero if it must (notes/T-8016-plan.md, written 12-27) | T-7964 and T-7996, by the overlap tool; checked, fixes in | all but T-7985 |
 | free to start 12-27 | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"): runs B to E from one commit, D and E by an edit a line without T-7985. Its domestic long trips are a sixth low until T-8086: read counts against A as the plan says | nothing: all it waited for is on master, run A was made before the switch | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
-| 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | **held until Anita answers on High speed lines (question 5) and I tell the orchestrator the plan is settled**; T-7964 and T-7996, by the overlap tool's count (no line shared); checked, fixes in; seen only with 0.6 | T-8014, T-7998, T-8009 |
+| 6 | T-7985 an old game hears once what the train types mean for its lines: Train lines are offered Metro, High speed lines get a notice (landing 5's last part; notes/T-7985-plan.md, rewritten 12-28 on her answer) | the check of the new version; T-8002 (stop-to-stop times, the generated table); its texts through Neon, then to her | not T-8137 (generated file) |
 
 One builder at a time fits on the upkeep pair; the measurement runs beside it.
 Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
@@ -94,7 +94,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Left to plan: cable stages 5 (trip model) and 6 (docs, wiki), and "cabins" for "trains" in the texts of a cable car line (T-8117, before 0.6). Waited for: question 3 before cable stage 4, question 5 before T-7985, question 7 for the price per km. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Left to plan: cable stages 5 (trip model) and 6 (docs, wiki), and "cabins" for "trains" in the texts of a cable car line (T-8117, before 0.6). All seven questions above are answered (12-28). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.

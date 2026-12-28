@@ -3,7 +3,7 @@
 // them by less than a fraction of a pixel; closer in, only the chunks whose box touches the view are
 // drawn. Both keep the segments' order, which decides which line is drawn over which (T-190).
 
-import { BAND_SHARE, copyBands, joinBand, looksAt, newBand, placeRow, readRailOff, sameEnd } from "./bandConstants";
+import { BAND_SHARE, copyBands, joinBand, looksAt, newBand, placeRow, sameEnd } from "./bandConstants";
 import { pxPerUnitAt } from "./geo";
 import type { ViewPlanes } from "./gl";
 import { placeLodError } from "./linePlace";
@@ -204,9 +204,7 @@ export function runBreak(s: Strokes, b: number, a = b - 1): boolean {
   if (s.colour[b] !== s.colour[a] || s.edge[b] !== s.edge[a] || s.level[b] !== s.level[a] || s.flags[b] !== s.flags[a]) return true;
   if (s.stretch && s.stretch[b] !== s.stretch[a]) return true;
   if (!band) return false;
-  if (places) return !sameEnd(band, b - 1, 1, band, b, 0, places, places);
-  // A rail offset that changes along the run would become a chord if merged.
-  return !!s.stretch && [[a, 1], [b, 0], [b, 1]].some(([i, side]) => readRailOff(band, i, side) !== readRailOff(band, a, 0));
+  return !!places && !sameEnd(band, b - 1, 1, band, b, 0, places, places);
 }
 
 /**

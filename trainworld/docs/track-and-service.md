@@ -1950,9 +1950,16 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
   An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A full hop or a row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
-  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs with `route_cycle_under` on
-  existing track (bounded by the best cycle found so far) and `propose_cycle` where crossovers are needed, picking the
-  cheapest cycle in seconds (run 0 wins ties). A crossover that saves more than 20 s is laid once the place is picked,
+  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
+  picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a
+  waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
+  new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
+  crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may
+  hide a slower one on built track (`RouteCost::may_hide`), so existing track is then searched without the limit before any new crossover. Without that order, a waypoint one row off its
+  place, which makes the line double back, holds the search until it runs out of memory. A stop still weighs the first two by cost, where
+  a waypoint takes existing track first. Crossovers laid for it stay only if the line's final trip crosses one (`end_trip`), and an edit whose
+  line ends up with no trip leaves none behind (`lay_line`). With Auto-build
+  crossovers off, and when a save opens, existing track is searched without that limit first. A crossover that saves more than 20 s is laid once the place is picked,
   as for a stop (D1), so a hop that would win only with a new crossover isn't found. A waypoint on a piece that a new
   crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
   hop between the two stops it names. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches
@@ -1963,14 +1970,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line's stops are written (`Circuit::set_runs`): a change at one place moves no waypoint, and a stop put in between the
   same two stops goes on the side of it that adds least straight distance, unless the click named the row. Where the stops
   come in a new order, a waypoint between P and Q goes where its own run has P and later Q, else where the other run
-  does, else (on track that runs both ways) where its run has Q right before P, else beside whichever of the two is left.
+  does, right after P or right before Q if stops come between them. Else it goes where its run has Q right before P, two
+  of them in reverse order, else right after P, else right before Q, else after the nearest stop before it that is left.
+  No edit is refused over the way a waypoint faces: where no train passes it so, the line stops and says why.
   Its place never comes from the line's route: only a waypoint whose track is gone is dropped, and a live one
   its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
   span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
-  the run's own stops, after its own. A reorder that leaves a waypoint on one-way track with its two stops the other way round
-  is refused, unless the other run has them in order (T-6040). Setting a loop One way is never refused over a waypoint: the way
-  back's waypoints that also work forward move to the forward run and the rest come off, those that moved too when the
-  loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
+  the run's own stops, after its own. A loop the player set to One way, and a line set so that then closes, has no way
+  back (`Circuit::run_once`): the way back's waypoints that also work forward move to the forward run and the rest come off.
+  On setting it, those that moved come off too when the loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
   (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run

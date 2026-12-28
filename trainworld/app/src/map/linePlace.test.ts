@@ -118,7 +118,7 @@ const both = new Int16Array(8 * PLACE_STRIDE);
 for (let i = 0; i < 8; i++) both[i * PLACE_STRIDE] = ((i >> 1) + 10 * (i % 2)) * PLACE_SCALE;
 for (const [looks, places] of [[1, rows], [2, both]] as const) for (const reverse of [false, true]) {
   const builder = new StrokeBuilder(true, 0.1);
-  builder.add(pts, 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, places);
+  builder.add(pts, 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, places);
   const s = builder.keepLine();
   assert(s.count === 2 && s.places?.length === 3 * looks * PLACE_STRIDE, "keep one place per surviving point");
   for (const i of [0, 1]) for (const side of [0, 1]) {

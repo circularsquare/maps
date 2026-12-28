@@ -355,20 +355,15 @@ fn t6565_blueprint_crossover_reads_as_its_split_twin() {
         assert!((back_a - u * ea_len).abs() < 1e-6, "to_single round-trip mismatch at u={u}");
     }
 
-    // 2. Drawn rail points (and shared double-track midline) match within 1 mm.
+    // 2. Drawn rail points match within 1 mm.
     let key_a = a.w.net.edge_recs[xo_a as usize].recs()[0].key;
     let key_t = twin.w.net.edge_recs[xo_t as usize].recs()[0].key;
     let (ra, rt) = (a.w.net.rail(xo_a, key_a), twin.w.net.rail(xo_t, key_t));
-    let (ma, mt) = (ra.shared_mid_ctx([0.0, ea_len], [None, None]), rt.shared_mid_ctx([0.0, et_len], [None, None]));
     for i in 0..=4 {
         let u = i as f64 * 0.25;
         let (pa, pt) = (ra.point(u * ea_len), rt.point(u * et_len));
         let dist_m = (pa[0] - pt[0]).hypot(pa[1] - pt[1]) / a.w.net.k_at(pa[1]);
         assert!(dist_m < 1e-3 && (pa[2] - pt[2]).abs() < 1e-3, "drawn rail mismatch at u={u}: {dist_m} m");
-        let [tax, tay] = ra.tangent(u * ea_len, 1.0);
-        let [ttx, tty] = rt.tangent(u * et_len, 1.0);
-        let (sma, smt) = (ra.shared_mid_with(&ma, u * ea_len, pa, [-tay, tax]), rt.shared_mid_with(&mt, u * et_len, pt, [-tty, ttx]));
-        assert!((sma - smt).abs() < 1e-3, "shared_mid mismatch at u={u}: {sma} vs {smt}");
     }
 
     // 3. nodes_info_of badge bits at both nodes are equal (R58).

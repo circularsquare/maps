@@ -138,7 +138,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     const rows = placeRows(points, (i) => [2 + 0.5 * Math.sin(i * turn), -1 + 0.3 * Math.cos(i * turn), 0.5 + 0.02 * i]);
     const strokes = (line: number, places: Int16Array) => {
       const b = new StrokeBuilder(true);
-      b.add(track.flatMap(([x, y]) => [x, y, 0]), line, 1, 0, reverse, 0, 0, 0, undefined, undefined, undefined, places);
+      b.add(track.flatMap(([x, y]) => [x, y, 0]), line, 1, 0, reverse, 0, 0, 0, undefined, undefined, places);
       return b.build();
     };
     const own = strokes(1, rows), lines = joinStrokes([strokes(0, placeRows(points, () => [-4, 4, 1])), own]), base = lines.count - own.count;
@@ -149,7 +149,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     chevrons.setNetwork(Float32Array.from(marks), lines);
     assert(chevrons.size > 3, `arrows on the loop: ${chevrons.size}`);
     assert(got.source.includes("off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_band * u_line)"), "the arrow shader moves an arrow by its place");
-    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeScale: scale, closed: 1, mPx: 1, sel: -1 });
+    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeScale: scale, mPx: 1, sel: -1 });
     assert(uniforms.get("u_places") === 1 && uniforms.get("u_place_scale") === scale, "arrows read places at the lines' scale");
     const glsl = placeShader(lines.places!);
     for (let m = 0; m < chevrons.size; m++) {

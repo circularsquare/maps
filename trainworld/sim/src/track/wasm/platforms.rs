@@ -7,7 +7,7 @@ use super::slot_price::{choose_runs, choose_runs_where, Price};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
-use crate::track::net::{EditFrom, LineView, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
+use crate::track::net::{EditFrom, HopBounds, LineView, PathEntry, RouteCost, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
 use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, end_twin, exact_closed, matches_plat, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
@@ -735,39 +735,47 @@ pub(in crate::track) enum CommitOutcome {
     Accepted { op: Op, placed: Vec<(u32, u32)> },
 }
 
-/// The same post-split line is returned unrouted when no cycle closes on existing track.
+/// The same post-split line is returned unrouted when no cycle closes on existing track, or with `near` no near one
+/// (`near_limit`).
 fn route_on_track(
     net: &Network,
     id: u32,
     d: &LineData,
     view: LineView,
-    limit: f64,
+    near: bool,
     known: Option<&RouteMemo>,
-) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
-    if limit.is_infinite() {
-        if let Some(hit) = known.filter(|k| k.id == id && k.data == *d) {
-            #[cfg(test)]
-            let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
-            #[cfg(not(test))]
-            let check = false;
-            if !check {
-                return (hit.result.clone(), false, hit.seed.clone());
+) -> (Result<(LineData, SlotPrice), LineData>, Option<super::crossovers::CycleSeed>) {
+    let fresh = |near: bool| {
+        let base = routing_base(net, id, d, view);
+        let (result, _, seed) = HopBounds::scoped(net, || {
+            let near = if near { near_limit(net, id, &base, view) } else { f64::INFINITY };
+            route_base(net, id, base, view, f64::INFINITY, near)
+        });
+        (result, seed)
+    };
+    let Some(hit) = known.filter(|k| k.id == id && k.data == *d) else { return fresh(near) };
+    #[cfg(test)]
+    if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+        fn line_of(r: &Result<(LineData, SlotPrice), LineData>) -> Result<&LineData, &LineData> {
+            match r {
+                Ok((ld, _)) => Ok(ld),
+                Err(ld) => Err(ld),
             }
-            let fresh = route_on_track_fresh(net, id, d, view, limit);
-            #[cfg(test)]
-            {
-                fn line_of(r: &Result<(LineData, SlotPrice), LineData>) -> Result<&LineData, &LineData> {
-                    match r {
-                        Ok((ld, _)) => Ok(ld),
-                        Err(ld) => Err(ld),
-                    }
-                }
-                assert_eq!(line_of(&fresh.0), line_of(&hit.result), "stale route memo for line {id}");
-            }
-            return fresh;
         }
+        let mut again = fresh(near);
+        if again.0.is_err() && hit.result.is_ok() {
+            // (a trip taken after new crossovers gave none)
+            again = fresh(false);
+        }
+        assert_eq!(line_of(&again.0), line_of(&hit.result), "stale route memo for line {id}");
+        return again;
     }
-    route_on_track_fresh(net, id, d, view, limit)
+    (hit.result.clone(), hit.seed.clone())
+}
+
+/// `Network::near_limit` for line `id` running `d`.
+pub(super) fn near_limit(net: &Network, id: u32, d: &LineData, view: LineView) -> f64 {
+    CycleInput::of(net, id, d, view).map_or(f64::INFINITY, |inp| net.near_limit(&inp.runs()))
 }
 
 pub(super) fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData, view: LineView) -> std::borrow::Cow<'a, LineData> {
@@ -792,13 +800,15 @@ pub(super) fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData, view: Li
     std::borrow::Cow::Borrowed(d)
 }
 
-fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
-    route_base(net, id, routing_base(net, id, d, view), view, limit)
-}
-
-/// `route_on_track_fresh` with the line's `routing_base` found.
-pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData>, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
-    let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, view, limit);
+/// The line's `routing_base` on its cheapest cycle on existing track up to `limit` seconds, where that is under `near` or a
+/// nearer one waits on something unbuilt; and whether either limit cut the search short.
+pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData>, view: LineView, limit: f64, near: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+    let (mut cycle, mut cut, mut searched) = CycleInput::route_under(net, id, &base, view, limit.min(near));
+    if near < limit && cycle.as_ref().is_some_and(|cy| RouteCost::may_hide(cy.past, near)) {
+        (cycle, cut, searched) = CycleInput::route_under(net, id, &base, view, limit);
+    } else if cycle.as_ref().is_some_and(|cy| cy.cost_s >= near) {
+        (cycle, cut, searched) = (None, true, None);
+    }
     let result = match cycle {
         Some(cy) => {
             let mut ld = base.into_owned();
@@ -818,7 +828,7 @@ pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData
 
 /// Loop offers must pass the same checks as a stop click (R36).
 pub(super) fn route_existing<'v>(net: &Network, id: u32, d: &LineData, allow_dup: bool, view: impl Into<LineView<'v>>) -> Option<LineData> {
-    route_on_track_fresh(net, id, d, view.into(),f64::INFINITY).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
+    route_on_track(net, id, d, view.into(), false, None).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
 
 /// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
@@ -834,16 +844,14 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 }
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
-/// (unless `keep_kind` preserves `turn_end`'s explicit kind), and move a one-way loop's waypoints off its second lap. Returns
-/// `false` where trains can't pass a waypoint where the edit leaves it.
-pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) -> bool {
+/// (unless `keep_kind` preserves `turn_end`'s explicit kind), and move a one-way loop's waypoints off its second lap.
+pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) {
     if !keep_kind {
         unset_moved_kind(net, id, d);
     }
     if crate::track::net::line_runs_once(d) && d.circuit.vias(1).next().is_some() {
         d.circuit.update_runs(net, |runs| runs[1].clear());
     }
-    net.vias_fit(d)
 }
 
 /// `cand` with `station` served by one run only: as its track splits it, or each way in turn where the player may pick
@@ -981,10 +989,8 @@ impl TrackApi {
         }
         order.into_iter().find_map(|i| {
             let mut ld = cands[i].clone();
-            if !settle_edit(net, id, &mut ld, false) || net.new_dup_refused(id, &ld, allow_dup) {
-                return None;
-            }
-            Some(cands[i].clone())
+            settle_edit(net, id, &mut ld, false);
+            (!net.new_dup_refused(id, &ld, allow_dup)).then(|| cands[i].clone())
         })
     }
 
@@ -1009,9 +1015,7 @@ impl TrackApi {
             ) || matches!(*i, Issue::Tracks { edge } if self.w.net.edge_kind[edge as usize].spec().ring)) => code,
             Err(why @ (PlatReach::Tram | PlatReach::OneWay)) => self.refuse_reach(id, why),
             Ok(_) | Err(_) => {
-                if !settle_edit(&self.w.net, id, &mut d, keep_kind) {
-                    return self.refuse(Issue::OneWayReach { line: id });
-                }
+                settle_edit(&self.w.net, id, &mut d, keep_kind);
                 if self.w.net.new_dup_refused(id, &d, allow_dup) {
                     return self.refuse(Issue::PlatformTwice { line: id });
                 }
@@ -1026,7 +1030,7 @@ impl TrackApi {
     /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network: its cycle on
     /// existing track, else the line with no path, for `lay_line`. Never refuses and never commits.
     pub(super) fn plan_removal_ops<'v>(&self, id: u32, d: LineData, view: impl Into<LineView<'v>>) -> Vec<Op> {
-        let mut ld = route_on_track_fresh(&self.w.net, id, &d, view.into(),f64::INFINITY).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
+        let mut ld = route_on_track(&self.w.net, id, &d, view.into(), false, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
         ld.end_at_turns(&self.w.net);
         vec![Op::Line { id, data: Some(ld) }]
     }
@@ -1080,25 +1084,23 @@ impl TrackApi {
     fn commit_order_with(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool, known: Option<RouteMemo>) -> Result<u32, PlatReach> {
         let fresh = self.untried() && pre_ops.is_empty() && kind != EditKind::Removal;
         let from = self.w.net.edit_from(id);
-        // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
+        // `settle_edit` reads where the waypoints are, and `pre_ops` can rejoin the piece one is on.
         let pre_inv = (!pre_ops.is_empty()).then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()).flatten();
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
-        let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
+        settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
-            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone(), from.see(&self.w.net, &d))) } else { None };
+            let ops = self.plan_removal_ops(id, d.clone(), from.see(&self.w.net, &d));
             if let Some(inv) = pre_inv {
                 self.w.unsketch(inv);
             }
-            if let Some(ops) = ops {
-                let d_routed = ops.iter().rev().find_map(|op| match op {
-                    Op::Line { data: Some(ld), .. } => Some(ld.clone()),
-                    _ => None,
-                });
-                if let Some(ld) = d_routed {
-                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal, None);
-                    if r == 0 {
-                        return Ok(0);
-                    }
+            let d_routed = ops.iter().rev().find_map(|op| match op {
+                Op::Line { data: Some(ld), .. } => Some(ld.clone()),
+                _ => None,
+            });
+            if let Some(ld) = d_routed {
+                let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal, None);
+                if r == 0 {
+                    return Ok(0);
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
@@ -1106,9 +1108,6 @@ impl TrackApi {
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
-        }
-        if !vias_ok {
-            return Err(PlatReach::NoRoute);
         }
 
         // A line at one station (a platform each way there at most) is a valid non-running state: it needs >= 2 stops
@@ -1246,12 +1245,12 @@ impl TrackApi {
 
     #[allow(clippy::too_many_arguments)]
     fn commit_order_body(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, known_route: Option<&RouteMemo>, from: EditFrom) -> Result<u32, PlatReach> {
-        // EditKind::Add: cheapest cycle on existing track (`route_on_track`); when none closes and turnbacks are on,
+        // EditKind::Add: cheapest cycle on existing track (`route_on_track`); when no near one closes and turnbacks are on,
         // send the unrouted line to `run_line_turnbacks_kind` so `lay_line` lays crossovers before routing; otherwise
         // (or on OneTrackStop / NoWayBack) ask the crossover planner.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let (routed, _, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), f64::INFINITY, known_route);
+        let (routed, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), self.auto_crossovers, known_route);
         let routed_existing = match routed {
             Ok((mut ld, _)) if on_track_ok(&self.w.net, id, &ld, allow_dup) => {
                 ld.end_at_turns(&self.w.net);

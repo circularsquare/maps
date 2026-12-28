@@ -46,6 +46,9 @@ export const F_BAD = 16;
 export const F_PLACEMENT = 32;
 /** A single-lead crossover (T-3161; previously also turnback crossovers): its lane values are signed, drawn close in only. */
 export const F_TURNBACK = 128;
+/** A line's way back beside its way out on one piece, while the line has no places: not drawn until the map's bundles
+ * are half open, so the line keeps one width. */
+export const F_WAY_BACK = 512;
 /** High-speed track (T-817), and lines over it: a thin centre line along the stroke. */
 export const F_HSR = 256;
 /** A crossover drawn over its pair, shown as the pair's middle opens (T-7087). */
@@ -137,8 +140,8 @@ export interface Strokes<P extends Pts = Float32Array> {
   /** 2 per segment (T-658): how far apart its two tracks are drawn at its start and end, 0 (single
    * track, one track on the centre line) to LANE_ONE (4 m), wider at islands; absent: all double */
   lane?: Uint8Array;
-  /** `BAND_STRIDE` words per segment (bandConstants.ts): a line's rows in `places` or track's Direction-view tangents, the
-   * across axes and the rail offsets */
+  /** `BAND_STRIDE` words per segment (bandConstants.ts): a line's rows in `places` or track's Direction-view tangents and the
+   * across axes */
   band?: Int16Array;
   /** line strokes only: the stored places (linePlace.ts), only added to until `bendGeneration` changes */
   places?: Int16Array;

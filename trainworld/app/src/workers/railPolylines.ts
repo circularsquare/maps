@@ -12,7 +12,7 @@ import { backStretches, run0Stretch } from "../game/lineRuns";
 import type { ClockLine, DrawnLineRow, LineRails } from "./protocol";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
-export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 7;
+export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 6;
 /** `line_polylines` row flags (the sim's `LINE_*`): faded (no train runs it yet), blueprint, a turn leg off the spines, a
  * terminal platform past a spine's end, an alt end, on the middle of a double's two rails, and (T-6004, track-rules E19)
  * a stroke row, drawing the routed rows that name it */
@@ -245,7 +245,7 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
     const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
     const across = new Float32Array(n);
     const places = table && new Int16Array(n * words);
-    let lane: number | Uint8Array = 0, mid: Float32Array | undefined;
+    let lane: number | Uint8Array = 0;
     for (let i = 0; i < n; i++) {
       const j = (dir === 1 ? n - 1 - i : i) * LINE_PT_STRIDE;
       if (places && table) {
@@ -257,15 +257,13 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
       ab[i * PT_STRIDE + 2] = pts[j + 2];
       // Local Mercator flips y. Subtracting local Float32 positions loses the normal far from the anchor.
       across[i] = axisAngle(pts[j + 4], -pts[j + 5]);
-      const m = pts[j + 6];
-      if (m) (mid ??= new Float32Array(n))[i] = m;
       const v = Math.min(255, Math.round(LANE_ONE * pts[j + 3]));
       if (!i) lane = v;
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;
     }
     if (places) next += places.length;
-    (flags & LINE_STROKE ? strokes : rows).push({ places, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, mid, pts: world(ab) });
+    (flags & LINE_STROKE ? strokes : rows).push({ places, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, pts: world(ab) });
   }
   return { key: buf, rows, strokes };
 }
@@ -324,8 +322,8 @@ export function keepPlaces(was: LineRails | undefined, now: LineRails): LineRail
   const keep = (row: DrawnLineRow, i: number): DrawnLineRow => {
     const same = byName.get(nameOf(nowSim[i]))?.find((j) => sameBytes(wasSim[j].pts, nowSim[i].pts));
     if (same !== undefined) {
-      const { pts, places, across, lane, mid } = old[same];
-      return { ...row, pts, places, across, lane, mid };
+      const { pts, places, across, lane } = old[same];
+      return { ...row, pts, places, across, lane };
     }
     return placeByTrack(row, (parts ??= drawnRows(was).flatMap(partsOf)), words);
   };
@@ -366,14 +364,13 @@ function placeByTrack(row: DrawnLineRow, parts: readonly OldPart[], words: numbe
   }
 
   const count = at.length, places = new Int16Array(count * words);
-  const out = { pts: new Float64Array(count * PT_STRIDE), across: new Float32Array(count), mid: row.mid && new Float32Array(count), lane: typeof row.lane === "number" ? row.lane : new Uint8Array(count) };
+  const out = { pts: new Float64Array(count * PT_STRIDE), across: new Float32Array(count), lane: typeof row.lane === "number" ? row.lane : new Uint8Array(count) };
   const along = new Float64Array(count);
   let known = 0;
   at.forEach(({ k: s, f }, i) => {
     const next = Math.min(s + 1, n - 1), read = (v: ArrayLike<number>, c = 0, stride = 1) => mix(v[s * stride + c], v[next * stride + c], f);
     for (let c = 0; c < PT_STRIDE; c++) out.pts[i * PT_STRIDE + c] = read(pts, c, PT_STRIDE);
     out.across[i] = f ? mixAxis(row.across[s], row.across[next], f) : row.across[s];
-    if (out.mid && row.mid) out.mid[i] = read(row.mid);
     if (typeof out.lane !== "number" && typeof row.lane !== "number") out.lane[i] = Math.round(read(row.lane));
     const x = out.pts[i * PT_STRIDE], y = out.pts[i * PT_STRIDE + 1];
     if (i) along[i] = along[i - 1] + Math.hypot(x - out.pts[(i - 1) * PT_STRIDE], y - out.pts[(i - 1) * PT_STRIDE + 1]);
