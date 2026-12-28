@@ -172,7 +172,7 @@ pub fn min_ramp_len(jump: f64, min_radius: f64) -> f64 {
     (6.0 * jump.abs() * min_radius.max(0.0)).sqrt()
 }
 
-/// Save conversion and drawn leads must agree with the original count-dependent ramps.
+/// The count-dependent ramps saves were made with, for stored profiles and save conversion.
 pub fn old_ramp(n: usize, d: [LineOff; 2], len: f64) -> (Shape, [f64; 2]) {
     let (shape, base) = if n == 1 { (Shape::Smooth, EASE_M) } else { (Shape::Linear, TAPER_M) };
     let has = ramp_ends(d.map(|v| v.0));
