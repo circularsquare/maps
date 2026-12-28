@@ -2645,7 +2645,7 @@
   "today.peak": "Szczytowe zapełnienie {load}",
   "today.peakAt": "Szczytowe zapełnienie {load} o {time}",
   "today.periodLoad": "Zapełnienie ({span}): {load}",
-  "today.shortStretch": "{vehicle, select, tram {Zatłoczony jest tylko krótki odcinek. Więcej tramwajów jeździłoby głównie puste i mogłoby kosztować więcej, niż zarobią.} other {Zatłoczony jest tylko krótki odcinek. Więcej pociągów jeździłoby głównie puste i mogłoby kosztować więcej, niż zarobią.}}",
+  "today.shortStretch": "{vehicle, select, tram {Zatłoczony jest tylko krótki odcinek. Więcej tramwajów jeździłoby głównie puste i mogłoby kosztować więcej, niż zarobią.} bus {Zatłoczony jest tylko krótki odcinek. Więcej autobusów jeździłoby głównie puste i mogłoby kosztować więcej, niż zarobią.} boat {Zatłoczony jest tylko krótki odcinek. Więcej łodzi pływałoby głównie puste i mogłoby kosztować więcej, niż zarobią.} other {Zatłoczony jest tylko krótki odcinek. Więcej pociągów jeździłoby głównie puste i mogłoby kosztować więcej, niż zarobią.}}",
   "today.travelDay": "Dzisiaj jest świąteczny dzień wyjazdów",
   "today.weekend": "Dzisiaj jest weekend",
   "toolBar.advanced": "Zaawansowane",

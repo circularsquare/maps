@@ -2512,7 +2512,7 @@
   "today.peak": "Spitzenauslastung {load}",
   "today.peakAt": "Spitzenauslastung {load} um {time}",
   "today.periodLoad": "{span}: Auslastung {load}",
-  "today.shortStretch": "{vehicle, select, tram {Nur ein kurzer Abschnitt ist überfüllt. Mehr Trams würden meist fast leer fahren und könnten mehr kosten, als sie einbringen.} other {Nur ein kurzer Abschnitt ist überfüllt. Mehr Züge würden meist fast leer fahren und könnten mehr kosten, als sie einbringen.}}",
+  "today.shortStretch": "{vehicle, select, tram {Nur ein kurzer Abschnitt ist überfüllt. Mehr Trams würden meist fast leer fahren und könnten mehr kosten, als sie einbringen.} bus {Nur ein kurzer Abschnitt ist überfüllt. Mehr Busse würden meist fast leer fahren und könnten mehr kosten, als sie einbringen.} boat {Nur ein kurzer Abschnitt ist überfüllt. Mehr Boote würden meist fast leer fahren und könnten mehr kosten, als sie einbringen.} other {Nur ein kurzer Abschnitt ist überfüllt. Mehr Züge würden meist fast leer fahren und könnten mehr kosten, als sie einbringen.}}",
   "today.travelDay": "Heute ist ein Reisetag zu den Feiertagen",
   "today.weekend": "Heute ist Wochenende",
   "toolBar.advanced": "Erweitert",

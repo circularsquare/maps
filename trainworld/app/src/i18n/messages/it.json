@@ -2643,7 +2643,7 @@
   "today.peak": "Picco di carico {load}",
   "today.peakAt": "Picco di carico {load} alle {time}",
   "today.periodLoad": "Carico {span}: {load}",
-  "today.shortStretch": "{vehicle, select, tram {Solo un breve tratto è affollato. Più tram viaggerebbero quasi vuoti e potrebbero costare più di quanto incassano.} other {Solo un breve tratto è affollato. Più treni viaggerebbero quasi vuoti e potrebbero costare più di quanto incassano.}}",
+  "today.shortStretch": "{vehicle, select, tram {Solo un breve tratto è affollato. Più tram viaggerebbero quasi vuoti e potrebbero costare più di quanto incassano.} bus {Solo un breve tratto è affollato. Più autobus viaggerebbero quasi vuoti e potrebbero costare più di quanto incassano.} boat {Solo un breve tratto è affollato. Più battelli viaggerebbero quasi vuoti e potrebbero costare più di quanto incassano.} other {Solo un breve tratto è affollato. Più treni viaggerebbero quasi vuoti e potrebbero costare più di quanto incassano.}}",
   "today.travelDay": "Oggi è un giorno di viaggio festivo",
   "today.weekend": "Oggi è un giorno di fine settimana",
   "toolBar.advanced": "Avanzate",

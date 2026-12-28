@@ -241,7 +241,7 @@ function RouteDetail({ t, r }: { t: TripPeriod; r: TripRoute }) {
     .map((k) => [k, (a.get(k) ?? 0) - (b.get(k) ?? 0)] as const)
     .filter(([, d]) => Math.abs(d) >= 0.05);
   const diffTip = tr("tripInspector.diffTip", { own: minText(own), main: minText(mainOwn) }) +
-    (parts.length ? "\n" + parts.map(([k, d]) => tr("tripInspector.diffTerm", { term: termLabelCap(k, roomVehicle(r)), delta: tr("inspector.min", { n: (d > 0 ? "+" : "−") + num1(Math.abs(d)) }) })).join("\n") : "");
+    (parts.length ? "\n" + parts.map(([k, d]) => tr("tripInspector.diffTerm", { term: termLabelCap(k, roomVehicle(r, t.routes[0])), delta: tr("inspector.min", { n: (d > 0 ? "+" : "−") + num1(Math.abs(d)) }) })).join("\n") : "");
   return (
     <div class="trip-alt">
       <RouteLegs t={t} r={r} />

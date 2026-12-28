@@ -2512,7 +2512,7 @@
   "today.peak": "Tepe doluluk {load}",
   "today.peakAt": "Tepe doluluk {load}, saat {time}",
   "today.periodLoad": "{span} doluluk: {load}",
-  "today.shortStretch": "{vehicle, select, tram {Yalnızca kısa bir kesim kalabalık. Daha fazla tramvay çoğunlukla boş gider ve kazandığından fazlaya mal olabilir.} other {Yalnızca kısa bir kesim kalabalık. Daha fazla tren çoğunlukla boş gider ve kazandığından fazlaya mal olabilir.}}",
+  "today.shortStretch": "{vehicle, select, tram {Yalnızca kısa bir kesim kalabalık. Daha fazla tramvay çoğunlukla boş gider ve kazandığından fazlaya mal olabilir.} bus {Yalnızca kısa bir kesim kalabalık. Daha fazla otobüs çoğunlukla boş gider ve kazandığından fazlaya mal olabilir.} boat {Yalnızca kısa bir kesim kalabalık. Daha fazla vapur çoğunlukla boş gider ve kazandığından fazlaya mal olabilir.} other {Yalnızca kısa bir kesim kalabalık. Daha fazla tren çoğunlukla boş gider ve kazandığından fazlaya mal olabilir.}}",
   "today.travelDay": "Bugün tatil için yolculuk günü",
   "today.weekend": "Bugün hafta sonu",
   "toolBar.advanced": "Gelişmiş",

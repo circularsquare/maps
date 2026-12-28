@@ -2512,7 +2512,7 @@
   "today.peak": "Muatan puncak {load}",
   "today.peakAt": "Muatan puncak {load} pukul {time}",
   "today.periodLoad": "Muatan {span}: {load}",
-  "today.shortStretch": "{vehicle, select, tram {Hanya ruas pendek yang padat. Trem tambahan akan sering kosong, dan biayanya bisa lebih besar dari pemasukannya.} other {Hanya ruas pendek yang padat. Kereta tambahan akan sering kosong, dan biayanya bisa lebih besar dari pemasukannya.}}",
+  "today.shortStretch": "{vehicle, select, tram {Hanya ruas pendek yang padat. Trem tambahan akan sering kosong, dan biayanya bisa lebih besar dari pemasukannya.} bus {Hanya ruas pendek yang padat. Bus tambahan akan sering kosong, dan biayanya bisa lebih besar dari pemasukannya.} boat {Hanya ruas pendek yang padat. Kapal tambahan akan sering kosong, dan biayanya bisa lebih besar dari pemasukannya.} other {Hanya ruas pendek yang padat. Kereta tambahan akan sering kosong, dan biayanya bisa lebih besar dari pemasukannya.}}",
   "today.travelDay": "Hari ini hari arus libur panjang",
   "today.weekend": "Hari ini akhir pekan",
   "toolBar.advanced": "Lanjutan",

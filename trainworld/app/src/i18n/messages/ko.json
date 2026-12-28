@@ -2512,7 +2512,7 @@
   "today.peak": "최대 혼잡도 {load}",
   "today.peakAt": "{time} 최대 혼잡도 {load}",
   "today.periodLoad": "{span} 혼잡도: {load}",
-  "today.shortStretch": "{vehicle, select, tram {짧은 구간만 혼잡해요. 트램을 늘려도 대부분 빈 채로 달려서 버는 것보다 돈이 더 들 수 있어요.} other {짧은 구간만 혼잡해요. 열차를 늘려도 대부분 빈 채로 달려서 버는 것보다 돈이 더 들 수 있어요.}}",
+  "today.shortStretch": "{vehicle, select, tram {짧은 구간만 혼잡해요. 트램을 늘려도 대부분 빈 채로 달려서 버는 것보다 돈이 더 들 수 있어요.} bus {짧은 구간만 혼잡해요. 버스를 늘려도 대부분 빈 채로 달려서 버는 것보다 돈이 더 들 수 있어요.} boat {짧은 구간만 혼잡해요. 배를 늘려도 대부분 빈 채로 다녀서 버는 것보다 돈이 더 들 수 있어요.} other {짧은 구간만 혼잡해요. 열차를 늘려도 대부분 빈 채로 달려서 버는 것보다 돈이 더 들 수 있어요.}}",
   "today.travelDay": "오늘은 연휴 이동일이에요",
   "today.weekend": "오늘은 주말이에요",
   "toolBar.advanced": "고급",
