@@ -1,0 +1,4 @@
+# T-7794 plan
+
+**Call made mid-build, 12-28 06:38 (orchestrator, to t7794):** Good work. One change, settled: finding 1 of C:/Users/anita/projects/maps/artifacts/trainworld/review/t7794-T-7794-final-20261228063613403798-opus.md. Every context's WASM bytes come from the deep context reading, once per context; the client's rows only label a context as solving or aux. WASM no row labels goes in a bucket of its own (otherWasm), subtracted from the tab like the rest and printed. Where a context's WASM couldn't be read, keep the client's figure for it. One perf_bench run on the typical save again: the known buckets come out as before (solving 451, aux 33, otherWasm about 0). Update the formula in notes/T-7794.md, and put there the review's caution about pageBuffers (Chrome's counter, docs/memory-breakdown.md line 258). Then rebase over master (agent-tree.mjs rebase t7794), gates, and the last report with the hash. Fate: left, step 2.
+
