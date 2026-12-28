@@ -580,6 +580,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7229's list of misread places (notes/T-7229-diagnosis3.md). By reading, not run: a planned line turns back against the track past a crossover drawn but not built, and may stop running once it is constructed. Step 1 is a test on master; if it holds, close. Opus, about 60 min.
   - Goal: A line made beside a drawn crossover still runs once both are constructed
   - Other: Plan: notes/T-8074-plan.md
+- T-8090 [P3] {L:track-rework} {after:T-7751} Drawn crossovers between two kinds curve as the slower kind
+  - Context: From T-7751: a crossover a player draws between two kinds of track is checked with the larger radius (manual_crossover.rs xo_room, 50 m for high speed) but laid as the slower kind (25 m for regular), so some that would fit are refused. No player is known to have hit it. Ask TrackKind::slower, as automatic ones do.
+  - Goal: A drawn crossover fits wherever its track would really fit
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -592,7 +595,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
-- T-8073 [P2] {L:real-networks} {waits:Anita's yes: the orchestrator runs the builds, since a worker isn't allowed to} Trial build of about 40 new real networks
+- T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: Anita 12-27: 'yeah lets do both', the process streamlined first. pipeline/realauto.py builds Sydney, Melbourne, Chicago (players asked), then the biggest rail cities not in the game yet. Nothing ships. An agent compares each with the operator's or Wikipedia's list; failures are grouped by cause. How, and what to report: notes.
   - Goal: She sees which cities come out right on their own, and what stops the rest
 
