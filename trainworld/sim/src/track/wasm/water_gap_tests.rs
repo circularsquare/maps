@@ -149,9 +149,62 @@ fn cases() -> Vec<(String, Result<(), String>)> {
         let r = route(&mut a, node_end(n), t);
         if d == 180.0 {
             assert!(r.is_ok(), "F 180 m: {r:?}");
-            assert!(alive(&a).into_iter().any(|e| a.w.net.edge_ramp[e as usize] == RAMP_AIM_FLOOR as u16), "F 180 m should keep 160 m ramp");
+            let new_e = alive(&a).into_iter().max().unwrap();
+            let (s0, s1) = a.w.net.edge_data(new_e).unwrap().ramps[0].span();
+            let r0 = s1 - s0;
+            assert!((r0 - (180.0 - bridge::SHORE)).abs() <= WATER_STEP, "F 180 m first ramp {r0}");
         }
         out.push((format!("F station {d} m short of the water"), r));
+    }
+    // T-8158: maglev from a station 400 m before water, second river at 4,000 m: first ramp 385.5 m, others 750 m
+    {
+        let mut a = api();
+        a.set_route_kind(TrackKind::Maglev as u8);
+        a.set_design_speed(600.0);
+        let (f, t) = (free(&a, 0.0, 0.0), free(&a, 2000.0, 0.0));
+        route(&mut a, f, t).unwrap();
+        let n = node_near(&a, 2000.0, 0.0);
+        crate::track::wasm::test_util::tool_station(&mut a, n, 100, "River");
+        water(&mut a, &[(2400.0, 2600.0), (6000.0, 6200.0)]);
+        let before = alive(&a);
+        let n = node_near(&a, 2000.0, 0.0);
+        let t = free(&a, 8000.0, 0.0);
+        let r = route(&mut a, node_end(n), t);
+        assert!(r.is_ok(), "F maglev 400 m: {r:?}");
+        let new_e = alive(&a).into_iter().find(|e| !before.contains(e)).unwrap();
+        let ramps = a.w.net.edge_data(new_e).unwrap().ramps;
+        assert_eq!(ramps.len(), 4, "F maglev 400 m ramps: {ramps:?}");
+        let rlen = |r: heights::LaidRamp| { let (a, b) = r.span(); b - a };
+        assert!((rlen(ramps[0]) - 385.5).abs() <= WATER_STEP, "F maglev first ramp {}", rlen(ramps[0]));
+        for &rm in &ramps[1..] {
+            assert!((rlen(rm) - 750.0).abs() < 1.0, "F maglev other ramp {}", rlen(rm));
+        }
+        out.push(("F maglev station 400 m short, second river at 4 km".into(), r));
+    }
+    // T-8158: maglev loose start 60 m from water, station 300 m past water: start lifted, last ramp 285.5 m
+    {
+        let mut a = api();
+        a.set_route_kind(TrackKind::Maglev as u8);
+        a.set_design_speed(600.0);
+        let (f, t) = (free(&a, 0.0, 0.0), free(&a, 1500.0, 0.0));
+        route(&mut a, f, t).unwrap();
+        let (f, t) = (free(&a, 2060.0, 0.0), free(&a, 3500.0, 0.0));
+        route(&mut a, f, t).unwrap();
+        let far = node_near(&a, 2060.0, 0.0);
+        crate::track::wasm::test_util::tool_station(&mut a, far, 100, "Far");
+        water(&mut a, &[(1560.0, 1760.0)]);
+        let before = alive(&a);
+        let start = node_near(&a, 1500.0, 0.0);
+        let far = node_near(&a, 2060.0, 0.0);
+        let r = route(&mut a, node_end(start), node_end(far));
+        assert!(r.is_ok(), "F maglev lifted + short far end: {r:?}");
+        assert_eq!(a.w.net.node_level[start as usize].whole(), 1, "start lifted");
+        let new_e = alive(&a).into_iter().find(|e| !before.contains(e)).unwrap();
+        let ramps = a.w.net.edge_data(new_e).unwrap().ramps;
+        assert_eq!(ramps.len(), 1, "one ramp down: {ramps:?}");
+        let (s0, s1) = ramps[0].span();
+        assert!(((s1 - s0) - 285.5).abs() <= WATER_STEP, "last ramp {}", s1 - s0);
+        out.push(("F maglev loose start 60 m, station 300 m past".into(), r));
     }
     // G: a branch off the middle of track short of the water
     for &d in &[5.0, 300.0] {
@@ -191,7 +244,7 @@ fn close_crossings_islands_and_banks_build() {
     println!("T-2414 sweep: {} of {} refused", refused.len(), res.len());
     for (name, r) in &res {
         let short = |d: f64| ["F", "G", "H"].iter().any(|p| name.starts_with(p)) && name.contains(&format!(" {d} m short"));
-        // T-3027, T-6484: 180 m short builds at the 160 m aimed floor; 120 m short still lacks room for 120 m + shore
+        // T-3027, T-6484, T-8158: 180 m short builds with a 165.5 m first ramp; 120 m short still lacks room for 120 m + shore
         let want = if [60.0, 120.0].iter().any(|&d| short(d)) {
             Some("BridgeNoRoomStation")
         } else if short(5.0) {

@@ -530,6 +530,18 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
             let has_line_only = !net.line_only(l).is_empty();
             for r in 0..ls.live_runs() {
                 let n = ls.run_stop_count(r);
+                // 0xFF: no platform record seen for this stop yet, so a stand without one adds no mark and cancels none.
+                let mut plat = vec![0xFFu8; n];
+                for (k, node_i) in ls.runs[r].stands() {
+                    if k >= n || ls.runs[r].away.iter().any(|x| x.0 as usize == k) {
+                        continue;
+                    }
+                    if let Some(pid) = ls.runs[r].stop_platform(net, node_i, built) {
+                        if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
+                            plat[k] &= crate::track::net::face_only(face);
+                        }
+                    }
+                }
                 for k in 0..n {
                     let mut u = if has_line_only {
                         let served = ls
@@ -544,14 +556,8 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                     } else {
                         0
                     };
-                    if !ls.runs[r].passes(k) && !ls.runs[r].away.iter().any(|x| x.0 as usize == k) {
-                        if let Some(&node_i) = ls.runs[r].stop_idx.get(k) {
-                            if let Some(pid) = ls.runs[r].stop_platform(net, node_i as usize, built) {
-                                if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
-                                    u |= crate::track::net::face_only(face);
-                                }
-                            }
-                        }
+                    if plat[k] != 0xFF {
+                        u |= plat[k];
                     }
                     if u != 0 {
                         if ls.only[r].is_empty() {

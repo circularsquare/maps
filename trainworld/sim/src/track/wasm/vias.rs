@@ -282,21 +282,35 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         return full.then_some(ViaSlot::Full);
     }
     let price = |places: &[ViaPlace]| HopBounds::scoped(net, || price_vias(net, id, d, from, places, auto_xo));
-    if let Some(pick) = price(&places) {
-        return Some(ViaSlot::Trip(pick));
-    }
-    if !left_out.is_empty() || net.hover.paused() {
-        return None;
-    }
-    // A disconnected one-way piece is unreachable in both directions. Only refuse a row if the other run can take it.
-    if let Some((run, _, _)) = after.filter(|_| !net.via_two_way(&spot)) {
-        let hops = run_hop_cands(1 - run, &own[1 - run], None, None);
-        let (opposite, _) = via_places(d, spot, hops, None, &[]);
-        if price(&opposite).is_some() {
-            return Some(ViaSlot::WrongWay);
+    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None, None), None, &[]).0;
+    // No search finds a way to track that none joins to the line, and each would run to its limit looking. (A place is
+    // left out only after a trip to it, so then it is joined.)
+    let joined = !left_out.is_empty() || {
+        let stands = net.stop_stations(d);
+        net.joined_any(net.edge_a[spot.piece as usize], &stands, net.stands_tram(&stands, &d.path))
+    };
+    #[cfg(test)]
+    if !joined && crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+        assert_eq!(price(&places), None, "a trip to unjoined track on line {id}");
+        if let Some((run, ..)) = after {
+            assert_eq!(price(&other_run(run)), None, "a trip to unjoined track on line {id}, other run");
         }
-        if net.hover.paused() {
+    }
+    if joined {
+        if let Some(pick) = price(&places) {
+            return Some(ViaSlot::Trip(pick));
+        }
+        if !left_out.is_empty() || net.hover.paused() {
             return None;
+        }
+        // A disconnected one-way piece is unreachable in both directions. Only refuse a row if the other run can take it.
+        if let Some((run, _, _)) = after.filter(|_| !net.via_two_way(&spot)) {
+            if price(&other_run(run)).is_some() {
+                return Some(ViaSlot::WrongWay);
+            }
+            if net.hover.paused() {
+                return None;
+            }
         }
     }
     let xy = net.via_xy(&spot);

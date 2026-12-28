@@ -1105,8 +1105,8 @@ pub(super) fn line_polylines_by<'a>(
         let alt_faded = if line_running { 0 } else { LINE_FADED };
         for alt in svc.map_or_else(Vec::new, |ls| super::crossovers::alt_ends_in(net, l, ls)) {
             for row in alt.rows {
-                let (e, track_idx, w0, w1, dir, stretch) = (row[0] as u32, row[1] as usize, row[2], row[3], row[4] as u32, row[5] as u32);
-                let Some(t) = net.piece_tracks(e).nth(track_idx) else { continue };
+                let (e, slot, w0, w1, dir, stretch) = (row[0] as u32, row[1] as usize, row[2], row[3], row[4] as u32, row[5] as u32);
+                let Some(t) = super::gap::slot_track(net, e, slot) else { continue };
                 let len = net.edge_len[e as usize];
                 let (a, b) = (w0 * len, w1 * len);
                 let rail = net.track_rail(t);

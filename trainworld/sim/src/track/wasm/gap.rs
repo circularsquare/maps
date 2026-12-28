@@ -48,7 +48,7 @@ enum PairGap {
     Unnamed,
 }
 
-fn slot_track(net: &Network, e: u32, slot: usize) -> Option<TrackId> {
+pub(super) fn slot_track(net: &Network, e: u32, slot: usize) -> Option<TrackId> {
     let key = net.edge_recs.get(e as usize)?.recs().get(slot)?.key;
     net.piece_tracks(e).find(|&t| net.track(t).key == key)
 }

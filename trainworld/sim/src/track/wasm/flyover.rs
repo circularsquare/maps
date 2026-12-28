@@ -149,7 +149,7 @@ fn ramp_leg(net: &Network, v: &[Pi], level: Lv, s_x: f64, shore: f64, reach: i8,
             spans.extend(bridge::water(net.water_mask.as_ref(), &f, false));
         }
         spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        if let Ok(Some(line)) = bridge::over(&f, v, &spans, [level, to], [false; 2]) {
+        if let Ok(Some(line)) = bridge::over(&f, v, &spans, [level, to], [false; 2], geom::ramps().per_level) {
             f.vert = heights::vert(line.from, &line.ramps, f.len);
             if super::draw::flat_spans(net, &f, to, to.m(), on).is_empty() {
                 return Some(line);

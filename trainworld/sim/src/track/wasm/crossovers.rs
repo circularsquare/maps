@@ -449,16 +449,15 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         }
         let mut rows: Vec<[f64; super::runrows::ROW]> = vec![];
         let push_key_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, key: u8, w0: f64, w1: f64, dir: u32| {
-            let tracks: Vec<crate::track::compile::TrackId> = net.piece_tracks(pe).collect();
-            let Some(at) = tracks.iter().position(|&t| net.track(t).key == key) else { return };
+            let Some(slot) = net.edge_recs[pe as usize].slot_of(key) else { return };
             let (w0, w1) = (w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0));
             if let Some(r) = rows.last_mut().filter(|r| {
-                r[0] == pe as f64 && r[1] == at as f64 && r[4] == dir as f64 && r[5] == stretch as f64
+                r[0] == pe as f64 && r[1] == slot as f64 && r[4] == dir as f64 && r[5] == stretch as f64
                     && ((r[2] - w1).abs() < 1e-6 || (r[3] - w0).abs() < 1e-6)
             }) {
                 (r[2], r[3]) = (r[2].min(w0), r[3].max(w1));
             } else {
-                rows.push([pe as f64, at as f64, w0, w1, dir as f64, stretch as f64, -1.0]);
+                rows.push([pe as f64, slot as f64, w0, w1, dir as f64, stretch as f64, -1.0]);
             }
         };
         // Partner ways' entries not already on either run (cut with `stretches` too so `used` and ways compare like with like).
