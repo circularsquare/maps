@@ -148,6 +148,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   of track color on each side. Where less than a pixel remains for the middle, the stroke is solid.
   When the two rails of a pair part, the stripe between them fills the gap with the track color at 35% opacity.
   It ends where the rails become independent, including at island platforms and on spreads wider than 4 m.
+  A line on it has a light gray middle where a high speed line's is white, a third of its width.
 - Rubber-tired metro track is regular track with a dark middle: a stripe 0.3 of the stroke's width in the track's color
   mixed half to black, one while a double's tracks touch and one down each once they part.
 - The centre dashes of a busway repeat every 12 m and fade as their spacing falls from 6 to 3 device pixels. A built

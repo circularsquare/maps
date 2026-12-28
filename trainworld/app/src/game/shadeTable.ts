@@ -73,6 +73,8 @@ export interface ShadeColours {
   ghost: string;
   /** a tram's two wires on built track and lines (T-3006: white in both, Anita 2026-11-10) */
   tramWire: string;
+  /** a maglev line's light gray middle on the map and schematic */
+  maglevMid: string;
   /** T-3944: the thin dashed border round a bus line's constructed BRT lanes (Anita 11-21: "white", "super thin") */
   brtLane: string;
   /** T-6069: Direction view chevron colours by heading (east, north, west, south) and two-way */
@@ -96,6 +98,7 @@ export const SHADES: Record<Shade, ShadeColours> = {
     fullTrack: "#c0392b",
     ghost: "#000000",
     tramWire: "#ffffff",
+    maglevMid: "#c6c3bf",
     brtLane: "#ffffff",
     dirEast: "#d64545", dirNorth: "#8e44c6", dirWest: "#3f7fd4", dirSouth: "#d9a520", dirBoth: "#b6b6b6",
   },
@@ -111,6 +114,7 @@ export const SHADES: Record<Shade, ShadeColours> = {
     fullTrack: "#f0584f",
     ghost: "#e6e4e0",
     tramWire: "#e6e4e0",
+    maglevMid: "#b0ada8",
     brtLane: "#ffffff",
     dirEast: "#ec6b6b", dirNorth: "#b583e8", dirWest: "#6aa2ea", dirSouth: "#edc54c", dirBoth: "#d6d6d6",
   },

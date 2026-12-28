@@ -143,7 +143,7 @@ export function regionSig(g: DiagramGraph, names: string[], widths: ArrayLike<nu
   all(g.key), all(g.x), all(g.y), all(g.ea), all(g.eb), all(g.on), all(g.stroke), all(widths);
   if (g.hop) all(g.hop);
   for (const l of g.lines) {
-    add(l.id), all(l.chain), all(l.stop), add(l.fast ? 1 : 0), add(l.tram ? 1 : 0), add(l.oneWay ? 1 : 0), add(l.bus ? 1 : 0), add(l.ferry ? 1 : 0);
+    add(l.id), all(l.chain), all(l.stop), add(l.middle === "hsr" ? 1 : l.middle === "maglev" ? 2 : 0), add(l.tram ? 1 : 0), add(l.oneWay ? 1 : 0), add(l.bus ? 1 : 0), add(l.ferry ? 1 : 0);
     // T-3409: a cut run's place in its line and its stubs
     if (l.from !== undefined) add(l.from);
     if (l.stubA) all(l.stubA);
@@ -248,7 +248,7 @@ export function mergeParts(parts: Part[], at: Placed[]): Part & { partOf: Int32A
       for (let q = g.first[e]; q < g.first[e + 1]; q++) on.push(g.on[q] + lb), stroke.push(g.stroke[q] + lb);
     }
     // the drawing
-    for (const l of pd.lines) d.lines.push({ colour: l.colour, fast: l.fast, tram: l.tram, oneWay: l.oneWay, bus: l.bus, ferry: l.ferry, cmds: moveCmds(l.cmds, t) });
+    for (const l of pd.lines) d.lines.push({ colour: l.colour, middle: l.middle, tram: l.tram, oneWay: l.oneWay, bus: l.bus, ferry: l.ferry, cmds: moveCmds(l.cmds, t) });
     if (pd.dot) (d.dot ??= new Uint8Array(nn)).set(pd.dot, nb);
     for (const li of pd.lineOf) d.lineOf.push(li + lb);
     for (const r of pd.ribbons) d.ribbons.push(movePairs(r, t));

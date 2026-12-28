@@ -3,7 +3,7 @@
 // station a white pill with an ink outline along an axis its lines cross, its stops where they cross it.
 // Paths are in layout units (y north), drawn through one canvas transform.
 
-import type { DiagramGraph } from "./graph";
+import type { DiagramGraph, DiagramMiddle } from "./graph";
 import type { DiagramLayout, Piece } from "./layout";
 import { atan2, DIRS8, hyp } from "./fmath";
 import type { DiagramBorders } from "./borders";
@@ -27,6 +27,7 @@ const RAIL_W = 1.0;
 /** a tram's two wires (shares from strokeWidth.ts); none drawn where the tram is under TRAM_WIRE_MIN_PX wide */
 const TRAM_WIRE_MIN_PX = 5;
 const tramWire = (theme: DiagramTheme): string => theme.wire ?? theme.ink;
+const maglevMid = (theme: DiagramTheme): string => theme.maglevMid ?? "#c6c3bf";
 /** a one-way loop's chevrons (T-2991, the map's white ones), one every CHEVRON_GAP strokes along its ribbon, its
  * arms CHEVRON_ARM strokes long, drawn from CHEVRON_MIN_PX a stroke wide */
 const CHEVRON_GAP = 5, CHEVRON_ARM = 0.34, CHEVRON_LINE = 0.15, CHEVRON_MIN_PX = 4.5, CHEVRON_COLOUR = "#ffffff";
@@ -57,7 +58,7 @@ export interface Drawing {
   casing?: number;
   /** per line its path as commands (`toPath`), built in the layout worker and posted, the Path2D made
    * on the page when first painted */
-  lines: { colour: string; fast: boolean; tram?: boolean; oneWay?: boolean; bus?: boolean; ferry?: boolean; cmds: Float64Array; path?: Path2D }[];
+  lines: { colour: string; middle?: DiagramMiddle; tram?: boolean; oneWay?: boolean; bus?: boolean; ferry?: boolean; cmds: Float64Array; path?: Path2D }[];
   /** per line, its index in the graph's lines */
   lineOf: number[];
   /** per line, its drawn ribbon sampled: x, y pairs (the names keep off them) */
@@ -496,7 +497,7 @@ export function drawing(g: DiagramGraph, lay: DiagramLayout): Drawing {
   const ribbons: Float64Array[] = [], lineOf: number[] = [], chainAt: Int32Array[] = [];
   ribs.forEach(({ r, cmds }, li) => {
     if (!cmds) return;
-    lines.push({ colour: Vs[li][0].colour, fast: !!Vs[li][0].fast, ...(Vs[li][0].tram ? { tram: true } : {}), ...(Vs[li][0].oneWay ? { oneWay: true } : {}), ...(Vs[li][0].bus ? { bus: true } : {}), ...(Vs[li][0].ferry ? { ferry: true } : {}), cmds });
+    lines.push({ colour: Vs[li][0].colour, ...(Vs[li][0].middle ? { middle: Vs[li][0].middle } : {}), ...(Vs[li][0].tram ? { tram: true } : {}), ...(Vs[li][0].oneWay ? { oneWay: true } : {}), ...(Vs[li][0].bus ? { bus: true } : {}), ...(Vs[li][0].ferry ? { ferry: true } : {}), cmds });
     ribbons.push(Float64Array.from(r.pts));
     lineOf.push(li);
     const V = Vs[li][1], at = new Int32Array(r.vi.length);
@@ -667,6 +668,8 @@ export interface DiagramTheme {
   water?: string;
   /** a tram's wires, the map's `tramWire` (T-3006) */
   wire?: string;
+  /** a maglev line's middle, the map's `maglevMid` (T-8180) */
+  maglevMid?: string;
 }
 /** the water is drawn this share of the way from the background to the map's water, so a river or coast drawn a little
  * wrong shows less (T-2516) */
@@ -771,9 +774,9 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
       }
     }
     if (l.oneWay && !thin && sw * scale >= CHEVRON_MIN_PX) chevrons(i, sw);
-    // a high-speed line: two strokes of its colour either side of a stripe of the background
-    if (l.fast && !thin) {
-      ctx.strokeStyle = theme.bg;
+    // a high-speed or maglev line: two strokes of its colour either side of a centre stripe
+    if (l.middle && !thin) {
+      ctx.strokeStyle = l.middle === "maglev" ? maglevMid(theme) : theme.bg;
       ctx.lineWidth = sw * HSR_WHITE_SHARE;
       ctx.stroke(l.path);
     }

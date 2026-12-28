@@ -231,6 +231,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform2f(u.u_ghost_min, GHOST_MIN_PX * dpr, 2 * GHOST_OUTLINE_PX * dpr);
   gl.uniform3f(u.u_hsr, interp(zoom, HSR_WIDTH), HSR_STRIPE_PX[0] * dpr, HSR_STRIPE_PX[1] * dpr);
   gl.uniform3fv(u.u_wire, rgbf(shades.tramWire));
+  gl.uniform3fv(u.u_maglev_mid, rgbf(shades.maglevMid));
   gl.uniform1f(u.u_pillar, shades === SHADES.light ? 0 : 1);
   // blueprint track (T-322): a light blue middle between two thin dark blue rails
   const { mid: bpMid, rail: bpRail } = bpRailsPx(wLine, dpr);

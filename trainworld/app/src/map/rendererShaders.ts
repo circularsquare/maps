@@ -227,6 +227,7 @@ uniform vec2 u_ghost_min;    // the ghost's least width across its rails (px), a
 uniform vec3 u_hsr;          // width multiple, track stripe and wire thresholds (device px)
 uniform float u_pillar;
 uniform vec3 u_wire;         // T-2927: a tram's wires on built track and lines (T-3006: white)
+uniform vec3 u_maglev_mid;   // a maglev line's light gray middle
 uniform float u_band;        // T-1799: how far lines sharing track are drawn side by side (0-1)
 uniform int u_band_traffic;  // 1: the Traffic view, each line its riders' width (a_wmul)
 uniform float u_band_gap;    // T-2126: px of casing between bands side by side
@@ -515,7 +516,7 @@ void main() {
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
   if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   lm = closed ? 0 : u_lane_mode;
-  bool fillGap = maglev && lm == 1 && lfm > 0.0;
+  bool fillGap = maglev && u_kind != 1 && lm == 1 && lfm > 0.0;
   bool striped = hsr || fillGap;
   casing = u_casing > 0.0;
   hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
@@ -699,16 +700,16 @@ void main() {
     v_stroke_flags |= LINE_GAP;
     v_stripe.xy = mix(vec2(e0.innerGap, 0.5 * (e0.lineWidth + cas)), vec2(e1.innerGap, 0.5 * (e1.lineWidth + cas)), u);
   }
-  // High-speed lines paint their white centre as part of the stroke itself (HSR_WHITE_SHARE of the plain double's cw,
-  // no fade or floor; T-7028 keeps one width along widened islands). One track loses its white as tracks part (T-7003).
-  if (u_kind == 1 && hsr && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
-    bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
+  // High-speed and maglev lines paint their centre stripe as part of the stroke itself (HSR_WHITE_SHARE of the plain double's cw,
+  // no fade or floor; T-7028 keeps one width along widened islands). Single HSR and all maglev lines lose the middle as tracks part (T-7003).
+  if (u_kind == 1 && (hsr || maglev) && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
+    bool hsrMid = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0;
     if (lm != 1 || hsrFill) {
       float pMid0 = lane0 > 1.0 ? strokeEnd(1.0, narrowed0).midCw : e0.midCw;
       float pMid1 = lane1 > 1.0 ? strokeEnd(1.0, narrowed1).midCw : e1.midCw;
       float solid = min(1.0, t / ${HSR_SOLID_BY});
-      float hsrK = ${HSR_WHITE_SHARE / 2} * (lfm > 0.0 ? 1.0 : 1.0 - solid);
-      v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : u_wire, 0.0);
+      float hsrK = ${HSR_WHITE_SHARE / 2} * (hsr && lfm > 0.0 ? 1.0 : 1.0 - solid);
+      v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : maglev ? u_maglev_mid : u_wire, 0.0);
       v_wire_hw = mix(hsrK * pMid0, hsrK * pMid1, u);
       if (hsrMid) {
         v_stroke_flags |= MIDDLE | (lm == 1 ? STRIPE_ONLY : 0);
@@ -733,7 +734,7 @@ void main() {
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
   // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
   // Rubber-tyred track's dark middle goes where the tram's wires go, as one stripe with no offset.
-  } else if ((tram || rubber || (maglev && (lm == 0 || lfm <= 0.0))) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
+  } else if ((tram || rubber || (maglev && u_kind != 1 && (lm == 0 || lfm <= 0.0))) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
     float hw0 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e0.lineWidth : e0.cw);
     float hw1 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e1.lineWidth : e1.cw);
     bool pairWire = builtLine && (lm == 0 || (lm == 2 && lfm <= 0.0));

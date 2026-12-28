@@ -31,6 +31,7 @@ import {
   F_CABLE,
   F_FADED,
   F_HSR,
+  F_MAGLEV,
   F_OFF,
   F_PAIR_XO,
   F_SPLIT,
@@ -885,6 +886,7 @@ export function buildLines(
     | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
     | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
     | (l.type === "cabin" ? F_CABLE : 0)
+    | (l.type === "maglev" ? F_MAGLEV : 0)
     | (splitEdge.has(e) ? F_SPLIT : 0);
   /** one stroke of line `id` along `dr` on piece `e`: the window `w0`..`w1` of the piece (`whole`: `dr` is that window, else
    * it is cut to it); the next distance along */

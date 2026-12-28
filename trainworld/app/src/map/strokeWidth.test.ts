@@ -106,7 +106,7 @@ const glsl = {
 };
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
-  smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
+  smoothstep, u_wire: 0, u_maglev_mid: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
   LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, rubber: false, maglev: false, cable: false, u_pillar: 0,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
@@ -675,11 +675,15 @@ for (let i = 180; i <= 400; i++) {
     const line = env({ kind: 1, traffic: 0, z, flags: 0, lane, mode: 0, t, G, lt: share * G, width: lineRampPx(zoom, 1, 1) });
     const cable = drawnOf({ ...line, cable: true })!, rail = drawnOf(line)!;
     assert(near(cable.lineK, CABLE_WIDTH * rail.lineK) && near(cable.loneW, CABLE_WIDTH * rail.loneW), `a line on a cable at zoom ${zoom}, lane ${lane}`);
+    const hsr = drawnOf({ ...line, hsr: 1 })!;
+    const maglev = drawnOf({ ...line, maglev: true })!;
+    const expected = lane ? hsr.wire * (1 - Math.min(1, t / HSR_SOLID_BY)) : hsr.wire;
+    assert(near(maglev.wire, expected) && !(maglev.flags & quiet.MIDDLE), `a maglev line at zoom ${zoom}, lane ${lane}`);
   }
 }
 // The page's readers of a line's width take it by its whole look: the cable's holds the tram's bit.
 for (const [look, width, line] of [
-  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, 0], [F_RUBBER, 1, 0], [F_MAGLEV, 1, 0], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
+  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, 0], [F_RUBBER, 1, 0], [F_MAGLEV, 1, F_MAGLEV], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
 ]) assert(lookWidth(look | F_BLUEPRINT) === width && lineLook(look | F_BLUEPRINT) === line, `look ${look}: width ${lookWidth(look)}, on its lines ${lineLook(look)}`);
 // T-6968: bare track (built, any kind) draws the same in Line and Traffic view at every zoom and lane mode.
 for (const k of kinds) for (let zi = 18; zi <= 40; zi++) {

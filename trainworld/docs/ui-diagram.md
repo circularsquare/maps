@@ -79,9 +79,9 @@ other over more than a pitch, nearer than their bundles' half widths together, h
 strokes moved aside until the bundles sit side by side, the way it already lies, else the way its stations
 lie (`apart`; up to 4 passes). So no line is drawn under another. A line with high-speed trains (T-817) has a
 stripe of the background colour along its middle, 0.34 of its stroke, so it reads as two thin strokes of its
-colour (T-2272; notes/T-2272.md for the maps this follows). A stroke that would be under a device px wide
+colour (T-2272; notes/T-2272.md for the maps this follows); a maglev line has a light gray middle the same width. A stroke that would be under a device px wide
 is drawn a px wide at its width's share of its opacity, at least a quarter of it, so no line vanishes far
-out; a high-speed line drawn so has no stripe (T-2408).
+out; a high-speed or maglev line drawn so has no stripe (T-2408).
 
 **Pills.** Each station's pill lies along an axis: of the four octilinear axes through its place, the
 one every line stopping there crosses, and of those the one giving the shortest pill. Where none
