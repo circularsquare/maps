@@ -3,6 +3,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{face_blueprint, face_plan, face_planned, PlatformAt, View};
+use crate::track::stubturn::Passed;
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -242,18 +243,31 @@ impl TrackApi {
         Ok(out)
     }
 
-    /// The lines whose turn passes a station `ops` builds, each with the stations it turns at there (`waited_ends`).
+    /// The pieces that the ends of single track `e` stand on.
+    pub(super) fn single_hosts(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        let net = &self.w.net;
+        [net.edge_a[e as usize], net.edge_b[e as usize]].into_iter()
+            .flat_map(|n| net.blueprint_host(n).map(|h| h.0).into_iter().chain(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)))
+            .filter(move |&o| o != e)
+    }
+
+    /// The lines whose turn passes a station or single track `ops` builds, each with the stations it turns at there
+    /// (`waited_ends`).
     pub(super) fn turned_past(&self, ops: &[Op]) -> Vec<(u32, Vec<u32>)> {
         let net = &self.w.net;
-        let built: Vec<u32> = ops.iter().filter_map(|o| match o {
-            Op::Station { node, data: Some(d) } if d.built && net.is_station(*node) && !net.station_built(*node) => Some(*node),
+        let built: Vec<Passed> = ops.iter().filter_map(|o| match o {
+            Op::Station { node, data: Some(d) } if d.built && net.is_station(*node) && !net.station_built(*node) => Some(Passed::Station(*node)),
+            Op::Edge { id, data: Some(d) } if d.built && net.edge_ok(*id) && !net.edge_built[*id as usize] && net.edge_tracks[*id as usize] == 1 => Some(Passed::Single(*id)),
             _ => None,
         }).collect();
         let mut touched: Vec<u32> = vec![];
-        for &n in &built {
-            match net.anchor_of(n) {
-                Some((e, _)) => touched.push(e),
-                None => touched.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
+        for &p in &built {
+            match p {
+                Passed::Single(e) => touched.extend(self.single_hosts(e)),
+                Passed::Station(n) => match net.anchor_of(n) {
+                    Some((e, _)) => touched.push(e),
+                    None => touched.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
+                },
             }
         }
         touched.sort_unstable();
@@ -267,33 +281,51 @@ impl TrackApi {
     /// Sketch the act `ops` onto `laid`, and with it the blueprint crossovers it brings, added to `ops`: those that the
     /// lines `turned_past` found need on the network the act leaves. On an issue nothing stays sketched.
     pub(super) fn sketch_act(&mut self, ops: &mut Vec<Op>, turned: Vec<(u32, Vec<u32>)>, laid: &mut super::crossovers::Laid) -> Result<(), Issue> {
-        let sketch = |a: &mut Self, laid: &mut super::crossovers::Laid, op: Op| match a.w.sketch(op, false) {
-            Ok(inv) => {
-                laid.sketched.push(inv);
-                Ok(())
+        let first_issue = |v: Vec<Issue>| v.into_iter().next().unwrap_or(Issue::NothingToConstruct);
+        let mut needed = vec![];
+        if !turned.is_empty() {
+            let mut plans = vec![];
+            let found = self.crossovers_brought(ops, turned, &mut plans);
+            self.w.take_back_plans(plans.into_iter().rev());
+            needed = found.map_err(first_issue)?;
+        }
+        let whole = Op::Batch(ops.clone());
+        laid.sketched.push(self.w.sketch(whole, false).map_err(first_issue)?);
+        if !needed.is_empty() {
+            let more = self.construct_ops(&needed, &[], &[]);
+            match self.w.sketch(Op::Batch(more.clone()), false) {
+                Ok(inv) => laid.sketched.push(inv),
+                Err(v) => {
+                    self.unsketch_laid(laid);
+                    return Err(first_issue(v));
+                }
             }
-            Err(v) => {
-                a.unsketch_laid(laid);
-                Err(v.into_iter().next().unwrap_or(Issue::NothingToConstruct))
-            }
-        };
-        sketch(self, laid, Op::Batch(ops.clone()))?;
+            ops.extend(more);
+        }
+        Ok(())
+    }
+
+    /// The blueprint crossovers `sketch_act` brings, found on plans of the act with the pieces cut at the junctions it
+    /// builds, as the edit cuts them: single track takes a turn away only there. The plans go in `plans`, to be taken back.
+    fn crossovers_brought(&mut self, ops: &[Op], turned: Vec<(u32, Vec<u32>)>, plans: &mut Vec<Op>) -> Result<Vec<u32>, Vec<Issue>> {
+        plans.push(self.w.apply_plan(Op::Batch(ops.to_vec()), true)?);
+        let mut brought = vec![];
         for (l, ends) in turned {
             let at_terminal = || self.line_turns(l).iter().any(|n| n.is_terminal && ends.contains(&n.station));
             if !self.w.net.line_constructed(l) || (self.runs_join(l) && !at_terminal()) {
                 continue;
             }
-            // This act's stations are built on the sketch, and the others are in nobody's way yet.
+            // What this act builds is built on the plan, and the rest is in nobody's way yet.
             let needed = self.needed_crossovers(l, &ends, View { planned_stations: false, ..View::Waiting });
             // The line needs them all, so where one would bring a move that is switched off they all wait, and the line too.
             if needed.is_empty() || self.w.net.moves_brought(needed.iter().copied(), &[]).iter().any(|g| g.off) {
                 continue;
             }
             let more = self.construct_ops(&needed, &[], &[]);
-            sketch(self, laid, Op::Batch(more.clone()))?;
-            ops.extend(more);
+            plans.push(self.w.apply_plan(Op::Batch(more), true)?);
+            brought.extend(needed);
         }
-        Ok(())
+        Ok(brought)
     }
 
     /// The one edit Construct makes of `ops`, or the issue refusing it: with them, the blueprint crossovers running lines
@@ -975,7 +1007,9 @@ impl TrackApi {
             };
             let st = plan.stations;
             let mut waited = vec![];
-            if self.turnbacks_enabled() && st.iter().any(|&s| self.w.net.node_ok(s) && !self.w.net.station_built(s)) {
+            let net = &self.w.net;
+            let planned_single = |t: &RemoveTarget| net.edge_ok(t.edge) && !net.edge_built[t.edge as usize] && net.edge_tracks[t.edge as usize] == 1;
+            if self.turnbacks_enabled() && (st.iter().any(|&s| net.node_ok(s) && !net.station_built(s)) || targets.iter().any(planned_single)) {
                 for l in self.rail_lines() {
                     waited.extend(self.waits_for(l));
                 }

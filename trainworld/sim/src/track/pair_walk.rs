@@ -6,19 +6,19 @@ pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, target
     turn_step_clear_with(net, e, w, slot, target, false)
 }
 
+/// `skip_planned`: single track not built yet stops no turn on a built piece.
 pub(super) fn turn_step_clear_with(
-    net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize), skip_bp_xo: bool,
+    net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize), skip_planned: bool,
 ) -> bool {
-    let skip = |single: u32| skip_bp_xo && single != o && !net.edge_built[single as usize] && net.edge_built[e as usize] && net.is_crossover_single(single);
-    !single_links(net, net.end_node(e, w), [(e << 1 | w, slot), (o << 1 | which as u32, s)], skip)
+    let skip = |single: u32| skip_planned && single != o && !net.edge_built[single as usize] && net.edge_built[e as usize];
+    single_links(net, net.end_node(e, w), [(e << 1 | w, slot), (o << 1 | which as u32, s)], skip).is_none()
 }
 
-/// Whether single track ending at node `n`, bar what `skip` names, links to either of `ours`: the ends there, as
+/// The first single track ending at node `n`, bar what `skip` names, that links to either of `ours`: the ends there, as
 /// (`edge << 1 | end`, slot), of the track a walk comes in on and of the one it goes on along.
-pub(super) fn single_links(net: &Network, n: u32, ours: [(u32, usize); 2], skip: impl Fn(u32) -> bool) -> bool {
+pub(super) fn single_links(net: &Network, n: u32, ours: [(u32, usize); 2], skip: impl Fn(u32) -> bool) -> Option<u32> {
     let [e, o] = ours.map(|(c, _)| c >> 1);
-    net.node_ports[n as usize].ends().iter().any(|&c| {
-        let single = c >> 1;
+    net.node_ports[n as usize].ends().iter().map(|&c| (c, c >> 1)).find(|&(c, single)| {
         let mut slots = net.line_slots(single, false);
         single != e && !skip(single) && slots.len() == 1 && slots.any(|i| {
             let w = c & 1;
@@ -29,7 +29,7 @@ pub(super) fn single_links(net: &Network, n: u32, ours: [(u32, usize); 2], skip:
             };
             links.iter().any(|x| ours.contains(x))
         })
-    })
+    }).map(|x| x.1)
 }
 
 pub(super) mod placement {

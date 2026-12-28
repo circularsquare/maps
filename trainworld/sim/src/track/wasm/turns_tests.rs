@@ -1,3 +1,4 @@
+use crate::track::stubturn::Passed;
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, edge_at, free, scenes};
@@ -1959,7 +1960,7 @@ fn t7359_both_laps_close_on_a_past_turn() {
     });
     joins.dedup();
     assert_eq!(joins, [0, 1].map(|r| ((r, cy.runs[r].len() - 1), (r, 0))), "each lap closes onto itself on a past turn");
-    assert!(stations.iter().all(|&n| n == u));
+    assert!(stations.iter().all(|&n| n == Passed::Station(u)));
 }
 
 /// Case E: First's turn runs past unbuilt U on a two-way piece between one-way ones, where the move past U is ordinary.
@@ -1980,8 +1981,8 @@ fn t7359_unbuilt_station_on_a_two_way_leg() {
     }
     assert!(a.rests_on_unbuilt(0));
     assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
-    assert_eq!(a.waited_ends(0, Some(&[u])).unwrap_or_default(), [first]);
-    assert!(a.waited_ends(0, Some(&[second])).unwrap_or_default().is_empty());
+    assert_eq!(a.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
+    assert!(a.waited_ends(0, Some(&[Passed::Station(second)])).unwrap_or_default().is_empty());
 }
 
 /// Case F: U stands on the two-way track between the crossover and the joint where First's wrong-way leg starts, so no
@@ -2001,5 +2002,5 @@ fn t7359_unbuilt_station_before_the_first_one_way_leg() {
     }
     assert!(a.rests_on_unbuilt(0));
     assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
-    assert_eq!(a.waited_ends(0, Some(&[u])).unwrap_or_default(), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
 }
