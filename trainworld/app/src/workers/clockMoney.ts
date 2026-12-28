@@ -10,7 +10,6 @@ import { trainTypeOf } from "../game/trainTypes";
 import { runFactorOf } from "../game/income";
 import { upkeepFactorOver } from "../game/regionRules";
 import { zoneCountry } from "../game/cities";
-import { nextRules } from "../game/trackBuild";
 import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
 import type { MoneyBody, RegionNow, VehiclePurchase } from "./protocol";
@@ -178,8 +177,8 @@ export function rounded<T extends object>(e: T): T {
  * entries come from a clock pulled back (T-488, minutes) or, before T-715, a clock of the game open
  * before (up to a year of running costs with no fares, charged again by each such load). The running
  * cost is worked out again on the loaded network up to where the hour ledger ends, times the whole
- * days kept over the same worked out again; under the next rules the upkeep is what those entries hold, as the fares are,
- * since its riders' part does not drain evenly and its trains' part follows the hour. Returns US$M. */
+ * days kept over the same worked out again; the upkeep is what those entries hold, as the fares are, since its riders'
+ * part does not drain evenly and its trains' part follows the hour. Returns US$M. */
 export function unsettleAfter(clockT: number): number {
   const D = ledgerDay(clockT), H = Math.floor(clockT / 3600);
   const netDays = ledgerDays(), netHours = ledgerHours();
@@ -202,9 +201,6 @@ export function unsettleAfter(clockT: number): number {
   const full = costAt(last.hour) * times;
   const end = last.hour * 3600 + 3600 * (full > 0 ? Math.min(1, last.running / full) : 1);
   const back = times * replay(Math.max(clockT, end - 86400 * 366), end); // settle's year at most
-  // T-867: published play's upkeep drains evenly, so its hours since the clock are worked out again the same way
-  const upHour = upkeepPerHour(), upEnd = last.hour * 3600 + 3600 * (upHour > 0 ? Math.min(1, (last.upkeep ?? 0) / upHour) : 0);
-  const upBack = upHour * Math.min(366 * 24, Math.max(0, upEnd - clockT) / 3600);
   const trim = (days: readonly DayLedger[], hours: readonly HourLedger[]) => {
     const later = days.filter((d) => d.day > D), laterH = hours.filter((e) => e.hour > H);
     const today = laterH.filter((e) => ledgerDay(e.hour * 3600) === D);
@@ -224,7 +220,7 @@ export function unsettleAfter(clockT: number): number {
   const nextRegions = new Map<string, { days: DayLedger[]; hours: HourLedger[] }>();
   for (const [k, r] of ledgerRegions()) { const t = trim(r.days, r.hours); nextRegions.set(k, { days: t.days, hours: t.hours }); }
   replaceLedgers(net.days, net.hours, nextRegions);
-  return back + (nextRules() ? net.upkeep : upBack) - net.fares;
+  return back + net.upkeep - net.fares;
 }
 
 /** The network's flat upkeep a game day, US$M: the track model's, which knows no countries, at its countries' prices. */

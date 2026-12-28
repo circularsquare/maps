@@ -9,7 +9,6 @@ import type { JSX } from "preact";
 import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, shortFromShown, shortLength, shortToShown, speed } from "../game/format";
 import { linking } from "../game/links";
 import { STATION_KINDS, stationKindShown, trackTypeShown } from "../game/modes";
-import { nextRules } from "../game/trackBuild";
 import { openModes } from "./ModesSheet";
 import { moneyState } from "../game/money";
 import { CLICK_MODE_COLOURS, iconInk, inkOn, levelColour, legibleOn, TRACK_TYPE_COLOURS } from "../game/palette";
@@ -207,7 +206,7 @@ function TrackBar() {
   const toggle = (k: "level" | "type" | "speed") => setOpen(open === k ? null : k);
   const typeOptions = trackTypeIcons().filter((o) => trackTypeShown(o.value));
   const pickedType = typeOptions.find((o) => o.value === tt) ?? typeOptions[0];
-  const modesGear = nextRules() && (
+  const modesGear = (
     <button class="btn icon" aria-label={t("buildTab.modesGear")} data-tip={t("buildTab.modesGear")} aria-haspopup="dialog"
       style={{ color: "var(--muted)" }} onClick={() => { setOpen(null); openModes(); }}><Icon.plus /></button>
   );

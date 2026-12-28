@@ -684,7 +684,6 @@ mod tests {
 
     #[test]
     fn t7106_spare_stands_where_its_ends_have_room() {
-        let _live = crate::track::params::live_rules_for_test();
         use super::super::capacity::ResKind;
         use super::super::params::{HIGH, TERMINUS_MARGIN_S};
         use super::super::profile;

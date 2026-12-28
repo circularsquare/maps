@@ -1,6 +1,5 @@
 // docs/track-and-service.md "Station upkeep by riders": what the clock charges for upkeep over a day is the
-// flat part plus what the lines' riders and ("Track upkeep by trains") their trains add, and a load whose clock is behind its ledgers gives back what they hold (under
-// the published rules, the flat part worked out again over the same time).
+// flat part plus what the lines' riders and ("Track upkeep by trains") their trains add, and a load whose clock is behind its ledgers gives back what they hold.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/clockMoney.test.ts
 import type { TrackApi } from "../wasm/track/sim";
 
@@ -8,7 +7,6 @@ import "../game/testBrowser";
 
 const { PERIOD_HOURS } = await import("../game/periods");
 const { DAY_KINDS } = await import("../game/days");
-const { setChannel } = await import("../game/trackBuild");
 const { cs } = await import("./clockState");
 const { saves } = await import("./slots");
 const { ledgerDays, ledgerRegions, replaceLedgers } = await import("./ledgerStore");
@@ -49,34 +47,29 @@ cs.lineShares.set(LINE, { fare: [["a", 1]], ride: [["a", 0.25], ["b", 0.75]], ru
 cs.upkeep = [["a", 1]];
 const to = (t: number) => { cs.clk = { ...cs.clk, t }; settle(); return cash; };
 
-for (const channel of ["live", "next"] as const) {
-  setChannel(channel);
-  const use = channel === "next" ? riders : riders.map(() => 0);
-  // of a train-km's $20 of running cost, $0.50 more is the track's
-  const wear = channel === "next" ? 24 * HOUR * 0.5 / 20 : 0;
-  cs.lineIncome = new Map([[LINE, everyDay(fares)]]);
-  cs.lineUse = new Map([[LINE, everyDay(use)]]);
-  replaceLedgers([], [], new Map());
-  loadLineDays({}, 0);
-  cash = 0;
-  cs.settledT = DAY0;
-  cs.partHour = DAY0 / 3600;
-  cs.partFare = cs.partCost = 0;
+// of a train-km's $20 of running cost, $0.50 more is the track's
+const wear = 24 * HOUR * 0.5 / 20;
+cs.lineIncome = new Map([[LINE, everyDay(fares)]]);
+cs.lineUse = new Map([[LINE, everyDay(riders)]]);
+replaceLedgers([], [], new Map());
+loadLineDays({}, 0);
+cs.settledT = DAY0;
+cs.partHour = DAY0 / 3600;
+cs.partFare = cs.partCost = 0;
 
-  to(DAY0 + 86400);
-  const day = ledgerDays().find((d) => d.day === 10)!;
-  assert(near(day.upkeep!, FLAT + wear + perDay(use)), `${channel}: a day's upkeep is ${day.upkeep}, want ${FLAT + wear + perDay(use)}`);
-  assert(near(day.running, RUN), `${channel}: a day's running cost is ${day.running}, want ${RUN}`);
-  assert(near(cash, perDay(fares) - RUN - day.upkeep!), `${channel}: the cash moved by ${cash}`);
-  const region = (z: string) => ledgerRegions().get(z)?.days.find((d) => d.day === 10)?.upkeep ?? 0;
-  assert(near(region("a"), FLAT + wear + 0.25 * perDay(use)) && near(region("b"), 0.75 * perDay(use)), `${channel}: by region ${region("a")}, ${region("b")}`);
-  assert(near(savedLineDays()[LINE][2], RUN / 2), `${channel}: a line's own day keeps its running cost alone`);
+to(DAY0 + 86400);
+const day = ledgerDays().find((d) => d.day === 10)!;
+assert(near(day.upkeep!, FLAT + wear + perDay(riders)), `a day's upkeep is ${day.upkeep}, want ${FLAT + wear + perDay(riders)}`);
+assert(near(day.running, RUN), `a day's running cost is ${day.running}, want ${RUN}`);
+assert(near(cash, perDay(fares) - RUN - day.upkeep!), `the cash moved by ${cash}`);
+const region = (z: string) => ledgerRegions().get(z)?.days.find((d) => d.day === 10)?.upkeep ?? 0;
+assert(near(region("a"), FLAT + wear + 0.25 * perDay(riders)) && near(region("b"), 0.75 * perDay(riders)), `by region ${region("a")}, ${region("b")}`);
+assert(near(savedLineDays()[LINE][2], RUN / 2), "a line's own day keeps its running cost alone");
 
-  // the ledgers run on from 20:00 to 05:30 the day after; a load at 19:59:59 gives all of it back
-  const at = DAY0 + 86400 + 20 * 3600, end = DAY0 + 2 * 86400 + 5.5 * 3600;
-  const before = to(at), after = to(end), back = unsettleAfter(at - 1);
-  // (running cost, and upkeep under the published rules, count the clock's own second too)
-  const want = before - after + (RUN + (channel === "live" ? FLAT : 0)) / 86400;
-  assert(near(back, want), `${channel}: a load gives back ${back}, want ${want}`);
-}
+// the ledgers run on from 20:00 to 05:30 the day after; a load at 19:59:59 gives all of it back
+const at = DAY0 + 86400 + 20 * 3600, end = DAY0 + 2 * 86400 + 5.5 * 3600;
+const before = to(at), after = to(end), back = unsettleAfter(at - 1);
+// (the running cost counts the clock's own second too)
+const want = before - after + RUN / 86400;
+assert(near(back, want), `a load gives back ${back}, want ${want}`);
 console.log("clockMoney.test: ok");

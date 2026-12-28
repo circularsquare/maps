@@ -303,15 +303,11 @@ export const wearRate = (type: "train" | "tram", m: { economy: number }): string
   const wear: number = TRAIN_TYPES[type].wearTrainKm;
   return wear > 0 ? moneyWhole(perDistance(wear * m.economy)) : "";
 };
-/** T-1838, T-1931, T-2619, T-2676: the Upkeep row's hover, seven lines: "$50k per km of viaduct per day", "Ground 0.7x", "Cut and cover 2.0x", "Bored tunnel 2.6x", "$50k per station per day", "$200k underground", "High speed rail 1.5x"; where upkeep follows use, high-speed track's own price ("$55k per km of viaduct per day") and a last line of what trains pay. */
-export function upkeepLines(m: UpkeepRates & { upkeepHsr: number; upkeepRider: number }): string {
-  const v = { unit: distUnit(), station: money(m.upkeepStation * m.economy), under: money(m.upkeepStationUnder * m.economy) };
-  if (m.upkeepRider > 0) {
-    const flat = (rate: number) => flatRate(TRACK_SPECS.regular, rate);
-    const own = { ...m, upkeepViaductKm: flat(m.upkeepViaductKm) }, mult = (rate: number) => upkeepMult(flat(rate), own);
-    return t("format.upkeepLinesRiders", { ...v, viaduct: trackRate(own.upkeepViaductKm, m), ground: mult(m.upkeepTrackKm), cut: mult(m.upkeepCutKm), bored: mult(m.upkeepBoredKm), rider: smallMoney(m.upkeepRider * m.economy), hsr: trackRate(flatRate(TRACK_SPECS.highSpeed, m.upkeepViaductKm), m), train: wearRate("train", m), tram: wearRate("tram", m) });
-  }
-  return t("format.upkeepLines", { ...v, viaduct: money(perDistance(m.upkeepViaductKm * m.economy)), ground: upkeepMult(m.upkeepTrackKm, m), cut: upkeepMult(m.upkeepCutKm, m), bored: upkeepMult(m.upkeepBoredKm, m), hsr: m.upkeepHsr });
+/** T-1838, T-1931, T-2619, T-2676: the Upkeep row's hover, seven lines: "$30k per km of viaduct per day", "Ground 0.5x", "Cut and cover 2.7x", "Bored tunnel 3.7x", "$10k per station per day", "$40k underground", high-speed track's own price ("$55k per km of viaduct per day") and a last line of what trains pay. */
+export function upkeepLines(m: UpkeepRates & { upkeepRider: number }): string {
+  const flat = (rate: number) => flatRate(TRACK_SPECS.regular, rate);
+  const own = { ...m, upkeepViaductKm: flat(m.upkeepViaductKm) }, mult = (rate: number) => upkeepMult(flat(rate), own);
+  return t("format.upkeepLinesRiders", { unit: distUnit(), station: money(m.upkeepStation * m.economy), under: money(m.upkeepStationUnder * m.economy), viaduct: trackRate(own.upkeepViaductKm, m), ground: mult(m.upkeepTrackKm), cut: mult(m.upkeepCutKm), bored: mult(m.upkeepBoredKm), rider: smallMoney(m.upkeepRider * m.economy), hsr: trackRate(flatRate(TRACK_SPECS.highSpeed, m.upkeepViaductKm), m), train: wearRate("train", m), tram: wearRate("tram", m) });
 }
 /** T-2006, T-2676: the elevation hovers' line, "0.7x upkeep"; `mult` is the level's upkeep over a viaduct's, written (`ui/trackPrice.ts` `upkeepAt`). */
 export function levelUpkeepLine(mult: string): string {

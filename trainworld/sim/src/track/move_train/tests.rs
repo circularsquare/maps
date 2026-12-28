@@ -388,7 +388,6 @@ fn run_secs(w: &TrackWorld, t: Train) -> f64 {
 /// Resetting the local's moved trains takes the express back too, on any date, and leaves the express's weekend moves.
 #[test]
 fn a_local_moves_the_express_timed_behind_it() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut w, _, local, express) = shinkansen();
     for (id, h) in [(local, HL), (express, HX)] {
         set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
@@ -671,7 +670,6 @@ fn a_stored_move_past_midnight_runs_before_it() {
 ///    jumping a headway in `hand_over`.
 #[test]
 fn a_moved_local_keeps_its_own_waits() {
-    let _live = crate::track::params::live_rules_for_test();
     let setup = |hl: f32, hx: f32| {
         let (mut w, n, local, express) = shinkansen();
         for (id, h) in [(local, hl), (express, hx)] {

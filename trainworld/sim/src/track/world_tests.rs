@@ -247,7 +247,6 @@ mod circle_tests {
 
     #[test]
     fn a_stale_saved_weekend_rate_is_settled_at_load() {
-        let _live = crate::track::params::live_rules_for_test();
         use crate::track::save::{decode, encode};
         let reload = |w: &TrackWorld| TrackWorld::new(decode(&encode(&w.net)).unwrap());
         let (mut w, local, express) = weekend_express();

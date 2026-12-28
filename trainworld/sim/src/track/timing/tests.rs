@@ -716,7 +716,6 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
 /// each moved train whose own waits leave it short of its next departure runs the slot's timetable (`floor`).
 #[test]
 fn a_run_moved_whole_makes_its_next_departures() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut w, n, local, express) = shinkansen();
     for (id, h) in [(local, 30.0f32), (express, 10.0)] {
         set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);

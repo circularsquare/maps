@@ -289,7 +289,6 @@ fn headway_lines_follow_their_round_trip() {
 /// T-817: high-speed trains per line, their own fleet, prices, running costs and saves.
 #[test]
 fn high_speed_trains_are_a_fleet_of_their_own() {
-    let _live = crate::track::params::live_rules_for_test();
     let mut a = api();
     a.set_cash(1e6);
     a.set_route_hsr(true);
@@ -313,7 +312,7 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert_eq!((a.fleet(), a.fleets()[1], cars_needed(&a.w)[1]), (need, 0, 0));
     let slow = a.stop_times(id, 0, 0)[1];
     let speeds = a.line_stretch_speeds(id);
-    assert!((speeds[0] - 160.0).abs() < 1e-6 && (speeds[1] - 160.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
+    assert!((speeds[0] - 140.0).abs() < 1e-6 && (speeds[1] - 140.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
     // choosing high-speed trains buys the cars at 3.75 each; the ordinary ones stay as spares
     let cash = a.cash();
     assert_eq!(a.set_line_type(id, TrainType::HighSpeed as u8), 0, "{}", a.issues());
@@ -511,17 +510,16 @@ fn t7883_cabins_go_round_at_both_ends() {
 /// T-7691, docs/track-and-service.md "Trains and lines": what each type of train has, in numbers.
 #[test]
 fn t7691_type_rows_hold_todays_values() {
-    let _live = crate::track::params::live_rules_for_test();
     let rows = [
-        (TrainType::Train, 160.0, 1.0, 0.9, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
-        (TrainType::HighSpeed, 320.0, 1.0, 0.9, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
-        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
+        (TrainType::Train, 140.0, 1.0, 0.9, 30.0, 180.0, 0.9375, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
+        (TrainType::HighSpeed, 320.0, 0.8, 0.9, 60.0, 180.0, 0.875, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
+        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 0.75, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
         (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, Some(TrackKind::Monorail)),
         // they run on train track with a top speed and longest train of their own
         (TrainType::Metro, 100.0, 1.2, 0.9, 25.0, 180.0, 1.0, 12, None, 4.0, 2.5, 0, 2.5, None),
         (TrainType::Intercity, 160.0, 0.9, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.0, 0, 2.5, None),
-        (TrainType::SmallBoat, 65.0, 0.15, 0.15, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
-        (TrainType::MediumBoat, 45.0, 0.15, 0.15, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
+        (TrainType::SmallBoat, 65.0, 0.25, 0.25, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
+        (TrainType::MediumBoat, 45.0, 0.2, 0.2, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
         (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
         (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 3.5, 9, 2.5, Some(TrackKind::RubberTyred)),
         (TrainType::Cabin, 21.6, 1.0, 1.0, 30.0, 60.0, 10.0 / 240.0, 1, None, 0.3, 0.0, 10, 0.1, Some(TrackKind::Cable)),
@@ -535,16 +533,12 @@ fn t7691_type_rows_hold_todays_values() {
         assert_eq!((s.run_train_km, s.run_car_km), (run_train_km, run_car_km), "{t:?}");
         assert_eq!((s.fleet, FLEET_ROWS[s.fleet].price), (fleet, car_price), "{t:?}");
         if let Some(track) = track {
-            assert_eq!(s.top_kmh, track.spec().v_cap_kmh, "{t:?} against its track's cap");
+            let under = if t == TrainType::Train { 20.0 } else { 0.0 };
+            assert_eq!(s.top_kmh + under, track.spec().v_cap_kmh, "{t:?} against its track's cap");
             assert_eq!(s.max_cars as u16 * CAR_LEN as u16, track.spec().platform.1, "{t:?} against its track's longest platform");
         }
     }
-    let _next = crate::track::params::next_rules_for_test();
-    let boats = [TrainType::SmallBoat, TrainType::MediumBoat, TrainType::LargeBoat];
-    assert_eq!(boats.map(|t| (t.spec().accel, t.spec().brake)), [(0.25, 0.25), (0.2, 0.2), (0.15, 0.15)]);
-    let trains = [TrainType::Train, TrainType::HighSpeed].map(TrainType::spec);
-    assert_eq!(trains.map(|s| (s.top_kmh, s.accel, s.dwell_s, s.riders_scale)), [(140.0, 1.0, 30.0, 0.9375), (320.0, 0.8, 60.0, 0.875)]);
-    // T-7997: what each pays the track per train-km under the next rules, nothing by water or cable
+    // T-7997: what each pays the track per train-km, nothing by water or cable
     assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]);
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);

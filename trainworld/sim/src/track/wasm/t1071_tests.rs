@@ -687,7 +687,6 @@ fn t7517_lost_room_cuts_every_line_alike_and_undo_puts_it_back() {
 
 #[test]
 fn t7517_a_line_rerouted_onto_full_track_takes_nothing() {
-    let _live = crate::track::params::live_rules_for_test();
     let (mut a, x, stops) = long_line();
     // `b` runs on the short stretch only, and the first line fills the rest
     run_every(&mut a, x, vec![600; 3]);

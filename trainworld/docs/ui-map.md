@@ -999,15 +999,15 @@ those who got on, less the load carried on.
     running line (and no other kind of edit since the last settled state) the note shows at once the
     profit row alone, as an estimate: "Estimated −$5.3M profit/day" in muted text (`--muted`, the arrow
     grey, never red or green), no trips row and no line bullets. The hover gives its parts for the
-    day shown, "Running cost +$9.6M per weekday" over "Fares about +$4.3M per weekday", and under the
-    next rules "Upkeep about +$320k per weekday" (T-7996); a part under $500 is left out. Running cost is the lines' a weekday (`runningADay`) against the last settled
+    day shown, "Running cost +$9.6M per weekday" over "Fares about +$4.3M per weekday", and
+    "Upkeep about +$320k per weekday" (T-7996); a part under $500 is left out. Running cost is the lines' a weekday (`runningADay`) against the last settled
     state's, exact. Fares are that state's, plus the wait term: each boarding waits half the headway,
     so a period's riders change by boardings x (exp(e x change in wait) - 1) on each line whose trains
     an hour changed (a line left with no trains loses its riders), e being `DemandView.fareSense.local`
     per minute over the rail trips (the minutes a fare dollar costs are the boardings' mean over the
     lines' countries), and each rider gained or lost pays the network's mean fare a trip, and adds
-    what the line's own riders add to station upkeep a boarding (nothing in published play). What the trains
-    pay towards the track (T-7997, nothing in published play) is exact, as running cost is. A cars edit
+    what the line's own riders add to station upkeep a boarding. What the trains
+    pay towards the track (T-7997) is exact, as running cost is. A cars edit
     moves no wait, so its estimate is running cost alone. The estimate is read against the last settled
     state, so edits add up and a line's early local result does not move it. It stays, and follows
     the network, while demand settles, with no 8 s limit; the settled note then replaces it, its profit
