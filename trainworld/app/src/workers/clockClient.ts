@@ -229,6 +229,11 @@ let netAheadSink: ((key: string, saved: boolean) => void) | null = null;
 export function onNetAhead(f: (key: string, saved: boolean) => void) {
   netAheadSink = f;
 }
+let linesNumberedSink: ((repair: boolean) => void) | null = null;
+/** Call `f` just before `numberedAt` moves, so nothing reads the figures in hand under the new line numbers. */
+export function onLinesNumbered(f: (repair: boolean) => void) {
+  linesNumberedSink = f;
+}
 
 
 type StateKind = "load" | "redraw" | "network" | "state";
@@ -623,11 +628,10 @@ export class ClockClient {
     current = this;
     setClockHost(this);
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
-    const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), () => gameStamp.peek());
+    const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), gameStamp);
     const fed = attachDemandFeed((msg) => this.post(msg), gameStamp);
     this.sendClock = feeds.sendClock;
     this.forgetSent = () => { feeds.forgetSent(); fed.forget(); };
-    this.resendFigures = () => { feeds.resendFigures(); fed.resend(); };
     this.onWorked = fed.onWorked;
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
@@ -657,7 +661,6 @@ export class ClockClient {
   private testPage = false;
   private sendClock = () => {};
   private forgetSent = () => {};
-  private resendFigures = () => {};
   private onWorked = (_msg: WorkedFigures) => {};
   /** T-895: the next game loaded was opened by the player, so the camera fits its network (`fitView`) */
   private fitNext = false;
@@ -1265,11 +1268,9 @@ export class ClockClient {
         tool.value = "select";
         lineDraft.value = { line: null, stops: [] };
         this.forgetSent();
-        // T-715: the clock the hold above sent is the old game's, which the worker ignores; T-5494: the figures sent again
-        // after it carry the new game's stamp
-        if (msg.game !== gameStamp.peek() && !msg.sameNumbers) numberedAt.value = msg.game;
-        gameStamp.value = msg.game;
-        if (msg.reason === "rebuilt") this.resendFigures(); // T-2848: only here; a real load would send the last game's
+        // T-715: the clock the hold above sent is the old game's, which the worker ignores
+        if (msg.game !== gameStamp.peek() && !msg.sameNumbers) { linesNumberedSink?.(msg.reason === "rebuilt"); numberedAt.value = msg.game; }
+        gameStamp.value = msg.game; // (the feeds send the figures shown again under it)
         pendingClear();
         clock.set(msg.clock);
         if (msg.from === "file") say(t("clockClient.loaded", { day: Math.floor(msg.clock / 86400) }));

@@ -358,6 +358,13 @@ export class DemandClientSolve {
     return true;
   }
 
+  /** The workers stop `s`, so what waits for them (a pack to open) goes on: a solve of no zone, without the barrier, ends
+   * the one under way at its next look. */
+  endWork(s: Solve) {
+    const version = ++this.h.version, { net, ids } = packService(s.svc);
+    for (const w of this.h.workers) w.postMessage({ kind: "solve", version, net, ids, rounds: ROUNDS, only: [] } satisfies ToDemand);
+  }
+
   /** A solve to every worker, each solving worker told its part of the origins (T-1543). */
   private postSolve(job: Extract<ToDemand, { kind: "solve" }>) {
     const msg = { ...job, onScreen: this.h.pub.onScreen() };

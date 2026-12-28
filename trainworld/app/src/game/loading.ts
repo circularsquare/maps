@@ -143,20 +143,15 @@ export const quietLoad = signal(false);
 effect(() => { if (gameReady.value || demandIdle.value) quietLoad.value = false; });
 /** T-1051: the map shows only the basemap: behind the start menu, and while a game opens, so its shade, circles and cities
  * arrive in one step. Not while demand has nothing to load (demandIdle). */
-export const mapBlank = computed(() => choosing.value || (!gameReady.value && !demandIdle.value && !viewFigures.value && !quietLoad.value));
+export const mapBlank = computed(() => choosing.value || (!gameReady.value && !demandIdle.value && !stateIn.value && !quietLoad.value));
 /** T-1533: the map shows the game being loaded, behind the card while the clock waits for the final. */
-const viewFigures = signal(false);
-/** counts the loads, so the demand client tells figures of this load from the last game's */
+const stateIn = signal(false);
+/** counts the loads (demand's focus pool and kept downloads are one load's) */
 export const gameLoadSeq = signal(0);
-/** the zone in view's first figures of this load are in (a cached result, a rough solve's, an estimate) */
-export function viewFiguresIn() {
-  viewFigures.value = true;
-}
-/** T-7914: a whole state of the opened game is on the page (workers/clockClient.ts). The first game opened in this tab shows from
- * then, its figures still to come: a save still loading is a game in use. A later one waits for its figures, since what the
- * page still holds until then is the last game's. */
+/** T-7914: a whole state of the opened game is on the page (workers/clockClient.ts): the map shows it from then, its figures
+ * still to come. A save still loading is a game in use. */
 export function gameStateIn() {
-  if (gameLoadSeq.peek() <= 1) viewFigures.value = true;
+  stateIn.value = true;
 }
 
 /** The clock waits for the next game's demand: set at startup and by every whole-game load. */
@@ -182,7 +177,7 @@ export function startGameWait(key: string, choice?: { slot?: string; newGame?: b
   converting = null;
   cardDismissed.value = false;
   gameReady.value = false;
-  viewFigures.value = false;
+  stateIn.value = false;
   gameLoadSeq.value++;
   markAlive(); // the quiet counts from the pick
 }
@@ -194,7 +189,7 @@ export function holdForGameLoad(key?: string, quiet = false) {
   cardDismissed.value = false;
   gameReady.value = false;
   quietLoad.value = quiet;
-  if (!holdArmed) { viewFigures.value = false; gameLoadSeq.value++; }
+  if (!holdArmed) { stateIn.value = false; gameLoadSeq.value++; }
   wait = holdArmed ? { ...wait, key: key ?? wait.key } : { seq: wait.seq + 1, since: performance.now(), key: key ?? "last" };
   holdArmed = true;
   clock?.setHeld(true);

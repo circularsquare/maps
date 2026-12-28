@@ -13,7 +13,7 @@ const RULE = "DECISIONS.md 2026-12-23 (Anita, T-7552): a city's bubbles show wit
 const fail = (what: string): never => { throw new Error(`${what}\n${RULE}`); };
 
 const { activeCity, CITIES, viewedZone } = await import("./cities");
-const { demandByDay, figuresKept, setDemandQueries } = await import("./demand");
+const { demandByDay, noDays, setDemandQueries } = await import("./demand");
 const { startup, takeGameLoadHold, zoneFailures } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
 const { display, selection, shownDay, tool } = await import("./ui");
@@ -617,7 +617,7 @@ for (const city of [VIEW, BESIDE]) {
   if (asked.includes(BESIDE)) throw new Error("An inactive city's copy was asked for");
   setInactive([]);
 }
-// A same-city load keeps the old days on the page while both drawings wait for cells.
+// A load numbers the lines again: both drawings follow the figures on the page, which demand keeps or empties as its network comes.
 {
   const { numberedAt } = await import("../workers/clockSaves");
   const { startCommuterView, commuterStats } = await import("../map/commuterView");
@@ -646,43 +646,44 @@ for (const city of [VIEW, BESIDE]) {
   await new Promise((resolve) => realTimeout(resolve, 0));
   if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("Missing focus or nearby drawing before a load");
   if ([VIEW, BESIDE].some((id) => cityBubbles.get(id)?.asking() !== null)) fail("The old modes have yet to reach draw");
+  const show = (version: number) => { demandByDay.value = noDays().map((d) => ({ ...d, view: { ...view, version } })); };
   asks.length = 0;
-  numberedAt.value++;
-  display.value = { ...display.peek(), dayShown: "saturday" };
-  await onlyGray("The new game asked for the old game's bubbles");
-  figuresKept.value++;
-  if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("Demand kept the figures but the map stayed empty");
-  asks.length = 0;
-  numberedAt.value++;
-  await onlyGray("A second game inherited kept figures");
-  demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view, version: view.version + 1 } }));
+  show(view.version + 1);
   if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("New figures never reached the map");
 
-  // A game's kept result can show before its lines are numbered: its network's arrival says whose figures they are.
+  // docs/demand-runtime.md "Whose figures they are"
+  const { DemandClientPublish } = await import("../workers/demandClientPublish");
   const { DemandClient } = await import("../workers/demandClient");
   const { keyOf, serviceFromSnapshot } = await import("../workers/demandClientCores");
   const { holdForGameLoad, loadComplete } = await import("./loading");
   const network = (base: number): NetworkSnapshot => ({ version: 1, city: VIEW, stations: [], lines: [], fare: { base, perKm: 0 } });
   const lax = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => (k in t ? t[k as keyof T] : () => {}) });
-  const open = async (arrives: NetworkSnapshot) => {
+  /** a game opens over the figures of `network(1)`: this game's kept result (`kept`), or the last game's */
+  const open = (kept: boolean) => {
     const svc = serviceFromSnapshot(network(1));
+    show(view.version + 2);
+    const page = Object.assign(Object.create(DemandClient.prototype) as object, {
+      status: "ready", lastKey: kept ? "" : keyOf(svc), version: 0, hold: null, waiting: null, inHand: null, log: [],
+      cache: lax({ early: kept ? { svc, key: keyOf(svc), shown: true } : null, loadKey: null, cacheOn: true, cacheShown: () => kept, numbered: () => kept }),
+      packs: lax({ ahead: null }), bars: lax({ job: null }), levels: lax({}), asides: lax({}), memCtrl: lax({}),
+    }) as unknown as InstanceType<typeof DemandClient>;
+    Object.assign(page, { pub: new DemandClientPublish(page) });
     holdForGameLoad();
     asks.length = 0;
+    page.linesNumbered(false);
     numberedAt.value++;
-    await onlyGray("Figures drawn before anything said they are this game's");
-    const page = Object.assign(Object.create(DemandClient.prototype) as object, {
-      status: "ready", lastKey: "", version: 0, hold: null, waiting: null, inHand: null, log: [],
-      cache: lax({ early: { svc, key: keyOf(svc), shown: true }, loadKey: null, cacheOn: true, cacheShown: () => true }),
-      packs: lax({ ahead: null }), pub: lax({ netWorld: new WeakMap(), uncovered: [], pushed: new Map() }), bars: lax({ job: null }),
-      levels: lax({}), asides: lax({}), memCtrl: lax({}),
-    }) as unknown as InstanceType<typeof DemandClient>;
-    page.submitNetwork(arrives);
-    loadComplete();
+    return (arrives: NetworkSnapshot) => { page.submitNetwork(arrives); loadComplete(); };
   };
-  await open(network(2));
-  await onlyGray("Another network's kept figures were taken for this game's");
-  await open(network(1));
+  const other = open(false);
+  await onlyGray("The new game asked for the old game's bubbles");
+  other(network(2));
+  await onlyGray("Another network's figures were taken for this game's");
+  open(false)(network(1));
+  if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("The same network's figures did not come back");
+  const kept = open(true);
   if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("No bubbles over a kept result shown before the game's lines were numbered");
+  kept(network(1));
+  if (!demandByDay.peek()[0].view) fail("A kept result went as its own network came");
   display.value = { ...display.peek(), commuters: false };
 
   // One cell is one disc. Transfer the arrays as the worker does so a second visit catches detached buffers.

@@ -313,9 +313,7 @@ errands and leisure, and other trips per cell. The split, sizes and hover stay t
 An end without a saved split starts gray. Switching back to mode colours uses the latest available legs by mode.
 
 If the cells are still loading, the drawing retries. A different cell count invalidates the entry. The oldest entries
-go first at the [byte limit](memory-breakdown.md#major-in-memory-caches). On a game change, the map waits for demand
-to publish new days or confirm that the figures in hand are this game's (`figuresKept`, `map/gameDemand.ts`): those of
-the same network loaded again, or its kept result, which can show before the game's lines are numbered.
+go first at the [byte limit](memory-breakdown.md#major-in-memory-caches).
 
 Without those legs or bubbles on screen, if the full answer is still missing after 1 s, `firstModes` asks the aux
 worker alone for the city's trips with no train in them, from its bare copy, opened for this beside the zone's other
@@ -341,6 +339,16 @@ The station and trip tools use the same first drawing and retry rules as the bub
 help](ui-building.md)). Trip snapping uses only the focused zone. The helper copy stays open until the last reader has
 its full answer or stops. An attraction's hover says its transit share is still being calculated while it waits for
 its zone's, including when a bare answer has no share.
+
+## Whose figures they are
+
+The figures shown belong to one numbering of one game's lines. As the lines are numbered again (a load, or a repair after
+a crash; never a side switch), the figures in hand are put away in the same moment, so what reads them checks nothing.
+Their network comes a moment later: if it is the one they were worked out for, they come back; otherwise they go, and
+their solve is stopped. A game's kept result shown before its lines are numbered is in the new numbers already and stays
+for that one numbering (the next load or repair drops it); the last game's figures and solve go as it shows. It is not
+shown for the network in hand, whose figures come back. All of it is in `workers/demandClientPublish.ts` (`putAway`,
+`judgeAway`, `forgetFigures`). The clock worker gets the figures shown again under each new `gameStamp`.
 
 ## Clusters
 

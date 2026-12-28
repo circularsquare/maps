@@ -480,7 +480,7 @@ async function dispatch(msg: ToClock) {
   if (!cs.api) return failAnswer(msg, []);
   // T-3734: a message made in a game no longer in hand (a queued stop edit) is dropped here; an edit is
   // answered as refused with nothing to say, so nothing waits on it
-  if ((msg.kind === "edit" || msg.kind === "demandFeed" || msg.kind === "trafficWidths") && msg.game !== undefined && msg.game !== game) {
+  if ((msg.kind === "edit" || msg.kind === "demandFeed" || msg.kind === "riders" || msg.kind === "transfers" || msg.kind === "trafficWidths") && msg.game !== undefined && msg.game !== game) {
     if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
     return;
   }
