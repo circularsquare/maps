@@ -270,6 +270,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind
   - Context: {after:T-7883} Cable stage 5, notes/T-7883-trips-plan.md. The trip model takes any vehicle of 120 riders or fewer for a bus, so a 10-rider cabin gets a bus's 2 minute least wait. Also after T-8043, which reads the packed network's keys by name.
   - Goal: The game sends one kind per line, cabins wait and fill as designed, and no existing line's figures move.
+  - Other: Plan: notes/T-7883-trips-plan.md
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
@@ -458,8 +459,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8126 [P3] {L:track-rework} A stop's station choices follow a new station nearby
   - Context: By reading, on master too (T-8116): which station a stop uses can change when a station is placed nearby, but line_stamp doesn't hold those choices, so the open line's panel keeps the old list until another edit. Putting line_stop_picks in the stamp made edits on the big save 4 times dearer.
   - Goal: A new nearby station shows in the stop's choices at once, with no search per line on every edit
-- T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms
-  - Context: Dale X, 12-27, probably 0.5.2.1: at Xinzhuang trains call at one platform, turn behind the station and call at the other, but leave empty and fill from the second stop (305 departures, 0 boardings). Likely the second visit an end click adds (notes/T-7911.md); T-8050 stops that for new lines. Not reproduced. notes/player-sweep-2026-12-28.md.
+- T-8157 [P2] {L:track-rework} Riders board where trains call at both end platforms (taking, 2026-12-28, agent t8157)
+  - Context: Dale X, 12-27, read from his save: where trains turn past the station they stand at the arrival platform, then at the other. Boarding marks are read at the arrival platform only, so 'disembarking only' there closes the departure too: 14 ends. The fix opens 13; line 5 at Xinzhuang keeps a mark from T-8160's bug. Plan: notes/T-8157-plan.md
   - Goal: Riders board at such an end, also on lines already built so, and its boardings count shows them
 - T-8160 [P2] {L:track-rework} Boarding only for one line leaves the others alone
   - Context: Anita, 12-28: 'yeah boardong only should change juts that line.' Three players: setting it in one line's panel also changes the other lines stopping there. Two settings exist: the station's platform edges (T-3977) and the line's own stop (T-4013); see which one the panel's switch writes. Needs a short plan.
