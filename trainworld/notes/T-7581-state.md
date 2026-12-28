@@ -10,7 +10,7 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - (closed) a-2026-12-28-20, the texts of the message an old game shows under 0.6 (T-7985): "yes all fine except, though i didnt realize metro lines cost more to run. is that really true? i thought the main tradeoff is like "Metro trains have faster acceleration but lower top speeds.""
 - (closed) a-2026-12-28-39, Metro's running cost: "lets just mention the speed tradeoff. can keep metro running cost  as is". Metro stays $2.50 a car and rubber-tired metro $3.50; don't ask again. The offer's new text is in notes/T-7985-plan.md.
 - (closed) a-2026-12-28-21 and -55, maglev: the gray between its tracks stays, and zoomed out its lines get a light gray middle (T-8180, notes/T-7581-maglev-line-plan.md). T-8181: cables straight between towers (notes/T-8181-plan.md).
-- (closed) running costs go up $0.50 a car-km, all but maglev: notes/T-7581-running-costs.md, waits for a task id.
+- (closed) running costs go up $0.50 a car-km, all but maglev: notes/T-7581-running-costs.md, T-8182.
 - Anita, 12-28: "we're nowhere near publishing... you dont have to worry about publishing." Leave publishing out of plans and messages to her.
 
 **With the orchestrator** (its notes/handoff.md is the newer word on any of these)
@@ -18,7 +18,10 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - T-7883 cable stage 4 (notes/T-7883-bar-plan.md), by Astra: T-7302, T-8106 and T-8115 are on master now; it still waits for t7249 (planned platforms) to be done with `protocolState.ts`. Starts with a picture of towers at clicks. Questions about the plan come here.
 - After T-8002: T-8137 (monorail holds 130) and T-7985 (the message in old games; it also shares files with t3654). T-7985 is no longer held on her word: she answered on High speed lines 12-28 and the plan is rewritten and checked.
 - T-8158 with T-8159, maglev's ramps (notes/T-8158-plan.md): coded, not reviewed. Its one failing test is settled in the plan, point 8 of "What changes": the test is right, `station_room` on master scales a ground length by the map's stretch. The fix is one line.
-- Then T-8151, cable stage 5 (notes/T-7883-trips-plan.md), after T-7883 and T-8043; last T-8152, stage 6, docs and wiki (notes/T-7883-wiki-plan.md), after T-8151, T-8002 and T-8137. T-8117, cable car texts, after T-7883.
+- T-8151, cable stage 5, is finished and in the 17:15 landing (12-28). Central Park: 35,570 rides a day as a bus, 37,217 as a cable car; the
+  wait 120 to 19.6 s; about 920 riders an hour each way with 12 cabins; the middle stop turns some away in the evening.
+- Order now: T-8180 (being built), T-8182 with T-8137 once T-8144 is on master, then T-8181. T-8152, the wiki (notes/T-7883-wiki-plan.md, file
+  list ready), after T-8151 and T-8137, never beside T-8181 (both change CABLE_TRACK). T-8117, cable car texts, after T-8171.
 
 **Changelog for 0.6** (12-28): the groups "new modes!" (c104) and "train, tram and ferry changes" (c095) are in changelog/next.json, by newmodes, 13 lines. T-7985 adds its own under c104. A number that changes before 0.6 changes its line too. Anita sees them with the whole changelog before the release.
 
