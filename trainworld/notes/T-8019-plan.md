@@ -1,5 +1,7 @@
 # T-8019: why three saves open with a track check banner
 
+**Call made mid-build, 12-28 12:24 (orchestrator, to t8019):** The gap at Boston is closed, but look at your boston-tree.png: gray track strokes lie on top of the orange line on both leads, and a third gray stub runs between them where the single track used to end. Neither belongs there. Compare with an ordinary place where a single track joins a double at the same zoom (18) with a line on it: this merge should look the same, with the line over its rails and no leftover stub. Find why it differs (the draw order or which rows count as covered by a line; whether the old end of the single is still drawn), fix it in the shared rule and not for this case, then one new Boston picture and the checks your change needs. If ordinary merges look like this too on master, change nothing and send a picture of one. Report in 12 lines with Fate.
+
 **Proposal: build the Boston one (a 4 m gap in a line, seen at zoom 17). Close Caracas and Sao Paulo after one look each.**
 Read on master with the sim already built (12-28 02:45) and a scratch script that opens the save and runs the page's own `i5Breaks`. The game was not opened.
 
