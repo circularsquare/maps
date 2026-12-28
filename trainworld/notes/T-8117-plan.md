@@ -6,6 +6,12 @@ Written against master 2342972ea plus stage 4 of `notes/T-7883-bar-plan.md`. Fro
 - "A fifth noun can't just be added" is out of date. Since T-7674 (7eb46d2f7), `other` stands for exactly one kind, `checks/i18n.mjs` faults a text that leaves a kind unnamed, and the dev game logs an error when a text shows for a kind it doesn't word.
 - A cable line does have Exact schedules and "Use exact stops" on master: the app hides them only for buses and ferries, and the sim refuses only those. So this plan words them (question 2).
 
+## Decided 12-28 (New modes), overrides the rest
+
+- Stage 4 (notes/T-7883-bar-plan.md section 7) leaves these out on cable car lines: the length row, Exact schedules, "Use exact stops"; the sim refuses the last two. So the ten exact texts drop out (point 9), and lineInspector.trainLength, .trainLengthLabel with the running cost line in that hover (point 7's TrainLength).
+- schedule.limit needs no cabin case if only the 12 s gap can limit a cable line: stage 4 words that itself (schedule.limitCable). The builder confirms it by reading.
+- Cable cars keep sharing the train's line shape (point 3 stands). "train" on tram lines in Exact schedules is a separate small task.
+
 ## 1. Simplest model
 **Invariant: every text that names what a line runs takes `{vehicle}` from `vehicleOf` or `stationVehicle`, and every such text a cable line can show names `cabin`.**
 - Add `"cabin"` to `VEHICLES`. The check then lists the 39 texts worded for every kind.

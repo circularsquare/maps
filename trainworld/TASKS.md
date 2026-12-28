@@ -269,6 +269,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8122 [P3] {L:other-modes} The wiki's advice on long high-speed lines still holds
   - Context: wiki/fares.md says 16 cars every ten minutes from Tokyo to Osaka lose money and 5 to 8 cars profit. Written before the 0.6 upkeep and train prices, so a player following it may lose money. Before 0.6. notes/T-8071.md.
   - Goal: The advice matches the 0.6 figures, or goes
+- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
+  - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
+  - Goal: A tram line's exact schedule says trams, in every language
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
