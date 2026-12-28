@@ -5,7 +5,7 @@
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
 3. The Friends tab is one more view of Community's own browser, so the cards and the opened network need no changes. The request dot needs no route of its own: the count rides on `/trainworld/me`.
 
-Checked on 2026-12-28 by reading shonei-server at `efc018b` and today's game code. Nothing was built or run. Find each place by its function name; line numbers are where it was that day.
+Checked on 2026-12-28 by reading shonei-server at `efc018b` and today's game code. Nothing was built or run. A second model's six faults (`notes/T-3850-check4.md`) were checked against the server's code the same day: all six hold, and one rule, "What someone is to me", settles the first five. Find each place by its function name; line numbers are where it was that day.
 
 ## Settled by Anita
 
@@ -21,10 +21,10 @@ Checked on 2026-12-28 by reading shonei-server at `efc018b` and today's game cod
 
 | | What | Minutes | Goes live |
 |---|---|---|---|
-| 1a | Server, `C:\Users\anita\projects\shonei-server` (Go) | 45 | on Anita's yes to the deploy |
+| 1a | Server, `C:\Users\anita\projects\shonei-server` (Go) | 50 | on Anita's yes to the deploy |
 | 1b | Game, `trainworld/app`, and Anita's inbox page | 55 | with the next game update, after 1a |
 
-- 1a needs its own task and a builder allowed to write in shonei-server: `brief.py` refuses shonei-server paths in a trainworld task. Its files are under "Server files, landing 1a".
+- 1a is its own task, T-8173, for a builder allowed to write in shonei-server: `brief.py` refuses shonei-server paths in a trainworld task. The task's text and files are under "T-8173, ready to paste".
 - 1b is built after 1a's code is in shonei-server, since it is tried against it. It doesn't need the deploy.
 - 1b changes `en.json` and `context.json`, so it takes its turn with other tasks that do, and needs a translation batch before the publish.
 
@@ -38,17 +38,42 @@ Checked on 2026-12-28 by reading shonei-server at `efc018b` and today's game cod
 - **Remove friend (DELETE when we are friends):** drop both yeses.
 - **Block:** set my `block`, drop their yes about me. Their `no` or `block` about me stays. **Unblock** drops my block only.
 - **Turn off:** drop every yes by me and about me. My blocks and nos stay, and so do other people's about me, so switching off and on gets around nothing.
-- One function ends a friendship, `part(a, b)`, used by remove, block, turn off, and account deletion. One function answers `areFriends(a, b)`. T-5138 (shared editing) needs exactly these two; build nothing else for it.
+- One function ends a friendship, `part(a, b)`, used by remove, block, turn off, and account deletion. T-5138 (shared editing) needs that one and `relation` below; build nothing else for it.
 - **Id:** a random 12-character id (`noriRandom(12)`) made at the first turn-on and kept until the account is deleted, because other people's Unblock needs it. The account id is never sent to a player.
 
-**Findable** (`s.friendFindable(viewer, acct)`), one function used by find, ask and the request list. All of these hold:
-- friends is on for both
-- the person has a name that passes `isProfane` and isn't hidden (`names.hides`)
-- the person isn't banned from Community
-- neither has blocked the other
-- they are not the same person
+**What someone is to me: one function, `relation(me, them)`.** Every list, count, limit and route uses it, and nothing else decides who can be seen. The first line that fits wins:
 
-Requests and asks from someone who stops being findable aren't shown. A friend whose name gets hidden stays in the list as `player` with no flag (`names.shown`, `publicFlag`). A banned person isn't shown anywhere, and comes back if the ban is lifted. Names, flags and shared-network counts are always read live.
+| Relation | When |
+|---|---|
+| `none` | they are me, or their account is gone |
+| `blocked` | my word about them is `block` |
+| `none` | they are banned from Community |
+| `friend` | we both say yes |
+| `none` | either of us has friends off, their word about me is `block`, or their name is empty, refused by `isProfane` or hidden (`names.hides`) |
+| `request` | their yes is live and I have no live word about them |
+| `asked` | my yes is live |
+| `stranger` | everyone else: can be found and asked |
+
+| Used by | Relations it takes | Any other relation |
+|---|---|---|
+| find | `stranger`, `asked`, `request`, `friend` with the name typed; a hidden or refused name never matches | left out |
+| the view's four lists | `request`, `asked`, `friend`, `blocked`, one list each | left out |
+| `requests` in `/trainworld/me` | `request` | not counted |
+| `view=friends` | `friend` | left out |
+| ask or accept, `PUT <id>` | `stranger`, `request`; `asked` and `friend` change nothing | `gone` |
+| decline or remove, `DELETE <id>` | `request` (stores my `no`), `friend` (`part`) | `gone` |
+| `PUT <id>/block` | `stranger`, `asked`, `request`, `friend`; `blocked` changes nothing | `gone` |
+| `DELETE <id>/block` | `blocked` | `gone` |
+| report | `request`, `friend` | `gone` |
+| every limit on friends, requests, asks and blocks | the same relation, counted from the side whose limit it is | not counted |
+
+What follows from it:
+- A banned friend answers `gone` everywhere, exactly like one who blocked me, turned friends off or deleted their account. The two yeses stay, so they come back if the ban is lifted.
+- The Blocked list ignores bans on purpose: a person vanishing from it would give the ban away.
+- A friend whose name is hidden or refused stays a friend, shown as `player` with no flag, and can still be removed, blocked or reported.
+- A limit counts exactly what its owner's list shows, so reaching one says nothing about anyone hidden. Someone unbanned can put a list over its limit; it stays over until it shrinks.
+- An account deleted while an older server ran shows nowhere, though its id is still in the file.
+- Names, flags and shared-network counts are always read live.
 
 ## Interface
 
@@ -75,7 +100,7 @@ With friends off: `{"on": false}` and nothing else.
 | `PUT /trainworld/friends` | `{"on": bool}` | view | on: `need-name`, `bad-name`, `too-new`, `banned`, `broken`. Off: `banned`, `broken` |
 | `GET /trainworld/friends/find?q=` | | `{"people": [person]}`, at most 20, by name then id | `off`, `banned`, `broken` |
 | `PUT /trainworld/friends/<id>` | none | view (ask or accept) | `off`, `banned`, `bad-name`, `gone`, `ask-daily`, `ask-waiting`, `friends-full`, `cant-add`, `broken` |
-| `DELETE /trainworld/friends/<id>` | | view (decline or remove; anything else changes nothing) | `off`, `banned`, `gone`, `broken` |
+| `DELETE /trainworld/friends/<id>` | | view (decline or remove) | `off`, `banned`, `gone`, `broken` |
 | `PUT /trainworld/friends/<id>/block` | none | view | `off`, `banned`, `gone`, `blocks-full`, `broken` |
 | `DELETE /trainworld/friends/<id>/block` | | view | `off`, `banned`, `gone`, `broken` |
 | `POST /trainworld/friends/<id>/report` | `{"reason": "offensive" \| "bothering" \| "other"}` | view; a second report while one is open changes nothing | `off`, `banned`, `gone`, `bad-reason`, `broken` |
@@ -88,24 +113,23 @@ With friends off: `{"on": false}` and nothing else.
 | `bad-reason` | 400 | the reason isn't one of the three |
 | `too-new` | 403 | under 60 minutes played (`accountPlayedEnough`); extra `played`, in seconds |
 | `banned` | 403 | Community ban on the caller |
-| `gone` | 404 | not findable, no such id, or (block, report) someone I have no reason to see |
+| `gone` | 404 | no such id, or a relation this route doesn't take. The same bytes in every case |
 | `off` | 409 | the caller hasn't turned friends on |
 | `ask-daily` | 429 | 10 new asks today (UTC) |
-| `ask-waiting` | 409 | 20 of my asks are unanswered |
-| `friends-full` | 409 | I have 100 friends |
-| `cant-add` | 409 | they have 100 friends or 50 waiting requests |
-| `blocks-full` | 409 | I have 500 blocks |
+| `ask-waiting` | 409 | I have 20 `asked` |
+| `friends-full` | 409 | I have 100 `friend` |
+| `cant-add` | 409 | they have 100 `friend`; or, when this is a new ask, 50 `request` |
+| `blocks-full` | 409 | I have 500 `blocked` |
 | `broken` | 503 | the file couldn't be read at start, or this change couldn't be saved |
 
 Rules for these:
-- **Order of checks for an ask:** `off`, `banned`, `bad-name`, `gone`, already asked or friends (answers the view, changes nothing), `friends-full`, `cant-add`, then for a new ask only `ask-waiting`, `ask-daily`. Accepting doesn't count as an ask.
-- `cant-add` counts the same way whether or not they have declined me, so it says nothing about a decline.
+- **Order of checks for `PUT <id>`:** `off`, `banned`, `bad-name`, `gone`, nothing to change (answers the view), `friends-full`, `cant-add`, then for a new ask only `ask-waiting`, `ask-daily`. It is an accept when their yes is live, also after my own `no`, and a new ask otherwise.
+- Someone they declined doesn't count in their 50 requests. This gives no decline away: a person still waiting stops at "nothing to change" before the count is read.
 - The day's ask count is kept in memory, like the day's shares in `twCommunity.days`. A restart forgets it.
 - **Find:** `twSearchFold(q)` must equal the whole folded name. Under 1 or over 40 characters gives an empty list. It reads the names in one pass, like `ownersNamed`.
-- **Block** needs someone findable, my friend, or someone whose request I can see. **Report** needs my friend or someone whose request I can see. For everyone else both answer `gone`.
 - `PUT {"on": true}` when on, and `false` when off, change nothing and answer the view.
 
-**`GET /trainworld/me`** also answers `"friends": {"on": bool, "requests": n}` beside `board` when the flag is on and the store works. `n` counts the same requests the view would show. A banned caller gets `on: false, requests: 0`.
+**`GET /trainworld/me`** also answers `"friends": {"on": bool, "requests": n}` beside `board` when the flag is on and the store works. `n` counts `request`. A banned caller gets `on: false, requests: 0`.
 
 **Limits per IP address** (`newIPLimiter`; its 429 has no code):
 
@@ -118,10 +142,10 @@ Rules for these:
 
 The `friends` view of the list uses the list's existing limiter.
 
-**Anita's inbox** (her key, inside `serveCommunityInbox`):
-- `GET .../pending` adds `"people": n`, the number of people with an open report.
-- `GET .../reported` adds `"people": [{"id", "account", "name", "hidden", "banned", "reports": [{"reason", "at", "name"}]}]`, latest report first. `name` in a report is the person's name when it was made. Who reported is never sent.
-- `POST /trainworld/inbox/community/person/<id>/keep` clears the reports. `.../ban` does what Ban on a share does, then clears the reports. Both 204; 404 for an unknown id.
+**Anita's inbox** (her key, inside `serveCommunityInbox`; with the friends flag off, `people` is left out and the `person` routes answer 404):
+- `GET .../pending` adds `"people": n`, the number of people the next call lists.
+- `GET .../reported` adds `"people": [{"id", "account", "name", "hidden", "reports": [{"reason", "at", "name"}]}]`, latest report first: everyone with an open report whose account still exists and isn't banned. `name` in a report is the person's name when it was made. Who reported is never sent.
+- `POST /trainworld/inbox/community/person/<id>/keep` clears the reports. `.../ban` does what Ban on a share does, then clears the reports. Both 204; 404 for anyone not in that list.
 - Hide name uses the present `POST /trainworld/inbox/names/hide {"account", "name"}`.
 - One mail per reported person until Anita decides: `mailFeedback` on the first open report only, `Kind: "community"`, link `twInboxLink + "community"`, message `Reported player: <name> (<reason>)`.
 - `GET /trainworld/inbox/names` rows get `"friends": true` for someone with friends on.
@@ -129,8 +153,8 @@ The `friends` view of the list uses the list's existing limiter.
 ## Landing 1a: server
 
 **New file `trainworld_friends.go`**
-- `twFriends` holds the store, its mutex, `broken`, the day counts. `twServer` gets `friends *twFriends`, nil with the flag off. `initTwFriends` is called in `initTrainworld` right after `initTwCommunity()` (381).
-- The handlers, `friendFindable`, `areFriends`, `part`, `registerTwFriendsRoutes` (called at the end of `registerTwCommunityRoutes`, 2441).
+- `twFriends` holds the store, its mutex, `broken`, the flag, the day counts. `twServer` gets `friends *twFriends`. `initTwFriends` is called in `initTrainworld` right after `initTwCommunity()` (381). The file is loaded whether or not the flag is on, so an account deleted while friends is switched off is still removed from it. The flag decides only the routes, the `/me` field and the config field.
+- The handlers, `relation`, `part`, `registerTwFriendsRoutes` (called at the end of `registerTwCommunityRoutes`, 2441).
 
 **Changes in present files**
 
@@ -140,12 +164,12 @@ The `friends` view of the list uses the list's existing limiter.
 | `trainworld.go` `deleteAccount` (586) | call `friends.deleteAccount` beside `community` and `names` |
 | `trainworld.go` `handleMe` (693) | the `friends` field |
 | `trainworld.go` `twRoutes` (1098) | the new paths, with id `abcdefgh2345`, and the two `person` inbox paths |
-| `trainworld_community.go` `handleCommunityList` (1785) | `view=friends`: copy the friend set first, then `selectLocked` with view newest and `match` = owner in the set. City, seed and search are ignored |
+| `trainworld_community.go` `handleCommunityList` (1785) | `view=friends`: copy the set of `friend` accounts first, then `selectLocked` with view newest and `match` = owner in the set. City, seed and search are ignored |
 | `trainworld_community.go` `handleInboxAct` (2325) | move the ban into `banAccount(acct) error`, used by both kinds of Ban |
 | `trainworld_community.go` `handleCommunityPending` (2237), `handleCommunityReported` (2256), `serveCommunityInbox` (2363) | people |
 | `trainworld_names.go` `namesInUse` (237), `twInboxNameRow` | include anyone with friends on or with an open report, else Anita couldn't hide their name |
 | `noritetsu.go` `handleConfig` (719) | `trainworldFriends`, beside the other flags (760-768) |
-| `noritetsu.go` | `accountExists(id) bool`, taking `s.mu` like `loginsOf` (174) |
+| `noritetsu.go` | `accountGone(id) bool`, taking `s.mu` like `loginsOf` (174). False when the accounts store is broken (323, 330), so an unreadable accounts file never makes everyone look deleted |
 | `docs/trainworld-api.md` | a Friends section after Community (556); additions to the inbox (779), names (798) and store (879) sections |
 | `CLAUDE.md` | one Friends bullet beside the Community ones (291-309) |
 | `deploy/README.md` | `SHONEI_FRIENDS` |
@@ -161,12 +185,13 @@ The `friends` view of the list uses the list's existing limiter.
 - **Who writes it:** only `trainworld_friends.go`. `removeStrays` (793) looks only in the drawings, saves and previews folders, so it leaves the file alone.
 - **Writing:** the whole file at each change, with `writeFileSynced`, under the store's mutex. Change copies of the people touched and swap them in only after the write succeeds, so a failed write changes nothing and answers `broken`. The expected size is well under a few MB.
 - **Damaged file:** the store is marked broken, every route answers 503, the config flag is false, and the file is never overwritten. A missing file is an empty store.
-- **Lock:** `friends.mu` is taken last and nothing else is called while holding it. Read names, bans, playtime and share counts before or after it, never inside: copy what is needed out, release, then ask the others.
-- **A request while an account is being deleted:** after each write, release the lock and check `accountExists` for both people. If one is gone, call `friends.deleteAccount` for it. `handleAccountDelete` removes the account before it calls the stores, so one of the two always cleans up.
+- **Lock:** `friends.mu` is taken last and nothing else is called while holding it. Read names, bans, playtime and share counts before or after it, never inside. `relation` is a plain function over the words and a small table of facts (gone, banned, name, hidden). To answer: copy the words of the people involved, release, read their facts, then decide. To change something: the same, then take the lock again, decide once more on the words as they are now with those facts, and write. A missing fact counts as gone.
+- **Community's own store broken** (`community.on()` false): the bans are unknown, so friends answers `broken` too, and the config flag is false.
+- **A request while an account is being deleted:** after each write, release the lock and check `accountGone` for both people. If one is gone, call `friends.deleteAccount` for it. `handleAccountDelete` (992) removes the account before it calls the stores, so one of the two always cleans up.
 - **Deleting an account** removes the person's entry (id, words, reports about them), every other person's word about them, including blocks, and the reports they made. If that write fails, the removal stays in memory, is logged, and goes out with the next write.
 - **Expiry:** a lone yes and a `no` after 30 days, a report after 90 days. Ignored when read, dropped when the file is loaded and at each write.
 - **Finding who has a word about me** goes through all people with one map lookup each. That is fast enough for tens of thousands, so there is no second index.
-- **An older server** never reads or writes the file, so a rollback only hides the feature and it all returns with the newer server. An account deleted during a rollback leaves its random account id in the file, shown to nobody. No automatic cleanup: if the accounts file ever failed to load, a cleanup would wipe everyone's friends.
+- **An older server** never reads or writes the file, so a rollback only hides the feature and it all returns with the newer server. An account deleted during a rollback stays in the file, and `relation` and the inbox leave it out. The file itself isn't cleaned automatically: a lost accounts file would then wipe everyone's friends.
 - **Backup:** `deploy/shonei-backup.sh` takes the whole folder, so the file is in it with no change.
 
 **Checks for 1a** (from `C:\Users\anita\projects\shonei-server`, in Git Bash, Go at `C:\Program Files\Go\bin`):
@@ -179,21 +204,21 @@ go test ./...
 `gofmt` must print nothing. The last full test run on record took 35 s.
 
 Tests, in `trainworld_friends_test.go` with the helpers `ctFixture`, `ctPlayer`, `ctPlayed`, `ctShare`, `ctAdmin` from `trainworld_community_test.go`:
-1. Find and ask give byte-identical answers for: off, blocked me, banned, hidden name, no such person.
+1. The relation table, row by row, as one table test. Then every route that takes an `<id>`: the same bytes for no such id, off, blocked me, banned, and deleted, each also when they were my friend before. Find: the same empty answer for those and for a hidden name.
 2. Two people ask at once: one friendship, no request left.
 3. Off and on again keeps a block and a decline, and ends friendships and requests.
 4. An ask that races an account deletion leaves nothing (run it with the deletion between the write and the check).
 5. A damaged file: 503, and the file's bytes don't change. A failed write changes nothing in memory.
 6. Times: a yes at 31 days is gone, a friendship at 31 days isn't, a report at 91 days is gone.
-7. Each limit in the table of codes.
+7. Each limit in the table of codes. With them: someone with 50 requests can still be the one I accept, banned people and declined requests don't count, and a friend with a hidden name can be removed.
 8. `view=friends`: only friends' visible networks, paged, 401 signed out.
 9. Report, one mail, Keep, Ban, and a friends-only name that can be hidden from the Names inbox.
-10. Account deletion: the account id is nowhere in the file.
+10. Account deletion, with the flag on and off: the account id is nowhere in the file. An id left in the file whose account doesn't exist shows in no list, no count and no inbox row.
 11. Flag off, and flag on with Community in preview: 404 and no config flag.
 
 `TestTwEveryRouteIsRateLimited` (`trainworld_test.go:379`): add the calls, and its `len(twRoutes)+8` becomes `+11`, since `friends`, `friends/<id>` and `friends/<id>/block` have two methods each. This change of an expected number is approved here. `cors_test.go` picks up the new paths from `twRoutes` by itself.
 
-**Deploy, only on Anita's yes:** first confirm that `BACKUP_KEEP=7` is set on the server, since the privacy page promises 7 days and the script's own default is 14 (`deploy/README.md` says it is set). Put `SHONEI_FRIENDS=1` in `/opt/shonei/shonei.env`, then `deploy/deploy.ps1`. The flag can go on with the deploy: older games ignore it. Emergency stop: take the line out and restart; open pages then get a plain error, and the data stays.
+**Deploy, only on Anita's yes:** put `SHONEI_FRIENDS=1` in `/opt/shonei/shonei.env`, then `deploy/deploy.ps1`. The flag can go on with the deploy: older games ignore it. Emergency stop: take the line out and restart; open pages then get a plain error, and the data stays.
 
 ## Landing 1b: game
 
@@ -210,7 +235,8 @@ Tests, in `trainworld_friends_test.go` with the helpers `ctFixture`, `ctPlayer`,
 
 | Answer | Text |
 |---|---|
-| `gone`, `cant-add` | `This person can't be added right now.` |
+| `gone` or `cant-add` when asking or accepting | `This person can't be added right now.` |
+| `gone` from any other call | no text: load the view again; they are no longer in it |
 | `ask-daily`, `ask-waiting`, `friends-full` | their own texts, below |
 | `blocks-full` | `Too many tries. Try again later.` (reused; nobody meets it in normal play) |
 | `off` | no text: load the view again, which shows the switched-off panel (turned off on another device) |
@@ -223,7 +249,7 @@ Tests, in `trainworld_friends_test.go` with the helpers `ctFixture`, `ctPlayer`,
 
 **`ui/Community.tsx`**
 - `Browse` (284): `friends` goes last in `views` when `friendsOn()`, its label with the dot. It is `paged`. The place picker and the search box are hidden for it, as for `bookmarked`.
-- In that view `<Friends />` comes first. The cards under it, with the heading `Shared by friends`, show only when signed in, switched on and with at least one friend; the list isn't fetched otherwise. It is fetched again when the set of friends changes. Its empty text is `Your friends haven't shared a network yet`.
+- In that view `<Friends />` comes first. Everything under it (the heading `Shared by friends`, the cards, the loading, empty and error lines, the pager) shows only when signed in, switched on and with at least one friend. Otherwise none of it is drawn and the list isn't fetched; without that, `rows` stays null and the page says it is loading for good. It is fetched again when the set of friends changes. Its empty text is `Your friends haven't shared a network yet`.
 - `Card` stays as it is. `Detail` (its `ReportAsk` at 275) only passes the title and reasons. Neither is exported.
 - `ReportAsk` (380): export it, with `title: string` and `reasons: [R, string][]` as props, its first reason picked. `Detail` passes today's title and reasons, so nothing changes there.
 - `CommunityButton` (399): the dot, and while it shows the hover is `New friend request`. All four callers get it: `Leaderboard.tsx`, `SavesPanel.tsx`, `SettingsTab.tsx`, `StartMenu.tsx`. Reuse `.fb-dot`; it sits at the corner of its parent, so the button needs `position: relative`, as `.fb-open` has.
@@ -245,8 +271,8 @@ Tests, in `trainworld_friends_test.go` with the helpers `ctFixture`, `ctPlayer`,
 - Styles go in `ui/community.css`, on the present classes where they fit.
 
 **Inbox page** (`trainworld/tools/feedback-inbox/index.html`)
-- `loadPending` (507): the tab's number adds `p.people || 0`, and the line above gets ` · 1 reported person` or ` · 2 reported people` at its end when there are any. Older servers send no `people`, and nothing changes.
-- `loadShares` (714): reported people come first, then shares. New `personRow` next to `shareRow`: name, tags `hidden name` and `banned`, the reasons counted like a share's, `reported as "<old name>"` when a report's name differs, and the account.
+- `loadPending` (507): with `people = p.people || 0`, the tab's number, the page title's number and whether the line above shows all go by shares plus people. The line is made of the parts that aren't 0, joined with ` · `: today's sentence for shares, still counting only shares, then `1 reported person waiting` or `2 reported people waiting`. Older servers send no `people`, and nothing changes.
+- `loadShares` (714): reported people come first, then shares. New `personRow` next to `shareRow`: name, the tag `hidden name`, the reasons counted like a share's, `reported as "<old name>"` when a report's name differs, and the account.
 - Buttons `Keep`, `Hide name` (only when there is a name that isn't hidden), `Ban`. Ban asks first, like a share's: `Hide everything of theirs and stop them sharing or using friends?` with `Ban account` and `Not now`.
 - `nameRow` (577): `friends` joins the list of where a name is used.
 
@@ -291,7 +317,7 @@ Reused strings keep their exact wording. Where a reused key's note in `context.j
 
 **Privacy page** (`app/public/privacy.html`; set Last updated to the day of the publish)
 - "With an account" list, a new item after the Community one (it ends about line 92): `If you turn on friends: your friends, requests, blocks and reports.`
-- "What other people can see", a new paragraph after the one on shared games (about 111): `Friends is off until you turn it on. While it is on, other players with friends on can find you by your whole display name and see your flag and how many networks you share. No other player sees your friends list or who you blocked. The person you report is not told.`
+- "What other people can see", a new paragraph after the one on shared games (it ends at 106): `Friends is off until you turn it on. While it is on, other players with friends on can find you by your whole display name and see your flag and how many networks you share. No other player sees your friends list or who you blocked. The person you report is not told.`
 - "How long things are kept", after the sentence on feedback: `A friend request goes after 30 days without an answer. A report about a player goes when Anita has looked at it, or after 90 days.`
 - "Deleting your data": `Turning friends off deletes your friends list and requests. Your blocks stay, for when you turn it on again.` In the account list (159-160), `friends, requests, blocks` after `feedback`.
 
@@ -340,12 +366,22 @@ No new standing check in either landing. What could quietly break is on the serv
 
 **Order at release:** server deploy, then the translation batch and the game publish.
 
-## Server files, landing 1a
+## T-8173, ready to paste
 
-In `C:\Users\anita\projects\shonei-server`:
-- `trainworld_friends.go` (new), `trainworld_friends_test.go` (new)
-- `trainworld.go`, `trainworld_community.go`, `trainworld_names.go`, `noritetsu.go`
-- `trainworld_test.go`
+- T-8173 [P3] {L:community} Friends, the server part
+  - Context: Landing 1a of notes/T-3850-plan.md, read from the top through "Landing 1a: server". In C:\Users\anita\projects\shonei-server (Go), so the builder must be one allowed to write there; `brief.py` refuses it. The game part (T-3850, landing 1b) is tried against this code. The deploy waits for Anita's yes.
+  - Goal: With `SHONEI_FRIENDS=1`, two accounts can turn friends on, find each other by whole name, ask, accept, and list each other's shared networks. Someone who is off, banned, deleted or has blocked you answers the same as someone who doesn't exist. With the flag off nothing changes for players. `go test ./...` passes.
+
+T-3850 then gets `{after:T-8173}` and keeps landing 1b.
+
+**Production files of T-8173**, from `C:\Users\anita\projects\shonei-server` (a bold line and not a heading, because the launch tool reads every heading with those words):
+- `trainworld_friends.go` (new)
+- `trainworld_friends_test.go` (new)
+- `trainworld.go`: `twServer`, `initTrainworld`, `deleteAccount`, `handleMe`, `twRoutes`, the lock order comment
+- `trainworld_community.go`: `handleCommunityList`, `handleInboxAct`, `banAccount` (new), `handleCommunityPending`, `handleCommunityReported`, `serveCommunityInbox`, `registerTwCommunityRoutes`
+- `trainworld_names.go`: `twInboxNameRow`, `namesInUse`
+- `noritetsu.go`: `handleConfig`, `accountGone` (new)
+- `trainworld_test.go`: `TestTwEveryRouteIsRateLimited`
 - `docs/trainworld-api.md`, `CLAUDE.md`, `deploy/README.md`
 
 ## Production files

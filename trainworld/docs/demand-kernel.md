@@ -461,7 +461,7 @@ levels:
    After them the riders are held to the trains' room (below). **Each period stops early once settled**
    (T-434, `kernel::settled`): a round is skipped when the round before moved the period's summed
    segment loads (every population's, rider weighted: the sum of the changes over the sum of the
-   loads) by under 1%. The first crowding round always runs (notes/T-434.md). A round in which no segment is over its seats has the
+   loads) by under 3%. The first crowding round always runs (notes/T-434.md). A round in which no segment is over its seats has the
    free-flow estimate's factors (all one), so it would solve the same pass again: it is skipped,
    with exactly the same result (T-119). A skipped round still counts as a round, so every period
    reports the same round numbers.

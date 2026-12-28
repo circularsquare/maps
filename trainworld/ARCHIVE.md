@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people (2026-12-28): closed without code: Closed as Anita said on 12-25 it could be: no model found keeps her rule that a new line never lowers riders and lets only a fraction ride, without more calculation time (four versions, notes/T-7838-plan4.md). Waits stay as they are.
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls (2026-12-28): closed without code: The guard stays as it is: a review of the written change found three ways a real AWS call could get past it, and a false alarm costs a minute. The change is kept in artifacts/trainworld/scratch/t8040/guard-change.patch.
 - T-7249 [P3] {L:edit-speed} Held station changes draw their new curve over real track (2026-12-28): Platform changes you have planned at a built station show the track's new curve in blue, as Construct will lay it. Close check (Astra): done.
 - T-3654 [P3] {L:map-look} Draw on the map for planning (2026-12-28): You can draw lines on the map with a pencil beside the search button: pick a color, erase, undo, clear, or hide them in Settings. They are kept in the save and left out of shared networks. Close check (Neon): done.

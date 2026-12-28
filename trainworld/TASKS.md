@@ -76,7 +76,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-7229 [P3] {L:edit-speed} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-28, agent t7229)
+- T-7229 [P3] {L:edit-speed} Automatic turnback crossovers wait as blueprint nodes
   - Context: No design does all of it and leaves the code simpler. The simplest cuts the track at every click and deletes planned junctions, at the price of slower clicks on busy track. First count that price: notes/T-7229-plan3.md, landing 1, checked. Then it goes to Anita with the numbers.
   - Goal: A stop click on a busy trunk laying a turnback no longer reworks trains until leaving Edit stops; passing loops and planned track leave trains alone until Construct.
   - Other: notes/T-7229-diagnosis3.md lists the places. Design: notes/T-7229-design2.md, option 2 (Anita 12-27, 'ok yes lets do neat': a planned crossover is a real junction from the start); a fresh plan first, stop if it leaves the code no simpler. Passing loops and planned track too (from T-7244, her yes 12-20: 'if it simplifies / makes things more consistent'). Old code: scratch/treesweep-2026-12-23/t7229 Plan: notes/T-7229-plan3.md
@@ -187,9 +187,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7838 [P2] {L:demand-ideas} {waits:a last look for a model that meets her 12-25 rule (notes/T-7838-plan4.md); none: it closes, as she said} Waits stop at 30 minutes, rare trains reach fewer people
-  - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
-  - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
 - T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
@@ -301,13 +298,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
 - T-3850 [P3] {L:community} Friend requests and messages
-  - Context: Anita 12-28: no friend codes and no Add friend button ('sure drop'); private messages are decided after friends is out ('decide later'). Opt-in, off by default, search by whole name. Next: landing 1a (server) and 1b (game) of notes/T-3850-plan.md, checked in notes/T-3850-check.md; the server deploy waits for her word.
+  - Context: {after:T-8173} Anita 12-28: no friend codes, no Add friend button ('sure drop'); messages are decided once friends is out ('decide later'). Opt-in, off by default, search by whole name. This is landing 1b, the game part, of notes/T-3850-plan.md (checked 12-28), and her inbox page; a translation batch before the publish.
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
+- T-8173 [P3] {L:community} Friends, the server part
+  - Context: Landing 1a of notes/T-3850-plan.md, in C:\Users\anita\projects\shonei-server (Go), with the file list at the plan's end; brief.py refuses that repository. The game part (T-3850, landing 1b) is tried against this code. The deploy waits for Anita's yes.
+  - Goal: With SHONEI_FRIENDS=1 two accounts can turn friends on, find each other by whole name, ask, accept and list shared networks; with it off nothing changes
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
