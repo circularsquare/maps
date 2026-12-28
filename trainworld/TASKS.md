@@ -30,7 +30,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table (taking, 2026-12-28, agent t6852)
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md. No landing is in yet (T-7700 and T-7697 shortened some of the docs). Next, one after another: who travels and calendar, mode choice and capacity, long trips and borders, then counting it like track's. Not beside T-7697's row C. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
-- T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
+- T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master (taking, 2026-12-28, agent t6923)
   - Context: checks/runner_fixes.py's 'a stuck browser session costs minutes, not the gate' fixture fails on clean master 167d23c9f (after T-6885 raised the gate game wait to 600 s): hang1 reports no progress for 0 min, 131 s. Cleanup also hits WinError 32 on a browser log. Found by t6920 (r-30d46edf). Decide whether the check or the runner is wrong.
   - Goal: The runner check passes on master again, so a stuck browser in a gate is caught by a check that works.
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -57,10 +57,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7521 [P3] {L:loading} Delete the old market drives layout
-  - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
-  - Goal: One layout to read, once the published data has market-zones.bin
-  - Other: After T-7520 and a data release
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: T-7302's later landings free about 16 of the band record's 44 bytes per segment. First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
@@ -161,7 +157,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
 - T-8078 [P1] {L:small-fixes} {waits:cloud builder 1, after its test run; draw.rs last, on a master with T-8017; Construct asks first only after that, with the track lead} A running line stops when a drawn crossover is constructed
-  - Context: Found in T-8074 (notes/T-8074.md, Found not changed): a line already running before the crossover was drawn keeps running while it is drawn. Construct answers 0, then the line is broken and no issue is listed. All 8 cases, before and after T-8074's fix.
+  - Context: Landing 1 is in: drawing a crossover, branch or station across a line's turn plans the crossover it needs, and Construct builds both. Left is landing 2: Construct asks before it stops a line, where no crossover fits or automatic crossovers are off. The track lead plans it (notes/T-8078-plan.md).
   - Goal: The line keeps running after Construct, or Construct says why it can't; the 8 cases are in the test
 - T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way
   - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
@@ -356,7 +352,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-8092 [P3] {L:map-look} A player's track is still invisible since 0.5.2 (taking, 2026-12-28, agent t8092)
+- T-8092 [P3] {L:map-look} A player's track is still invisible since 0.5.2
   - Context: Report 1798319385-5834048c (12-26 16:09, Brave, 8 GB, 6 lines): 'after the update the track isn't shown any more'. 68,246 strokes drawn from the network's own buffers, picture 4x, 0 colored pixels, no errors, so T-7650's repair doesn't cover it. A planner reads the cause; perhaps draw straight onto the canvas when the picture stays empty.
   - Goal: A computer that paints an empty picture still shows track
 
@@ -537,7 +533,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
   - Goal: Frankston and Belgrave run within a third of their timetables' peak, and no other route changes
   - Other: Plan: notes/T-8101-plan.md; five looked-up routes showed that no general rule fits
-- T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends (taking, 2026-12-28, agent t8102)
+- T-8102 [P1] {L:real-networks} The network builder leaves room to turn at line ends
   - Context: notes/T-7549-ends.md, cause B and fix 2: the builder's junction can leave 30 m or less past the platform, and it counts half a platform at a dead end where the game counts all of it. One function for the room an end needs, by the game's reach; no room means one platform track and no junction. Python.
   - Goal: Sydney and Chicago run every line in a trial build, Melbourne leaves out at most 8, and no shipped city runs fewer lines on a rebuild
   - Other: Plan: notes/T-8102-plan.md; diagnosis notes/T-8105.md
@@ -561,9 +557,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide (step 1), demand-runtime (step 2), ui-panels with the new ui-windows (step 3), ui-inspectors (T-8063). Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-map, architecture, ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8064 [P3] {L:cleanup} Saves leave the repo
-  - Context: Anita 12-27: 'would generally rather saves not be in the repo.' 13 .save files are tracked. Five are read by no code (T-125-northeast, on tools/opensource/export.py's list; T-6111-helsinki-day105, in docs/test-scenes.md; three in notes/T-3444-design/saves). Eight are read by checks or sim tests, so agent trees need another place to read them from.
-  - Goal: No save is tracked, checks and tests still find theirs, and docs name the new place
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
@@ -613,7 +606,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8061 [P3] {L:checks} The speeds self-test of t4153-net catches its own fault
   - Context: T-7302, 12-27: on asia, seed 1, it passes on another message (T-3896: 9573 phases laid out by line against 9132 counted) with no train speeds kept. Not checked on master. No player effect known: the tables are then read whole.
   - Goal: It fails only when speeds are kept wrongly, and phase tables match their count after a line goes
-- T-8104 [P3] {L:checks} The idle watch counts builders resumed after a review
+- T-8104 [P3] {L:checks} The idle watch counts builders resumed after a review (taking, 2026-12-28, agent t8104)
   - Context: On 12-27 it said '4 of 6 working' three times in half an hour while six worked: a builder resumed with SendMessage after its task was released from the board is not counted. A false 'start more' could put us over the cap. The trees' last change or the session's running agents would tell.
   - Goal: The watch's count matches the builders really running
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
