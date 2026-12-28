@@ -936,7 +936,7 @@ export function checkGhost(tk: Tools) {
   if (!h || h.kind==="free" || !w || !n) return;
   const key=tk.altsKey(h);
   if (key===tk.guess?.key) return;
-  const r=ghostReads(tk, h, w, n), {spots,platform,id,tried,known,cand,lay}=r;
+  const r=ghostReads(tk, h, w, n), {spots,platform,id,tried,known}=r;
   const guess=guessFor(tk, key, r);
   tk.guess=guess;
   if (tk.clickOnWay()) return;
@@ -951,10 +951,8 @@ export function checkGhost(tk: Tools) {
     const pk=lateralKey(tk, s);
     return new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick,boxes,_drawn,island)=>{
       // refusals the layout explains depend on the spot; the layout finds those itself, so they are kept without a
-      // verdict (the box and picked tracks still stand), and a split refused where the layout finds no room is by a
-      // node, not on a ramp (T-1870)
-      const byNode=issues.includes("SplitPoint") && layoutIssues(cand(s),platform,lay).length>0;
-      const stands=ok || !issues.every((i)=>layoutIssue(i) || (i==="SplitPoint" && byNode));
+      // verdict (the box and picked tracks still stand) (T-1870)
+      const stands=ok || !issues.every((i)=>layoutIssue(i));
       tried.set(id(s),{issues:ok?null:stands?issues:undefined,lx:s.lx,ly:s.ly,pick,boxes,island,pk});
       res(ok?null:issues);
     }));

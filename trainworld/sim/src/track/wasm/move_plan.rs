@@ -363,7 +363,7 @@ impl TrackApi {
             let len = net.edge_len[id as usize];
             let s = net.project(id, x, y).0;
             if s <= SPLIT_ROOM || s >= len - SPLIT_ROOM {
-                return Err(Issue::SplitPoint { edge: id });
+                return Err(Issue::SplitPoint { edge: id, what: Placing::Point });
             }
             let (px, py, _) = geom::pos_at(net.edge_pieces(id), s);
             let f = net.fit_shape(&vertices_of(net, &d, &[]));

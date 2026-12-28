@@ -318,7 +318,7 @@ impl TrackApi {
             self.w.unsketch(inv);
         }
         match (ops.is_empty(), why) {
-            (true, Some(i)) => Err(i),
+            (true, Some(i)) => Err(i.placing(Placing::Station)),
             (true, None) => Err(Issue::NoSuchNode { node: nodes.first().copied().unwrap_or(u32::MAX) }),
             _ => Ok((ops, fresh)),
         }

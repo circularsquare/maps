@@ -104,7 +104,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A running line left with nowhere to turn back is broken (R33).
   A platform may not reach a
   crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
-  a ramp (a split on a ramp is refused as the platform's ramp).
+  a ramp.
 - **Reshaping blueprint track** (T-064, T-092, T-071): a selected stretch of blueprint track shows its PIs
   as squares on the map; dragging one previews the new shape with each curve's radius and speed
   (or why it cannot be built), letting go applies it as one undoable edit, Escape puts it back. A set
@@ -658,7 +658,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   clicks, each end where it was clicked, whatever the length; refused where an end or the stretch between (before or
   after split-point snapping) overlaps the target track's own platform or any crossed intermediate track's platform (+5 m
   clearance, `PLAT_TURNOUT_CLEAR`, `CrossoverOnPlatform` — including when an end snaps to the station node or lands
-  within 1 m of a non-platformed track's piece anchor), is on a ramp or on a stretch between junctions too short to be
+  within 1 m of a non-platformed track's piece anchor), is on a ramp (`SplitRamp`) or on a stretch between junctions too short to be
   5 m from both (`SplitPoint`; elsewhere an end near a junction moves along as a branch's does), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
   no blanket ban (`T-5173`). Its speed is its S's, the highest it allows up to its kind's cap: two equal curves from the
   one track to the other, `d` apart as drawn (`Rail`: eases and spreads), `s_cap` over its length L,
@@ -1174,8 +1174,7 @@ centre-line intersection along the lower-numbered edge. Both must be at least 25
 shared node and less than a full level apart. A flat crossing within 1 m of a platform is refused whichever is laid second (`PlatformCrossing` for a platform, `TrackPlatformBlock` for track); an older save's stays and does not block other edits. A flat crossing costs money and loads capacity,
 but splits nothing, so dragging a PI
 across track never rewrites the graph or line paths. Track a full level (8 m) or more apart passes
-freely; nearer than that the crossing is refused (`Crossing`, "Tracks cannot cross on a ramp unless
-they are a full level apart."). A refusal is at a ramp: one passing track less than a level from it, two tracks at one level within
+freely; nearer than that the crossing is refused (`Crossing`, "One track is still on its ramp where they cross."). A refusal is at a ramp: one passing track less than a level from it, two tracks at one level within
 1 m of a ramp's foot, or (T-4754, flat track at other fifths) flat track under a full level from other track it crosses (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
 T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete. It holds its
 tracks as records (T-4031, `tracks.rs`): 1 to 16, each with a key naming it in the piece (kept by a split, a join

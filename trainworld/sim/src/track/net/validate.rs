@@ -138,25 +138,12 @@ fn inside_tight(r: f64, inward: f64, min_r: f64) -> bool {
 }
 
 impl Network {
-    fn crossing_issue(&self, c: &Crossing, edges: &[u32]) -> Issue {
+    fn crossing_issue(&self, c: &Crossing) -> Issue {
         let overlap = c.kind == CrossKind::Overlap;
         if !overlap && [c.e1, c.e2].iter().any(|&e| self.edge_kind[e as usize].spec().ring) {
             return Issue::FlatCrossing { e1: c.e1, e2: c.e2 };
         }
-        let ramp = if overlap {
-            0
-        } else {
-            let r1 = geom::on_ramp(self.edge_vert(c.e1), c.s1, c.s1);
-            let r2 = geom::on_ramp(self.edge_vert(c.e2), c.s2, c.s2);
-            let e = match (r1, r2) {
-                (true, false) => c.e1,
-                (false, true) => c.e2,
-                _ if edges.binary_search(&c.e2).is_ok() && edges.binary_search(&c.e1).is_err() => c.e2,
-                _ => c.e1,
-            };
-            self.edge_kind[e as usize].spec().ramp_floor.round() as u16
-        };
-        Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap, ramp }
+        Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap }
     }
 
     /// Problems with the given edges, nodes (with their stations) and lines, and the crossings of
@@ -176,7 +163,7 @@ impl Network {
                 continue;
             }
             if !matches!(c.kind, CrossKind::Flat(_)) {
-                out.push(self.crossing_issue(c, edges));
+                out.push(self.crossing_issue(c));
             } else if e1_in != e2_in {
                 // Both sides edited means the platform's own piece is in scope, so `check_anchor`/`check_station` covers it.
                 flat_other.push(if e1_in { (c.e2, c.s2) } else { (c.e1, c.s1) });
@@ -270,7 +257,7 @@ impl Network {
         }
         for c in &self.crossings {
             if !matches!(c.kind, CrossKind::Flat(_)) && (edges.binary_search(&c.e1).is_ok() || edges.binary_search(&c.e2).is_ok()) {
-                out.push(self.crossing_issue(c, edges));
+                out.push(self.crossing_issue(c));
             }
         }
         for &n in nodes {
