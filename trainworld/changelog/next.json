@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c053",
+      "text": "undoing a change to a line's weekend timetable now puts its departures back where they were",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8059",
+      "by": "orch15",
+      "at": "2026-12-28T02:34:18Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c052",
+      "text": "the time left while a save loads no longer jumps between seconds and minutes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7916",
+      "by": "t7916",
+      "at": "2026-12-28T01:15:21Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
+      "id": "c051",
+      "text": "fixed island platforms on a Y not joining the blueprint station beside them, and blueprint stations sometimes taking the name of a built station nearby",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8041",
+      "by": "t8041",
+      "at": "2026-12-27T22:59:40Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c050",
       "text": "fixed lines built together at the same headway getting slightly different ones on full track",
       "edited": null,
