@@ -109,7 +109,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
-- T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits (taking, 2026-12-28, agent t8140)
+- T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
   - Context: Anita 12-28: 'yes terminal'. Since T-8116 the game says after a Terminal is built 'No room to fit a crossover, so trains turn back on one platform.' It is paid at once and not refunded, so the button's hover should say the same sentence before the click, only at stations where nothing fits.
   - Goal: You read it before paying, and it is true of what the click then does
 - T-8153 [P2] {L:small-fixes} The track panel lists the picked track's own lines
@@ -410,9 +410,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6873 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Platforms of different lengths on one piece of track
   - Context: Folds in T-6874: a station placed level with a built one joins it as one station (sketch: notes/T-6318-plan-L3.md; its price is open). On 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level (notes/T-6318-plan-L2.md). Held under her 12-16 rule until the track goals are done.
   - Goal: A station click lays platforms of the length the bar shows, and one level with a built station joins it
-- T-6334 [P2] {L:track-rework} {goal:T8} Track rules: the rows the rework changed, folded
-  - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
-  - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
+- T-6334 [P2] {L:track-rework} {goal:T8} {waits:T-7783, T-8174, T-8175, T-8176 and T-8177; the track lead then finds the last two} Track rules at most 110, by handling more cases alike
+  - Context: Goal Track 8 is 110 rules since 12-28 (hers: 'sure, 110 track rules'), counting each except and unless. 121 today, 119 after T-7911, 112 with T-7783 (R52, R53 and E5 go), T-8174, T-8175 and the two filed beside them. The last two are still to find. Loops with one lap that fits stay broken (hers 12-28).
+  - Goal: docs/track-rules.md counts 110 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
@@ -458,6 +458,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8166 [P3] {L:track-rework} A level or type change may make a flat crossing
   - Context: Anita, 12-28: 'yes allow flat crossings when change level, unelss its really hard. not that high value.' {after:T-8161} Drawing track across other track makes a flat crossing; changing the level of track already there is refused. Landing B of notes/T-8161-plan.md, about 50 minutes, Neon.
   - Goal: Track that is already there can change to a level where it crosses other track flat, and the price has the crossing in it.
+- T-8174 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} Single tracks keep the direction they were laid with
+  - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
+  - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
+  - Other: notes/T-6334-candidates.md, section C
+- T-8175 [P3] {L:track-rework} {goal:T8} {waits:one test run the track lead asks for: T-6186's two shapes with drawn_added_track off} A single drawn alongside other track stays its own track
+  - Context: One shape is turned into an extra track of the old piece (drawn_added_track, from T-6186). Since T-7617 that may not be needed. First run T-6186's two shapes with it off; if they are refused or overlap, close this and keep R70.
+  - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
+  - Other: notes/T-6334-candidates.md, section G
+- T-8176 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} End loop lines get their stops in the quickest order
+  - Context: Other open lines reorder newly clicked stops for speed; a line with an end loop doesn't, so stops clicked out of order make it zigzag.
+  - Goal: Stops clicked out of order on a line with an end loop come out as on any other line, and R77 has no except
+  - Other: notes/T-6334-candidates.md, section D
+- T-8177 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} Switching off a move switches off track joined to it
+  - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
+  - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
+  - Other: notes/T-6334-candidates.md, section E
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
