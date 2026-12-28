@@ -54,13 +54,33 @@ Turned down: the average waits (above: more code and half the trips), holding th
 - **`a_moved_express_costs_its_local_no_trip`** asserts that some unmoved local went back to the average waits because of the move (`put_back > 0`). Fewer locals are late now. Then pick phases where some still are.
   If there are none, say so in the report: T-8028's part would be unneeded on count lines, and the track lead decides. Leave it in.
 
-## Settled after the build (track lead, 12-28 night; by reading)
-A late local that leaves a station before the train ahead on its own line (big save 27 -> 78 of 6,380, typical 0) is accepted, with no guard. The map
-never draws it past: `trainGuard.ts` holds a train behind the one ahead on its track, whatever the timetables say, on every line that shares track with another, and the lines this
-rule touches all do. It is drawn a little late and catches up, and its trip still runs. In the timetable two trains of one line swap places. A rule against it would have to work
-the trains out in order, each against the one before, for about 1 in 100.
-**Count before landing:** the longest time such a train leaves ahead of the other. Both wait for the same express, so it should be about one gap, a minute or two. Over 3 minutes: send that case to the
-track lead first.
+## Settled after the count of who leaves first (track lead, 12-28 night; by reading)
+This replaces "accepted, with no guard". I expected such a train to be a minute or two ahead; it is up to 20 minutes, over 3 minutes in 60 cases on three lines of the big save. That isn't acceptable: times and
+trips would say one thing and the map another.
+
+**The rule now: where a line has a late train, every train of that direction and slot gives up the gap behind the express, never the pass.** The rest of "Rule" below holds.
+
+Why it happened: all trains of a run and slot have the same time to spare. One that waits just under it kept the full gaps and stood 20 minutes more than the next, which waited just over it and got the short
+gap. The fault is two rules inside one line. With one rule, a train that reaches a station later leaves it later (`train_waits`), as before this task: 27 cases then, 5 s at most. So the order needs no check of
+its own. It also makes trips shorter for the trains that stood longest.
+
+**The change**: in `passing_waits`, `late` becomes one yes or no for the run and slot. If yes, the waits of all its trains come from `close`, and `close` goes to `cluster_waits` and `note_waits`. These take one list
+of stations again, as on master, not one for each train. The test for "late", the 1 s and the slots left out stay as built.
+
+**Count it like the last table, both saves, rule off -> on**, with the train ahead looked for across slot edges too, and lines 89, 24 and 230 named. Go on to landing if all of these hold:
+- no train leaves a station more than 60 s before the one ahead on its own line;
+- lost trips at most 260 on big and 0 on typical; trains an express would run through at most 67 on big, 0 on typical;
+- under 255 timetables in every run and slot, trains per line unchanged, no `edit-work.mjs` step over 2% more.
+Trains leaving under 60 s behind an express will go up. That is accepted; give the figure.
+
+If it doesn't hold:
+- **Only at slot edges** (one slot has the short gap, the next the full one): decide it for the direction's whole day, over the slots the rule may touch, and count again.
+- **Anything else**: the orchestrator's (a). A late train that would leave a station before the train ahead on its own line keeps its full waits, going through the trains in order, each against the waits the
+  one ahead really has. Count again; it lands if the same limits hold. If not, send me both tables.
+
+**Moves**: a train the player moves can now make the whole direction take the short gap for that slot. Accepted (Anita: "it is fine for moves to be a bit buggy and clunky"). But if a test that says an unmoved train
+keeps its waits fails, stop and send me the test.
+Turned down: (b), letting the train ahead have the short gap when the next would pass it, since that runs on from train to train and ends up here; and (c), accepting it.
 
 ## Report
 - Both saves before and after: late trains, trips lost, trains per line (must not change), how many locals leave under 60 s behind an express, and the most timetables a run and slot has.
