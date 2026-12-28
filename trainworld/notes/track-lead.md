@@ -30,7 +30,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 
 | What | Where it is (12-28 11:20) | My next step |
 |---|---|---|
-| **"Lines and trains" goal 3** (T-7302 is on master, 93a0b5253; T-8106 A and T-8115 with T-7751 too, all archived) | asked her 12-28 with the goal's sentence and what still shows. 8800 (6ef0f805b) is from before T-7302's last landing, which changes only the first seconds after opening | record her answer: `asks.py answer <id> --yes L3 --note "..."`, tell the orchestrator, who edits `GOALS.md` and closes T-7302 |
+| **"Lines and trains" goal 3** (T-7302, on master) | her yes 12-28: "yeah sure. also might be worth rewording that goal slightly if its not clear that it jst means like, visually, drawing-wise." New sentence sent to the orchestrator: "A line is drawn away from its track only to sit beside lines it would otherwise overlap. They are drawn as one bundle, in one steady order, until it can't cover all their tracks." | check that `GOALS.md` has it and that a-2026-12-28-28 was answered with `--yes L3` **after** the edit (an approval is matched by the exact sentence). Same for Track 3, whose 12-23 yes was lost that way |
 | **T-7805** (waypoint on track not joined to the line), then **T-8142**, **T-8125** (the route estimate reverses a train only where it could), **T-8129** (no limit of 4 waypoints) | T-7805 built and looked at in the game; left: rebase and edit-work, the orchestrator's. T-8125's plan has T-8143's count at its top. Never T-8125 and T-8142 at once | answer stops. T-8125 stops itself if the winner's estimate rises by less than half its gap: then a new design is mine |
 | **T-8055** (a loop's first stop stored once), **T-8065** (a way back keeps no second stop list) | T-8055 built, review PASS, no line of 43 real saves changes, waits to land (12c86678e). T-8065: my verdict is at its plan's top: the way back's stored list goes, the line's own list stays (the player's rows). Its planner went with the login switch. After T-7783 landing A | **mine now**: point 7 of the verdict (each landing's files with functions, estimates, what the player sees, row code cells, landing 2 in `T-8065-plan-L2.md`), then ask the orchestrator for the plan check. **T-8165** (P4, was T-7669: where a loop's laps stop) needs a plan by me after T-8065 |
 | **T-7783** (one message adds, drops or moves a stop or waypoint), then **T-8147** (a stop added after a station goes right after it, waypoint or not) | plan decided 12-28 (its top); A waits only for T-8055 now, then B. Her word for it: "all hidden from the player" | none unless it stops. I read its section 5: only quick clicks get better, fine. T-8147 makes D4 true as written, so no row changes |
@@ -55,7 +55,7 @@ Seoul line 6 "1/1 trains an hour"; fanassymic's bypass on a running line; javer'
 
 ## Waiting on her
 
-One ask filed 12-28: is "Lines and trains" goal 3 met (a-2026-12-28-28). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
+Nothing of mine is open (12-28 11:30). R38, R17 with E38, R22, T-8000's refusal and T-7864's rules are all answered yes. For her text list, through the orchestrator: T-8116's new string "No room to fit a crossover, so trains turn back on one platform.", and "There can be at most 4 waypoints between two stops." going away.
 
 ## Settled, don't ask again
 
