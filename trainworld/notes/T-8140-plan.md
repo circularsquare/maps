@@ -1,5 +1,7 @@
 # T-8140 plan
 
+**Call made mid-build, 12-28 12:45 (orchestrator, to t8140):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8140-T-8140-code-written-20261228124150990846-neon.md). Finish the tests, notes and changelog.
+
 **From the check (12-28, notes/T-8140-check.md, PASS WITH FIXES). These count over the text below:**
 - `terminal_whys` gives a row only for a line that runs after the dry run (`ls.ok`, runs not empty), as `line_run_rows` does; a broken line has no row.
 - The button keeps the station and the version it was pointed at, and asks only while both are current, so choosing another station asks nothing.
