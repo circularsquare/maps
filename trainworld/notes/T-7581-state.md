@@ -15,7 +15,7 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
-2. Cable stage 5's plan (trip model: riders, cabins, room; check that 11,000 trips a day is carried), then stage 6's (docs, wiki). Both were promised for while stage 4 is being built. What each holds: the stage table in notes/T-7883-track-design.md.
+2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It needs a check, a task id from the orchestrator, and stage 4 in first. Stage 6's plan (docs, wiki) is still to write; what it holds: the stage table in notes/T-7883-track-design.md.
 3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (ask 19); when T-7985 is built, look at its two screenshots.
 4. The modes' wiki pages, with 0.6.
 
