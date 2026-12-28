@@ -469,3 +469,6 @@ docs/orchestrator-world.md:
 - "A timed speed run holds nothing back": Anita 2026-12-27: "i think "quiet computer" is not really worth holding up work for hours. it's kind of
   unavoidable. lets please not take this into account when deciding whether to start tasks." That afternoon two agents ran while four finished trees
   waited for the 0.5.2.1 speed comparison. The same day: "not starting agents is a repeated issue. something needs to change in a persistent way."
+- "A task that can't start for a reason the tools don't see is held" and "If it can't be filled, tell her why." (tasks.md, orchestrator.md; T-8056): Anita
+  2026-12-27, on "yes lets do bbetter reminders": "2 and 3 seem good". On a third, "start them all": "a bit strong. idk." The reminders are
+  judged on 12-29 (notes/idle-slots-2026-12-27.md).
