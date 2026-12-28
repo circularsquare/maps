@@ -338,7 +338,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused
+- T-8144 [P3] {L:track-drawing} The tightest curve the game proposes isn't refused (taking, 2026-12-28, agent t8144)
   - Context: Found in T-6187, on master too: a tangent curve asked at exactly the kind's smallest radius comes out 1 mm under it (tangent_arc's rounded points, then design_radii's floor, geom.rs), so preview_route says RadiusTooSmall. Second one: design_corners (stroke.rs) sets 29 m where four tracks need 31. notes/T-6187.md.
   - Goal: A curve the game itself proposes at the smallest radius can be built
 - T-8189 [P3] {L:track-drawing} {after:T-8144} Lead-ins reach the radius they are asked for
@@ -461,7 +461,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-28 14:26, on 8800 (6ef0f805b), new Hong Kong game: at Tong Mi (four tracks) a line swings out at the station's mouth with sharp corners, gray rails cross it, and the game shows a full junction that slows trains 5 min. Hers: 'thought we fixed these darn', 'it also says theres a junction when there isn't'.
   - Goal: At that station the line lies on its rails, no junction shows where tracks carry on side by side, and a check would catch both
   - Other: her save trainsworld-hong-kong-day-1.save and diagnostics (64) in Downloads; notes/T-8172-plan.md (gray rails)
-- T-8186 [P2] {L:track-rework} Track passing under another near a station holds trains there
+- T-8186 [P2] {L:track-rework} {waits:its plan check and the track lead's go (notes/T-8186-plan.md; Anita answered 12-28)} Track passing under another near a station holds trains there
   - Context: Second half of T-8185, Anita's Tong Mi. Her red double is 5.7 m under a yellow single where they cross, 105 m north of node 35. The game wants 8 m, so it counts a crossing, at the station's mouth: 5 min 4 s of delay. Clear, refused, or marked elsewhere: track lead, then Anita. Measured in notes/T-8185.md.
   - Goal: Where tracks near a station pass under each other, the game says what is wrong, or nothing is
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
