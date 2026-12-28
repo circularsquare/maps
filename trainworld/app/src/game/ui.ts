@@ -47,6 +47,8 @@ export type MapRow = "bubbles" | "stations" | "track";
 export type RealNetworkShown = "none" | "passenger" | "all";
 
 export interface DisplaySettings {
+  drawings: boolean;
+  drawColour: string;
   /** Track display: plain lines, traffic-weighted lines, height, geometry speed limit, profit, or direction. */
   trackColour: "line" | "traffic" | "height" | "speed" | "profit" | "direction";
   trains: boolean;
@@ -180,6 +182,8 @@ export interface DisplaySettings {
 export const UI_SCALES = [0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2];
 
 const DEFAULT_DISPLAY: DisplaySettings = {
+  drawings: true,
+  drawColour: LINE_PALETTE[0],
   // T-1101: plain lines to start with; Traffic is one click away
   trackColour: "line",
   trains: true,
@@ -331,6 +335,7 @@ if (migratedDisplay.foldedSettings !== undefined && !(Array.isArray(migratedDisp
   delete migratedDisplay.foldedSettings;
 }
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+if (typeof migratedDisplay.drawColour !== "string" || !HEX_COLOUR.test(migratedDisplay.drawColour)) delete migratedDisplay.drawColour;
 /** T-7166: custom line palette swatches; null means the built-in defaults (`LINE_PALETTE`), [] is an emptied palette. */
 export const linePalette = signal<string[] | null>(
   Array.isArray(saved.palette) && saved.palette.every((c) => typeof c === "string" && HEX_COLOUR.test(c))
@@ -430,7 +435,8 @@ effect(() => setBubbleShade(mapShade.value));
 /** What a click on the map does: select (pick), draw track, place a station, add stops to a line,
  * remove what is clicked (T-096), pick a trip's two ends (T-195), give stations a fare zone (T-3740), pick the
  * cities that will be inactive (T-7505). */
-export type Tool = "select" | "track" | "station" | "line" | "delete" | "point" | "trip" | "blueprint" | "bus" | "ferry" | "building" | "fares" | "cities";
+export type Tool = "select" | "track" | "station" | "line" | "delete" | "point" | "trip" | "blueprint" | "bus" | "ferry" | "building" | "fares" | "cities" | "draw";
+export const ownsMapDrag = (t: Tool) => t === "blueprint" || t === "fares" || t === "draw";
 export const tool = signal<Tool>("select");
 /** T-4214: a tool switch the player makes while map clicks wait for the map goes after them, in order (map/toolWait.ts) */
 let switchGate: ((f: () => void) => boolean) | null = null;

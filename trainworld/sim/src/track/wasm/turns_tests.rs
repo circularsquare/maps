@@ -219,6 +219,7 @@ fn turn_past_an_end(west: bool, auto: bool) -> TrackApi {
 /// T-7436: it is priced as the timetable runs it, so a crossover before the platform is laid where that is quicker.
 #[test]
 fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
+    use crate::track::lateral::{LineOff, Shape, TrackEase};
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A")]);
     // C leaves no room for a crossover before B.
     let mut place = |x: f64, len: u16, name: &str| {
@@ -286,6 +287,46 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
             Some(want) => assert!(applied.is_ok() && why.is_none() && a.runs_join(id) && new == want, "{ramps:?}: {applied:?} {why:?} {new:?}"),
             None => assert!(matches!(why, Some(Issue::Crossing { .. })) && new.is_empty(), "{ramps:?}: {applied:?} {why:?} {new:?}"),
         }
+    }
+
+    // T-8132: past B a crossover goes in the first place where its own track may lie. A legal bend is one; imported track
+    // (never checked) can bend tighter, and then it goes before the bend, else right past it. `out`: a slot that moves 6 m
+    // out past the bend. B's crossover ends on slot 0 there, so slot 0 moving out puts it 3 m inside the bend and slot 1 doesn't.
+    for (gap, r, bend, out, want) in [
+        (100.0, 25.0, 1.0, None, [1564.1, 0.0]),
+        (100.0, 20.0, 1.0, None, [1564.1, 0.0]),
+        (15.0, 25.0, 1.0, None, [1556.0, 15.0]),
+        (15.0, 20.0, 1.0, None, [1577.5, 33.7]),
+        (50.0, 20.0, 1.0, None, [1557.5, 0.0]),
+        (15.0, 27.0, 0.2, Some((0, 6.0)), [1594.6, 12.6]),
+        (15.0, 27.0, -0.2, Some((1, -6.0)), [1563.9, -4.5]),
+    ] {
+        let mut a = api();
+        let (from, th, side) = (1530.0 + gap, f64::abs(bend), f64::signum(bend));
+        let t = r * (th / 2.0).tan();
+        let end = (from + t + (t + 1500.0) * th.cos(), side * (t + 1500.0) * th.sin());
+        let [na, nb] = [(0.0, 0.0), end].map(|(x, y)| crate::track::tests::node(&mut a.w, quant(x), quant(y), 0));
+        let mut tracks = Tracks::new(2);
+        if let Some((slot, m)) = out {
+            let d = [0.0, m].map(LineOff::left);
+            let at = from + r * th + 40.0;
+            tracks.set_eases(vec![TrackEase::slide_to_end(tracks.recs()[slot].key, d, [0.0, at], [0.0, 38.0], Shape::Smooth)]);
+        }
+        let data = EdgeData { pis: vec![geom::Corner::new(quant(from + t), 0.0, quant(r))], ..crate::track::tests::piece_data(na, nb, &[], tracks, true) };
+        let e = a.w.net.alloc_edge();
+        a.w.sketch(lay_piece(&a.w.net, e, data), false).unwrap();
+        // C leaves no room for a crossover before B.
+        let [a_st, _, b_st] = [(500.0, "A"), (1420.0, "C"), (1500.0, "B")].map(|(x, name)| {
+            assert_eq!(a.add_station(3, edge_at(&a, x), x, 0.0, 60, name.into()), 0, "{}", a.issues());
+            node_near(&a, x)
+        });
+        let id = a.w.net.alloc_line();
+        let d = crate::track::tests::line_data(&a.w, &[a_st, b_st], id, None);
+        let (op, why) = crate::track::wasm::mend::cycle_line(&mut a.w, id, d);
+        let label = format!("{gap} m to a bend of {r} m, {bend} rad, {out:?}");
+        assert!(a.w.apply(op).is_ok() && why.is_none() && a.runs_join(id), "{label}: {why:?}");
+        let at: Vec<[f64; 2]> = singles(&a).into_iter().map(|x| a.crossover_spot(x)).filter(|p| p[0] > 1500.0).collect();
+        assert!(matches!(at[..], [[x, y]] if (x - want[0]).hypot(y - want[1]) < 1.0), "{label}: {at:?}, not {want:?}");
     }
 }
 

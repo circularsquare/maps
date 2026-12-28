@@ -17,6 +17,7 @@ import { setLineShapeSink, takeLineShapes } from "../game/lineShapeState";
 import { setNewHeadwaySink, takeNewHeadway } from "../game/newHeadway";
 import { bindNewStations } from "../game/stationBinding";
 import { setHiddenLinesSink, takeHiddenLines } from "../game/lineVisibility";
+import { takeDrawings } from "../game/drawings";
 import { takeDiagramCities } from "../game/diagramCities";
 import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
@@ -262,6 +263,10 @@ export function postModded(why: string[]) {
   current?.post({ kind: "modded", why });
 }
 /** T-1822: keep the Getting started card's progress in the save. */
+export function saveDrawings(lines: number[][]) {
+  current?.post({ kind: "drawings", lines });
+}
+
 export function saveGuide(guide: GuideSave) {
   current?.post({ kind: "guide", guide });
 }
@@ -1187,6 +1192,9 @@ export class ClockClient {
         break;
       case "hiddenLines":
         takeHiddenLines(msg.lines);
+        break;
+      case "drawings":
+        takeDrawings(msg.lines);
         break;
       case "diagramCities":
         takeDiagramCities(msg.cities);

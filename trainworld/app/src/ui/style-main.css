@@ -135,6 +135,14 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .map-top-left > * { pointer-events: auto; }
 /* T-1868: the top row leaves the day and night picture's corner free */
 .map-top-row { max-width: calc(100cqw / var(--ui, 1) - var(--sky-w) - 30px); }
+.map-find:has(.map-search:not(.closed)) .map-pencil { display: none; }
+.draw-swatch { display: inline-block; width: 13px; height: 13px; margin-inline-end: 5px; border: 1px solid var(--rule); }
+.tool-bar.draw-bar { flex-direction: column; align-items: center; }
+.draw-bar .cpick { width: 240px; max-height: 45vh; overflow-y: auto; }
+@media (max-width: 600px) and (min-height: 560px) {
+  .tool-bar.draw-bar { flex-direction: column-reverse; }
+  .tool-bar.draw-bar .tb-row { display: flex; justify-content: center; gap: 4px; }
+}
 .map-find { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 .demand-selector { display: flex; flex-wrap: wrap; max-width: 100%; }
 /* T-5512: single top-centre stack for tool bars, selection bar, and error notices so they never overlap */

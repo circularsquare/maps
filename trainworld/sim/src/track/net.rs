@@ -1776,7 +1776,7 @@ mod split_pairs;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod xo_room;
-pub(in crate::track) use xo_room::slide_spot;
+pub(in crate::track) use xo_room::{slide_spot, xo_clicks};
 pub(in crate::track) mod detour;
 mod steps;
 pub(in crate::track) use steps::{ShuntRule, StepCache, StepKind, StepRules};

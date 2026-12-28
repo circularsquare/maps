@@ -10,6 +10,7 @@
 // frames and when the stations' zones change. Hit tests use every station projected, at any zoom, so a loop drawn
 // far out still takes a whole suburb.
 
+import { DragDraw, type Point } from "./dragDraw";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { complexes } from "../game/complexView";
@@ -39,8 +40,6 @@ const CELL_EDGE = (0.8 - CELL_FILL) / (1 - CELL_FILL);
 const RIM_PX = 2.5;
 /** the disc's arcs drawn as chords no more than this far off the circle, CSS px */
 const SAGITTA_PX = 0.3;
-/** a press that moves less than this is a click (px) */
-const CLICK_PX = 5;
 /** a click this near a station picks it (px) */
 const HIT_PX = 14;
 /** the zone numbers: radius, and where they may sit from the station, first choice first (px; names go right of or
@@ -65,18 +64,11 @@ export class FareZoneTool {
   /** the last frame's numbers: painted sites on screen, and the boxes of the numbers drawn (CSS px), for checks */
   lastBadges: { sites: number; boxes: number[][] } = { sites: 0, boxes: [] };
   private dirty = false;
-  /** the loop being drawn, its points as lng/lat so it stays on the ground when the camera moves, or a press that
-   * may still be a click (`start` and `last` are CSS px of the press and of the last point added) */
-  private loop: { ll: [number, number][]; start: [number, number]; last: [number, number]; moved: boolean; id: number } | null = null;
-  /** a right or middle drag panning the map */
-  private pan: { x: number; y: number } | null = null;
-  private fingers = new Set<number>();
+  private drag: DragDraw;
+  private loop: { ll: Point[] } | null = null;
   /** stations inside the loop as it stands, drawn with a ring */
   private inside: [number, number][] = [];
   private frame = 0;
-  private touchPanRule: ((n: number) => boolean) | null = null;
-  /** "Set zones by distance": a left press, which pans the map when dragged and picks the centre when not */
-  private ringPress: { x: number; y: number; id: number } | null = null;
   /** the station under the pointer while it is armed, and the rings it would give, drawn as a preview */
   private ringHover: number | null = null;
   private ringPreview: { key: string; plan: RingPlan | null } | null = null;
@@ -101,52 +93,47 @@ export class FareZoneTool {
       ringWidth.value;
       if (!ringsArmed.value) this.ringHover = null;
       const on = tool.value === "fares";
-      this.holdTouchPan(on);
-      if (!on) { this.cancel(); if (ringsArmed.peek()) ringsArmed.value = false; }
+      if (!on && ringsArmed.peek()) ringsArmed.value = false;
       this.invalidate();
     });
-    const host = map.getCanvasContainer();
-    host.addEventListener("pointerdown", (e) => this.onDown(e));
-    host.addEventListener("contextmenu", (e) => { if (this.active) e.preventDefault(); });
-    addEventListener("pointermove", (e) => this.onMove(e));
-    addEventListener("pointerup", (e) => this.onUp(e));
-    addEventListener("pointercancel", (e) => this.onCancel(e));
+    const ground = (p: Point): Point => {
+      const g = map.unproject(p);
+      return [g.lng, g.lat];
+    };
+    this.drag = new DragDraw(map, {
+      active: () => tool.value === "fares",
+      panOnLeft: () => ringsArmed.peek(),
+      start: p => { this.loop = { ll: [ground(p)] }; },
+      move: p => {
+        this.loop!.ll.push(ground(p));
+        if (!this.frame) this.frame = requestAnimationFrame(() => {
+          this.frame = 0;
+          this.draw(true);
+        });
+      },
+      hover: (x, y) => {
+        const hit = map.getZoom() >= STATIONS_ZOOM ? this.stationAt(x, y) : null;
+        const cursor = hit !== null ? "pointer" : "crosshair";
+        if (map.getCanvas().style.cursor !== cursor) map.getCanvas().style.cursor = cursor;
+        if (ringsArmed.peek() && hit !== this.ringHover) {
+          this.ringHover = hit;
+          this.draw(true);
+        }
+      },
+      finish: (p, moved) => this.finish(p, moved),
+      cancel: () => this.clearLoop(),
+    });
   }
 
   get active() {
     return tool.peek() === "fares";
   }
 
-  /** MapLibre's touch pan needs two fingers while the tool is on, so one finger draws (its cooperative gestures'
-   * own rule, put back when the tool goes). */
-  private holdTouchPan(on: boolean) {
-    const tp = (this.map.dragPan as unknown as { _touchPan?: { _shouldBePrevented: (n: number) => boolean } })._touchPan;
-    if (!tp) return;
-    if (on && !this.touchPanRule) {
-      this.touchPanRule = tp._shouldBePrevented;
-      tp._shouldBePrevented = (n: number) => n < 2;
-    } else if (!on && this.touchPanRule) {
-      tp._shouldBePrevented = this.touchPanRule;
-      this.touchPanRule = null;
-    }
-  }
-
-  /** Esc while drawing a loop: it goes, nothing changes; else "Set zones by distance" is let go. True if either. */
   cancel(): boolean {
-    const had = !!this.loop || !!this.pan;
-    this.loop = null;
-    this.pan = null;
-    this.ringPress = null;
-    this.inside = [];
-    const armed = !had && ringsArmed.peek();
-    if (armed) ringsArmed.value = false;
-    if (had || armed) this.invalidate();
-    return had || armed;
-  }
-
-  private point(e: PointerEvent): [number, number] {
-    const r = this.map.getCanvasContainer().getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    if (this.drag.cancel()) return true;
+    if (!ringsArmed.peek()) return false;
+    ringsArmed.value = false;
+    return true;
   }
 
   // ---------------------------------------------------------------- the stations on screen
@@ -195,111 +182,32 @@ export class FareZoneTool {
 
   // ---------------------------------------------------------------- pointer
 
-  private onDown(e: PointerEvent) {
-    if (!this.active) return;
-    if (e.pointerType === "touch") {
-      this.fingers.add(e.pointerId);
-      // a second finger is a pan or pinch: the loop goes
-      if (this.fingers.size > 1) return void this.cancel();
-    }
-    if (this.loop || this.pan) return;
-    const [x, y] = this.point(e);
-    if (e.pointerType !== "touch" && (e.button === 1 || e.button === 2)) {
-      e.preventDefault();
-      this.pan = { x, y };
-      return;
-    }
-    if (e.button !== 0) return;
-    if (e.pointerType !== "touch") e.preventDefault();
-    if (ringsArmed.peek()) {
-      // picking the centre: a drag pans, a click picks
-      this.pan = { x, y };
-      this.ringPress = { x, y, id: e.pointerId };
-      return;
-    }
-    const g = this.map.unproject([x, y]);
-    this.loop = { ll: [[g.lng, g.lat]], start: [x, y], last: [x, y], moved: false, id: e.pointerId };
-  }
-
-  private onMove(e: PointerEvent) {
-    if (!this.active) return;
-    const [x, y] = this.point(e);
-    if (this.pan) {
-      this.map.panBy([this.pan.x - x, this.pan.y - y], { animate: false });
-      this.pan = { x, y };
-      return;
-    }
-    const lp = this.loop;
-    if (!lp) {
-      if (e.pointerType !== "touch" && e.buttons === 0 && e.target === this.map.getCanvas()) {
-        const hit = this.map.getZoom() >= STATIONS_ZOOM ? this.stationAt(x, y) : null;
-        const c = hit !== null ? "pointer" : "crosshair";
-        if (this.map.getCanvas().style.cursor !== c) this.map.getCanvas().style.cursor = c;
-        // the rings a click there would give
-        if (ringsArmed.peek() && hit !== this.ringHover) {
-          this.ringHover = hit;
-          this.draw(true);
-        }
-      }
-      return;
-    }
-    if (e.pointerId !== lp.id) return;
-    const [x0, y0] = lp.start, [lx, ly] = lp.last;
-    if (!lp.moved && Math.hypot(x - x0, y - y0) < CLICK_PX) return;
-    lp.moved = true;
-    if (Math.hypot(x - lx, y - ly) >= 3) {
-      const g = this.map.unproject([x, y]);
-      lp.ll.push([g.lng, g.lat]);
-      lp.last = [x, y];
-    }
-    // the stations it would take follow the loop, at most once a frame
-    if (!this.frame) this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      this.draw(true);
-    });
-  }
-
-  private onUp(e: PointerEvent) {
-    if (e.pointerType === "touch") this.fingers.delete(e.pointerId);
-    const rp = this.ringPress;
-    this.ringPress = null;
-    if (this.pan) {
-      this.pan = null;
-      if (!rp || rp.id !== e.pointerId || !this.active || !ringsArmed.peek()) return;
-      const [x, y] = this.point(e);
-      if (Math.hypot(x - rp.x, y - rp.y) >= CLICK_PX || this.map.getZoom() < STATIONS_ZOOM) return;
-      const hit = this.stationAt(x, y);
-      if (hit !== null) {
-        this.ringHover = null;
-        void paintRings(hit);
-      }
-      return;
-    }
-    const lp = this.loop;
-    if (!lp || e.pointerId !== lp.id) return;
+  private clearLoop() {
     this.loop = null;
     this.inside = [];
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.draw();
-    if (!this.active) return;
-    if (lp.moved) {
+  }
+
+  private finish([x, y]: Point, moved: boolean) {
+    const lp = this.loop;
+    this.clearLoop();
+    if (moved && lp) {
       const pts = this.loopPx(lp);
       if (pts.length < 3) return;
-      const nums = this.within(pts).map((s) => s.num);
+      const nums = this.within(pts).map(s => s.num);
       if (nums.length) void paintStations(nums);
       return;
     }
-    // a click only where stations are drawn, so it never paints one the player can't see (a loop works at any zoom)
     if (this.map.getZoom() < STATIONS_ZOOM) return;
-    const [x, y] = this.point(e);
     const hit = this.stationAt(x, y);
-    if (hit !== null) void paintStations([hit]);
-  }
-
-  private onCancel(e: PointerEvent) {
-    if (e.pointerType === "touch") this.fingers.delete(e.pointerId);
-    if (this.loop?.id === e.pointerId) this.cancel();
+    if (hit === null) return;
+    if (lp) void paintStations([hit]);
+    else if (ringsArmed.peek()) {
+      this.ringHover = null;
+      void paintRings(hit);
+    }
   }
 
   // ---------------------------------------------------------------- drawing
@@ -528,7 +436,7 @@ export class FareZoneTool {
   /** The loop being drawn, shaded inside, and a ring on each station it would take in the tool's colour. */
   private drawLoop(m: CanvasRenderingContext2D) {
     const lp = this.loop;
-    if (!lp || !lp.moved) return;
+    if (!lp || lp.ll.length < 2) return;
     const pts = this.loopPx(lp);
     if (pts.length < 2) return;
     const hit = pts.length >= 3 ? this.within(pts) : [], take = paintChanges(hit.map((s) => s.num));

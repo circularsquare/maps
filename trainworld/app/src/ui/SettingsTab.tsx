@@ -134,6 +134,9 @@ export function SettingsTab() {
       </SettingsSection>
       <SettingsSection title="settingsTab.show">
         <div class="checks">
+          <Check checked={d.drawings} onChange={(v) => setDisplay("drawings", v)}>
+            {t("draw.show")}
+          </Check>
           <Check checked={d.trains} onChange={(v) => setDisplay("trains", v)}>
             {t("settingsTab.trains")}
           </Check>

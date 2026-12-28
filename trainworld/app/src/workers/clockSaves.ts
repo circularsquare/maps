@@ -2,13 +2,14 @@
 
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
+import { drawings } from "../game/drawings";
 import { ask, display } from "../game/ui";
 import { otherChannelHref } from "../game/trackBuild";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import type { WorldView } from "../game/types";
 import type { FromClock, ToClock } from "./protocol";
 import { loadFailText } from "../game/loadText";
-import { decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
+import { hasGameContent, decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
 import { markDownloaded } from "../game/keepState";
 import { memoryRefusal, saveRefusal, zonesOf } from "../game/memoryCheck";
 import { stepBack } from "../game/lighter";
@@ -322,8 +323,10 @@ export function canReloadIntoGame(): boolean {
 function slotToReload(st: typeof saveSlotsState.value, w: () => WorldView | null): boolean {
   if (!st.active || st.viewing) return false;
   if (st.at > 0 || st.slots.some((s) => s.key === st.active)) return true;
-  const v = w();
-  return !!v && (v.nodes.size > 0 || v.save.lines.length > 0);
+  return hasGameContent(drawings.value, () => {
+    const v = w();
+    return !!v && (v.nodes.size > 0 || v.save.lines.length > 0);
+  });
 }
 /** T-2867, T-3932, T-7121: save and reload back into the same game through `leave()` (waits for the real write, refuses
  * with the save-failure notice if blocked or failed, and reloads with this game's own `?slot=` rather than `?continue=1`).

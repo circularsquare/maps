@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::lateral::q64;
-use crate::track::net::{face_plan, face_planned, MovePlan, PlannedShape, PlatformAt};
+use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl TrackApi {
@@ -60,7 +60,7 @@ impl TrackApi {
                     }
                 }
                 Op::Edge { id, data: Some(ed) } => {
-                    next.edges.insert(*id, PlannedShape::of(ed));
+                    next.shape(net, *id, &ed.pis, &ed.ramps, ed.kind);
                     if !touched_edges.contains(id) {
                         touched_edges.push(*id);
                     }
@@ -109,18 +109,7 @@ impl TrackApi {
                 }
                 for (m, e, ox, oy, old_mid) in stations {
                     let (s, _) = net.project(e, ox, oy);
-                    let half = net.platform_len(m) as f64 / 2.0;
-                    let reach = |which: u32| {
-                        let o = net.end_node(e, which);
-                        if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
-                    };
-                    let lo = half + reach(0) + 1.002;
-                    let hi = net.edge_len[e as usize] - half - reach(1) - 1.002;
-                    let s = if lo > hi {
-                        s.clamp(0.0, net.edge_len[e as usize])
-                    } else {
-                        s.clamp(lo, hi)
-                    };
+                    let s = super::edits::clamp_anchor_on_piece(net, m, e, s, net.edge_len[e as usize]);
                     let s = (s * 1000.0).round() / 1000.0;
                     if (s - old_mid).abs() > 0.001 || next.anchors.contains_key(&m) {
                         next.anchors.insert(m, s);
@@ -173,7 +162,7 @@ impl TrackApi {
             if let Op::Batch(v) = &op {
                 for o in v {
                     if let Op::Edge { id, data: Some(d) } = o {
-                        next.edges.insert(*id, PlannedShape::of(d));
+                        next.shape(&self.w.net, *id, &d.pis, &d.ramps, d.kind);
                         branches.push(*id);
                     }
                 }
@@ -185,7 +174,7 @@ impl TrackApi {
         // (a crossover's corners change with its track's even where neither of its joints moves)
         for x in ends {
             let Some(d) = self.crossover_on_host(x).filter(|d| next.edges.contains_key(&x) || self.w.net.edge_data(x).is_some_and(|was| was.pis != d.pis || was.ramps != d.ramps)) else { continue };
-            next.edges.insert(x, PlannedShape::of(&d));
+            next.shape(&self.w.net, x, &d.pis, &d.ramps, d.kind);
             branches.push(x);
             if let Ok(inv) = self.w.sketch(Op::Edge { id: x, data: Some(d) }, false) {
                 undo.push(inv);

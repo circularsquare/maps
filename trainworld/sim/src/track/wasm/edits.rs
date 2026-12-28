@@ -460,7 +460,10 @@ impl TrackApi {
         }
         match self.reshaped(id, pis) {
             Ok(Reshape { op: Op::Batch(v), .. }) if v.is_empty() => self.noop(),
-            Ok(r) => self.run(r.op),
+            Ok(r) => match self.built_stay(r.op) {
+                Some(op) => self.run(op),
+                None => self.set_edge_pis_plan(id, pis),
+            },
             Err(i) => self.refuse(i),
         }
     }
@@ -517,8 +520,12 @@ impl TrackApi {
                 return vec![0.0; 5];
             }
         };
+        let Some(op) = self.built_stay(r.op) else {
+            drop(_ramps);
+            return self.preview_edge_plan(id, pis);
+        };
         let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
-        let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.line));
+        let (t, drawn) = self.trial_drawn(op, |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.line));
         let (drawn, corners) = drawn.unzip();
         self.preview_corners = corners.unwrap_or_default();
         let mut out = self.preview_out(t.map(|v| v.0), &r.line.v, self.w.net.fit_line(&r.line), r.tracks, r.kind);
@@ -652,7 +659,7 @@ impl TrackApi {
             return vec![];
         }
         let line = net.planned_line(&net.move_plan, id);
-        let kind = net.move_plan.edges.get(&id).map_or(net.edge_kind[id as usize], |p| p.kind);
+        let kind = net.planned_kind(&net.move_plan, id);
         let f = net.fit_line(&line);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
         let pis = line.corners();
@@ -669,22 +676,129 @@ impl TrackApi {
     }
 
 
-    /// Put a whole blueprint edge on one level (its ends keep theirs, with ramps), shape
-    /// unchanged. One undoable edit.
-    pub fn set_edge_level(&mut self, id: u32, level: f64) -> u32 {
-        let Some(mut d) = self.w.net.edge_data(id) else { return self.refuse(Issue::NoSuchEdge { edge: id }) };
-        if d.built {
-            return self.refuse(Issue::NodeInUse { node: d.a });
-        }
+    /// Keeps every station on a relaid piece with a built station where it is on the ground (within 0.5 m and on the
+    /// same level at its middle and both ends across all relaid pieces, the nearest), updating its stored distance on
+    /// its home piece (`anchor_moved_op`) while the middle stays on it. Returns `None` if any built station would move,
+    /// so the caller stages a `MovePlan` instead.
+    fn built_stay(&self, op: Op) -> Option<Op> {
+        let Op::Batch(mut ops) = op else { return Some(op) };
         let net = &self.w.net;
-        let line = net.edge_line(id);
-        let mut v = line.drawn(&net.fit_shape(&line.v));
-        let last = v.len() - 1;
-        for p in &mut v[1..last] {
-            p.level = Lv::of_levels(level);
+        let moved: Vec<(u32, f64, f64)> = ops
+            .iter()
+            .filter_map(|o| match o {
+                Op::Node { id, data: Some(nd) } => Some((*id, nd.x, nd.y)),
+                _ => None,
+            })
+            .collect();
+        let mut slid: Vec<u32> = vec![];
+        fn collect_stations(op: &Op, out: &mut Vec<u32>) {
+            match op {
+                Op::Station { node, .. } => out.push(*node),
+                Op::Batch(v) => v.iter().for_each(|o| collect_stations(o, out)),
+                _ => {}
+            }
         }
-        d.ramps = net.decide(&v, net.edge_ramps(id));
-        self.run(Op::Batch(Op::lay(id, d).to_vec()))
+        for o in &ops {
+            collect_stations(o, &mut slid);
+        }
+        let mut relaid = vec![];
+        let mut any_built = false;
+        for o in &ops {
+            let Op::Edge { id, data: Some(d) } = o else { continue };
+            let id = *id;
+            if !net.edge_ok(id) {
+                continue;
+            }
+            let plats = net.platforms_on(id, 0.0);
+            let has_built = plats.iter().any(|p| net.station_built(p.node));
+            any_built |= has_built;
+            relaid.push((id, d, plats, has_built));
+        }
+        if !any_built {
+            return Some(Op::Batch(ops));
+        }
+        let fits: Vec<(u32, geom::Fit, f64)> = relaid
+            .iter()
+            .map(|&(id, d, _, _)| {
+                let fit = net.fit_line(&line_of(net, d, &moved));
+                let ax = fit.pieces.first().map_or(0.0, |p| p.x0);
+                (id, fit, ax)
+            })
+            .collect();
+        let nearest = |ox: f64, oy: f64| -> (f64, f64) {
+            let mut best = (f64::INFINITY, 0.0);
+            for (_, fit, ax) in &fits {
+                let (s, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                if dist < best.0 {
+                    best = (dist, geom::height_at(&fit.vert, s));
+                }
+            }
+            best
+        };
+        let mut extra = vec![];
+        for ((id, _, plats, has_built), (_, fit, ax)) in relaid.iter().zip(&fits) {
+            if !*has_built {
+                continue;
+            }
+            let id = *id;
+            let old_len = net.edge_len[id as usize];
+            let old_pieces = net.edge_pieces(id);
+            let old_vert = net.edge_vert(id);
+            for p in plats {
+                let home = net.anchor_of(p.node).is_some_and(|(pe, _)| pe == id);
+                let half = net.platform_len(p.node) as f64 / 2.0;
+                let lo = (p.mid - half).clamp(0.0, old_len);
+                let hi = (p.mid + half).clamp(0.0, old_len);
+                let mid = if home { p.mid.clamp(0.0, old_len) } else { 0.5 * (lo + hi) };
+                if !net.station_built(p.node) {
+                    if home && !slid.contains(&p.node) {
+                        let (ox, oy, _) = geom::pos_at(old_pieces, mid);
+                        let (mut s_new, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                        let off_piece = [lo, mid, hi].into_iter().any(|s_old| {
+                            let (px, py, _) = geom::pos_at(old_pieces, s_old);
+                            nearest(px, py).0 > 0.5
+                        });
+                        if off_piece {
+                            s_new = clamp_anchor_on_piece(net, p.node, id, s_new, fit.len);
+                        }
+                        let s = (s_new * 1000.0).round() / 1000.0;
+                        if (s - p.mid).abs() >= 1e-6 || dist > 0.05 {
+                            if let (Some(nd), Some(sd)) = (net.node_data(p.node), net.station_data(p.node)) {
+                                extra.push(Self::anchor_moved_op(p.node, nd, sd, s, &fit.pieces, &fit.vert));
+                            }
+                        }
+                    }
+                    continue;
+                }
+                let mut s_mid = mid;
+                let mut dist_mid = 0.0;
+                for (k, s_old) in [lo, mid, hi].into_iter().enumerate() {
+                    let (ox, oy, _) = geom::pos_at(old_pieces, s_old);
+                    let old_z = geom::height_at(old_vert, s_old);
+                    let (dist, new_z) = if home && k == 1 {
+                        let (s_new, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                        s_mid = s_new;
+                        dist_mid = dist;
+                        (dist, geom::height_at(&fit.vert, s_new))
+                    } else {
+                        nearest(ox, oy)
+                    };
+                    if dist > 0.5 || (new_z - old_z).abs() > 1e-6 || crate::track::cost::level_of(new_z) != crate::track::cost::level_of(old_z) {
+                        return None;
+                    }
+                }
+                if home {
+                    let s = (s_mid * 1000.0).round() / 1000.0;
+                    if (s - p.mid).abs() >= 1e-6 || dist_mid > 0.05 {
+                        if let (Some(nd), Some(sd)) = (net.node_data(p.node), net.station_data(p.node)) {
+                            extra.push(Self::anchor_moved_op(p.node, nd, sd, s, &fit.pieces, &fit.vert));
+                        }
+                    }
+                }
+            }
+        }
+        ops.extend(extra);
+        Some(Op::Batch(ops))
     }
 
     // ---- dragging a blueprint node (T-093)
@@ -706,7 +820,10 @@ impl TrackApi {
         }
         match self.moved(node, x, y) {
             Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
-            Ok((op, _)) => self.run_move_nodes(&[node], op),
+            Ok((op, _)) => match self.built_stay(op) {
+                Some(op) => self.run_move_nodes(&[node], op),
+                None => self.move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y))),
+            },
             Err(i) => self.refuse(i),
         }
     }
@@ -783,6 +900,9 @@ impl TrackApi {
                 return vec![0.0; 3];
             }
         };
+        let Some(op) = self.built_stay(op) else {
+            return self.preview_move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
+        };
         self.preview_moved(op, shapes)
     }
 
@@ -857,7 +977,10 @@ impl TrackApi {
         }
         match self.moved_by(nodes, dx, dy) {
             Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
-            Ok((op, _)) => self.run_move_nodes(nodes, op),
+            Ok((op, _)) => match self.built_stay(op) {
+                Some(op) => self.run_move_nodes(nodes, op),
+                None => self.move_nodes_plan(nodes, dx, dy, None),
+            },
             Err(i) => self.refuse(i),
         }
     }
@@ -877,6 +1000,9 @@ impl TrackApi {
                 self.refuse(i);
                 return vec![0.0; 3];
             }
+        };
+        let Some(op) = self.built_stay(op) else {
+            return self.preview_move_nodes_plan(nodes, dx, dy, None);
         };
         self.preview_moved(op, shapes)
     }
@@ -1513,6 +1639,17 @@ impl<'a> Way<'a> {
     fn project(&self, x: f64, y: f64) -> f64 {
         geom::project(self.pieces, crate::track::frame::near_x(x, self.ax), y).0
     }
+}
+
+/// Chainage `s` clamped to keep anchor `m`'s platform clear of piece `e`'s ends (2 mm inside `check_anchor`'s bounds).
+pub(super) fn clamp_anchor_on_piece(net: &Network, m: u32, e: u32, s: f64, len: f64) -> f64 {
+    let half = net.platform_len(m) as f64 / 2.0;
+    let reach = |which: u32| {
+        let o = net.end_node(e, which);
+        if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
+    };
+    let (lo, hi) = (half + reach(0) + 1.002, len - half - reach(1) - 1.002);
+    if lo > hi { s.clamp(0.0, len) } else { s.clamp(lo, hi) }
 }
 
 /// An edge a move changes: its id, line, kind, track count and ramps.

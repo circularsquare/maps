@@ -1192,6 +1192,92 @@ fn t6417_a_laid_ghost_from_a_spread_end_is_the_preview_or_is_not_shown() {
 }
 
 #[test]
+fn t6187_ghost_tangent_uses_route_min_radius() {
+    use crate::track::ends::MEET_M;
+    let cases = [
+        (TrackKind::Regular, 4, 4.0, 20.0, 80.0, 31.0),
+        (TrackKind::Regular, 2, 12.0, 20.0, 80.0, 31.0),
+        (TrackKind::Regular, 2, 4.0, 20.0, 80.0, 29.0),
+        (TrackKind::Tram, 4, 10.0, 20.0, 80.0, 30.0),
+        (TrackKind::Tram, 4, 4.0, 20.0, 80.0, 29.0),
+        (TrackKind::Maglev, 4, 4.0, 20.0, 250.0, 106.0),
+        (TrackKind::Maglev, 2, 8.0, 20.0, 250.0, 104.0),
+        (TrackKind::Maglev, 2, 4.0, 20.0, 250.0, 100.0),
+    ];
+    for (kind, tracks, pitch, kmh, dist, expected_r) in cases {
+        let mut a = api();
+        a.set_route_kind(kind as u8);
+        a.set_route_hsr(kind.is_hsr());
+        a.set_track_spacing(pitch);
+        a.set_route_tangent(true);
+        a.set_design_speed(kmh);
+        let e = route(&mut a, tracks);
+        let nb = a.w.net.edge_b[e as usize];
+        let (x, y) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+        let (tx, ty) = (x, y + dist);
+        let pv = a.preview_route(&[1.0, nb as f64, x, y, 0.0, 0.0, 0.0, tx, ty, 0.0], &[], tracks, false);
+        let case = format!("{kind:?} x{tracks} pitch={pitch} kmh={kmh} d={dist}");
+        let arc = a.route_arc();
+        assert!((arc[2] - expected_r).abs() < 1e-6, "{case}: worker arc radius {} != {expected_r}", arc[2]);
+        let g = stroke::ghost_tangent(x, y, 0.0, tx, ty, 0.0, false, kmh, kind as u8, kind.is_hsr(), tracks, pitch, &[]);
+        assert!(!g.is_empty(), "{case}: empty ghost");
+        assert!((g[3] - expected_r).abs() < 1e-6, "{case}: ghost arc radius {} != {expected_r}", g[3]);
+        assert!((g[3] - arc[2]).abs() < 1e-6, "{case}: ghost {} != worker {}", g[3], arc[2]);
+        let b = 6 + g[5] as usize;
+        let nv = pv[3] as usize;
+        assert_eq!(g[b + 3] as usize, nv, "{case}: vertex count");
+        assert_eq!(g[4] != 0.0, a.preview_member(), "{case}: member flag");
+        for i in 0..nv {
+            let (px, py) = (pv[5 + 4 * i], pv[5 + 4 * i + 1]);
+            let (gx, gy) = (g[b + 5 + 4 * i], g[b + 5 + 4 * i + 1]);
+            assert!((px - gx).hypot(py - gy) < 1e-6, "{case}: vertex {i}: ({px},{py}) vs ({gx},{gy})");
+        }
+        let pp = &pv[5 + 4 * nv..];
+        let gp = &g[b + 5 + 4 * nv..];
+        assert_eq!(pp.len(), gp.len(), "{case}: point count");
+        // `preview_route_pieces` emits tracks in `compile::layout` order; `ghost_tangent` emits slot order.
+        fn split_tracks<'a>(pts: &'a [f64], speeds: &[f64]) -> Vec<&'a [f64]> {
+            let mut out = vec![];
+            let mut from = 0;
+            for (k, &v) in speeds.iter().enumerate() {
+                if v < 0.0 {
+                    out.push(&pts[from * 3..(k + 1) * 3]);
+                    from = k + 1;
+                }
+            }
+            out.push(&pts[from * 3..]);
+            out.sort_by(|a, b| a[0].total_cmp(&b[0]).then_with(|| a[1].total_cmp(&b[1])));
+            out
+        }
+        let ps: Vec<f64> = a.preview_render_speeds().into_iter().map(f64::from).collect();
+        let (pt, gt) = (split_tracks(pp, &ps), split_tracks(gp, &g[6..b]));
+        assert_eq!(pt.len(), gt.len(), "{case}: track count");
+        for (p_trk, g_trk) in pt.iter().zip(&gt) {
+            assert_eq!(p_trk.len(), g_trk.len(), "{case}: track point count");
+            for (p, q) in p_trk.chunks_exact(3).zip(g_trk.chunks_exact(3)) {
+                assert!((p[0] - q[0]).hypot(p[1] - q[1]) <= MEET_M, "{case}: {p:?} vs {q:?}");
+            }
+        }
+    }
+    // Carried-on 4-track end with eases while requesting 2 tracks uses the carried-on width for min radius.
+    let mut a = super::test_util::scenes::straight(4, 1000.0, &[(930.0, "East")]).a;
+    let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).max_by_key(|&e| a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] as i64).unwrap();
+    let nb = a.w.net.edge_b[e as usize];
+    let (x, y) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+    a.set_route_tangent(true);
+    a.set_design_speed(20.0);
+    let pv = a.preview_route(&[1.0, nb as f64, x, y, 0.0, 0.0, 0.0, x, y + 80.0, 0.0], &[], 2, false);
+    let rows = a.preview_start_rows();
+    assert_eq!(rows.len(), 4 * draw::START_ROW, "carried 4-track start_rows: {rows:?}");
+    let arc = a.route_arc();
+    assert!((arc[2] - 31.0).abs() < 1e-6, "carried 4-track worker arc radius {}", arc[2]);
+    let v = &pv[5..];
+    let g = stroke::ghost_tangent(v[0], v[1], 0.0, x, y + 80.0, 0.0, false, 20.0, 0, false, 2, TRACK_PITCH_M, &rows);
+    assert!(!g.is_empty(), "carried 4-track empty ghost");
+    assert!((g[3] - 31.0).abs() < 1e-6, "carried 4-track ghost arc radius {} != 31.0", g[3]);
+}
+
+#[test]
 fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
     let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
         let (x1, y1, _) = net.track_pos_at(e1, k1, s1);

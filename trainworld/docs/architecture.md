@@ -875,6 +875,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
 
 ### Format and compatibility
 
+- **Drawings** [T-3654]. The optional header field `drawings` holds up to 50,000 points. Each line stores 24-bit RGB, longitude and latitude, then deltas in 0.00001° units.
+  Empty drawings are omitted. Community strips drawings on upload and when opening a copy.
 - **Format** [T-029, `workers/saveFile.ts`]: `TWG1`, a JSON header and the track model's network
   bytes, gzipped. Saves use the bundled gzip codec rather than browser compression streams, and
   compression must round-trip byte for byte before a slot or its backups can be replaced. Loading
@@ -1036,7 +1038,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   games, and the saves panel's), Open a file and a backup's Open as a copy each put the game in a
   new slot, after saving the game being played, which keeps its slot. A new game's slot is named
   after its start (`newGameName`: "Tokyo", "Tokyo sandbox", "World" for a map start, then " 2" and
-  on if taken; T-728) and written once something changes, or at once when it starts from a real
+  on if taken; T-728) and written once it has a drawing, node or line, or at once when it starts from a real
   network; a loaded file's is
   named after the file without `.save` and written at once; a restored backup's (this browser's or
   the account's) takes the name of the game it backs up and is a version of that game (T-2037,
