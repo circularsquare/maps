@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8098 [P2] {L:track-rework} Junction card counts tracks that never meet (2026-12-28): closed without code: Done and landed (2ee934121): a junction holds only tracks that cross or join. What its last report listed as left is done: Neon PASS, both suites passed with stack10. The track lead checks the Nagoya scene.
+- T-8099 [P2] {L:track-rework} Picking platforms by hand on one-way tracks at a turnback (2026-12-28): closed without code: Done and landed (2a80d4e7e): platforms on one-way track can be picked again after their stop was removed. What its last report listed as left is done: expected results settled, edit-work and both suites passed with stack10.
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked (2026-12-28): A trip's distance in its panel is the length of its line on the map, and the drive shows only for the two ends' own areas. Close check (Neon): done.
 - T-8114 [P3] {L:checks} Repair standing check app-tests.mjs (2026-12-28): The one failing file, fetchLine.test.ts, counted the corridor file outside the download line; T-8042 put it into the line on purpose. Expected count corrected (28f8be95d), the file passes. notes/T-8042.md.
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800 (2026-12-28): The dev server serves noritetsu's files itself, so a gate's verdict no longer depends on 8800 being up, and a failed load names its URL. Close check (Neon): done.
