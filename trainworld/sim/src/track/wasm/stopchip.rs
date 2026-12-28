@@ -44,7 +44,7 @@ impl TrackApi {
             return 1;
         }
         let mut updated = false;
-        for rs in d.circuit.run_mut(run_idx) {
+        d.circuit.restand(|runs| for rs in &mut runs[run_idx] {
             if rs.serves == stop {
                 rs.node = at;
                 rs.side = crate::track::runs::EXACT_ONLY;
@@ -52,26 +52,28 @@ impl TrackApi {
                 rs.pin = crate::track::runs::Pin::Pinned;
                 updated = true;
             }
-        }
+        });
         if !updated && !crate::track::runs::exact_closed(&d.circuit.runs()[0]) {
             // where the stop comes in the run's own order: run 1 goes through the stops the other way
             let k = d.stops.iter().position(|&x| x == stop).unwrap_or(0);
             let rank = |st: u32| d.stops.iter().position(|&x| x == st);
             let run = &d.circuit.runs()[run_idx];
             let pos = run.iter().position(|rs| rank(rs.serves).is_some_and(|i| if run_idx == 0 { i > k } else { i < k })).unwrap_or(run.len());
-            d.circuit.update_runs(|runs| runs[run_idx].insert(pos, crate::track::runs::RunStop {
-                node: at,
-                side: crate::track::runs::EXACT_ONLY,
-                place: None,
-                pin: crate::track::runs::Pin::Pinned,
-                one: false,
-                serves: stop,
-            }));
-            for rs in d.circuit.run_mut(1 - run_idx) {
-                if rs.serves == stop {
-                    rs.one = false;
+            d.circuit.update_runs(&self.w.net, |runs| {
+                runs[run_idx].insert(pos, crate::track::runs::RunStop {
+                    node: at,
+                    side: crate::track::runs::EXACT_ONLY,
+                    place: None,
+                    pin: crate::track::runs::Pin::Pinned,
+                    one: false,
+                    serves: stop,
+                });
+                for rs in &mut runs[1 - run_idx] {
+                    if rs.serves == stop {
+                        rs.one = false;
+                    }
                 }
-            }
+            });
         }
         self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
     }

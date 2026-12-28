@@ -835,7 +835,7 @@ impl TrackApi {
         let net = &self.w.net;
         let within = |n: u32| part.binary_search(&n).is_ok();
         net.line_run_stops(l).into_iter().flatten().all(within)
-            && net.line_vias(l).iter().all(|v| net.edge_ok(v.piece) && within(net.edge_a[v.piece as usize]))
+            && net.circuit(l).all_vias().all(|(_, _, v)| net.edge_ok(v.piece) && within(net.edge_a[v.piece as usize]))
     }
 
     /// Lay the crossovers that the lines of `cut_off` connected by the route just drawn need to run, undone with it. The

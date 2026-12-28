@@ -149,14 +149,10 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
             net.edge_recs[e].set_eases(scaled);
         }
     }
-    for c in &mut net.line_circuit {
-        c.update_vias(|vias| {
-            for v in vias {
-                if let Some((r, now)) = ratio(v.piece) {
-                    v.s = ((v.s as f64 * r).clamp(0.0, now)) as f32;
-                }
-            }
-        });
+    for v in net.load_table.vias.values_mut().flatten() {
+        if let Some((r, now)) = ratio(v.spot.piece) {
+            v.spot.s = ((v.spot.s as f64 * r).clamp(0.0, now)) as f32;
+        }
     }
     let anchor_scales: Vec<(u32, f64, f64)> = net
         .move_plan

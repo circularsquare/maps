@@ -104,7 +104,7 @@ fn t4035_station_on_home_piece_on_three_tracks() {
     let mut d = a.w.net.line_data(stop).unwrap();
     d.path = jump;
     d.back.as_mut().unwrap().path = back;
-    d.circuit.update_vias(|vias| vias.clear());
+    d.circuit.retain_vias(|_, _| false);
     let id = a.new_line_id();
     let n = a.run(Op::Line { id, data: Some(d) });
     assert_ne!(n, 0, "changing track inside the station: no move");

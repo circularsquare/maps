@@ -6,7 +6,7 @@ use crate::track::lateral::beside_s;
 use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, path_span, with_part, with_piece, with_span, LineData, Network, PathEntry, PlatformAt, PlatformsAt, Where};
 use crate::track::runs::RunStop;
 use crate::track::tracks::{Tracks, MAX_TRACKS};
-use crate::track::vias::Via;
+use crate::track::vias::TrackSpot;
 
 /// One piece carried onto a joined piece, with its offset, cut base, track-key map, anchor cut count and stations.
 #[derive(Clone, Debug, PartialEq)]
@@ -322,7 +322,7 @@ impl TrackRemap {
     }
 
     /// A waypoint carried across the remap; returns whether it changed.
-    pub(crate) fn via(&self, v: &mut Via) -> bool {
+    pub(crate) fn via(&self, v: &mut TrackSpot) -> bool {
         let Some((np, nk, ns, _)) = self.place(v.piece, v.key, v.s as f64) else { return false };
         let ns = ns as f32;
         if np == v.piece && nk == v.key && ns == v.s {
@@ -375,9 +375,7 @@ impl TrackRemap {
                     changed = true;
                 }
             }
-            d.circuit.update_vias(|vias| for v in vias {
-                changed |= self.via(v);
-            });
+            d.circuit.each_spot(|v| changed |= self.via(v));
         }
         d.circuit.each_stop(|s| changed |= self.stop(s));
         changed
@@ -394,7 +392,7 @@ impl TrackRemap {
         if net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.path.iter().any(|&p| self.has_piece(path_edge(p)))) {
             return true;
         }
-        if net.line_vias(l).iter().any(|v| self.has_piece(v.piece)) {
+        if net.circuit(l).all_vias().any(|(_, _, v)| self.has_piece(v.piece)) {
             return true;
         }
         match self {

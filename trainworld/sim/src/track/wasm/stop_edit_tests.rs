@@ -45,7 +45,7 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
     use crate::track::runs::{drop_stops_where, reclose_exact_loop, Pin, RunStop, Runs};
     // (an open line's way out and back is a ring, which the line takes its stops off)
     let drop_b = |runs: &mut Runs| {
-        let Some(ring) = ring_of(runs) else { return drop_stops_where(runs, true, |_, _, s| s.node != 2) };
+        let Some(ring) = ring_of(&crate::track::net::Circuit::new(runs.clone())) else { return drop_stops_where(runs, true, |_, _, s| s.node != 2) };
         let edit = ring.without(true, |i| ring.stops[i].node != 2);
         *runs = cut(&edit.stops, edit.ends).0;
         edit.stops.len() < ring.stops.len()
@@ -330,8 +330,9 @@ fn t7618_a_bound_drops_no_winner() {
         let side = d.circuit.runs()[0].last().unwrap().side;
         let end_stop = crate::track::runs::RunStop { serves: first, ..crate::track::runs::RunStop::pinned(beside, side, None) };
         let last = d.circuit.runs()[0].len() - 1;
-        d.circuit.run_mut(0)[0] = end_stop;
-        d.circuit.run_mut(0)[last] = end_stop;
+        d.circuit.restand(|runs| for i in [0, last] {
+            runs[0][i] = end_stop;
+        });
         assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, s.line, &mut d, crate::track::net::View::Planned), "route moved_ring stand-in");
         s.a.w.apply(crate::track::world::Op::Line { id: s.line, data: Some(d) }).unwrap();
         s.a.settle_owed();
@@ -443,7 +444,7 @@ fn t7618_a_bound_drops_no_winner() {
     for apart in [false, true] {
         if apart {
             let end = d.circuit.runs()[1][0];
-            d.circuit.run_mut(1)[0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) };
+            d.circuit.restand(|runs| runs[1][0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) });
         }
         assert_eq!(d.circuit.runs()[0].last().unwrap().node != d.circuit.runs()[1][0].node, apart, "premise");
         let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);

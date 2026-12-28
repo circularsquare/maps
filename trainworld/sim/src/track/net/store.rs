@@ -256,7 +256,6 @@ impl Network {
             faces_old: false,
             conns_old: false,
             links_old: false,
-            vias_in_rows: false,
             old_side_joins: vec![],
             move_plan: MovePlan::default(),
         }
@@ -990,7 +989,7 @@ impl Network {
     }
     /// T-4771: a line's one-way stops and platform picks as routing reads them (`StopRules`).
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
-        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(l), run: 0 }
+        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: Some(self.circuit(l)), line: Some(l), run: 0 }
     }
     /// Read cache of the runs' platform picks (`write_line_views`).
     pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {

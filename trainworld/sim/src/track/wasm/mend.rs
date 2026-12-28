@@ -92,7 +92,7 @@ impl TrackApi {
             // The load leaves a loop it can't route without stops on its second lap.
             if d.circuit.runs()[1].is_empty() {
                 let lap = crate::track::runs::return_lap(net, &d.circuit.runs()[0], &[], &d.path);
-                d.circuit.update_runs(|runs| runs[1] = lap);
+                d.circuit.update_runs(net, |runs| runs[1] = lap);
             }
             if d.circuit.runs()[1].is_empty() || !CycleInput::on_track(net, l, &mut d, view) {
                 d = saved;
@@ -216,7 +216,7 @@ impl TrackApi {
     /// Whether line `l` runs on built track by a route the player chose no part of but its stops.
     fn routed_by_game(&self, l: u32) -> bool {
         !self.line_broken(l) && self.w.was_built(l) && self.w.net.line_data(l).is_some_and(|d| {
-            !d.exact && d.circuit.vias().is_empty() && d.xo_drops.is_empty() && !d.circuit.runs().iter().flatten().any(|s| s.is_pinned() || s.one)
+            !d.exact && !d.circuit.has_vias() && d.xo_drops.is_empty() && !d.circuit.runs().iter().flatten().any(|s| s.is_pinned() || s.one)
         })
     }
 
@@ -367,7 +367,7 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     if !d.exact && !d.stops.is_empty() && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[0].len() != d.stops.len() || d.circuit.runs()[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
         use crate::track::runs::PathHint;
         let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.into()) } else { PathHint::Run0(&d.path, None) };
-        d.circuit.set_runs(crate::track::runs::autofill(&w.net, d.circuit.runs(), &d.stops, d.one_way, hint));
+        d.circuit.set_runs(&w.net, crate::track::runs::autofill(&w.net, d.circuit.runs(), &d.stops, d.one_way, hint));
         d.back = None;
     }
     if !d.one_way && d.back.as_ref().is_none_or(|b| b.path.is_empty()) {

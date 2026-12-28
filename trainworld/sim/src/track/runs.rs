@@ -5,7 +5,8 @@ use std::f64::consts::PI;
 use std::ops::Range;
 
 use super::complexes::ComplexesOnce;
-use super::vias::{HopVia, Via};
+use super::circuit::Circuit;
+use super::vias::HopVia;
 use super::net::{CycleInput, LineData, LineView, Network, PathEntry, RunRules};
 
 /// Whether a station-id slice forms a closed loop.
@@ -707,14 +708,12 @@ fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
 
 /// Fill an empty run 1 on a two-way line before its return is routed (a loop: `return_lap`, else exact: reversed run 0
 /// as Auto stops).
-pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path: &[PathEntry]) {
-    if exact_closed(&d.circuit.runs()[0]) {
-        let lap = return_lap(net, &d.circuit.runs()[0], &[], path);
-        d.circuit.update_runs(|runs| runs[1] = lap);
+pub(crate) fn seed_empty_lap1(net: &Network, runs: &mut Runs, path: &[PathEntry]) {
+    runs[1] = if exact_closed(&runs[0]) {
+        return_lap(net, &runs[0], &[], path)
     } else {
-        let back = return_stops(&d.circuit.runs()[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect();
-        d.circuit.update_runs(|runs| runs[1] = back);
-    }
+        return_stops(&runs[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect()
+    };
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
@@ -833,7 +832,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 };
                 let route_keep = |k: &[Vec<bool>; 2]| {
                     let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
-                    net.plain_cycle([&r0, &r1], None, &[], view)
+                    net.plain_cycle([&r0, &r1], None, None, view)
                 };
                 let mut cy = route_keep(&keep);
                 if let Some(ref mut cur) = cy {
@@ -1017,7 +1016,7 @@ pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<
 /// actually stopped at ("the path wins"). On an exact line (`exact`), each settled stop becomes `Pin::Pinned`,
 /// and a `Pin::Pinned` stop with blank fields (side `EXACT_ONLY`, or no platform at a by-track station) gets those
 /// blank fields filled once without rewriting any set field.
-pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool, vias: &[Via]) {
+pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool, vias: &Circuit) {
     let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]], balloon).map(|x| x.map(|(_, p)| p));
     let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
     // (before any stop settles on a stand-in: what the search went by)
@@ -1307,10 +1306,9 @@ pub(crate) fn resplit_routed<T>(
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
     let cand = resplit(net, d.circuit.runs(), d.exact, &d.stops, d.one_way, base, view, cx)?;
     let mut trial = d.clone();
-    trial.circuit.set_runs(cand.clone());
+    trial.circuit.set_runs(net, cand.clone());
     let (cy_runs, extra) = route(&trial)?;
-    let mut settled = cand.clone();
-    settle_auto(net, &mut settled, &cy_runs, d.balloon(), d.exact, d.circuit.vias());
+    trial.circuit.settle_auto(net, &cy_runs, d.balloon(), d.exact);
     if let Some(base) = base {
         let base_runs = !base[0].is_empty()
             && net.path_runs(base[0])
@@ -1319,7 +1317,6 @@ pub(crate) fn resplit_routed<T>(
             if let Some(base_rank) = CycleInput::of(net, l, d, view)
                 .and_then(|inp| net.cycle_rank(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
             {
-                trial.circuit.set_runs(settled.clone());
                 let cand_rank = CycleInput::of(net, l, &trial, view)
                     .and_then(|inp| net.cycle_rank(&inp.runs(), &cy_runs));
                 let laps = |r: [&[PathEntry]; 2]| if r[1].is_empty() { 1.0 } else { 2.0 };
@@ -1332,7 +1329,7 @@ pub(crate) fn resplit_routed<T>(
             }
         }
     }
-    resplit(net, &settled, d.exact, &d.stops, d.one_way, Some([&cy_runs[0], &cy_runs[1]]), view, cx).is_none().then_some((cand, cy_runs, extra))
+    resplit(net, trial.circuit.runs(), d.exact, &d.stops, d.one_way, Some([&cy_runs[0], &cy_runs[1]]), view, cx).is_none().then_some((cand, cy_runs, extra))
 }
 
 /// Whether rail line `runs` share no common stop order, so demand packs the line as two one-way lines.
@@ -1490,7 +1487,7 @@ impl LineData {
     /// Sole writer of the derived `stops` view from `self.runs`.
     /// Called by `Network::set_line` for every non-share rail line.
     pub fn sync_stops(&mut self, net: &Network) {
-        self.circuit.update_runs(|runs| share_ends(runs, self.loop_kind));
+        self.circuit.update_runs(net, |runs| share_ends(runs, self.loop_kind));
         // Merge run-1-only stations (e.g. opposite-leg or return-side one-way stops) into `stops` where run 0 passes
         // them, since every reader matches the whole list against each run's path; one it doesn't pass goes just before
         // run 1's neighbouring stop.

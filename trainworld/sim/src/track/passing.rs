@@ -199,7 +199,7 @@ impl TrackWorld {
                 for r in 0..2 {
                     for i in 0..d.circuit.runs()[r].len() {
                         if d.circuit.runs()[r][i].node == n && d.circuit.runs()[r][i].side == side && crate::track::runs::end_pin(d.circuit.runs(), r, i) == crate::track::runs::Pin::Auto {
-                            d.circuit.run_mut(r)[i].place = Some(place);
+                            d.circuit.restand(|runs| runs[r][i].place = Some(place));
                             moved_any = true;
                         }
                     }

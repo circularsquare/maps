@@ -687,10 +687,10 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     assert!(a.line_detours(id).is_empty());
     let net = &a.w.net;
     assert!(net.least_hop_m(w, w, false, crate::track::net::View::Planned.into(), real).is_none());
-    let mut via = net.line_vias(id)[0];
-    via.hop_idx = 1;
+    let mut line = crate::track::net::Circuit::new([[b, w, b, w].map(crate::track::runs::RunStop::auto).to_vec(), vec![]]);
+    line.insert_via(0, 1, 0, net.line_vias(id)[0].spot);
     let stops = [b, w, b, w];
-    let vias = net.cycle_vias(&stops, &[via], 0);
+    let vias = net.cycle_vias(&stops, &line, 0);
     let hops = crate::track::net::detour::active_hops(&[false, true, true, true], &vias).collect::<Vec<_>>();
     assert_eq!(hops, [(2, 3, None)]);
 }

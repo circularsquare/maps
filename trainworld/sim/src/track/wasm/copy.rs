@@ -192,6 +192,7 @@ impl TrackApi {
             src.mark_laid_crossovers();
         }
         src.own_vias();
+        src.fill_waiting();
         let edges: Vec<u32> = (0..src.edge_count() as u32).filter(|&e| src.edge_ok(e)).collect();
         let stations: Vec<u32> = (0..src.node_count() as u32).filter(|&n| src.station_data(n).is_some()).collect();
         let want = want_of(&src, &edges, &stations);
@@ -368,21 +369,13 @@ impl TrackApi {
             let node = |n: &u32| ids.node[n];
             d.stops = d.stops.iter().map(node).collect();
             d.path = d.path.iter().map(|&p| with_piece(p, ids.edge[&path_edge(p)])).collect();
-            // T-4929: a waypoint's piece and the stops of its hop; one whose piece is not in the copy is left out
-            d.circuit.update_vias(|vias| *vias = vias.iter().filter_map(|v| Some(crate::track::vias::Via { piece: *ids.edge.get(&v.piece)?, hop: (*ids.node.get(&v.hop.0)?, *ids.node.get(&v.hop.1)?), ..*v })).collect());
             d.only = d.only.into_iter().filter_map(|(n, k)| ids.node.get(&n).map(|&m| (m, k))).collect();
-            d.circuit.update_runs(|runs| {
-                for run in runs {
-                    *run = run
-                        .iter()
-                        .filter_map(|s| {
-                            let &node = ids.node.get(&s.node)?;
-                            let serves = ids.node.get(&s.serves).copied().unwrap_or(node);
-                            Some(crate::track::net::RunStop { node, serves, ..*s })
-                        })
-                        .collect();
-                }
-            });
+            let stop = |s: &crate::track::net::RunStop| {
+                let &node = ids.node.get(&s.node)?;
+                let serves = ids.node.get(&s.serves).copied().unwrap_or(node);
+                Some(crate::track::net::RunStop { node, serves, ..*s })
+            };
+            d.circuit = d.circuit.filter_map(stop, |v| Some(crate::track::vias::TrackSpot { piece: *ids.edge.get(&v.piece)?, ..*v }));
             // T-7430: the periods and hours it runs by: this network's where they are the same, else as its own
             let runs_by = (src.rows(l as usize) as u8, src.hours(l as usize));
             (d.rows, d.x.hours) = if runs_by == (net.rows_default, net.hours_default) { (0, [0; 5]) } else { runs_by };

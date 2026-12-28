@@ -179,7 +179,7 @@ impl TrackWorld {
                 }
                 if changed {
                     let mut d = self.net.line_data(l).unwrap();
-                    d.circuit.set_runs(runs);
+                    d.circuit.set_runs(&self.net, runs);
                     fill_ops |= self.net.set_line(l, Some(d)).is_ok();
                 }
             }
@@ -203,12 +203,13 @@ impl TrackWorld {
             if self.net.line_exact[l as usize] { continue; }
             if crate::track::runs::has_unserved(self.net.line_runs(l), self.net.line_stops(l)) {
                 let mut d = self.net.line_data(l).unwrap();
-                d.circuit.update_runs(|runs| crate::track::runs::serve_unserved(runs, &d.stops));
+                d.circuit.update_runs(&self.net, |runs| crate::track::runs::serve_unserved(runs, &d.stops));
                 fill_ops |= self.net.set_line(l, Some(d)).is_ok();
             }
         }
         // T-3954: a save from before kept returns (or a line that kept none) checks and fills partner returns here
         fill_ops |= self.net.keep_backs();
+        self.net.place_filled();
         if load {
             fill_ops |= self.net.vias_to_passing_run();
         }
@@ -226,42 +227,43 @@ impl TrackWorld {
             let forward = self.net.check_route_with(l, stops, path, true, None, rules, runs).is_ok();
             let view = super::net::View::of_built(self.was_built(l));
             let Some(mut d) = self.net.line_data(l) else { continue };
-            if forward && crate::track::runs::exact_closed(&d.circuit.runs()[0]) && d.circuit.runs()[1].is_empty() {
-                let lap = crate::track::runs::return_lap(&self.net, &d.circuit.runs()[0], &[], path);
-                d.circuit.update_runs(|runs| runs[1] = lap);
+            let mut filled = runs.clone();
+            if forward && crate::track::runs::exact_closed(&filled[0]) && filled[1].is_empty() {
+                filled[1] = crate::track::runs::return_lap(&self.net, &filled[0], &[], path);
                 // (a loop with only one lap: `one_way_old_loops` sets it One way)
-                if d.circuit.runs()[1].is_empty() { continue; }
-                if !d.exact { d.circuit.update_runs(|runs| crate::track::runs::serve_unserved(runs, &d.stops)); }
-            } else if !d.exact && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[1].is_empty()) {
-                let keep_outward = forward && !d.circuit.runs()[0].is_empty();
+                if filled[1].is_empty() { continue; }
+                if !d.exact { crate::track::runs::serve_unserved(&mut filled, &d.stops); }
+            } else if !d.exact && (filled[0].is_empty() || filled[1].is_empty()) {
+                let keep_outward = forward && !filled[0].is_empty();
                 let hint = if forward { crate::track::runs::PathHint::Run0(path, None) } else { crate::track::runs::PathHint::Search(view.into()) };
-                let [outward, back] = crate::track::runs::autofill_in(&self.net, d.circuit.runs(), &d.stops, d.one_way, hint, &cx);
-                d.circuit.update_runs(|runs| runs[1] = back);
-                if !keep_outward {
-                    d.circuit.update_runs(|runs| runs[0] = outward);
-                }
-                // A stop missing from the saved outward run may belong only to the return.
+                let [outward, back] = crate::track::runs::autofill_in(&self.net, &filled, &d.stops, d.one_way, hint, &cx);
+                filled[1] = back;
                 if keep_outward {
-                    d.circuit.update_runs(|runs| crate::track::runs::serve_unserved(runs, &d.stops));
+                    // A stop missing from the saved outward run may belong only to the return.
+                    crate::track::runs::serve_unserved(&mut filled, &d.stops);
+                } else {
+                    filled[0] = outward;
                 }
                 if load && self.net.legacy_04 && !super::net::stops_closed(&d.stops) {
-                    self.net.keep_leg_stops(&mut d);
+                    self.net.keep_leg_stops(&mut filled, &d.stops, &d.path);
                 }
                 if load && !forward && !super::net::stops_closed(&d.stops) {
                     let mig = migrated.iter().find(|x| x.0 == l).map(|x| &x.1);
-                    d.circuit.update_runs(|runs| self.keep_route_stand_ins(runs, &d.stops, 0, path, mig, true, &cx));
+                    self.keep_route_stand_ins(&mut filled, &d.stops, 0, path, mig, true, &cx);
                 }
-            } else if d.circuit.runs()[1].is_empty() {
-                crate::track::runs::seed_empty_lap1(&self.net, &mut d, path);
+            } else if filled[1].is_empty() {
+                crate::track::runs::seed_empty_lap1(&self.net, &mut filled, path);
             }
+            d.circuit.set_runs(&self.net, filled);
+            self.net.place_waiting(l, &mut d);
             // The mend needs both runs' stops even if the writer changes the saved path or finds no cycle.
             let mut routed = d.clone();
             let mut cycle = if forward { super::net::CycleInput::route(&self.net, l, &routed, view) } else { None };
             if load && !routed.exact && !super::net::stops_closed(&routed.stops) {
                 if let Some(ref cy_runs) = cycle {
                     let mig = migrated.iter().find(|x| x.0 == l).map(|x| &x.1);
-                    if routed.circuit.update_runs(|runs| self.keep_route_stand_ins(runs, &routed.stops, 1, &cy_runs[1], mig, false, &cx)) {
-                        d.circuit.set_runs(routed.circuit.runs().clone());
+                    if routed.circuit.update_runs(&self.net, |runs| self.keep_route_stand_ins(runs, &routed.stops, 1, &cy_runs[1], mig, false, &cx)) {
+                        d.circuit = routed.circuit.clone();
                         cycle = super::net::CycleInput::route(&self.net, l, &routed, view).or(cycle);
                     }
                 }
@@ -283,6 +285,7 @@ impl TrackWorld {
             }
             fill_ops |= self.net.set_line(l, Some(d)).is_ok();
         }
+        self.net.load_table.vias.clear();
         if fill_ops { self.net.touch_all(); let t = self.net.take_touch(); self.net.derive(&t); }
         if merge {
             step("merging old stations into anchors");
@@ -331,9 +334,9 @@ impl TrackWorld {
             if (!d.exact && (d.circuit.runs()[0].len() < 2 || (needs_r1 && d.circuit.runs()[1].len() < 2)))
                 || (d.exact && d.circuit.runs()[0].len() < 2)
             {
-                d.circuit.set_runs(crate::track::runs::autofill(&self.net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view.into())));
+                d.circuit.set_runs(&self.net, crate::track::runs::autofill(&self.net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view.into())));
             } else if d.exact && needs_r1 && d.circuit.runs()[1].is_empty() {
-                crate::track::runs::seed_empty_lap1(&self.net, &mut d, &[]);
+                d.circuit.update_runs(&self.net, |runs| crate::track::runs::seed_empty_lap1(&self.net, runs, &[]));
             }
             let mut routed = d.clone();
             if super::net::CycleInput::on_track(&self.net, l, &mut routed, view) {
@@ -512,14 +515,13 @@ impl TrackWorld {
                     continue;
                 }
             }
-            let mut runs = self.net.line_circuit[i].runs().clone();
+            let mut circuit = self.net.line_circuit[i].clone();
             let paths = [self.net.line_path(l).to_vec(), self.net.back_path(l).unwrap_or_default()];
-            crate::track::runs::settle_auto(&self.net, &mut runs, &paths, self.net.line_balloon(l), self.net.line_exact.get(i).copied().unwrap_or(false), self.net.line_vias(l));
-            crate::track::runs::share_ends(&mut runs, self.net.line_kind[i]);
-            if runs != *self.net.line_circuit[i].runs() {
-                if let Some(mut d) = self.net.line_data(l) {
-                    d.circuit.set_runs(runs);
-                    let _ = self.net.set_line(l, Some(d));
+            circuit.settle_auto(&self.net, &paths, self.net.line_balloon(l), self.net.line_exact.get(i).copied().unwrap_or(false));
+            circuit.update_runs(&self.net, |runs| crate::track::runs::share_ends(runs, self.net.line_kind[i]));
+            if circuit != self.net.line_circuit[i] {
+                if let Some(d) = self.net.line_data(l) {
+                    let _ = self.net.set_line(l, Some(crate::track::net::LineData { circuit, ..d }));
                 }
             }
             if self.net.stops_off_path(l) && !self.net.cycle_lenient {
@@ -1125,10 +1127,10 @@ impl TrackWorld {
         for l in 0..self.net.line_count() as u32 {
             let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
             let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
-            let vias: Vec<crate::track::vias::Via> = d.circuit.vias().iter().map(|v| crate::track::vias::Via { key: self.net.rekeyed_via(v), ..*v }).collect();
-            if path != d.path || vias != d.circuit.vias() {
+            let was = d.circuit.clone();
+            d.circuit.each_spot(|v| v.key = self.net.rekeyed_via(v));
+            if path != d.path || d.circuit != was {
                 d.path = path;
-                d.circuit.set_vias(vias);
                 // (dropped below, but on the line until then: its waypoints may take new places in the stop order here)
                 for p in d.back.iter_mut().flat_map(|b| &mut b.path) {
                     *p = self.net.rekeyed(*p).unwrap_or(*p);
