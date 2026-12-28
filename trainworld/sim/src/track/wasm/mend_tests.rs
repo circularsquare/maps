@@ -1777,13 +1777,15 @@ fn t7181_weik_one_way_marks_survive_play() {
     assert_eq!(first_diff, None, "no event changed one-way marks, service laps, or track ways");
 
     // Line 84: 5 player one-way stops stay marked in line_runs and line_ones, pinned as nodes (not merged),
-    // hover feed stays empty on closed loops, and service run 0 visits each once.
+    // the hover offers both ways again there, and service run 0 visits each once.
     assert_eq!(marked[0], watched[0], "line 84 kept all 5 RunStop::one marks on load");
     assert_eq!(marked_of(&a, 84), marked[0], "line 84 kept all 5 RunStop::one marks after play");
     let mut l84_ones: Vec<u32> = a.w.net.line_ones(84).iter().map(|&(st, _)| st).collect();
     l84_ones.sort_unstable();
     assert_eq!(l84_ones, marked[0], "line 84 line_ones matches RunStop::one marks");
-    assert!(a.line_one_stops(84).is_empty(), "line 84 hover feed stays empty on closed loop");
+    let mut one_stops = a.line_one_stops(84);
+    one_stops.sort_unstable();
+    assert_eq!(one_stops, marked[0], "line 84 hover offers both ways again at each");
     for &st in &marked[0] {
         assert!(a.w.net.anchor_of(st).is_none(), "line 84 marked stop {st} pinned by line_pins (not merged)");
     }

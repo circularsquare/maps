@@ -1843,7 +1843,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   back stops at its first stop as at any end (T-4818); an end that was one keeps no pick when a stop past it is added. The leaving run's trains still start from that
   stop, where the arriving run's stand, so its timetable is timed from there (T-4810: a run's first and last stops are
   always where its profile starts and ends; a line out to a station on a loop that runs one way goes round it this way).
-- **One-way stops the player sets** (T-3711, Anita 2026-11-18; T-6029, `RunStop::one`, `Network::one_stop_side`): a shift-click in the line tool makes a stop of an open rail line served one
+- **One-way stops the player sets** (T-3711, Anita 2026-11-18; T-6029, `RunStop::one`, `Network::one_stop_side`): a shift-click in the line tool makes a stop of an open rail line or a loop run both ways served one
   way only, at any plain station through which track runs both ways (not a station on one-way track, which is one already,
   nor one with its platform on one track). It is served once a round trip as a station on one-way track is (routing, passes,
   half dots, departures), by the run arriving by the side it keeps (its port side); the other run passes through it
@@ -1860,8 +1860,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`Candidates::not_partway`, T-7460), since a detour over those runs through any stop; the edit may still lay one there
   where it saves more than 20 s (D1), as after any edit. If they turn back there, nothing changes and the click says so
   (`TurnsBackHere`). An end they already run straight through (a half dot) is one way already. Plain clicks never split a line that can run without it. So a stop on each leg of a split single goes in side by
-  side, one run serving each, not at the line's start with the line running out and back over the same track. A stop of a loop is served as any stop; a one-way stop that becomes an end loses the setting. Shift-clicked
-  again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, flag 16; older saves take it from their pins); `LOS1` is read from pre-`LRS1` saves. The case: legs that split and
+  side, one run serving each, not at the line's start with the line running out and back over the same track. On a loop run both ways (T-7256) a one-way stop is in one lap; the loop's first stop stays both ways, and each lap
+  keeps a stop besides it. A one-way stop that becomes an end loses the setting. Shift-clicked
+  again, it is served both ways, back between the stops it was between. Taken out, it loses the setting. Saved in the runs (`LRS1`, flag 16; older saves take it from their pins); `LOS1` is read from pre-`LRS1` saves. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both
   side platforms otherwise stops at the two-way one both ways and zigzags.
 - **Platform stops** (T-4749, Anita 2026-11-29: "one for each stoppable platform. each one should add a one-way stop";

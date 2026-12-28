@@ -439,11 +439,10 @@ impl TrackApi {
     pub fn one_way_stop(&mut self, id: u32, station: u32) -> u32 {
         self.record_stop_click(id, station, |a| a.one_way_stop_in(id, station))
     }
-    /// T-3711: the stations of a line's one-way stops the player set.
-    /// Empty on closed loops: shift-click on loops isn't offered in the UI, so the hover keeps no hint there.
+    /// T-3711: the stations of a line's one-way stops the player set. Empty on a loop run one way, which has one lap.
     pub fn line_one_stops(&self, id: u32) -> Vec<u32> {
         let runs = self.w.net.line_runs(id);
-        if crate::track::runs::exact_closed(&runs[0]) {
+        if crate::track::runs::exact_closed(&runs[0]) && runs[1].is_empty() {
             return vec![];
         }
         crate::track::runs::ones_of(&self.w.net, runs).into_iter().map(|x| x.0).collect()
@@ -1055,6 +1054,7 @@ impl TrackApi {
             return self.refuse(Issue::NoTrackStop { line: id, node });
         }
         let is_loop = crate::track::runs::exact_closed(&d.circuit.runs()[0]);
+        let one_lap = is_loop && d.circuit.runs()[1].is_empty();
         let ends = [d.circuit.runs()[0].first(), d.circuit.runs()[0].last()];
         if !is_loop && ends.into_iter().flatten().any(|s| s.serves == station) {
             return if d.exact { 0 } else { self.one_way_end(id, d, station) };
@@ -1064,7 +1064,7 @@ impl TrackApi {
         // standing in for another station in one run only, it becomes its own stop there, served that way alone
         if (in0.is_some() != in1.is_some()) && d.circuit.runs().iter().flatten().any(|s| s.node == station && s.serves != station) {
             if let Some(mut next) = crate::track::runs::stand_in_to_stop(d.circuit.runs(), station) {
-                let one = !is_loop && net.can_one_stop(station);
+                let one = !one_lap && net.can_one_stop(station);
                 for s in next.iter_mut().flatten() {
                     if s.node == station {
                         s.one = one;
@@ -1076,18 +1076,21 @@ impl TrackApi {
         }
         match (in0, in1) {
             (Some(i0), Some(i1)) => {
-                // (the end of the line, standing in for another station)
-                if !is_loop && (i0 == 0 || i0 + 1 == d.circuit.runs()[0].len()) {
+                // (a loop's first stop, or the end of an open line standing in for another station)
+                if i0 == 0 || i0 + 1 == d.circuit.runs()[0].len() {
                     return 0;
                 }
+                // a lap keeps a stop besides its first
+                let can_drop = |r: usize| !is_loop || d.circuit.runs()[r].len() > 3;
                 // a run served by a stand-in on the other leg drops it, so the station's own leg's run serves it one way
                 let stand_in = [d.circuit.runs()[0][i0].node != station, d.circuit.runs()[1][i1].node != station];
                 if stand_in[0] != stand_in[1] {
                     let (r, i, kr, ki) = if stand_in[0] { (0, i0, 1, i1) } else { (1, i1, 0, i0) };
+                    if !can_drop(r) { return 0; }
                     if !d.drop_ring_stop(net, (r, i)) {
                         d.circuit.update_runs(net, |runs| runs[r].remove(i));
                     }
-                    d.circuit.change_stop(kr, ki, |s| s.one = !is_loop && net.can_one_stop(station));
+                    d.circuit.change_stop(kr, ki, |s| s.one = !one_lap && net.can_one_stop(station));
                     return self.commit_line(id, d, vec![], crossovers::EditKind::Removal, true).unwrap_or(0);
                 }
                 let one = net.can_one_stop(station);
@@ -1116,8 +1119,14 @@ impl TrackApi {
                     [i.wrapping_sub(1), i + 1].iter().filter_map(|&j| d.circuit.runs()[r].get(j)).any(|s| d.circuit.runs()[1 - r].iter().all(|x| x.serves != s.serves))
                 };
                 let way = usize::from(!beside_one(0, i0) && beside_one(1, i1));
+                let ways: Vec<usize> = [way, 1 - way].into_iter().filter(|&keep| can_drop(1 - keep)).collect();
+                let &[like, other] = &ways[..] else {
+                    let Some(&keep) = ways.first() else { return 0 };
+                    let line = keep_in(keep);
+                    return self.commit_line(id, line, vec![], crossovers::EditKind::Removal, true).unwrap_or(0);
+                };
                 let auto_xo = self.turnbacks_enabled();
-                let [like, other] = [way, 1 - way].map(|r| {
+                let [like, other] = [like, other].map(|r| {
                     let line = keep_in(r);
                     let cost = super::slot_price::choose_runs_in(net, id, &d, std::slice::from_ref(&line), auto_xo, None).map(|c| c.1);
                     (line, cost)
@@ -1128,10 +1137,12 @@ impl TrackApi {
             }
             (Some(i), None) | (None, Some(i)) => {
                 let kept_r = usize::from(in0.is_none());
-                if kept_r == 0 && is_loop { return 0; }
+                if one_lap { return 0; }
                 let other_r = 1 - kept_r;
-                let pos = d.circuit.runs()[other_r].len().saturating_sub(i).min(d.circuit.runs()[other_r].len());
-                let kept = d.circuit.runs()[kept_r][i];
+                let (run, other) = (&d.circuit.runs()[kept_r], &d.circuit.runs()[other_r]);
+                // back in after the stop that follows it the other way: the nearest one before it here that both make
+                let pos = run[..i].iter().rev().find_map(|x| other.iter().rposition(|s| s.serves == x.serves)).unwrap_or(other.len());
+                let kept = run[i];
                 let Some(added) = served_both_ways(net, &d, station, kept) else {
                     return self.refuse(Issue::OneTrackStop { line: id, node: station });
                 };
