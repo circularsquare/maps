@@ -18,12 +18,15 @@ CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def serve_pids():
-    ps = ("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | "
+    # Without UTF-8 (no BOM), IBM437 turns curly quotes in a command line into plain " and breaks json.loads.
+    ps = ("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; "
+          "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | "
           "Select-Object ProcessId, CommandLine | ConvertTo-Json -Compress")
     out = subprocess.run(
         ["powershell", "-NoProfile", "-Command", ps],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         creationflags=CREATE_NO_WINDOW,
     ).stdout.strip()
     rows = json.loads(out) if out else []

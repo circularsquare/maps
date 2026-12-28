@@ -61,8 +61,10 @@ class RestartServeTest(unittest.TestCase):
             {"ProcessId": 105, "CommandLine": None},
         ]
         fake_run = subprocess.CompletedProcess([], 0, stdout=json.dumps(rows), stderr="")
-        with mock.patch.object(restart_serve.subprocess, "run", return_value=fake_run):
+        with mock.patch.object(restart_serve.subprocess, "run", return_value=fake_run) as run:
             self.assertEqual(restart_serve.serve_pids(), [101, 102])
+        self.assertIn("New-Object Text.UTF8Encoding $false", run.call_args.args[0][-1])
+        self.assertEqual(run.call_args.kwargs.get("encoding"), "utf-8")
 
     def test_main_uses_start_hidden_never_popen(self):
         calls = []
