@@ -144,3 +144,8 @@ VERDICT: simplest that keeps the goals. Fewer lines exist (every drag of such a 
 - **A new station on a piece with a planned move stays refused** (22:45, after the close check; choice B of the builder): it is what
   "What the player will see" says, and what constructed track does. It only happens when a drag takes the track out of a built station; the
   player constructs or discards the move first.
+
+## Approved after the review (orchestrator, 12-28)
+
+A planned move also keeps one yes/no mark, `off_street`: dragging a corner of street tram track makes it ordinary tram track (T-2927), and taking the
+track type out of the planned move had lost that at Construct and in the save. The save format is unchanged. Details: notes/T-8000.md, "Repair".

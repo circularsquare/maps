@@ -28,11 +28,42 @@
     "by": "track-lead"
   },
   {
-    "id": "a-2026-12-28-32",
-    "title": "New refusal text: point or branch on a crossover",
-    "text": "Text to check. When you try to add a point or start a branch on a crossover, the game refuses. Old: \"A crossover can't have a point added to it.\" New: \"A crossover can't have a point or a branch added to it.\" OK?",
+    "id": "a-2026-12-28-34",
+    "title": "Goal Track 3, reworded: still met?",
+    "text": "Goal Track 3 now reads: 'Train routes use only the track you can see, and turn back only where that track lets them.' You said yes to closing it on 12-23 ('yes we can close the original goal since thats what it means. and maybe clarify that it means like train pathing'), and it was reworded for that. The tool matches a yes to the exact sentence, so the reworded one isn't marked. OK to mark it met?",
     "since": "2026-12-28",
-    "by": "trainworld orchestrator",
+    "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-28-35",
+    "title": "Friends: drop friend codes and the Add friend button?",
+    "text": "The friends feature in Community (approved 12-01, not built). You then approved friend codes and an Add friend button on shared networks; later you added finding people by name, which does the same job. Can codes and the button be dropped? I'd drop them, and add codes later if people with common names can't find each other.",
+    "since": "2026-12-28",
+    "by": "trainworld-orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-36",
+    "title": "Let the AWS safety check ignore folder names in text",
+    "text": "The check that blocks AWS commands also refuses harmless commands whose text only mentions our AWS folder (5 times on 12-27 and 12-28). OK to make it judge the command itself and not quoted text? Every real AWS call it blocks today must stay blocked, proven by tests. I'd do it.",
+    "since": "2026-12-28",
+    "by": "trainworld-orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-37",
+    "title": "Friends: messages right after friends, or decide later?",
+    "text": "Community friends, not built. Should private messages follow right after friends? I'd publish friends first, then decide: private messages between strangers are the risky part for minors, you'd be the only moderator, and laws on messaging services (the UK's Online Safety Act) need checking first.",
+    "since": "2026-12-28",
+    "by": "trainworld-orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-38",
+    "title": "Card for lines that stopped while a save loaded",
+    "text": "T-7469, your 12-22 yes to a card for every save. (1) Its first line, old: 'Your save was updated for v0.5. Trains need real track to turn back now.' New: 'Your save was updated. Trains need real track to turn back.' OK? (2) A save made before this update doesn't say which lines were running. The first time it opens, should the card leave stopped lines out that once, or guess from the past week's money? A guess could name a line you broke yourself. I'd leave them out.",
+    "since": "2026-12-28",
+    "by": "trainworld-orchestrator",
     "role": "main"
   }
 ]
