@@ -1,5 +1,7 @@
 # Maglev on 8800: ramps at 160 km/h, and "A platform blocks this track." (12-28)
 
+**The plan is notes/T-8158-plan.md (12-28). Where the two "fix I'd plan" parts below differ from it, the plan counts.** This file keeps the causes and replays.
+
 Anita, 12-28, laying maglev in Philadelphia: "oh random thing, was placing maglev track and saw that its autoramps are 160km/h. also when
 trying to put it over water it incorrectly attributes a rejection to "a platform blocks this track" when really i think its water
 blocking the track". Section 1 is read from the code and her pictures. Section 2 was replayed on her save (in the diagnostics of 10:06,
