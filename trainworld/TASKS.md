@@ -108,11 +108,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
-- T-8168 [P3] {L:small-fixes} Edit stops and the station panel name the same platform
+- T-8168 [P3] {L:small-fixes} {waits:a save from Andy: the report has only text and pictures (notes/T-8168.md)} Edit stops and the station panel name the same platform
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8170 [P3] {L:small-fixes} {waits:the count in T-8170-call.md, then Anita} Sao Paulo's line 6 doesn't step sideways
+- T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
 - T-8171 [P3] {L:small-fixes} The last eight long refusals are one short sentence
@@ -378,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8163 [P3] {L:track-simplify} Waypoint clicked on a one-way loop's other rail
   - Context: From T-8148's look at the landing build: on a one-way loop over double track, a waypoint put on the rail the line doesn't use is accepted, but goes between two other stops, with empty rows in the list. No player reported it. Steps and pictures: notes/T-8148.md.
   - Goal: A waypoint on the rail the loop does not use goes between the stops where the player clicked, or is refused there.
-- T-8167 [P3] {L:track-simplify} One way to number a piece's tracks (taking, 2026-12-28, agent t8167)
+- T-8167 [P3] {L:track-simplify} One way to number a piece's tracks
   - Context: Two functions, line_path_tracks and line_back_tracks, still number tracks the way T-8153 drops, and no app code reads them. checks/lib/edit-steps.mjs passes such a number where a slot is expected, so its waypoint steps can land on the wrong track. Kept apart because it shifts the edit counts between a tree and master.
   - Goal: Both functions are gone and the edit counts put waypoints on the track they name
   - Other: notes/T-8153-plan.md
@@ -503,7 +503,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
-- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners
+- T-7182 [P3] {L:checks} The walk after an 8800 build also counts drawing banners (taking, 2026-12-28, agent t7182)
   - Context: The walk (checks/walk.mjs) has not run since 12-15: its guard against newer commits stops it on nearly every build. Fix that, and let it read the drawing banners on three held saves. Simpler form from notes/T-7182-check.md, about 40 lines. Would not have caught T-8185. Plan: notes/T-7182-plan.md
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
