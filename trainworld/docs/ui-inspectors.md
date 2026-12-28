@@ -275,9 +275,9 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
 ### The line inspector
 
 - **Under the title** a muted line gives the stop count, the length and the type ("24 stops, 16.3 km, high-speed train").
-  The broken line summary omits distance. The Lines tab (its gear, Type column and "Mode, then name" order) tells Metro
-  and Intercity apart from Train; statistics, station departures and the map's Show count them as trains. High speed and
-  monorail are kinds of their own everywhere. Above it, for a line in a group, a row reading "Part of [bullet] group" (a click opens
+  The broken line summary omits distance. The Lines tab (its gear, Type column and "Mode, then name" order), station
+  departures (counts and filter) and the transit split tell Metro and Intercity apart from Train; the map's Show, owned
+  cars and achievements count them as trains. High speed and monorail are kinds of their own everywhere. Above it, for a line in a group, a row reading "Part of [bullet] group" (a click opens
   the group view); a bus line's panel has the same row, and so does a group's view for a group in another. There is no
   Leave group button: a line leaves by dragging it out in the Lines tab.
 - **Construct** is a small button, a wrench and the price, at the right end of that muted line, on every line panel with

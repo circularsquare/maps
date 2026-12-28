@@ -3947,7 +3947,7 @@
   "settingsTab.stationNameEnglish": "英語",
   "settingsTab.stationNameLocal": "現地語",
   "stationInspector.departuresToday": "本日の発車本数",
-  "stationInspector.scheduledMode": "{station}の本日のダイヤ：{mode, select, train {{n, plural, other {列車#本}}} hsr {{n, plural, other {高速列車#本}}} tram {{n, plural, other {トラム#本}}} monorail {{n, plural, other {モノレール#本}}} rubberTyred {{n, plural, other {ゴムタイヤ式地下鉄#本}}} bus {{n, plural, other {バス#本}}} other {{n, plural, other {フェリー#便}}}}",
+  "stationInspector.scheduledMode": "{station}の本日のダイヤ：{mode, select, train {{n, plural, other {列車#本}}} metro {{n, plural, other {地下鉄#本}}} intercity {{n, plural, other {都市間列車#本}}} hsr {{n, plural, other {高速列車#本}}} tram {{n, plural, other {トラム#本}}} monorail {{n, plural, other {モノレール#本}}} rubberTyred {{n, plural, other {ゴムタイヤ式地下鉄#本}}} bus {{n, plural, other {バス#本}}} other {{n, plural, other {フェリー#便}}}}",
   "stationInspector.platformPicture": "ホーム",
   "stationInspector.needsPlatform": "駅にはホームが1つ必要です。",
   "stationInspector.useBoth": "乗車・降車",

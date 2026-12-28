@@ -3947,7 +3947,7 @@
   "settingsTab.stationNameEnglish": "영어",
   "settingsTab.stationNameLocal": "현지어",
   "stationInspector.departuresToday": "오늘 출발",
-  "stationInspector.scheduledMode": "{station} 오늘 시간표: {mode, select, train {{n, plural, other {열차 #편}}} hsr {{n, plural, other {고속열차 #편}}} tram {{n, plural, other {트램 #편}}} monorail {{n, plural, other {모노레일 #편}}} rubberTyred {{n, plural, other {고무바퀴 지하철 #편}}} bus {{n, plural, other {버스 #편}}} other {{n, plural, other {페리 #편}}}}",
+  "stationInspector.scheduledMode": "{station} 오늘 시간표: {mode, select, train {{n, plural, other {열차 #편}}} metro {{n, plural, other {지하철 #편}}} intercity {{n, plural, other {도시 간 열차 #편}}} hsr {{n, plural, other {고속열차 #편}}} tram {{n, plural, other {트램 #편}}} monorail {{n, plural, other {모노레일 #편}}} rubberTyred {{n, plural, other {고무바퀴 지하철 #편}}} bus {{n, plural, other {버스 #편}}} other {{n, plural, other {페리 #편}}}}",
   "stationInspector.platformPicture": "승강장",
   "stationInspector.needsPlatform": "역에는 승강장이 최소 하나 필요해요.",
   "stationInspector.useBoth": "승차 및 하차",
