@@ -1276,6 +1276,39 @@ fn t8078_a_line_keeps_its_turn_past_what_is_built_there() {
     }
 }
 
+/// T-8078 (R33): where something is drawn across a line's turn at both its ends, Construct at one end brings the crossover
+/// it needs there and leaves the other end's planned.
+#[test]
+fn t8078_construct_at_one_end_leaves_the_other_planned() {
+    for slots in [[0, 1], [1, 0]] {
+        let mut a = double_road(false, &[]);
+        a.set_auto_crossovers(true);
+        assert_eq!(a.add_route(&[free(-1000.0, -800.0), free(3000.0, -800.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let stops = [stop_on(&mut a, [500.0, -800.0]), stop_on(&mut a, [2500.0, 0.0])];
+        let ((from, p), (to, q)) = (pick_at(&a, [1000.0, -800.0], 0), pick_at(&a, [2000.0, 0.0], 1));
+        a.set_route_pick(&[p, q].concat());
+        assert_eq!(a.add_route(&[from, to].concat(), &[], 1, false), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(run_line(&mut a, l, &stops), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.settle_owed();
+
+        let mut draw = |x: f64, y: f64| {
+            let (e, before) = (piece_on(&a, [x + 75.0, y]), singles(&a));
+            let clicks = [x, x + 150.0].map(|x| a.w.net.project(e, x, y).0);
+            let xo = super::answer_tests::draw_crossover(&mut a, e, clicks, slots).0;
+            (xo, singles(&a).into_iter().filter(|e| !before.contains(e)).collect::<Vec<_>>())
+        };
+        let ((one, near), (_, far)) = (draw(2200.0, 0.0), draw(700.0, -800.0));
+        assert_eq!([near.len(), far.len()], [2, 2], "each comes with its crossover at the join");
+        assert_eq!(a.construct(&[one], &[]), 0, "{}", a.issues());
+        a.settle_owed();
+        let built = |xs: &[u32]| xs.iter().map(|&x| a.w.net.edge_built[x as usize]).collect::<Vec<_>>();
+        assert_eq!([built(&near), built(&far)], [[true; 2], [false; 2]]);
+        assert!(!a.line_broken(l) && a.w.net.line_constructed(l), "it runs on built track");
+    }
+}
+
 /// T-8078 (R33): a planned branch across a running line's turn takes nothing away when a later edit lays crossovers on the
 /// same piece, which makes the branch's junction real before the branch is built.
 #[test]

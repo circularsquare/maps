@@ -1117,8 +1117,8 @@ impl TrackApi {
 
     /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
     /// that stops joining or rests on an unbuilt station with no other round trip better than last choice, also
-    /// dropping any `old_xos` made pointless by the edit. So for the lines of `cut_off` (`cut_off_lines` before the edit) that
-    /// it connects, where they have no route without one.
+    /// dropping any `old_xos` made pointless by the edit. So for the broken lines `cut_off` that it
+    /// connects, where they have no route without one.
     /// Planned lines move onto the new crossover; constructed lines keep their current route until Construct.
     /// Unsketches before returning so the caller can commit or fall back.
     pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32], cut_off: &[u32]) -> Laid {
@@ -1150,8 +1150,7 @@ impl TrackApi {
             if !broken.is_empty() {
                 self.relay_broken(broken, &mut laid);
             }
-            let still = if cut_off.is_empty() { vec![] } else { self.cut_off_lines() };
-            for &l in cut_off.iter().filter(|l| !still.contains(l)) {
+            for &l in cut_off {
                 let mark = laid.mark();
                 if !self.line_cycle_closes(l) {
                     self.relay_broken([(l, Relay::default())], &mut laid);

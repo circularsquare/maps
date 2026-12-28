@@ -316,7 +316,7 @@ impl TrackApi {
                 continue;
             }
             // What this act builds is built on the plan, and the rest is in nobody's way yet.
-            let needed = self.needed_crossovers(l, &ends, View { planned_stations: false, ..View::Waiting });
+            let needed = self.needed_crossovers(l, &ends, View { planned_stations: false, crossovers_in_way: false, ..View::Waiting });
             // The line needs them all, so where one would bring a move that is switched off they all wait, and the line too.
             if needed.is_empty() || self.w.net.moves_brought(needed.iter().copied(), &[]).iter().any(|g| g.off) {
                 continue;
@@ -1008,9 +1008,17 @@ impl TrackApi {
             let st = plan.stations;
             let mut waited = vec![];
             let net = &self.w.net;
-            let planned_single = |t: &RemoveTarget| net.edge_ok(t.edge) && !net.edge_built[t.edge as usize] && net.edge_tracks[t.edge as usize] == 1;
-            if self.turnbacks_enabled() && (st.iter().any(|&s| net.node_ok(s) && !net.station_built(s)) || targets.iter().any(planned_single)) {
-                for l in self.rail_lines() {
+            if self.turnbacks_enabled() {
+                let mut lines: Vec<u32> = if st.iter().any(|&s| net.node_ok(s) && !net.station_built(s)) {
+                    self.rail_lines().collect()
+                } else {
+                    let planned_single = |&e: &u32| net.edge_ok(e) && !net.edge_built[e as usize] && net.edge_tracks[e as usize] == 1;
+                    let hosts: Vec<u32> = targets.iter().map(|t| t.edge).filter(planned_single).flat_map(|e| self.single_hosts(e)).collect();
+                    net.lines_over(&hosts)
+                };
+                lines.sort_unstable();
+                lines.dedup();
+                for l in lines {
                     waited.extend(self.waits_for(l));
                 }
                 waited.sort_unstable();
