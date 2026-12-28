@@ -666,7 +666,7 @@ impl LineSvc {
         self.close_stands().map(|s| lattice::EXACT_EARLY_S.min(0.25 * s))
     }
     /// How long before it is ready a train may take its next departure at the end of each run (`Service::hand_over`).
-    fn early_s(&self, net: &Network, line: u32) -> [f64; 2] {
+    pub(super) fn early_s(&self, net: &Network, line: u32) -> [f64; 2] {
         if net.daily_of(line as usize).is_some() { self.exact_early_s() } else { [HANDOVER_TOL_S; 2] }
     }
     pub fn is_loop(&self) -> bool {
