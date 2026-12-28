@@ -91,7 +91,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} {waits:the count of platform 5515 on the big save, with the checks runner, then the track lead's verdict} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -112,8 +112,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner (taking, 2026-12-28, agent t8019)
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
-- T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
-  - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
+- T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
+  - Context: Anita's yes 12-28 (a-2026-12-28-36). The hook refuses harmless commands whose quoted text names our tool folders, five times on 12-27 and 12-28. Cases, the change and what must hold: notes/guard-false-alarms.md. If telling them apart needs guesswork, leave the guard as it is. Opus.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
@@ -303,8 +303,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3413 [P3] {L:community} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
-- T-3850 [P3] {L:community} {waits:Anita's answers on the friends plan} Friend requests and messages
-  - Context: Design approved 12-01 but held until after v0.5: keep friends opt-in (off by default), allow searching by display name when enabled, and keep reporting quietly implemented. notes/T-3850.md
+- T-3850 [P3] {L:community} Friend requests and messages
+  - Context: Anita 12-28: no friend codes and no Add friend button ('sure drop'); private messages are decided after friends is out ('decide later'). Opt-in, off by default, search by whole name. Next: landing 1a (server) and 1b (game) of notes/T-3850-plan.md, checked in notes/T-3850-check.md; the server deploy waits for her word.
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
@@ -341,7 +341,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track
+- T-6187 [P3] {L:track-drawing} Ghost of wide track on tight curves matches the track (taking, 2026-12-28, agent t6187b)
   - Context: Her 12-11 playtest. By reading, ordinary two-track curves can't disagree any more (notes/T-6187.md). What's left: with 3 or more tracks, or tracks further apart, ghost_tangent in stroke.rs uses the plain smallest radius and the worker route_min_radius. One line, then one look at a tight U-turn, two tracks and four. After T-7999.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
@@ -598,7 +598,7 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-8162 [P2] {L:region-redraws} Fill the empty land in Malaysia and Brunei (taking, 2026-12-28, agent t8162)
+- T-8162 [P2] {L:region-redraws} Fill the empty land in Malaysia and Brunei
   - Context: Anita 12-28: gaps near Brunei and in the center of the peninsula. 1.4M people are in no zone, nearly all because districts under 20 people a km2 are skipped. Studied: six new zones, and Kuching and Bandar Seri Begawan grow a little. Needs her look at the map and her OK for a 256 MB map file. After T-8110.
   - Goal: Malaysia and Brunei have no empty land where people live, and no existing zone loses land.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
