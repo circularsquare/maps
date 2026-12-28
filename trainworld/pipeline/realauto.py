@@ -22,7 +22,8 @@ rail, tram, monorail) with two or more stops in the pack's boundary (+1 km), les
   - routes mostly outside the pack: under half their stops inside, unless 8 or more are;
   - routes whose stops inside lie over 15 km apart on average (intercity trains).
 A relation's stops are put right by its own ways (`tidy_stops`: sorted along the track when listed out of order,
-off-track and repeated stops out, a shuttle's out-and-back relation read as its first half, and for train and
+off-track and repeated stops out (and a train route's nameless end stop beside a named one), a shuttle's
+out-and-back relation read as its first half, and for train and
 subway routes a station the track passes that the relation leaves out added between its first and last stop,
 see notes/T-3782.md); the extract counts `reordered` and `stops_added`.
 A stop's name is its place's: `place_names` takes a platform ending off where the stops are read
@@ -562,7 +563,9 @@ def tidy_stops(stops, q, k, cands=(), stop_tags=None, inside=lambda ll: True, tr
         ADD_TRAIN_SPACING_M apart on average, and the relation not to name itself an express or
         rapid (SKIPS_STOPS): those skip stations on purpose. Only train and subway routes, and only
         between the relation's own first and last stop (a tram's or light rail's shared track makes
-        added stops break junction turns).
+        added stops break junction turns);
+      - on a train route, a first or last stop with no name within PLACE_M of the named stop then beside it goes:
+        it is that station.
     `limit` False (a stop the route master's other direction was given) skips the count and spacing limits.
     Stops count only where `inside` (the pack): the line is cut to it anyway. Returns (node ids in order
     or None when nothing changed, number added)."""
@@ -622,6 +625,15 @@ def tidy_stops(stops, q, k, cands=(), stop_tags=None, inside=lambda ll: True, tr
             if ok:
                 ids = [r for _, r in merged]
                 added = len(ok)
+                changed = True
+    # after the adding: the named stop beside OSM's nameless platform point may be one added from the track (Orio,
+    # Fukuoka JE). Ends only, as a nameless stop between is often a real one
+    if train:
+        where = {**dict(cands), **pos}
+        for end, beside in ((0, 1), (-1, -2)):
+            if len(ids) > 1 and not stop_tags(ids[end]).get("name") and stop_tags(ids[beside]).get("name") \
+                    and _span([(r, where[r]) for r in (ids[end], ids[beside])], (0, 1), k) < PLACE_M:
+                del ids[end]
                 changed = True
     return (ids if changed else None), added
 
