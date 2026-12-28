@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint on unjoined track gets its answer at once (taking, 2026-12-28, agent t7805)
+- T-7805 [P2] {L:edit-speed} {after:T-8115} A waypoint on unjoined track gets its answer at once
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -155,7 +155,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
   - Other: 2-3 h. stage 12c. Before it, in order: 12a (was T-3983, 4-6 h, could start now, pipeline only): OSM platforms, stop areas, `railway:track_ref` and preferred direction from a trainworld-owned extract (or noritetsu's if it keeps them), one region first, its counts matching taginfo's. 12b (was T-3984, 4-6 h, also after stage 4f): island or side platforms and track order (AA/BB against side by side) for the sandbox starts and the 34 extract cities; the starts build, rides within 2%.
-- T-3654 [P3] {L:map-look} Draw on the map for planning (taking, 2026-12-28, agent t3654)
+- T-3654 [P3] {L:map-look} Draw on the map for planning
   - Context: Your pad, 2026-11-18, from Discord, "not high prio": "some people want draw on map tool for planning stuff. could add it in a discreet way, hideable".
   - Goal: A hideable layer for sketching plans on the map; a design to you first (what can be drawn, whether it saves and shares).
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
@@ -385,6 +385,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
   - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
   - Goal: The row's + always adds the stop next to its row, waypoint or not
+- T-8148 [P2] {L:track-simplify} A look at one way loops with waypoints
+  - Context: The game look T-8106 landing A owes before it lands with T-8115 and T-7302 in tree stack21. No code.
+  - Goal: Turning a one way loop past a waypoint and editing the waypoints works in the game
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
