@@ -3,7 +3,7 @@
 // line's trips reads: its own trips (the model's per-line version, `TrackApi.trip_versions`), and every line ending at the
 // same group of platforms with theirs, by arrival. A line's block is redone when any of those changed; `assignBays` runs
 // on the trips of the lines that share a group with it, and what it gives for the lines that redo is kept.
-import { adjacentRun, assignBays, BAY_STRIDE, type ProfileTimes, type TerminalEnd } from "../map/terminalBays";
+import { adjacentRun, assignBays, BAY_SLOTS, BAY_STRIDE, type ProfileTimes, type TerminalEnd } from "../map/terminalBays";
 import { profileLine, profileRun } from "../map/profiles";
 
 type Ends = Map<number, [TerminalEnd | null, TerminalEnd | null]>;
@@ -33,13 +33,19 @@ class Mix {
  * as the end's own, `regroup`) */
 function endLook(m: Mix, e: TerminalEnd | null) {
   if (!e) return m.int(-1);
-  m.int(e.kind);
+  m.int(e.own);
+  m.int(e.places.length);
+  for (const k of e.places) m.int(k);
   m.num(e.p);
   m.num(e.throat);
-  m.num(e.walkIn?.[0] ?? 0);
-  m.num(e.walkIn?.[1] ?? 0);
-  m.num(e.walkOut?.[0] ?? 0);
-  m.num(e.walkOut?.[1] ?? 0);
+  const mixWalks = (w: Record<number, number> | undefined) => {
+    if (!w) return m.int(0);
+    const keys = Object.keys(w).map(Number).sort((a, b) => a - b);
+    m.int(keys.length);
+    for (const k of keys) { m.int(k); m.num(w[k]); }
+  };
+  mixWalks(e.walkIn);
+  mixWalks(e.walkOut);
   m.int((e.thru ? 1 : 0) | (e.runsOn ? 8 : 0) | (e.loop ? 16 : 0));
 }
 
@@ -194,9 +200,9 @@ export function baysKept(model: object, epoch: number, cur: Float32Array, prev: 
     if (!b) continue;
     const pair = ends.get(l)!, run = profileRun(p), o = cursor[l]++ * BAY_STRIDE, q = i * BAY_STRIDE;
     // The starting bay belongs to the previous trip, which stays on the same lap for a loop.
-    out[q] = b[o] >= 4 ? (b[o] % 4) + 4 * (pair[adjacentRun(run, pair[run]?.loop)]!.group + 1) : b[o];
+    out[q] = b[o] >= BAY_SLOTS ? (b[o] % BAY_SLOTS) + BAY_SLOTS * (pair[adjacentRun(run, pair[run]?.loop)]!.group + 1) : b[o];
     out[q + 1] = b[o + 1];
-    out[q + 2] = b[o + 2] >= 4 ? (b[o + 2] % 4) + 4 * (pair[run]!.group + 1) : b[o + 2];
+    out[q + 2] = b[o + 2] >= BAY_SLOTS ? (b[o + 2] % BAY_SLOTS) + BAY_SLOTS * (pair[run]!.group + 1) : b[o + 2];
     out[q + 3] = b[o + 3];
   }
   return out;

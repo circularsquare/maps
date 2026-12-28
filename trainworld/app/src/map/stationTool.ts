@@ -1,6 +1,6 @@
 // The station tool (T-023): the name, the trips near, the ghost and its verdict, and the click that places a station (T-2374, moved out of tools.ts).
 
-import { isTram } from "../game/trackKinds";
+import { isTram, TRACK_SPECS } from "../game/trackKinds";
 import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { M_PER_DEG, metresBetween } from "../game/frame";
@@ -70,8 +70,7 @@ export function shownNameAt(_tk: Tools, lng: number, lat: number): string | unde
   return best === undefined ? undefined : stationNames(w).get(best);
 }
 
-/** T-3378: a BRT station's platform, m (sim `params::BRT_STATION_PLATFORM`) */
-export const BRT_STATION_PLATFORM = 40;
+export const BRT_STATION_PLATFORM = TRACK_SPECS.busway.platform[0];
 /** T-3378: a BRT station's centre is this many ground metres off its road's centre line, and a click this near a
  * road a bus may use places one */
 const BRT_SIDE_M = 10;

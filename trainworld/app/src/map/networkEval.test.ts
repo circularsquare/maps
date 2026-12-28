@@ -1,6 +1,6 @@
 // T-6088, T-7055: CPU and GPU train-positioning parity (`trainEval.ts` + `terminalBays.ts` vs `TRAIN_VS` / `PROBE_VS`).
 // Run with: npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts
-import { rowWays, WAY_HDR } from "./lineTails";
+import { rowWays, WAY_ENTRY, WAY_HDR } from "./lineTails";
 import { placeRefs, sampleOnStroke, strokeWalk } from "./bandConstants";
 import { kAtY } from "./geo";
 import { placeAt, placeScale } from "./linePlace";
@@ -11,7 +11,7 @@ import { goneS, turnAt } from "./trainEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
-import { BAY_OTHER, BAY_OWN, BAY_RUNS_ON, bayP, endClear, otherRow, profileTimes, TRAIN_ROW_GLSL, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
+import { BAY_RUNS_ON, BAY_SLOTS, bayP, endClear, otherRow, profileTimes, TRAIN_ROW_GLSL, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -301,9 +301,9 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     ];
     const bayCases: [string, number[]][] = [
       ["both-runs-on", [BAY_RUNS_ON, -1e6 - 1, BAY_RUNS_ON, -1e6 - 1]],
-      ["start-runs-on", [BAY_RUNS_ON, -1e6 - 1, BAY_OWN + 4, 80]],
-      ["end-runs-on", [BAY_OTHER + 4, -51, BAY_RUNS_ON, -1e6 - 1]],
-      ["normal-bays", [BAY_OWN + 4, 100, BAY_OTHER + 4, -51]],
+      ["start-runs-on", [BAY_RUNS_ON, -1e6 - 1, 2 + BAY_SLOTS, 80]],
+      ["end-runs-on", [3 + BAY_SLOTS, -51, BAY_RUNS_ON, -1e6 - 1]],
+      ["normal-bays", [2 + BAY_SLOTS, 100, 3 + BAY_SLOTS, -51]],
     ];
     for (const [tName, table, backBase] of tables) {
       const lTex = (i: number) => ({ x: table[i * 4], y: table[i * 4 + 1], z: table[i * 4 + 2], w: table[i * 4 + 3] });
@@ -340,20 +340,20 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
   const shiftX = -321.5, shiftY = 123.25;
   const samplesLocal = Float32Array.from(samplesWorld, (v, i) => v + (i % 2 ? shiftY : shiftX));
   const run0Ways = [
-    { run: 0 as const, end: 0 as const, s0: 0, s1: 20, pts: [] },
-    { run: 0 as const, end: 1 as const, s0: 70, s1: 100, pts: [] },
-    { run: 1 as const, end: 0 as const, s0: 0, s1: 25, pts: [] },
-    { run: 1 as const, end: 1 as const, s0: 75, s1: 100, pts: [] },
+    { run: 0 as const, end: 0 as const, place: 3, s0: 0, s1: 20, pts: [] },
+    { run: 0 as const, end: 1 as const, place: 3, s0: 70, s1: 100, pts: [] },
+    { run: 1 as const, end: 0 as const, place: 3, s0: 0, s1: 25, pts: [] },
+    { run: 1 as const, end: 1 as const, place: 3, s0: 75, s1: 100, pts: [] },
   ];
   const run0Walks = [
-    { run: 0 as const, end: 0 as const, place: 0 as const, s0: -20, s1: 0, pts: [] },
-    { run: 0 as const, end: 1 as const, place: 0 as const, s0: 100, s1: 120, pts: [] },
-    { run: 0 as const, end: 0 as const, place: 1 as const, s0: -20, s1: 0, pts: [] },
-    { run: 0 as const, end: 1 as const, place: 1 as const, s0: 100, s1: 120, pts: [] },
-    { run: 1 as const, end: 0 as const, place: 0 as const, s0: -20, s1: 0, pts: [] },
-    { run: 1 as const, end: 1 as const, place: 0 as const, s0: 100, s1: 120, pts: [] },
-    { run: 1 as const, end: 0 as const, place: 1 as const, s0: -20, s1: 0, pts: [] },
-    { run: 1 as const, end: 1 as const, place: 1 as const, s0: 100, s1: 120, pts: [] },
+    { run: 0 as const, end: 0 as const, place: 2, s0: -20, s1: 0, pts: [] },
+    { run: 0 as const, end: 1 as const, place: 2, s0: 100, s1: 120, pts: [] },
+    { run: 0 as const, end: 0 as const, place: 3, s0: -20, s1: 0, pts: [] },
+    { run: 0 as const, end: 1 as const, place: 3, s0: 100, s1: 120, pts: [] },
+    { run: 1 as const, end: 0 as const, place: 2, s0: -20, s1: 0, pts: [] },
+    { run: 1 as const, end: 1 as const, place: 2, s0: 100, s1: 120, pts: [] },
+    { run: 1 as const, end: 0 as const, place: 3, s0: -20, s1: 0, pts: [] },
+    { run: 1 as const, end: 1 as const, place: 3, s0: 100, s1: 120, pts: [] },
   ];
   // Shared-row fixture (backSlot = -1): run 1 is reversed along row 0 (gr = 1)
   const ptsShared = [
@@ -372,7 +372,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     new Float64Array([120, -6, 110, -5, 100, -4]),
     new Float64Array([0, -4, -10, -5, -20, -6]),
   ];
-  const tailShared = new Float32Array((2 * WAY_HDR + 36) * 2);
+  const tailShared = new Float32Array((2 * WAY_HDR + 12 * WAY_ENTRY + 36) * 2);
   rowWays(tailShared, 0, -1, lineTable, samplesWorld, [40, 35], run0Ways, run0Walks, ptsShared, 2 * WAY_HDR);
 
   // Split-row fixture (backSlot = 2): run 1 runs forward on row 2 (gr = 0)
@@ -386,16 +386,16 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     new Float64Array([120, 16, 110, 15, 100, 14]),
     new Float64Array([0, 14, -10, 15, -20, 16]),
   ];
-  const tailSplit = new Float32Array((2 * WAY_HDR + 36) * 2);
+  const tailSplit = new Float32Array((2 * WAY_HDR + 12 * WAY_ENTRY + 36) * 2);
   rowWays(tailSplit, 0, 2, lineTable, samplesWorld, [40, 35], run0Ways, run0Walks, ptsSplit, 2 * WAY_HDR);
 
   const lTex = (i: number) => ({ x: lineTable[i * 4], y: lineTable[i * 4 + 1], z: lineTable[i * 4 + 2], w: lineTable[i * 4 + 3] });
   const rowByFirst = new Map<number, number>([[0, 0], [3, 1], [5, 2], [8, 3]]);
   const bayConfigs: [string, number[]][] = [
-    ["own", [BAY_OWN + 4, -21, BAY_OWN + 4, -21]],
-    ["other", [BAY_OTHER + 4, -21, BAY_OTHER + 4, -21]],
-    ["own-other", [BAY_OWN + 4, -21, BAY_OTHER + 4, -21]],
-    ["other-own", [BAY_OTHER + 4, -21, BAY_OWN + 4, -21]],
+    ["own", [2 + BAY_SLOTS, -21, 2 + BAY_SLOTS, -21]],
+    ["other", [3 + BAY_SLOTS, -21, 3 + BAY_SLOTS, -21]],
+    ["own-other", [2 + BAY_SLOTS, -21, 3 + BAY_SLOTS, -21]],
+    ["other-own", [3 + BAY_SLOTS, -21, 2 + BAY_SLOTS, -21]],
     ["runs-on", [BAY_RUNS_ON, -1e6 - 1, BAY_RUNS_ON, -1e6 - 1]],
   ];
   const sampleDs = [-35, -15, -0.5, 0, 10, 20, 50, 80, 99.5, 100, 115, 135];

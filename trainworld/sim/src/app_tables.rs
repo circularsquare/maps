@@ -1,4 +1,53 @@
 use crate::track::params::*;
+use crate::track::{bus, cost, lv::Lv, profile, streets};
+
+const PLATFORM_M: u16 = 200;
+const KM: [f64; 3] = [1.0, 5.0, 20.0];
+const MI: [f64; 3] = [0.5, 3.0, 12.0];
+
+fn averages(seconds: impl Fn(f64) -> f64) -> String {
+    let average = |m: f64| 3.6 * m / seconds(m);
+    let km = KM.map(|d| average(d * 1000.0));
+    let mi = MI.map(|d| average(d * 1609.344));
+    format!("{{ km: {km:?}, mi: {mi:?} }}")
+}
+
+fn train_figures(kind: TrainType) -> String {
+    use TrainType::*;
+    let track = match kind {
+        Train | Metro | Intercity => Some(TrackKind::Regular),
+        HighSpeed => Some(TrackKind::HighSpeed),
+        Tram => Some(TrackKind::Tram),
+        SmallBoat | MediumBoat | LargeBoat => None,
+        // Dedicated track families already say which train runs on them.
+        own => Some(TrackKind::ALL.into_iter().find(|k| TrainType::of_line(k.spec().family, Train) == own).unwrap()),
+    };
+    let s = kind.spec();
+    let v = s.top_kmh / 3.6;
+    let limit = track.map_or(v, |k| v.min(k.v_cap()));
+    let seconds = |m| profile::run(&[[0.0, limit]], &[0.0, m], &[], &[0.0; 2], &[], s.motion()).duration + f64::from(s.dwell_s);
+    // Even the fastest train must reach cruising speed before braking.
+    let adds = seconds(100_000.0) - 100_000.0 / limit;
+    let hourly = s.max_tph().or_else(|| track.map(|k| 3600.0 / (k.spec().section_s + limit / SIGNAL_BRAKE)))
+        .map_or("null".into(), |v| v.to_string());
+    format!("accel: {}, stopAddsS: {adds}, perHour: {hourly},\n    averageKmh: {}", s.accel, averages(seconds))
+}
+
+fn bus_figures(out: &mut String) {
+    use std::fmt::Write;
+    use streets::{bus_kmh_at, lane_kmh, BUS_STOP_S, CAR_CITY_KMH};
+    let town = |brt| vec![bus_kmh_at(CAR_CITY_KMH, lane_kmh(brt)), bus::road_speeds()[1]];
+    writeln!(out, "export const BUS_FIGURES = {{\n  turnaroundS: {BUS_TURN_S},").unwrap();
+    for (name, speeds, adds, dwell) in [
+        ("bus", town(false), BUS_STOP_S, bus::STREET_DWELL_S),
+        ("brt", town(true), BRT_STATION_STOP_S, BRT_STATION_STOP_S),
+        ("busway", vec![BUSWAY_KMH], BRT_STATION_STOP_S + BUSWAY_STOP_EXTRA_S, BRT_STATION_STOP_S),
+    ] {
+        let avg = speeds.iter().map(|v| averages(|m| m * 3.6 / v + adds)).collect::<Vec<_>>().join(", ");
+        row(out, name, [format!("topKmh: {speeds:?}, dwellS: {dwell}, stopAddsS: {adds}"), format!("averageKmh: [{avg}]")], &[1]);
+    }
+    out.push_str("} as const;\n");
+}
 
 const TS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/game/trackSpecs.ts");
 
@@ -23,6 +72,11 @@ fn render_ts() -> String {
         let s = kind.spec();
         // The placement tag gives terrain and water in preview units. The quote shows the scale separately.
         let scale = s.price_scale;
+        let stations = [0, 1, -1].map(|l| {
+            let level = Lv::of(l);
+            if level < s.lowest_level { "null".into() }
+            else { cost::station_cost_k(kind, level, PLATFORM_M.min(s.platform.1), 2, false).to_string() }
+        });
         let fields = [
             format!("id: {}", kind as u8), format!("name: \"{name}\""), format!("family: {}", s.family),
             format!("joinGroup: {}", s.join_group), format!("lowestLevel: {}", s.lowest_level.levels()),
@@ -31,6 +85,7 @@ fn render_ts() -> String {
             format!("terrain: {}", s.terrain_mult / scale), format!("water: {}", s.water_mult / scale),
             format!("upkeep: {}", s.upkeep), format!("upkeepCut: {}", s.upkeep_cut), format!("platform: {:?}", [s.platform.0, s.platform.1]),
             format!("quoteRows: {:?}", [s.quote_rows.0, s.quote_rows.1]),
+            format!("grade: {}, stationM: [{}]", LEVEL_H / s.ramp_floor, stations.join(", ")),
         ];
         row(&mut out, &name, fields, &[7, 13]);
     }
@@ -46,8 +101,9 @@ fn render_ts() -> String {
             format!("runTrainKm: {}", s.run_train_km), format!("runCarKm: {}", s.run_car_km), format!("runWorldPrices: {}", s.run_world_prices), format!("wearTrainKm: {}", s.wear_train_km),
             format!("carPrice: {}", crate::track::wasm::FLEET_ROWS[s.fleet].price), format!("fleet: {}", s.fleet),
             format!("pick: {}", TrainType::PICKS.contains(&kind)), format!("holdsTrack: {}", s.holds_track),
+            train_figures(kind),
         ];
-        row(&mut out, &name, fields, &[6]);
+        row(&mut out, &name, fields, &[6, 14]);
     }
     writeln!(out, "}} as const;\n\nexport const BASE_M_PER_KM = {BASE_COST_PER_KM};\n\
         export const SINGLE_TRACK_COST = {SINGLE_TRACK_COST};\n\
@@ -57,6 +113,8 @@ fn render_ts() -> String {
         export const WATER_COST = {WATER_COST};\n\
         export const WATER_SURCHARGE = {WATER_SURCHARGE};").unwrap();
     writeln!(out, "export const HAND_STATION_REACH_M = {};", crate::track::bus::HAND_STATION_REACH_M).unwrap();
+    writeln!(out, "export const PLATFORM_M = {PLATFORM_M};\nexport const STOP_SPACING = {{ km: {KM:?}, mi: {MI:?} }} as const;").unwrap();
+    bus_figures(&mut out);
     out
 }
 

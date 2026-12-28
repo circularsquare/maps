@@ -4,9 +4,10 @@
 
 import type { WayPts } from "./runRows";
 
-/** RG texels per line header: 1 texel `(throat0, throat1)` plus 12 slots (`kind * 4 + run * 2 + end`:
- * kind 0 partner way, 1 own walk, 2 other walk), each 2 texels: `(s0, s1)` and `(firstTexel, pointCount)`. */
-export const WAY_HDR = 25;
+/** RG texels per line header: 1 texel `(throat0, throat1)` plus 4 `(firstEntryTexel, entryCount)` texels indexed by
+ * `run * 2 + end`. Each entry is `WAY_ENTRY` RG texels: `(place, isWalk)`, `(s0, s1)`, `(firstPtTexel, ptCount)`. */
+export const WAY_HDR = 5;
+export const WAY_ENTRY = 3;
 
 /** Texel of line `line`'s way/walk/throat header in `lineTail`. */
 export const wayHeader = (line: number) => line * WAY_HDR;
@@ -59,29 +60,50 @@ export function rowWays(
   out[h * 2 + 1] = throat?.[1] ?? 0;
   if (!wayWorld?.length) return cursor;
   const nWays = ways?.length ?? 0;
-  const write = (w: WayPts, pts: Float64Array | undefined, kind: number) => {
+  // Group valid entries by `run * 2 + end`, keeping walks in input order so the own walk comes first for fallback.
+  const groups: { w: WayPts; pts: Float64Array; isWalk: number }[][] = [[], [], [], []];
+  const add = (w: WayPts, pts: Float64Array | undefined, isWalk: number) => {
     if (!pts || pts.length < 4) return;
-    const count = pts.length / 2;
-    if ((cursor + count) * 2 > out.length) return;
-    const row = w.run === 1 && backSlot >= 0 ? backSlot : line;
-    const rev = w.run === 1 && backSlot < 0;
+    groups[w.run * 2 + w.end].push({ w, pts, isWalk });
+  };
+  if (ways) for (let k = 0; k < nWays; k++) add(ways[k], wayWorld[k], 0);
+  if (walks) for (let k = 0; k < walks.length; k++) add(walks[k], wayWorld[nWays + k], 1);
+  for (let g = 0; g < 4; g++) {
+    const list = groups[g];
+    if (!list.length) continue;
+    const run = g >> 1, end = g & 1;
+    const row = run === 1 && backSlot >= 0 ? backSlot : line;
+    const rev = run === 1 && backSlot < 0;
     const first = lineTable[row * 4], nSamples = lineTable[row * 4 + 1];
-    if (nSamples < 2) return;
-    const atEnd = (w.end === 1) !== rev;
+    if (nSamples < 2) continue;
+    const atEnd = (end === 1) !== rev;
     const refSample = atEnd ? first + nSamples - 1 : first;
     const rx = samples[refSample * 2], ry = samples[refSample * 2 + 1];
-    const slot = h + 1 + (kind * 4 + w.run * 2 + w.end) * 2;
-    out[slot * 2] = w.s0;
-    out[slot * 2 + 1] = w.s1;
-    out[(slot + 1) * 2] = cursor;
-    out[(slot + 1) * 2 + 1] = count;
-    for (let j = 0; j < count; j++) {
-      out[(cursor + j) * 2] = pts[j * 2] - rx;
-      out[(cursor + j) * 2 + 1] = pts[j * 2 + 1] - ry;
+    const entriesAt = cursor;
+    if ((entriesAt + list.length * WAY_ENTRY) * 2 > out.length) continue;
+    cursor += list.length * WAY_ENTRY;
+    let written = 0;
+    for (const { w, pts, isWalk } of list) {
+      const count = pts.length / 2;
+      if ((cursor + count) * 2 > out.length) break;
+      const e = entriesAt + written * WAY_ENTRY;
+      out[e * 2] = w.place;
+      out[e * 2 + 1] = isWalk;
+      out[(e + 1) * 2] = w.s0;
+      out[(e + 1) * 2 + 1] = w.s1;
+      out[(e + 2) * 2] = cursor;
+      out[(e + 2) * 2 + 1] = count;
+      for (let j = 0; j < count; j++) {
+        out[(cursor + j) * 2] = pts[j * 2] - rx;
+        out[(cursor + j) * 2 + 1] = pts[j * 2 + 1] - ry;
+      }
+      cursor += count;
+      written++;
     }
-    cursor += count;
-  };
-  if (ways) for (let k = 0; k < nWays; k++) write(ways[k], wayWorld[k], 0);
-  if (walks) for (let k = 0; k < walks.length; k++) write(walks[k], wayWorld[nWays + k], walks[k].place ? 2 : 1);
+    if (written) {
+      out[(h + 1 + g) * 2] = entriesAt;
+      out[(h + 1 + g) * 2 + 1] = written;
+    }
+  }
   return cursor;
 }
