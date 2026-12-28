@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
-use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, PathEntry, StationData};
+use trainworld_sim::track::net::{EdgeData, Issue, LineData, Network, NodeData, PathEntry, StationData};
 use trainworld_sim::track::params::*;
 use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::save;
@@ -533,14 +533,23 @@ fn main() {
     let (mut laid, mut refused) = (0usize, 0usize);
     for &(li, id) in &line_ids {
         let Some(d) = w.net.line_data(id) else { continue };
-        let op = trainworld_sim::track::wasm::cycle_line(&mut w, id, d);
-        match w.apply(op) {
-            Ok(_) => laid += 1,
-            Err(issues) => {
-                refused += 1;
-                eprintln!("line {li} ({}) turnbacks refused: {issues:?}", lines[li]["name"].as_str().unwrap_or(""));
-            }
+        let (op, left) = trainworld_sim::track::wasm::cycle_line(&mut w, id, d);
+        let whys = match w.apply(op) {
+            Ok(_) => Vec::from_iter(left),
+            Err(issues) => issues,
+        };
+        if whys.is_empty() {
+            laid += 1;
+            continue;
         }
+        refused += 1;
+        let station = |n: u32| node_names.get(n as usize).filter(|s| !s.is_empty()).cloned().unwrap_or(format!("node {n}"));
+        let whys: Vec<String> = whys.iter().map(|why| match *why {
+            Issue::NoRoomForCrossovers { from, to, .. } => format!("{why:?} {} to {}", station(from), station(to)),
+            Issue::PlatformRoom { node, .. } | Issue::OneTrackStop { node, .. } => format!("{why:?} {}", station(node)),
+            _ => format!("{why:?}"),
+        }).collect();
+        eprintln!("line {li} ({}) turnbacks refused: {}", lines[li]["name"].as_str().unwrap_or(""), whys.join(", "));
     }
     eprintln!("turnbacks laid: {laid} lines ({refused} refused)");
     if node_key.len() < w.net.node_count() {
