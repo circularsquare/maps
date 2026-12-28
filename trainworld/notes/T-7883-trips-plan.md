@@ -1,6 +1,6 @@
 # Cable cars stage 5: trips (plan, 12-28)
 
-Stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session; the task id is the orchestrator's to give.
+T-8151, stage 5 of notes/T-7883-track-design.md. Written by the new modes' planning session.
 
 ## What is wrong today
 
@@ -54,7 +54,9 @@ each way; even with a sixth of them in the busiest hour that is about 920, below
    `demandPack.ts` one function gives a line's kind (ferry, else bus by its `catches`, else tram, else cable, else train) and the
    net gets `kind: Uint8Array` when any is not a train. `demandProtocol.ts`, `SLICED` and `optParts` in `demandClusters.ts`, and `netIn` in
    `demandWorkerTools.ts` follow. `set_ferry` gets 1 where the kind is ferry.
-5. **`checks/t3903-view-fields.mjs`**: `kind` in place of `ferry` and `tram`.
+5. **`checks/t3903-view-fields.mjs`**: `kind` in place of `ferry` and `tram`. **The figures tool** (T-8043, lands first) packs a net the game's own way and
+   `demand_mem` stops on a key it doesn't know: its reader in `network.rs` and `checks/figure-net.mjs` take `kind` in place of the two keys they
+   read by name. A net file packed before this has the old keys: pack it again, keep no reader for both.
 6. **Docs**: demand-kernel.md ("A bus line", Ferries), demand-mode.md (boarding cost: "never on a bus, ferry or cable car"). The wiki is
    stage 6's.
 
@@ -79,7 +81,7 @@ None. No changelog item of its own: it comes with cable cars.
 Trip figures, sim: Rust tests, no figure diff (the landing runs it: expect zero on the player saves, which have no cable). App
 logic: typecheck and one game run with a cable of 3 stations in a dense place, its line's riders above zero and the trip explorer
 showing no "boarding" on its trips. About 200 lines, half of them test setups; 60 to 90 minutes, Sonnet. After stage 4 (T-7883), which has to
-let a player build one. It must not run beside another task in sim/src/demand.
+let a player build one, and after T-8043. It must not run beside another task in sim/src/demand.
 
 ## Done when
 
@@ -103,5 +105,6 @@ code tells a line's kind from its vehicle's size.
 - `trainworld/app/src/workers/demandClusters.ts#SLICED#optParts`
 - `trainworld/app/src/workers/demandWorkerTools.ts#*`
 - `trainworld/checks/t3903-view-fields.mjs`
+- `trainworld/checks/figure-net.mjs`
 - `trainworld/docs/demand-kernel.md`
 - `trainworld/docs/demand-mode.md`

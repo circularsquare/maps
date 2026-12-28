@@ -11,11 +11,11 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - a-2026-12-28-20: the texts of the message an old game shows under 0.6 (T-7985).
 - a-2026-12-28-21: maglev in the game ("idk we can keep maglev for now i'd like to see it in game first."). On 8800 since 09:49. The doubt: the gray also shows between the two halves of a line at zoom 18, and on 12-15 she had a light fill there removed for other lines (a-2026-12-14-70). My pick: out there, the rest stays.
 
-**Waiting to start**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra. Not started as of 12-28 about 10:00: T-7302 (tree stack21, landing) changes the same map files. It starts once that is on master, first with a picture of towers at clicks. Its questions about the plan come to this session through the orchestrator.
+**Waiting to start**: T-7883, cable stage 4 (notes/T-7883-bar-plan.md), by Astra. Not started as of 12-28 about 10:00: starts once T-7302, T-8106 landing A and T-8115 are on master (they share files), first with a picture of towers at clicks. notes/handoff.md says whether it has. Its questions about the plan come to this session through the orchestrator.
 
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
-2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It needs a check, a task id from the orchestrator, and stage 4 in first. Stage 6's plan is written too (notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
+2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It is T-8151, after T-7883. Neon is checking it: the result goes to notes/T-7883-trips-check.md; **fold it into the plan** and tell the orchestrator (not done yet). Stage 6's plan is written too (notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
 3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (ask 19); when T-7985 is built, look at its two screenshots.
 4. The modes' wiki pages: in stage 6's plan (point 2).
 
