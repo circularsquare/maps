@@ -276,10 +276,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: {after:T-8151} {after:T-8002} {after:T-8137} Cable stage 6, notes/T-7883-wiki-plan.md: text only, Sonnet, about an hour, no plan check needed. Before 0.6.
   - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
 - T-8158 [P2] {L:other-modes} Maglev's automatic ramps keep the maglev's own speed
-  - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. New modes is reading why; its findings go in the plan.
+  - Context: Anita, 12-28, screenshot from 8800: 'was placing maglev track and saw that its autoramps are 160km/h.' The track around the ramps is far faster. Cause: one ramp that doesn't fit shortens every ramp of the drawn track to 200 m (notes/T-7581-maglev-ramps.md). High speed does the same.
   - Goal: An automatic ramp on maglev track doesn't slow it below what the kind and the slope allow, and the figure shown is the true one.
 - T-8159 [P2] {L:other-modes} A refused track names what really blocks it
-  - Context: Anita, 12-28, screenshot from 8800: maglev at +1 drawn over a river is refused with 'A platform blocks this track.', 'when really i think its water blocking the track'. New modes is reading why, and whether other kinds do the same.
+  - Context: Anita, 12-28, screenshot from 8800: maglev at +1 drawn over a river is refused with 'A platform blocks this track.', 'when really i think its water blocking the track'. {after:T-8158} Likely the refusal of the last ramp tried is shown, not the first cause; every kind does it (notes/T-7581-maglev-ramps.md). Her save would settle which platform.
   - Goal: The words under a refused track name the thing that blocks it, for every kind of track.
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
