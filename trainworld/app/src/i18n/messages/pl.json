@@ -1328,7 +1328,7 @@
   "issues.dropStop": "Linia musi zachować ten przystanek.",
   "issues.edgeLoop": "Tor nie może zaczynać się i kończyć w tym samym miejscu.",
   "issues.fallback": "Nie można tego tu umieścić.",
-  "issues.flatCrossing": "To utworzyłoby nowe skrzyżowanie w poziomie. Przenieś jeden z torów na inny poziom.",
+  "issues.flatCrossing": "Kolejki linowe nie mogą krzyżować się z innymi torami na tym samym poziomie.",
   "issues.groundOverWater": "Tor na poziomie gruntu nie może przekraczać wody. Wybierz wiadukt lub tunel.",
   "issues.insertStop": "Żaden tor nie łączy tych stacji z dodanym przystankiem. Sprawdź połączenia torów.",
   "issues.internal": "Ta zmiana nie powiodła się i została cofnięta.",

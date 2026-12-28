@@ -4,16 +4,15 @@
 //! five periods with crowding rounds, as `demand.worker.ts` does.
 //!
 //!   cargo run --release --features demand --bin demand_mem -- [--zones nyc,nhv,hfd,lck]
-//!       [--market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck] [--rounds 2] [--parts] [--net nyc] [--snapshot FILE] [--lines FILE]
+//!       [--market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck] [--rounds 2] [--parts] [--net nyc] [--network FILE] [--lines FILE]
 //!
 //! `--net tyo` reads `data/work/realnet/tyo_real_track.json` in Tokyo's frame (an empty `--market ""` is a phone's
 //! solve, which has no market).
 //!
-//! T-4514: `--save FILE` (a save's network bytes, `checks/save_net.py`) loads through `TrackApi::load` at
-//! `--save-level N` (default `0`, so pre-v0.5 `.net` files run Option A load mend) and solves its train, tram, and
-//! bus lines as the clock worker packs them (no ferries); `--gaps` adds their shared stretches' factors, `--no-gap`
-//! leaves the 90 s gap off and `--auto-space` turns every line's on (T-4559), `--meta FILE` writes each line's id,
-//! name and largest factor, and `T4514_DEBUG=1` prints each period's factors and the morning's stretches.
+//! `--network FILE` solves a save's network as the game packs it (`checks/figure-net.mjs` writes the file): its open cities
+//! for `--zones` and no market unless they are given, and the run times, connections, service hours, stairs and the rest
+//! the game gives demand, but not its fares. It prints each input's entries and hash first, so where two runs differ the
+//! input that differs is named.
 //!
 //! `--parts` prints each population's structures (`mem_parts`) after the solve; `--stages` marks each population's
 //! solve and each crowding round inside a period.
@@ -27,11 +26,11 @@
 
 use serde_json::Value;
 use trainworld_sim::demand::alloc;
-use trainworld_sim::demand::api::{release_skims, DemandApi, NetIn};
+use trainworld_sim::demand::api::{release_skims, DemandApi};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::intercity::{world_json, IntercityApi, MarketPacks};
-use trainworld_sim::demand::network::{pack_save_net, PackedSave, RealNet, PERIODS};
+use trainworld_sim::demand::network::{hash_words, GameNet, RealNet, PERIODS};
 use trainworld_sim::demand::pack;
 use trainworld_sim::track::frame::Frame;
 
@@ -64,7 +63,7 @@ fn main() {
             Some(v) if !v.starts_with("--") => Some(v.clone()),
             _ => {
                 let what = match k {
-                    "--lines" | "--save" | "--meta" | "--snapshot" => "a FILE argument",
+                    "--lines" | "--network" => "a FILE argument",
                     _ => "a value",
                 };
                 eprintln!("error: {k} requires {what}");
@@ -76,12 +75,18 @@ fn main() {
     // T-5046: `agent_cargo.py figures` points this at master's committed game json, so a tree's figures are master's (a tree's own copies
     // are the main tree's uncommitted world-run json, which moves the market's rows)
     let game = std::env::var("TW_GAME_JSON").unwrap_or(format!("{root}/app/src/game"));
-    let zones: Vec<String> = get("--zones").unwrap_or("nyc,nhv,hfd,lck".into()).split(',').map(String::from).collect();
-    let markets: Vec<String> = get("--market").unwrap_or("nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck".into()).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    let packed = get("--network").map(|p| {
+        GameNet::from_json(serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap()).unwrap_or_else(|why| {
+            eprintln!("error: {p}: {why}");
+            std::process::exit(2);
+        })
+    });
+    let (own_zones, own_market) = packed.as_ref().map_or(("nyc,nhv,hfd,lck".into(), "nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck"), |n| (n.zones.join(","), ""));
+    let zones: Vec<String> = get("--zones").unwrap_or(own_zones).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    let markets: Vec<String> = get("--market").unwrap_or(own_market.into()).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     let rounds: usize = get("--rounds").map_or(2, |v| v.parse().unwrap());
     let parts = args.iter().any(|a| a == "--parts");
     let lines_out = get("--lines");
-    let meta_out = get("--meta");
     let set_arg = get("--set");
     let mut st = Stage { last: alloc::current(), t: now_ms() };
     st.mark("start");
@@ -129,47 +134,35 @@ fn main() {
     }
 
     // the network, in each pack's frame and (the market) in longitude and latitude
-    let net = get("--net").unwrap_or("nyc".into());
-    // T-3924: `--snapshot FILE`, a game's network as its demand workers got it, bus stops' stretches included
-    // (`st_ll`, `line_n`, `stops`, `times`, `tph`, `cars`, `catch_n`, `catch_ll`; longitude and latitude)
-    // T-4514: `--save FILE`, a save's network bytes (`checks/save_net.py`), its train, tram, and bus lines; with `--gaps`
-    // their shared stretches' factors (`span::gaps`), and `--meta FILE` per line its track id, name and largest factor
-    let save_level: u32 = get("--save-level").map_or(0, |v| v.parse().unwrap());
-    let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), save_level, args.iter().any(|a| a == "--gaps"), !args.iter().any(|a| a == "--no-gap"), args.iter().any(|a| a == "--auto-space")));
-    let gaps: Vec<f32> = from_save.as_ref().map_or(vec![], |s| s.1.clone());
-    if let (Some(s), Some(path)) = (from_save.as_ref(), meta_out.as_deref()) {
-        std::fs::write(path, s.2.iter().map(|(id, name, f)| format!("{id}\t{name}\t{f}\n")).collect::<String>()).unwrap();
-    }
-    let (real, ll, catch_n, catch_ll) = if let Some((mut packed, _, _)) = from_save {
-        let home = Frame::equirect(origin(&net).0, origin(&net).1);
-        packed.net.st_xy = packed.ll.chunks(2).flat_map(|p| { let (x, y) = home.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
-        (packed.net, packed.ll, packed.catch_n, packed.catch_ll)
-    } else { match get("--snapshot") {
-        Some(path) => {
-            let j: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-            let f64s = |k: &str| j[k].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<f64>>();
-            let f32s = |k: &str| f64s(k).into_iter().map(|v| v as f32).collect::<Vec<f32>>();
-            let u32s = |k: &str| f64s(k).into_iter().map(|v| v as u32).collect::<Vec<u32>>();
-            let ll = f64s("st_ll");
-            let home = Frame::equirect(origin(&net).0, origin(&net).1);
-            let st_xy = ll.chunks(2).flat_map(|p| { let (x, y) = home.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
-            (RealNet { st_xy, line_n: u32s("line_n"), stops: u32s("stops"), times: f32s("times"), tph: f32s("tph"), cars: f32s("cars") }, ll, u32s("catch_n"), f64s("catch_ll"))
+    let game_net = match packed {
+        Some(n) => {
+            println!("cities solved: {}", zones.join(", "));
+            for (name, entries, hash) in n.inputs.iter().filter(|i| i.1 > 0) {
+                println!("input {name:<12} {entries:>8} entries, hash {hash:016x}");
+            }
+            let none: Vec<&str> = n.inputs.iter().filter(|i| i.1 == 0).map(|i| i.0).collect();
+            println!("Not in this save: {}", none.join(", "));
+            println!("Not used: {}", n.unused.join(", "));
+            println!("network hash {:016x}", hash_words(n.inputs.iter().map(|i| i.2)));
+            n
         }
         None => {
+            let net = get("--net").unwrap_or("nyc".into());
             let (real, _) = RealNet::load(&format!("{root}/data/work/realnet/{net}_real_track.json"));
             let home = Frame::equirect(origin(&net).0, origin(&net).1);
-            let ll: Vec<f64> = real.st_xy.chunks(2).flat_map(|p| { let (lon, lat) = home.to_lonlat(p[0] as f64, p[1] as f64); [lon, lat] }).collect();
-            (real, ll, vec![], vec![])
+            let ll = real.st_xy.chunks(2).flat_map(|p| { let (lon, lat) = home.to_lonlat(p[0] as f64, p[1] as f64); [lon, lat] }).collect();
+            let (hop_km, lines) = (real.hop_km(), (0..real.line_n.len()).map(|l| l.to_string()).collect());
+            GameNet { lines, ll, line_n: real.line_n, stops: real.stops, times: real.times, tph: real.tph, cars: real.cars, hop_km, ..Default::default() }
         }
-    } };
-    let hop_km = real.hop_km();
-    println!("network: {} stations, {} lines, {} stops, {} bus stretch points", ll.len() / 2, real.line_n.len(), real.stops.len(), catch_ll.len() / 2);
+    };
+    let GameNet { ll, bus_ll, line_n, stops, times, tph, cars, hop_km, .. } = &game_net;
+    let ferry = &game_net.extra.ferry;
+    println!("network: {} stations, {} lines, {} stops, {} bus stretch points", ll.len() / 2, line_n.len(), stops.len(), bus_ll.len() / 2);
     st.mark("network read");
     for (id, a, e) in pops.iter_mut() {
         let f = Frame::equirect(origin(id).0, origin(id).1);
         let xy: Vec<f32> = ll.chunks(2).flat_map(|p| { let (x, y) = f.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
-        let cxy: Vec<f64> = catch_ll.chunks(2).flat_map(|p| { let (x, y) = f.from_lonlat(p[0], p[1]); [x, y] }).collect();
-        let net_in = || NetIn { bus_n: catch_n.clone(), bus_pts: cxy.clone(), gaps: gaps.clone(), ..Default::default() };
+        let net_in = || game_net.net_in(bus_ll.chunks(2).flat_map(|p| { let (x, y) = f.from_lonlat(p[0], p[1]); [x, y] }).collect());
         // T-921: `--set name=value,..` on the commutes' parameters (commute_chunk_day=0 is today's chunking)
         if let Some(s) = set_arg.as_deref() {
             for kv in s.split(',').filter(|x| !x.is_empty()) {
@@ -177,19 +170,20 @@ fn main() {
                 a.params_mut().set_extra(k, v.parse().unwrap()).unwrap();
             }
         }
-        a.set_network(&xy, &real.line_n, &real.stops, &real.times, &real.tph, &real.cars, net_in()).unwrap();
-        a.set_fares(1.5, 0.1, &hop_km).unwrap();
+        a.set_network(&xy, line_n, stops, times, tph, cars, net_in()).unwrap();
+        a.set_ferry(ferry).unwrap();
+        a.set_fares(1.5, 0.1, hop_km).unwrap();
         st.mark(&format!("{id}: commutes set_network"));
         if let Some(e) = e {
-            e.set_network(&xy, &real.line_n, &real.stops, &real.times, &real.tph, &real.cars, net_in()).unwrap();
-            e.set_fares(1.5, 0.1, &hop_km).unwrap();
+            e.set_network(&xy, line_n, stops, times, tph, cars, net_in()).unwrap();
+            e.set_ferry(ferry).unwrap();
+            e.set_fares(1.5, 0.1, hop_km).unwrap();
             st.mark(&format!("{id}: everyday set_network"));
         }
     }
     if let Some(a) = ic.as_mut() {
-        let net_in = NetIn { bus_n: catch_n.clone(), bus_pts: catch_ll.clone(), ..Default::default() };
-        a.set_network_ll(&ll,&real.line_n, &real.stops, &real.times, &real.tph, &real.cars, net_in).unwrap();
-        a.set_fares(1.5, 0.1, &hop_km).unwrap();
+        a.set_network_ll(ll, line_n, stops, times, tph, cars, game_net.net_in(bus_ll.clone())).unwrap();
+        a.set_fares(1.5, 0.1, hop_km).unwrap();
         st.mark("market: set_network_ll");
     }
 
@@ -288,38 +282,28 @@ fn main() {
     }
     println!("rail trips (summary slot 2, every population and period): {rail:.0}");
     // every population's loads to the bit, so two builds can be told apart where the total rounds alike
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for q in 0..PERIODS {
-        for (_, a, e) in pops.iter() {
-            let mut vs = vec![a.seg(q), a.board(q), a.alight(q)];
-            if let Some(e) = e { vs.extend([e.seg(q), e.board(q), e.alight(q)]); }
-            for x in vs.iter().flatten() {
-                h = (h ^ x.to_bits() as u64).wrapping_mul(0x100_0000_01b3);
-            }
-        }
-    }
-    println!("loads hash {h:016x}, rail trips {rail:.4}");
+    let loads = (0..PERIODS).flat_map(|q| pops.iter().flat_map(move |(_, a, e)| {
+        let mut vs = vec![a.seg(q), a.board(q), a.alight(q)];
+        if let Some(e) = e { vs.extend([e.seg(q), e.board(q), e.alight(q)]); }
+        vs.into_iter().flatten()
+    }));
+    println!("loads hash {:016x}, rail trips {rail:.4}", hash_words(loads.map(|x| x.to_bits() as u64)));
     // the market's loads too (it reads the inter-city starts that `loads hash` does not see)
     if let Some(a) = ic.as_ref() {
-        let mut hm: u64 = 0xcbf2_9ce4_8422_2325;
-        for q in 0..PERIODS {
-            for x in [a.seg(q), a.board(q), a.alight(q)].iter().flatten() {
-                hm = (hm ^ x.to_bits() as u64).wrapping_mul(0x100_0000_01b3);
-            }
-        }
-        println!("market loads hash {hm:016x}");
+        let loads = (0..PERIODS).flat_map(|q| [a.seg(q), a.board(q), a.alight(q)]).flatten();
+        println!("market loads hash {:016x}", hash_words(loads.map(|x| x.to_bits() as u64)));
         // T-4721: the market's own rail trips by kind (`part_summary`), which `rail trips` above leaves out
         let days: Vec<Vec<f64>> = (0..PERIODS).map(|q| a.part_summary(q)).collect();
         let of = |rows: std::ops::Range<usize>, c: usize| days.iter().flat_map(|d| rows.clone().map(move |r| d.get(4 * r + c).copied().unwrap_or(0.0))).sum::<f64>();
         println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", of(8..9, 1), of(8..9, 0), of(0..1, 1), of(0..1, 0), of(1..8, 1), of(1..8, 0));
     }
-    // `--lines FILE`: boardings by line over the five periods, line,commutes and everyday,market
+    // `--lines FILE`: boardings by line over the five periods, the line's id in the game,commutes and everyday,market
     if let Some(path) = lines_out {
         let mut of = vec![];
-        for (l, &k) in real.line_n.iter().enumerate() {
+        for (l, &k) in line_n.iter().enumerate() {
             of.extend(std::iter::repeat(l).take(2 * k as usize));
         }
-        let mut per = vec![[0f64; 2]; real.line_n.len()];
+        let mut per = vec![[0f64; 2]; line_n.len()];
         let mut add = |v: Vec<f32>, k: usize| {
             for (r, x) in v.iter().enumerate() {
                 if let Some(&l) = of.get(r) { per[l][k] += *x as f64; }
@@ -332,8 +316,15 @@ fn main() {
             }
             if let Some(a) = ic.as_ref() { add(a.board(q), 1); }
         }
-        let s: String = per.iter().enumerate().map(|(l, x)| format!("{l},{:.3},{:.3}\n", x[0], x[1])).collect();
+        let s: String = game_net.lines.iter().zip(&per).map(|(l, x)| format!("{l},{:.3},{:.3}\n", x[0], x[1])).collect();
         std::fs::write(path, s).unwrap();
+    }
+    if !game_net.inputs.is_empty() {
+        println!("\nComparing this with another run (both must list the same inputs, else the tool changed: rebase and run both again):");
+        println!("  network hash and loads hash both the same: no change");
+        println!("  only the loads hash differs: the trip model changed");
+        println!("  the network hash differs: demand is given something else, and the input lines that differ name it");
+        println!("  inputs under \"Not in this save\" and \"Not used\" are not compared: a change to one needs a test");
     }
     if parts {
         for (id, a, e) in pops.iter() {
@@ -342,87 +333,4 @@ fn main() {
         }
         if let Some(a) = ic.as_ref() { println!("\nmarket:\n{}", a.mem_report()); }
     }
-}
-
-/// T-4514: a save's network (bytes from `checks/save_net.py`) as the clock worker's snapshot gives demand its running
-/// train, tram, and bus lines (no ferries): stations at their nodes and street bus stops at their route positions
-/// (longitude and latitude), each line's stops, run times per run and period (hop plus the dwell before it), trains or
-/// buses an hour per period, its cars, and bus catches (`pack_save_net`); with `with_gaps`, per period and route node
-/// its shared stretch's factor (`span::gaps`, as `TrackApi::shared_gaps` sends), else none; per line its track id,
-/// name and largest factor.
-fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bool) -> (PackedSave, Vec<f32>, Vec<(u32, String, f32)>) {
-    use trainworld_sim::track::{span::gaps, wasm::TrackApi};
-    let mut api = TrackApi::new(0.0, 0.0, true);
-    api.set_load_level(save_level);
-    assert!(api.load(raw), "save failed to load");
-    let mended = api.load_mended().len();
-    if mended > 0 {
-        println!("load mend (level {save_level}): {mended} mended");
-    }
-    let [turned, other] = api.world().net.axes_turned;
-    println!("node axes on load: {turned} stations turned, {other} nodes whose sides changed otherwise");
-    // T-4559: the world loads with the 90 s gap on; `--no-gap` works the service out without it, `--auto-space` with every line's auto-space on
-    if !gap_on || auto {
-        let w = api.world_mut();
-        w.gap_on = gap_on;
-        for l in 0..w.net.line_count() {
-            if auto && w.net.line_ok(l as u32) {
-                w.net.set_autospace(l, true);
-            }
-        }
-        w.reload();
-    }
-    {
-        use trainworld_sim::track::moves::MoveKind;
-        let w = api.world();
-        let (mut g, mut a, mut lines) = (0, 0, 0);
-        for l in 0..w.svc.lines.len() {
-            let m = w.svc.moves_of(l);
-            g += m.iter().filter(|x| x.kind == MoveKind::Gap).count();
-            a += m.iter().filter(|x| x.kind == MoveKind::Auto).count();
-            lines += m.iter().any(|x| x.kind.derived()) as usize;
-        }
-        println!("gap moves {g}, auto-space moves {a}, on {lines} lines; pairs left under 90 s {}", w.gap_left);
-    }
-    let packed = pack_save_net(&api);
-    let w = api.world();
-    let groups = gaps::groups(&w.net, &w.svc);
-    if std::env::var("T4514_DEBUG").is_ok() {
-        for q in 0..PERIODS {
-            let fs: Vec<f64> = groups.iter().filter(|g| g.q as usize == q).map(|g| g.factor).collect();
-            let bins = [1.0, 1.01, 1.05, 1.1, 1.2, 1.33, 1.5, 1.75, 2.01];
-            let h: Vec<usize> = bins.windows(2).map(|b| fs.iter().filter(|&&f| f >= b[0] && f < b[1]).count()).collect();
-            println!("period {q}: {} stretches, factor bins [1,1.01,1.05,1.1,1.2,1.33,1.5,1.75,2]: {h:?}", fs.len());
-        }
-        let mut pats = std::collections::HashMap::new();
-        for g in groups.iter().filter(|g| g.q == 0).take(60) {
-            let mem: Vec<String> = g.members.iter().map(|m| {
-                let p = pats.entry(m.line).or_insert_with(|| gaps::line_pats(&w.net, &w.svc, m.line));
-                let n = w.svc.lines[m.line as usize].stops.len();
-                match p.get((m.run as usize) * n + m.k as usize).and_then(|o| o.as_ref()) {
-                    Some(x) => format!("{}r{}k{} hw{:.0} ph{:.0} ride{:.0}", m.line, m.run, m.k, x.hw, x.t.rem_euclid(x.hw), x.ride),
-                    None => format!("{}r{}k{} -", m.line, m.run, m.k),
-                }
-            }).collect();
-            println!("  f{:.2} wait{:.0}: {}", g.factor, g.wait, mem.join(" | "));
-        }
-    }
-    let past = |f: f64| groups.iter().filter(|g| gaps::factor_sent(g.factor) as f64 > f).count();
-    let peak = groups.iter().filter(|g| g.q == 0).count();
-    println!("shared stretches: {} by period ({peak} in the morning peak); factor past 1: {}, past 1.1: {}", groups.len(), past(1.0), past(1.1));
-    let nr = 2 * packed.net.stops.len();
-    let mut g = vec![1f32; PERIODS * nr];
-    let mut most: std::collections::HashMap<u32, f32> = std::collections::HashMap::new();
-    for x in gaps::Sent::of(groups).triples(&w.svc).chunks(3) {
-        let (l, i, f) = (x[0] as u32, x[1] as usize, x[2]);
-        let Some(&(_, a, n)) = packed.at.iter().find(|y| y.0 == l) else { continue };
-        let (q, run, k) = (i / (2 * n), i % (2 * n) / n, i % n);
-        g[q * nr + 2 * a + run * n + k] = f;
-        let m = most.entry(l).or_insert(1.0);
-        *m = m.max(f);
-    }
-    let gaps = if with_gaps && g.iter().any(|&f| f > 1.0) { g } else { vec![] };
-    let meta = packed.at.iter().map(|&(l, _, _)| (l, w.net.line_data(l).unwrap().name, most.get(&l).copied().unwrap_or(1.0))).collect();
-    // (st_xy is set per population from `ll`)
-    (packed, gaps, meta)
 }

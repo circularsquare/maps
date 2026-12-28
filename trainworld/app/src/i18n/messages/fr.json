@@ -1256,7 +1256,7 @@
   "issues.dropStop": "La ligne doit garder cet arrêt.",
   "issues.edgeLoop": "Une voie ne peut pas commencer et finir au même endroit.",
   "issues.fallback": "Impossible de placer cela ici.",
-  "issues.flatCrossing": "Cela créerait un nouveau croisement à niveau. Placez l’une des voies à un autre niveau.",
+  "issues.flatCrossing": "Les téléphériques ne peuvent pas croiser d'autres voies au même niveau.",
   "issues.groundOverWater": "Une voie au niveau du sol ne peut pas traverser l’eau. Choisissez un viaduc ou un tunnel.",
   "issues.insertStop": "Aucune voie ne relie ces stations avec cet arrêt ajouté. Vérifiez les liaisons de voie.",
   "issues.internal": "Cette modification a échoué et a été annulée.",

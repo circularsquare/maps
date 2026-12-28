@@ -214,7 +214,7 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 
 - `calib.rs`: native weekday solve for `pipeline/calib.py`
 - `cross_everyday.rs`: offline cross-border outings
-- `demand_mem.rs`: demand worker heap breakdown
+- `demand_mem.rs`: the trip figure comparison and the demand worker heap breakdown, on a save's network as the game packs it (`checks/figure-net.mjs`)
 - `edit_fuzz.rs`: random edit/undo/preview fuzzer
 - `frontier.rs`: synthetic single-line mode frontier
 - `joint_gravity.rs`: multi-pack joint gravity solver

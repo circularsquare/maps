@@ -559,7 +559,7 @@ class SharedRules(Rooted):
             self.assertFalse(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
 
     def test_figure_diff_writes_where_the_write_guard_lets_python_write(self):
-        """save_net.py is a checks/ script under the venv's write guard; demand_mem (Rust) writes --lines and --meta, so
+        """save_net.py is a checks/ script under the venv's write guard; demand_mem (Rust) writes --lines, so
         agent_cargo.figure_args asks the guard's rule first."""
         sn, fig = venv("python trainworld/checks/save_net.py"), venv("python trainworld/tools/agent_cargo.py figures")
         for cmd in (f"{sn} a.save trainworld/sim/target/figures-nyc.net", f"{fig} --zones nyc --lines x.tsv"):
@@ -567,12 +567,11 @@ class SharedRules(Rooted):
         tmp = tempfile.mkdtemp()   # a test process may write only the temp folder (twpaths.writable)
         self.addCleanup(shutil.rmtree, tmp, True)
         here = os.path.join(tmp, "x.tsv")
-        self.assertEqual(agent_cargo.figure_args(["--zones", "nyc", "--lines", here, "--meta", here, "--save", "--x"]),
-                         ["--zones", "nyc", "--lines", here, "--meta", here, "--save", "--x"])
-        for flag in ("--lines", "--meta"):
-            with self.assertRaises(SystemExit):
-                agent_cargo.figure_args([flag, "C:/tw-not-temp/x.tsv"])
-        self.assertEqual(agent_cargo.figure_args(["--save", "a.save"])[1], os.path.abspath("a.save"))   # read, not written
+        self.assertEqual(agent_cargo.figure_args(["--zones", "nyc", "--lines", here, "--network", "--x"]),
+                         ["--zones", "nyc", "--lines", here, "--network", "--x"])
+        with self.assertRaises(SystemExit):
+            agent_cargo.figure_args(["--lines", "C:/tw-not-temp/x.tsv"])
+        self.assertEqual(agent_cargo.figure_args(["--network", "a.json"])[1], os.path.abspath("a.json"))   # read, not written
 
     def test_safety_hooks_still_run_for_claude(self):
         cmds = [h["command"] for m in claude_agent.worker_hooks()["PreToolUse"] for h in m["hooks"]]

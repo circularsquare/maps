@@ -1256,7 +1256,7 @@
   "issues.dropStop": "Lini harus tetap punya perhentian ini.",
   "issues.edgeLoop": "Rel tidak bisa mulai dan berakhir di tempat yang sama.",
   "issues.fallback": "Itu tidak bisa ditaruh di sini.",
-  "issues.flatCrossing": "Ini akan membuat perlintasan sebidang baru. Pindahkan salah satu rel ke level lain.",
+  "issues.flatCrossing": "Kereta gantung tidak dapat melintasi rel lain di tingkat yang sama.",
   "issues.groundOverWater": "Rel di permukaan tanah tidak bisa menyeberangi air. Pilih viaduk atau terowongan.",
   "issues.insertStop": "Tidak ada rel yang menghubungkan stasiun-stasiun ini kalau perhentian itu disisipkan. Cek sambungan relnya.",
   "issues.internal": "Perubahan itu gagal dan dibatalkan.",

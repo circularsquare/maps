@@ -822,22 +822,9 @@ impl TrackApi {
             refusals.push(Refusal { edge: e, why });
             false
         });
-        let flat_key = |c: &crate::track::net::Crossing| (c.e1.min(c.e2), c.e1.max(c.e2), c.x.round() as i64, c.y.round() as i64);
-        let flat = |net: &Network| -> Vec<(u32, u32, i64, i64)> {
-            let mut v: Vec<_> = net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_))).map(flat_key).collect();
-            v.sort_unstable();
-            v
-        };
-        let before = flat(net);
         let mut kept = KeptTrial::default();
-        let new_flats = |tw: &TrackWorld| -> Vec<Issue> {
-            flat(&tw.net).iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing {
-                e1: k.0, e2: k.1, cable: [k.0, k.1].iter().any(|&e| tw.net.edge_kind[e as usize].spec().ring),
-            }).collect()
-        };
         let try_check = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
-            let new = tw.trial_check(Op::Batch(ops), &new_flats)?;
-            if new.is_empty() { Ok(()) } else { Err(new) }
+            tw.trial_check(Op::Batch(ops), |_| ())
         };
         // T-3889: rail and tram may join, so a change of family no longer takes whole stretches; it
         // still goes in one trial with its stations and lines
@@ -871,7 +858,7 @@ impl TrackApi {
             if gs.is_empty() { break; }
             let mut all: Vec<Op> = gs.iter().flat_map(|g| g.1.iter().cloned()).collect();
             all.extend(family_ops(&self.w.net, &cand, wb));
-            let issues = match self.w.keep_trial(&mut kept, Op::Batch(all.clone()), &new_flats) {
+            let issues = match self.w.keep_trial(&mut kept, Op::Batch(all.clone())) {
                 Ok(()) => { round_take = all.clone(); take = all; break; }
                 Err(x) => x,
             };
@@ -893,7 +880,7 @@ impl TrackApi {
             let group_solos: Vec<Vec<Option<Vec<Op>>>> =
                 gs.iter().map(|(edges, _)| edges.iter().map(|&e| solo_ops(&self.w.net, e)).collect()).collect();
             for ((edges, ops), g_solo) in gs.into_iter().zip(group_solos) {
-                match self.w.keep_trial(&mut kept, Op::Batch(ops.clone()), &new_flats) {
+                match self.w.keep_trial(&mut kept, Op::Batch(ops.clone())) {
                     Ok(()) => { take.extend(ops.iter().cloned()); step2.push((edges, ops)); }
                     Err(issues) => {
                         for (r, sops) in refused_group(&self.w.net, &edges, &issues, &bey).into_iter().zip(g_solo) {
@@ -915,7 +902,7 @@ impl TrackApi {
                     refusals.push(r);
                     continue;
                 }
-                match self.w.keep_trial(&mut kept, Op::Batch(ops.clone()), &new_flats) {
+                match self.w.keep_trial(&mut kept, Op::Batch(ops.clone())) {
                     Ok(()) => { take.extend(ops.iter().cloned()); step2.push((vec![r.edge], ops)); acc = true; if pass == 0 { last_acc = rest.len(); } }
                     Err(issues) => {
                         let failed = refused_group(&self.w.net, &[r.edge], &issues, &Beyond::default());
@@ -1028,12 +1015,25 @@ impl TrackApi {
     }
 }
 
-/// The full price of building `edges` and `stations` new as they stand, and of the constructed stretches `beyond` (edge, the node it starts at, metres), US$M.
-fn full_price(net: &Network, edges: &[u32], stations: &[u32], beyond: &[(u32, u32, f64)]) -> f64 {
+/// The full price of building `edges` and `stations` new as they stand, of the constructed stretches `beyond` (edge, the node it starts at, metres),
+/// and of each pair of constructed pieces whose flat-crossing cost changed (at its new cost, nothing back), US$M.
+fn full_price(
+    net: &Network,
+    edges: &[u32],
+    stations: &[u32],
+    beyond: &[(u32, u32, f64)],
+    before_crossings: &std::collections::BTreeMap<(u32, u32), f64>,
+) -> f64 {
     // T-4085: tracks still in the blueprint stay there, paid on Construct at the new settings
+    let crossings: f64 = crate::track::world::flat_crossings_built(net, &[], &[])
+        .into_iter()
+        .filter(|(pair, cost)| (before_crossings.get(pair).copied().unwrap_or(0.0) - cost).abs() > 1e-9)
+        .map(|(_, cost)| cost)
+        .sum();
     edges.iter().map(|&e| net.built_edge_cost(e)).sum::<f64>()
         + beyond.iter().map(|&(e, from, m)| stretch_price(net, e, from, m)).sum::<f64>()
         + stations.iter().map(|&n| net.station_build_price(n)).sum::<f64>()
+        + crossings
 }
 
 /// T-3060: how the changed edges look once the plan is in, for the preview: per edge its id, track type
@@ -1077,7 +1077,7 @@ impl TrackApi {
     /// constructed `edges` and `stations` on `level` (levels, in fifths; outside -30 to 30, as 99: kept) and as track type `kind`
     /// (1 regular, 2 high speed, 3 tram, else kept). Returns `[price US$M, edges changed, stations charged,
     /// edges refused, ...the refused ids, ...the changed ids]`; the price is the full price of the changed
-    /// track and stations built new, nothing back for the old (`issue_kinds()` says why pieces stayed).
+    /// track, stations, and new or changed flat crossings on built track, nothing back for the old (`issue_kinds()` says why pieces stayed).
     /// T-3241: then, for the track outside the pick that the ramps of
     /// the stations at its ends take, `edge, the node its change starts at, metres changed` each (in the
     /// price, not among the changed ids).
@@ -1086,8 +1086,9 @@ impl TrackApi {
         let (price, looks) = if plan.take.is_empty() {
             (0.0, vec![])
         } else {
+            let before_crossings = crate::track::world::flat_crossings_built(&self.w.net, &[], &[]);
             self.w
-                .trial_check(Op::Batch(plan.take.clone()), |w| (full_price(&w.net, &changed, &charged, &plan.beyond), looks_after(&w.net, &changed)))
+                .trial_check(Op::Batch(plan.take.clone()), |w| (full_price(&w.net, &changed, &charged, &plan.beyond, &before_crossings), looks_after(&w.net, &changed)))
                 .unwrap_or_else(|_| (0.0, vec![]))
         };
         self.rebuild_looks = looks;
@@ -1123,9 +1124,10 @@ impl TrackApi {
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at, None);
+        let before_crossings = crate::track::world::flat_crossings_built(&self.w.net, &[], &[]);
         let cash = self.spendable();
         let mut reader = kept::PriceReader::new(&mut self.kept, &mut self.touched);
-        let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, _| full_price(&w.net, &changed, &charged, &plan.beyond)), Some(&mut reader));
+        let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, _| full_price(&w.net, &changed, &charged, &plan.beyond, &before_crossings)), Some(&mut reader));
         self.settle_with(r, Some(&before), true)
     }
 }

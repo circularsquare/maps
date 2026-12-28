@@ -460,22 +460,15 @@ impl TrackWorld {
         self.apply_checked(op, Apply::Trial { mend }).map(|(inv, _, _, rows)| (inv, rows))
     }
 
-    /// Apply `op` on top of what `stack` has kept (mend off); keep on accept, or roll back that
-    /// one apply when `check` returns issues. The caller must call `roll_back_kept` before reading
-    /// the network or returning.
+    /// Apply `op` on top of what `stack` has kept (mend off); keep on accept, or roll back on
+    /// refusal. The caller must call `roll_back_kept` before reading the network or returning.
     pub(crate) fn keep_trial(
         &mut self,
         stack: &mut KeptTrial,
         op: Op,
-        check: impl FnOnce(&TrackWorld) -> Vec<Issue>,
     ) -> Result<(), Vec<Issue>> {
         let flags = self.net.line_broken.clone();
         let (inv, _) = self.dry_apply(op, false)?;
-        let issues = check(self);
-        if !issues.is_empty() {
-            self.roll_back([inv], &flags);
-            return Err(issues);
-        }
         if stack.saved_flags.is_none() {
             stack.saved_flags = Some(flags);
         }
@@ -1930,8 +1923,8 @@ fn op_moves_linked_station(net: &Network, op: &Op) -> bool {
     }
 }
 
-/// What the flat crossings between two built pieces cost, by piece pair (`move_plan_adjust`).
-fn flat_crossings_built(net: &Network, splits: &[(u32, u32)], cuts: &[super::remap::TrackRemap]) -> std::collections::BTreeMap<(u32, u32), f64> {
+/// What the flat crossings between two built pieces cost, by piece pair (`move_plan_adjust`, `full_price`).
+pub(crate) fn flat_crossings_built(net: &Network, splits: &[(u32, u32)], cuts: &[super::remap::TrackRemap]) -> std::collections::BTreeMap<(u32, u32), f64> {
     let root = super::remap::TrackRemap::cut_roots(splits, cuts);
     let mut out: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
     for x in &net.crossings {

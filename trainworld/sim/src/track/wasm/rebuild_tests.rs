@@ -860,16 +860,17 @@ fn water(a: &mut TrackApi, bands: &[(f64, f64)]) {
 }
 
 /// An 8 km run drawn at ground over three stretches of water (so bridges at +1), stations 1 km from
-/// each end, a line, constructed.
-fn wet_run(cross: bool) -> (TrackApi, Vec<u32>, u32) {
+/// each end, a line, constructed. `cross`: optional end levels of a constructed tunnel crossing at 2.5 km.
+fn wet_run(cross: Option<(f64, f64)>) -> (TrackApi, Vec<u32>, u32) {
     let mut a = api();
     a.set_cash(1e6);
     water(&mut a, &[(1400.0, 1600.0), (3700.0, 4300.0), (5400.0, 5600.0), (6400.0, 6550.0)]);
     let o = a.from_lonlat(-73.985, 40.758);
     let (bx, by) = (o[0], o[1]);
-    if cross {
-        // constructed tunnel crossing the run's 2-3 km piece
-        let ends = [0.0, 0.0, bx + 2500.0, by - 1500.0, -1.0, 0.0, 0.0, bx + 2500.0, by + 1500.0, -1.0];
+    if let Some((l0, l1)) = cross {
+        // constructed tunnel crossing the run's 2-3 km piece; short when ramped so its ramp crosses y = by
+        let half = if l0 == l1 { 1500.0 } else { 125.0 };
+        let ends = [0.0, 0.0, bx + 2500.0, by - half, l0, 0.0, 0.0, bx + 2500.0, by + half, l1];
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issue_kinds());
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     }
@@ -947,14 +948,15 @@ fn flat_at(a: &TrackApi, e: u32, l: i8) {
     }
 }
 
-/// T-3087: a run at ground and on bridges (pieces at 0 and +1) rebuilt to -1 with its stations: every
-/// piece and node goes to -1 (a tunnel under the water), nothing refused.
+/// T-3087 / T-8166: a run at ground and on bridges (pieces at 0 and +1) rebuilt to -1 with its stations:
+/// every piece and node goes to -1 (a tunnel under the water), nothing refused, including across a flat
+/// tunnel at -1 (paying the flat crossing's cost in both quote and charge).
 #[test]
 fn a_run_at_ground_and_on_bridges_goes_down_whole() {
-    let (mut a, st, line) = wet_run(false);
+    let (mut a, st, line) = wet_run(None);
     let edges = run_edges(&a);
-    let q = a.rebuild_quote(&edges, &st, -1.0, 0);
-    assert_eq!(q[3], 0.0, "nothing refused: {q:?} {}", a.issue_kinds());
+    let q0 = a.rebuild_quote(&edges, &st, -1.0, 0);
+    assert_eq!(q0[3], 0.0, "nothing refused: {q0:?} {}", a.issue_kinds());
     assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped(), 0);
     let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
@@ -965,14 +967,30 @@ fn a_run_at_ground_and_on_bridges_goes_down_whole() {
         }
     }
     assert!(a.w.svc.lines[line as usize].running);
+
+    let (mut a, st, line) = wet_run(Some((-1.0, -1.0)));
+    let edges = run_edges(&a);
+    let cash0 = a.cash();
+    let q = a.rebuild_quote(&edges, &st, -1.0, 0);
+    assert_eq!(q[3], 0.0, "nothing refused with flat tunnel: {q:?} {}", a.issue_kinds());
+    let cross_cost = crate::track::cost::crossing_cost(Lv::of(-1), false);
+    assert!(((q[0] - q0[0]) - cross_cost).abs() < 1e-6, "quote dearer by crossing_cost: q={} q0={} cross={cross_cost}", q[0], q0[0]);
+    assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.last_skipped(), 0);
+    assert!(((cash0 - a.cash()) - q[0]).abs() < 1e-6, "cash taken equals quote: took={} quote={}", cash0 - a.cash(), q[0]);
+    let flats = a.w.net.crossings.iter().filter(|c| matches!(c.kind, crate::track::net::CrossKind::Flat(lv) if lv == Lv::of(-1))).count();
+    assert_eq!((flats, a.w.net.crossings.len()), (1, 1), "one flat crossing at -1");
+    let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
+    all_down_but(&a, &edges, &[], &[], &before);
+    assert!(a.w.svc.lines[line as usize].running);
 }
 
-/// T-3087, Anita's case: one piece of the run that cannot go down (here it would cross a tunnel flat;
+/// T-3087, Anita's case: one piece of the run that cannot go down (here it would meet a tunnel's ramp;
 /// for her, a ramp with no room) is refused alone. Every other piece and the nodes between them go to
 /// -1 whole, ramping only to the refused piece, and nothing is left at ground over water.
 #[test]
 fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
-    let (mut a, st, line) = wet_run(true);
+    let (mut a, st, line) = wet_run(Some((-1.0, -2.0)));
     let edges = run_edges(&a);
     let _ = crate::track::scans::take_steps();
     let q = a.rebuild_quote(&edges, &st, -1.0, 0);
@@ -981,6 +999,7 @@ fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
     let x = |n: u32| a.w.net.node_x[n as usize] - a.from_lonlat(-73.985, 40.758)[0];
     let crossing = |e: u32| x(a.w.net.edge_a[e as usize]) < 2500.0 && x(a.w.net.edge_b[e as usize]) > 2500.0;
     assert!(refused.len() == 1 && crossing(refused[0]), "only the piece over the tunnel: {refused:?} {}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "Crossing");
     assert_eq!(dry_calls, 4, "rounds + solo pass 1 + price, no pass-2 retry");
     let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0), 0, "{}", a.issue_kinds());
@@ -993,7 +1012,7 @@ fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
 #[test]
 fn a_station_left_out_goes_down_with_its_track() {
     for left_out in [0, 1] {
-        let (mut a, st, line) = wet_run(false);
+        let (mut a, st, line) = wet_run(None);
         let edges = run_edges(&a);
         let picked = [st[1 - left_out]];
         let q = a.rebuild_quote(&edges, &picked, -1.0, 0);

@@ -267,7 +267,7 @@ pub(crate) struct Service {
 /// whole and dropped with the call. Each array is empty (none) or of the length its network wants (`check`); "a route
 /// node" is as `hopKm`, each line's stops in order then reversed.
 #[wasm_bindgen(getter_with_clone)]
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct NetIn {
     /// Per station, its complex (T-161): equal numbers are one complex (sim/src/track/complexes.rs, with the player's
     /// links). Riders change between any two stations of a complex on foot, the walk costed by distance like any
