@@ -573,7 +573,7 @@ pub(super) fn cuts_gone_wrong(world: impl Fn() -> TrackWorld, corners: &[Corner]
                 say(format!("the joint lies {off:.4} m from its plan"));
             }
             let mut from = 0.0;
-            for &q in &parts {
+            for (part, &q) in parts.iter().enumerate() {
                 let issues = w.net.validate(&[q], &[], &[]);
                 if !issues.is_empty() {
                     say(format!("{issues:?}"));
@@ -584,8 +584,9 @@ pub(super) fn cuts_gone_wrong(world: impl Fn() -> TrackWorld, corners: &[Corner]
                     let far = |o: &geom::Piece| (o.s0 - mid).max(mid - o.s0 - o.len);
                     let (j, _) = whole.pieces.iter().enumerate().filter(|(_, o)| o.k != 0.0).min_by(|a, b| far(a.1).total_cmp(&far(b.1))).unwrap();
                     let [now, was] = [f.radius[f.piece_at_vertex[i] as usize], whole.radius[whole.piece_at_vertex[j] as usize]];
-                    // (`keep_radii` leaves a curve away from the joint within 1 cm; one too tight is an issue above)
-                    if now < was - 0.01 {
+                    // (`keep_radii` leaves a curve away from the joints within 1 cm)
+                    let at_joint = part > 0 && p.s0 < FIT_TOL || part + 1 < parts.len() && p.s0 + p.len > f.len - FIT_TOL;
+                    if now < was - if at_joint { QUANT } else { 0.01 } {
                         say(format!("a curve of {was:.3} m has {now:.3} m"));
                     }
                 }
@@ -707,7 +708,15 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
     let southern_cross = auto(&[(-461.352, 503.358), (-412.652, 433.274), (-403.319, 407.316), (-395.706, 386.143), (-380.482, 343.796), (-372.869, 322.623)]);
     let (sin, cos) = 60_f64.to_radians().sin_cos();
     let tight = [Corner::new(0.0, 0.0, 0.0), Corner::new(60.0, 0.0, 25.0), Corner::new(quant(60.0 + 60.0 * cos), quant(60.0 * sin), 0.0)];
-    let straight = 60.0 - 25.0 * 30_f64.to_radians().tan();
+    let tangent = 25.0 * 30_f64.to_radians().tan();
+    let straight = 60.0 - tangent;
+    // (two such curves with no room between: 6 mm short of it, which the fit lets pass)
+    let mut touching = vec![Corner::new(0.0, 0.0, 0.0)];
+    let mut to = (0.0, 0.0);
+    for (leg, th, r) in [(20.0 + tangent, 0.7_f64, 25.0), (2.0 * tangent - 0.006, 0.7 + 60_f64.to_radians(), 25.0), (20.0 + tangent, 0.7 + 120_f64.to_radians(), 0.0)] {
+        to = (to.0 + leg * th.cos(), to.1 + leg * th.sin());
+        touching.push(Corner::new(quant(to.0), quant(to.1), r));
+    }
     let mut wrong = vec![];
     for (name, corners, at, lead) in [
         ("Acland Street", &acland[..], quarters(40.0, 57.0), Some(35.0)),
@@ -715,6 +724,7 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
         ("Sandringham with its slight corner", &slight, quarters(200.0, 214.0), Some(40.0)),
         ("Southern Cross", &southern_cross, quarters(60.0, 75.0), Some(30.0)),
         ("25 m curve", &tight, quarters(straight + 2.1, straight + 24.0), None),
+        ("two 25 m curves that touch", &touching, quarters(20.0, 72.0), None),
     ] {
         wrong.extend(cuts_gone_wrong(world, corners, at, lead).into_iter().map(|x| format!("{name}, {x}")));
     }

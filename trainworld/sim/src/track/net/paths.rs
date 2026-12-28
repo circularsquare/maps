@@ -778,8 +778,9 @@ impl Network {
         let marker = Corner::new(node.x, node.y, 0.0);
         let (mut p1, mut p2): (Vec<Corner>, Vec<Corner>);
         let (mut w1, mut w2): (Vec<f64>, Vec<f64>);
-        // (of the nearest corner on each side)
-        let tangent: [f64; 2];
+        // (on each side, the nearest corner's tangent, and by how much its curve and the next one overlap already: the fit lets 1 cm pass)
+        let near: [(f64, f64); 2];
+        let over = |i: usize| (f.tangent[i] + f.tangent[i + 1] - (v[i].x - v[i + 1].x).hypot(v[i].y - v[i + 1].y)).max(0.0);
         let inside_arc = piece.k != 0.0 && s > piece.s0 + 1e-9 && s < piece.s0 + piece.len - 1e-9;
         if inside_arc {
             let m = f.piece_at_vertex[j] as usize;
@@ -799,7 +800,7 @@ impl Network {
             p2.extend_from_slice(&v[m + 1..]);
             w2 = vec![r2];
             w2.extend_from_slice(&f.radius[m + 1..]);
-            tangent = [t1, t2];
+            near = [(t1, over(m - 1)), (t2, over(m))];
         } else {
             // On the straight of leg i (a boundary snap lands on a straight's leg too).
             let i = if piece.k == 0.0 {
@@ -813,18 +814,20 @@ impl Network {
             w1 = f.radius[..=i].to_vec();
             p2 = v[i + 1..].to_vec();
             w2 = f.radius[i + 1..].to_vec();
-            tangent = [f.tangent[i], f.tangent[i + 1]];
+            let after = if i + 2 < v.len() { over(i + 1) } else { 0.0 };
+            near = [(f.tangent[i], i.checked_sub(1).map_or(0.0, over)), (f.tangent[i + 1], after)];
         }
         p1.push(marker);
         w1.push(0.0);
         p2.insert(0, marker);
         w2.insert(0, 0.0);
+        let r_min = self.edge_kind[e as usize].spec().min_radius;
         p1.reverse();
         w1.reverse();
-        self.keep_curve(&mut p1, &mut w1, (x, y, th + std::f64::consts::PI), tangent[0], inside_arc);
+        self.keep_curve(&mut p1, &mut w1, (x, y, th + std::f64::consts::PI), near[0], r_min, inside_arc);
         p1.reverse();
         w1.reverse();
-        self.keep_curve(&mut p2, &mut w2, (x, y, th), tangent[1], inside_arc);
+        self.keep_curve(&mut p2, &mut w2, (x, y, th), near[1], r_min, inside_arc);
         // Keep every corner at its fitted radius.
         self.keep_radii(&mut p1, &w1);
         self.keep_radii(&mut p2, &w2);
@@ -834,9 +837,10 @@ impl Network {
 
     /// T-7549: `half` is a cut line's part from its joint on. Where its first curve reaches the joint, every curve keeps its radius (`want`)
     /// and the first corner gives way: it moves a millimetre or two, or goes where it hardly turns, whichever moves the rail least. `half[1]` is
-    /// that corner before rounding, `tangent` its curve's (plane m), `at` the joint before rounding and the track's heading there. Where nothing
-    /// fits, the corner of a cut `inside` its curve goes to the nearest millimetre with the radius that fits, and one at a curve's end stays.
-    fn keep_curve(&self, half: &mut Vec<Corner>, want: &mut Vec<f64>, at: (f64, f64, f64), tangent: f64, inside: bool) {
+    /// that corner before rounding, with its curve's `tangent` and how much that is `over` the room beside the next curve already (plane m), `at`
+    /// the joint before rounding and the track's heading there. No curve gets under `r_min` that wasn't. Where nothing fits, the corner of a cut
+    /// `inside` its curve goes to the nearest millimetre with the radius that fits, and one at a curve's end stays.
+    fn keep_curve(&self, half: &mut Vec<Corner>, want: &mut Vec<f64>, at: (f64, f64, f64), (tangent, over): (f64, f64), r_min: f64, inside: bool) {
         let gap = |a: &Corner, b: &Corner| (a.x - b.x).hypot(a.y - b.y);
         let (start, th, k) = (Corner::new(at.0, at.1, 0.0), at.2, self.k_at(at.1));
         if half.len() < 3 || gap(&start, &half[1]) - tangent > FIT_TOL * k {
@@ -870,9 +874,11 @@ impl Network {
             let w: Vec<f64> = [0.0].into_iter().chain(c.map(|c| c.radius)).chain(want[2..near].iter().copied()).collect();
             self.keep_radii(&mut p, &w);
             let f = self.fit_shape(&p);
-            // (`keep_radii` leaves a radius this near)
-            let kept = (1..(p.len() - 1).min(4)).all(|i| f.radius[i] >= w[i] - 0.01);
-            let room = f.tangent[1] <= gap(&p[0], &p[1]) + 1e-4 * k && (c.is_none() || f.tangent[1] + f.tangent[2] <= gap(&p[1], &p[2]) + QUANT * k);
+            // (`keep_radii` leaves a radius within 1 cm; the corner tried has all of its own, unless the fit narrows it)
+            let kept = (c.is_none() || !f.clamped.contains(&1))
+                && (1..(p.len() - 1).min(4)).all(|i| f.radius[i] >= w[i] - 0.01 && (f.radius[i] >= r_min - 1e-6 || w[i] < r_min - 1e-6));
+            // (curves that overlap already may go on doing so, by no more: with no room at all, every point would be turned down)
+            let room = f.tangent[1] <= gap(&p[0], &p[1]) + 1e-4 * k && (c.is_none() || f.tangent[1] + f.tangent[2] <= gap(&p[1], &p[2]) + over.max(QUANT * k));
             if kept && room && !f.issues.iter().any(|i| matches!(i, geom::GeomIssue::ZeroLeg(_) | geom::GeomIssue::Reversal(_))) {
                 half.splice(1..2, c);
                 want.splice(1..2, c.map(|c| c.radius));
