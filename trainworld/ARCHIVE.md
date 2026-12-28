@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits (2026-12-28): closed without code: Looked at on 8800 (2dd92a136): the Terminal hover and the notice both say no crossover fits, and that is what the click did.
+- T-8019 [P3] {L:small-fixes} Three saves open with a track check banner (2026-12-28): closed without code: Looked at on 8800 (2dd92a136): Boston opens with no banner, line 126 merges with no gap after line 94's waypoints are removed.
+- T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode (2026-12-28): The wiki has a cable car page and one on picking a mode, maglev and cable cars stand in its tables, and the docs match the code. Close check (Neon): done.
+- T-8200 [P2] {L:track-rework} A loop run both ways lists each stop once (2026-12-28): The stop list shows each stop once, with the loop drawn as a bend at the end, whichever way the line runs. Close check (Neon): done.
 - T-8111 [P2] {L:world-tooling} A build waiting for its folder holds no cores (2026-12-28): A build claims its cores only once it has its folder, and the waiting line names the run that has it. Close check (Neon): done.
 - T-8197 [P2] {L:landings} Fewer agents start while finished work piles up (2026-12-28): With over 5 finished tasks that can land now the target drops from 6 agents to 4 and asks for plans and reading only; it comes back once they land. Work held for a reason has its own Held row on the board. Close check (Neon): done.
 - T-8151 [P2] {L:other-modes} A cable car's riders count as its own kind (2026-12-28): The game sends one kind per line, so cable car cabins wait and fill as designed, and no existing line's figures move. Close check (Neon): done.

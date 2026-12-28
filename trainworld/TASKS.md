@@ -93,12 +93,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
-- T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
-  - Context: The gap where two single tracks merge into one is gone (Boston, line 126, node 8427), and Caracas opens clean. Left, on the next 8800 build: open the Boston save and look at line 126 after line 94 loses a waypoint; no banner and no gap closes this. Sao Paulo's notch is T-8170, the bare rails at merges T-8172.
-  - Goal: The cause of each is known, and a gap a player can see is gone
-- T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits
-  - Context: The hover says it before the click, from the same code as the Build at ends hover, which was looked at. Left, on the next 8800 build: look at the single Terminal hover on a station in a complex, and at the notice after buying.
-  - Goal: You read it before paying, and it is true of what the click then does
 - T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
@@ -109,10 +103,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
-- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line
+- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line (taking, 2026-12-28, agent t8172)
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end (taking, 2026-12-28, agent t8188)
+- T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end
   - Context: Measured, notes/T-8188.md: an old trip is drawn for 180 s after it arrives, but the train's next trip can leave sooner when it was moved for the 90 s least gap. One train then shows twice for 2 to 89 s: about a third of turnarounds on a tight line, at any end.
   - Goal: A line draws as many trains as it runs, and none appears or vanishes at a line's end
 - T-8199 [P2] {L:small-fixes} {waits:T-8188 on master (trainGuard.ts); then Sonnet, plan checked} A late train vanishes when the hour changes
@@ -228,7 +222,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load (taking, 2026-12-28, agent t7985)
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
@@ -241,13 +235,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
   - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
   - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode
-  - Context: {after:T-8151} {after:T-8137} Cable stage 6: text only, Sonnet, about an hour, no plan check needed. Before 0.6. Not beside T-8181 (params.rs#CABLE_TRACK); T-8181 and T-8182 may land after it, then run wiki_build.py again. Plan: notes/T-7883-wiki-plan.md
-  - Goal: The wiki has a cable car page and one on picking a mode, maglev and cable stand in its tables, and the docs match the code.
 - T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8182 [P2] {L:other-modes} {waits:T-8152 on master (params.rs); then one Neon run with T-8137} Trains cost 50 cents more per car-km to run
+- T-8182 [P2] {L:other-modes} {waits:t8186 on master (params.rs); then one Neon run with T-8137} Trains cost 50 cents more per car-km to run
   - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
   - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
 - T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
@@ -309,7 +300,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8206 [P1] {L:map-look} The map never draws the whole network after an edit
+- T-8206 [P1] {L:map-look} {waits:t7985 on master (main.ts); then Astra, plan checked} The map never draws the whole network after an edit
   - Context: T-7628's second look (notes/T-7628-after-0.5.2.md): since T-6946 a redraw after a load, an edit or lost graphics draws all track until the parts in view are worked out, up to 8 million pieces. Likely a main cause of graphics losses in play: 7 per 1,000 plays on computers, goal 4.
   - Goal: Every draw after a load or edit holds only what is in view, and the loss count says when it didn't
 
@@ -443,7 +434,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
-- T-8201 [P2] {L:track-rework} {waits:T-8200 on master; then a build on notes/T-8201-plan.md (app only)} A line with an end loop shows its real headway
+- T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway
   - Context: Anita 12-28: 'making the headway halved'. Run both ways, half the trains go around each way and share the rest of the line, evenly spaced; the panel shows the gap between trains going the same way around, twice the wait there. Riders already get the real wait.
   - Goal: The headway shown and typed is the one on the shared part of the line; trains and riders do not change.
 - T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list
