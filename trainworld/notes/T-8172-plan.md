@@ -1,5 +1,7 @@
 # T-8172 plan: a lead is drawn as track, and a track that only leads reach ends where they do
 
+**Call made mid-build, 12-28 18:19 (orchestrator, to t8172):** Three runs of single_track_with_loops_joins_and_stands_on_its_rails without a pass: no fourth run before you know the cause. Write down, from the code and the three outputs, what the test expects, what it got, and whether your change or the test's scene is wrong. If it is your code, fix it and run once. If it would need a changed expected result, stop and ask with question.py. If it fails the same way on master, say so and go on.
+
 **Checked 12-28 (notes/T-8172-check.md, simplest, pass with fixes); its item 6 counts as part of this plan:** (1) a lead at a
 piece's b end runs b to a, so reverse it for `segsOn`, and make `src` an array before pushing a lead's entries; (2) `railLook`
 asks whether strokes are drawn track by track, not `!lp.more?.length`; (3) column 2 of `rail_polylines_in` holds the closed
