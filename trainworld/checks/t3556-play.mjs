@@ -10,7 +10,7 @@
 //   node trainworld/checks/t3556-play.mjs [dev url]      (about 5 minutes; NEW=0, TOUCH=0, SAVE=0 skip a part)
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAPS, SHOTS, REAL_SAVE, dismissLoadDialogs } from './lib.mjs';
+import { SHOTS, REAL_SAVE, dismissLoadDialogs } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 import { STATE } from './lib/reads.mjs';
 
@@ -112,8 +112,7 @@ if (process.env.TOUCH !== '0') {
 }
 
 if (process.env.SAVE !== '0') {
-  const save = existsSync(REAL_SAVE) ? REAL_SAVE : join(MAPS, 'trainworld', 'T-007-real-nyc.save');
-  g = await openGame({ url: BASE, save, ui: { shade: 'light', display: { dayShown: 'weekday' }, v: 2 }, prefix: 'tw-t3556s-' });
+  g = await openGame({ url: BASE, save: REAL_SAVE, ui: { shade: 'light', display: { dayShown: 'weekday' }, v: 2 }, prefix: 'tw-t3556s-' });
   try {
     const n = await g.state.counts();
     check(n.lines === 109 && n.stations === 1756, 'the real save through Saved games, Open a file', `${n.lines} lines, ${n.stations} stations, ${n.trackKm} km`);

@@ -75,6 +75,8 @@ SOURCES = (
     Source("data/work", "data/work", "data/work",
            excludes=("/pre-T*/**", "/target/**", "/zone_outlines_cache/**", "/shape_cache/**", "/world_run/locks/**", *COMMON_EXCLUDES)),
     Source("pipeline", "pipeline", "pipeline", includes=_PIPELINE_FILES),
+    # test saves are in no repo
+    Source("saves", "../artifacts/trainworld/saves", "saves", excludes=COMMON_EXCLUDES),
     Source("data/raw", "data/raw", "data/raw", excludes=("/osm/**", "/osmdata/**", *COMMON_EXCLUDES), disk=False),
     Source("data/sources", "data/sources", "data/sources", excludes=COMMON_EXCLUDES, disk=False),
     Source("data/terrain-world-v2", "data/terrain-world-v2", "data/terrain-world-v2", excludes=COMMON_EXCLUDES, disk=False),

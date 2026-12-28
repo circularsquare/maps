@@ -36,6 +36,7 @@ use crate::track::compile::TrackId;
 use crate::track::shunt::{FarTurn, LapBan};
 use crate::track::runs::{hop_targets, run_stands, run_visits, serve_walk, stand_at, Stand, Visits};
 use crate::track::platgoal::{Aim, PlatUses};
+use crate::track::stubturn::Passed;
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -1757,12 +1758,15 @@ impl Network {
     /// Visits each `past` step of the round trip `paths` (`[run0, run1]`, calling at `run_stops`) until `visit` returns
     /// true: a stub move past an unbuilt station or crossover, or a shunt across an unbuilt station's cut. A shunt's own
     /// moves are the shunt's, whichever stub walk offers them too, as `train_steps` runs them. A step is visited once for
-    /// each thing it passes: an unbuilt station the trip runs through, or none (a crossover, or a station on another branch).
-    pub fn for_each_past_step(
-        &self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], mut visit: impl FnMut(Option<u32>, PastStep) -> bool,
+    /// each thing it passes, none standing for a station on another branch.
+    pub(in crate::track) fn for_each_past_step(
+        &self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], mut visit: impl FnMut(Option<Passed>, PastStep) -> bool,
     ) {
         let is_loop = stops_closed(run_stops[0]);
-        let through = |&u: &u32| paths.iter().any(|path| path.iter().any(|&p| self.path_nodes(p).1 == u));
+        let through = |u: &Passed| match *u {
+            Passed::Station(n) => paths.iter().any(|path| path.iter().any(|&p| self.path_nodes(p).1 == n)),
+            Passed::Single(_) => true,
+        };
         let cut = |p: PathEntry| Some(self.path_nodes(p).1).filter(|&n| self.at_cut(p) && self.station(n).is_some_and(|s| !s.built));
         for (r, path) in paths.into_iter().enumerate() {
             // Each lap of a loop closes onto itself; an open line's runs close onto each other.
@@ -1783,7 +1787,7 @@ impl Network {
             };
             for &(k, m) in &spans {
                 for u in path[k - m..k - 1].iter().filter_map(|&h| cut(h)) {
-                    if visit(Some(u), PastStep::Shunt { at: (r, k - m) }) {
+                    if visit(Some(Passed::Station(u)), PastStep::Shunt { at: (r, k - m) }) {
                         return;
                     }
                 }
@@ -1791,7 +1795,7 @@ impl Network {
             for (i, to, q) in stubs {
                 let shunts = |&(k, m): &(usize, usize)| (k - m - 1..k + m - 1).contains(&i) || (i == k + m - 1 && self.shunt_out_ok(path[i], q));
                 if !spans.iter().any(shunts)
-                    && self.stub_move_passed(path[i], q).any(|u| visit(u.filter(through), PastStep::Stub { from: (r, i), to }))
+                    && self.stub_move_passed(path[i], q).any(|u| visit(Some(u).filter(through), PastStep::Stub { from: (r, i), to }))
                 {
                     return;
                 }

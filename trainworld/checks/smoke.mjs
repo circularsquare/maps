@@ -17,10 +17,11 @@
 // below; loan-schedule runs with --experimental-strip-types (it imports app .ts).
 import { spawnSync } from 'node:child_process';
 import { runChild } from './lib/progress.mjs';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, launchChrome, collectErrors, keepLegacyButton, demandFinal, finalInPage, acrossLine, buildLine, pickFreePort, registry, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, SAVES, NOISE, SMOKE_FIGURES, launchChrome, collectErrors, keepLegacyButton, demandFinal, finalInPage, acrossLine, buildLine, pickFreePort, registry, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 import { serveRelease } from './static-serve.mjs';
 
@@ -499,7 +500,13 @@ async function browserChecks(BASE) {
     if (ONLY !== 'bubbles') await startMenu(ctx, BASE, sep, errors);
     if (ONLY !== 'bubbles') await newGames(ctx, BASE, sep, errors);
 
-    // 2. the real save
+    // 2. the real save; the test saves are untracked, so a checkout without them stops here
+    if (!existsSync(SAVES)) {
+      console.log('      skipped: no artifacts/trainworld/saves');
+      if (ONLY !== 'bubbles') await phoneLongLines(ctx, BASE, sep, errors);
+      noErrors();
+      return;
+    }
     try {
       await openRealSave(page, BASE, sep);
       await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value?.save.lines.length > 0, undefined, { timeout: 120000 });

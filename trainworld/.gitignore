@@ -8,6 +8,8 @@ app/dist/
 data/raw/
 data/packs/
 data/work/
+# test saves live in ../artifacts/trainworld/saves/
+*.save
 # the board: players' names and messages, Anita's comments, derived data (maps is public)
 board/data.json
 board/track-layout.json
