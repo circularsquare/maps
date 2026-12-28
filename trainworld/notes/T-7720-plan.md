@@ -1,5 +1,7 @@
 # T-7720 plan (12-28, from reading the code)
 
+**Call made mid-build, 12-28 10:34 (orchestrator, answering t7720's question 1):** Yes, the latter: one run of the typical save on your tree, every number it gives, no claim of parity. Write its full command and record path in notes/T-7720.md; the same run on the master commit your tree starts from is the orchestrator's, before the landing. Meanwhile show from the code that nothing changes: the periods and holding each worker gets with your change against master's defaults, for a desktop pool and for a phone's single worker. The phone path stays unrun; say so in the report. Question: "T-7720: perfbench/baseline.json is absent and the approved single perf_bench run uses last published instead. Is there a specific matching master record to use for bytes, memory and riders, or should I give the typical result without claiming parity and leave the master comparison to landing? I favor the latter to stay within one run. No hosted game per launch so phone start unavailable."
+
 **Checked 12-28:** The check (notes/T-7720-check.md) passes the plan; its section 6 is part of the plan: the dead T-1607 parts in demandWorkerNet.ts and the re-export of marketsOfWorkers go too, and the doc lines it lists.
 
 **Worth doing.** T-6260 is closed (12-24), so nothing needs `?split=0` or `?split=all` any more.
