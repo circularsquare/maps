@@ -197,8 +197,7 @@ pub struct TrackEase {
 }
 
 impl TrackEase {
-    /// A record over the whole piece. Private: new track's ramps come from `spacing_ramps`, so no slide of all its tracks
-    /// can be stored where its line should have moved (R6).
+    /// A record over the whole piece. Private: no slide of all a piece's tracks is stored where its line should have moved (R6).
     fn from_m(key: u8, d: [LineOff; 2], pos: [f64; 2], len: [f64; 2], shape: Shape) -> Self {
         Self { key, d: d.map(|v| q(v.0)), pos: pos.map(q64), len: len.map(q64), win: [OPEN_LO, OPEN_HI], shape }
     }
@@ -319,23 +318,6 @@ impl TrackEase {
         let w = |v: i32| if v == OPEN_LO || v == OPEN_HI { v } else { sc(v) };
         Self { pos: self.pos.map(sc64), len: self.len.map(|v| sc64(v).max(0)), win: self.win.map(w), ..*self }.normalised(q(new_len))
     }
-}
-
-/// The ramps of a piece `len` m long whose tracks lie `tracks` (key, and how far off their own spacing at each end): all of
-/// its tracks, so what they share is no ramp but a move of the line's ends, handed back for the caller to lay (R6).
-pub fn spacing_ramps(tracks: &[(u8, [LineOff; 2])], len: f64) -> ([LineOff; 2], Vec<TrackEase>) {
-    let line = [0, 1].map(|w| {
-        let all = || tracks.iter().map(|t| t.1[w].0);
-        LineOff(all().fold(f64::INFINITY, f64::min).max(0.0) + all().fold(f64::NEG_INFINITY, f64::max).min(0.0))
-    });
-    let own = tracks.iter().map(|&(key, d)| (key, [0, 1].map(|w| LineOff(d[w].0 - line[w].0))));
-    let jump = own.clone().fold([0.0_f64; 2], |j, (_, d)| [0, 1].map(|w| j[w].max(d[w].out())));
-    let reach = ramp_lens(jump, len, |_| true);
-    let ramps = own
-        .filter(|(_, d)| d.iter().any(|v| v.out() > 1e-4) && reach.iter().any(|&r| r > 1e-6))
-        .map(|(key, d)| TrackEase::from_m(key, d, [0.0, len], reach, Shape::Smooth))
-        .collect();
-    (line, ramps)
 }
 
 /// The stored profile of track `key` at `s` m: the sum of its records whose window holds `s`. The only evaluator.

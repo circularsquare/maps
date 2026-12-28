@@ -331,7 +331,6 @@ fn t7546_a_branch_follows_its_moved_track() {
     t7546_a_crossover_lies_along_its_track_in_both_places();
     t7546_no_built_track_through_a_platform_after_a_move();
     t7546_a_loaded_joint_is_on_its_planned_track();
-    t7546_a_track_added_to_a_moved_piece_keeps_its_ramps();
     t7546_a_bridge_drawn_on_from_a_raised_end_is_over_the_same_water();
     t8057_a_level_or_type_change_is_kept_in_both_places();
 }
@@ -746,62 +745,6 @@ fn t7546_a_loaded_joint_is_on_its_planned_track() {
     let once = twin.save();
     assert!(twin.load(&once) && twin.save() == once);
     assert!(twin.load(&right) && twin.save() == right, "a save without one loads as it was");
-}
-
-/// A track drawn beside a single between wider track widens it, with the same ramps at the old place as where it is planned.
-fn t7546_a_track_added_to_a_moved_piece_keeps_its_ramps() {
-    use crate::track::lateral::{q64, Shape, TrackEase};
-    let lies = |moved: bool| {
-        let mut a = api();
-        for (x, len, tracks) in [(0.0, 1500.0, 2), (2100.0, 1900.0, 4)] {
-            assert_eq!(a.add_route(&[free(x, 0.0), free(x + len, 0.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
-        }
-        let pieces: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
-        let (left, right) = (pieces[0], pieces[1]);
-        let nodes = [a.w.net.edge_b[left as usize], a.w.net.edge_a[right as usize]];
-        let single = |a: &mut TrackApi, slots: [usize; 2]| {
-            let at = |e: u32, slot: usize, s: f64| a.w.net.track_pos_at(e, a.w.net.edge_recs[e as usize].recs()[slot].key, s);
-            let ((x0, y0, _), (x1, y1, _)) = (at(left, slots[0], a.w.net.edge_len[left as usize]), at(right, slots[1], 0.0));
-            a.set_route_join(&[x0, y0, x1, y1]);
-            assert_eq!(a.add_route(&[1.0, nodes[0] as f64, 1500.0, 0.0, 0.0, 1.0, nodes[1] as f64, 2100.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
-            a.set_route_join(&[]);
-        };
-        single(&mut a, [0, 1]);
-        let p = a.route_pieces[0];
-        let old = a.w.net.edge_recs[p as usize].recs()[0].key;
-        // A bulge halfway, as old saves have: a track drawn beside it copies that, and no joint lays it again.
-        let half = [0.3, 0.5, 0.7].map(|t| t * a.w.net.edge_len[p as usize]);
-        let ramp = |d: [f64; 2], from: f64| TrackEase::stored(old, d.map(|v| (v * 1e4) as i32), [q64(from); 2], [q64(half[1] - half[0]); 2], Shape::Smooth);
-        let mut bulge = [ramp([0.0, 1.5], half[1]), ramp([1.5, 0.0], half[1])];
-        (bulge[0].win[1], bulge[1].win[0]) = ((half[1] * 1e4) as i32, (half[1] * 1e4) as i32);
-        let eases = a.w.net.edge_recs[p as usize].eases().iter().copied().chain(bulge).collect();
-        a.w.net.edge_recs[p as usize].set_eases(eases);
-        a.w.net.touch.edges.push(p);
-        let touched = a.w.net.take_touch();
-        a.w.net.derive(&touched);
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        if moved {
-            let corner = |t: f64, up: f64| {
-                let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(p), t * a.w.net.edge_len[p as usize]);
-                [x, y + up, 0.0]
-            };
-            let bump = [corner(0.3, 0.0), corner(0.5, 1.5), corner(0.7, 0.0)].concat();
-            assert_eq!(a.set_edge_pis(p, &bump), 0, "{}", a.issues());
-        }
-        single(&mut a, [1, 3]);
-        assert_eq!(a.has_move_plan(), moved);
-        assert_eq!(a.w.net.edge_recs[p as usize].n(), 2);
-        let lie = |net: &Network| {
-            let new = net.edge_recs[p as usize].recs().iter().find(|r| r.key != old).unwrap().key;
-            [0.0, 0.1, 0.5, 0.9, 1.0].map(|t| net.track_laid_at(p, new, t * net.edge_len[p as usize]).own_line_m())
-        };
-        [lie(&a.w.net), a.try_with_planned_view(false, |this| Ok(lie(&this.w.net))).unwrap()]
-    };
-    let [plain, _] = lies(false);
-    assert!((plain[2] - (plain[1] + plain[3]) / 2.0).abs() > 1.0, "it bulges: {plain:?}");
-    for place in lies(true) {
-        assert!(place.iter().zip(&plain).all(|(a, b)| (a - b).abs() < 0.05), "{place:?} against {plain:?}");
-    }
 }
 
 #[test]
