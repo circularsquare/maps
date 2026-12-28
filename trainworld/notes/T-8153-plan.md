@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 11:54 (orchestrator, to t8153):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8153-T-8153-code-written-20261228115254852433-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-28 12:17 (orchestrator, to t8153):** Yes: one more browser try. Pick the track panels on a piece clear of the station (177 or its neighbour between two stations), check the line lists on the four tracks and the Speed hovers against the station panel, and take one screenshot. No code change and no other rerun unless that shows a fault. Then report in 8 lines with Fate.
+
 Written 2026-12-28 against master db5135510, by reading. Nothing was built or run. One landing. Sim paths are under `trainworld/sim/src/track/`, app
 paths under `trainworld/app/src/`.
 
