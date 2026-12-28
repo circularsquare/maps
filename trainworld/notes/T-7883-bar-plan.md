@@ -78,7 +78,19 @@ issues.ts takes both `JoinsOwnOnly:Cable` and `KeepsKind:Cable` to `issues.cable
 ## 6. The 12 s gap
 
 - The line panel's limit has place kind -1 for it, "no track". It gets its own sentence (`schedule.limitCable`): `limitsFrom` in LineInspector.tsx makes the `Limit` from the kind, so it says there that this one is the cable's, and `limitText` picks the sentence.
-- **Exact daily timetable**: it isn't held to 12 s today. Look at where an exact day's count is limited (`with_max_tph`); if the same floor fits there in a line, add it. If not, say so and leave it.
+- **No exact schedule and no exact stops on a cable line** (mine, 12-28, from T-8117's plan): cabins go round at one even spacing, and a stop has one track each way, so there is nothing to set by hand. This also closes the gap that an exact day isn't held to 12 s.
+
+## 7. Not offered where a cable has no use for it
+
+| What | Where it is hidden | The simulation |
+|---|---|---|
+| Exact schedule (the Simple / Exact switch) | SchedulePanel.tsx, as for buses | `set_line_daily_mode` and `edit_daily_count` (wasm/schedule.rs) refuse it as they do a bus |
+| Use exact stops | LineInspector.tsx, `ExactToggle` | `set_line_exact` (wasm/lines.rs) refuses it as it does a bus |
+| The train length row (always 1 cabin) | LineInspector.tsx `TrainLength` | nothing, one cabin is already the most |
+| Terminal, in the station panel and in the bulk list | upgradeRules.ts `upgradeCellState`: ineligible on cable | refuses it already |
+| Passing tracks, the same two places | the same function, if the price query doesn't bar it already: look first | a cable can't get a third track |
+
+The first two ask one question in the app and one in the simulation: does the line hold track? Buses, ferries and cables don't. Use what stage 1 made for it (`holds_track`) if it is within reach there, not a list of kinds with one more name. Waiting room and park and ride stay.
 
 ## Strings (new, for Anita's review)
 
@@ -115,6 +127,7 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 
 - Rust: `t7883_what_a_cable_refuses` (reasons, water), `t7883_cabins_go_round_at_both_ends` (towers), params.rs's station prices (three old kinds unchanged, a cable 10 at +1, +3 and +30, wet and dry).
 - App: trackKinds, stationKinds, fleets and trainPicks tests take the cable's rows.
+- Rust: the three exact edits refused on a cable line. App: upgradeEligibility.test.ts gets a cable station.
 - Game run with the real bar: tick Cable car, pick it (level +3), five clicks with a turn, over a rail line at ground, three stations with key 2, a line, Construct, cabins running. Hide cable cars: cables, cabins and towers go. Then pick Train: the level is back at the player's own.
 - Pictures for Anita in the worker's own scratch folder, `artifacts/trainworld/scratch/<tree>`: the bar with the button, and the cable being drawn.
 
@@ -127,9 +140,11 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 - `trainworld/sim/src/track/net/move_plan.rs#*`
 - `trainworld/sim/src/track/world/reroute.rs#*`
 - `trainworld/sim/src/track/world/history.rs#*`
-- `trainworld/sim/src/track/world/settle.rs#with_max_tph`
 - `trainworld/sim/src/track/wasm.rs#*`
 - `trainworld/sim/src/track/wasm/copy.rs#*`
+- `trainworld/sim/src/track/wasm/schedule.rs#set_line_daily_mode`
+- `trainworld/sim/src/track/wasm/schedule.rs#edit_daily_count`
+- `trainworld/sim/src/track/wasm/lines.rs#set_line_exact`
 - `trainworld/sim/src/track/wasm/rebuild.rs#*`
 - `trainworld/sim/src/track/wasm/platforms.rs#*`
 - `trainworld/sim/src/track/wasm/crossings.rs#*`
@@ -158,7 +173,12 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 - `trainworld/app/src/ui/Blueprint.tsx#*`
 - `trainworld/app/src/ui/MoneyTab.tsx#*`
 - `trainworld/app/src/ui/inspector/schedule.tsx#*`
-- `trainworld/app/src/ui/inspector/LineInspector.tsx#limitsFrom`
+- `trainworld/app/src/ui/inspector/LineInspector.tsx#*`
+- `trainworld/app/src/ui/inspector/SchedulePanel.tsx#*`
+- `trainworld/app/src/ui/inspector/StationUpgrades.tsx#*`
+- `trainworld/app/src/ui/inspector/CrowdingUpgrades.tsx#*`
+- `trainworld/app/src/game/upgradeRules.ts#upgradeCellState`
+- `trainworld/app/src/game/upgradeEligibility.test.ts#*`
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/messages/ar.json`
@@ -201,4 +221,4 @@ Row "App logic" plus "Trip figures, sim" for the Rust tests: typecheck, `agent_c
 
 A player ticks Cable car, draws one by clicking, puts stations on it, runs a line and reads only the words above when something is refused. Prices as in section 4. No stand-in from stage 1 is left. Docs say it.
 
-Checked 12-28 (notes/T-7883-bar-check.md): simplest, five gaps, all folded in above. Second check (notes/T-7883-bar-check2.md): passes, its two additions are in. No further check.
+Checked 12-28 (notes/T-7883-bar-check.md): simplest, five gaps, all folded in above. Second check (notes/T-7883-bar-check2.md): passes, its two additions are in. Section 7 came after it.
