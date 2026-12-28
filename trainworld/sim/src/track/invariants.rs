@@ -370,6 +370,20 @@ fn op_names(net: &Network, op: &Op, edges: &mut Vec<u32>, nodes: &mut Vec<u32>, 
     }
 }
 
+/// The pieces `op` leaves deleted.
+fn op_deletes(op: &Op, gone: &mut BTreeSet<u32>) {
+    match op {
+        Op::Batch(v) => v.iter().for_each(|o| op_deletes(o, gone)),
+        Op::DeleteEdge { id } | Op::Edge { id, data: None } => {
+            gone.insert(*id);
+        }
+        Op::Edge { id, .. } => {
+            gone.remove(id);
+        }
+        _ => {}
+    }
+}
+
 fn moves_rails(op: &Op) -> bool {
     match op {
         Op::Batch(v) => v.iter().any(moves_rails),
@@ -539,6 +553,8 @@ pub struct EditProbe {
     heights: Vec<Option<Heights>>,
     points: Vec<RailPoint>,
     splits: Vec<(u32, Vec<u32>)>,
+    /// Pieces the op deletes, by the number they had: the commit may give it to another one.
+    gone: BTreeSet<u32>,
     /// Pieces the commit itself cut, and the half each cut made, in order (`follow_cuts`).
     cuts: Vec<(u32, u32)>,
     stations: Vec<ProbedStation>,
@@ -588,7 +604,9 @@ impl EditProbe {
         }
         let shapes = pieces.iter().map(|&e| piece_shape(net, e)).collect();
         let heights = heights_before(net, op, &pieces, &splits);
-        Some(Self { world, print: h.finish(), rev, trial, pieces, shapes, heights, points, splits, cuts: vec![], stations, pushes })
+        let mut gone = BTreeSet::new();
+        op_deletes(op, &mut gone);
+        Some(Self { world, print: h.finish(), rev, trial, pieces, shapes, heights, points, splits, gone, cuts: vec![], stations, pushes })
     }
 
     /// The commit's own cuts at blueprint nodes (`Touch::cuts`), which the op doesn't name.
@@ -677,6 +695,15 @@ impl EditProbe {
         // (a half the commit cut off a piece, or off a part of one the op split, is a part of that piece, next after what
         // it was cut from)
         let mut splits = self.splits.clone();
+        // (parts the op deleted go first, as a cut may take their number)
+        let mut lost = BTreeSet::new();
+        for (e, parts) in &mut splits {
+            let n = parts.len();
+            parts.retain(|q| !self.gone.contains(q));
+            if parts.len() < n {
+                lost.insert(*e);
+            }
+        }
         for &(edge, half) in &self.cuts {
             add_part(&mut splits, edge, half);
         }
@@ -728,7 +755,7 @@ impl EditProbe {
                     let near_part = x.1.iter().filter(|&&q| net.live_piece(q)).map(|&q| (q, net.project(q, p.at[0], p.at[1]))).min_by(|a, b| a.1 .1.total_cmp(&b.1 .1));
                     let Some((q, (s, _))) = near_part else { continue };
                     // (a point past that part's end lay on a part the edit dropped)
-                    if (s <= 1e-6 || s >= net.edge_len[q as usize] - 1e-6) && x.1.iter().any(|&r| !net.live_piece(r)) {
+                    if (s <= 1e-6 || s >= net.edge_len[q as usize] - 1e-6) && (lost.contains(&p.edge) || x.1.iter().any(|&r| !net.live_piece(r))) {
                         continue;
                     }
                     (q, s)
@@ -780,7 +807,7 @@ impl EditProbe {
             let Some(was) = was.as_ref().filter(|_| kept.contains(&e)) else { continue };
             let parts = splits.iter().find(|x| x.0 == e).map_or_else(|| vec![e], |x| x.1.clone());
             // (a part the edit dropped took its stretch of the heights with it)
-            if !parts.iter().all(|&q| net.live_piece(q)) {
+            if lost.contains(&e) || !parts.iter().all(|&q| net.live_piece(q)) {
                 continue;
             }
             let level = net.node_level[net.edge_a[parts[0] as usize] as usize];

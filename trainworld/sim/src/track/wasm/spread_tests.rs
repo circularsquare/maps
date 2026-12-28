@@ -3753,3 +3753,34 @@ fn t7261_construct_refuses_a_tight_blueprint() {
     // An unrelated edit beside it is still accepted.
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 300.0, 0.0, 0.0, 0.0, 400.0, 300.0, 0.0], &[], 2, false), 0, "{}", a.issues());
 }
+
+/// T-8103: a crossover cuts the piece it is on twice, and the curve past it was too tight before.
+#[test]
+fn t8103_a_cut_keeps_an_old_tight_curve() {
+    use crate::track::wasm::test_util::{edge_at, from_old_save, scenes::straight};
+    let mut a = straight(2, 3000.0, &[(300.0, "West")]).a;
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let e = edge_at(&a, 2000.0);
+    let mut d = a.w.net.edge_data(e).unwrap();
+    let end = d.b;
+    let node = a.w.net.node_data(end).unwrap();
+    let (x, y) = (node.x, node.y);
+    let k = a.w.net.k_at(y);
+    d.pis = vec![Corner { x, y, radius: 0.0 }];
+    let moved = Op::Batch(vec![Op::Node { id: end, data: Some(NodeData { x: x + 5.0 * k, y: y + 14.0 * k, ..node }) }, from_old_save(e, d)]);
+    a.w.sketch(moved, false).unwrap();
+    let faults = |a: &TrackApi| {
+        let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
+        a.w.net.validate(&all, &[], &[])
+    };
+    assert!(matches!(faults(&a)[..], [Issue::Geom { edge, .. }] if edge == e), "{:?}", faults(&a));
+    let split = Op::Split { edge: e, s: 1000.0, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
+    a.w.apply(split).unwrap();
+    assert!(matches!(faults(&a)[..], [Issue::Geom { edge, .. }] if edge != e), "{:?}", faults(&a));
+    a.w.undo().unwrap().unwrap();
+    a.set_route_join(&[1500.0, 2.0, 1650.0, -2.0]);
+    let ends = [[2.0, e as f64, 1500.0, 2.0, 0.0], [2.0, e as f64, 1650.0, -2.0, 0.0]].concat();
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(matches!(faults(&a)[..], [Issue::Geom { edge, .. }] if edge != e), "{:?}", faults(&a));
+}

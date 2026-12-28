@@ -183,7 +183,7 @@ pub fn rate_line(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3]) -> u32 {
     let id = w.net.alloc_line();
     let mut d = line_data(w, stops, id, None);
     d.tph = tph;
-    let op = super::wasm::mend::cycle_line(w, id, d);
+    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
     w.apply(op).unwrap();
     id
 }
@@ -202,7 +202,7 @@ fn headways(tph: [f32; 3]) -> [u32; 3] {
 fn line_with(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3], headway: bool) -> u32 {
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some([0; 3]));
-    let op = super::wasm::mend::cycle_line(w, id, d);
+    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
     w.apply(op.clone()).unwrap();
     let trains = trains_for(w, id, tph);
     w.undo().unwrap().unwrap();
@@ -1150,14 +1150,14 @@ fn shared_track_splits_its_capacity() {
 pub(super) fn new_line(w: &mut TrackWorld, stops: &[u32], trains: [u32; 3]) -> u32 {
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some(trains));
-    let op = super::wasm::mend::cycle_line(w, id, d);
+    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
     w.apply(op).unwrap();
     id
 }
 
 /// Line `id` set to `d` as the game commits a line edit: its whole cycle routed, any turnbacks it needs laid with it.
 pub(crate) fn edit_line(w: &mut TrackWorld, id: u32, d: LineData) -> Result<super::world::EditResult, Vec<super::net::Issue>> {
-    let op = super::wasm::mend::cycle_line(w, id, d);
+    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
     w.apply(op)
 }
 
