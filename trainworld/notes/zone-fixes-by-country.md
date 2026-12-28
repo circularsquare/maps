@@ -1,9 +1,27 @@
 # Zone fixes waiting for their country's next rebuild
 
-Read this before preparing any country's rebuild and fold in what it lists; strike an entry when it ships. Kept by T-4918 (people in no zone)
-and T-5059 (land in the wrong zone). The entries are the task texts as they stood when folded in here on 2026-12-21.
+Read this before preparing any country's rebuild and fold in what it lists; strike an entry when it ships. Kept by T-5059: people in no zone
+(was T-4918) and land in the wrong zone. The entries are the task texts as they stood when folded in here on 2026-12-21.
 
 ## People in no zone (T-4918)
+
+Islands first (Anita 11-30: islands get a little priority). Checked 12-27 against outlines, packs and place lists; people from GHSL 2025.
+
+### India (Lakshadweep, Nicobars)
+- T-4918 Lakshadweep (Kavaratti's group 22,341, Andrott 9,428, Minicoy 8,948, Agatti 7,800) and the Nicobars (Car Nicobar 17,223, Great Nicobar 7,200, Nancowry 4,900)
+  are in no zone: islands with no zone within reach. Goal: each inhabited group in a zone. notes/T-3434.md
+
+### Colombia (San Andres)
+- T-4918 San Andres (56,000) and Providencia (3,500) are in no zone. Goal: in a zone (her 11-19 rule, every inhabited Caribbean island group, T-3762).
+
+### Ecuador (Galapagos)
+- T-4918 The Galapagos (Santa Cruz 21,500, San Cristobal 10,600, Isabela 3,300) are in no zone. Goal: in a zone.
+
+### Vietnam (Con Dao)
+- T-4918 Con Dao (6,800) is in no zone, below the floor for a zone alone (T-1744). Goal: in a zone.
+
+### Brazil (Fernando de Noronha)
+- T-4918 Fernando de Noronha (3,000) is in no zone. Goal: in a zone.
 
 ### Venezuela
 - T-3701 [P3] {L:region-redraws} Merge Carora into a neighbour
@@ -49,6 +67,12 @@ and T-5059 (land in the wrong zone). The entries are the task texts as they stoo
   - 12-21: Venezuela still has the commuting cut; compare after its no-cut solve (T-5548).
 
 ## Land in the wrong zone (T-5059; its own list is notes/T-5059.md)
+
+### Vietnam
+- T-5582 Four pairs of small Mekong Delta zones merged: Go Cong Dong + Go Cong (811,000 people), Tan Thanh + Duc Hoa (710,000), Sa Dec + Cao Lanh
+  (1.16M), My Tho + Cai Lay (1.10M). Players find the zones south of Ho Chi Minh City too small: they cover about a quarter of the land of Thailand's.
+  Anita 12-27, asked whether to merge only these four at the next rebuild: "sure idk". No rebuild for this alone, and she looks at a map of the redraw
+  first. The five northern pairs are left as they are. notes/T-5582.md
 
 ### Egypt
 - T-2969 [P3] {L:region-redraws} {after:T-2714} Kharga oasis needs its own zone
