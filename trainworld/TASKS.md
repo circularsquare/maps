@@ -88,7 +88,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big save, pointing a waypoint for line 35 at track joined to nothing (piece 4075) gave no answer in an hour. Asking first whether any track joins it to the line's stops answers it, about 12 lines. Third plan 12-28: notes/T-7805-plan.md. Line 227's slow spot has a way there and is T-8125
   - Goal: Pointing at track not joined to the line takes no longer than pointing at its own
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
-- T-7973 [P2] {L:edit-speed} {waits:the count of platform 5515 on the big save, with the checks runner, then the track lead's verdict} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} {waits:why platform 5515 on Boston now answers 'trains can't get there', where it said they can; then count again} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -420,7 +420,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
-- T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading (taking, 2026-12-28, agent t7469)
+- T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Anita 12-22: a card for every save. 12-28: its first line is 'Your save was updated. Trains need real track to turn back.'; an older save leaves stopped lines out the first time it opens.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
@@ -462,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track nobody set gets its direction worked out again after edits, by votes from its two ends; that flipped tracks elsewhere in T-7112, T-7128 and T-7253. Tracks in a double already store theirs.
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
-- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track
+- T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track (taking, 2026-12-28, agent t8175)
   - Context: One shape is turned into an extra track of the old piece (drawn_added_track, from T-6186). Since T-7617 that may not be needed. First run T-6186's two shapes with it off; if they are refused or overlap, close this and keep R70.
   - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
   - Other: notes/T-6334-candidates.md, section G
@@ -535,7 +535,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-7904 [P3] {L:checks} The two unused MCP servers are gone
+- T-7904 [P3] {L:checks} The two unused MCP servers are gone (taking, 2026-12-28, agent t7904)
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
 - T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs
@@ -544,6 +544,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
+- T-8178 [P3] {L:checks} A worker's hosted game can reload its latest code
+  - Context: 12-28, T-7469 and T-3850: the game opened for an Astra worker at launch kept serving code from before its edits. Its brief forbids play.mjs stop and start, the server's refresh answers 409 while a game is open, and reload keeps old modules, so each needed a hand-back and a resume (about 10 minutes each). Seen in checks/dev-nowatch.mjs and play.mjs.
+  - Goal: A worker gets its present code into its own hosted game with one allowed command
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
