@@ -6,6 +6,7 @@ import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
 import { accountCars } from "../game/boarding";
+import { railFareOf } from "../game/fareCurve";
 import { trainTypeOf } from "../game/trainTypes";
 import { MEDIUM, type Boat } from "../game/boats";
 import type { BusSize } from "../game/buses";
@@ -475,7 +476,7 @@ export function buildSnapshot(): NetworkSnapshot {
     // T-3892: a boat holds its size's cars' riders, and its fares take its size's multiple
     const boat = (ferry ? a.ferry_boat(id) : MEDIUM) as Boat;
     const bus = a.is_bus(id) ? busSnapshot(a, id, stations, keepOf) : null;
-    const type = trainTypeOf(a.line_type(id));
+    const type = trainTypeOf(a.line_type(id)), railFare = railFareOf(type);
     const hopS: number[][][] = [], dwellS: number[][][] = [];
     const span = a.line_span(id), gapList = gapAt.get(id);
     // T-3960: where the way out stops at a station other than the listed stop (a stored pick: the other leg of a
@@ -543,7 +544,7 @@ export function buildSnapshot(): NetworkSnapshot {
     lines.push({
       id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), runCost: Array.from(a.line_run_rates(id).subarray(0, PERIODS.length)), hopS, dwellS,
       hopKm,
-      ...(type === "highSpeed" ? { fast: true } : {}),
+      ...(railFare ? { railFare } : {}),
       ...(ferry ? { ferry: true } : {}),
       ...(boat !== MEDIUM ? { boat: boat as 0 | 2 } : {}),
       // T-3915: and a BRT line's the BRT multiple

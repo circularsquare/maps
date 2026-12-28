@@ -266,7 +266,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; rubberPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; rubberPlatform: number; maglevPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -516,7 +516,7 @@ export const purposeFilter = signal<PurposeFilter>("all");
  * to carry over. */
 export const relatedLines = signal(true);
 /** What the station tool places, in the bar's order. */
-export const STATION_KIND_IDS = ["rail", "tram", "monorail", "rubberTyred", "bus", "port"] as const;
+export const STATION_KIND_IDS = ["rail", "tram", "monorail", "rubberTyred", "maglev", "bus", "port"] as const;
 export type StationKind = typeof STATION_KIND_IDS[number];
 /** The track each kind of station stands on (a BRT station and a port stand on none) and the platform length a new
  * browser starts with, m; here so that game/modes.ts `STATION_KINDS`, which imports this file, can spread it. */
@@ -525,6 +525,7 @@ export const STATION_TRACKS = {
   tram: { track: TRACK_SPECS.tram, start: 40, saved: "tramPlatform" },
   monorail: { track: TRACK_SPECS.monorail, start: 80, saved: "monorailPlatform" },
   rubberTyred: { track: TRACK_SPECS.rubberTyred, start: 120, saved: "rubberPlatform" },
+  maglev: { track: TRACK_SPECS.maglev, start: 200, saved: "maglevPlatform" },
   bus: { track: undefined },
   port: { track: undefined },
 } as const satisfies Record<StationKind, { track: TrackSpec; start: number; saved: string } | { track: undefined }>;
@@ -600,6 +601,7 @@ const savedType: TrackType = choice !== undefined && Object.hasOwn(TRACK_TYPES, 
 const initial = TRACK_TYPES[savedType];
 export const trackType = signal<TrackType>(savedType);
 export const trackSettings = computed(() => TRACK_TYPES[trackType.value]);
+export const reshapeSettings = () => ({ design: designSpeed.peek(), track: trackSettings.peek().kind.id });
 export const highSpeed = computed(() => trackSettings.value.look === "hsr");
 export const tramTrack = computed(() => trackSettings.value.look === "tram");
 const REACH: Record<TrackLevels, number> = { three: BASE_REACH, five: LEVEL_MAX, any: LEVEL_CAP };

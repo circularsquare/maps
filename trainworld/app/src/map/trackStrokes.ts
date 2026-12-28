@@ -4,7 +4,7 @@ import { placeLooks, PLACE_STRIDE } from "./linePlace";
 // `networkLines.ts`). Kept free of worker-only imports (`corridors`,`terminalBays`,
 // `facilityPlace`, `buildingNet`) so main-thread callers never pull worker code into the UI bundle.
 
-import { kindOf, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";
+import { kindOf, specOf, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
@@ -19,6 +19,7 @@ import {
   F_CABLE,
   F_MONORAIL,
   F_RUBBER,
+  F_MAGLEV,
   F_HSR,
   F_OFF,
   F_PLACEMENT,
@@ -281,6 +282,7 @@ const strokeLooks: Record<number, number> = {
   [TRACK_SPECS.busway.id]: BUSWAY_LOOK,
   [TRACK_SPECS.monorail.id]: F_MONORAIL,
   [TRACK_SPECS.rubberTyred.id]: F_RUBBER,
+  [TRACK_SPECS.maglev.id]: F_MAGLEV,
   [TRACK_SPECS.cable.id]: F_CABLE,
 } satisfies Record<TrackSpec["id"], number>;
 export const strokeLook = (kind: number) => strokeLooks[kind];
@@ -322,10 +324,21 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   return strokes;
 }
 
-/** One stroke set from a node/pick drag preview, red when it cannot be built; `hsr`: drawn as high-speed track (T-1949) */
-export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
+/** A node drag has one preview for all its pieces. Keep regular styling below high speed. */
+export function dragTrack(edges: readonly import("../game/types").TrackEdge[], nodes: number[]): TrackSpec {
+  const moving = new Set(nodes);
+  let fastest: TrackSpec = TRACK_SPECS.regular;
+  for (const e of edges) {
+    if (!moving.has(e.a) && !moving.has(e.b)) continue;
+    const spec = specOf(e);
+    if (spec.vCapKmh > fastest.vCapKmh) fastest = spec;
+  }
+  return fastest;
+}
+
+export function previewStrokes(a: PreviewAnswer, track: TrackSpec): Strokes | null {
   if (a.pts.length < 6) return null;
-  return strokesFromPreview(a.pts, !a.ok, a.speeds, false, a.marks, a.lanes ?? 255, hsr ? F_HSR : 0, !!a.member);
+  return strokesFromPreview(a.pts, !a.ok, a.speeds, false, a.marks, a.lanes ?? 255, strokeLook(track.id), !!a.member);
 }
 
 /** Parts as a placement preview, red when it cannot be built. */

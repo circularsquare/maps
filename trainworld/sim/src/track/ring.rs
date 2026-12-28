@@ -105,13 +105,6 @@ pub fn cut(stops: &[RunStop], ends: [usize; 2]) -> (Runs, Vec<(usize, usize)>) {
 }
 
 impl Ring {
-    /// The ring with `stop` for the one at `i`.
-    pub fn with(&self, i: usize, stop: RunStop) -> RingEdit {
-        let mut stops = self.stops.clone();
-        stops[i] = stop;
-        RingEdit { stops, ends: self.ends, to: (0..self.stops.len()).map(Some).collect() }
-    }
-
     /// The ring with `stop` put in after each of the stops `gaps`, as end `end` where given.
     pub fn insert(&self, gaps: &[usize], stop: RunStop, end: Option<usize>) -> RingEdit {
         let (mut stops, mut to) = (vec![], vec![]);

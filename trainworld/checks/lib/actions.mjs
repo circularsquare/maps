@@ -48,11 +48,11 @@ async function until(d, get, ok, { timeout = 30000, every = 150, what = 'a condi
   }
 }
 
-const TRACK_TYPES = { regular: 'Regular', hsr: 'High speed', tram: 'Tram', monorail: 'Monorail', rubberTyred: 'Rubber-tired metro', busway: 'Busway' };
+const TRACK_TYPES = { regular: 'Regular', hsr: 'High speed', tram: 'Tram', monorail: 'Monorail', rubberTyred: 'Rubber-tired metro', maglev: 'Maglev', busway: 'Busway' };
 const TRACK_COUNTS = { 1: 'Single track', 2: 'Double track', 4: '4 tracks' };
 const SNAPS = { streets: 'Snap to streets', real: 'Snap to real world network', roads: 'Snap to roads', beside: 'Snap beside track' };
 const TOOL_LABELS = { track: 'Track', station: 'Station', delete: 'Delete', select: 'Select' };
-const STATION_KINDS = { auto: 'Auto', rail: 'Train station', tram: 'Tram stop', monorail: 'Monorail station', rubberTyred: 'Rubber-tired metro station', bus: 'Bus station', port: 'Port' };
+const STATION_KINDS = { auto: 'Auto', rail: 'Train station', tram: 'Tram stop', monorail: 'Monorail station', rubberTyred: 'Rubber-tired metro station', maglev: 'Maglev station', bus: 'Bus station', port: 'Port' };
 const STATION_TEMPLATES = { side: 'Side platforms', island: 'Island platform', single: 'Single platform', outer: 'Side platforms on outer tracks', draw: 'Draw platform' };
 const SELECT_MODES = { blueprint: 'Blueprints or track', track: 'Track only', demand: 'Demand' };
 const DELETE_MODES = { all: 'All tracks', one: 'One track' };

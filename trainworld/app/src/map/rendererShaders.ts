@@ -3,7 +3,7 @@ import { PLACE_GLSL } from "./linePlace";
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, CABIN_BELOW, F_CABLE, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { FADED_ALPHA, LANE_ONE, BUSWAY_LOOK, CABIN_BELOW, F_CABLE, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_MAGLEV, F_TRAM, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, BAND_RECORD_GLSL, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M } from "./bandConstants";
@@ -365,11 +365,12 @@ StrokeEnd strokeEnd(float lv, float narrowed, float railOff) {
   return StrokeEnd(w, cw, lineWidth, pairW, innerGap, midCw, faint, shift, trackW);
 }
 // The cap and width must turn with the shifted segment or a steep swap pinches the stroke.
-vec2 strokeCorner(vec2 delta, float along, float side, float q0, float q1, out float u, out float fraction) {
+vec2 strokeCorner(vec2 delta, float along, float side, float q0, float q1, bool joined, vec2 axis, out float u, out float fraction) {
   float len = length(delta);
   vec2 dir = len > 1e-6 ? normalize(delta) : vec2(1.0, 0.0);
   // Extrapolate over the round caps so tapered strokes meet at their joint widths.
-  float ext = (along * 2.0 - 1.0) * 0.5 * (along < 0.5 ? q0 : q1);
+  // Translucent stripes must meet on the rails' shared axis. Overlapping round caps would darken every joint.
+  float ext = joined ? 0.0 : (along * 2.0 - 1.0) * 0.5 * (along < 0.5 ? q0 : q1);
   float ua = along * len + ext;
   float denom = max(len, max(1.0, abs(q1 - q0)));
   u = along + ext / denom;
@@ -377,7 +378,7 @@ vec2 strokeCorner(vec2 delta, float along, float side, float q0, float q1, out f
   fraction = len > 1e-6 ? ua / len : 0.0;
   float across = side * we * 0.5;
   v_cap = vec4(ua, len - ua, across, we * 0.5);
-  return vec2(dir.x * ext - dir.y * across, dir.y * ext + dir.x * across);
+  return joined ? axis * across : vec2(dir.x * ext - dir.y * across, dir.y * ext + dir.x * across);
 }
 void main() {
   v_inner = vec4(0.0);
@@ -394,9 +395,9 @@ void main() {
   bool busway = strokeLook == ${BUSWAY_LOOK};
   bool tram = strokeLook == ${F_TRAM} || busway;
   bool monorail = strokeLook == ${F_MONORAIL};
+  bool maglev = strokeLook == ${F_MAGLEV};
   bool rubber = strokeLook == ${F_RUBBER};
   bool cable = strokeLook == ${F_CABLE};
-  bool striped = hsr;
   v_stripe = vec4(0.0);
   v_wire = vec4(0.0);
   v_wire_hw = 0.0;
@@ -516,6 +517,8 @@ void main() {
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
   if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   lm = closed ? 0 : u_lane_mode;
+  bool fillGap = maglev && lm == 1 && lfm > 0.0;
+  bool striped = hsr || fillGap;
   casing = u_casing > 0.0;
   hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
   float fade = 1.0 - u_place_closed;
@@ -559,7 +562,7 @@ void main() {
     offset1 += placeOffset(p1.xy, delta, dir, nrm, bandOn * u_width.x);
   }
   float u, fraction;
-  vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, u, fraction);
+  vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, fillGap, mix(axis0, axis1, along), u, fraction);
   vec4 c = along < 0.5 ? c0 : c1;
   c.xy += (mix(offset0, offset1, along) + corner) / half_vp * c.w;
   gl_Position = c;
@@ -684,10 +687,14 @@ void main() {
   float hs1 = lm == 0 ? (bpShape || placement ? max(0.3, STRIPE_SHARE * e1.w)
     : STRIPE_SHARE * e1.cw * smoothstep(u_hsr.y, u_hsr.z, e1.cw))
     : max(0.3, bpShape && bareOpen ? mix(STRIPE_SHARE * e1.w, 0.08 * G, t) : 0.08 * G);
-  // A full-width grey stripe can read as a third track in the open gap (Line and Traffic views).
-  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) { hs0 *= 0.5; hs1 *= 0.5; } // view: trackOverlay
-  if (striped && u_kind != 1 && !casing && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && max(hs0, hs1) >= 0.1) {
+  if (fillGap) {
+    float halfRail = 0.5 * max(1.0, wl + look);
+    hs0 = lane0 * lane_off - halfRail;
+    hs1 = lane1 * lane_off - halfRail;
+  } else if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) { hs0 *= 0.5; hs1 *= 0.5; } // view: trackOverlay
+  if (striped && u_kind != 1 && !casing && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && (fillGap || max(hs0, hs1) >= 0.1)) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), mix(hs0, hs1, u));
+    if (fillGap) v_alpha *= 0.35;
     if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
   }
   if (builtLine && lfm > 0.0 && (lm == 0 || (hsrFill && !trafficLine))) { // view: paleBand
@@ -728,7 +735,7 @@ void main() {
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
   // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
   // Rubber-tyred track's dark middle goes where the tram's wires go, as one stripe with no offset.
-  } else if ((tram || rubber) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
+  } else if ((tram || rubber || (maglev && (lm == 0 || lfm <= 0.0))) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
     float hw0 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e0.lineWidth : e0.cw);
     float hw1 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e1.lineWidth : e1.cw);
     bool pairWire = builtLine && (lm == 0 || (lm == 2 && lfm <= 0.0));
@@ -746,12 +753,14 @@ void main() {
       v_wire_dash = 12.0 * u_band_m;
       wireFade = smoothstep(${BUSWAY_FADE_PX[0].toFixed(1)}, ${BUSWAY_FADE_PX[1].toFixed(1)}, v_wire_dash);
     }
-    if (rubber) {
-      // black at half strength: the track's own colour darkened, whatever paints it
-      v_wire = vec4(0.0);
-      v_wire_hw = 0.15 * mix(e0.cw, e1.cw, u);
+    if (rubber || maglev) {
+      // Keep one device pixel of track colour on either side of maglev's pale middle.
+      float width = mix(e0.cw, e1.cw, u);
+      float middle = min(0.35 * width, 0.5 * width - 1.0);
+      v_wire = maglev ? vec4(u_wire, 0.0) : vec4(0.0);
+      v_wire_hw = maglev ? (middle < 0.5 ? 0.0 : middle) : 0.15 * width;
       v_wire_dash = -1.0; // below 0: the stripe runs on into the round caps, so a loose end keeps its middle
-      wireFade = 0.5;
+      wireFade = maglev ? 1.0 : 0.5;
     }
   }
   v_stroke_flags |= packWireFade(wireFade);
@@ -899,7 +908,8 @@ void main() {
     } else if (!mid && gap > 0.0) {
       a *= 1.0 - clamp(min(2.0 * gap, gap + 0.5 - x), 0.0, 1.0);
     }
-  } else if (!strokeFlag(MIDDLE) && v_stripe.w > 0.0) {
+  } else if (!strokeFlag(MIDDLE) && (v_stripe.w > 0.0 || strokeFlag(STRIPE_ONLY))) {
+    if (v_stripe.w <= 0.0) discard;
     float s = clamp(v_stripe.w + 0.5 - abs(v_cap.z), 0.0, 1.0);
     // (the stroke's own colour between parted tracks, which on track of more stretches is the fragment's)
     if (strokeFlag(STRIPE_ONLY)) { c = parted ? c : v_stripe.rgb; a *= s; }

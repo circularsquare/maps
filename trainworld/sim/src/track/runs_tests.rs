@@ -421,8 +421,79 @@ fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
     let mut want = vec![b, c];
     want.sort_unstable();
     assert_eq!(one_stops, want, "closed ring line_ones names both marked stops");
-    assert!(t.line_one_stops(l).is_empty(), "hover feed stays empty on closed loops");
+    one_stops = t.line_one_stops(l);
+    one_stops.sort_unstable();
+    assert_eq!(one_stops, want, "the hover offers both ways again there");
     assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+}
+
+/// T-7256: on a loop run both ways a shift-click does what it does on an open line. Put back both ways, a stop goes between
+/// the stops it was between, beside another one way stop too.
+#[test]
+fn t7256_shift_click_on_a_two_way_ring() {
+    let rows = |t: &TrackApi, l: u32| t.w.net.line_runs(l).each_ref().map(|run| run.iter().map(|s| s.serves).collect::<Vec<u32>>());
+    let click = |t: &mut TrackApi, l: u32, st: u32| {
+        assert_eq!(t.one_way_stop(l, st), 0, "{}", t.issue_text());
+        t.settle_owed();
+        assert!(!t.line_broken(l), "{:?}", t.w.net.line_runs(l));
+    };
+    let new_line = |t: &mut TrackApi, stops: &[u32]| {
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        l
+    };
+    // `mid`'s stops made one way, then both ways again, in every order.
+    const ORDERS: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    let there_and_back = |t: &mut TrackApi, l: u32, mid: [u32; 3]| {
+        let start = rows(t, l);
+        for (out, back) in ORDERS.iter().flat_map(|out| ORDERS.iter().map(move |back| (out, back))) {
+            for (k, st) in out.iter().chain(back).map(|&i| mid[i]).enumerate() {
+                let was = rows(t, l);
+                click(t, l, st);
+                let now = rows(t, l);
+                assert_eq!([0, 1].map(|r| now[r].contains(&st)) == [true; 2], k > 2, "{now:?}");
+                let ones: Vec<u32> = mid.into_iter().filter(|s| !now.iter().all(|run| run.contains(s))).collect();
+                let mut offered = t.line_one_stops(l);
+                offered.sort_unstable_by_key(|s| mid.iter().position(|m| m == s));
+                assert_eq!(offered, ones);
+                for r in [0, 1] {
+                    let rest = |v: &[u32]| v.iter().copied().filter(|&s| s != st).collect::<Vec<_>>();
+                    assert_eq!(rest(&now[r]), rest(&was[r]), "the other stops stay as they are");
+                    assert!(now[r].len() >= 3 || start[r][0] != *start[r].last().unwrap(), "a lap keeps a stop besides its first: {now:?}");
+                }
+            }
+            assert_eq!(rows(t, l), start, "{out:?}, {back:?}");
+        }
+    };
+
+    let s = scenes::double_ring();
+    let (mut t, [a, b, c, d]) = (s.a, [s.st_a, s.st_b, s.st_c, s.st_d]);
+    let l = new_line(&mut t, &[a, b, c, d, a]);
+    assert_eq!(t.set_line_one_way(l, false), 0, "{}", t.issue_text());
+    assert_eq!(rows(&t, l), [vec![a, b, c, d, a], vec![a, d, c, b, a]]);
+    there_and_back(&mut t, l, [b, c, d]);
+    // the first stop stays both ways
+    let before = t.w.net.line_data(l);
+    click(&mut t, l, a);
+    assert_eq!(t.w.net.line_data(l), before);
+    // a station off the line goes in one lap
+    assert_eq!(t.set_stops(l, &[a, b, d, a]), 0, "{}", t.issue_text());
+    t.settle_owed();
+    click(&mut t, l, c);
+    assert_eq!(rows(&t, l).iter().filter(|run| run.contains(&c)).count(), 1, "{:?}", rows(&t, l));
+    // nothing to do with one stop besides the first, nor with one lap
+    for (stops, one_way) in [(vec![a, b, a], false), (vec![a, b, c, d, a], true)] {
+        let l = new_line(&mut t, &stops);
+        assert_eq!(t.set_line_one_way(l, one_way), 0, "{}", t.issue_text());
+        let before = t.w.net.line_data(l);
+        click(&mut t, l, b);
+        assert_eq!(t.w.net.line_data(l), before);
+    }
+
+    let s = scenes::straight(2, 6000.0, &[(500.0, "A"), (1800.0, "B"), (3100.0, "C"), (4400.0, "D"), (5500.0, "E")]);
+    let (mut t, st) = (s.a, s.stations);
+    let l = new_line(&mut t, &st);
+    there_and_back(&mut t, l, [st[1], st[2], st[3]]);
 }
 
 #[test]
@@ -1327,13 +1398,18 @@ fn t7155_turn_stop_removal_keeps_runs_joined() {
     let n = RunStop::pinned(3, 1, Some(2));
     let m = RunStop::pinned(4, 1, Some(0));
     let a_back = RunStop::pinned(1, 1, Some(0));
+    // (off a normal line: an exact one keeps a station's two platforms as two stops)
+    let without = |runs: Runs, run: usize, idx: usize| {
+        let ring = crate::track::ring::ring(&crate::track::net::Circuit::new(runs)).unwrap();
+        let gone = ring.places[run][idx];
+        let edit = ring.without(false, |i| i != gone);
+        crate::track::ring::cut(&edit.stops, edit.ends).0
+    };
 
     // Asymmetric line: way out [A, T], way back [T, N, M, A], T stored on different sides.
     // Removing T by either copy keeps runs joined at N and preserves N's pick.
     for (run, idx) in [(0, 1), (1, 0)] {
-        let mut r = [vec![a, t_out], vec![t_back, n, m, a_back]];
-        assert!(remove_at(&mut r, run, idx));
-        let r = crate::track::net::Circuit::new(r).runs().clone();
+        let r = without([vec![a, t_out], vec![t_back, n, m, a_back]], run, idx);
         assert_eq!(r[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 3], "remove ({run}, {idx}) way out");
         assert_eq!(r[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![3, 4, 1], "remove ({run}, {idx}) way back");
         assert_eq!((r[0][1].side, r[0][1].place, r[0][1].pin, r[0][1].one), (1, Some(2), Pin::Pinned, false), "N arriving copy keeps pick");
@@ -1345,8 +1421,7 @@ fn t7155_turn_stop_removal_keeps_runs_joined() {
     let b1 = RunStop::pinned(2, 1, Some(0));
     let c0 = RunStop::pinned(3, 0, Some(0));
     let c1 = RunStop { pin: Pin::Auto, ..c0 };
-    let mut sym = [vec![a, b0, c0], vec![c1, b1, a_back]];
-    assert!(remove_at(&mut sym, 0, 2));
+    let sym = without([vec![a, b0, c0], vec![c1, b1, a_back]], 0, 2);
     assert_eq!(sym[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 2]);
     assert_eq!(sym[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![2, 1]);
 

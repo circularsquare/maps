@@ -8,7 +8,7 @@ export type TrainType = keyof typeof TRAIN_TYPES;
 
 /** The kind of line a train or boat type makes. */
 export const LINE_TYPE_OF: Readonly<Record<TrainType, LineType>> = {
-  train: "train", highSpeed: "hsr", tram: "tram", monorail: "monorail", rubberTyred: "rubberTyred", metro: "metro", intercity: "intercity",
+  train: "train", highSpeed: "hsr", tram: "tram", monorail: "monorail", rubberTyred: "rubberTyred", maglev: "maglev", metro: "metro", intercity: "intercity",
   smallBoat: "ferry", mediumBoat: "ferry", largeBoat: "ferry", cabin: "train",
 };
 export const modeOfLineType = (type: LineType): TransitMode => (type === "metro" || type === "intercity" ? "train" : type);
@@ -26,4 +26,4 @@ export const pickOf = (type: TrainType | undefined): TrainType | undefined => (t
 
 /** The default headways a new line of this type takes (`NewHeadways`). */
 export type HeadwayKind = "rail" | "fast" | "tram";
-export const headwayKind = (type: TrainType | undefined): HeadwayKind => (type === "tram" ? "tram" : type === "highSpeed" ? "fast" : "rail");
+export const headwayKind = (type: TrainType | undefined): HeadwayKind => (type === "tram" ? "tram" : type === "highSpeed" || type === "maglev" ? "fast" : "rail");

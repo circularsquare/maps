@@ -598,6 +598,7 @@ fn t7691_type_rows_hold_todays_values() {
         (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
         (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 3.5, 9, 2.5, Some(TrackKind::RubberTyred)),
         (TrainType::Cabin, 21.6, 1.0, 1.0, 30.0, 60.0, 10.0 / 240.0, 1, None, 0.3, 0.0, 10, 0.1, Some(TrackKind::Cable)),
+        (TrainType::Maglev, 600.0, 1.4, 0.9, 90.0, 180.0, 0.625, 16, None, 10.0, 5.0, 11, 10.0, Some(TrackKind::Maglev)),
     ];
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
     for (t, top_kmh, accel, brake, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
@@ -614,16 +615,16 @@ fn t7691_type_rows_hold_todays_values() {
         }
     }
     // T-7997: what each pays the track per train-km, nothing by water or cable
-    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]);
+    assert_eq!(TrainType::ALL.map(|t| t.spec().wear_train_km), [0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.1]);
 }
 
 /// T-7691, docs/track-and-service.md "Trains and lines": a line's stops give its type, and a pick counts at train stations alone.
 #[test]
 fn t7691_a_lines_type_follows_its_stops_and_pick() {
-    use TrainType::{Cabin, HighSpeed, Intercity, Metro, Monorail, RubberTyred, Train, Tram};
-    assert_eq!([0, 1, 2, 3, 4, 5].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail, RubberTyred, Cabin]);
+    use TrainType::{Cabin, Maglev, HighSpeed, Intercity, Metro, Monorail, RubberTyred, Train, Tram};
+    assert_eq!([0, 1, 2, 3, 4, 5, 6].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail, RubberTyred, Cabin, Maglev]);
     for pick in [Metro, Intercity, HighSpeed] {
-        assert_eq!([0, 1, 2, 3, 4, 5].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail, RubberTyred, Cabin]);
+        assert_eq!([0, 1, 2, 3, 4, 5, 6].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail, RubberTyred, Cabin, Maglev]);
     }
 
     // T-7984: the type's longest train caps what a line runs, never what it was asked for

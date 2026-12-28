@@ -141,6 +141,10 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   station and at most 300 m apart (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`): a thicker piece on
   each cable, as wide in every view as regular track in the Level view, a bar between them and a white dot in the middle. They fade as 300 m gets from
   five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
+- Maglev track has regular width. A single stroke has a pale middle up to 70% of its width, with at least one device pixel
+  of track color on each side. Where less than a pixel remains for the middle, the stroke is solid.
+  When the two rails of a pair part, the stripe between them fills the gap with the track color at 35% opacity.
+  It ends where the rails become independent, including at island platforms and on spreads wider than 4 m.
 - Rubber-tired metro track is regular track with a dark middle: a stripe 0.3 of the stroke's width in the track's color
   mixed half to black, one while a double's tracks touch and one down each once they part.
 - The centre dashes of a busway repeat every 12 m and fade as their spacing falls from 6 to 3 device pixels. A built
@@ -371,8 +375,8 @@ Each line is drawn at its stored place (`map/linePlace.ts`), whose order and spa
     of the fastest train that runs on that track (`lineTrainSpeeds`), so an express's track looks fast beside
     the local's; a track no train runs on shows its speed limit. A double drawn as one stroke has one
     color, the faster of its two tracks'. Zoomed out, where track lies over other track, the higher level is on
-    top, then track with trains, then the fastest (`packSpeedOver`). Keyed 1/20/40/60/80/110/160/200/260/320 km/h
-    from maroon through red, orange, yellow (#d9b92e), yellow-green (#a3c23c) and green (#4aa850) to blue-green (#4e9d95), blue (#397bc1), indigo (#5b4fc9) and violet (#a03fc2), one ramp for trains, trams, buses and ferries [T-3013]
+    top, then track with trains, then the fastest (`packSpeedOver`). Keyed 1/20/40/60/80/110/160/200/260/320/600 km/h
+    from maroon through red, orange, yellow (#d9b92e), yellow-green (#a3c23c) and green (#4aa850) to blue-green (#4e9d95), blue (#397bc1), indigo (#5b4fc9) violet (#a03fc2) and pink (#d6409a), one ramp for trains, trams, buses and ferries [T-3013]
     (`SPEED_STOPS`; the stroke shader is built from the same stops); under 40 is the red. No key
     sits beside the display buttons for the speed or the elevation colours (T-1499): the track hover
     says the speed and the elevation, and which speed it shows ("Track" under "Hover tags on the

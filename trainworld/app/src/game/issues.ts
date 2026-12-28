@@ -121,6 +121,8 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   "JoinsOwnOnly:Busway": () => t("issues.buswayJoin"), // T-3378
   "JoinsOwnOnly:Monorail": () => t("issues.monorailJoin"),
   "KeepsKind:Monorail": () => t("issues.monorailJoin"),
+  "JoinsOwnOnly:Maglev": () => t("issues.maglevJoin"),
+  "KeepsKind:Maglev": () => t("issues.maglevJoin"),
   "JoinsOwnOnly:RubberTyred": () => t("issues.rubberTyredJoin"),
   "KeepsKind:RubberTyred": () => t("issues.rubberTyredJoin"),
   BuswayStation: () => t("issues.buswayStation"),

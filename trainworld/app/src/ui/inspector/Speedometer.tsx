@@ -4,6 +4,7 @@
 // or the figure shown changes and stops while the clock does.
 
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { TRACK_SPECS } from "../../game/trackSpecs";
 import { clock } from "../../game/clock";
 import { speed, speedParts } from "../../game/format";
 import { legibleOn, SPEED_STOPS, speedColour } from "../../game/palette";
@@ -19,13 +20,11 @@ const D = 68, C = D / 2, RIM_OUT = C, RIM_IN = C - 3, HUB = 16, TIP = RIM_IN - 3
 const SWEEP = 270, START = 135;
 /** The unit's baseline under the centre circle, and the dial's height, down to the unit, px. */
 const UNIT_Y = C + HUB + 12, H = UNIT_Y + 3;
-const LAST = SPEED_STOPS.length - 1;
-/** The speed at the rim's end, km/h: high-speed track's; the rim is linear up to it (DECISIONS, Map and UI). */
-const TOP = SPEED_STOPS[LAST][0];
+const STANDARD = TRACK_SPECS.highSpeed.vCapKmh;
 /** Where `kmh` sits along the rim, 0-1. */
-const dialAt = (kmh: number): number => Math.min(1, Math.max(0, kmh / TOP));
+const dialAt = (kmh: number, top: number): number => Math.min(1, Math.max(0, kmh / top));
 /** The rim: each speed colour at its own speed, blended between as `speedColour` blends them. */
-const RIM = `conic-gradient(from ${START + 90}deg, ${SPEED_STOPS.map(([v, c]) => `${c} ${dialAt(v) * SWEEP}deg`).join(", ")}, transparent 0)`;
+const rim = (top: number) => `conic-gradient(from ${START + 90}deg, ${SPEED_STOPS.filter(([v]) => v <= top).map(([v, c]) => `${c} ${dialAt(v, top) * SWEEP}deg`).join(", ")}, transparent 0)`;
 
 /** A point `r` from the centre at `deg` along the rim. */
 const rimPoint = (deg: number, r: number): [number, number] => {
@@ -33,7 +32,10 @@ const rimPoint = (deg: number, r: number): [number, number] => {
   return [C + Math.cos(a) * r, C + Math.sin(a) * r];
 };
 
-export function Speedometer({ profile, dep }: { profile: number; dep: number }) {
+const standardRim = rim(STANDARD), fullTop = SPEED_STOPS[SPEED_STOPS.length - 1][0], fullRim = rim(fullTop);
+
+export function Speedometer({ profile, dep, topKmh = STANDARD }: { profile: number; dep: number; topKmh?: number }) {
+  const max = topKmh > STANDARD ? fullTop : STANDARD;
   const needle = useRef<SVGLineElement>(null), fig = useRef<SVGTextElement>(null), redraw = useRef<(() => void) | null>(null);
   const us = display.value.usUnits, dark = shade.value === "dark";
   const n = live.overlay?.renderer.net;
@@ -63,7 +65,7 @@ export function Speedometer({ profile, dep }: { profile: number; dep: number }) 
         seenLag = lag;
       } else if (now - seenAt > 4 * step) rate = 0; // the guard has stopped looking (trains not drawn)
       const kmh = profileV(net, profile, now - dep - lag) * 3.6 * Math.min(1 + LAG_DECAY, Math.max(0, 1 - rate));
-      const a = Math.round(dialAt(kmh) * SWEEP * 4) / 4;
+      const a = Math.round(dialAt(kmh, max) * SWEEP * 4) / 4;
       if (a !== angle && needle.current) needle.current.setAttribute("transform", `rotate(${START + a} ${C} ${C})`);
       angle = a;
       const [v] = speedParts(kmh);
@@ -82,18 +84,18 @@ export function Speedometer({ profile, dep }: { profile: number; dep: number }) 
     redraw.current = draw;
     const off = clock.onChange(() => { if (!raf) frame(); });
     return () => { off(); cancelAnimationFrame(raf); redraw.current = null; };
-  }, [profile, dep, us, dark]);
+  }, [profile, dep, us, dark, max]);
   // the panel's own re-renders (an edit, a stopped clock's minute) redraw it too
   useLayoutEffect(() => redraw.current?.());
   const [x0, y0] = rimPoint(0, (RIM_OUT + RIM_IN) / 2), [x1, y1] = rimPoint(SWEEP, (RIM_OUT + RIM_IN) / 2);
   return (
     <div class="speedo" style={{ width: D + "px", height: H + "px" }} data-tip={top > 0 ? t("trainInspector.topSpeed", { speed: speed(top) }) : undefined}>
-      <div class="speedo-rim" style={{ width: D + "px", height: D + "px", background: RIM }} />
+      <div class="speedo-rim" style={{ width: D + "px", height: D + "px", background: max === STANDARD ? standardRim : fullRim }} />
       <svg width={D} height={H} viewBox={`0 0 ${D} ${H}`}>
         <circle class="bg" cx={C} cy={C} r={RIM_IN} />
         {/* round ends on the rim */}
         <circle cx={x0} cy={y0} r={(RIM_OUT - RIM_IN) / 2} fill={SPEED_STOPS[0][1]} />
-        <circle cx={x1} cy={y1} r={(RIM_OUT - RIM_IN) / 2} fill={SPEED_STOPS[LAST][1]} />
+        <circle cx={x1} cy={y1} r={(RIM_OUT - RIM_IN) / 2} fill={speedColour(max)} />
         <line ref={needle} class="speedo-needle" x1={C} y1={C} x2={C + TIP} y2={C} transform={`rotate(${START} ${C} ${C})`} />
         <circle class="speedo-hub" cx={C} cy={C} r={HUB} />
         <text ref={fig} class="speedo-fig" x={C} y={C} />

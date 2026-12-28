@@ -55,7 +55,10 @@ function setTrack(a: TrackApi, req: (RouteAsk & { op?: "route"; kind?: "preview"
   }
   const id = req.track === undefined ? TRACK_SPECS.regular.id : req.track;
   if (!Number.isInteger(id)) throw new Error(`Invalid track kind ${id}`);
-  const spec = specOf(id);
+  return setRouteKind(a, specOf(id));
+}
+
+function setRouteKind(a: TrackApi, spec: ReturnType<typeof specOf>) {
   a.set_route_kind(spec.id);
   a.set_route_hsr(spec === TRACK_SPECS.highSpeed);
   return spec;
@@ -623,9 +626,9 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_station_fares(new Uint32Array(op.nodes), new Uint32Array(op.codes)) };
     case "fareLine":
       return { r: Number.isFinite(op.mul) && setLineFare(a, op.line, op.mul) ? 0 : 1 };
-    case "fareHsr":
+    case "fareRail":
       if (!Number.isFinite(op.mul)) return { r: 1 };
-      cs.fares = { ...cs.fares, hsr: tidyHsr(op.mul) };
+      cs.fares = { ...cs.fares, [op.railFare]: tidyHsr(op.mul) };
       return { r: 0 };
     case "fareFerry":
       if (!Number.isFinite(op.mul)) return { r: 1 };
@@ -811,9 +814,9 @@ const besideOf = (r: { beside?: [number, number] }): [number, number] => r.besid
 export const designOf = (r: { design?: number }) => r.design ?? TRACK_SPECS.regular.vCapKmh;
 /** T-4701, T-4870: the target speed and the kind of track a reshape (a corner or node dragged) lays its corners for,
  * set alike for its preview while dragging and its edit at the drop */
-export function reshapeFor(a: TrackApi, r: { design?: number; hsr?: boolean }) {
+export function reshapeFor(a: TrackApi, r: { design?: number; track?: number }) {
   a.set_design_speed(designOf(r));
-  a.set_route_hsr(!!r.hsr);
+  setRouteKind(a, specOf(r.track ?? TRACK_SPECS.regular.id));
 }
 /** `r`'s settings set on the track model, and its ends, points and tracks as `TrackApi.add_route`
  * and `preview_route` take them. */

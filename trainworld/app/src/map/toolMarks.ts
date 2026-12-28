@@ -193,7 +193,8 @@ export function placeMarks(tk: Tools) {
         }
       }
       const from = k;
-      k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs), rampLabels(pv.ramps), curveLabels(pv.verts)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
+      const top = drawingSpec(trackType.peek(), tk.street.active).vCapKmh;
+      k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs, top), rampLabels(pv.ramps), curveLabels(pv.verts, top)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
     }
   }
   // T-5255 / T-6189: hovering adjacent tracks of a wider piece (end or mid-way) shows one yellow dot per chosen track

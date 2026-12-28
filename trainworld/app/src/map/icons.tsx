@@ -118,6 +118,7 @@ export const Icon = {
   // a car seen head on, straddling its beam
   monorail: () => <svg viewBox="0 0 16 16"><rect x="4.3" y="1.4" width="7.4" height="5.8" rx="1.6" /><path d="M4.3 4.1h7.4M5.9 7.2v1.9h4.2V7.2M7 9.1v5.3M9 9.1v5.3M5.4 14.4h5.2" /><circle class="solid" cx="6" cy="5.7" r=".6" /><circle class="solid" cx="10" cy="5.7" r=".6" /></svg>,
   // a tyre round a spoked wheel
+  maglev: () => <svg viewBox="0 0 16 16"><path d="M1.5 9.3h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.3H1.5zM9 3.6l1.6 2.6h2.8M2.5 11.6h2.2M6.9 11.6h2.2M11.3 11.6h2.2M1.5 14h13" /></svg>,
   rubberTyred: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.7" stroke-width="2.5" /><circle class="solid" cx="8" cy="8" r="1.2" /><path stroke-width="1.1" d="M8 8V3.9M8 8l3.9-1.3M8 8l2.4 3.3M8 8l-2.4 3.3M8 8L4.1 6.7" /></svg>,
   ferry: () => <svg viewBox="0 0 16 16"><path d="M2.5 8.5h11l-1.8 3H4.3zM5 8.5V6h5.5l1 2.5M7 6V4" /><path d="M1.5 13.8c1.1-.7 2.1-.7 3.2 0s2.1.7 3.3 0 2.1-.7 3.2 0 2.1.7 3.3 0" /></svg>,
   // T-2565: three rows of waves, the diagram's water switch

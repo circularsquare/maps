@@ -11,7 +11,7 @@ import { stationZone } from "./listScope";
 import { liveMoney, moneyState, moneyTerms, moneyWorld, type MoneyTerms } from "./money";
 import { placeAt, zonesLoaded } from "./zones";
 import { zoneCountry } from "./cities";
-import { runFactorOf } from "./income";
+import { lineRunFactorOf } from "./income";
 import { packToLngLat } from "./coords";
 import { world } from "./world";
 import type { WorldView } from "./types";
@@ -40,8 +40,8 @@ export const lineShares = computed<LineShares>(() => {
 });
 
 /** T-2669: a running line's running cost over the world price list, by where its km are (its `run`
- * shares, `runFactorOf`); the clock worker charges it the same. 1 before the line is placed. */
-export const lineRunFactor = (num: number): number => runFactorOf(lineShares.value.get(num)?.run, zoneCountry);
+ * shares, `lineRunFactorOf`); the clock worker charges it the same. 1 before the line is placed. */
+export const lineRunFactor = (num: number): number => lineRunFactorOf(world.value?.lineStats[String(num)]?.type, lineShares.value.get(num)?.run, zoneCountry);
 /** T-7983: a line's share of the upkeep over the world price list, by where its km are: the track model splits each
  * piece's between its lines at world prices, so across a border this is near, not exact. */
 export const lineUpkeepFactor = (num: number): number => upkeepFactorOver(lineShares.value.get(num)?.run ?? []);

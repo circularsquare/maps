@@ -327,7 +327,7 @@ fn stop_after_turning(a: &mut TrackApi, l: u32, r: usize) {
     let arriving = *[&d.path, &d.back.as_ref().expect("a routed way back").path][r].last().unwrap();
     let (last, side) = (d.circuit.runs()[r].len() - 1, a.w.net.arrive_side(arriving).unwrap());
     let node = d.circuit.runs()[r][last].node;
-    d.circuit.update_runs(&a.w.net, |runs| super::platforms::pin_with_twin(runs, r, last, node, 1 - side, None, false));
+    super::platforms::move_visit(&a.w.net, &mut d, (r, last), node, 1 - side, None);
     assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "trains reach the other platform: {:?}", d.circuit.runs());
     assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
     a.settle_owed();

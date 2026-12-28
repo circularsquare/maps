@@ -132,7 +132,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     });
     return w;
   };
-  const muls = lines.map((l) => lineFareMul({ id: l.id, fast: l.fast, ferry: l.ferry, boat: l.boat, bus: !!l.catches && !l.ferry, brt: l.brt }, svc.fare));
+  const muls = lines.map((l) => lineFareMul({ id: l.id, railFare: l.railFare, ferry: l.ferry, boat: l.boat, bus: !!l.catches && !l.ferry, brt: l.brt }, svc.fare));
   if (muls.some((m) => m !== 1)) net.fareW = perNode(muls);
   // T-3578: the line's own multiple scales the base too, a trip paying it times the largest of its lines'
   const own = lines.map((l) => ownLineFare(svc.fare, l.id));

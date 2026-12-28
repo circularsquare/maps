@@ -7,10 +7,10 @@ import { trackMode } from "../game/trackKinds";
 import { LEVEL_MAX, type Level } from "../game/types";
 import { levelOfCode } from "./levelCode";
 import type { TransitMode } from "../game/transitModes";
-import { BUSWAY_LOOK, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_TRAM } from "./networkTypes";
+import { BUSWAY_LOOK, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_MAGLEV, F_TRAM } from "./networkTypes";
 
 /** T-4400: a kind of line and track's bit in `hidden.modes`. */
-export const MODE_BIT: Readonly<Record<TransitMode, number>> = { train: 1, hsr: 2, tram: 4, bus: 8, ferry: 16, monorail: 32, rubberTyred: 64 };
+export const MODE_BIT: Readonly<Record<TransitMode, number>> = { train: 1, hsr: 2, tram: 4, bus: 8, ferry: 16, monorail: 32, rubberTyred: 64, maglev: 128 };
 
 /** Line numbers not drawn, the levels not drawn as bits (`1 << (level + LEVEL_MAX)`), the kinds
  * of line and track not drawn (`MODE_BIT`), and by id a station's and a node's level and kinds (`MODE_BIT`: a
@@ -87,7 +87,7 @@ export const lineModesOff = (modes = hidden.modes, levels = hidden.levels) => mo
 export const modesHidden = (bits: number) => bits !== 0 && (bits & ~hidden.modes) === 0;
 /** The kind each stroke look (`F_LOOK` bits of its network.ts flags) is drawn for, a busway being the buses'; any
  * other is a train's */
-const LOOK_MODES: Readonly<Record<number, TransitMode>> = { [F_HSR]: "hsr", [F_TRAM]: "tram", [BUSWAY_LOOK]: "bus", [F_MONORAIL]: "monorail", [F_RUBBER]: "rubberTyred" };
+const LOOK_MODES: Readonly<Record<number, TransitMode>> = { [F_HSR]: "hsr", [F_TRAM]: "tram", [BUSWAY_LOOK]: "bus", [F_MONORAIL]: "monorail", [F_RUBBER]: "rubberTyred", [F_MAGLEV]: "maglev" };
 /** A track stroke's kind as its `MODE_BIT` */
 export const strokeMode = (flags: number) => MODE_BIT[LOOK_MODES[flags & F_LOOK] ?? "train"];
 /** `strokeMode` in the shaders, of the int named `look` (`flags & F_LOOK`) */

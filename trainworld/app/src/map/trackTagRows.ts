@@ -13,7 +13,7 @@ import { sortLines } from "../game/placeLineOrder";
 import { levelColour, rgb, speedColour, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode, type BuildKind } from "../game/buildMode";
 import { priceSpec, trackMult } from "../ui/trackPrice";
-import { BASE_M_PER_KM } from "../game/trackSpecs";
+import { BASE_M_PER_KM, TRACK_SPECS } from "../game/trackSpecs";
 import type { TrackSpec } from "../game/trackKinds";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { guideVerbose, trackType, type TrackType } from "../game/ui";
@@ -343,9 +343,9 @@ const GENTLE_M = 5000;
 const MAX_CURVE_LABELS = 300;
 
 /** Whether a curve of `radius` m (0: none) with speed limit `kmh` is labelled. T-1898: a wide curve
- * on high-speed track is labelled while it holds trains under 320. */
-export function curveLabelled(radius: number, kmh: number): boolean {
-  return radius > 0 && (radius < GENTLE_M || (kmh > 160.5 && kmh < 319.5));
+ * is labelled up to the track speed, with the original 320 km/h range on slower track. */
+export function curveLabelled(radius: number, kmh: number, top: number): boolean {
+  return radius > 0 && (radius < GENTLE_M || (kmh > 160.5 && kmh < Math.max(TRACK_SPECS.highSpeed.vCapKmh, top) - 0.5));
 }
 
 /** A curve's label: its middle in local units, and the curve's speed limit in km/h. */
@@ -364,7 +364,7 @@ export interface CurveLabel {
  * several PIs (one turning more than a right angle) has the same radius at consecutive vertices
  * and gets one label, at its middle one.
  */
-export function curveLabels(verts: Float64Array): CurveLabel[] {
+export function curveLabels(verts: Float64Array, top: number): CurveLabel[] {
   const out: CurveLabel[] = [];
   const nv = verts.length / 4;
   for (let i = 1; i < nv - 1; ) {
@@ -372,7 +372,7 @@ export function curveLabels(verts: Float64Array): CurveLabel[] {
     let j = i + 1;
     while (j < nv - 1 && r > 0 && Math.abs(verts[j * 4 + 2] - r) < 0.5) j++;
     const kmh = verts[i * 4 + 3];
-    if (curveLabelled(r, kmh)) {
+    if (curveLabelled(r, kmh, top)) {
       const m = (i + j - 1) >> 1;
       out.push({ x: verts[m * 4], y: verts[m * 4 + 1], kmh });
     }
@@ -383,9 +383,9 @@ export function curveLabels(verts: Float64Array): CurveLabel[] {
 
 /** T-3168: a label for each flyover crossing leg's slowest curve (`PreviewAnswer.legs`), beside the
  * route's own. */
-export function legCurveLabels(legs: Float64Array | undefined): CurveLabel[] {
+export function legCurveLabels(legs: Float64Array | undefined, top: number): CurveLabel[] {
   const out: CurveLabel[] = [];
-  for (let k = 0; legs && k + 3 < legs.length; k += 4) if (curveLabelled(legs[k + 2], legs[k + 3])) out.push({ x: legs[k], y: legs[k + 1], kmh: legs[k + 3] });
+  for (let k = 0; legs && k + 3 < legs.length; k += 4) if (curveLabelled(legs[k + 2], legs[k + 3], top)) out.push({ x: legs[k], y: legs[k + 1], kmh: legs[k + 3] });
   return out;
 }
 

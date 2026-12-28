@@ -305,7 +305,7 @@ fn upkeep_by_kind_and_level() {
     let (uncut, cut) = ([35.0, 50.0, 100.0, 130.0], [15.0, 30.0, 80.0, 110.0]);
     let rows = [
         (Regular, cut), (HighSpeed, [32.5, 55.0, 130.0, 175.0]), (StreetTram, [11.0, 20.0, 50.0, 68.0]), (Tram, [25.0, 40.0, 90.0, 120.0]),
-        (Busway, uncut), (Monorail, cut), (RubberTyred, cut), (Cable, uncut),
+        (Busway, uncut), (Monorail, cut), (RubberTyred, cut), (Cable, uncut), (Maglev, [85.0, 130.0, 280.0, 370.0]),
     ];
     assert_eq!(rows.map(|r| r.0), TrackKind::ALL);
     for (kind, want) in rows {
