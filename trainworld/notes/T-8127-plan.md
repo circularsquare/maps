@@ -1,130 +1,128 @@
 # T-8127 plan
 
-By reading master, 12-28; nothing was run. One landing, no track rule rows added or removed, no new text, no goal made less true. **Worth building.** It gives Anita's 11-02 ask back ("guarantee a certain load time for the city in focus regardless of how big the save is", T-2045), which T-7305 took away on 12-21 without mentioning it.
+Read from master and existing logs on 12-28; I ran nothing. One landing. No track rule rows added or removed, no new text, no goal made less true. **Worth building.**
 
-**Two corrections to the brief**
-- T-7919 is closed (12-27). Its unbuilt step 2 let the main workers estimate the city in view. That only works before the load's solve is sent, so a city panned to later still waits. This plan replaces it.
-- T-7241 opened its saves over a blank game. From the start menu (T-7919, 12-27, 2 workers, one run each) the city the save opens on waits too: Tokyo from 21.5 to 47.8 s, Cairo from 34.2 to 222.6 s.
+**What it can give, first**
+- **Big save, at opening: about 20 s after the lines show, not a few seconds.** Today it is 188 s. Most of the 20 s is preparing the network (8-12 s) and Cairo's own first calculation (5.7 s).
+- **Big save, after a pan: at once**, when the load's calculation has run about 27 s. Before that, at most the rest of those 27 s. Today it is 137-145 s (T-7241).
+- **Belgrade can't be fast.** One period of that city is a single 54 s call, so it shows about 62 s after the calculation starts (the first round ended at 202 s).
+- **Goal Performance 3 is met for the city's figures and bubbles only.** Lines, stations and the loading card still wait for the rest of the save.
 
-## 1. Why it was turned off, and does it hold
-- **When:** e7cde1b8e (T-7305), `canEstimateZone`. The pool then solved the opening city through every round and the capacity fit, beside a load doing the same.
-- **Measured reason:** Tokyo peak 3,018 to 2,675 MB, CPU 438 to 298 s (2 runs each). Belgrade 5,174 to 4,256 MB, CPU 2,584 to 1,616 s (1 run each, shared machine).
-- **Written reason:** "the main load owns uncached figures behind the card". CLAUDE.md now says the opposite (12-26). Its note never mentions first figures, and `perf_bench` has no mark for them.
-- **Jumping figures was not the reason.** They do move: Cairo's train trips fall 17% from the load's own first round to its second, today as well.
-- **What still holds:** don't solve the city twice. So the pool does the first round only: one period solved, the other four estimated from it. That is 1 of the 20 period passes the load makes for that city, plus opening its pack.
+**Three corrections**
+- My first plan said Cairo's group goes ahead. In the logged load (`artifacts/trainworld/load-time-left/j-big.json`, 3 workers) all 96 cities are one group, so nothing goes ahead.
+- `step`'s comment says one call takes "up to a second". The trips between cities are one call per period, **46-62 s** on the big save, and the worker hears nothing meanwhile. So moving a panned city to the front can't work once that call runs.
+- It isn't needed either: every city's first period is solved before that call starts.
+
+## 1. Checked against the code
+| Question | Answer |
+|---|---|
+| Does round 0 go city by city? | Yes, inside a period: `step` runs `c.solveOrder`, cities first, the between-cities part last. Each `solve(q)` uses no loads, so a city is complete on its own. |
+| Which worker has the city? | Its holder. With several holders, exactly one solves the morning. In all 17 logged loads each city's morning ran on one worker. |
+| All five periods? | Only the morning is solved early. `estimate` makes the other four, about 10 ms each per population on New York (T-1538). |
+| Same final figures? | Yes, by the code. `sumAll` and `figures` add over `c.pops` and the registry's order, never `solveOrder`. The estimates are dropped at once, and a cargo test already shows that a solve after an estimate equals a fresh one to the bit. |
+| How does a pan reach a worker? | It doesn't need to: the page already holds every city's early figures. |
+| Is `roughSoon` part of this? | No. It runs before the load's calculation is sent, as an extra solve that holds back opening city data. T-7919's step 2 would switch it on. It stays off. |
+
+**Mornings of all cities done, seconds after sending (first round's end in brackets):** big 19.6 (127), typical 3.9 (7), Shanghai 20.3 (30), 13 zones 15.8 (41), one worker with New York 13.2 (60), Belgrade 65.9 (202).
+
+**Big save on 2 workers, by adding up:** sent at about 38 s; preparing 8-12 s; Cairo 5.7 s; all cities' mornings together 14.6 s of worker time. So Cairo at 52-56 s and every city by about 65 s. Lines show at 34 s; Cairo shows at 222.6 s today. The sending time and the lines come from different runs.
 
 ## 2. Model
-**Invariant: while a load is held, the focus pool gives the city in view (then the selected city) its first round, only until the load's own solve has a round of that city.** This is already the rule beside a kept result (T-2533). The plan widens that rule and adds no state.
+**Rule: a load solves every city's morning before anything else, and sends each city's own figures the moment its morning is solved. The load's first round replaces them.**
 
-Why not simpler:
-- **Only removing the hold** brings back every round and T-7305's cost. It also shows other cities' lines at 0 riders, holds back the lines of the cluster solved first, and leaves bubble questions waiting for a round that never comes.
-- **The main workers' estimate** can't serve a pan once the load's solve is sent.
-
-**What an estimate needs:** the network with its lines' service (`latest()`, there once lines show) and the city's pack (kept, in flight or downloaded; the pool opens it itself). Nothing else. On the all-China save the pool showed Shanghai 1.5 s after the network came and Chengdu 0.97 s after a jump (T-2045).
+Nothing simpler works:
+- Sending only the city in view fails on a pan, because the worker is deaf for up to a minute.
+- Sending all cities together makes every city wait for the slowest (Belgrade).
+- Leaving the other groups for later makes their cities wait for all four rounds of the group ahead.
 
 ## 3. Changes
-**`demandAside.ts`**
-- New `oneRound(id)`: a kept result covers the city, or the load is held.
-- New `loadRound(id, svc)`: the round the load's solve, or its cluster solved ahead, has of the city; else -1. Lifted out of `focusTarget`.
-- `focusTarget`: under `oneRound`, skip a city with `loadRound` 0 or more. One already shown by the pool is only held for questions. The `canEstimateZone` test goes; `!early` stays.
-- `focusMessage`: no next round under `oneRound`.
-- `focusSoon`: when its solve is already in hand and `oneRound` no longer holds, send the next round. (A kept result that lacks this city can end the hold early; T-7080's city must still get all its rounds.) Check that a repeated `go` is harmless.
-- `retireFocus`: under `oneRound`, wait only for a round not in yet.
-- `publishFocus`:
-  - drop a round when `loadRound` is at or past it;
-  - under the hold pass no lines, so no line shows one city's riders as its own (T-2793);
-  - count as "alone" when `gameShown()` is false, so nothing is mixed into the last game's figures.
-- `withFocus`: takes the cities a round covers. Only those are dropped, at the same round or later. Others stay.
+**Worker**
+- `demandWorkerPlan.ts` `prepareJob`: the city in view goes first in `solveOrder`, then `next`. Today it is the order the data opened in, which misses a pan made while data opens.
+- `demandWorkerSolve.ts` `runBarrier`: when the solve message has `looks`, first set up every group's clusters and call `morning` (new). The group loop then skips set-up for clusters already `ready`, and passes the solved cities to `step` as its existing `skip`.
+- `morning` (new): each city population this worker solves in period 0, in `solveOrder`, yielding after each. It shares `step`'s free-flow lines through one helper, so pass times and `pass` messages stay as they are. A cluster with a kept morning is left out.
+- `sendLook` (new): once a city's commutes and outings both have their morning, estimate the other four periods, read the rows and bubble sums, forget the four, send `look`. No yield in between, so no question can read an estimate. The sums are sent, not kept in the worker.
+- `demandWorkerTools.ts` `figures`: its per-city rows move to `cityRows` (new), used by both. Correct `step`'s comment.
 
-**Other files**
-- `demandClientPublish.ts`, `publishCluster`: a view that came from the focus pool counts as "alone" while the solve shows estimates, and goes through `withFocus` with the cluster's cities. Without this the opening cluster's lines wait for its final. `publish` passes `s.cities`.
-- `demandClientCache.ts`, `applyCache`: passes its cities.
-- `demandQueries.ts`, `target`: a city shown by the pool is asked about the shown round under `oneRound`, else the next one.
-- `demandClientSolve.ts`: `flush` holds the main workers' rule itself (no hold, or a kept result shown). `dispatch` never sets `focused` under the hold, or the selected city's cluster would go first and the card would stay longer.
-- `demandClient.ts`, `checkHold`: calls `focusSoon` when a kept result ends the hold.
+**Page**
+- `demandClientSolve.ts` `dispatch`: `looks` is set when `showEstimates` is. `receive`: a `look` goes to `publishLooks`, and its sums into `pushed` under their own key ending, as `:local` has.
+- `demandClientPublish.ts` `publishLooks` (new): gathers looks on the solve and has one publish waiting at a time, which takes all that have come, so 96 cities don't mean 96 redraws. It calls `daysOf` with no lines.
+  - Nothing shown, the game before's figures, or this solve's looks: they become the view.
+  - An earlier version of this game shown: only cities without figures are added.
+- `publishCluster`, `alone` branch: cities outside the cluster keep their look.
+- `legsKey`: says when a city's figures are a look, so its bubbles ask again at the first round.
+- `demandSums.ts` `lookResults` (new): five period results with city rows and no stops.
+- `demandQueries.ts` `cellModes`: takes the look's sums for a city showing one. Every other question still asks for round 0 and waits, as today.
+- `game/demand.ts` `DemandView`: optional `first`, set on a look's views.
+- `map/trackHover.ts` `profitRows`: says "calculating" while the view is a look, not nothing.
 
-## Deletes
-- `canEstimateZone`.
-- `selectedAhead`, its branch in `viewHasFinal`, and the `msg.ahead && s.focused` line in `receive`. They wait for the pool's final under the hold, which has not come since T-7305. (`viewHasFinal` is only asked under the hold; an edit refined aside is of another network.)
+**Docs:** `docs/demand-runtime.md`, "A solve with the barrier" and "The zone in view first".
 
 ## 4. Readers
-| Thing (owner) | Read at |
-|---|---|
-| `canEstimateZone` (deleted) | demandAside.ts:247, demandClientSolve.ts:123, demandKept.test.ts:488, 497, 622 |
-| `selectedAhead` (deleted) | demandClient.ts:466, demandKept.test.ts:541, 547 |
-| `viewHasFinal` (DemandClient) | demandClient.ts:450, demandProgress.ts:232 |
-| `withFocus` (DemandAside) | demandClientPublish.ts:327, demandClientCache.ts:247, stubs cityBubbles.test.ts:159, demandKept.test.ts:128 |
-| `shownFocus` (DemandAside) | demandAside.ts:173, 245, 262, demandQueries.ts:344, stub cityBubbles.test.ts:88 |
-| `focusSolves` (DemandAside) | demandClientSolve.ts:317 |
-| `fshown` outside DemandAside | demandClientPacks.ts:474, demandClientPublish.ts:768, 770 |
-| `focusZones` | game/demand.ts:437, StatusTag.tsx:38, 61, 75, demandProgress.ts:152, demandClientPublish.ts:602, 769 |
+| Reads | Where | With a look |
+|---|---|---|
+| City figures | `game/demand.ts:323`, `ui/TopBar.tsx:373`, `ui/inspector/CityDetails.tsx:45`, `ui/Cities.tsx:123` | shows it |
+| "Calculating" | `game/demand.ts:441` (`viewFinal`), `ui/TopBar.tsx:370`, `ui/StatusTag.tsx:240` | still calculating |
+| Bubbles | `workers/demandQueries.ts` `cellModes`, `game/cityBubbles.ts:103` | redraw when `legsKey` changes |
+| Card and held clock | `workers/demandClient.ts:460` `viewHasFinal` | unchanged: it reads rounds |
+| Riders on trains | `game/boarding.ts:28` | nothing sent with no lines |
+| Fare income | `game/moneyRules.ts:152` | a line with no figures reads as with no view |
+| Stars, points | `game/points.ts:116`, `settledDemand` | finals only |
+| Time left | `game/loadLeft.ts:70` `notePiece` | by piece, any order |
+
+Owner: the worker owns a look until it is sent, then `publishLooks`. Derived state: the looks gathered on the solve, dropped at its first round, and `first`, which goes when the view is replaced.
+
+## Deletes
+None. The separate one-city worker (`demandAside.ts`, `demandFocus.ts`) and `canEstimateZone` stay as they are.
 
 ## 5. What the player will see
-**Big save, today:** lines at about 34 s and gray bubbles soon after. Cairo, or any reached city panned to, has no share in the top bar until its first round, about 190 s after the lines. The card says "Calculating trips" throughout.
+- While a save loads, the city on screen gets its trip shares and bubble colors, with the existing "Calculating trips" and "(calculating trips…)". Another city shows its own straight after a pan.
+- The figures move at the first round: on New York's network the estimate for the night was 29% high for commutes, midday was even. Then they move as today (Cairo's train trips fall 17% from the first round to the second).
+- Trips to other cities stay out of the bubbles until the final, as today.
+- **Small devices gain too:** the same loop runs with one worker. On phones that worker also draws the bubbles, so colors can wait for the call in hand; the figures don't.
+- Strings: none new; reused as above. Changelog: one raw item, "While a save loads, the city you look at shows its trips much sooner."
 
-**After:** the top bar's split and the city's own figures come within seconds of the lines, or of the pan. With bubbles on, their colors come then too. The load's first round replaces them, then its later rounds, as today. Lines and stations keep waiting as today.
+## 6. Not asked for
+- Cities in other groups get early figures too, by the same rule. No question for Anita.
+- Smallest steps beyond this, neither included: prepare the viewed city's network first (up to 8 s on the big save), or T-7919's step 2 for the time before sending (an extra solve).
 
-**Typical save:** it gains too, less. Tokyo's figures came 26 s after the lines (47.8 s from opening) and should come within a few seconds of them. After the first round a pan is instant already.
+## 7. Cost, checks and stop rules
+No worker, city data or solve is added. Extra work is four estimates, one read and one set of bubble sums per city. By older notes that is at most about 6 s on the busiest worker of the big save's 370 s, likely less. Edit time: none, since `looks` is only set while estimates show.
 
-**Who gains:** every first opening. A reopened save shows kept figures and changes only for a city they lack. Phones, tablets and devices of 4 GB or less get no pool, so they stay as they are.
+**Order:** build the worker half, measure, then the page half. The builder writes `load.mjs` in its own scratch folder, on its own Vite. It opens the big save from the start menu, records the workers' `pass` and `look` messages, and stops after the first round.
 
-**Text, all reused:** the card's "Calculating trips"; the top bar hover's "(calculating trips…)"; with the card closed, "Calculating trips here…".
+1. **Counted work.** Each piece runs once per round, none twice. Trips: fix it or stop.
+2. **Look time**, against pass time in the same run, on the busiest worker. Over your "percent or two": send bubble sums only for cities on screen (a panned city then has figures but gray bubbles until the first round) and measure again. Still over: stop and report.
+3. **Peak memory.** One `perf_bench` run on the typical save, using its own flags for `mem.tabPeak` and `mem.demandWasmSum` against master's baseline. Flagged: the same cut. Flagged again: don't land.
+4. **Same figures.** In that run, `work.railTripsPerDay` equals master's baseline from the same commit; if there is none, ask the orchestrator for a pair.
 
-**The lie:** the estimate leaves out trips with other places and other cities' riders, and four of five periods are scaled from one.
+**At landing, for the orchestrator:** one big-save pair and one Belgrade pair, for memory and counted work.
 
-## 6. Cost to the load
-- **The load's own work: none added.** Its solve gets the same message, packs and rounds. The estimate runs in a worker of its own.
-- **Extra work, by arithmetic:** at most 1/20 of the viewed city's share of the solve, plus one pack opening. If Tokyo were 60% of the typical save that is about 3%; on the big save well under 1%. Each further city panned to before the first round adds its own.
-- **Memory:** one worker (about 0.1 GB, T-2495) and at most three packs, gone at the load's first round of the city. None starts after the page has run out of memory (`ranOut`).
-- **Edit time:** nothing added per edit or preview. **Derived state:** none new.
+**Tests**
+- `demandKept.test.ts`, copying `running()` from the T-7944 block: a look shows the city with no lines and the card stays up; the first round replaces it; a group ahead keeps other cities' looks; a solve after an edit takes none. The T-8033 block stays as it is.
+- `game/cityBubbles.test.ts`: a look's colors, then new ones at the first round.
 
-## 7. The first measurement, and the stop rule
-Do this as soon as the code runs, before docs. Open the typical save from the start menu, camera on Tokyo, using `artifacts/trainworld/scratch/t7919/open.mjs`. Read from `twDemand`:
-1. **The focus log (`flog`):** one solve, one round. More than one round: the limit is broken; fix it.
-2. **The load's solve against master:** same zones, markets, rounds and `periodsSolved`. Any difference: stop and report.
-3. **Counted extra:** Tokyo's one-period cost over the whole solve's, from the solve's own `unitMs`.
-   - 2% or less: go on.
-   - More: still build it, since it isn't on the load's workers, but report the number. The orchestrator can then leave out cities in the cluster solved first (`s.ahead`). That keeps T-7305's saving on small saves, but Cairo at opening would go back to about 190 s.
-
-Then the one `perf_bench` run the loading row allows, on typical: bytes the same; peak memory reported against master's baseline; `solves` up by one, all in `focusSolves`. **For the orchestrator:** one big-save opening with a pan to Riyadh. Done when its figures come before the load's first round and the load's counts equal master's.
-
-## 8. Tests (`demandKept.test.ts`, extending the T-8033 and T-7944 blocks)
-**Expected result that changes, approved here:** "with a load's card up and no kept figures, the city in view starts no calculation of its own" goes from 0 starts to 1.
-
-New cases, each must show:
-- Under the hold the pool sends no second round; when a kept result without the city ends the hold, it does.
-- With the load at round 0 of the city, no pool starts, and a late estimate is dropped.
-- The estimate's view has the city and no lines.
-- The cluster solved first still shows its lines at round 0, and a panned city outside it keeps its estimate.
-- `dispatch` under the hold is never `focused`.
-- `target` asks for round 0, not round 1.
-
-Fixture: that file's `page()` and `running()` helpers. Done: `node trainworld/checks/ts-test.mjs trainworld/app/src/workers/demandKept.test.ts trainworld/app/src/game/cityBubbles.test.ts`, the typecheck, and section 7.
+**Done:** `node trainworld/checks/ts-test.mjs trainworld/app/src/workers/demandKept.test.ts trainworld/app/src/game/cityBubbles.test.ts`, the typecheck, and the four checks above.
 
 ## Production files
-- `trainworld/app/src/workers/demandAside.ts#oneRound#loadRound#focusTarget#focusMessage#focusSoon#retireFocus#publishFocus#withFocus` (first two new)
-- `trainworld/app/src/workers/demandClient.ts#canEstimateZone#viewHasFinal#selectedAhead#checkHold`
-- `trainworld/app/src/workers/demandClientSolve.ts#flush#dispatch#receive`
-- `trainworld/app/src/workers/demandClientPublish.ts#publish#publishCluster`
-- `trainworld/app/src/workers/demandClientCache.ts#applyCache`
-- `trainworld/app/src/workers/demandQueries.ts#target`
-- `trainworld/app/src/workers/demandKept.test.ts#*`
-- `trainworld/docs/demand-runtime.md` ("The zone in view first", "The city view's zone next", "The focus pool", "With a cached result shown")
-- `trainworld/changelog/next.json`, through `tools/changelog.py add`: "while a save loads, the city you look at shows its trips within seconds"
-- `trainworld/notes/T-8127.md` (new)
+- `trainworld/app/src/workers/demandWorkerSolve.ts#runBarrier#step#morning#sendLook` (last two new)
+- `trainworld/app/src/workers/demandWorkerPlan.ts#prepareJob`
+- `trainworld/app/src/workers/demandWorkerTools.ts#figures#cityRows` (last new)
+- `trainworld/app/src/workers/demandProtocol.ts#ToDemand#FromDemand`
+- `trainworld/app/src/workers/demandClientSolve.ts#dispatch#receive`
+- `trainworld/app/src/workers/demandClientCores.ts#Solve`
+- `trainworld/app/src/workers/demandClientPublish.ts#publishLooks#publishCluster#legsKey` (first new)
+- `trainworld/app/src/workers/demandSums.ts#lookResults` (new)
+- `trainworld/app/src/workers/demandQueries.ts#cellModes`
+- `trainworld/app/src/game/demand.ts#DemandView`
+- `trainworld/app/src/map/trackHover.ts#profitRows`
 
-## Not asked for
-- **For Anita:** should lines wholly inside the city show estimated riders during the load too? My pick is no: most would jump at the first round.
-- **Possible follow-up, not checked in play:** on the big save an unreached city's data opens in 1.5 s, but T-7241 logged no figures for it until the first round. They join as soon as any figures show, so after this plan one estimate brings them. A player who looks only at unreached cities still waits.
-
-## Estimate
-About 80 minutes, the pool and publish cases being most of it. That is a judgment: the landings I read list no durations. If it runs over, land all the code with the first four tests and leave the rest as a follow-up. Builder: Astra, named for the related T-7919 work.
+**Estimate:** one worker run, about 85 minutes, Astra (as T-7919). If it runs long, split after the worker half: with `looks` unset it changes only the order cities are solved in.
 
 VERDICT: simplest
 
 ### Critical Files for Implementation
-- C:/Users/anita/projects/maps/trainworld/app/src/workers/demandAside.ts
+- C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerSolve.ts
 - C:/Users/anita/projects/maps/trainworld/app/src/workers/demandClientPublish.ts
 - C:/Users/anita/projects/maps/trainworld/app/src/workers/demandClientSolve.ts
-- C:/Users/anita/projects/maps/trainworld/app/src/workers/demandClient.ts
+- C:/Users/anita/projects/maps/trainworld/app/src/workers/demandQueries.ts
 - C:/Users/anita/projects/maps/trainworld/app/src/workers/demandKept.test.ts
