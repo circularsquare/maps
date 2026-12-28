@@ -114,11 +114,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
-- T-7644 [P3] {L:small-fixes} Editing mid-crossover track updates its level crossings
-  - Context: Narrowing or deleting only a middle piece under a crossover over three or more pieces leaves its level crossings as they were until something nearby is edited or the save is reloaded. Found by reading, not seen in a game.
-  - Goal: The live game and a reloaded one have the same level crossings after such an edit
-  - Other: notes/T-7641.md. Seen 12-24 on Asahikawa before any edit: junctions 2968 and 3978 keep crossings a fresh read has none for (notes/T-7575.md)
-- T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
+- T-8019 [P3] {L:small-fixes} {after:T-7302} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
 - T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
@@ -133,7 +129,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8112 [P2] {L:small-fixes} {waits:cloud builder 1} A stop on a loop bus's road serves both ways
   - Context: Player's report 1797939303 (0.5 beta, board request g376): on a looping bus line with manual stops, a click on one road made two stops and on another only one. bus.rs on_route_at puts a single stop anywhere past the first point where out and back differ, also where the bus comes back on the same road.
   - Goal: One click stops every pass of the bus over that place, as on ordinary bus lines.
-- T-8113 [P3] {L:small-fixes} The first trip click can answer for another city
+- T-8113 [P3] {L:small-fixes} The first trip click can answer for another city (taking, 2026-12-28, agent t8113)
   - Context: Seen once by T-7647's builder: in a just started Cosenza game, the first ask from Cosenza to Reggio answered for Messina (176.2 km, 'No road joins the two ends'); the next ask gave Reggio. From the code: the far zone is taken first, then the nearest place by mean trip end.
   - Goal: The first answer is for the city clicked.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -248,7 +244,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7678 [P3] {L:other-modes} {goal:T6} A bus route redrawn to a blueprint station stays there
+- T-7678 [P3] {L:other-modes} {after:T-8112,T-7795} {goal:T6} A bus route redrawn to a blueprint station stays there
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route stays at the station drawn to (blueprint too), and while drawing, the highlight and dashed link show the station each stop will belong to
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section. Preview (from T-7676): bus_quote sends no station today (wasm/bus.rs, app busLinks.ts)
@@ -275,7 +271,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8071 [P3] {L:other-modes} {after:T-7795} The wiki tells the 0.6 rules only
   - Context: The second, small landing of notes/T-7795-plan.md: the wiki's pages drop today's train types and prices once the switch between the two sets of rules is gone. Docs only.
   - Goal: No wiki page states a rule the game no longer has
-- T-8072 [P3] {L:other-modes} A tram's share of a train stands in one place
+- T-8072 [P3] {L:other-modes} {after:T-7795} A tram's share of a train stands in one place
   - Context: TRAM_CARS in demand/api/service.rs multiplies what ridersScale already says, so the same share stands in two places. Send a tram's cars times its ridersScale and delete the multiply. No figure changes. Found writing notes/T-7795-plan.md.
   - Goal: One place says how much of a train a tram is
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -387,14 +383,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-7754 [P3] {L:track-simplify} The sim says which region a charge belongs to
+- T-7754 [P3] {L:track-simplify} {after:T-7795,T-7781} A charge is split between regions where it is booked
   - Context: From the bug fix review (T-7746): after a paid edit the page compares the map before and after to guess where the money went. First check the sim can list costs by place for every kind of edit. With or after T-7236.
   - Goal: The page's before and after comparison is gone (about 100 lines fewer) with the same money per region
   - Other: notes/T-7746-app-state.md family 3
-- T-7756 [P3] {L:track-simplify} A line's boardings are stored one way
-  - Context: From the bug fix review (T-7746): both directions are added together or listed one after the other, and some 30 places must know which. Medium risk, medium to large, so last of the five. T-7753 moved part of this into the sim 12-26: count the readers again first.
-  - Goal: One layout for boardings, with no reader asking which it has
-  - Other: notes/T-7746-app-state.md family 5
 - T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
