@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-28 13:36 (orchestrator, to t3850):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t3850-T-3850-final-20261228133356182692-neon.md. Check each finding against the code, fix the real ones and name the others.
 
+**Call made mid-build, 12-28 13:37 (orchestrator, to t3850):** The local server runs again on 8083 with friends and the inbox on, same data, for one short look after the three fixes: opening a friend's network and closing it again comes back to the Friends tab with everything still there, and a search result stays while requests refresh. Then report.
+
 **Simpler than the last plan, and planned here:**
 1. Each person has at most one word about another person: `yes`, `no` or `block`. Two yeses are a friendship and a lone yes is a request, so there are no separate lists to keep in step, and asking and accepting are the same call.
 2. The automatic mute at 3 reports is gone. Requests carry no text, are limited to 10 a day, and anyone can block. Three people together could have muted someone they know.
