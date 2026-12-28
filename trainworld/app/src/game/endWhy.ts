@@ -31,12 +31,14 @@ export function openEndText(line: LineInput, stats: LineStats | undefined, ids: 
   return why === END_WHY.set ? undefined : endWhyText(why, stats?.tram ? "tram" : "train");
 }
 
-/** The reason of each of `line`'s ends at the station with stop nodes `ids`, 0 for none. A circle has no end, and a
- * one-way line no second run. */
-export function endWhys(line: LineInput, stats: LineStats | undefined, ids: readonly string[]): number[] {
+export function endingRuns(line: LineInput, stats: LineStats | undefined, ids: readonly string[]): number[] {
   if (stats?.loop === "circle") return [];
-  const why = stats?.runRows?.why ?? [];
-  return [...why].filter((_, run) => !(run === 1 && stats?.oneWay) && ids.includes(runStops(line.stops, stats?.backRun, run).at(-1) ?? ""));
+  return (stats?.oneWay ? [0] : [0, 1]).filter((run) => ids.includes(runStops(line.stops, stats?.backRun, run).at(-1) ?? ""));
+}
+
+/** The reason of each of `line`'s ends at the station with stop nodes `ids`, 0 for none. */
+export function endWhys(line: LineInput, stats: LineStats | undefined, ids: readonly string[], why: ArrayLike<number> = stats?.runRows?.why ?? []): number[] {
+  return endingRuns(line, stats, ids).filter((run) => run < why.length).map((run) => why[run]);
 }
 
 /** The highest of `endWhys`, 0 where `line` has no reason there or ends elsewhere. */

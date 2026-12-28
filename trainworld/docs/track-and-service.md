@@ -319,7 +319,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stored end profile and the station spreads (`docs/track-rules.md` R4, R5), so the map works out nothing at nodes. A
   two-way single drawn onto one track that the compile also connects to the double's other
   track has that move listed as a lead (`TrackApi::track_rows`), drawn as a turnout lead, only where the double ends
-  there (a passing loop's end); where it carries on, the single meets one track. Ends are drawn at the node's point: a track end's place across the node (rank spacing included) is for
+  there (a passing loop's end); where it carries on, the single meets one track. Two single tracks with a move between ends
+  that don't meet get a lead too, along the one more tracks reach [T-8019]; a line and its trains run on the lead. Ends are drawn at the node's point: a track end's place across the node (rank spacing included) is for
   crossing tests only. New track's stored end bends (`ends.rs#end_eases`, `end_room`, R89) are capped to the room
   before the first platform on the piece (platforms running on from adjacent pieces and stations on either end node
   included) down to `lateral.rs#min_ramp_len` for the track kind's smallest radius, never blending whole-piece across a
@@ -1437,8 +1438,9 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   spot (`Network::leg_has_room`) reads as no room to fit a crossover, also where trains turn past the station because
   they reverse before they are back at it. A turning resource on one platform carries the reason its turns share. The
   turning dot, the **A** button, an open end in the exact stops list, the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`),
-  and the notice for building a Terminal adds the no-room sentence. The hover and the notice speak for the station, so
-  they are silent where a line ending there has no reason.
+  and the notice for building a Terminal adds the no-room sentence. Before the click, the Terminal hover gives the
+  same warning from a dry run of the build. **Build at ends** previews both ends together and names each affected
+  station. The hover and the notice stay silent where a line ending there has no reason.
   **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
   holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
   half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the

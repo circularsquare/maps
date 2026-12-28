@@ -8,9 +8,9 @@ use std::sync::Arc;
 use super::compile::TrackId;
 use super::cross;
 use super::geom;
-use super::lateral::{ease_sum, ease_value, old_ramp, LineOff};
+use super::lateral::{ease_sum, ease_value, old_ramp, LineOff, Shape};
 use super::net::{push_at, Network, Spreads};
-use super::params::OFFSET_STEP_M;
+use super::params::{OFFSET_STEP_M, TAPER_M};
 
 /// Offsets closer than this, m, are the same (a grid point inside a stretch where nothing moves is left out).
 const SAME_M: f64 = 1e-6;
@@ -28,9 +28,14 @@ pub(super) fn spaced(a: f64, b: f64, mut ss: Vec<f64>) -> Vec<f64> {
     ss
 }
 
+/// How far a lead (`Network::leads_at`) runs along a piece of which `len` m lie past the node.
+pub(super) fn lead_len(len: f64) -> f64 {
+    TAPER_M.min(0.5 * len)
+}
+
 /// End ramp adding `ends` (`[a, b]`, target drawn offsets) on top of `base` (the track's stored+push offsets at
-/// `[0, len]`) at chainage `s` along a piece of `n` tracks and length `len`.
-pub(crate) fn end_ramp(n: usize, len: f64, ends: [Option<LineOff>; 2], base: impl Fn(usize) -> LineOff, s: f64) -> LineOff {
+/// `[0, len]`) at chainage `s` along a piece of length `len`, evenly over `lead_len` as the lead is drawn.
+pub(crate) fn end_ramp(len: f64, ends: [Option<LineOff>; 2], base: impl Fn(usize) -> LineOff, s: f64) -> LineOff {
     if !ends.iter().any(Option::is_some) {
         return LineOff::ZERO;
     }
@@ -38,8 +43,7 @@ pub(crate) fn end_ramp(n: usize, len: f64, ends: [Option<LineOff>; 2], base: imp
     if d == [LineOff::ZERO; 2] {
         return LineOff::ZERO;
     }
-    let (shape, rlen) = old_ramp(n, d, len);
-    ease_value(shape, d, [0.0, len], rlen, s)
+    ease_value(Shape::Linear, d, [0.0, len], [lead_len(len); 2], s)
 }
 
 /// Own offset + stored profile (`TrackEase`) for track `key` on piece `e` at chainage `s` (clamped).
@@ -159,8 +163,7 @@ impl<'a> Rail<'a> {
         }
         let len = self.len();
         let sc = s.clamp(0.0, len);
-        let n = self.net.edge_tracks[self.e as usize] as usize;
-        self.stored_at(sc) + end_ramp(n, len, self.ends, |k| self.stored_at(k as f64 * len), sc)
+        self.stored_at(sc) + end_ramp(len, self.ends, |k| self.stored_at(k as f64 * len), sc)
     }
 
     /// Drawn offset without this track's own station pushes (`off_at - push_at`), m left looking a to b.

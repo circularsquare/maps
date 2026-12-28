@@ -660,11 +660,8 @@ impl Network {
     }
 
     /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends
-    /// that do not meet across a node gets one lead from the one track's end along the other's piece:
-    /// - a single's end gets a lead along each wider piece across to every track its moves reach there whose end is
-    ///   drawn apart from it;
-    /// - between two tracks of multi-track pieces of different counts, the lead runs along the piece of the end
-    ///   more tracks reach (fan-in; the higher piece end on a tie), so each move is drawn once.
+    /// that do not meet across a node gets one lead, along the piece of the end more tracks reach (the higher piece end
+    /// on a tie). A single's move onto a wider piece always runs along the wider one.
     pub fn leads_at(&self, pieces: &[u32]) -> Vec<Lead> {
         let mut nodes: Vec<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e)).collect();
         nodes.sort_unstable();
@@ -678,13 +675,13 @@ impl Network {
                 let t = te.track;
                 let c = p.end[j];
                 let reached = self.reached(n, x, None);
-                let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
-                    reached.into_iter().filter(|v| count(v.0) >= 2).collect()
-                } else {
-                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.track == u && self.end_at(n, e).port as usize == q).map_or(0, |y| self.reached(n, y, None).len());
-                    let mine = (reached.len(), c);
-                    reached.iter().copied().filter(|&(q, u)| count(q) >= 2 && (fan(q, u), p.end[q]) > mine).collect()
-                };
+                let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.track == u && self.end_at(n, e).port as usize == q).map_or(0, |y| self.reached(n, y, None).len());
+                let mine = (reached.len(), c);
+                let onto = reached.iter().copied().filter(|&(q, u)| match (count(j) == 1, count(q) == 1) {
+                    (true, false) => true,
+                    (false, true) => false,
+                    _ => (fan(q, u), p.end[q]) > mine,
+                });
                 for (q, u) in onto {
                     let drawn = |tr_id: TrackId, w: usize| {
                         let tr = self.track(tr_id);
