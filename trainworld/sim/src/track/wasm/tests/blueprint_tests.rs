@@ -385,7 +385,8 @@ fn t6362_station_over_built_and_planned_track() {
     }
 
     // 8. Opus review cases: (a) built + blueprint station on one piece dragged by 500 m and 800 m;
-    // (b) joint moved both ways along straight track under a built platform (1960 and 2100).
+    // (b) shortening past an unbuilt station on a piece with a built station;
+    // (c) joint moved both ways along straight track under a built platform (1960 and 2100).
     let mut notes: Vec<String> = vec![];
     for shift in [500.0, 800.0] {
         let mut a = api();
@@ -405,6 +406,26 @@ fn t6362_station_over_built_and_planned_track() {
         let mp_empty = a.w.net.move_plan.is_empty();
         if !(pv == 1.0 && rc == 0 && (ax - 1000.0).abs() < 0.05 && (bx - 1500.0).abs() < 0.05 && mp_empty) {
             notes.push(format!("shift={shift}: pv={pv} rc={rc} ({}) ax={ax} bx={bx} mp_empty={mp_empty}", a.issue_kinds()));
+        }
+    }
+    {
+        let mut a = api();
+        a.set_cash(1e6);
+        let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let e1 = edge_at(&a, 1500.0);
+        let n0 = a.w.net.end_node(e1, 0);
+        assert_eq!(a.add_station(2, e1, 300.0, 0.0, 200, "BpB".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, e1, 1500.0, 0.0, 200, "BuiltA".into()), 0, "{}", a.issues());
+        let st_a = station_named(&a, "BuiltA");
+        let st_b = station_named(&a, "BpB");
+        assert_eq!(a.construct(&[], &[st_a]), 0, "{}", a.issues());
+        let pv = a.preview_move_node(n0, 400.0, 0.0)[0];
+        let rc = a.move_node(n0, 400.0, 0.0);
+        let (ax, bx) = (a.w.net.node_x[st_a as usize], a.w.net.node_x[st_b as usize]);
+        let mp_empty = a.w.net.move_plan.is_empty();
+        if !(pv == 1.0 && rc == 0 && (ax - 1500.0).abs() < 0.05 && (bx - 501.002).abs() < 0.1 && mp_empty) {
+            notes.push(format!("shorten: pv={pv} rc={rc} ({}) ax={ax} bx={bx} mp_empty={mp_empty}", a.issue_kinds()));
         }
     }
     for jx in [1960.0, 2100.0] {

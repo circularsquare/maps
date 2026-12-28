@@ -734,10 +734,21 @@ impl TrackApi {
             let old_vert = net.edge_vert(id);
             for p in plats {
                 let home = net.anchor_of(p.node).is_some_and(|(pe, _)| pe == id);
+                let half = net.platform_len(p.node) as f64 / 2.0;
+                let lo = (p.mid - half).clamp(0.0, old_len);
+                let hi = (p.mid + half).clamp(0.0, old_len);
+                let mid = if home { p.mid.clamp(0.0, old_len) } else { 0.5 * (lo + hi) };
                 if !net.station_built(p.node) {
                     if home && !slid.contains(&p.node) {
-                        let (ox, oy, _) = geom::pos_at(old_pieces, p.mid.clamp(0.0, old_len));
-                        let (s_new, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                        let (ox, oy, _) = geom::pos_at(old_pieces, mid);
+                        let (mut s_new, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                        let off_piece = [lo, mid, hi].into_iter().any(|s_old| {
+                            let (px, py, _) = geom::pos_at(old_pieces, s_old);
+                            nearest(px, py).0 > 0.5
+                        });
+                        if off_piece {
+                            s_new = clamp_anchor_on_piece(net, p.node, id, s_new, fit.len);
+                        }
                         let s = (s_new * 1000.0).round() / 1000.0;
                         if (s - p.mid).abs() >= 1e-6 || dist > 0.05 {
                             if let (Some(nd), Some(sd)) = (net.node_data(p.node), net.station_data(p.node)) {
@@ -747,10 +758,6 @@ impl TrackApi {
                     }
                     continue;
                 }
-                let half = net.platform_len(p.node) as f64 / 2.0;
-                let lo = (p.mid - half).clamp(0.0, old_len);
-                let hi = (p.mid + half).clamp(0.0, old_len);
-                let mid = if home { p.mid.clamp(0.0, old_len) } else { 0.5 * (lo + hi) };
                 let mut s_mid = mid;
                 let mut dist_mid = 0.0;
                 for (k, s_old) in [lo, mid, hi].into_iter().enumerate() {
@@ -1608,6 +1615,17 @@ impl<'a> Way<'a> {
     fn project(&self, x: f64, y: f64) -> f64 {
         geom::project(self.pieces, crate::track::frame::near_x(x, self.ax), y).0
     }
+}
+
+/// Chainage `s` clamped to keep anchor `m`'s platform clear of piece `e`'s ends (2 mm inside `check_anchor`'s bounds).
+pub(super) fn clamp_anchor_on_piece(net: &Network, m: u32, e: u32, s: f64, len: f64) -> f64 {
+    let half = net.platform_len(m) as f64 / 2.0;
+    let reach = |which: u32| {
+        let o = net.end_node(e, which);
+        if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
+    };
+    let (lo, hi) = (half + reach(0) + 1.002, len - half - reach(1) - 1.002);
+    if lo > hi { s.clamp(0.0, len) } else { s.clamp(lo, hi) }
 }
 
 /// An edge a move changes: its id, line, kind, track count and ramps.
