@@ -2323,7 +2323,9 @@ Greedy on
   (`Network::line_phase_rest`, `line_split_rest`), placed the same way among every line's weekend trains
   (`TrackWorld::place_weekend`: the lines an edit changes, its weekend-only edits' too, with the weekend
   rates and headways swapped in). Every other line runs its weekday departures on weekends too,
-  so the weekday pattern of every line is left to the bit. A quieter weekend track cannot shorten
+  so the weekday pattern of every line is left to the bit. A line with no weekend phase or share stored uses its
+  weekday ones everywhere (`LineSchedule::phases_of`): in the timetable, in an undo and in finding which lines an
+  edit moved. A quieter weekend track cannot shorten
   the round trip used to set a count line's headway (`TrackWorld::drawn_trip`). The run times are the weekdays': weekend
   trains run their slot's timetable (6.2), and the weekend service's run times differ only where the
   holds do (DECISIONS 2026-11-20). Saved in a trailing

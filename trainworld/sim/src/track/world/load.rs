@@ -762,11 +762,11 @@ impl TrackWorld {
         self.net.seed_slots(old);
         if let Some((set, solved)) = self.restore_to.take() {
             self.put_rates(&set);
-            self.put_phases(&set);
             if solved != self.net.rest_solved {
                 self.net.rest_solved = solved;
                 self.svc_rest = None;
             }
+            self.put_phases(&set);
         } else if self.svc.timing_held.is_none() {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
