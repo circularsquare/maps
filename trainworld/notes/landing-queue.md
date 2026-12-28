@@ -1,20 +1,21 @@
-# Trees waiting to land (landing agent, 12-28 17:20)
+# Trees waiting to land (landing agent, 12-28 18:15)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
 **Stack for a round**: `agent-tree.mjs new stackN <a commit older than master>`, `git apply --3way` each tree's own diff without `changelog/`, `agent-tree.mjs rebase stackN`
-(commits it, but only when master has moved past the start), a compile and the nearest tests, then push once: `git push origin tw/stackN` (20 GitHub runs a day; 18 used on 12-28 by 17:20).
+(commits it, but only when master has moved past the start), a compile and the nearest tests, then push once: `git push origin tw/stackN` (20 GitHub runs a day; all 20 used on 12-28 by 18:00).
 `agent_cargo.py --tree stackN test --full` waits for it. Here: the save tests (notes/T-8064.md), WASM, edit-work big and typical, held saves. The round is at most four sim trees.
 A stack must sit on a master of 12-28 18:40 UTC or later: the limit of 20 is read from the branch. A tree set aside in a round changes the tested sim/: stop the finish before it publishes.
 Look at `handoff.py status` for a live run before rebasing a tree. A note's `## Deletes` list needs a `symbols:`, `files:` or `net lines:` line, or `finish` refuses the tree. It also reads the newest report's "Fate:": anything but done refuses `--task`.
 
 ## Landing now
 
-Nothing. All rounds up to T-8111 and T-8197 are on master (12-28 17:33).
+Nothing. Everything up to T-7985 (c161b50e2) is on master.
 
 ## Next
 
-- t8188, t7911b, t8152, t8200, t7985, t8186, as their reports come. 2 GitHub runs left on 12-28.
+- **t7911b (T-7911 landing 2) with t8186 (T-8186)**, then t8125 and t8046, as they report "Fate: done". All 20 GitHub runs of 12-28 are used: the full run goes on this computer, or on GitHub after midnight (New York).
+- Any sim/ change costs a GitHub run at landing, also when the tree ran the full tests itself (its record leaves out the demand build): let small ones ride with a round.
 - Closed until world data writes "synced" or "undone" (run started 12-28 17:18): pipeline/ except .md, countryIncome.json, pack_gate.py, pack_gate_fleet.json, t2213_packs_load.py, market_check.py, town_centres.py, and sim changes to how commutes are solved or long trip rows are made.
 
 ## After that

@@ -3,6 +3,43 @@
   "line": "",
   "items": [
     {
+      "id": "c133",
+      "text": "an old save can switch lines with close stations to Metro when you open it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7985",
+      "by": "t7985",
+      "at": "2026-12-28T23:04:48Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "parent": "c104"
+    },
+    {
+      "id": "c132",
+      "text": "fixed trains showing twice at the end of a line",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8188",
+      "by": "t8188",
+      "at": "2026-12-28T22:58:46Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c131",
+      "text": "a line with a loop at its end run both ways lists each stop once and draws the loop as a bend at the end",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8200",
+      "by": "t8200",
+      "at": "2026-12-28T22:38:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c130",
       "text": "fixed the tightest curve for a design speed or track count sometimes being refused",
       "edited": null,

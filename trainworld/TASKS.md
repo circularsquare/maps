@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line (taking, 2026-12-28, agent t8172)
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8199 [P2] {L:small-fixes} A late train vanishes when the hour changes
+- T-8199 [P2] {L:small-fixes} A late train vanishes when the hour changes (taking, 2026-12-28, agent t8199)
   - Context: Left by T-8188: the sim's trip list for an hour (Service::trips, t.end > t0) leaves out a trip that ended before the hour by the timetable, though its late train is still drawn. The train is gone until its next trip leaves, 2 to 4 minutes in the test scene; master does it too.
   - Goal: A train running late stays on the map through the change of hour
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -219,10 +219,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
-  - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
-  - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
-  - Other: Plan: notes/T-7985-plan.md
 - T-8117 [P2] {L:other-modes} {after:T-7883} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
@@ -297,7 +293,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8206 [P1] {L:map-look} {waits:t7985 on master (main.ts); then Astra, plan checked} The map never draws the whole network after an edit
+- T-8206 [P1] {L:map-look} The map never draws the whole network after an edit (taking, 2026-12-28, agent t8206)
   - Context: T-7628's second look (notes/T-7628-after-0.5.2.md): since T-6946 a redraw after a load, an edit or lost graphics draws all track until the parts in view are worked out, up to 8 million pieces. Likely a main cause of graphics losses in play: 7 per 1,000 plays on computers, goal 4.
   - Goal: Every draw after a load or edit holds only what is in view, and the loss count says when it didn't
 

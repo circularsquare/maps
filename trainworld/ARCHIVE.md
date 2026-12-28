@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load (2026-12-28): The first time an old save opens under the 0.6 rules, the player can switch its Train lines with close stations to Metro in one click, or keep them; one undo puts them back. Close check (Astra): done.
+- T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end (2026-12-28): A trip lasts on the map until its train's next trip leaves, and a train's next trip is exactly as late as the train. A late train can still vanish when the hour changes: T-8199. Rest: T-8199. Close check (Neon): done.
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits (2026-12-28): closed without code: Looked at on 8800 (2dd92a136): the Terminal hover and the notice both say no crossover fits, and that is what the click did.
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner (2026-12-28): closed without code: Looked at on 8800 (2dd92a136): Boston opens with no banner, line 126 merges with no gap after line 94's waypoints are removed.
 - T-8152 [P2] {L:other-modes} The wiki covers cable cars, maglev and picking a mode (2026-12-28): The wiki has a cable car page and one on picking a mode, maglev and cable cars stand in its tables, and the docs match the code. Close check (Neon): done.
