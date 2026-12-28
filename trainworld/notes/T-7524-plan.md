@@ -1,6 +1,7 @@
 # T-7524 plan: the held saves check counts a single track's diagonal onto double track
 
 Written 12-28 by reading master (b9da8547c). Nothing was run. Paths are under `trainworld/` unless whole.
+**After the check (12-28, PASS WITH FIXES; this wins over the text below):** run the test as `node trainworld/checks/held-saves.test.mjs`, without `--test`. Its new comment cites docs/track-and-service.md "Where tracks are drawn".
 **This plan is the count only**, a few lines in one check. Whether a save has such a link is not known until step 1 runs.
 
 A "lead" is the 40 m diagonal the sim sends where two track ends that a train can move between don't meet (`Network::leads_at`).
