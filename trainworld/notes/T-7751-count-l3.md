@@ -2,6 +2,23 @@
 
 Track lead, 12-28 night, by reading master d5cd9ee98. Nothing was run. **This is a count, not a plan: no production code changes and nothing lands.** Paths are under `trainworld/sim/src/track/`.
 
+## Closed without landing 3 and without the promise fix (track lead, 12-28 night)
+
+From the builder's print and three scenes (end of `T-7751-count-l3-result.md`) and the code; nothing run by me. It replaces the first two points of the next section.
+
+- **Landing 3 isn't built.** In all three scenes on today's code a stop click has nothing left to lay. Lines from older games get their crossover at their next stop click.
+- **The promise fix isn't built either.** The promise is wrong in 52 of 75 rows and the crossover goes unused in 22, but no player gets a wrong result from it, and the fix makes nothing simpler:
+  - The promise is never shown or stored. `lay_input` (`wasm/turns.rs`) measures the line again after laying, takes off what doesn't save enough, and never offers a refused spot twice. `check_detour_offer` offers only what it measured on the laid track. So all 75 lines run as they would without the promise.
+  - Asking about the turn's own way in and out can only happen once a trip is found. The question on any way must stay for turns on ways the search dropped (`turns_on`), so there would be two questions where there is one now, in `net/cycle.rs` and `net/propose.rs`.
+  - It does nothing for the 22. Those need the placer to follow `stub_walk`'s limits too, and why they go unused isn't proven.
+  - What it could save is time: one or more extra rounds when such a line's stops are edited. Not measured by itself.
+  - Take it up again if a player's stop click is slow for this reason, or a player gets a crossover their trains don't use. The design is ready: walk outward from the stop over the pieces this turn's train comes in on and goes out on again, piece by piece, and stop where they part.
+- **One thing to settle before T-7751 closes: T4B on the big save** kept a crossover its trains don't cross. `lay_used` should have taken it off (T-7892), and a player would pay for it. One print from the count's tree: for that single, what `line_crossovers` and `waits_for` say in `spares`, and the round trip with and without it.
+  - `spares` calls it used, or waited for, when it isn't: that is a small fix in `spares`, with this line as its case.
+  - The line does use it, or waits for it: nothing to do.
+- **What was folded in and stays open:** a Terminal whose crossover doesn't fit says nothing (T-6903, Anita's own, 12-17) and T-6898, now T-8116.
+- **T-8115 can go first**: nothing here touches `net/cycle.rs`.
+
 ## Decided on the count (track lead, 12-28)
 
 Results: `T-7751-count-l3-result.md`. By reading; nothing run by me.
