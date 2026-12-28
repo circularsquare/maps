@@ -452,7 +452,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Drawing or joining track never changes the direction of a single somewhere else, and rule R55 has nothing left to say
   - Other: notes/T-6334-candidates.md, section C
 - T-8175 [P3] {L:track-rework} {goal:T8} A single drawn alongside other track stays its own track
-  - Context: One shape is turned into an extra track of the old piece (drawn_added_track, from T-6186). Since T-7617 that may not be needed. First run T-6186's two shapes with it off; if they are refused or overlap, close this and keep R70.
+  - Context: Anita, 12-28, on dropping R70: 'yeah lets drop it'. The run with it off refused nothing and overlapped nothing (notes/T-8175.md). Step 2 removes the rule and its code, about 45 minutes, Neon. Plan: notes/T-8175-plan2.md
   - Goal: A single drawn alongside other track is laid like any other, never refused for it, and R70 is gone
   - Other: notes/T-6334-candidates.md, section G
 - T-8176 [P3] {L:track-rework} {goal:T8} {waits:the track lead's plan; its rule text goes to Anita first} End loop lines get their stops in the quickest order
