@@ -123,7 +123,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} {after:T-8000} {waits:Anita's yes to a station refusal on track with a waiting move} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
-- T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way
+- T-8100 [P3] {L:small-fixes} Junction card says plainly what meets and which way (taking, 2026-12-28, agent t8100)
   - Context: Found with a Japanese player's report (notes/T-8098.md, end of section 1): compass words are English in every language (game/places.ts compass), two ends can both read southeast, a row for several lines shows only the first wait it finds, and "5 tracks meet" counts pieces of track. The track lead would drop the number. Text changes go in Anita's review list.
   - Goal: In every language the card names each way apart, and its counts and waits are true
 - T-8112 [P2] {L:small-fixes} {waits:cloud builder 1} A stop on a loop bus's road serves both ways
@@ -244,7 +244,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-7678 [P3] {L:other-modes} {after:T-8112,T-7795} {goal:T6} A bus route redrawn to a blueprint station stays there
+- T-7678 [P3] {L:other-modes} {goal:T6} A bus route redrawn to a blueprint station stays there (taking, 2026-12-28, agent t7678)
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route stays at the station drawn to (blueprint too), and while drawing, the highlight and dashed link show the station each stop will belong to
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section. Preview (from T-7676): bus_quote sends no station today (wasm/bus.rs, app busLinks.ts)
@@ -376,8 +376,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
 - T-7751 [P2] {L:track-simplify} Lines get the crossover a stop click would lay
-  - Context: Landings 1 and 2 are in. The count is back: 58 rows were promised a crossover the game then couldn't lay, and 29 lines would gain one, none shown to come from today's code. Next, one print of why the 58 are refused, and three scenes on today's code. Decided at the top of notes/T-7751-count-l3.md
-  - Goal: After any edit a line has the crossover a stop click would lay, or a count shows none is missing
+  - Context: Landings 1 and 2 are in. The count, a print and three scenes on today's code found no edit that leaves a line short of a crossover, so landing 3 isn't built. One thing left: why line T4B on the big save keeps a crossover its trains don't use. Decided at the top of notes/T-7751-count-l3.md
+  - Goal: The game keeps no automatic crossover that no line uses
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed). Landing 3 (from T-7962): fit crossovers with 20 m free where it wants 28; the 4 saved lines in notes/T-7960.md
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
@@ -474,6 +474,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8108 [P3] {L:track-rework} {waits:Anita's yes to a station refusal on track with a waiting move} A branch dragged along climbing track ends at its level
   - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game. Plan: notes/T-8108-plan.md (Sonnet, about an hour).
   - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
+- T-8116 [P3] {L:track-rework} A Terminal says when its crossover doesn't fit
+  - Context: Anita, 12-17: her Terminal got no automatic crossover because passing tracks were in the way, and nothing said so (was T-6903, kept in T-7751). Also T-6898: when the game refuses a line's automatic crossovers, the player sees a different fault. Needs a plan and one new string.
+  - Goal: A Terminal whose crossover can't be laid says so in a short message
+  - Other: notes/T-7751.md, last part; notes/her-playtest-2026-12-17-evening.md; notes/T-8013-plan.md points 24 and 25
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
