@@ -49,7 +49,7 @@ fn split_beyond_end(xo: f64) -> (TrackApi, [u32; 2]) {
     let west = a.route_end();
     draw(&mut a, ends(free(3680.0, 0.0), free(6680.0, 0.0)), &[], 2);
     let east = node_near(&a, 3680.0);
-    // Separate bends keep the two singles from merging into one double.
+    // Separate bends keep the two singles spaced apart.
     for (sign, way) in [(-1.0, 1), (1.0, 2)] {
         a.set_route_join(&[3080.0, sign * 2.0, 3680.0, sign * 2.0]);
         a.set_route_ways(&[way]);
