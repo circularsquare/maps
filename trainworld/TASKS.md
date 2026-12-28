@@ -142,7 +142,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8059 [P3] {L:edit-speed} {waits:the cloud builder, which is on it} Weekend timetable changes reach every train under way
   - Context: Seen in T-8020 (notes/T-8020-diagnosis.md), by reading: LineTables::line_moved compares a missing weekend offset or split with 0, the game falls back to the weekday value. A changed line could be skipped, its trains under way jump once.
   - Goal: line_moved and the timetable read the weekend values through one function
-- T-6613 [P3] {L:small-fixes} {waits:the cloud builder, once T-8059 and T-8028 are in} Moved trains reset and hold limits on the right day
+- T-6613 [P3] {L:small-fixes} {waits:cloud builder 2 is building it} Moved trains reset and hold limits on the right day
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
@@ -177,7 +177,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} {waits:Anita: it changes a safety hook} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (taking, 2026-12-27, agent t8049)
+- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
@@ -192,7 +192,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved
   - Context: By reading, from the fix study 12-27 (finished-figures-plan.md in artifacts/trainworld/review/fix-study-2026-12-27): in the half second before an edit reaches demand, scoreSettled in points.ts may answer idle, so points could dip to 0. Not known whether that reaches the leaderboards. The fare estimate may likewise take an older final figure and vanish early.
   - Goal: Points and the fare estimate never use a figure from before the edit
-- T-8067 [P2] {L:small-fixes} The Lines gear's Show icons take the mode colors
+- T-8067 [P2] {L:small-fixes} The Lines gear's Show icons take the mode colors (taking, 2026-12-27, agent t8067)
   - Context: Anita 12-27, with a picture of the gear's Show row: 'these icons should be colored with the normal mode colors.' MODE_ICON_COLOURS, as ModeIcons does on the track bar; on and off stay clear, in light and dark.
   - Goal: Each Show icon has its mode's usual color, and it is clear which are on
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -555,7 +555,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8074 [P2] {L:track-rework} A new line isn't sent back past a drawn crossover
+- T-8074 [P2] {L:track-rework} {waits:cloud builder 1 is building it} A new line isn't sent back past a drawn crossover
   - Context: From T-7229's list of misread places (notes/T-7229-diagnosis3.md). By reading, not run: a planned line turns back against the track past a crossover drawn but not built, and may stop running once it is constructed. Step 1 is a test on master; if it holds, close. Opus, about 60 min.
   - Goal: A line made beside a drawn crossover still runs once both are constructed
   - Other: Plan: notes/T-8074-plan.md
