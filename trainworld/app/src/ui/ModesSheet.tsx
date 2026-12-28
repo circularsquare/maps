@@ -1,8 +1,10 @@
-// T-7981: the Modes window, opened by the plus after the track bar's mode icons: the modes by group, each with its box.
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { MODE_GROUPS, modeShown, modesHeld, MODES, setModeChecked, type GearMode, type ModeSpec } from "../game/modes";
-import { iconInk } from "../game/palette";
+import { iconInk, inkOn, levelColour } from "../game/palette";
+import { modeFigures } from "../game/modeFigures";
+import { moneyState } from "../game/money";
+import { levelLabel } from "../game/format";
 import { noteModesHeld } from "../game/modesHeld";
 import { t } from "../i18n";
 import { Modal } from "./Modal";
@@ -15,38 +17,87 @@ export function openModes() {
   modesOpen.value = true;
 }
 
-const name = (m: ModeSpec) => {
-  const I = Icon[m.icon];
-  return <><span class="mode-icon" style={{ color: iconInk(m.colour) }}><I /></span><span>{t(m.name)}</span></>;
-};
+function LevelChip({ level, lowest }: { level: number; lowest?: number }) {
+  const colour = levelColour(level);
+  const unavailable = lowest !== undefined && level < lowest;
+  return <span class="mode-level" aria-hidden={unavailable} style={{ background: colour, color: inkOn(colour), opacity: unavailable ? 0.2 : 1 }}>{levelLabel(level)}</span>;
+}
 
 /** One box over `modes` (those with a box among them). A mode the game has some of stays ticked. */
-function Box({ modes, label, cls = "" }: { modes: readonly ModeSpec[]; label: ComponentChildren; cls?: string }) {
+function Box({ modes, label }: { modes: readonly ModeSpec[]; label: ComponentChildren }) {
   const boxed = modes.filter((m) => m.gear !== undefined);
   const held = boxed.some((m) => modesHeld.value.has(m.id));
   const on = boxed.some((m) => modeShown(m.id));
   return (
-    <label class={"check" + cls} data-tip={held ? t("modesSheet.held") : undefined}>
+    <label class="check" data-tip={held ? t("modesSheet.held") : undefined}>
       <input type="checkbox" checked={on} disabled={held} onChange={() => boxed.forEach((m) => setModeChecked(m.id as GearMode, !on))} />
       {label}
     </label>
   );
 }
 
+type Table = ReturnType<typeof modeFigures>[number];
+
+function Figures({ table: { title, columns, rows }, boxes }: { table: Table; boxes: boolean }) {
+  const grouped = columns.some(c => c.group);
+  return <section>
+    <h3>{title}</h3>
+    <div class="modes-scroll" tabIndex={0} role="region" aria-label={title}>
+      <table aria-label={title}>
+        <thead>
+          {grouped && <tr class="muted">
+            <th />
+            {columns.map(({ group, groupTip }, i) => {
+              if (!group) return <th />;
+              if (columns[i - 1]?.group === group) return null;
+              return <th scope="colgroup" colSpan={columns.filter(c => c.group === group).length} data-tip={groupTip}>{group}</th>;
+            })}
+          </tr>}
+          <tr>
+            <th scope="col">{t("tripGraph.byMode")}</th>
+            {columns.map(c => <th scope="col" class={c.left ? "start" : ""} data-tip={c.tip}>
+              {c.level !== undefined ? <LevelChip level={c.level} /> : c.title}
+              {c.country && <> <span role="img" aria-label={t("modesSheet.country")}><Icon.globe /></span></>}
+              {c.sub && <div class="muted">{c.sub}</div>}
+            </th>)}
+          </tr>
+        </thead>
+        {MODE_GROUPS.map(g => <tbody key={g.id}>
+          <tr class="muted"><th scope="rowgroup">
+            {boxes && g.oneBox ? <Box modes={MODES.filter(m => m.group === g.id)} label={<span>{t(g.name)}</span>} /> : t(g.name)}
+          </th></tr>
+          {rows.filter(r => r.mode.group === g.id).map(({ mode, line, name, cells }) => {
+            const I = Icon[line.icon];
+            const label = <><span class="mode-icon" aria-hidden="true" style={{ color: iconInk(line.colour) }}><I /></span><span>{t(name)}</span></>;
+            return <tr key={name}>
+              <th scope="row">{boxes && !g.oneBox && mode.gear !== undefined
+                ? <Box modes={[mode]} label={label} /> : <span class="modes-row">{label}</span>}</th>
+              {cells.map((c, i) => {
+                const Unit = c.icon && Icon[c.icon];
+                return <td class={columns[i].left ? "start" : ""} style={{ background: c.shade }} data-tip={c.tip}>
+                  {c.text}{Unit && <> <span role="img" aria-label={t(c.icon === "train" ? "modesSheet.perTrain" : "modesSheet.perRider")}>/<Unit /></span></>}
+                  {c.levels?.map(level => <LevelChip level={level} lowest={c.lowest} />)}
+                </td>;
+              })}
+            </tr>;
+          })}
+        </tbody>)}
+      </table>
+    </div>
+  </section>;
+}
+
+function Tables() {
+  const m = moneyState.value;
+  return <>{m && modeFigures(m).map((table, i) => <Figures table={table} boxes={i === 0} />)}</>;
+}
+
 export function ModesSheet() {
-  return (
-    <Modal open={modesOpen.value} onClose={() => (modesOpen.value = false)} title={t("buildTab.modesHead")} cls="modes-panel">
-      {MODE_GROUPS.map((g) => {
-        const modes = MODES.filter((m) => m.group === g.id);
-        return (
-          <div class="modes-group" role="group" aria-label={t(g.name)} key={g.id}>
-            {g.oneBox ? <Box modes={modes} cls=" muted" label={<span>{t(g.name)}</span>} /> : <div class="muted">{t(g.name)}</div>}
-            {modes.map((m) => (!g.oneBox && m.gear !== undefined
-              ? <Box modes={[m]} label={name(m)} key={m.id} />
-              : <span class="modes-row" key={m.id}>{name(m)}</span>))}
-          </div>
-        );
-      })}
-    </Modal>
-  );
+  const key = <div class="modes-key muted">
+    <span><span aria-hidden="true"><Icon.globe /></span> {t("modesSheet.country")}</span>
+    <span>{t("modesSheet.against")} <i /> {t("modesSheet.worst")} <i /> {t("modesSheet.best")}</span>
+  </div>;
+  return <Modal open={modesOpen.value} onClose={() => (modesOpen.value = false)} title={t("buildTab.modesHead")} head={key} cls="modes-panel">
+    <Tables />
+  </Modal>;
 }

@@ -587,8 +587,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
 };
 
-// T-3378 stage 4: off-road tram track's prices times `BUSWAY_COST`, its terrain and water, its upkeep; no train
-// or tram runs on it and no station stands on it, so the rest is tram's and never read
+// Busway stops use BRT stations even though the track geometry comes from tram track.
 const BUSWAY_TRACK: TrackSpec = TrackSpec {
     family: 2,
     join_group: 1,
@@ -608,7 +607,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     section_s: 60.0,
     conflict_s: 45.0,
     platform_margin_s: 60.0,
-    platform: (20, 80),
+    platform: (BRT_STATION_PLATFORM, BRT_STATION_PLATFORM),
     station_price: StationPrice::LevelSteps(2.0),
     station_rate: StationRate::BusStation,
     quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
@@ -791,6 +790,10 @@ impl Default for Motion {
 }
 
 impl TrainSpec {
+    pub fn max_tph(&self) -> Option<f64> {
+        match self.min_gap_s { 0 => None, gap => Some(3600.0 / gap as f64) }
+    }
+
     pub fn motion(&self) -> Motion {
         Motion { accel: self.accel, brake: self.brake, pull: self.pull }
     }
