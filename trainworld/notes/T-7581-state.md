@@ -15,9 +15,10 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 
 **Next, in this order**
 1. Answer what she or the orchestrator asks; judge cable pictures against the look in notes/T-7883-track-design.md before she sees them.
-2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It is T-8151, after T-7883. Neon is checking it: the result goes to notes/T-7883-trips-check.md; **fold it into the plan** and tell the orchestrator (not done yet). Stage 6's plan is written too (notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
+2. Cable stage 5's plan is written (notes/T-7883-trips-plan.md, 12-28): the trip model is told each line's kind and stops guessing a bus from the vehicle's size. It is T-8151, after T-7883. Neon is checking it: the result goes to notes/T-7883-trips-check.md; **fold it into the plan** and tell the orchestrator (not done yet). Stage 6's plan is written too (T-8152, notes/T-7883-wiki-plan.md): docs, a wiki page on cable cars, one on picking a mode, and maglev in the tables; it goes last, after stage 5, T-8002 and T-8137.
 3. When T-8002 lands and is on 8800, tell her the Modes window can be opened there (ask 19); when T-7985 is built, look at its two screenshots.
 4. The modes' wiki pages: in stage 6's plan (point 2).
+5. Her two maglev finds of 12-28 (ramps at 160 km/h, T-8158; "A platform blocks this track.", T-8159): causes and fixes in notes/T-7581-maglev-ramps.md. Which platform it was is not proven; a save of her Philadelphia game would settle it. Plans still to write when the orchestrator asks, T-8158 first.
 
 **Report to**: "trainworld orchestrator 15", local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3, or whoever has taken over (notes/handoff.md).
 
