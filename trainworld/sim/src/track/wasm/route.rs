@@ -52,11 +52,12 @@ impl TrackApi {
     /// T-3092: `flying` lays each new junction on double track as a flyover of real track where it
     /// has room (`with_flyovers`).
     ///
-    /// T-3027: its ramps aim for the target speed's length per level (`ramp_for`: 400 m at 320 on
-    /// high-speed track), shorter where their legs have no room (`geom::Ramps`). Where a route with
-    /// a level change is refused at that length (a platform, a crossing, no room for a bridge's
-    /// ramps), it is tried again with 200 m ramps, then the kind's floor; a ramp over track is tried
-    /// at every length before the route crosses flat. The last try's answer stands.
+    /// T-3027, T-8158: its ramps aim for the target speed's length per level (`ramp_for`: 400 m at
+    /// 320 on high-speed track), shorter where their legs or a bridge/crossing end have less room
+    /// (`geom::Ramps`, `bridge::over`). Where a route with a level change is refused for what a
+    /// ramp crosses (a platform, a crossing), it is tried again with 200 m ramps, then the kind's
+    /// floor; a ramp over track is tried at every length before the route crosses flat. The last
+    /// try's answer stands.
     pub(super) fn route_op(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         self.pick_at = self.route_pick.take().unwrap_or([None; 2]);
         #[cfg(test)]
@@ -1003,31 +1004,58 @@ impl TrackApi {
         // (T-667, the real-network snap's routes, T-727) too.
         let on = [Self::pieces_met(&self.w.net, &ra, &rb), Self::pieces_met(&self.w.net, &rb, &ra)];
         let on = [&on[0][..], &on[1][..]];
-        let mut line = self.shaped(&verts, lift, on);
-        // T-2414: no room for a ramp between a dead end of blueprint track and the water: that end
-        // goes a level up, its track ramping up to it, and the bridge starts there. One end, then
-        // the other, then both.
-        if self.bridge_refused && !quad {
-            let raise = [existing[0].then(|| self.raise_end(ra.node)).flatten(), existing[1].then(|| self.raise_end(rb.node)).flatten()];
-            let before = (self.ramp_found, self.ramp_failed);
-            for which in [[true, false], [false, true], [true, true]] {
-                if (0..2).any(|k| which[k] && raise[k].is_none()) { continue; }
-                let mut up = verts.clone();
-                let last = up.len() - 1;
-                for (k, i) in [(0, 0), (1, last)] { if which[k] { up[i].level = up[i].level.up(1); } }
-                (self.bridge_refused, self.ramp_found, self.ramp_failed) = (false, false, false);
-                if let Some(b) = self.ramped(&up, lift, on) {
-                    for (k, r) in [(0, &mut ra), (1, &mut rb)] {
-                        if let (true, Some(o)) = (which[k], &raise[k]) {
-                            ops.extend(o.iter().cloned());
-                            r.level = r.level.up(1);
+        let can_raise = !quad && (existing[0] && self.dead_end_on_ground(ra.node) || existing[1] && self.dead_end_on_ground(rb.node));
+        let mut line = self.shaped(&verts, lift, on, can_raise);
+        let mut lifted = false;
+        // T-2414, T-8158, T-8159: no room for a full ramp between a dead end of blueprint track and
+        // the water: try lifting that end (only if the lifted piece passes checks), else shorten the
+        // drawn ramp down to the kind's floor, else lift with the drawn ramp down to the floor.
+        if self.bridge_refused && can_raise {
+            let mut raise = [None, None];
+            for (k, node) in [(0, ra.node), (1, rb.node)] {
+                if existing[k] {
+                    if let Some(o) = self.raise_end(node) {
+                        if let Ok(inv) = self.w.sketch(Op::Batch(o.clone()), true) {
+                            self.w.unsketch(inv);
+                            raise[k] = Some(o);
                         }
                     }
-                    (verts, line) = (up, b);
-                    break;
                 }
-                self.bridge_refused = true;
-                (self.ramp_found, self.ramp_failed) = before;
+            }
+            let before = (self.ramp_found, self.ramp_failed);
+            let try_lifts = |api: &mut Self, full: bool, ra: &mut Resolved, rb: &mut Resolved, ops: &mut Vec<Op>, verts: &mut Vec<Pi>, line: &mut Line| {
+                for which in [[true, false], [false, true], [true, true]] {
+                    if (0..2).any(|k| which[k] && raise[k].is_none()) { continue; }
+                    let mut up = verts.clone();
+                    let last = up.len() - 1;
+                    for (k, i) in [(0, 0), (1, last)] { if which[k] { up[i].level = up[i].level.up(1); } }
+                    (api.bridge_refused, api.ramp_found, api.ramp_failed) = (false, false, false);
+                    if let Some(b) = api.ramped(&up, lift, on, full) {
+                        for (k, r) in [(0, &mut *ra), (1, &mut *rb)] {
+                            if let (true, Some(o)) = (which[k], &raise[k]) {
+                                ops.extend(o.iter().cloned());
+                                r.level = r.level.up(1);
+                            }
+                        }
+                        (*verts, *line) = (up, b);
+                        return true;
+                    }
+                }
+                false
+            };
+            if try_lifts(self, true, &mut ra, &mut rb, &mut ops, &mut verts, &mut line) {
+                lifted = true;
+            } else {
+                (self.bridge_refused, self.ramp_found, self.ramp_failed) = (false, false, false);
+                let floor_line = self.shaped(&verts, lift, on, false);
+                if !self.bridge_refused {
+                    line = floor_line;
+                } else if try_lifts(self, false, &mut ra, &mut rb, &mut ops, &mut verts, &mut line) {
+                    lifted = true;
+                } else {
+                    self.bridge_refused = true;
+                    (self.ramp_found, self.ramp_failed) = before;
+                }
             }
         }
         if self.bridge_refused {
@@ -1036,7 +1064,7 @@ impl TrackApi {
         lift_end(&mut ops, &mut ra, line.from);
         lift_end(&mut ops, &mut rb, line.to());
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
-        self.route_levels |= self.bridge_refused || !line.ramps.is_empty();
+        self.route_levels |= lifted || !line.ramps.is_empty();
         // T-2927: street tram track's curves that leave the street are tram track
         let pieces = if kind == TrackKind::StreetTram {
             street_over_water(&self.w.net, street_pieces(&line, first_click, kept, scaled, &self.route_street))
@@ -1079,7 +1107,7 @@ impl TrackApi {
             // the express pair crosses the water on its own bridge; an end it shares
             // with the drawn pair stays up only where that one does
             let ex_lift = [lift[0] && beside_a.is_none(), lift[1] && beside_b.is_none()];
-            let ex = self.shaped(&ex, ex_lift, on);
+            let ex = self.shaped(&ex, ex_lift, on, false);
             let ex_ends = [ex.from, ex.to()];
             for (k, own, r) in [(0, own_a, &ra), (1, own_b, &rb)] {
                 match own {

@@ -106,6 +106,70 @@ fn at_grade_the_route_ramps_over_and_off_it_crosses_flat() {
     let e = ends(&a, (0.0, 0.0), (560.0, 0.0), 0);
     assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
     assert_eq!(span(&a, &before), (0.0, 0.0));
+
+    // T-8158: automatic ramps over crossed track shorten only the cramped end, down to the floor,
+    // keeping station room beside a crossed station for 200 m+ ramps and dropping it for shorter ones.
+    let from_stub = |a: &mut TrackApi, kind: TrackKind, kmh: f64, to_x: f64| -> u32 {
+        let (bx, by) = base(a);
+        let k = a.w.net.k_at(by);
+        a.set_route_hsr(kind == TrackKind::HighSpeed);
+        a.set_route_kind(kind as u8);
+        a.set_design_speed(kmh);
+        a.set_route_ramp(true);
+        assert_eq!(a.add_route(&ends(a, (-1000.0 * k, 0.0), (0.0, 0.0), 0), &[], 2, false), 0, "{}", a.issue_kinds());
+        let before = alive(a);
+        let start = (0..a.w.net.node_count() as u32)
+            .find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - bx).abs() < 1.0 && (a.w.net.node_y[n as usize] - by).abs() < 1.0)
+            .unwrap();
+        let e = [1.0, start as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + to_x * k, by, 0.0];
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+        alive(a).into_iter().find(|id| !before.contains(id)).unwrap()
+    };
+    let rlen = |r: heights::LaidRamp| { let (a, b) = r.span(); b - a };
+    // High speed over track 300 m and 4,000 m away: first ramp 285.5 m, others 400 m
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(base(&a).1);
+        for x in [300.0, 4000.0] {
+            assert_eq!(a.add_route(&ends(&a, (x * k, -500.0 * k), (x * k, 500.0 * k), 0), &[], 2, false), 0, "{}", a.issue_kinds());
+        }
+        let e = from_stub(&mut a, TrackKind::HighSpeed, 320.0, 5000.0);
+        let ramps = a.w.net.edge_data(e).unwrap().ramps;
+        assert_eq!(ramps.len(), 4, "hsr ramps: {ramps:?}");
+        assert!((rlen(ramps[0]) - 285.5).abs() < 0.5, "hsr first ramp {}", rlen(ramps[0]));
+        for &rm in &ramps[1..] {
+            assert!((rlen(rm) - 400.0).abs() < 0.5, "hsr other ramp {}", rlen(rm));
+        }
+    }
+    // Regular over track 195 m away with an 80 m station on it: first ramp 180.5 m (unpadded floor)
+    {
+        let mut a = api();
+        let (bx, by) = base(&a);
+        let k = a.w.net.k_at(by);
+        assert_eq!(a.add_route(&ends(&a, (195.0 * k, -500.0 * k), (195.0 * k, 500.0 * k), 0), &[], 2, false), 0, "{}", a.issue_kinds());
+        let ce = alive(&a)[0];
+        assert_eq!(a.add_station(0, ce, bx + 195.0 * k, by, 80, "Cross".into()), 0, "{}", a.issues());
+        let e = from_stub(&mut a, TrackKind::Regular, 160.0, 1000.0);
+        let ramps = a.w.net.edge_data(e).unwrap().ramps;
+        assert_eq!(ramps.len(), 2, "regular ramps: {ramps:?}");
+        assert!((rlen(ramps[0]) - 180.5).abs() < 0.5, "regular first ramp {}", rlen(ramps[0]));
+    }
+    // Maglev over track 500 m away with a 200 m station on it: up by ~375.5 m, level 110 m either side
+    {
+        let mut a = api();
+        let (bx, by) = base(&a);
+        let k = a.w.net.k_at(by);
+        assert_eq!(a.add_route(&ends(&a, (500.0 * k, -500.0 * k), (500.0 * k, 500.0 * k), 0), &[], 2, false), 0, "{}", a.issue_kinds());
+        let ce = alive(&a)[0];
+        assert_eq!(a.add_station(0, ce, bx + 500.0 * k, by, 200, "Cross".into()), 0, "{}", a.issues());
+        let e = from_stub(&mut a, TrackKind::Maglev, 600.0, 2000.0);
+        let ramps = a.w.net.edge_data(e).unwrap().ramps;
+        assert_eq!(ramps.len(), 2, "maglev ramps: {ramps:?}");
+        assert!((rlen(ramps[0]) - 375.5).abs() < 1.0, "maglev first ramp {}", rlen(ramps[0]));
+        assert!(ramps[0].span().1 <= 500.0 - 110.0, "level before crossing: {}", ramps[0].span().1);
+        assert!(ramps[1].span().0 >= 500.0 + 110.0, "level after crossing: {}", ramps[1].span().0);
+        assert!((rlen(ramps[1]) - 750.0).abs() < 0.5, "maglev second ramp {}", rlen(ramps[1]));
+    }
 }
 
 #[test]

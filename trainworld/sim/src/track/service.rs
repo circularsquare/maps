@@ -137,6 +137,20 @@ impl Run {
         })
     }
 
+    /// Places along the run where trains stand for a stop, as `(stop_row, node_idx)`:
+    /// `stop_idx` and `revisits` without passed stops, plus `end_back` as a stand of stop 0
+    /// (even when stop 0's own track is passed). Reads no timing arrays (`stop_s`/`jump`),
+    /// so it works on `RailDetail::Stops` runs too.
+    pub(crate) fn stands(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let own = self.stop_idx.iter().enumerate()
+            .filter(|&(row, _)| !self.passes(row))
+            .map(|(row, &idx)| (row, idx as usize));
+        let more = self.revisits.iter()
+            .filter(|v| !self.passes(v.row))
+            .map(|v| (v.row, v.idx as usize));
+        own.chain(more).chain(self.end_back.map(|(k, _)| (0, k as usize)))
+    }
+
     pub(crate) fn stop_at(&self, k: usize) -> Option<(usize, f64)> {
         self.stop_idx.iter().position(|&i| i as usize == k).map(|j| (j, self.stop_s[j]))
             .or_else(|| self.revisits.iter().find(|v| v.idx as usize == k).map(|v| (v.row, v.s)))
