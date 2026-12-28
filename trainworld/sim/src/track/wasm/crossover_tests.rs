@@ -228,7 +228,7 @@ fn t5462_terminal_overlapping_x_scissors() {
 /// (no spreading, no alt ways) until the blueprint leg is constructed.
 #[test]
 fn t7089_blueprint_scissors_keeps_running_line_on_one_platform() {
-    use crate::track::wasm::runrows::SPREADS_0;
+    use super::runrows_tests::sent;
     use crate::track::wasm::test_util::at_node;
     let (mut a, _, es, l) = w_e_line(false);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -272,13 +272,13 @@ fn t7089_blueprint_scissors_keeps_running_line_on_one_platform() {
 
     // Running line must stay on 1 platform while the opposing leg is blueprint.
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
-    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 1);
     assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == es));
 
     // Constructing the blueprint leg unlocks 2-platform turning and spreading.
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
-    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 2);
     assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
 }
 
@@ -288,7 +288,7 @@ fn t7089_blueprint_scissors_keeps_running_line_on_one_platform() {
 fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     use crate::track::capacity::ResKind;
     use crate::track::runs::{end_platform_set, RunStop, Runs};
-    use crate::track::wasm::runrows::SPREADS_0;
+    use super::runrows_tests::sent;
     let x_at = |a: &TrackApi, es: u32| -> Option<(u32, u32)> {
         let xs: Vec<u32> = singles(a).into_iter().filter(|&s| (a.w.net.node_x[ends_of(a, s).0 as usize] - a.w.net.node_x[es as usize]).abs() < 400.0).collect();
         (xs.len() == 2 && ends_of(a, xs[0]) == ends_of(a, xs[1])).then(|| ends_of(a, xs[0]))
@@ -311,7 +311,7 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
-    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 2);
     assert!((term_occ(&a, es) - occ_2).abs() < 1e-9);
 
     // Exact (picked platform): keeps to its own platform, X still laid
@@ -321,7 +321,7 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 1);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
-    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 1);
     assert!((term_occ(&a, es) - occ_1).abs() < 1e-9);
     assert_eq!(x_at(&a, es), Some(x_nodes), "X scissors stay laid");
 
@@ -331,7 +331,7 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
-    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 2);
     assert!((term_occ(&a, es) - occ_2).abs() < 1e-9);
 
     // One-way / balloon with empty runs[1]: run 1 reads run 0
@@ -792,7 +792,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
 }
 
 /// T-7000 (L1, L2): deleting one scissors leg of a Terminal leaves the turning end on one platform across map, station
-/// picture, waiting trains (`end_places`), bays (`SPREADS_0`), and capacity (`Terminus` occupancy), and undo restores
+/// picture, waiting trains (`end_places`), bays (`line_run_rows` places), and capacity (`Terminus` occupancy), and undo restores
 /// both platforms. T-7766: the line and the map's dot give the same reason for one platform, no Terminal first.
 #[test]
 fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
@@ -800,7 +800,8 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     use crate::track::net::EndWhy;
     use crate::track::params::TERMINUS_MARGIN_S;
     use crate::track::upgrades;
-    use crate::track::wasm::runrows::{SPREADS_0, WHY_0};
+    use crate::track::wasm::runrows::WHY_0;
+    use super::runrows_tests::sent;
     use crate::track::wasm::service::MARKER_STRIDE;
     let (mut a, _, es, l) = w_e_line(false);
     let assert_why = |a: &TrackApi, want: Option<EndWhy>| {
@@ -845,7 +846,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
-    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 2);
     assert!((max_term_occ(&a) - occ_2).abs() < 1e-9, "before delete: got {}, want {occ_2}", max_term_occ(&a));
 
     assert_eq!(a.delete_edge(unused_leg), 0, "{}", a.issues());
@@ -854,7 +855,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 1);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
-    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 1);
     assert!((max_term_occ(&a) - occ_1).abs() < 1e-9, "after delete: got {}, want {occ_1}", max_term_occ(&a));
     assert_why(&a, Some(EndWhy::MissingCrossover));
 
@@ -862,7 +863,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     crate::track::wasm::test_util::set_end(&mut a, l);
     a.w.settle_owed();
     assert_why(&a, Some(EndWhy::Set));
-    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 1);
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.w.settle_owed();
@@ -873,7 +874,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
-    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(sent(&a, l).places[0].len(), 2);
     assert!((max_term_occ(&a) - occ_2).abs() < 1e-9, "after undo: got {}, want {occ_2}", max_term_occ(&a));
     assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None);
 }

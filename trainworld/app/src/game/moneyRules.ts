@@ -82,7 +82,7 @@ export function keptFor<V>(by: WeakMap<object, PerRecord<string, V>>, dv: Demand
 }
 /** What a rider boarding or disembarking a line's vehicle costs at a station, real US$: by the kind of station, but a bus's riders
  * pay only at a bus station, as the line pays no share of any other. */
-const riderRate = (m: MoneyTerms, s: Pick<StationInput, "tram" | "brt">, bus: boolean): number =>
+export const riderRate = (m: MoneyTerms, s: Pick<StationInput, "tram" | "brt">, bus: boolean): number =>
   bus ? (s.brt ? m.upkeepRiderBus : 0) : s.tram ? m.upkeepRiderStop : m.upkeepRider;
 /** What a running line's riders cost to keep each station they board or disembark at, by stop (`k`, the place among the
  * stops its figures are for): US$ a day in each period at the station's country's prices, before the economy; nothing in an

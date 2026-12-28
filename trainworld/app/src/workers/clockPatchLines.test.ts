@@ -148,7 +148,7 @@ function makeFakeApi(opts: { noted: number[]; edited?: number[]; stamped?: numbe
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
-    runRows: { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] },
+    runRows: { mirror: false, runsOn: [false, false], places: [[], []], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] },
   });
   const posted = new Map([[1, l1]]);
   const api = makeFakeApi({
@@ -284,7 +284,7 @@ function makeFakeApi(opts: { noted: number[]; edited?: number[]; stamped?: numbe
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
-    runRows: { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] },
+    runRows: { mirror: false, runsOn: [false, false], places: [[], []], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] },
   });
   const posted = new Map([[1, l1]]);
   const patchedLines = new Set<number>();
@@ -387,7 +387,7 @@ function makeFakeApi(opts: { noted: number[]; edited?: number[]; stamped?: numbe
 
 // 14. The way back is the network's for every line with a service, running or not, owed or not; a broken line has none
 {
-  const runRows = { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [7, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] } as unknown as ClockLine["runRows"];
+  const runRows: ClockLine["runRows"] = { mirror: false, runsOn: [false, false], places: [[], []], own: [5, 0, 0, 1, 0, 0, -1], back: [7, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] };
   const backOf = (running: boolean, owes: boolean, backPath: number[], broken = false) => {
     const row = makeLineRow(1, { ok: !broken, running, broken, path: [10], runRows: broken ? undefined : runRows });
     const res = movedPaths(makeFakeApi({ noted: [1], owes, live: [{ id: 1, ok: !broken, running, broken, path: [10, 12], stops: [1, 2], backPath }] }), new Map([[1, row]]));

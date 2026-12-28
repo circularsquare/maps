@@ -10,6 +10,7 @@ use crate::track::wasm::test_util::{api_rich as api, mid_of};
 pub(in crate::track::wasm) struct SentWay {
     pub run: u8,
     pub end: u8,
+    pub place: u8,
     pub s0: f64,
     pub s1: f64,
     pub pts: Vec<[f64; 2]>,
@@ -26,13 +27,14 @@ pub(in crate::track::wasm) struct SentWalk {
     pub pts: Vec<[f64; 2]>,
 }
 
-/// A line's rows as `line_run_rows` sends them: flags, each block's rows, throat lengths, partner ways, and end walks.
+/// A line's rows as `line_run_rows` sends them: flags, each block's rows, throat lengths, end places, partner ways, and end walks.
 #[allow(dead_code)]
 pub(in crate::track::wasm) struct Sent {
     pub flags: u32,
     pub own: Vec<Vec<f64>>,
     pub back: Vec<Vec<f64>>,
     pub throat: [f64; 2],
+    pub places: [Vec<u8>; 2],
     pub ways: Vec<SentWay>,
     pub walks: Vec<SentWalk>,
     pub drawing: Vec<Vec<[usize; 4]>>,
@@ -51,15 +53,24 @@ pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
     drop(block);
     let throat = [v[at], v[at + 1]];
     at += 2;
+    let mut read_places = || {
+        let n = v[at] as usize;
+        at += 1;
+        let out = v[at..at + n].iter().map(|&x| x as u8).collect();
+        at += n;
+        out
+    };
+    let places = [read_places(), read_places()];
+    drop(read_places);
     let n_ways = v[at] as usize;
     at += 1;
     let mut ways = Vec::with_capacity(n_ways);
     for _ in 0..n_ways {
-        let (run, end, s0, s1, n) = (v[at] as u8, v[at + 1] as u8, v[at + 2], v[at + 3], v[at + 4] as usize);
-        at += 5;
+        let (run, end, place, s0, s1, n) = (v[at] as u8, v[at + 1] as u8, v[at + 2] as u8, v[at + 3], v[at + 4], v[at + 5] as usize);
+        at += 6;
         let pts = v[at..at + n * 2].chunks_exact(2).map(|p| [p[0], p[1]]).collect();
         at += n * 2;
-        ways.push(SentWay { run, end, s0, s1, pts });
+        ways.push(SentWay { run, end, place, s0, s1, pts });
     }
     let n_walks = v[at] as usize;
     at += 1;
@@ -84,7 +95,7 @@ pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
         pieces.dedup();
         assert_eq!(a.line_back_path(l), pieces, "an edit's map patch sends the way back the settled rows have");
     }
-    Sent { flags: v[0] as u32, own, back, throat, ways, walks, drawing }
+    Sent { flags: v[0] as u32, own, back, throat, places, ways, walks, drawing }
 }
 
 fn t7749_first_stop_removed() {
@@ -345,7 +356,7 @@ fn t6477_curved_mid_piece_and_joint_own_walks() {
     let sc = single_curve();
     let s = sent(&sc.a, sc.line);
     let end_half = sc.a.w.net.platform_len(sc.end) as f64 / 2.0;
-    let w_end = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == 0).expect("own walk at curved End");
+    let w_end = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == s.places[0][0]).expect("own walk at curved End");
     assert!((w_end.s1 - w_end.s0 - end_half).abs() < 0.5, "curved End walk span {} vs half {end_half}", w_end.s1 - w_end.s0);
     assert!((walk_arc_len(&w_end.pts) - end_half).abs() < 0.5, "curved End walk arc len");
     let end_p = *sc.a.w.svc.lines[sc.line as usize].runs[0].piece_path(&sc.a.w.net).last().unwrap();
@@ -363,7 +374,7 @@ fn t6477_curved_mid_piece_and_joint_own_walks() {
     }
     let sd = sent(&dr.a, l);
     let half_b = dr.a.w.net.platform_len(dr.st_b) as f64 / 2.0;
-    let wb = sd.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == 0).expect("own walk at curved B");
+    let wb = sd.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == sd.places[0][0]).expect("own walk at curved B");
     assert!((wb.s1 - wb.s0 - half_b).abs() < 0.5, "curved B walk span {} vs {half_b}", wb.s1 - wb.s0);
     let b_p = *dr.a.w.svc.lines[l as usize].runs[0].piece_path(&dr.a.w.net).last().unwrap();
     let b_t = dr.a.w.net.entry_track(b_p).unwrap();
@@ -384,7 +395,7 @@ fn t6477_curved_mid_piece_and_joint_own_walks() {
     }
     let sj = sent(&js.a, l2);
     let half_m = js.a.w.net.platform_len(js.mid) as f64 / 2.0;
-    let wm = sj.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == 0).expect("own walk across joint at Mid");
+    let wm = sj.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == sj.places[0][0]).expect("own walk across joint at Mid");
     assert!((wm.s1 - wm.s0 - half_m).abs() < 0.5, "joint Mid walk span {} vs {half_m}", wm.s1 - wm.s0);
     // Walk points lie on one of M-Y's tracks (the continuation past Mid)
     let my_tracks: Vec<_> = js.a.w.net.piece_tracks(js.my).collect();
@@ -416,8 +427,8 @@ fn t6477_mirrored_line_run1_walk_on_run1_track() {
     let sl = single_loop();
     let s = sent(&sl.a, sl.line);
     assert!(s.has(MIRROR) && s.back.is_empty(), "expected mirrored line with empty back: {}", s.show());
-    let w1_end0 = s.walks.iter().find(|w| w.run == 1 && w.end == 0 && w.place == 0).expect("run 1 end 0 walk");
-    let w1_end1 = s.walks.iter().find(|w| w.run == 1 && w.end == 1 && w.place == 0).expect("run 1 end 1 walk");
+    let w1_end0 = s.walks.iter().find(|w| w.run == 1 && w.end == 0 && w.place == s.places[0][0]).expect("run 1 end 0 walk");
+    let w1_end1 = s.walks.iter().find(|w| w.run == 1 && w.end == 1 && w.place == s.places[1][0]).expect("run 1 end 1 walk");
     let half_e = sl.a.w.net.platform_len(sl.east) as f64 / 2.0;
     let half_w = sl.a.w.net.platform_len(sl.west) as f64 / 2.0;
     assert!((w1_end0.s1 - w1_end0.s0 - half_e).abs() < 0.5 && (w1_end0.s1 - 0.0).abs() < 1e-6, "end 0 walk spans [-{half_e}, 0]");
@@ -455,10 +466,11 @@ fn t6477_scissors_terminal_other_walk() {
     assert_eq!(st.a.construct_all(), 0, "{}", st.a.issues());
     let s = sent(&st.a, l);
     let half_e = st.a.w.net.platform_len(es) as f64 / 2.0;
-    let w_in = s.ways.iter().find(|w| w.run == 0 && w.end == 1).expect("way_in");
-    let w_out = s.ways.iter().find(|w| w.run == 1 && w.end == 0).expect("way_out");
-    let wk_in = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == 1).expect("other walk end 1");
-    let wk_out = s.walks.iter().find(|w| w.run == 1 && w.end == 0 && w.place == 1).expect("other walk end 0");
+    let (own_k, alt_k) = (s.places[0][0], s.places[0][1]);
+    let w_in = s.ways.iter().find(|w| w.run == 0 && w.end == 1 && w.place == alt_k).expect("way_in");
+    let w_out = s.ways.iter().find(|w| w.run == 1 && w.end == 0 && w.place == alt_k).expect("way_out");
+    let wk_in = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == alt_k).expect("other walk end 1");
+    let wk_out = s.walks.iter().find(|w| w.run == 1 && w.end == 0 && w.place == alt_k).expect("other walk end 0");
     assert!((wk_in.s1 - wk_in.s0 - half_e).abs() < 0.5, "other walk end 1 length");
     assert!((wk_out.s1 - wk_out.s0 - half_e).abs() < 0.5, "other walk end 0 length");
     // Continuous with way_in's stop end and way_out's stop end
@@ -467,7 +479,7 @@ fn t6477_scissors_terminal_other_walk() {
     assert!((wk_in.pts[0][0] - p_in[0]).hypot(wk_in.pts[0][1] - p_in[1]) < 0.1, "other walk end 1 continuous with way_in");
     assert!((wk_out.pts.last().unwrap()[0] - p_out[0]).hypot(wk_out.pts.last().unwrap()[1] - p_out[1]) < 0.1, "other walk end 0 continuous with way_out");
     // Alt walk is on the alt rail (distinct from run 0's own walk)
-    let wk_own = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == 0).expect("own walk end 1");
+    let wk_own = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == own_k).expect("own walk end 1");
     assert!((wk_in.pts[0][1] - wk_own.pts[0][1]).abs() > 1.0, "other walk on alt track, not own track");
 }
 

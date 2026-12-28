@@ -644,7 +644,7 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
 #[test]
 fn t7007_single_track_ends_turn_by_the_owner() {
     use crate::track::net::path_key;
-    use crate::track::wasm::runrows::SPREADS_0;
+    use super::runrows_tests;
     let (mut a, st) = single_run(true, true);
     drawn_loops(&mut a, &st);
     let mut d = a.w.net.station_data(st[2]).unwrap();
@@ -652,15 +652,15 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     assert_eq!(a.run(Op::Station { node: st[2], data: Some(d) }), 0, "{}", a.issues());
     let l = line(&mut a, &st);
 
-    // Drawn loop (one track): 1 place, SPREADS_0 clear, no terminal_alt_ends entry at S2.
+    // Drawn loop (one track): 1 place, 1 platform in line_run_rows, no terminal_alt_ends entry at S2.
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
-    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(runrows_tests::sent(&a, l).places[0].len(), 1);
     assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == st[2]));
 
-    // Reload lays the real 2-track passing loops: 2 places, SPREADS_0 set, alt track is the loop's other track.
+    // Reload lays the real 2-track passing loops: 2 places, 2 platforms in line_run_rows, alt track is the loop's other track.
     let mut b = reload(&a);
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 2);
-    assert_ne!((b.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(runrows_tests::sent(&b, l).places[0].len(), 2);
     let alts = b.terminal_alt_ends(l);
     let alt = alts.iter().find(|x| x.station == st[2]).expect("terminal_alt_ends entry at S2");
     let (loop_e, _) = b.w.net.anchor_of(st[2]).unwrap();
@@ -687,11 +687,11 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     assert!((w_in.pts[0][0] - r0_pt.0).hypot(w_in.pts[0][1] - r0_pt.1) < 0.5, "branch way_in join gap");
     assert!((w_out.pts.last().unwrap()[0] - r1_pt.0).hypot(w_out.pts.last().unwrap()[1] - r1_pt.1) < 0.5, "branch way_out join gap");
 
-    // Turning Terminal off on the reloaded game drops back to 1 place, SPREADS_0 clear, no alt entry.
+    // Turning Terminal off on the reloaded game drops back to 1 place, 1 platform in line_run_rows, no alt entry.
     assert_eq!(b.set_station_upgrade(&[st[2]], upgrades::TERMINAL, false), 0, "{}", b.issues());
     b.w.settle_owed();
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 1);
-    assert_eq!((b.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(runrows_tests::sent(&b, l).places[0].len(), 1);
     assert!(!b.terminal_alt_ends(l).iter().any(|x| x.station == st[2]));
 }
 

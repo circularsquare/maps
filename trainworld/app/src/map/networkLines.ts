@@ -45,7 +45,7 @@ import {
   type LineStrokes,
   type TrackStrokes,
 } from "./networkTypes";
-import { rowWays, WAY_HDR } from "./lineTails";
+import { rowWays, WAY_ENTRY, WAY_HDR } from "./lineTails";
 import { ROW_SLOT, metaAt, pathLength, phaseCount, phaseFirst, profileOf, tripSeconds } from "./profiles";
 import { backPathOf, foldedRowWindows, runPathOf, runTracks } from "./runRows";
 import { fault } from "./selfTest";
@@ -831,12 +831,13 @@ export function buildLines(
   }
   const tailRows = r.lineTable.length / 4;
   const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
-  let wayPts = 0;
+  let wayEntries = 0, wayPts = 0;
   if (tailRows > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows) {
+    wayEntries += l.runRows.alt.length + l.runRows.walks.length;
     for (const w of l.runRows.alt) wayPts += w.pts.length / 2;
     for (const w of l.runRows.walks) wayPts += w.pts.length / 2;
   }
-  const lineTail = new Float32Array((tailRows > 0 ? wayLines * WAY_HDR + wayPts : 0) * 2);
+  const lineTail = new Float32Array((tailRows > 0 ? wayLines * WAY_HDR + wayEntries * WAY_ENTRY + wayPts : 0) * 2);
   let wayCursor = wayLines * WAY_HDR;
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
