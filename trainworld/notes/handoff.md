@@ -1,14 +1,14 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
-Updated: 2026-12-28 09:42
+Updated: 2026-12-28 09:33
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2.1 is live since 12-27 17:36** (56ff0943c on freeze 20261225-120044, which is kept; it reads the v0.5.2 data folder; open-source copy a374c53; texts back on master b74d59ea6). **A repair for live players starts from 56ff0943c, never from the tip of release-0.5.2.1** (that tip merged master and holds 0.6 work); keep the branch, nothing else holds that commit. **0.6 = the new modes and the new long trips together**, notes/plan-0.6.md; smaller updates may go out before it, no dates unless she asks. **New modes go first among the sim work** (hers, 12-27 00:06).
 **The long trips are on master and checked** (code b9808a32b, rows 1996bff4d, freeze 20261227-104222; smoke 35 of 35, 12,226,116 trips, typical figures equal to the last digit; notes/switch-landing.md, "Going back" in its section 4). Tasks closed, world data and New modes told. Freeze 20261226-170549, riders/20261226-170549-before-switch and scratch/t7995/before-switch stay until T-8004 is done.
 **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-26.md; before 12-26 15:43 her-words-orch22-2026-12-24.md. Short plain messages, no question cards. Text list for her: artifacts/trainworld/new-text-2026-12-27.txt (add "Flyover speed").
 
-**1. Running (rewritten 2026-12-28 09:42). Target 6, cap 9** (hers), plus up to two docs-only agents; the landing agent and the cloud sessions don't count. Anita is awake and answering.
+**1. Running (rewritten 2026-12-28 09:33). Target 6, cap 9** (hers), plus up to two docs-only agents; the landing agent and the cloud sessions don't count. Anita is awake and answering.
 - **Maglev is on master** (T-7999 e62a8a77d, T-8054 landing 1 1bb438050, T-7256 6ef0f805b; the full run on GitHub, 52308499936, covers this sim/). **8800** is being built from 6ef0f805b with freeze 20261228-075035 (log orch15/snapbuild15.log); then tell Anita (promised) and New modes. No build after 22:15 on 12-28 until world data's word.
 - **Landing agent** a353f07c973646221 (Opus): next round (tree stack21) T-8106 landing A, T-8115 with T-7751 (2ae3ae08f), T-7302 landing 3 (--rules-ok "yes fine"). It says when a round's checks begin; until it's in, commit only notes and TASKS.md. Round after: t8057 (83a6a24a2, holds T-8000; reviewed, game look passed) with the cloud's T-8108 (d92ea18db, d2845985d), T-8132 landing 1 (the agent makes a clean tree and names it; then a Helium runs held saves and edit-work there), t6187, t3654 once I say so. t8127 (5133339e4, no sim change) in any gap after the loading comparison.
 - **Builders:** T-3654 Astra t3654 (Anita 09:33: "thats a bit aggressive. very slight rounded corners"; show her the new light.png); T-8002 Astra t8002 (rebased over maglev, finishing); T-7805 Sonnet a9b58c59a813ea043 (t7805, on t8115's branch); T-6187 Helium t6187; T-8043 Opus a2fa1ba551da86aa2 (t8043); planner ac90955833c740749 on T-8145's plan.

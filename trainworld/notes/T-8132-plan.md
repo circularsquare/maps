@@ -142,7 +142,7 @@ Landing 1:
 - `trainworld/sim/src/track/wasm/crossovers.rs#crossover_s_along#plan_crossover#lay_along`
 - `trainworld/sim/src/track/wasm/manual_crossover.rs` (the function around its one call)
 
-Landing 2 is its own task (TASKS.md): realshared.py `track_model` and docstring, realnet_ends.json, docs/architecture.md, all as section 3 says.
+Landing 2 is its own task, T-8135, with its files there; section 3 says what it changes.
 
 ## 9. Tests and done
 
