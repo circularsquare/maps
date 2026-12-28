@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7669 [P3] {L:small-fixes} Loop stop edits respect one-sided platforms (2026-12-28): closed without code: Still true by reading, no player report. Goes into T-8065 with its rule and pointers: T-8054 and T-8065 change how stops are stored, so a fix now would be done twice.
 - T-8084 [P3] {L:loading} Long trip calculations keep columns only for stations they use (2026-12-28): closed without code: Built (e6d16048e) and measured on the big save: with part A (T-8083) the highest peak goes from 837 to 798 MB, 5% more, for about 60 lines, and its columns are probably under the quarter of the peak its plan asked for. Stays out; look again if phones run out of memory in the long trips' pass. Figures: notes/T-8083.md.
 - T-8104 [P3] {L:checks} The idle watch counts builders resumed after a review (2026-12-28): The watch's count matches the builders really running. Close check (Neon): done.
 - T-8066 [P3] {L:small-fixes} Points hold while an only line's end is moved (2026-12-28): closed without code: It can happen only while the only running line's end is moved: for about half a second scoreSettled says idle. Points show the old figure until the solve ends, and the leaderboard would get a 0 only if the 15 s timer falls in that half second; the next send replaces it. The cure would be the kind of wait that hid points for good in T-7865. No player report.
