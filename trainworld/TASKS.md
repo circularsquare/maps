@@ -115,6 +115,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Anita's yes 12-28 (a-2026-12-28-36). The hook refuses harmless commands whose quoted text names our tool folders, five times on 12-27 and 12-28. Cases, the change and what must hold: notes/guard-false-alarms.md. If telling them apart needs guesswork, leave the guard as it is. Opus.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
+  - Other: Plan: notes/guard-false-alarms.md
 - T-8057 [P2] {L:small-fixes} {after:T-8000} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
