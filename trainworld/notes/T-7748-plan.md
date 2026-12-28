@@ -97,7 +97,9 @@ Nothing.
 5. Docs: in both files the 50 m is along the road, and adding a stop never removes one.
 6. One changelog item: stops across from each other on wide roads.
 
-## 9. Production files
+**Overlaps:** tw/t7999 changes `app_tables.rs`, `trackSpecs.ts` and `protocolEdits.ts`; tw/stack19 changes `clockQueries.ts` and `protocolEdits.ts`. T-7763 already waits for T-7999, so this does too.
+
+## Production files
 - `trainworld/sim/src/track/wasm/bus.rs#bus_stop_edit#bus_stop_try` (second new)
 - `trainworld/sim/src/track/bus.rs#hand_stops#HandRoute` (visibility, and the 75 m constant, new)
 - `trainworld/sim/src/app_tables.rs#render_ts`, and `trainworld/app/src/game/trackSpecs.ts`, which it writes
@@ -110,7 +112,6 @@ Nothing.
 - `trainworld/checks/t5495-clock-msg-table.mjs`
 - `trainworld/docs/ui-building.md`, `trainworld/docs/track-and-service.md` ("Stops by hand")
 
-**Overlaps:** tw/t7999 changes `app_tables.rs`, `trackSpecs.ts` and `protocolEdits.ts`; tw/stack19 changes `clockQueries.ts` and `protocolEdits.ts`. T-7763 already waits for T-7999, so this does too.
 
 ## 10. Tests and done
 - **Rust, extending the loop test above (no new test):** a route out and back on roads 40 m apart.
