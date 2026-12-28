@@ -518,6 +518,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8107 [P3] {L:track-rework} {after:T-8099} Trains turn where a two-way single meets two one-way tracks
   - Context: From T-8099. A two-way single opens into a double whose tracks both point at the station. Trains get no turn there, so its platforms are refused as one-way, though a crossover in the same place gives one and stubturn.rs says a two-way single does too. First step in notes/T-8107.md. May be what the Nagoya player met
   - Goal: Trains turn at such a station and run back to the single, or the note says why not
+- T-8108 [P3] {L:track-rework} A branch dragged along climbing track ends at its level
+  - Context: Found by a test of T-8057's builder: drag a planned branch's joint along constructed track that climbs, and the branch keeps the old level at the joint (move_node, 'it ends at another level than its node'). Older than T-8057. A player would see a step at the joint; not checked in the game.
+  - Goal: The branch ends at the level of the track it joins, wherever its joint is dragged.
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
