@@ -533,7 +533,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Trial build of about 40 new real networks
   - Context: The build works from start to end: Sydney, Melbourne and Chicago are built and their lines and stations compared (notes/T-8073.md). Left: build and compare the other 37 cities, failures grouped by cause. Nothing ships.
   - Goal: She sees which cities come out right on their own, and what stops the rest
-- T-8101 [P2] {L:real-networks} Frankston and Belgrave trains run about as often as they really do
+- T-8101 [P2] {L:real-networks} Frankston and Belgrave trains run as often as in reality
   - Context: Found in the trial cities (scratch/t8073/T-8073-track.md): only default frequencies are shared between a route's patterns, so Melbourne's Frankston track got 52 trains an hour. An equal tag may mean the whole route or each pattern; always sharing would change Berlin, Madrid and Osaka on a rebuild.
   - Goal: Frankston and Belgrave run within a third of their timetables' peak, and no other route changes
   - Other: Plan: notes/T-8101-plan.md; five looked-up routes showed that no general rule fits
