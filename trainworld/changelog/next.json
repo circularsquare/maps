@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c136",
+      "text": "fixed circle lines counting a platform at their first stop that none of their trains stop at, when other lines pick a platform",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8216",
+      "by": "t8216",
+      "at": "2026-12-29T06:12:04Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c135",
       "text": "fixed a stop added after a station's row in Exact stops sometimes going past the waypoints that follow it",
       "edited": null,

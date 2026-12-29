@@ -1313,13 +1313,14 @@ fn t7198_duplicate_platform_names_its_reason() {
             assert_eq!(a.issue_kinds(), "PlatformTwice");
         }
     }
-    assert_a_circles_first_stop_lists_both_its_platforms();
+    assert_a_circle_lists_only_where_its_trains_stop();
 }
 
-/// T-8055: at a circle's first stop every list of the platforms a line uses has the one its trains arrive at and the one a
-/// train starting there leaves from, also straight after the line changes its kind of loop, before `derive`.
-fn assert_a_circles_first_stop_lists_both_its_platforms() {
-    use crate::track::net::LoopKind;
+/// T-8216: every list of the platforms a line uses has at a circle's first stop the one its trains arrive at, each way it
+/// runs, and never one a train could only start from; also straight after the line changes its kind of loop, before `derive`.
+fn assert_a_circle_lists_only_where_its_trains_stop() {
+    use crate::track::{net::{LoopKind, PathEntry}, platgoal::Aim};
+    type Plats = std::collections::BTreeSet<(u8, u8)>;
     let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, .. } = crate::track::wasm::test_util::scenes::ring_of_tracks(4);
     let mut add = |stops: &[u32], name: &str| {
         let l = a.new_line_id();
@@ -1327,20 +1328,52 @@ fn assert_a_circles_first_stop_lists_both_its_platforms() {
         l
     };
     let (ring, other) = (add(&[st_a, st_b, st_c, st_a], "Ring"), add(&[st_b, st_c], "Other"));
-    assert_eq!(a.set_line_one_way(ring, true), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(other, true), 0, "{}", a.issues());
 
-    let at_first = |plats: &[(u32, u8, u8)]| plats.iter().filter(|p| p.0 == st_a).map(|p| (p.1, p.2)).collect::<std::collections::BTreeSet<_>>();
-    let listed = at_first(a.w.net.line_plats(ring));
-    assert_eq!(listed.iter().map(|p| p.0).collect::<Vec<_>>(), [0, 1], "one platform each way");
-    let hint: Vec<(u32, u8, u8)> = a.line_platform_users(other).chunks(4).filter(|u| u[3] == ring as f64).map(|u| (u[0] as u32, u[1] as u8, u[2] as u8)).collect();
-    assert!(listed.is_subset(&at_first(&hint)), "{listed:?}, {hint:?}");
+    let at_first = |plats: &[(u32, u8, u8)]| plats.iter().filter(|p| p.0 == st_a).map(|p| (p.1, p.2)).collect::<Plats>();
+    let arrivals = |a: &TrackApi| a.w.net.line_runs(ring).iter().filter_map(|run| run.last()).map(|s| (s.node, s.side, s.place.unwrap())).collect::<Vec<_>>();
+    let check = |a: &TrackApi, ways: usize| {
+        let net = &a.w.net;
+        let stops = at_first(&arrivals(a));
+        assert_eq!(stops.len(), ways);
+        assert_eq!(at_first(net.line_plats(ring)), stops);
+        let d = net.line_data(ring).unwrap();
+        assert_eq!(at_first(&d.run_rules(net).plats), stops);
+        let hint: Vec<(u32, u8, u8)> = a.line_platform_users(other).chunks(4).filter(|u| u[3] == ring as f64).map(|u| (u[0] as u32, u[1] as u8, u[2] as u8)).collect();
+        assert_eq!(at_first(&hint), stops);
+    };
+    check(&a, 2);
 
+    // moving where the return arrives moves it in the lists, and leaves the platform it had to another line
+    assert_eq!(a.set_line_exact(ring, true), 0, "{}", a.issues());
+    let mut moved = a.w.net.line_data(ring).unwrap();
+    let was = *moved.circuit.runs()[1].last().unwrap();
+    let place = a.w.net.side_places(st_a, was.side).into_iter().find(|&p| Some(p) != was.place).unwrap();
+    let end = moved.circuit.runs()[1].len() - 1;
+    super::platforms::move_visit(&mut moved, (1, end), st_a, was.side, Some(place));
+    let way_in = |a: &TrackApi| *a.w.net.back_path(ring).unwrap().last().unwrap();
+    // how another line's train stands to the platforms the return had first and moved to
+    let aims = |a: &TrackApi, ins: [PathEntry; 2]| {
+        let uses = a.w.net.plat_uses(&[st_a]);
+        ins.map(|p| a.w.net.aimed_platform(&uses[0].1, st_a, was.side, p, Some(other)))
+    };
+    let had = way_in(&a);
+    assert_eq!(a.commit_line_edit(ring, moved, super::crossovers::EditKind::Add, false), 0, "{}", a.issues());
+    check(&a, 2);
+    let ins = [had, way_in(&a)];
+    assert_eq!(aims(&a, ins), [Aim::Aimed, Aim::Other]);
+    assert_eq!(a.undo(), 0);
+    check(&a, 2);
+    assert_eq!(aims(&a, ins), [Aim::Other, Aim::Aimed]);
+    assert_eq!(a.undo(), 0);
+
+    assert_eq!(a.set_line_one_way(ring, true), 0, "{}", a.issues());
+    check(&a, 1);
     let circle = a.w.net.line_data(ring).unwrap();
     for loop_kind in [LoopKind::Balloon, LoopKind::Circle] {
         a.w.net.put_line_with_service(ring, Some(LineData { loop_kind, ..circle.clone() }), false).unwrap();
         assert_eq!(a.w.net.line_plats(ring), a.w.net.line_places(ring as usize, true), "{loop_kind:?}");
-        assert_eq!(at_first(a.w.net.line_plats(ring)).len(), if loop_kind == LoopKind::Circle { 2 } else { 1 }, "{loop_kind:?}");
+        assert_eq!(at_first(a.w.net.line_plats(ring)).len(), 1, "{loop_kind:?}");
     }
 }
 

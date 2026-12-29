@@ -7,7 +7,7 @@ use std::ops::Range;
 use super::complexes::ComplexesOnce;
 use super::circuit::Circuit;
 use super::vias::HopVia;
-use super::net::{CycleInput, LineData, LineView, LoopKind, Network, PathEntry, RunRules};
+use super::net::{CycleInput, LineData, LineView, Network, PathEntry, RunRules};
 
 /// Whether a station-id slice forms a closed loop.
 pub fn stops_closed(s: &[u32]) -> bool {
@@ -1470,7 +1470,7 @@ impl LineData {
     pub fn run_rules(&self, net: &Network) -> RunRules {
         RunRules {
             ones: ones_of(net, self.circuit.runs()),
-            plats: net.runs_plats(&net.leaving(self.circuit.runs(), self.loop_kind, [&self.path, self.back.as_ref().map_or(&[], |b| &b.path)]), true),
+            plats: net.runs_plats(self.circuit.runs(), true),
         }
     }
 
@@ -1511,7 +1511,7 @@ fn own_rows<T>(run: &[T], station: impl Fn(&T) -> u32, node: impl Fn(&T) -> u32)
 }
 
 impl Network {
-    /// The `plats` view of `used` (`leaving`): `(node, side, place)` at stations with 2 or more platforms on that side.
+    /// The `plats` view of `used`: `(node, side, place)` at stations with 2 or more platforms on that side.
     /// `mid_batch`: inside `Op::Batch`, before `derive` rebuilds `stop_points` for a freshly split piece,
     /// `side_places` may be 0 for a while, so a by-track station with 3+ places counts as multi until then.
     pub(crate) fn runs_plats(&self, used: &Runs, mid_batch: bool) -> Vec<(u32, u8, u8)> {
@@ -1528,28 +1528,7 @@ impl Network {
     }
 
     pub(crate) fn line_places(&self, i: usize, mid_batch: bool) -> Vec<(u32, u8, u8)> {
-        self.runs_plats(&self.line_uses(i as u32), mid_batch)
-    }
-
-    /// Line `l`'s runs as every list of the platforms a line uses reads them: at a circle's first stop, the platform its
-    /// trains arrive at and the one a train starting there leaves from.
-    pub(crate) fn line_uses(&self, l: u32) -> Runs {
-        self.leaving(self.line_runs(l), self.line_kind[l as usize], self.stored_paths(l))
-    }
-
-    fn stored_paths(&self, l: u32) -> [&[PathEntry]; 2] {
-        [self.line_path(l), self.line_back[l as usize].as_ref().map_or(&[], |b| &b.path)]
-    }
-
-    /// `runs` with a circle's laps starting where trains leave their first stop, not where they arrive at it.
-    fn leaving(&self, runs: &Runs, kind: LoopKind, paths: [&[PathEntry]; 2]) -> Runs {
-        let mut runs = runs.clone();
-        for (run, path) in runs.iter_mut().zip(paths).filter(|(run, _)| kind != LoopKind::Balloon && exact_closed(run)) {
-            // (a broken line can still name a piece that is gone)
-            let starts = path.first().is_some_and(|&p| self.edge_ok(crate::track::net::path_edge(p)) && self.path_nodes(p).0 == run[0].node);
-            (run[0].side, run[0].place) = starts.then(|| self.start_stand(None, path)).flatten().unwrap_or((EXACT_ONLY, None));
-        }
-        runs
+        self.runs_plats(self.line_runs(i as u32), mid_batch)
     }
 
     fn rail_line(&self, i: usize) -> bool {
