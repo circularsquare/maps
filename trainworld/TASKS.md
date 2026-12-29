@@ -97,6 +97,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
+- T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track (taking, 2026-12-29, agent t8230)
+  - Context: 8800 (338535498), 12-29: red banner 'I5 branch off its spine, since opening: 30 places, worst line 59 Q, node 4609' (artifacts/trainworld/scratch/look8800-1229/boston-126.png). The same save on 2dd92a136 showed none. First suspect: T-8189 (radius of the first curve off a track). The held saves' run doesn't read I5.
+  - Goal: The save opens with no branch away from its track, and the held saves' run would have shown it
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -207,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
+- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines (taking, 2026-12-29, agent t8123)
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
 - T-8181 [P2] {L:other-modes} {waits:T-8214 on master (fleet_tests.rs) and T-8170 (networkEdges.ts, networkLines.ts)} A cable runs straight between its towers and stations
