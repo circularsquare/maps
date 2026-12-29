@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c134",
+      "text": "the first curve off a track is a little wider when you draw with corners or move a track's end, so it reaches the speed you picked and 20 km/h curves aren't refused",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8189",
+      "by": "t8189",
+      "at": "2026-12-29T00:28:25Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c133",
       "text": "an old save can switch lines with close stations to Metro when you open it",
       "edited": null,

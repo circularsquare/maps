@@ -1221,7 +1221,8 @@ impl TrackApi {
                 let leave = if ports.side[k] == 1 { h } else { h + PI };
                 // which of `v` this edit placed or moved, with its pre-edit radius (0 for new lead-ins)
                 let mut made: Vec<Option<f64>> = vec![None; v.len()];
-                let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind));
+                let scaled = net.frame().scaled();
+                let cap = edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind).max(min_centre_radius(d.kind.spec().min_radius, d.tracks.outer_off_m()));
                 if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
                     let (ox, oy) = (v[0].x - net.node_x[i], v[0].y - net.node_y[i]);
@@ -1235,11 +1236,12 @@ impl TrackApi {
                     let fdir = if side == 1 { heading(far) } else { heading(far) + PI };
                     let ends = [((x, y), net.node_level[i], leave, which), ((fx, fy), net.node_level[fi], fdir, 1 - which)]
                         .map(|(at, level, dir, w)| RailEnd::of_end(at, level, dir, d.shift[w as usize], w, scaled));
-                    let lead = |r: &RailEnd, t| lead_in_capped(r.x, r.y, r.level, r.dirs[0], t, scaled, cap);
                     let between: Vec<Pi> = v.iter().map(|p| p.at(Lv::GROUND)).collect();
-                    let far_lead = |t| lead(&ends[1], t).filter(|_| v.is_empty() && far_keep);
-                    let near_lead = |t| lead(&ends[0], t).filter(|_| keep);
-                    let (near, far) = end_leads(near_lead, far_lead, (ends[0].x, ends[0].y), (ends[1].x, ends[1].y), &between);
+                    let gets = [keep, v.is_empty() && far_keep];
+                    let [near_dir, far_dir] = [0, 1].map(|i| gets[i].then_some(ends[i].dirs[0]));
+                    let how = LeadHow { scaled, cap, full: true, street: None, between: R_CAP };
+                    let [near, far] = end_leads([&|_| near_dir, &|_| far_dir], [0, 1].map(|i| Pi::new(ends[i].x, ends[i].y, 0.0, ends[i].level)), &between, &how)
+                        .map(|l| l.map(|l| l.p));
                     if let Some(p) = far {
                         v.push(p.corner());
                         made.push(Some(0.0));

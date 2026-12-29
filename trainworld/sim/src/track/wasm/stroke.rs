@@ -622,33 +622,159 @@ pub(super) fn kk(scaled: bool, y: f64) -> f64 {
 /// The shortest leg either side of a joint between pieces of a stroke, m (T-244).
 pub(super) const MIN_JOINT_LEG: f64 = 20.0;
 
-/// The lead-ins at the two ends of a stretch, a and b (`at_a`, `at_b`: that end's lead-in toward a
-/// point), with the corners `between`. With none, an end the other lies straight ahead of gets no
+/// The shortest leg of a lead-in, m: on a shorter one the grid would turn the track off its heading.
+const MIN_LEAD: f64 = 0.5;
+
+/// How `end_leads` lays out its corners.
+pub(super) struct LeadHow {
+    pub scaled: bool,
+    /// The widest curve of a lead-in, ground m.
+    pub cap: f64,
+    /// Whether a curve of `cap` is laid wherever it fits; a crossover keeps its shorter lead-ins.
+    pub full: bool,
+    /// A street route's smallest curve, which each lead-in leaves room for (`tram_ends`).
+    pub street: Option<f64>,
+    /// The widest curve the corners between the ends can have, ground m.
+    pub between: f64,
+}
+
+/// A lead-in's corner, and whether it has the leg `LeadHow::cap`'s curve needs: `tighten_leads` would take back the
+/// room that has for rounding.
+#[derive(Clone, Copy)]
+pub(super) struct Lead {
+    pub p: Pi,
+    pub full: bool,
+}
+
+/// The lead-ins at the two `ends` of a stretch (`dirs`: the heading that end leaves on toward a point, none where it gets
+/// no lead-in), with the corners `between`. With none, an end the other lies straight ahead of gets no
 /// lead-in, and the other end's lead-in would then move its straight off the heading, a kink at the
 /// node (T-4152): such an end is aimed at the other's lead-in instead. When only one end gets a
 /// lead-in and no corner lies between, its second leg is an end leg (used whole by `geom::fit`), so
 /// a lead-in clamped by the shared-leg room stretches to the full-leg room (T-3353).
-pub(super) fn end_leads(at_a: impl Fn((f64, f64)) -> Option<Pi>, at_b: impl Fn((f64, f64)) -> Option<Pi>, a: (f64, f64), b: (f64, f64), between: &[Pi]) -> (Option<Pi>, Option<Pi>) {
-    if let (Some(f), Some(l)) = (between.first(), between.last()) {
-        return (at_a((f.x, f.y)), at_b((l.x, l.y)));
-    }
-    match (at_a(b), at_b(a)) {
-        (None, Some(q)) => match at_a((q.x, q.y)) {
-            Some(p) => (Some(p), Some(q)),
-            None => {
-                let q2 = stretch_lone_lead(b, a, q);
-                (None, Some(if at_a((q2.x, q2.y)).is_none() { q2 } else { q }))
+///
+/// T-8189: `how.cap`'s own curve comes first, wherever it fits and leaves no corner between a tighter curve.
+pub(super) fn end_leads(dirs: [&dyn Fn((f64, f64)) -> Option<f64>; 2], ends: [Pi; 2], between: &[Pi], how: &LeadHow) -> [Option<Lead>; 2] {
+    let at = ends.map(|e| (e.x, e.y));
+    let lead = |i: usize, toward: (f64, f64)| {
+        let dir = dirs[i](toward)?;
+        let p = lead_in_capped(at[i].0, at[i].1, ends[i].level, dir, toward, how.scaled, how.cap)?;
+        let (dist, delta) = off_heading(at[i], dir, toward);
+        let need = how.street.and_then(|r| full_lead(dist, delta, 1.02 * r * kk(how.scaled, at[i].1)));
+        let longer = need.filter(|&d| d <= dist && d > (p.x - at[i].0).hypot(p.y - at[i].1));
+        Some((longer.map_or(p, |d| along(ends[i], dir, d)), dir))
+    };
+    let mut got = match (between.first(), between.last()) {
+        (Some(f), Some(l)) => [lead(0, (f.x, f.y)), lead(1, (l.x, l.y))],
+        _ => [lead(0, at[1]), lead(1, at[0])],
+    };
+    if between.is_empty() {
+        for (i, j) in [(0, 1), (1, 0)] {
+            let (None, Some((q, dir))) = (got[i], got[j]) else { continue };
+            got[i] = lead(i, (q.x, q.y));
+            if got[i].is_none() {
+                let q2 = stretch_lone_lead(at[j], at[i], q);
+                if lead(i, (q2.x, q2.y)).is_none() {
+                    got[j] = Some((q2, dir));
+                }
             }
-        },
-        (Some(p), None) => match at_b((p.x, p.y)) {
-            Some(q) => (Some(p), Some(q)),
-            None => {
-                let p2 = stretch_lone_lead(a, b, p);
-                (Some(if at_b((p2.x, p2.y)).is_none() { p2 } else { p }), None)
-            }
-        },
-        pair => pair,
+            break;
+        }
     }
+    let mut out = got.map(|g| g.map(|(p, _)| Lead { p, full: false }));
+    if !how.full {
+        return out;
+    }
+    let leg = |i: usize, dir: f64, toward: (f64, f64), shared: bool| full_leg(at[i], dir, toward, how.cap * kk(how.scaled, at[i].1), shared);
+    let fits = |i: usize, dir: f64, toward: (f64, f64), shared: bool| {
+        leg(i, dir, toward, shared).filter(|l| l.1).map(|l| Lead { p: along(ends[i], dir, l.0), full: true })
+    };
+    match got {
+        _ if !between.is_empty() => {
+            let radii = |l: &[Option<Lead>; 2]| {
+                let corner = |l: Option<Lead>| l.map(|l| Pi { radius: if l.full { how.cap } else { 0.0 }, ..l.p });
+                let verts: Vec<Pi> = [ends[0]].into_iter().chain(corner(l[0])).chain(between.iter().copied()).chain(corner(l[1])).chain([ends[1]]).collect();
+                geom::fit_shape(&verts, how.scaled, how.between.max(how.cap)).radius
+            };
+            for (i, next) in [between[0], between[between.len() - 1]].into_iter().enumerate() {
+                let Some(l) = got[i].and_then(|(_, dir)| fits(i, dir, (next.x, next.y), true)) else { continue };
+                let mut with = out;
+                with[i] = Some(l);
+                let (now, was) = (radii(&with), radii(&out));
+                let own = if i == 0 { 1 } else { now.len() - 2 };
+                // (a next corner of a set radius can take more than half the way; the map's scale may take 0.3%)
+                if now[own] >= 0.997 * how.cap && (0..now.len()).all(|k| k == own || now[k] >= was[k] - 1e-6) {
+                    out = with;
+                }
+            }
+        }
+        [Some((p, dir_a)), Some((q, dir_b))] => {
+            // each corner's curve turns toward the other corner, so they settle in turn
+            let (dir, mut p) = ([dir_a, dir_b], [p, q]);
+            for _ in 0..12 {
+                let (was, mut fit) = (p, [false; 2]);
+                for i in 0..2 {
+                    let Some((d, ok)) = leg(i, dir[i], (p[1 - i].x, p[1 - i].y), true) else { return out };
+                    (p[i], fit[i]) = (along(ends[i], dir[i], d), ok);
+                }
+                if (0..2).all(|i| (p[i].x - was[i].x).hypot(p[i].y - was[i].y) <= QUANT) {
+                    return if fit == [true; 2] { p.map(|p| Some(Lead { p, full: true })) } else { out };
+                }
+            }
+        }
+        [Some((_, dir)), None] | [None, Some((_, dir))] => {
+            let i = usize::from(got[0].is_none());
+            if let Some(l) = fits(i, dir, at[1 - i], false).filter(|l| lead(1 - i, (l.p.x, l.p.y)).is_none()) {
+                out[i] = Some(l);
+            }
+        }
+        [None, None] => {}
+    }
+    out
+}
+
+/// The point `d` along heading `dir` from `end`, at its level.
+fn along(end: Pi, dir: f64, d: f64) -> Pi {
+    Pi::new(end.x + dir.cos() * d, end.y + dir.sin() * d, 0.0, end.level).quantised()
+}
+
+/// How far `toward` is from `at`, and the angle (0 to PI) it lies off heading `dir`.
+fn off_heading(at: (f64, f64), dir: f64, toward: (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (toward.0 - at.0, toward.1 - at.1);
+    (dx.hypot(dy), geom::wrap(dy.atan2(dx) - dir).abs())
+}
+
+/// T-8189: how far along its heading a curve of radius `r` has its corner, once it turns to a point `dist` away at angle
+/// `delta` off the heading. None where the point is inside that curve. (`leg = r tan(turn / 2)`, and the way on from the
+/// corner gives `tan(turn / 2)` too.)
+fn full_lead(dist: f64, delta: f64, r: f64) -> Option<f64> {
+    let (a, h) = (dist * delta.cos(), dist * delta.sin());
+    let root = dist * dist - 2.0 * r * h;
+    let over = a + root.max(0.0).sqrt();
+    (root >= 0.0 && over > 0.0).then(|| r * h / over)
+}
+
+/// T-8144: what a corner rounded one grid step to the side can take from the leg `t` of a curve of radius `r`: each leg
+/// gets that much more, or the curve would not fit. The curve itself moves by about a millimetre.
+fn rounding_room(t: f64, r: f64) -> f64 {
+    ((t * t + 2.0 * r * QUANT).sqrt() - t) / 2.0
+}
+
+/// The leg `full_lead` gives, with room for rounding where there is any, and whether it fits: no longer than what
+/// `geom::fit` gives its corner of the way on, half of it where another corner has a share.
+fn full_leg(at: (f64, f64), dir: f64, toward: (f64, f64), r: f64, shared: bool) -> Option<(f64, bool)> {
+    let (dist, delta) = off_heading(at, dir, toward);
+    let t = full_lead(dist, delta, r)?;
+    let most = if shared {
+        lead_half_room(dist, delta)
+    } else if delta < PI / 2.0 {
+        dist / (2.0 * delta.cos())
+    } else {
+        f64::INFINITY
+    };
+    let roomy = full_lead(dist, delta, r * (1.0 + rounding_room(t, r) / t)).map_or(t, |d| d.min(most).max(t));
+    let leg = roomy.max(MIN_LEAD);
+    Some((leg, leg <= most))
 }
 
 /// Pull lead-in PIs back along their leave headings so each end's curve starts right at its node
@@ -777,13 +903,9 @@ pub(super) fn tangent_arc(x: f64, y: f64, level: Lv, level_to: Lv, dir: f64, to:
     let (radius, turn) = if r <= rc {
         (r, 2.0 * a)
     } else {
-        // T-8144: what a corner rounded one grid step to the side can take from a leg of `t`: each leg gets that much
-        // more, or the cap's curve would not fit. The curve itself moves by about a millimetre.
         let turn = turn_of(rc);
         let half = (turn / split(turn) / 2.0).tan();
-        let t = rc * half;
-        let more = ((t * t + 2.0 * rc * QUANT).sqrt() - t) / 2.0;
-        let radius = (rc + more / half).min(r);
+        let radius = (rc + rounding_room(rc * half, rc) / half).min(r);
         (radius, turn_of(radius))
     };
     let n = split(turn) as usize;
@@ -912,7 +1034,7 @@ pub(super) fn lead_in_capped(x: f64, y: f64, level: Lv, dir: f64, toward: (f64, 
     // that would force a tight curve (< HSR_MIN_RADIUS) it opens up to `lead_half_room` (L1 = L2 / 2; T-3353).
     let k = kk(scaled, y);
     let cap_d = cap * k * (delta / 2.0).tan();
-    let d0 = cap_d.min(0.3 * dist).max(0.5);
+    let d0 = cap_d.min(0.3 * dist).max(MIN_LEAD);
     let turn = (dist * delta.sin()).atan2(dist * delta.cos() - d0);
     let r0 = d0 / (turn / 2.0).tan();
     let d = if d0 < cap_d - 0.01 && r0 < 1.05 * HSR_MIN_RADIUS * k {
