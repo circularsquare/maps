@@ -28,6 +28,7 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { Alert, Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type Links } from "./MareyChart";
+import { onGrid } from "./mareyMeet";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
 import { moveKey, pendingMove } from "../../game/trainMove";
@@ -881,14 +882,14 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
             win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick}
-            exact={exact} adding={adding}
+            exact={exact} adding={adding} weekendAt={isWeekendAt}
             onAddAt={onAddAt ? (gameSec) => {
-              const local = (((Math.round((gameSec + shift) / 15) * 15) % DAY) + DAY) % DAY;
+              const local = ((Math.round(onGrid(gameSec, shift) + shift) % DAY) + DAY) % DAY;
               onAddAt(dir, local, isWeekendAt(gameSec));
             } : undefined}
             onDragMove={onDragMove ? (run, dep, newDep) => {
               const fromSec = ((Math.round(dep + shift) % DAY) + DAY) % DAY;
-              const toSec = (((Math.round((newDep + shift) / 15) * 15) % DAY) + DAY) % DAY;
+              const toSec = ((Math.round(onGrid(newDep, shift) + shift) % DAY) + DAY) % DAY;
               pendingMove.value = null;
               onDragMove(run, fromSec, toSec, isWeekendAt(dep));
             } : undefined} />
