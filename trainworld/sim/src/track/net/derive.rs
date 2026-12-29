@@ -587,37 +587,31 @@ impl Network {
         }))
     }
 
-    fn find_crossings(&mut self, e: u32, f: u32, changed: &mut Vec<[f64; 3]>) {
-        for c in self.crossings_of(e, f) {
-            changed.push([c.x, c.y, self.crossing_trams(e, f) as f64]);
-            self.crossings.push(c);
-        }
-    }
-
-    /// Where pieces `e` and `f` cross without a level between them, their tracks as the layout at hand has them.
-    pub(super) fn crossings_of(&self, e: u32, f: u32) -> Vec<Crossing> {
+    pub(super) fn find_crossings(&mut self, e: u32, f: u32, changed: &mut Vec<[f64; 3]>) {
         // The matching axis and exact mark position must be independent of which side was edited.
         let (e, f) = (e.min(f), e.max(f));
         let (ie, i_f) = (e as usize, f as usize);
         if self.edge_sep[ie] && self.edge_sep[i_f] {
-            return vec![];
+            return;
         }
         // Before `lies_on`: some crossovers, as their joins name them, run a constant half spacing beside their host.
         if e != f && self.crossover_pair_exempt(e, f) {
-            return vec![];
+            return;
         }
         if self.lies_on(e, f) {
             let s1 = self.edge_len[ie] / 2.0;
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
             let (s2, _) = self.project(f, x, y);
             let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
-            return vec![Crossing { e1: e, s1, e2: f, s2, x, y, kind: CrossKind::Overlap }];
+            changed.push([x, y, self.crossing_trams(e, f) as f64]);
+            self.crossings.push(Crossing { e1: e, s1, e2: f, s2, x, y, kind: CrossKind::Overlap });
+            return;
         }
         let mut hits = vec![];
         let moved = cross::same_copy(self.edge_pieces(e), self.edge_pieces(f));
         cross::intersect_alignments(self.edge_pieces(e), moved.as_deref().unwrap_or(self.edge_pieces(f)), e == f, &mut hits);
         if hits.is_empty() {
-            return vec![];
+            return;
         }
         let shared: Vec<u32> = self.piece_nodes(e)
             .filter(|&n| e != f && (n == self.edge_a[i_f] || n == self.edge_b[i_f] || self.dedges.bp_hosts.get(&n) == Some(&f)))
@@ -655,7 +649,7 @@ impl Network {
             candidates.push((Crossing { e1: e, s1, e2: f, s2, x, y, kind }, false, own));
         }
         if candidates.is_empty() {
-            return vec![];
+            return;
         }
         // Several rails can confirm the same crossing, but one rail hit cannot confirm two.
         for (s, t, _, x, y) in self.rail_hits(e, f) {
@@ -669,7 +663,12 @@ impl Network {
                 }
             }
         }
-        candidates.into_iter().filter(|(_, confirmed, own)| *confirmed && !own).map(|(c, ..)| c).collect()
+        for (c, confirmed, own) in candidates {
+            if confirmed && !own {
+                changed.push([c.x, c.y, self.crossing_trams(e, f) as f64]);
+                self.crossings.push(c);
+            }
+        }
     }
 
     /// The chainages on `e` where other track crosses it (no platform may stand there), each with that track. An overlap crosses

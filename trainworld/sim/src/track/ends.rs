@@ -356,20 +356,20 @@ impl Network {
             }
             if !mend.is_empty() { mends.push(mend); }
         }
-        // No edit is refused over a planned branch's join or one apart before it: a mend its checks would find a fault with is
-        // left out. Mostly all of them pass at once.
+        // No edit is refused for a curve too tight at a planned branch's join or one apart before it: that mend is left out.
+        // Mostly all of them pass at once.
         let with = |laid: &LaidEnds, mends: &[Vec<TrackAt>]| {
             let mut all = laid.clone();
             all.tracks.extend(mends.iter().flatten());
             all
         };
         let all = with(&laid, &mends);
-        if mends.is_empty() || !self.laid_faulty(&laid, &all) {
+        if mends.is_empty() || !self.laid_tight(&all) {
             return all;
         }
         for mend in mends {
             let more = with(&laid, &[mend]);
-            if !self.laid_faulty(&laid, &more) { laid = more; }
+            if !self.laid_tight(&more) { laid = more; }
         }
         laid
     }
