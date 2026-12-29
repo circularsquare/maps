@@ -1,5 +1,7 @@
 # T-3836 plan: station and line names of a real network in the player's language
 
+**Call made mid-build, 12-29 11:50 (orchestrator, to t3836):** Reviewed by Neon: the model is right, two faults to fix, each with a test (artifacts/trainworld/review/t3836-T-3836-final-20261229114647758970-neon.md). (1) No branch for Russian: shorten every language's route name the same way, without pick_name, in real_names.py itself (t8248 still owns realauto.py; you may import its ARROW). (2) A name splits into end stations only when both sides are stops of the line; 'Osaka - Kobe Line' with only Osaka a stop is a name of its own. Then write the six scratch cities again, say which names changed, run the same tests and gates, and report in 8 lines. No rebase.
+
 **Settled after the check (world data, 12-29; T-3836-check.md). Where the text below differs, this holds.**
 - **A doesn't wait for T-8248.** `real_names.py` takes a line's name apart itself: a code in front, then "first - last" or one station, then " express". It must work on today's names and on T-8248's. The line below that says `save_service` already does this is wrong for master.
 - **A names file is optional in `cmd_resave`**: no file beside the source save means none is copied, with a line in the output; a file with a row that finds no station or line stops it.
