@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
 
 ## Interface
-- T-3744 [P3] {L:fares} Fare per stop made (taking, 2026-12-29, agent t3744)
+- T-3744 [P3] {L:fares} Fare per stop made
   - Context: Anita signed off 12-01 on design in notes/T-3744.md (signed Fare per stop, step ~0.01, default 0, intermediate stops across modes/zones, base floor before transfers, under Transfer fare); held post-0.5.
   - Goal: Build signed Fare per stop in the advanced fares panel per notes/T-3744.md.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md; notes/T-3744.md
@@ -324,9 +324,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
-- T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once (taking, 2026-12-29, agent t8242)
-  - Context: Exact stops, mouse still on a platform circle: press Shift and the tag keeps saying Remove the stop at this platform, but the click adds a waypoint. After a mouse move the tag is right. The tag is worked out only on mouse move (app/src/map/tools.ts:562 reads shiftKey from that event). Seen in play 12-29, on 8800 too.
-  - Goal: The tag always says what a click does now
+- T-8245 [P3] {L:track-simplify} Delete only offers track that is drawn there
+  - Context: Where Delete finds no drawn track it falls back to the piece's centre line (app/src/map/toolDelete.ts:73, 99), so between widely spread tracks, beside an island platform for example, it can offer a piece where nothing is drawn. Read in the code 12-29, not seen in play. Measuring with railAt for every tool but Station would fix it.
+  - Goal: Delete's hover and click take only what is drawn under the pointer
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
