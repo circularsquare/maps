@@ -1901,7 +1901,7 @@ pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
 #[cfg(test)]
 pub(crate) use spread::{CLEAR_OTHER_M, SPREAD_OPEN_CLEAR_M};
-pub(crate) use spread::{add_part, split_parts, Before, Covered, HeldMoved, LaidWith, Room, Shown, SpreadAsk, StationEdit};
+pub(crate) use spread::{add_part, split_parts, Before, Covered, HeldMoved, Room, Shown, Sides, SpreadAsk, StationEdit};
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
 mod keeps;
