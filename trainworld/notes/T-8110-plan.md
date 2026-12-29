@@ -1,0 +1,4 @@
+# T-8110 plan
+
+**Call made mid-build, 12-28 22:22 (orchestrator, to t8110):** World data, 12-28 22:35: one finding of the review, settled as a plan change. The new Yogyakarta row (WAHI) would count the city's air traffic twice: the old airport Adisutjipto (WARJ) is still marked as scheduled in OurAirports and has no row, so the pass keeps its 2018 count (4,215,311 boardings). Append a 15th row at the end of pipeline/airport_passengers.csv, in the same form as the others: ID,WARJ,JOG,WARJ,Adisutjipto,126812,2024,'Directorate General of Civil Aviation's figure for 2024 as Wikipedia's Adisutjipto Airport page gives it, read 2026-12-28 (https://en.wikipedia.org/wiki/Adisutjipto_Airport)'. The WAHI row stays. Check that WARJ stands once in the table, that enrich_airports.published() finds it with 63,406 boardings for 2024, and that pipeline/test_turkey.py passes. The plan's count of 14 rows becomes 15. Nothing else changes. Report 'Code written', under 12 lines.
+
