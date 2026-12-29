@@ -1,8 +1,8 @@
 [
   {
-    "id": "a-2026-12-28-61",
-    "title": "Train type picker on lines that lost their tram, monorail, maglev or cable stops?",
-    "text": "Lines will keep their mode when you remove their stops. So a tram line whose last tram stop is gone, with only train stations left, stays a tram line, and today nothing lets a player turn it back into a train line. May the train type picker (Train, Metro, Intercity, High speed) also show on such a line, with nothing selected? The same for a line with no stops left. No new text. I'd say yes.",
+    "id": "a-2026-12-28-70",
+    "title": "Try tonight's 8800 build",
+    "text": "Test, no hurry, on http://localhost:8800/trainworld/ (6b973f982, 22:35): a branch or crossover dragged off climbing track; the headway shown on a loop line both ways round; typing the number of tracks or platforms; a bus stop across from another one on a wide road; a long trip inside one country (20% more riders).",
     "since": "2026-12-28",
     "by": "orch11",
     "role": "main"
