@@ -1240,6 +1240,26 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
         assert_eq!(a.undo(), 0);
     }
 
+    // A platform of a new station goes in where a click on the station puts it, the waypoint too: the line's trains go round
+    // twice then, and the platform is pinned in the list that already says so.
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[st_b, st_c, st_d, st_b], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    let west = test_util::scenes::piece_near(&a, -2000.0, 700.0);
+    assert_eq!(a.add_line_via(l, west, 0, 0.37), 0, "{}", a.issues());
+    let line = |a: &TrackApi| (a.w.net.line_stops(l).to_vec(), a.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx)).collect::<Vec<_>>(), a.line_broken(l));
+    assert_eq!(line(&a), (vec![st_b, st_c, st_d, st_b], vec![(0, (st_b, st_c), 0)], false));
+    assert_eq!(a.toggle_stop(l, st_a), 0, "{}", a.issues());
+    let by_station = line(&a);
+    assert_eq!(by_station, (vec![st_b, st_a, st_d, st_c, st_b, st_a, st_d, st_c, st_b], vec![(0, (st_a, st_d), 1)], false));
+    assert_eq!(a.undo(), 0);
+    for (side, place) in [(0, 1), (1, 0)] {
+        assert_eq!(a.platform_stop(l, st_a, side, place), 0, "{}", a.issues());
+        assert_eq!(line(&a), by_station, "platform {side}/{place}");
+        assert_eq!(a.undo(), 0);
+    }
+
     // An open line that loses its first or last stop keeps the waypoints past it, on the hop that leaves the new end.
     let (mut t, l, stops, middle) = detour_line();
     let [a, x1, x2, b] = stops;
