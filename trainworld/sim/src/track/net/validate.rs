@@ -328,10 +328,27 @@ impl Network {
             })
     }
 
+    /// Whether laying the ends `laid` again would bend a track tighter than `check_edge` allows, where it isn't yet.
+    pub(crate) fn laid_tight(&self, laid: &crate::track::ends::LaidEnds) -> bool {
+        let tight = |net: &Network, e: u32| {
+            let min_r = net.edge_kind[e as usize].spec().min_radius;
+            let mut out = vec![];
+            net.tight_track(e, &geom::at_least(net.fit_shape(&net.edge_line(e).v), min_r), min_r, &mut out);
+            out
+        };
+        let mut layout = self.spread_all();
+        self.ease_over(&mut layout, laid);
+        let pieces: std::collections::BTreeSet<u32> = laid.tracks.iter().map(|t| t.0 >> 1).collect();
+        pieces.into_iter().any(|e| {
+            let was = tight(self, e);
+            self.in_layout(layout.clone(), |net| tight(net, e)).iter().any(|i| !was.contains(i))
+        })
+    }
+
     /// Any track more than half a standard pitch inside its piece's centre line must keep `min_r` itself.
     fn tight_track(&self, e: u32, f: &geom::Fit, min_r: f64, out: &mut Vec<Issue>) {
         let recs = self.edge_recs[e as usize].recs();
-        let has_eases = !self.edge_recs[e as usize].eases().is_empty();
+        let has_eases = !self.eases_laid(e).as_deref().unwrap_or_else(|| self.edge_recs[e as usize].eases()).is_empty();
         let mut s0 = 0.0;
         for (i, p) in f.pieces.iter().enumerate() {
             let s1 = s0 + p.len;

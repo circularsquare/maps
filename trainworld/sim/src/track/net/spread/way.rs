@@ -16,7 +16,12 @@ pub(super) struct Leg {
     pub(super) at: f64,
     /// Metres of the way on this piece.
     pub(super) len: f64,
+    /// The planned joint partway along the piece that the way enters it at, and the one that ends it (`Network::leg`).
+    pub(super) joints: [Option<u32>; 2],
 }
+
+/// A track of a piece, from the planned joint and in the direction a way enters it, or None from the piece's end.
+type TrackPart = (u32, usize, Option<(u32, bool)>);
 
 #[derive(Default)]
 pub(super) struct Way {
@@ -89,8 +94,8 @@ fn t6570_lost_merge_caps_only_the_last_continuation() {
     let [a, j, b] = [0.0, 1000.0, 2000.0].map(|x| node(&mut w, x, 0.0, 0));
     let wide = edge_with(&mut w, a, j, &[], 0, Tracks::new(4), true).unwrap();
     let narrow = edge(&mut w, j, b, &[], 0).unwrap();
-    let approach = |slot| Leg { piece: wide, slot, leaves: false, from: 972.0, fwd: true, at: 0.0, len: 28.0 };
-    let target = Leg { piece: narrow, slot: 0, leaves: false, from: 0.0, fwd: true, at: 28.0, len: 1000.0 };
+    let approach = |slot| Leg { piece: wide, slot, leaves: false, from: 972.0, fwd: true, at: 0.0, len: 28.0, joints: [None; 2] };
+    let target = Leg { piece: narrow, slot: 0, leaves: false, from: 0.0, fwd: true, at: 28.0, len: 1000.0, joints: [None; 2] };
     let arm = |legs| Way { legs, admitted: true, ..Way::default() };
     for (main, sibling) in [(true, false), (false, false), (false, true)] {
         let mut straight = WayOut { main: arm(vec![approach(1)]), branches: vec![arm(vec![target])] };
@@ -121,6 +126,9 @@ fn t6570_lost_merge_caps_only_the_last_continuation() {
 }
 
 impl Leg {
+    fn id(&self) -> TrackPart {
+        (self.piece, self.slot, self.joints[0].map(|n| (n, self.fwd)))
+    }
     /// The piece's chainage `w` m along the way (the platforms' end is 0).
     pub(super) fn chain(&self, w: f64) -> f64 {
         if self.fwd { self.from + (w - self.at) } else { self.from - (w - self.at) }
@@ -136,13 +144,47 @@ impl Leg {
 }
 
 impl Network {
+    /// The way along track `slot` of `piece` from chainage `from`, `at` m on, to the piece's end or the first planned joint
+    /// where another track joins this one: Construct cuts the piece there.
+    fn leg(&self, piece: u32, slot: usize, from: f64, fwd: bool, at: f64, leaves: bool) -> Leg {
+        let len = if fwd { self.edge_len[piece as usize] - from } else { from }.max(0.0);
+        let cuts = self.edge_recs[piece as usize].blueprint_nodes();
+        let on = cuts.iter().find(|b| b.chainage() == from).map(|b| b.node);
+        let mut leg = Leg { piece, slot, leaves, from, fwd, at, len, joints: [on, None] };
+        let joins = |n: u32| {
+            let pairs = self.node_at(n);
+            let track = |i: usize| (pairs.ends[i].edge, pairs.ends[i].slot) == (piece, slot);
+            (0..pairs.ends.len()).filter(|&i| track(i)).any(|i| pairs.conn[i].iter().any(|&j| !track(j) && !self.is_crossover_single(pairs.ends[j].edge)))
+        };
+        // (nearest first: the joints past the one that ends the way are never looked at)
+        for i in 0..cuts.len() {
+            let b = &cuts[if fwd { i } else { cuts.len() - 1 - i }];
+            let d = if fwd { b.chainage() - from } else { from - b.chainage() };
+            if d > 0.0 && d < len && joins(b.node) {
+                (leg.len, leg.joints[1]) = (d, Some(b.node));
+                break;
+            }
+        }
+        leg
+    }
+
+    /// The ways on from where `g` ends, along the tracks joined to its track there.
+    fn legs_ahead(&self, g: &Leg) -> Vec<Leg> {
+        let n = g.joints[1].unwrap_or_else(|| self.end_node(g.piece, g.fwd as u32));
+        let (pairs, here) = (self.node_at(n), (g.piece, g.fwd as usize, g.slot));
+        let end = |i: usize| (pairs.ends[i].edge, pairs.ends[i].w, pairs.ends[i].slot);
+        let Some(i) = (0..pairs.ends.len()).find(|&i| end(i) == here) else { return vec![] };
+        pairs.conn[i].iter().map(|&j| end(j)).filter(|&x| !self.is_crossover_single(x.0) && !self.shift_at(n, here, x))
+            .map(|(e, w, slot)| self.leg(e, slot, self.port_s(n, e << 1 | w as u32), w == 0, g.at + g.len, false)).collect()
+    }
+
     fn walk_legs(
         &self,
         way: &mut Way,
         allow: impl Fn(u32, usize) -> bool,
         other_hit: impl Fn(&Leg) -> Option<Stop>,
         reach: f64,
-        seen: &mut std::collections::HashSet<(u32, usize)>,
+        seen: &mut std::collections::HashSet<TrackPart>,
         pending: &mut Vec<Leg>,
     ) -> Stop {
         loop {
@@ -155,24 +197,19 @@ impl Network {
             }
             let at = g.at + g.len;
             if at >= reach { return Stop::Hard(reach); }
-            let mut next = self.joined_ends(g.piece, g.fwd as usize, g.slot);
-            next.retain(|&x| !self.is_crossover_single(x.0) && !self.holds_own_shift((g.piece, g.fwd as usize, g.slot), x));
+            let mut next = self.legs_ahead(&g);
             let loose = next.is_empty();
-            next.retain(|&(piece, _, slot)| allow(piece, slot));
+            next.retain(|g| allow(g.piece, g.slot));
             if next.is_empty() {
                 return if loose { Stop::Loose(at) } else { Stop::Hard(at) };
             }
             let fork = next.len() > 1;
-            next.retain(|&(piece, _, slot)| seen.insert((piece, slot)));
-            let legs = next.into_iter().map(|(piece, which, slot)| {
-                let len = self.edge_len[piece as usize];
-                Leg { piece, slot, fwd: which == 0, from: if which == 0 { 0.0 } else { len }, at, len, leaves: false }
-            });
-            if fork || legs.len() == 0 {
-                pending.extend(legs);
+            next.retain(|g| seen.insert(g.id()));
+            if fork || next.is_empty() {
+                pending.extend(next);
                 return Stop::Loose(at);
             }
-            way.legs.extend(legs);
+            way.legs.extend(next);
         }
     }
 
@@ -243,7 +280,7 @@ impl Network {
             }
         };
         let reach = if allowed.is_none() { out.main.legs[first].at + 4.0 * full + SPREAD_OPEN_CLEAR_M } else { f64::INFINITY };
-        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(|g| (g.piece, g.slot)).collect();
+        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(Leg::id).collect();
         let mut pending = Vec::new();
         let allow = |piece: u32, slot: usize| allowed.is_none_or(|a| a.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key));
         let stop = self.walk_legs(&mut out.main, allow, |g| other_hit(g, 0.0), reach, &mut seen, &mut pending);
@@ -251,8 +288,10 @@ impl Network {
             let start = g.at;
             let mut arm = Way { legs: vec![g], admitted: true, ..Way::default() };
             let end = self.walk_legs(&mut arm, allow, |leg| other_hit(leg, start), reach, &mut seen, &mut pending);
-            arm.profile = Some(profile(start, end)?);
+            let fit = profile(start, end);
+            arm.profile = fit.as_ref().ok().copied();
             out.branches.push(arm);
+            fit?;
         }
         Ok(stop)
     }
@@ -271,8 +310,8 @@ impl Network {
         self.pushed_legs(&way.main.legs, reach, 1).map(|g| g.piece).collect()
     }
 
-    /// A turnout's diamond can lie beyond a joint. An arm storing its own shift still
-    /// belongs to the fork even though the push stops there.
+    /// A turnout's diamond can lie beyond a joint. An arm with its own shift still belongs to the fork even though the push
+    /// stops there: one it stores, or one Construct lays at its end because the track it leaves is pushed there.
     pub(super) fn spread_siblings(&self, pushes: &[Push]) -> impl Fn(u32, u32) -> bool {
         use std::collections::{HashMap, HashSet};
         let mut arms: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
@@ -287,9 +326,11 @@ impl Network {
                 let pairs = nodes.entry(n).or_insert_with(|| self.node_at(n));
                 for (i, x) in pairs.ends.iter().enumerate() {
                     if !pushed.contains(&(x.edge, x.slot)) { continue; }
+                    let (key, s, len) = (self.edge_recs[x.edge as usize].recs()[x.slot].key, self.port_s(n, x.edge << 1 | x.w as u32), self.edge_len[x.edge as usize]);
+                    let moves = pushes.iter().any(|p| (p.piece, p.key) == (x.edge, key) && push_at(p, s, len).out() > crate::track::ends::MEET_M);
                     let next = pairs.conn[i].iter().map(|&j| pairs.ends[j])
                         .filter(|y| pushed.contains(&(y.edge, y.slot))
-                            || !self.is_crossover_single(y.edge) && self.shift_at(n, (x.edge, x.w, x.slot), (y.edge, y.w, y.slot)));
+                            || !self.is_crossover_single(y.edge) && (moves || self.shift_at(n, (x.edge, x.w, x.slot), (y.edge, y.w, y.slot))));
                     let mut probe = next.clone();
                     if let Some(first) = probe.next() {
                         if probe.any(|y| y.edge != first.edge) {
@@ -327,12 +368,13 @@ impl Network {
 
     /// Under a platform the push owns the entire shift. Only the end entered by the walk
     /// should lose its copy, including on tracks pushed beside the platform tracks.
-    pub(crate) fn covered_shift_ends(&self, n: u32) -> LaidEnds {
+    /// `planned`: under its planned sides too.
+    pub(crate) fn covered_shift_ends(&self, n: u32, planned: bool) -> LaidEnds {
         let mut laid = LaidEnds::default();
         let Some((e, mid)) = self.anchor_of(n) else { return laid };
         let mut keys = self.anchor_keys(n, e);
         keys.retain(|&k| self.node_platforms(n).any(|(_, p)| matches!(p.at(),
-            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && key == k && face_laid(face))));
+            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && key == k && (planned || face_laid(face)))));
         if keys.is_empty() { return laid; }
         let half = self.platform_len(n) as f64 / 2.0;
         let Some(sides) = self.platform_walk_from(e, mid, &keys, half, self.over_crossovers(n)) else { return laid };
@@ -406,45 +448,35 @@ impl Network {
         let mut pending = vec![];
         let mut current = 0;
         // A fork can reach several slots on one piece. Reserve each track once, even in a loop.
-        let mut visited = std::collections::HashSet::from([(e, slot)]);
-        let mut leaves = false;
-        let (mut p, mut slot, mut from, mut fwd, mut at) = (e, slot, s, fwd, 0.0);
+        let mut visited = std::collections::HashSet::from([(e, slot, None)]);
         let through = if !self.spreads_known { Through::PastTurnout } else { Through::PastCrossover };
+        let mut g = self.leg(e, slot, s, fwd, 0.0, false);
         loop {
-            let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
-            way.legs.push(Leg { piece: p, slot, from, fwd, at, len, leaves });
-            at += len;
+            way.legs.push(g);
+            let at = g.at + g.len;
             if at < reach {
-                let end = fwd as usize;
-                let here = (p, end, slot);
-                let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
-                if let Some((o, which, s)) = self.track_step(p, end, slot, through)
-                    .filter(|&x| movable(x.0, x.2) && !self.holds_own_shift(here, x) && visited.insert((x.0, x.2)))
+                let (p, end) = (g.piece, g.fwd as usize);
+                let here = (p, end, g.slot);
+                let over = if g.fwd { g.from - self.edge_len[p as usize] } else { -g.from }.max(0.0);
+                if let Some((o, which, s)) = self.track_step(p, end, g.slot, through)
+                    .filter(|&x| g.joints[1].is_none() && movable(x.0, x.2) && !self.holds_own_shift(here, x) && visited.insert((x.0, x.2, None)))
                 {
-                    leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
-                    (p, slot, fwd) = (o, s, which == 0);
-                    from = if fwd { over } else { self.edge_len[o as usize] - over };
+                    let leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
+                    g = self.leg(o, s, if which == 0 { over } else { self.edge_len[o as usize] - over }, which == 0, at, leaves);
                     continue;
                 }
-                let n = self.end_node(p, end as u32);
                 way.ended = true;
-                if self.platform_len(n) == 0 && !self.is_loose_end(p, end, slot) {
-                    let pairs = self.node_at(n);
-                    if let Some(i) = pairs.ends.iter().position(|x| (x.edge, x.w, x.slot) == (p, end, slot)) {
-                        for &j in &pairs.conn[i] {
-                            let x = &pairs.ends[j];
-                            if movable(x.edge, x.slot) && !self.is_crossover_single(x.edge) && !self.holds_own_shift(here, (x.edge, x.w, x.slot)) && visited.insert((x.edge, x.slot)) {
-                                pending.push((x.edge, x.slot, x.w == 0, self.port_s(n, x.edge << 1 | x.w as u32), at, current));
-                                way.ended = false;
-                            }
+                if g.joints[1].is_some() || self.platform_len(self.end_node(p, end as u32)) == 0 && !self.is_loose_end(p, end, g.slot) {
+                    for x in self.legs_ahead(&g) {
+                        if movable(x.piece, x.slot) && visited.insert(x.id()) {
+                            pending.push((x, current));
+                            way.ended = false;
                         }
                     }
                 }
             }
-            let Some((next, track, forward, start, dist, parent)) = pending.pop() else { return out };
-            (p, slot, fwd, at) = (next, track, forward, dist);
-            from = start;
-            leaves = false;
+            let Some((next, parent)) = pending.pop() else { return out };
+            g = next;
             out.branches.push(Way { parent, admitted: true, ..Way::default() });
             current = out.branches.len();
             way = out.branches.last_mut().unwrap();

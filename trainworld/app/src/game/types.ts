@@ -492,21 +492,17 @@ export interface MovePlanNode {
   slotOffs: number[];
 }
 
-export interface MovePlanAnchor {
-  id: NodeId;
-  root: number;
-  off: boolean;
+export interface MovePlanAnchor extends MovePlanNode {
   piece: EdgeId;
   mid: number;
-  /** pack metres */
-  x: number;
-  y: number;
-  level: Level;
-  heading: number;
-  platformLen: number;
-  slotOffs: number[];
   /** its platform way as the plan lays it (`TrackApi.platform_way`'s layout), pack metres; empty when none */
   way: Float64Array;
+}
+
+export type HeldBox = (MovePlanNode | MovePlanAnchor) & { faces: number[]; beside?: [number | null, number | null] };
+export interface HeldOverlay {
+  rails: Map<EdgeId, PlaneRails>;
+  boxes: HeldBox[];
 }
 
 export interface MovePlanView {
@@ -545,8 +541,8 @@ export interface WorldView {
   canRedo: boolean;
   /** T-4864: pending geometry moves for built track and stations; absent when empty */
   movePlan?: MovePlanView;
-  /** T-7230: held unbuilt stations' planned rails, keyed by station spread node then piece id (pack metres); absent when empty */
-  heldRails?: ReadonlyMap<NodeId, ReadonlyMap<EdgeId, PlaneRails>>;
+  /** Built rails and boxes as Construct will lay them, by held station. */
+  heldRails?: ReadonlyMap<NodeId, HeldOverlay>;
 }
 
 // ---------- selection ----------

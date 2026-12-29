@@ -194,7 +194,8 @@ and follows the blueprint width on planned single and double track.
   A new smooth bend starts from 80 m, in proportion to the sideways move above 6 m. The room at
   the ends and the platforms constrain it. See [track-and-service.md](track-and-service.md) "Where tracks
   are drawn" and "Platforms take room" for the joins and the two equal curves of each S.
-  A held spread shows the future rails in blueprint blue. The built rails stay put until Construct.
+  Where platforms wait for Construct because they would move built track, planned track, planned stations and waiting
+  lines are drawn where Construct will lay them, and built track where it is now, with its future rails in blueprint blue.
   The station box spans its tracks. On hover the station tool's box already allows for the push
   (`preview_station_pick`), while the arrow ends point at the tracks where they are now.
   A bare double draws as one stroke at its middle with its gap as lanes unless its tracks run ways of

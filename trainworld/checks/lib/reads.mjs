@@ -448,7 +448,7 @@ export const STATE = {
     const { slotLines, pointAlong, trackAt, SLOP_PX, trackUnder, tool } = window.tw;
     const tw = window.tw, ov = tw.overlay, m = tw.map, w = tw.world.value, tk = tw.tools, n = tk?.pickNet ?? tw.renderer?.net;
     // (snap sets the tool's alternatives as a pointer move would; a read leaves them as they were)
-    const taken = tool.peek() === 'select' ? (px, py) => trackAt(ov, px, py) : (px, py, [lng, lat]) => {
+    const taken = tool.peek() === 'select' || tool.peek() === 'blueprint' ? (px, py) => trackAt(ov, px, py) : (px, py, [lng, lat]) => {
       const alts = tk.alts;
       try {
         const s = tk.snap(px, py, { lng, lat });

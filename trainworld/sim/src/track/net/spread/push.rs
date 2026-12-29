@@ -41,6 +41,12 @@ impl Push {
     pub(crate) fn throat(&self) -> (f64, f64) {
         (self.s[0] - self.l[0] - SPREAD_CLEAR_M, self.s[1] + self.l[1] + SPREAD_CLEAR_M)
     }
+
+    /// Whether a platform from `lo` to `hi` on its track lies over it.
+    pub(crate) fn is_under(&self, lo: f64, hi: f64) -> bool {
+        let (a, b) = self.throat();
+        hi > a + 1e-6 && lo < b - 1e-6
+    }
 }
 
 /// T-5088, T-5089: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s` on a piece

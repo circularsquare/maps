@@ -12,7 +12,8 @@
 //!   issue kinds.
 //! - I6: a joint's stored track pairs meet on the track, and rails that meet are joined.
 //! - I7: a piece's ramps are in order, inside it, and end at its b node's level (`heights::broken`).
-//! - I8: on a piece a station pushes tracks of, each rail runs straight on to the piece's ends (`push_end_breaks`).
+//! - I8: on a piece a station pushes tracks of, each rail runs straight on to the piece's ends, and past a push that stops
+//!   inside it with no curve (`push_end_breaks`).
 //!
 //! I0, I3, I4, I6, I7 and I8 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time
 //! (`line_breaks`). I8 also reads every pushed piece once when a game opens.
@@ -21,6 +22,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 
+use super::ends::LEAD_M;
 use super::geom::{self, Lv};
 use super::heights;
 use super::net::{add_part, path_edge, split_parts, Issue, Network, PathEntry, PlatformAt, Push, Spreads, StationData, StationEdit};
@@ -34,7 +36,7 @@ pub const RAIL_KEPT_M: f64 = 0.01;
 pub const HEIGHT_KEPT_M: f64 = 0.05;
 /// I8: how far inside a piece's end its rails are read, past the drift a push's stored end is allowed (`reaches_end`), m.
 const END_INSIDE_M: f64 = 0.1;
-/// I8: how far a rail may shift between there and the end, ground m.
+/// I8: how far a rail may shift between there and the end, or over the place a push stops, ground m.
 const END_JUMP_M: f64 = 0.5;
 /// I3: points per track of each piece sampled before an edit.
 const SAMPLES: usize = 5;
@@ -103,7 +105,7 @@ pub fn note_dead(d: u32) {
 
 /// I8 on the pieces an edit may have moved the rails of (`Derived::rails`).
 pub(crate) fn note_push_ends(net: &Network, rails: &[u32]) {
-    net.push_end_breaks(rails.iter().copied()).into_iter().for_each(note);
+    net.push_end_breaks(rails.iter().copied()).into_iter().chain(net.push_join_breaks(rails)).for_each(note);
 }
 
 /// The breaks noted since the last call, and how many more were not kept.
@@ -302,9 +304,32 @@ impl Network {
                         out.push(Break { inv: "I8", line: NONE, node: self.end_node(e, w), detail: format!("piece {e} track {} shifts {jump:.2} m at its end", r.key) });
                     }
                 }
+                for (o, p) in track_pushes(&spreads, e, r.key) {
+                    for s in (0..2).filter(|&w| p.l[w] <= 0.0).map(|w| p.s[w]).filter(|s| (END_INSIDE_M..len - END_INSIDE_M).contains(s)) {
+                        let jump = rail.off_at(s - END_INSIDE_M).gap(rail.off_at(s + END_INSIDE_M)).abs();
+                        if jump >= END_JUMP_M {
+                            out.push(Break { inv: "I8", line: NONE, node: *o, detail: format!("piece {e} track {} shifts {jump:.2} m at {s:.0} m", r.key) });
+                        }
+                    }
+                }
             }
         }
         out
+    }
+
+    /// I8's breaks at the joins of those of `pieces` a station pushes tracks of: two pieces of 2+ tracks, joined and apart.
+    /// Not looked at as a game opens: a join a save has apart is mended by the next edit there (`stale_ends`).
+    pub fn push_join_breaks(&self, pieces: &[u32]) -> Vec<Break> {
+        let spreads = self.spread_all();
+        let nodes: std::collections::BTreeSet<u32> = pieces.iter().filter(|e| spreads.pieces.contains(e)).flat_map(|&e| {
+            let planned = self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node);
+            [self.end_node(e, 0), self.end_node(e, 1)].into_iter().chain(planned)
+        }).collect();
+        let joins: Vec<[u32; 3]> = nodes.into_iter().flat_map(|n| self.conns_at(n).iter().map(move |&(a, b)| [n, a, b])).collect();
+        self.unmet_joins(&joins, LEAD_M).into_iter().map(|([node, ..], [a, b], _)| {
+            let gap = self.rail_gap_at_join(node, [a, b]);
+            Break { inv: "I8", line: NONE, node, detail: format!("piece {} track {} and piece {} track {} are joined {gap:.2} m apart", a.0 >> 1, a.1, b.0 >> 1, b.1) }
+        }).collect()
     }
 
     fn rail_points(&self, e: u32, spreads: &Spreads, out: &mut Vec<RailPoint>) {

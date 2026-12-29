@@ -104,7 +104,7 @@ impl Network {
     pub(super) fn seam_choice(&self, way: &Way, stop: Stop, dp: f64, fwd: bool, ask: SpreadAsk<'_>, full: f64, least: f64) -> (Ahead, bool) {
         match stop {
             Stop::Station { dist, node, piece, key, span } => {
-                let d = ask.beside.map_or_else(|| self.station_track_shift(node, piece, key, ask.planned),
+                let d = ask.beside.map_or_else(|| self.station_track_shift(node, piece, key, ask),
                     |batch| batch.shifts.get(&(self.spread_node(node), piece, key)).copied().unwrap_or_default());
                 let leg = way.legs.iter().find(|g| g.piece == piece).unwrap();
                 if (d - leg.signed(dp, fwd)).abs() < EVEN_M {
@@ -247,7 +247,7 @@ impl Network {
                 for (leg, g) in way.legs.iter().enumerate() {
                     if g.at >= c.stop.dist() - 1e-6 { break; }
                     if arm != 0 || leg != 0 {
-                        targets.entry((g.piece, g.slot, g.fwd)).or_insert_with(Vec::new).push(Entrant {
+                        targets.entry((g.piece, g.slot, g.fwd, g.joints[0])).or_insert_with(Vec::new).push(Entrant {
                             claim: ci, arm, leg, prev: *prev, target: *g, push: g.signed(c.dp, c.side == 1),
                         });
                     }
@@ -290,16 +290,16 @@ impl Network {
 
     fn joint_distance(&self, prev: &Leg, next: &Leg) -> f64 {
         // The receiving rail may already have an ease onto one of the incoming tracks.
-        let pos = |g: &Leg, end: bool, laid: bool| {
-            let s = if end { self.edge_len[g.piece as usize] } else { 0.0 };
+        let pos = |g: &Leg, end: bool, joint: Option<u32>, laid: bool| {
+            let s = joint.map_or(if end { self.edge_len[g.piece as usize] } else { 0.0 }, |n| self.port_s(n, g.piece << 1));
             let (x, y, h) = geom::pos_at(self.edge_pieces(g.piece), s);
             let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
             let off = if laid { self.track_laid_at(g.piece, key, s) } else { self.track_own(g.piece, key) };
             let o = off.own_line_m() * self.k_at(y);
             (x - h.sin() * o, y + h.cos() * o)
         };
-        let (x, y) = pos(prev, prev.fwd, false);
-        let (u, v) = pos(next, !next.fwd, true);
+        let (x, y) = pos(prev, prev.fwd, prev.joints[1], false);
+        let (u, v) = pos(next, !next.fwd, next.joints[0], true);
         (x - u).hypot(y - v)
     }
 }

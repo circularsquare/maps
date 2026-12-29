@@ -1607,6 +1607,8 @@ pub struct Network {
     busways_planned: std::cell::Cell<bool>,
     /// T-5170: flat index over stored `Station::spread` pushes (`spread_all`), rebuilt lazily in O(pushes).
     spread_index: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,
+    /// What Construct will store there for the platforms waiting for it. Never saved, and only drawing reads it.
+    held: spread::HeldSpreads,
     /// What a hover on this network has worked out so far. Dropped wherever `StopMemo` is.
     pub(in crate::track) hover: super::hover::Hover,
     /// T-5170: whether stored station spreads are populated (true for new networks and saves with `LSS1`; false for
@@ -1901,7 +1903,7 @@ pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
 #[cfg(test)]
 pub(crate) use spread::{CLEAR_OTHER_M, SPREAD_OPEN_CLEAR_M};
-pub(crate) use spread::{add_part, split_parts, Before, Covered, Room, SpreadAsk, StationEdit};
+pub(crate) use spread::{add_part, split_parts, Before, Covered, Had, HeldMoved, Room, Shown, SpreadAsk, StationEdit, Turns};
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
 mod keeps;

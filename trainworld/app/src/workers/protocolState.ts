@@ -270,6 +270,7 @@ export interface ClockNode {
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];
+  plannedFrame?: { slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
   /** T-5092, T-4998: a home-piece station's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit
    * 0 left and bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for
    * each laid edge's use (0 both, 1 board, 2 alight), for drawing platform strips, one-platform boxes and edge marks */
@@ -696,8 +697,8 @@ export interface ClockState {
   rows?: boolean;
   /** T-4864: pending geometry moves for built track and stations, with the rails they lay (`TrackApi.move_plan_rows`); absent when empty */
   movePlanRows?: Float64Array;
-  /** T-7230: held stations' planned rails (`TrackApi.held_rails_rows`); absent when nothing to update */
-  heldRailsRows?: Float64Array;
+  /** Built rails and boxes moved by held stations (`TrackApi.held_rails_rows`); absent when nothing to update */
+  heldPatch?: ReturnType<typeof import("./heldRails").parseHeldRails>;
   /** the draw anchor its local units are relative to (T-307, map/geo.ts) */
   anchor?: { lng: number; lat: number; version: number };
 }
@@ -737,9 +738,10 @@ export const tracksLook = (was: number, now: number): number | undefined => ((wa
 /** T-4214 stage C: the records the edits since the last state read touched, as the model has them right after an edit
  * (workers/clockPatch.ts): rows as the next state's, each live edge's points in local units at draw anchor `anchor`
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */
-/** `movePlanRows`: the pending moves `pts` were read with, undefined for none; absent where the patch has no points. */
+/** `movePlanRows`: the pending moves `pts` were read with, undefined for none; absent where the patch has no points.
+ * `heldPatch`: the waiting station pushes the edits reached, as the next state brings them. */
 /** `lines`: the paths of lines whose path the edits moved (a station on their track splits an edge), as their rows have them */
-export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; draw?: (DrawnEdge | null)[]; movePlanRows?: Float64Array; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
+export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; draw?: (DrawnEdge | null)[]; movePlanRows?: Float64Array; heldPatch?: ClockState["heldPatch"]; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
 export interface PatchLine { id: number; path: number[]; back?: number[]; broken?: true; ok?: boolean; running?: boolean }
 /** T-4145: what an applied edit changed, as the page draws it (ids are the ones drawn now unless said); every part optional */
 export interface EditWord {

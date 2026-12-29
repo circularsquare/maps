@@ -364,7 +364,7 @@ pub(super) fn node_flags(n: &Network, v: u32) -> NodeFlags {
         return NO_FLAGS;
     }
     let station = n.is_station(v);
-    let [left, right] = if station { n.station_beside(v) } else { [None; 2] }.map(beside_cm);
+    let [left, right] = if station { n.as_drawn(Shown::Station(v), |n| n.station_beside(v)) } else { [None; 2] }.map(beside_cm);
     [(n.platform_len(v) > 0 && n.station_off(v)) as u32, (station && n.station_named(v)) as u32, (station && !n.station_own(v).is_empty()) as u32, n.station_one_code(v) as u32, n.one_platform(v) as u32, if station { n.station_fare(v) } else { 0 }, if station { n.station_upgrades(v) as u32 } else { 0 }, left, right]
 }
 

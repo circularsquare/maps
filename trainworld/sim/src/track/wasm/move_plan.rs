@@ -680,51 +680,15 @@ impl TrackApi {
                         continue;
                     }
                     n_nodes += 1;
-                    let ni = n as usize;
-                    let offs = net.station_slot_offs(n);
-                    out.extend([
-                        n as f64,
-                        root as f64,
-                        off as u8 as f64,
-                        net.node_x[ni],
-                        net.node_y[ni],
-                        net.node_level[ni].levels(),
-                        net.node_heading[ni],
-                        net.platform_len(n) as f64,
-                        offs.len() as f64,
-                    ]);
-                    out.extend(offs);
+                    station_row(net, &mut out, n, root, off, None);
                 }
                 for (&m, &(root, off)) in &anchor_group {
                     if !net.node_ok(m) {
                         continue;
                     }
-                    let Some((piece, mid)) = net.anchor_of(m) else { continue };
+                    let Some(anchor) = net.anchor_of(m) else { continue };
                     n_anchors += 1;
-                    let mi = m as usize;
-                    let (x, y, heading) = if net.edge_ok(piece) {
-                        geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize]))
-                    } else {
-                        (net.node_x[mi], net.node_y[mi], net.node_heading[mi])
-                    };
-                    let offs = net.station_slot_offs(m);
-                    out.extend([
-                        m as f64,
-                        root as f64,
-                        off as u8 as f64,
-                        piece as f64,
-                        mid,
-                        x,
-                        y,
-                        net.node_level[mi].levels(),
-                        heading,
-                        net.platform_len(m) as f64,
-                        offs.len() as f64,
-                    ]);
-                    out.extend(offs);
-                    let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(m), &net.anchor_keys(m, piece), net.over_crossovers(m));
-                    out.push(way.len() as f64);
-                    out.extend(way);
+                    station_row(net, &mut out, m, root, off, Some(anchor));
                 }
                 let rails = super::polylines::rail_polylines_in(net, &drawn);
                 out.push(rails.len() as f64);
@@ -743,101 +707,73 @@ impl TrackApi {
         .unwrap_or_default()
     }
 
-    /// Blueprint rail polylines of held stations (`station_planned`), as Construct lays them.
-    /// Empty `(edges, nodes)` does a full pass (at load); otherwise checks held stations on or near `edges` and touched `nodes`.
-    /// Layout: empty when nothing to update, else `[full (1/0), per station: node_id, rails_len, ...rail_polylines_in]`.
-    /// A station with `rails_len == 0` tells the page's per-station cache to drop it.
-    pub fn held_rails_rows(&mut self, edges: &[u32], nodes: &[u32]) -> Vec<f64> {
-        let is_held = |net: &Network, sn: u32| net.node_ok(sn) && net.station_planned(sn) && !net.station_off(sn);
+    /// [full, pieces, (piece, length, packed rails)..., boxes, (node, length, box)...,
+    /// (station, piece count, piece ids..., box count, node ids...)...].
+    /// Empty inputs request all groups. An empty station entry drops it from the page.
+    pub fn held_rails_rows(&self, edges: &[u32], nodes: &[u32]) -> Vec<f64> {
         let full = edges.is_empty() && nodes.is_empty();
-        let mut held: BTreeSet<u32> = BTreeSet::new();
-        let mut drop: BTreeSet<u32> = BTreeSet::new();
-        {
-            let net = &self.w.net;
-            if full {
-                for n in 0..net.node_count() as u32 {
-                    if is_held(net, n) {
-                        held.insert(net.spread_node(n));
-                    }
-                }
-            } else {
-                let mut add_if_held = |m: u32| {
-                    let sn = net.spread_node(m);
-                    if is_held(net, sn) {
-                        held.insert(sn);
-                    }
-                };
-                for m in net.anchors_touching(edges) {
-                    add_if_held(m);
-                }
-                for &e in edges {
-                    if !net.edge_ok(e) {
-                        continue;
-                    }
-                    let ends = [net.edge_a[e as usize], net.edge_b[e as usize]];
-                    for m in net.platforms_on(e, 0.0).into_iter().map(|p| p.node).chain(ends) {
-                        add_if_held(m);
-                    }
-                }
-                for m in net.stations_near(edges) {
-                    add_if_held(m);
-                }
-                for m in net.spread_all().owners_on(edges) {
-                    add_if_held(m);
-                }
-                for &n in nodes {
-                    if net.node_ok(n) {
-                        let sn = net.spread_node(n);
-                        if sn != n {
-                            drop.insert(n);
-                        }
-                        if is_held(net, sn) {
-                            held.insert(sn);
-                        } else {
-                            drop.insert(sn);
-                        }
-                    } else {
-                        drop.insert(n);
-                    }
-                }
-                drop.retain(|n| !held.contains(n));
-            }
-        }
-        if !full && held.is_empty() && drop.is_empty() {
+        let net = &self.w.net;
+        let held = net.held_reads(edges, nodes);
+        if !full && held.is_empty() {
             return vec![];
         }
-        let mut out = vec![full as u8 as f64];
-        for sn in held {
-            let (active, off) = self.w.net.held_members(sn, None);
-            let Some(pushes) = self.w.net.active_held_pushes(&active, &off, sn, None) else {
-                if !full {
-                    out.extend([sn as f64, 0.0]);
-                }
-                continue;
-            };
-            let stored: Vec<_> = active.iter().flat_map(|&m| self.w.net.stored_spread(m)).copied().collect();
-            let drawn: Vec<u32> = pushes.iter().chain(stored.iter()).map(|p| p.piece).collect();
-            if !Network::pushes_differ(&stored, &pushes) || drawn.is_empty() {
-                if !full {
-                    out.extend([sn as f64, 0.0]);
-                }
-                continue;
-            }
-            let ops = crate::track::world::cluster_spread_ops(&self.w.net, sn, &active, pushes);
-            let inv = if ops.is_empty() { None } else { self.w.sketch(Op::Batch(ops), false).ok() };
-            let rails = super::polylines::rail_polylines_in(&self.w.net, &drawn);
-            if let Some(inv) = inv {
-                self.w.unsketch(inv);
-            }
-            if !rails.is_empty() || !full {
-                out.extend([sn as f64, rails.len() as f64]);
-                out.extend(rails);
-            }
+        let pieces: BTreeSet<_> = held.values().flat_map(|(ids, _)| ids.iter().copied()).collect();
+        let mut out = vec![full as u8 as f64, pieces.len() as f64];
+        // A patch containing only drops needs no layout.
+        for e in pieces {
+            let rails = net.in_construct_layout(|net| super::polylines::held_tracks(net, e));
+            out.extend([e as f64, rails.len() as f64]);
+            out.extend(rails);
         }
-        for n in drop {
-            out.extend([n as f64, 0.0]);
+        let stations: BTreeSet<_> = held.values().flat_map(|(_, boxes)| boxes.iter().copied()).collect();
+        out.push(stations.len() as f64);
+        for n in stations {
+            let frame = self.planned_platform_box(n);
+            out.extend([n as f64, frame.len() as f64]);
+            out.extend(frame);
+        }
+        for (station, (ids, boxes)) in held {
+            out.extend([station as f64, ids.len() as f64]);
+            out.extend(ids.into_iter().map(f64::from));
+            out.push(boxes.len() as f64);
+            out.extend(boxes.into_iter().map(f64::from));
         }
         out
+    }
+
+    /// A built station's blueprint sides need the same frame as its future box.
+    pub fn planned_platform_box(&self, node: u32) -> Vec<f64> {
+        let faces = self.station_faces_as(node, !self.w.net.station_off(node));
+        self.w.net.in_construct_layout(|net| held_box(net, node, faces))
+    }
+}
+
+fn held_box(net: &Network, n: u32, faces: Vec<u8>) -> Vec<f64> {
+    let anchor = net.anchor_of(n);
+    let mut out = vec![anchor.is_some() as u8 as f64, faces.len() as f64];
+    out.extend(faces.into_iter().map(f64::from));
+    out.extend(net.station_beside(n).map(|d| d.unwrap_or(f64::NAN)));
+    station_row(net, &mut out, n, net.spread_node(n), false, anchor);
+    out
+}
+
+fn station_row(net: &Network, out: &mut Vec<f64>, n: u32, root: u32, off: bool, anchor: Option<(u32, f64)>) {
+    let i = n as usize;
+    out.extend([n as f64, root as f64, off as u8 as f64]);
+    if let Some((piece, mid)) = anchor {
+        out.extend([piece as f64, mid]);
+    }
+    let (x, y, heading) = match anchor {
+        Some((piece, mid)) if net.edge_ok(piece) => geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize])),
+        _ => (net.node_x[i], net.node_y[i], net.node_heading[i]),
+    };
+    let offs = net.station_slot_offs(n);
+    out.extend([x, y, net.node_level[i].levels(), heading, net.platform_len(n) as f64, offs.len() as f64]);
+    out.extend(offs);
+    if let Some((piece, mid)) = anchor {
+        let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(n), &net.anchor_keys(n, piece), net.over_crossovers(n));
+        out.push(way.len() as f64);
+        out.extend(way);
     }
 }
 

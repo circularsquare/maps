@@ -348,6 +348,15 @@ impl TrackApi {
         let ex_first = self.route_express_first;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         let drawing = kept.is_some().then(|| Drawing::new(&self.w.net, &op));
+        fn cuts_of(op: &Op, out: &mut Vec<(u32, u32, f64)>) {
+            match op {
+                Op::Batch(v) => v.iter().for_each(|o| cuts_of(o, out)),
+                Op::Split { edge, s, new_edge, .. } => out.push((*edge, *new_edge, *s)),
+                _ => {}
+            }
+        }
+        let mut cuts = vec![];
+        cuts_of(&op, &mut cuts);
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
         let (r, route_drawn) = self.trial_drawn(
@@ -368,7 +377,7 @@ impl TrackApi {
                 }
                 (crosses, ways, slot_ways, drawing.map(|d| d.read(&w.net)))
             },
-            |net| {
+            |net| net.in_layout_with_new(&all_pieces, &cuts, |net| {
                 let drawn = if all_pieces.is_empty() { Drawn::default() } else { preview_route_pieces(net, &all_pieces) };
                 if express {
                     return (drawn, true, vec![]);
@@ -376,7 +385,7 @@ impl TrackApi {
                 let rows = start_rows(net, &pieces);
                 let off = drawn_off_line(net, &pieces, &rows);
                 (drawn, off, rows)
-            },
+            }),
         );
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
@@ -918,15 +927,16 @@ pub(super) fn start_offset(row: &[f64], s: f64) -> LineOff {
 fn start_rows(net: &Network, pieces: &[u32]) -> Vec<f64> {
     let Some(&e) = pieces.first().filter(|&&e| net.edge_ok(e)) else { return vec![] };
     let i = e as usize;
-    let recs = &net.edge_recs[i];
-    if !recs.eases().iter().any(|r| r.d_m()[0] != LineOff::ZERO) || net.edge_kind[i].is_busway() {
+    let laid = net.eases_laid(e);
+    let eases = laid.as_deref().unwrap_or_else(|| net.edge_recs[i].eases());
+    if !eases.iter().any(|r| r.d_m()[0] != LineOff::ZERO) || net.edge_kind[i].is_busway() {
         return vec![];
     }
     let mut rows = Vec::with_capacity(net.edge_tracks[i] as usize * START_ROW);
     for t in net.piece_tracks(e) {
         let rail = net.track_rail(t);
         rows.push(rail.own.own_line_m());
-        let ramp = recs.eases().iter().find(|r| r.key == rail.key && r.d_m()[0] != LineOff::ZERO);
+        let ramp = eases.iter().find(|r| r.key == rail.key && r.d_m()[0] != LineOff::ZERO);
         rows.extend(ramp.map_or([0.0; 4], |r| [r.d_m()[0].own_line_m(), r.pos_m()[0], r.len_m()[0], r.shape.code() as f64]));
     }
     rows

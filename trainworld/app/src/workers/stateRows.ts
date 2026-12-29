@@ -152,6 +152,8 @@ export class StateRows {
   work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: 0, left: 0, busWhy: "", foldMs: 0, takeMs: 0 };
   /** T-4291: what each read changed, numbered (workers/rowLog.ts): the post takes it instead of comparing every row */
   readonly log = new RowLog();
+  // A waiting side or a distant curve can change without changing the station row.
+  private overlayTouched?: ReturnType<typeof touchedIds>;
   /** T-4291: the read in progress (from `begin` to the end of `lines`): per kind the ids whose row in the list is another
    * object or is gone, and whether ids came, went or moved in order; `readAll` for a read that walked every record */
   private chg: [Set<number>, Set<number>, Set<number>] = [new Set(), new Set(), new Set()];
@@ -256,7 +258,7 @@ export class StateRows {
   private commit() {
     if (!this.reading) return;
     this.reading = false;
-    this.log.add(this.readAll, this.chg, this.ord);
+    this.log.add(this.readAll, this.chg, this.ord, this.overlayTouched);
   }
 
   /** A kept model node's row (not a bus stop's). */
@@ -353,6 +355,7 @@ export class StateRows {
     const walk = all || linesAll;
     const R = this.regions;
     const t = all ? undefined : touchedIds(touched);
+    this.overlayTouched = t;
     // T-4291: otherwise the model is asked for the records the edits touched alone, and the regions move by them: it lists
     // every record whose numbers an edit moves, those it works out again included (an edge's ends, a run of single track's
     // ways and their ends: `Network::derive`); what the lines move is found below (notes/T-4291.md "What names a change")

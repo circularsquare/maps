@@ -10,8 +10,8 @@ import type { ClockLine, ClockState } from "./protocol";
 import { lineStatus } from "./clockPatchLines";
 import { ROW_FIGS_STRIDE } from "./infoRows";
 import { backPathOf } from "../map/runRows";
-import { parseHeldRails, parseMovePlan } from "../map/movePlan";
-import type { PlaneRails } from "./railPolylines";
+import { parseMovePlan } from "../map/movePlan";
+import type { HeldOverlay } from "../game/types";
 import { letterOf } from "../game/lineLetter";
 import { PERIODS } from "../game/periods";
 
@@ -52,7 +52,7 @@ let lastLines: LineInput[] = [];
 let lastNodeRows: readonly object[] = [];
 let lastNodeMap = new Map<number, TrackNode>();
 /** T-7230: held unbuilt stations' planned rails, keyed by station spread node, updated per change set and rebuilt at load. */
-let lastHeldRails = new Map<number, Map<number, PlaneRails>>();
+let lastHeldRails = new Map<number, HeldOverlay>();
 export function sameObjects<T>(a: readonly T[], b: readonly T[]): boolean {
   if (a === b) return true;
   if (a.length !== b.length) return false;
@@ -616,18 +616,15 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       lastNodeMap = nodes;
     }
   }
-  const parsedHeld = s.heldRailsRows?.length ? parseHeldRails(s.heldRailsRows) : null;
-  let heldRails = s.touched?.all || parsedHeld?.full ? new Map<number, Map<number, PlaneRails>>() : lastHeldRails;
+  const parsedHeld = s.heldPatch;
+  let heldRails = s.touched?.all || parsedHeld?.full ? new Map<number, HeldOverlay>() : lastHeldRails;
   if (parsedHeld?.entries.size) {
     let copied = heldRails !== lastHeldRails;
-    for (const [id, byPiece] of parsedHeld.entries) {
-      if (byPiece && byPiece.size > 0) {
-        if (!copied) { heldRails = new Map(heldRails); copied = true; }
-        heldRails.set(id, byPiece);
-      } else if (heldRails.has(id)) {
-        if (!copied) { heldRails = new Map(heldRails); copied = true; }
-        heldRails.delete(id);
-      }
+    for (const [id, overlay] of parsedHeld.entries) {
+      if (!overlay && !heldRails.has(id)) continue;
+      if (!copied) { heldRails = new Map(heldRails); copied = true; }
+      if (overlay) heldRails.set(id, overlay);
+      else heldRails.delete(id);
     }
   }
   if (keep) lastHeldRails = heldRails;

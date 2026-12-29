@@ -28,7 +28,7 @@ import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import { effect } from "@preact/signals";
 import { kAtY, simplifyLine, toLocal } from "./geo";
-import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
+import { isNodeInMovePlan, movePlanStationAt, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { drawnEach, midOf, dragTrack, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
@@ -653,7 +653,12 @@ export class BlueprintBox {
     if (!n || !w) return none;
     const hits: BpPicked[] = [];
     if (this.map.getZoom() >= STATIONS_ZOOM) {
-      const i = this.overlay.renderer.stationAt(x, y, (a, b) => this.overlay.toScreen(a, b), SLOP_PX);
+      const r = this.overlay.renderer, project = (a: number, b: number) => this.overlay.toScreen(a, b);
+      if (!hidden.blueprints && r.movePlanStCount > 0) {
+        const station = movePlanStationAt(r.movePlanStSrc, r.movePlanStIds, x, y, project, r.stationStyle, SLOP_PX);
+        if (station >= 0) hits.push({ edges: [], stations: [station] });
+      }
+      const i = r.stationAt(x, y, project, SLOP_PX);
       if (i >= 0) hits.push({ edges: [], stations: [Number(n.stationIds[i])] });
     }
     const at = this.overlay.screenToLocal(x, y), cur = bpPicked.peek();
