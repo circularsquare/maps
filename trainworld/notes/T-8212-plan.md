@@ -13,9 +13,11 @@ not show that" / "lets make the 1km reference ring aroudn the station as you pla
   (`game/trainTypes.ts`) puts every mode it doesn't name into `rail`. So cable car, monorail and rubber-tired metro share the train's, and maglev shares high speed's.
 - Rule: **one default per mode**, `TransitMode` (`game/transitModes.ts`). Train, Metro and Intercity stay one, since they are picks on one line. `headwayKind`
   becomes a table over `TransitMode`, checked by the typecheck, so a new mode can't fall into the train's again; it takes the mode from `LINE_TYPE_OF` and `modeOfLineType`.
-- Saved keys stay for the five (`train` is `rail`, `hsr` is `fast`) and gain `monorail`, `rubberTyred`, `maglev`, `cable`. `cleanNewHeadways` already drops
-  what it doesn't know, so an older build opens the game. Check `game/sharedSave.ts`'s own test of the field.
-- Readers: `railKind` and the new line's `wanted` (`workers/clockEdits.ts` 200, 428), `lineKind` (`game/newHeadway.ts`), `KIND_TITLE` (`ui/inspector/schedule.tsx`).
+- Saved keys stay for the five (`train` is `rail`, `hsr` is `fast`) and gain `monorail`, `rubberTyred`, `maglev`, `cable`. An older build opens such a game from its own
+  saves (`cleanNewHeadways` drops what it doesn't know) but refuses it as a shared save (`game/sharedSave.ts` 72 takes only the keys it knows). Accepted: only a page
+  not reloaded since the update is an older build. This build opens every older save, own or shared.
+- Readers: `railKind` and the new line's `wanted` (`workers/clockEdits.ts` 200, 428), `withKindHeadways` and `copyLine` there, `newLineRows` (`workers/clockDemand.ts` 750),
+  `lineKind` (`game/newHeadway.ts`), `KIND_TITLE` (`ui/inspector/schedule.tsx`).
 - No conversion: a default already set stays the train's (or high speed's), and the four new ones start unset, as in a new game. In her own game the train
   default now holds the cable's headways; she sets it again from a train line.
 
@@ -23,19 +25,26 @@ not show that" / "lets make the 1km reference ring aroudn the station as you pla
 - Cause [R]: `TRAIN_VS` (`map/rendererShaders.ts`, "T-2186: half full at seats") fills to half at the seats, to the end at the rated load, then a second band to
   crush. A cabin is 10/240 of a car, so it counts as 1.8 seats and 6.7 rated, and 3 riders fill 62%.
 - Rule: a cabin's riders all sit, so its gauge is riders over 10, straight. 3 of 10 fills 30%. Full keeps the red edge. `cabin` is already a variable in that shader.
+- One function beside `capacity` in `game/boarding.ts` gives a line's vehicle its room, `vehicleRoom(st)`: seats, rated and crush as now, and all three 10 for a line of type `"cabin"`. The train
+  panel (`ui/inspector/TrainInspector.tsx`) takes it, so 3 or 7 of 10 says "Seats free" (now "Standing" and "Crowded") and the bar has no marks in it. Its `state` asks for full first,
+  or 10 of 10 would say "Seats free".
 - Trains, trams, buses and boats keep theirs. The trip model's crowding stays as it is too (it starts at 1,400 riders an hour each way on a cable).
 
 ## 3. Uneven riders
 - Cause [R]: riders arrive evenly, so every cabin 12 s apart takes the same share.
-- **One number a trip, for show only**: in `readBoardHour` (`game/boarding.ts`) or right after it, where the hour's trips are known too, before `trainStands`
-  and the texture are made. The gauge, the hover and the inspector all read those loads, so they agree. The account in the simulation, money, waiting riders and
-  every statistic are untouched.
-- For a trip with load L on a stretch and room for C: `L + z * a`, `a = min(1.5 * sqrt(L), L, C - L)`, `z` from -1 to 1, from a hash of line, run and departure
-  time. So a cabin's number is the same every hour it is read and at every reload; it is up or down for its whole trip; never under 0 or over C; the average
-  stays; a full one stays full. 3 of 10 becomes 1 to 5.
+- **For show only: the page keeps the true loads and makes the shown ones beside them.** Where `map/rendererTrains.ts` puts an hour on screen (before `trainStands`), not in `readBoardHour`, which the clock
+  worker's money calls too: `drawn = { ...board, loads: shownLoads(...) }`, the same shape, so `tripLoad` and `trainStands` read either.
+  | Reads `drawn` | Keeps the true `board` |
+  |---|---|
+  | the gauge's texture, `trainStands`, the hover (`networkTips.ts`), the train panel's riders and bar, its next stops (`TrainStops.tsx`) | the panel's "typical" average (at a last stop it averages the stands, which are shown ones: accepted); `stationLife.ts` (faces and sounds of riders getting off, or some would get off where nobody does); money, crowds, every statistic |
+
+  `stationLife.ts` takes one number from the stands, the riders a train leaves its last stop with when they stay on: it reads the next trip's true load there (`nextTrip`, as `trainStands` does).
+- For a trip with true load L on a stretch: `L + z * a`, `a = min(1.5 * sqrt(L), L - lo, hi - L)`, `z` from -1 to 1 from a hash of line, run and departure time from the epoch. `lo` to `hi` is the
+  band L is in, from `vehicleRoom`: 0 to rated, rated to just under the full mark (crush - 0.5), or full, where nothing is added. So **a shown number never turns a vehicle Crowded or Full, nor back**, and agrees with the crowding dots
+  and the Traffic view. The number is the same at every reload; a trip is up or down for its whole way; the average stays. A cabin has one band: 3 of 10 becomes 1 to 5.
 - **Every vehicle, with no test on the mode**: a bus of 12 becomes 7 to 17, a train of 400 becomes 370 to 430. Asked whether buses and trains should get it too, Anita, 12-28: "oh yeah i
   would do random rider numbers for vehicles."
-- C is `capacity(vehicleCars(...)).crush`. Work: one pass over the hour's loads each time they arrive; report its milliseconds on the big save.
+- Work: one pass over the hour's loads when they go on screen, linear, as the texture's own upload. No timing.
 
 ## 4. No surcharge row that adds nothing
 - `terrainFact` and `waterFact` (`map/trackTagRows.ts`) return null at `scale` 0, and the price breakdown (`ui/Blueprint.tsx`, `adds`) skips a surcharge of 0. For any
@@ -51,8 +60,8 @@ the walk color and all the ther transit modes so i think its fine. maybe just a 
 - `MODE_ICON_COLOURS.cable` (`game/palette.ts`): #2186a4 to **#b15994**, the mockup's color 7 degrees bluer.
 - `TRANSIT_COLOURS.cable` (`game/transitModes.ts`): #32adc8 to **#c53998**, the mockup's hue 5 degrees bluer, as strong as the other bar colors. It is 16.5 or more from both
   car reds and 13.7 from the bus's purple (OKLab x100). The file's rule is 15; lighter shades that keep it look pink, and the two stand at opposite ends of the transit part. Say so in the comment.
-- `TRANSIT_TYPES`: `cable` moves to the front, so in every bar it stands left of the other transit modes and farthest from car. The order also says the lists' order: check `noShares`' arrays
-  are never saved or sent by place, and say what else moved. The comments over both tables say why cable is outside the teal to purple run.
+- `TRANSIT_TYPES`: `cable` moves to the front, so in every mode split bar it stands left of the other transit modes and farthest from car. Nothing else moves: the lists' order is `modes.ts`'s, and
+  `noShares`' arrays never leave the file. The comments over both tables say why cable is outside the teal to purple run.
 - Lines keep their own colors. Picture: `artifacts/trainworld/scratch/t7581/cable/cable-colors-1.png` (`colors.py`).
 
 ## Strings (new, for the list): the schedule panel's heading over a line's default
@@ -60,13 +69,18 @@ the walk color and all the ther transit modes so i think its fine. maybe just a 
 "Headways for new tram lines"). No other text. Changelog: one item, "default headways are kept separately for each mode"; the rest is new in 0.6 with cable cars.
 
 ## Tests
-- A default set on a cable car line leaves a new train line without one, and the reverse; a save with the five old keys reads back the same; every `TransitMode` has its own key.
-- The spread: average kept within 1% over 300 trips, 0 to C, same answer twice, L = 0 and L = C unchanged.
-- An existing test that reads a drawn load exactly: stop and ask, with the test's name.
+- `app/src/game/newHeadway.test.ts`, new: a default set on a cable car line leaves a train line's unset, and the reverse; a save with the five old keys reads back the same; every `TransitMode` has its own key.
+  Its top comment cites `track-and-service.md` where the defaults for new lines are.
+- `app/src/game/boarding.test.ts`, new, on `shownLoads`: average kept within 1% over 300 trips; never across rated or the full mark; the same answer twice; 0 and full unchanged; the true loads untouched. Cites
+  `ui-map.md` "Cable cars", which gains the rule on shown numbers.
+- `trainFollow.test.ts` calls `trainStands` and stays as it is. Any other expected value that changes: stop and ask, with the test's name.
 
 ## Done when
-`npm run check --prefix trainworld/app`; the two tests; `node trainworld/checks/gates.mjs --change feature`; one game run with a cable car line beside a train line: a picture of cabins at
-zoom 17 with different fills whose hovers match, a cable drawn over hills with no hills row, a cable station's ghost with its 0.5 km ring, the schedule panel on both lines, and the tool bar and a mode split bar in both themes.
+`npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/game/newHeadway.test.ts`, the same for `src/game/boarding.test.ts` and `src/map/trainFollow.test.ts`;
+`node trainworld/checks/gates.mjs --change feature`. No benchmarks.
+One game run, on a new game with trips on: a cable car line of 3 stops and a train line, both drawn the player's way, the cable partly over hills. If trips or cabins don't show in 2 runs, stop and report the shape you need.
+Pictures: cabins at zoom 17 with different fills, one hover and the train panel open on the same cabin with the same number; the cable's ghost over hills with no hills row; a cable station's ghost with its 0.5 km ring; the schedule panel
+on both lines; the tool bar and a mode split bar in both themes.
 
 Docs: `ui-building.md` (rings; the ground row), `ui-map.md` "Cable cars" and how full, `track-and-service.md` where the defaults for new lines are.
 
@@ -78,9 +92,17 @@ Docs: `ui-building.md` (rings; the ground row), `ui-map.md` "Cable cars" and how
 - `trainworld/app/src/workers/clockEdits.ts#railKind`
 - `trainworld/app/src/ui/inspector/schedule.tsx#KIND_TITLE#DefaultHeadways`
 - `trainworld/app/src/i18n/messages/en.json#schedule.defaultTitle`
+- `trainworld/app/src/i18n/context.json#schedule.defaultTitle`
 - `trainworld/app/src/map/rendererShaders.ts#TRAIN_VS`
 - `trainworld/app/src/game/boarding.ts#*`
+- `trainworld/app/src/game/newHeadway.test.ts#*`
+- `trainworld/app/src/game/boarding.test.ts#*`
 - `trainworld/app/src/map/rendererTrains.ts#*`
+- `trainworld/app/src/map/renderer.ts#*`
+- `trainworld/app/src/map/networkTips.ts#*`
+- `trainworld/app/src/map/stationLife.ts#*`
+- `trainworld/app/src/ui/inspector/TrainInspector.tsx#*`
+- `trainworld/app/src/ui/inspector/TrainStops.tsx#*`
 - `trainworld/app/src/map/trackTagRows.ts#terrainFact#waterFact`
 - `trainworld/app/src/ui/Blueprint.tsx#*`
 - `trainworld/app/src/map/stationTool.ts#stationRings`
@@ -89,3 +111,11 @@ Docs: `ui-building.md` (rings; the ground row), `ui-map.md` "Cable cars" and how
 - `trainworld/docs/ui-building.md`
 - `trainworld/docs/ui-map.md`
 - `trainworld/docs/track-and-service.md`
+
+## The check's points (notes/T-8212-check.md), all taken
+Its case against every vehicle (the average drifting, a jump to Crowded, riders seen getting off where none do) is met by the true loads kept beside the shown ones and by the bands. Every vehicle is Anita's word, given while it ran.
+
+**Left as it is, for its own task if wanted:** the simulation rates a cabin at 6.7 of 10, as a train is rated at two thirds of crush. So the crowding dots, the Traffic view and "Average load" call a cable crowded from 7 a cabin, though everyone
+sits. One figure in `params.rs`, and it moves a very busy cable's trips a little.
+
+VERDICT: simplest
