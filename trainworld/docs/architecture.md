@@ -594,7 +594,7 @@ Web first, so it can be shared as a link.
   draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles and
   orders, with slots as wide as the lines. Only the bundled places are stored. The app fades them out on the whole map
   at once as 4 m grows from √(4/7) of the closing width to that width on screen
-  (`bandFold` and `placesClosed` in `map/rendererParts.ts`, the smaller of 7 px and 1.24 × 0.75 times the line width), and closer in every line is
+  (`bandFold` and `placesClosed` in `map/rendererParts.ts`, half the smaller of 7 px and 1.24 × 0.75 times the line width), and closer in every line is
   drawn on its own track. The page sends the widths (`map/trafficHold.ts`). The runtime check for drawn gaps leaves the
   lines' joins until the layout of their rows is in or has failed (`placesFinal`).
 - **Previews** [`ClockClient.preview`]: the clock worker works out one preview (a ghost) at

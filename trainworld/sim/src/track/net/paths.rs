@@ -439,7 +439,7 @@ impl Network {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_runs_once(l) {
             return false;
         }
-        crate::track::runs::asymmetric(self, self.line_circuit[i].runs(), self.line_exact[i], self.line_stops(l), self.line_path(l), false)
+        crate::track::runs::asymmetric(self.line_circuit[i].runs(), self.line_exact[i], self.line_stops(l), false)
     }
 
     /// Whether a rail line's return run is on constructed track and stations (its stored `line_back`), save the

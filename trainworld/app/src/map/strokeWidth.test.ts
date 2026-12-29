@@ -164,6 +164,15 @@ for (const zoom of [9, 15, 18.5, 20]) {
   assert(setup(true, false) === (zoom > 17 ? 0 : 1), "stored places hold until bundles open");
   assert(setup(false, false) === 0 && setup(true, true) === 0 && setup(true, false, "traffic") === setup(true, false), "Traffic takes its stored places as Line view does");
 }
+// A shared line's width goes to the lone one smoothly as bundles open: the separator fades with the bundle.
+for (let zoom = 15, last = NaN; zoom <= 16.2; zoom += 0.001) {
+  const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1);
+  const setup = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false });
+  const base = env({ kind: 1, traffic: 0, z: lanes.grow, flags: 0, lane: 0, width, G: lanes.gap, t: lanes.t, lt: lanes.share * lanes.gap });
+  const w = drawnOf({ ...base, u_places: true, u_place_closed: setup.closed, u_band: setup.bandOn, u_band_gap: bandGapPx(width * BAND_SHARE), placeAt: () => ({ z: 1 }) })!.w;
+  assert(!(Math.abs(w - last) > 0.05), `a shared line's width jumps from ${last} to ${w} at ${zoom}`);
+  last = w;
+}
 for (const zoom of [15, 17.2, 18.5, 20]) for (const lane of [0, 1]) {
   const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1);
   const setup = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false });

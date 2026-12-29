@@ -208,7 +208,7 @@ impl Network {
 
     /// The rows the service has for run `run` of `d`: each row's stop, and which of the run's own stops are in it.
     pub(crate) fn service_table(&self, d: &LineData, run: usize) -> (Vec<u32>, Vec<Range<usize>>) {
-        if run == 0 { service_rows(&d.circuit.runs()[0], &d.stops, false) } else { d.return_rows(self) }
+        if run == 0 { service_rows(&d.circuit.runs()[0], &d.stops, false) } else { d.return_rows() }
     }
 
     /// The row of the list a save has for run `run` of `d` that a waypoint in hop `hop` comes after: of the rows its hop

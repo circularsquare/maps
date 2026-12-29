@@ -326,7 +326,7 @@ StrokeEnd strokeEnd(float lv, float narrowed) {
       w = bpLine ? (u_bp.x * tk + pairW) * bandW + extra + cas : lineWidth + pairW + cas;
     }
     if (shared && !casing && !full) {
-      w = max(1.0, w - u_band_gap * clamp(narrowed /${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
+      w = max(1.0, w - u_band_gap * bandShare);
     }
   } else if (lm == 1) {
     if (trafficBand) { // view: paleBand

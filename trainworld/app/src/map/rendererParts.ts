@@ -78,10 +78,11 @@ export const smoothstep = (a: number, b: number, x: number) => {
 /** Bundles start to open at this share of the fold's end: the square root of the share double track grows over, so the
  * slide takes half as many zoom levels (Anita 12-23: it started too early and lasted too long). */
 export const PLACE_OPEN_FROM = Math.sqrt(LANE_GROW_PX / LANE_PART_PX);
+const BUNDLE_ZOOM_OUT = 2;
 
 // Slot offsets must be gone by the first possible split (a tram line's width).
 export function bandFold(linePx: number) {
-  const end = Math.min(LANE_PART_PX, LINE_K * TRAM_WIDTH * linePx);
+  const end = Math.min(LANE_PART_PX, LINE_K * TRAM_WIDTH * linePx) / BUNDLE_ZOOM_OUT;
   return { start: end * PLACE_OPEN_FROM, end };
 }
 

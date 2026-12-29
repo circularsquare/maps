@@ -1633,6 +1633,8 @@ pub struct Network {
     pub station_ways_old: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
+    /// Until the first settle, older runs still distinguish a one-way call from a pass.
+    pub one_way_marks_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
     /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
