@@ -304,7 +304,7 @@ impl TrackApi {
         };
         if let Some((drawn, nn, ne)) = kept {
             // The same edit the click makes, on the network trains run on.
-            if let Err(i) = self.laid_drawing(&drawn).and_then(|op| self.w.trial(op)) {
+            if let Err(i) = self.laid_drawing(&drawn, None).and_then(|op| self.w.trial(op)) {
                 self.refuse_all(i);
                 out[0] = 0.0;
             }
@@ -764,7 +764,7 @@ impl TrackApi {
                 let d = Drawing::new(&a.w.net, &op);
                 Ok((a.w.trial_light(op, |w| d.read(&w.net)).map(|r| r.1), nn, ne))
             })
-            .map(|(d, nn, ne)| (d.and_then(|d| self.laid_drawing(&d)), nn, ne))
+            .map(|(d, nn, ne)| (d.and_then(|d| self.laid_drawing(&d, None)), nn, ne))
         };
         let (op, nn, ne) = match planned {
             Ok(v) => v,

@@ -34,13 +34,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
-- T-8238 [P3] {L:world-tooling} An 8800 build survives a page open on 8800
-  - Context: 12-29 03:31: snapbuild.cmd failed at 'move dist dist-old' with Access is denied, since serve.py was sending files to an agent's page on 8800; ten minutes of building were thrown away. The swap should try again for a minute, and a second run should reuse a finished dist-new of the same commit and freeze.
-  - Goal: A finished build always gets served, without a second build
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
+- T-8241 [P3] {L:new-countries} Zones for Fiji, Chukotka and the Aleutians
+  - Context: None is registered, so T-4248's lookups over 180 have nothing to find, and a station on Adak would charge Petropavlovsk's fares, the nearest zone's. Their boxes and outlines must run on past 180, which the pipeline doesn't write yet (T-4248's landing 2, notes/T-4248.md on claude/t-4248-l2). World data's.
+  - Goal: Stations in Fiji, Chukotka and the Aleutians have a zone of their own country
 - T-3659 [P3] {L:solve-speed} {waits:the open-source sync that carries the ports, then Anita's yes to the replies} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -199,7 +199,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8181 [P2] {L:other-modes} {waits:T-8221, which holds draw.rs and route.rs} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8198 [P2] {L:other-modes} {waits:T-8117, T-8055, T-8129 and T-8179 part 1 on master, same files} Shift click makes a bus stop serve one direction
+- T-8198 [P2] {L:other-modes} {waits:cloud builder A has it (claude/t-8198)} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
 - T-8203 [P2] {L:other-modes} {waits:T-8129, T-8055 and T-8179 part 1 on master: it touches 35 files they change} Each line stores its own mode
@@ -318,9 +318,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
   - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
   - Goal: Clicking a station on an Exact loop never drops another stop
-- T-8239 [P3] {L:track-simplify} Shortening an Exact end loop keeps its other stops
-  - Context: Exact stops, end loop First Mid K Mid First: taking First off also drops Mid's stop on the way out without a word, since exact_closed (runs.rs:337, 570) compares stations, not platforms. Trains must not then stop at both platforms of Mid in a row. Older than T-8232; Opus, review t8232-opus2.md point 6.
-  - Goal: Taking a loop's first station off never drops another stop
+- T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
+  - Context: Exact stops, end loop First Mid K Mid First: take First off and Mid is the end. Its stop on the way out goes, rightly. But if only that outward platform was picked, the pick is copied onto the arriving stop (reclose_laps, runs.rs), so trains must turn to reach it. Small; the end of notes/T-8239-plan.md says what to do.
+  - Goal: The new end's arriving stop keeps its own platform
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -362,7 +362,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} {waits:her yes to two rule rows (asks.py)} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-29, agent t8179c)
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -370,18 +370,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
-  - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
-  - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on (taking, 2026-12-29, agent t8221)
-  - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
-  - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
 - T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
@@ -404,24 +398,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
-  - Context: On master: end track over 6 m off is refused and the real points kept (San Francisco's L runs), and a fallback curve that comes out too tight is tried again at the smallest radius. Left: rebuild Milan and see tram 14 and line 3 run, with end track as long as the real one. Plan: notes/T-8141-plan-2.md
-  - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
-- T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
-  - Context: The code is on master: an end refused for lack of room is tried once more, 30 m farther out. Left: rebuild Boston, Bucharest and Milan, see that all their lines run, and that no other city's ends moved.
-  - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
   - Context: Landings 1 and 2 are in: every stop has its place's name, calls come in the order along the track, and a joined station takes the name of the station with the most important trains. Left: landing 3 and the rebuild of the cities.
   - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
 - T-8194 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run} Real networks' lines call at stops in the real order
   - Context: Melbourne's Bendigo line has its stops out of order in the extract: trains zigzag between Macedon, Kyneton and Woodend, one leg cuts across country, and the line never joins the city. Kolkata lines 4 and 11 may have it too; Boston CR-Franklin and Milan RE2 flag, perhaps rightly. Picture: scratch/cities40look/mel_bendigo.png.
   - Goal: Every built line passes its stops in the order real trains do, checked by a count over all cities
-- T-8195 [P3] {L:real-networks} {waits:world data: a newer Montreal extract, with the 51 cities} Montreal's commuter trains reach Lucien-L'Allier again
-  - Context: Built from an extract of a 2024 closure: exo1, exo2 and exo4 end at Vendome. Service downtown came back in December 2024. A newer extract, or the city stays out until then. No script finds such stale closures; look at each city's main terminus once.
-  - Goal: Montreal's three lines end downtown
 - T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
   - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
+- T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops
+  - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
+  - Goal: The four ship with no new detour, and a build that gains one isn't shipped.
 
 ## Held features
 

@@ -28,8 +28,8 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
   on the way (eight Geofabrik files fetched without Anita's yes, told to her; outlines overwritten and put back): notes/T-8110.md; the fix is T-8236. Undo copy data/work/pre-T8110/airports.
   **Left**: P/h_countries.py; `light_pass run --airports-only --steps market,trips,gate` with market over ALL zones (T-7690, landed, moves every income row); a full `start_difficulty.py --jobs 2` (no --tiers: the new
   zones changed the list of starts); one freeze; sync; a changelog item for the airports; orchestrator 11 gets the freeze stamp (it builds nothing on data/packs until then).
-- **T-8193, cities: all 61 pass, 28 shipped** to data/packs/real at 03:30 (undo data/work/pre-T8193/real; notes/T-8193-plan.md at its end). They go out with the freeze above. Left: look at six cities in the game once
-  orchestrator 11 says the main folder's WASM is done. Milan's tram 14 still can't turn at P.le Cimitero Maggiore (told to orchestrator 11, whose call it is). The other 33 stay in scratch/t8193/out; keep scratch/t8193/c74.
+- **T-8193, cities: all 61 pass, 24 shipped** to data/packs/real (Berlin, Moscow, Hong Kong and Hiroshima put back to their old files, new tram detours: T-8240) (undo data/work/pre-T8193/real; notes/T-8193-plan.md at its end). They go out with the freeze above. Looked at in the game, 12-29.
+  Milan's tram 14 still can't turn at P.le Cimitero Maggiore (told to orchestrator 11, whose call it is). The other 33 stay in scratch/t8193/out; keep scratch/t8193/c74.
 - Then T-8215's counts (Taiwan, Japan).
 - T-7968 (longtrip_fit.py weights touristiness by zone): checked plan in notes/T-7968-plan.md, mine to run or to hand back to orchestrator 11 when the pipeline is free; no hurry.
 - Then the campus cleanup.
