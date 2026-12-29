@@ -63,6 +63,8 @@ move, a platform's end), and single track still joins a double's loose end.
 
 ## From the plan check (wins over the text above)
 
+- Step 4: delete `doubleEnds` (trackSnap.ts) and `tk.doubleIndex` (tools.ts) instead of patching them. Three of its four fields have no readers, and `loose` is
+  one track at the node with 2 tracks or more and two different ends, read from `edgesAt(tk, w)`, which `snap` already has.
 - `pickedNodes` is private in dragHandles.ts, which stays untouched: read `bpPicked.peek()` and `dragNodes()` in nodeDrag.ts instead.
 - `w.movePlan` points: both `nodes` and `anchors`. `edgePad(net)` guards a missing `net`.
 - `npm run test:ts` takes one file per call: three calls.
