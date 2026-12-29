@@ -42,7 +42,7 @@ Riders: any of T-8110's eleven airports whose row is in by then (same regions st
 ## 6. Small test first (scratch tree, about 20 min, estimate)
 - Seattle (sea): students 249,838 -> 111,676. Kern County (ken): no longer stops. McLennan (mco): 43,883 -> 116,576, or 76,894 if held. Miami (mim): Kendall campus 7,039, North 7,793. Dallas (dll): Richland 5,891.
 - Xundian (xud): medical trips under 500 m 0.19% -> 17.19%, mean 39.27 -> 3.26 km. Dancheng (dnc): 0.02% -> 5.37%, 21.88 -> 3.74 km (T-1258-plan).
-- Phyongsan (phy): no fine copy, 0 hospitals, 14,888 beds spread; its outline file unchanged.
+- Phyongsan (phy): no fine copy, 0 hospitals, 10,888 of 14,888 beds spread (4,000 are left for care outside the zone); its outline file unchanged.
 - In-place zones: every other array byte-equal. Zones with a fine copy merge again, so compare people, jobs and commute sums per 2 km square.
 
 ## 7. Queue entries (after T-8259 lands; `--universities` comes with it)
