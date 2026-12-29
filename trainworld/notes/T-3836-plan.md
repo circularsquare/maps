@@ -115,3 +115,19 @@ VERDICT: simplest
 - Traditional Chinese is zh-TW, Simplified zh-Hans: match them to the app's own language codes. Osaka has ja and ko, Tokyo en and ko, Moscow ru.
 - Istanbul, Madrid, Delhi, Melbourne and Toronto have a file with nothing in it: an empty file, and a missing one, must work like today.
 - The files are not in freeze 20261229-083719. Test against `data/packs/real` in the tree; 8800 shows the names from the first freeze after 12-29 13:40.
+
+## Landing B, calls of 12-29 (orchestrator)
+
+- Landing A is on master (042f98bb4), T-8252 too. Build B only. T-8179's landing changes `wasm/saves.rs` as well and goes in first: keep your lines there few and together.
+- The no-mixed-languages rule (80% of a city's named stations) belongs in `pipeline/real_names.py` with its test: do it here, so world data can write the files again. English and the city's own language are always kept.
+- A game look is ours after your report: Osaka in Japanese, Tokyo in English, Paris in Korean (stays as it is), Delhi (empty file).
+
+## Production files
+
+- `trainworld/app/src/ui/NewGame.tsx`
+- `trainworld/app/src/workers/clockSaveOpen.ts`
+- `trainworld/app/src/workers/clockGround.ts`
+- `trainworld/app/vite.config.ts`
+- `trainworld/sim/src/track/wasm/saves.rs`
+- `trainworld/sim/src/track/names.rs`
+- `trainworld/pipeline/real_names.py`
