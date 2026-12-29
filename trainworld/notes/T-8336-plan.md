@@ -61,6 +61,13 @@ move, a platform's end), and single track still joins a double's loose end.
   points with a pending move are asked by id.
 - `stationEnds` still walks 3,304 stations when nothing was hit: small, and dragHandles.ts is in the t8183 stack. Leave it.
 
+## From the plan check (wins over the text above)
+
+- `pickedNodes` is private in dragHandles.ts, which stays untouched: read `bpPicked.peek()` and `dragNodes()` in nodeDrag.ts instead.
+- `w.movePlan` points: both `nodes` and `anchors`. `edgePad(net)` guards a missing `net`.
+- `npm run test:ts` takes one file per call: three calls.
+- pointerWork.test.ts cites docs/architecture.md "Drawing and picking".
+
 ## Production files
 
 - `trainworld/app/src/map/nodeDrag.ts`

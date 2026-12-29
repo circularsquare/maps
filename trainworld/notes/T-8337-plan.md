@@ -55,6 +55,15 @@ A grid that isn't ready (`CellLevels` builds in slices) falls back to today's lo
 - Which of two overlapping things is named or clicked. The order rules above and the 200 spots are for that.
 - A click must not depend on whether the grid is ready: both ways give the same answer.
 
+## From the plan check (wins over the text above)
+
+- After T-8336 too (it makes pointerWork.test.ts), beside T-8310 and T-8181.
+- `npm run test:ts` takes one file per call: three calls. New tests cite docs/ui-map.md "Picking".
+- hoverRest.ts: compare `save.lines`, not `worldDiff().lines`, which changes on every trip result; move the kept world on when nothing changed, or
+  `worldDiff` falls back to a walk of everything after 32 steps.
+- gradeMarks.ts must not import `pointerLocal` from pick.ts (pick.ts imports `markAt`): pass it in or move it. Keep the fallback without a camera.
+- Step 0 uses the big save in checks/player-saves.json. Line numbers are of 12-29: search by name.
+
 ## Production files
 
 - `trainworld/app/src/map/gradeMarks.ts`

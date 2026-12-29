@@ -43,6 +43,11 @@ Not chosen: slicing the function (340 lines, one pass over shared sums), or movi
 
 In that run `stretchMoneyOf` runs at most once per 3 s plus once after the last result, and the colors at the end equal master's.
 
+## From the plan check (wins over the text above)
+
+- The test: `npm run test:ts --prefix trainworld/app src/game/stretchMoney.test.ts`; its comment cites docs/ui-map.md "Track display".
+- The game run: the big save in checks/player-saves.json. If the repeated counting does not show on master in 2 runs, stop and report.
+
 ## Production files
 
 trainworld/app/src/game/stretchMoney.ts
