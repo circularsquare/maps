@@ -513,7 +513,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} Moscow's jobs are too even
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
   - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy (30% GHSL non-residential volume, 50% OSM job places, 20% people). Moscow is not among T-2297's 61 census rows, so it needs a rebuild of its own.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
