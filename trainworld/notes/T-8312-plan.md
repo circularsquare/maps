@@ -58,10 +58,18 @@ Count with `timed` steps (game/stepTimes.ts, read by `twSteps()`), one in `build
 - Six placed pieces after the first pointer move: 0 calls of each. Master: one `buildBlocks` a piece, and one whole grid.
 - The line edit: one `buildBlocks`.
 
+## From the second check (they win over the text above)
+
+- The exact way (`exact = true`) goes through `near`, `nodesIn` and `edgesIn`, so both checks of `?patch=check` (`checkNodeGrid`, `checkEdgeGrid`) use it.
+- `CellLevels.for` queues a size only when a neighbouring size answers, never before building it at once; `slice` drops a job whose size was built meanwhile.
+- Run the tests from the tree's root: `npm run test:ts --prefix trainworld/app src/map/trainCull.test.ts src/map/cellIndex.test.ts`.
+- The game run with `?patch=check`: the big save in `trainworld/checks/player-saves.json`, one placed piece and one line edit.
+- Land after T-8310 (it changes two lines of `CellLevels.for`).
+
 ## Production files
 
-trainworld/app/src/map/trainCull.ts
-trainworld/app/src/map/cellIndex.ts
-trainworld/app/src/map/snapIndex.ts
-trainworld/app/src/map/clickMap.ts
-trainworld/app/src/map/rendererHidden.ts
+- `trainworld/app/src/map/trainCull.ts`
+- `trainworld/app/src/map/cellIndex.ts`
+- `trainworld/app/src/map/snapIndex.ts`
+- `trainworld/app/src/map/clickMap.ts`
+- `trainworld/app/src/map/rendererHidden.ts`
