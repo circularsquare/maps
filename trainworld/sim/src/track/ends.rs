@@ -351,7 +351,8 @@ impl Network {
                     if follows == [true; 2] { follows = self.end_to_lay(node, pair); }
                 }
                 // Built track that met has to meet again, or the edit is refused.
-                let to = if lay.is_none() && was.host.is_none() { &mut laid.tracks } else { &mut mend };
+                let built = pair.iter().all(|r| self.edge_built[(r.0 >> 1) as usize]);
+                let to = if lay.is_none() && built { &mut laid.tracks } else { &mut mend };
                 to.extend((0..2).filter(|&i| follows[i]).map(|i| pair[i]));
             }
             if !mend.is_empty() { mends.push(mend); }
