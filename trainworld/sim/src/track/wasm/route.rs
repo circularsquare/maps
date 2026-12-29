@@ -1368,7 +1368,12 @@ impl TrackApi {
             if ring {
                 let ks = kk(net.frame().scaled(), r.y);
                 for e in row {
-                    self.preview_dots.extend([r.x - th.sin() * e.place * ks, r.y + th.cos() * e.place * ks, end_k as f64]);
+                    // The ring is where Construct will put the picked track; the line is fitted to where it is.
+                    let (s, key) = (net.project(e.edge, r.x, r.y).0, net.edge_recs[e.edge as usize].recs()[e.slot].key);
+                    let along = (geom::pos_at(net.edge_pieces(e.edge), s).2 - th).cos() >= 0.0;
+                    let seen = |net: &Network| net.place_seen(None, net.track_off_at(e.edge, key, s), along);
+                    let place = e.place + if net.construct_moves() { net.in_construct_layout(seen) - seen(net) } else { 0.0 };
+                    self.preview_dots.extend([r.x - th.sin() * place * ks, r.y + th.cos() * place * ks, end_k as f64]);
                 }
             }
             let w = end_k;

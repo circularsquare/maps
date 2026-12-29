@@ -145,6 +145,22 @@ impl Network {
         self.in_layout(self.held_layout(true), read)
     }
 
+    /// `read` in Construct's layout, where the ends of the new track `pieces` that join pushed track are laid again as the
+    /// click lays them (`refresh_held`). No station is solved.
+    pub(crate) fn in_layout_with_new<'a, T>(&'a self, pieces: &[u32], read: impl FnOnce(&'a Network) -> T) -> T {
+        if !self.construct_moves() { return read(self); }
+        let pushed = |e: &u32| !pieces.contains(e) && self.held.moved.values().any(|m| m.pieces.contains(e));
+        let beside: BTreeSet<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e))
+            .flat_map(|n| self.ports_at(n).ends().iter().map(|c| c >> 1).collect::<Vec<_>>()).filter(pushed).collect();
+        let mut met = MeetingPairs::default();
+        self.meeting_pairs(beside.into_iter(), &mut met);
+        let mut layout = self.held_layout(true);
+        let mut ends = self.in_layout(layout.clone(), |net| net.stale_ends(met));
+        ends.tracks.retain(|t| pieces.contains(&(t.0 >> 1)));
+        self.ease_over(&mut layout, &ends);
+        self.in_layout(layout, read)
+    }
+
     #[cfg(test)]
     pub(crate) fn forget_held(&mut self) {
         self.held = HeldSpreads::default();

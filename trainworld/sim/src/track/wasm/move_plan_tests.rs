@@ -1360,6 +1360,43 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert_eq!(c.set_station_props(st.max(other), 160, "Both".into()), 0, "{}", c.issues());
         checked(&mut c, "two stop nodes");
     }
+
+    // 8. T-8183: new track beside a waiting push is previewed on the rails Construct will lay, from a joint or partway along.
+    // Heading for the station, Construct moves no point of it; away from it the station's curve runs on into the new track.
+    for (joint, tracks, toward) in [true, false].into_iter().flat_map(|j| [(1, true), (2, true), (1, false), (2, false)].map(|(t, w)| (j, t, w))) {
+        let what = format!("from a joint {joint}, {tracks} tracks, toward the station {toward}");
+        let mut c = straight(2, 1500.0, &[]).a;
+        if joint {
+            let cut = Op::Split { edge: edge_at(&c, 900.0), s: 690.0, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+            assert_eq!(c.run(cut), 0, "{}", c.issues());
+        }
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let e = edge_at(&c, 900.0);
+        assert_eq!(c.add_station_as(3, e, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", c.issues());
+        let host = edge_at(&c, 689.0);
+        let from = if joint { at_node(&c, c.w.net.edge_b[host as usize]) } else { [2.0, host as f64, 690.0, 0.0, 0.0] };
+        let ends = ends(from, free(if toward { 1090.0 } else { 290.0 }, 120.0));
+        let out = c.preview_route(&ends, &[], tracks, false);
+        assert_eq!(out[0], 1.0, "{what}: {}", c.issues());
+        let shown = out[5 + 4 * out[3] as usize..].to_vec();
+        let rings: Vec<f64> = c.preview_dots().chunks_exact(3).map(|d| d[1]).collect();
+        assert_eq!(rings.len(), usize::from(tracks == 1), "{what}");
+        assert_eq!(c.add_route(&ends, &[], tracks, false), 0, "{what}: {}", c.issues());
+        let new = c.route_pieces.clone();
+        let read = |net: &Network| super::draw::preview_route_pieces(net, &new).0;
+        let same = |to: &[f64], when: &str| {
+            assert_eq!(shown.len(), to.len(), "{what}: {when}");
+            let far = shown.iter().zip(to).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(far < 0.001, "{what}: {when}, {far} m off the preview");
+        };
+        if joint && toward { same(&c.w.net.in_construct_layout(read), "placed"); }
+        assert_eq!(c.construct_all(), 0, "{what}: {}", c.issues());
+        let built = read(&c.w.net);
+        if toward { same(&built, "constructed"); }
+        assert!((built[1].abs() - 2.0).abs() > 0.1, "{what}: the station pushes the rails here");
+        assert!((shown[1] - built[1]).abs() < 0.001, "{what}: starts at {} m, built at {}", shown[1], built[1]);
+        assert!(rings.iter().all(|y| (y - built[1]).abs() < 0.001), "{what}: ring {rings:?}, built at {}", built[1]);
+    }
 }
 
 /// A blueprint piece drawn on from built track, the joint between them dragged to `to`: the api, the built piece, the
