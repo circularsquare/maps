@@ -2422,6 +2422,24 @@ fn access_lists_keep_a_station_per_line() {
     let got: Vec<usize> = access_list(eight, false, &slots).into_iter().map(|e| e.0).collect();
     assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 10]);
 }
+
+fn set_access_network(a: &mut IntercityApi, xy: &[f32], segments: impl IntoIterator<Item = (u32, u32, f32)>) {
+    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
+    for (s0, s1, sec) in segments {
+        n.push(2u32);
+        stops.extend([s0, s1]);
+        let mut t = [0f32; 12];
+        for lev in 0..3 {
+            t[lev * 2] = sec;
+            t[(3 + lev) * 2 + 1] = sec;
+        }
+        times.extend(t);
+    }
+    let tph = vec![12f32; 3 * n.len()];
+    let cars = vec![6f32; n.len()];
+    a.set_network(xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+}
+
 /// T-1506: a zone among nine metro lines reaches an inter-city station that no metro line links to,
 /// so the inter-city line carries its trips (with the best 8 stations alone it carried none).
 #[test]
@@ -2433,20 +2451,7 @@ fn an_unlinked_inter_city_station_gets_a_slot() {
     // metro stations 0-9 500 m apart, lines between neighbours; the inter-city line 10 -> 11
     let mut xy: Vec<f32> = (0..10).flat_map(|k| [500. * k as f32, 0.]).collect();
     xy.extend([2500., 3200., 100000., 0.]);
-    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
-    for (s0, s1, sec) in (0..9).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]) {
-        n.push(2u32);
-        stops.extend([s0 as u32, s1 as u32]);
-        let mut t = [0f32; 12];
-        for lev in 0..3 {
-            t[lev * 2] = sec;
-            t[(3 + lev) * 2 + 1] = sec;
-        }
-        times.extend(t);
-    }
-    let tph = vec![12f32; 3 * n.len()];
-    let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    set_access_network(&mut a, &xy, (0..9).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]));
     let zone_at = |x: f32, y: f32| {
         let g = &a.m.groups[0];
         let c = (0..g.city.len()).min_by(|&i, &j| ((g.city.x[i] - x).powi(2) + (g.city.y[i] - y).powi(2)).total_cmp(&((g.city.x[j] - x).powi(2) + (g.city.y[j] - y).powi(2)))).unwrap();
@@ -2477,20 +2482,7 @@ fn a_linked_inter_city_station_keeps_its_slot() {
     // the inter-city line 10 -> 11
     let mut xy: Vec<f32> = (0..11).flat_map(|k| [500. * k as f32, 0.]).collect();
     xy.extend([100000., 0.]);
-    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
-    for (s0, s1, sec) in (0..10).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]) {
-        n.push(2u32);
-        stops.extend([s0 as u32, s1 as u32]);
-        let mut t = [0f32; 12];
-        for lev in 0..3 {
-            t[lev * 2] = sec;
-            t[(3 + lev) * 2 + 1] = sec;
-        }
-        times.extend(t);
-    }
-    let tph = vec![12f32; 3 * n.len()];
-    let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    set_access_network(&mut a, &xy, (0..10).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]));
     let zone_at = |x: f32, y: f32| {
         let g = &a.m.groups[0];
         let c = (0..g.city.len()).min_by(|&i, &j| ((g.city.x[i] - x).powi(2) + (g.city.y[i] - y).powi(2)).total_cmp(&((g.city.x[j] - x).powi(2) + (g.city.y[j] - y).powi(2)))).unwrap();
@@ -2519,20 +2511,7 @@ fn a_ride_reaches_unlinked_track_past_the_cheapest_lines() {
     // station 10 beyond every walk from the metro's homes
     let mut xy: Vec<f32> = (0..10).flat_map(|k| [500. * k as f32, 0.]).collect();
     xy.extend([2500., 5000., 100000., 0.]);
-    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
-    for (s0, s1, sec) in (0..9).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]) {
-        n.push(2u32);
-        stops.extend([s0 as u32, s1 as u32]);
-        let mut t = [0f32; 12];
-        for lev in 0..3 {
-            t[lev * 2] = sec;
-            t[(3 + lev) * 2 + 1] = sec;
-        }
-        times.extend(t);
-    }
-    let tph = vec![12f32; 3 * n.len()];
-    let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    set_access_network(&mut a, &xy, (0..9).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]));
     let svc = a.svc.as_ref().unwrap();
     let h = svc.st_map[10] as usize;
     let g = &a.m.groups[0];
@@ -2554,20 +2533,7 @@ fn a_ride_reaches_a_linked_inter_city_station_past_the_cheapest_lines() {
     let mut a = IntercityApi::new(&format!(r#"{{"zone_m":6000,"trip_rate":0.015,"sites":[{}]}}"#, sites.join(","))).unwrap();
     let mut xy: Vec<f32> = (0..10).flat_map(|k| [500. * k as f32, 0.]).collect();
     xy.extend([2500., 5000., 100000., 0.]);
-    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
-    for (s0, s1, sec) in (0..9).map(|k| (k, k + 1, 90f32)).chain([(9, 10, 400.), (10, 11, 1800.)]) {
-        n.push(2u32);
-        stops.extend([s0 as u32, s1 as u32]);
-        let mut t = [0f32; 12];
-        for lev in 0..3 {
-            t[lev * 2] = sec;
-            t[(3 + lev) * 2 + 1] = sec;
-        }
-        times.extend(t);
-    }
-    let tph = vec![12f32; 3 * n.len()];
-    let cars = vec![6f32; n.len()];
-    a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    set_access_network(&mut a, &xy, (0..9).map(|k| (k, k + 1, 90f32)).chain([(9, 10, 400.), (10, 11, 1800.)]));
     let svc = a.svc.as_ref().unwrap();
     let h = svc.st_map[10] as usize;
     let g = &a.m.groups[0];
@@ -2588,7 +2554,7 @@ fn a_ferry_keeps_its_slot_once_rail_joins_the_long_way_around() {
         let mut a = IntercityApi::new(&format!(r#"{{"zone_m":6000,"trip_rate":0.015,"sites":[{}]}}"#, sites.join(","))).unwrap();
         let mut xy: Vec<f32> = (0..10).flat_map(|k| [500. * k as f32, 0.]).collect();
         xy.extend([2500., 5000., 82500., 5000.]);
-        let mut segs: Vec<(usize, usize, f32)> = (0..9).map(|k| (k, k + 1, 90f32)).collect();
+        let mut segs: Vec<(u32, u32, f32)> = (0..9).map(|k| (k, k + 1, 90f32)).collect();
         let ferry_line = segs.len();
         segs.push((10, 11, 2400.));
         let loop_line = segs.len();
@@ -2597,20 +2563,7 @@ fn a_ferry_keeps_its_slot_once_rail_joins_the_long_way_around() {
             segs.push((9, 12, 5400.));
             segs.push((12, 11, 3600.));
         }
-        let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
-        for (s0, s1, sec) in segs {
-            n.push(2u32);
-            stops.extend([s0 as u32, s1 as u32]);
-            let mut t = [0f32; 12];
-            for lev in 0..3 {
-                t[lev * 2] = sec;
-                t[(3 + lev) * 2 + 1] = sec;
-            }
-            times.extend(t);
-        }
-        let tph = vec![12f32; 3 * n.len()];
-        let cars = vec![6f32; n.len()];
-        a.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+        set_access_network(&mut a, &xy, segs);
         let svc = a.svc.as_ref().unwrap();
         let port = svc.st_map[10] as usize;
         let g = &a.m.groups[0];

@@ -1,7 +1,7 @@
 /**
  * T-3373 B: which solving workers hold which populations, and which holder solves each period
  * (notes/T-3373-B-plan.md "What is copied today, and what B changes"). Pure, with no imports, so a
- * check loads it in Node (`checks/t3373-plan.mjs`). The game uses `Holding` under `?split=1`; `planHolding` not yet.
+ * check loads it in Node (`checks/t3373-plan.mjs`).
  *
  * A unit is what is held together: a city's commutes with its everyday layer (they share their
  * cells), or the market (every cluster's part shares one composition). Today's pool is the plan
@@ -31,7 +31,7 @@ export interface RedealChange { unit: string; remove: number[]; add: number[] }
 export interface UnitMeasure { cost?: number[]; open?: number; held?: number; copy?: number }
 
 /**
- * T-3373 B (`?split=1`): the page's holding plan. Each unit has one or more solving holders (`holders`) and a
+ * T-3373 B: the page's holding plan. Each unit has one or more solving holders (`holders`) and a
  * per-period solver array (`solver`, length 5, each one of its holders). Stage 8 adds dominant-city / market copies
  * via `planHolding`, measured costs/memory/opening (seeded from the save header), and between-solve re-dealing.
  */

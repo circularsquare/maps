@@ -34,7 +34,7 @@ import { editBusRoute, editFerryRoute, toggleEditStops } from "../../game/lineAc
 import { busDraft } from "../../map/busDraw";
 import { ferryDraft } from "../../map/ferryDraw";
 import { edit, fleetOf, linesById, namedBusStops, say, stationNames, world } from "../../game/world";
-import { Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
+import { BoardingsHeader, Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
 import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
@@ -525,8 +525,11 @@ export function BusInspector({ id }: { id: string }) {
   // a bus stands the line's dwell at train stations and a short stand at its other stops; a boat the dwell at each port
   const mid = bus.stops.slice(1, -1);
   const stand = (s: ClockBus["stops"][number]) => s.station >= 0 && !w.nodes.get(s.station)?.brtStation ? st.dwellS : STREET_STAND_S;
-  const lap = mid.reduce((sum, s) => sum + stand(s), (bus.street.length >> 1) * STREET_STAND_S);
-  const standing = ferry ? undefined : st.loop ? lap + (first.station < 0 ? st.dwellS : stand(first)) : 2 * lap;
+  const runs = st.loop ? [1] : [1, 2];
+  const stops = (s: ClockBus["stops"][number], run: number) => ((st.stopRuns?.[String(s.id)] ?? 3) & run) !== 0;
+  const lap = (run: number) => mid.reduce((sum, s) => (stops(s, run) ? sum + stand(s) : sum), (bus.street.length >> 1) * STREET_STAND_S);
+  const laps = runs.reduce((sum, run) => sum + lap(run), 0);
+  const standing = ferry ? undefined : st.loop ? laps + (first.station < 0 ? st.dwellS : stand(first)) : laps;
   const between = (r: StopRow & { kind: "street" }) => {
     const anchored = rows.filter((x) => x.kind === "end" || x.kind === "station");
     const from = anchored[r.from] as StopRow & { kind: "end" | "station" } | undefined;
@@ -538,7 +541,7 @@ export function BusInspector({ id }: { id: string }) {
     <>
       <div class="h divided">
         {t("busInspector.ports")}
-        {!drawing && <span class="right muted small">{t("cityDetails.boardingsToday")}</span>}
+        {!drawing && <BoardingsHeader />}
       </div>
       <FerryPorts l={l} st={st} bus={bus} colour={shown} draft={drawing ? ferryDraft.value?.ports : undefined} flip={flip} time={stopTime} />
     </>
@@ -571,17 +574,18 @@ export function BusInspector({ id }: { id: string }) {
 
       {!ferry && <StopsHead l={l} bus={bus} />}
       {!ferry && <SkippedStations bus={bus} names={names} />}
-      {ferry ? !drawing && portsBlock : bus.hand ? (
+      {ferry ? !drawing && portsBlock : bus.hand ? <>
+        <div class="h"><BoardingsHeader /></div>
         <ul class={"stops bus-hand" + (loopOnce ? " loop" : "")} style={{ "--c": shown }}>
           {loopOnce && <li class="loop-end top" aria-hidden="true" />}
           {handShown.map((i) => {
             const s = bus.stops[i], sid = String(s.id), isStation = s.station >= 0;
             const only = st.stopOnly?.[sid] ?? 0;
             const canRemove = editingStops && bus.stops.length >= 3 && i !== bus.stops.length - 1 && !(st.loop && i === 0);
-            const nm = labelOf(i);
+            const nm = labelOf(i), oneWay = oneWaySide(st, sid, flip);
             return (
-              <li key={i} class={(isStation ? "xfer" : "") + stopMarkClass(only, true)}>
-                <SplitStopDot packed={only} flip={flip} runs={st.stopRuns?.[sid] ?? 3} editable dirLabels={dirLabels}
+              <li key={i} class={(isStation ? "xfer" : "") + stopMarkClass(only, true) + oneWayClass(oneWay)}>
+                <SplitStopDot packed={only} flip={flip} runs={st.stopRuns?.[sid] ?? 3} editable dirLabels={dirLabels} oneWay={oneWayTip(st, oneWay)}
                   onSet={(run, kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, run, kind })} />
                 <span class="grow">
                   <span class="stop-name" onClick={() => (selection.value = isStation ? { kind: "station", station: String(s.station) } : { kind: "busStop", stop: sid, at: [s.lng, s.lat] })}>{nm}</span>
@@ -597,7 +601,7 @@ export function BusInspector({ id }: { id: string }) {
           })}
           {loopOnce && <li class="loop-end bottom" aria-hidden="true" />}
         </ul>
-      ) : <ul class="bus-stops" style={{ "--c": shown }}>
+      </> : <ul class="bus-stops" style={{ "--c": shown }}>
         {(flip ? rows.slice().reverse() : rows).map((r) => {
           if (r.kind === "street") return (
             <li class="street" data-tip={between(r)}>

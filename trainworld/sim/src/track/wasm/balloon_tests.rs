@@ -885,6 +885,37 @@ fn clicks_on_an_exact_end_loop() {
             assert_eq!(runs(a, l), was, "{case}, platform {side}: off again");
         }
     }
+    // also past the last stop, where trains pass it out and home between the same two stops
+    let mut t = teardrop(TeardropShape::default());
+    let a = &mut t.a;
+    let [c, x] = [(800.0, "C"), (2000.0, "D")].map(|(at, name)| {
+        let e = piece_near(a, at, 0.0);
+        assert_eq!(a.add_station_as(3, e, at, 0.0, 60, name.into(), TEMPLATE_SIDE, 2, at, 0.0), 0, "{}", a.issues());
+        station_named(a, name)
+    });
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = exact_line(a, &[t.first, t.k, t.first]);
+    for stop in [c, t.k] { assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues()); }
+    let was = runs(a, l);
+    assert_eq!(was, [vec![t.first, c, t.first], vec![t.first, c, t.first]], "premise: no stop on the loop itself");
+    assert_eq!(a.toggle_stop(l, x), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), [vec![t.first, c, x, t.first], vec![t.first, x, c, t.first]]);
+    let side = |r: usize, n: u32| a.w.net.line_runs(l)[r].iter().find(|s| s.node == n).unwrap().side;
+    assert_eq!([0, 1].map(|r| side(r, x)), [0, 1].map(|r| side(r, c)), "D's platforms are C's: out in the first lap, home in the second");
+    assert_ne!(side(0, x), side(1, x));
+    assert_eq!(a.toggle_stop(l, x), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), was, "off again");
+    // where the second lap stops at C on the way out too, D comes after a waypoint on the loop, as its trains pass them
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.update_runs(&a.w.net, |laps| laps[1][1] = laps[0][1]);
+    d.circuit.insert_via(1, 1, 0, crate::track::vias::TrackSpot { piece: t.loop_out, key: 1, s: 300.0 });
+    assert_eq!(a.commit_line(l, d, vec![], super::crossovers::EditKind::Add, true).unwrap_or(0), 0, "{}", a.issues());
+    let vias = |a: &TrackApi| a.w.net.line_vias(l).iter().map(|v| (v.run, v.hop)).collect::<Vec<_>>();
+    assert_eq!((runs(a, l), vias(a)), (was.clone(), vec![(1, (c, t.first))]), "premise");
+    assert_eq!(a.toggle_stop(l, x), 0, "{}", a.issues());
+    assert_eq!((runs(a, l), vias(a)), ([vec![t.first, c, x, t.first], vec![t.first, c, x, t.first]], vec![(1, (c, x))]));
+    let side = |r: usize, n: u32| a.w.net.line_runs(l)[r].iter().find(|s| s.node == n).unwrap().side;
+    assert_eq!([side(1, c), side(0, x), side(1, x)], [side(0, c), side(0, c), 1 - side(0, c)]);
 }
 
 fn load_loop(bytes: &[u8], level: u32) -> TrackApi {

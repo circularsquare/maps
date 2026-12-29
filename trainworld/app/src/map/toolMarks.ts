@@ -25,7 +25,7 @@ import { screenRatio } from "./graphicsInfo";
 import { boxVisibility } from "./strokeLod";
 import { localCamera, viewPlanes } from "./gl";
 import { arcOnScreen, drawTangent, endHeading } from "./curveCircle";
-import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
+import { keepKids, placeAt, placeDirectionTag, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
 import { STATION_KINDS } from "../game/modes";
 import { drawingSpec } from "../game/trackKinds";
@@ -57,7 +57,7 @@ export function curveTangent(tk: Tools, pv: PreviewAnswer | null) {
     return;
   }
   tk.tangent ??= svgMark(tk, ["line"], true);
-  drawTangent(tk.tangent, h, pv!.ok, (x, y) => tk.screen(x, y));
+  return drawTangent(tk.tangent, h, pv!.ok, (x, y) => tk.screen(x, y));
 }
 
 const bandBoxes = new WeakMap<Float32Array, Float64Array>();
@@ -225,7 +225,7 @@ export function placeMarks(tk: Tools) {
   }
   for (let i = k; i < tk.marks.length; i++) tk.marks[i].style.display = "none";
   curveCircle(tk, start ? tk.shownPreview : null);
-  curveTangent(tk, start ? tk.shownPreview : null);
+  const tangent = curveTangent(tk, start ? tk.shownPreview : null);
 
   // the platform ghost shows only while the station tool snaps (below)
   if (tk.ghost) tk.ghost.style.display = "none";
@@ -353,10 +353,10 @@ export function placeMarks(tk: Tools) {
     const kids: (string | Node)[] = [];
     if (rt.spin) kids.push(Object.assign(document.createElement("i"), { className: "spin" }));
     if (rt.text) kids.push(rt.text);
-    if (kids.length) showTag(tk, kids, rt.bad, ...at!);
+    if (kids.length) showTag(tk, kids, rt.bad, ...at!, tangent);
     else tk.tag.style.display = "none";
   } else if (t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart)) {
-    showTag(tk, tooFarText(), true, ...at!);
+    showTag(tk, tooFarText(), true, ...at!, tangent);
   } else if (t === "track" && tk.ghostStart && h && (pv || tk.waiting())) {
     const rows: HTMLDivElement[] = pv ? placementTag(pv, tk.freeLevel(h), drawingSpec(trackType.peek(), tk.street.active)) : [document.createElement("div")];
     if (activeSlotConflict) {
@@ -367,23 +367,23 @@ export function placeMarks(tk: Tools) {
     }
     // T-1039: still working on the newest ghost or the click
     if (tk.waiting()) rows[0].prepend(Object.assign(document.createElement("i"), { className: "spin row-dot" }));
-    showTag(tk, rows, false, ...at!);
+    showTag(tk, rows, false, ...at!, tangent);
   } else if (t === "station" && h && h.kind !== "free") {
-    if (v?.ok === false) showTag(tk, ...withName(real, v.why), ...at!);
+    if (v?.ok === false) showTag(tk, ...withName(real, v.why), ...at!, tangent);
     else {
       const lines = helpLines(tk, h, real);
-      if (lines.length) showTag(tk, lines, false, ...at!);
+      if (lines.length) showTag(tk, lines, false, ...at!, tangent);
       else tk.tag.style.display = "none";
     }
     const key = stationKey(tk, real);
     if (key) tk.stationKept = { key, lx: h.lx, ly: h.ly, x: at![0], y: at![1] };
   } else if (t === "track" && !tk.start && h?.kind === "node" && h.connect) {
-    showTag(tk, tr("tools.connectTrack"), false, ...at!);
+    showTag(tk, tr("tools.connectTrack"), false, ...at!, tangent);
   } else tk.tag.style.display = "none";
 }
 
 /** The cursor tag with `content`, red when `bad`, by the screen point (x, y). */
-export function showTag(tk: Tools, content: string | (string | Node)[], bad: boolean, x: number, y: number) {
+export function showTag(tk: Tools, content: string | (string | Node)[], bad: boolean, x: number, y: number, tangent?: ReturnType<typeof drawTangent>) {
   tk.tag.style.display = "";
   tk.tag.className = "tool-tag build-tag" + (bad ? " bad" : "");
   const nodes = (typeof content === "string" ? [content] : content).map(
@@ -395,7 +395,7 @@ export function showTag(tk: Tools, content: string | (string | Node)[], bad: boo
     else nodes.unshift(spin);
   }
   keepKids(tk.tag, nodes);
-  placeAt(tk.tag, x, y, 14, 12);
+  placeDirectionTag(tk.tag, x, y, tangent);
 }
 
 /** The station tool's tag lines: `first` if any, how far from the station placed last (T-312),

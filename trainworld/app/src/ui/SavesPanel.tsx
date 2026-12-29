@@ -228,7 +228,7 @@ function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { s
 }
 
 /** One saved game in this browser. */
-function SlotCard({ slot, playing, now, writable, renaming, onRename, onRenamed }: { slot: SaveSlot; playing: boolean; now: number; writable: boolean; renaming: boolean; onRename: () => void; onRenamed: () => void }) {
+function SlotCard({ slot, playing, now, writable, renaming, onRename, onRenamed }: { slot: SaveSlot; playing: boolean; now: number; writable: boolean; renaming: boolean; onRename?: () => void; onRenamed: () => void }) {
   const byHand = savedByHand.value;
   const autosaved = playing && writable && !(byHand && Math.abs(byHand - slot.at) < 2000);
   return (
@@ -238,7 +238,7 @@ function SlotCard({ slot, playing, now, writable, renaming, onRename, onRenamed 
         <div class="save-slot-title">
           {renaming
             ? <NameField slot={slot} onDone={onRenamed} />
-            : <span class="save-name" onDblClick={onRename}><SlotTitle slot={slot} panel />{playing && <button class="save-pen" data-tip={t("savesPanel.rename")} aria-label={t("savesPanel.rename")} onClick={onRename}><Icon.pencil /></button>}</span>}
+            : <span class="save-name" onDblClick={onRename}><SlotTitle slot={slot} panel />{onRename && <button class="save-pen" data-tip={t("savesPanel.rename")} aria-label={t("savesPanel.rename")} onClick={onRename}><Icon.pencil /></button>}</span>}
           {playing && <span class="save-playing small">{t("savesPanel.playing")}</span>}
         </div>
         <SlotFacts slot={slot} now={now} autosaved={autosaved} mark={playing ? <AccountMark slot={slot} now={now} /> : null} />
@@ -614,7 +614,7 @@ function CopyTo() {
           const top = g.top, slot = top.kind === "slot" ? top.slot : cardOf(top.game);
           return <li key={g.origin} data-origin={g.origin}>
             {top.kind === "slot"
-              ? <SlotCard slot={slot} playing={false} now={now} writable={saves.writable} renaming={false} onRename={() => {}} onRenamed={() => {}} />
+              ? <SlotCard slot={slot} playing={false} now={now} writable={saves.writable} renaming={false} onRenamed={() => {}} />
               : <AccountCard slot={slot} now={now} />}
             <div class="save-versions"><div class="save-foot"><CopyActions group={g} slot={slot} /></div></div>
             <SaveSays id={slot.key} />

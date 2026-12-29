@@ -5,7 +5,7 @@ import { CITIES, type CityId } from "../game/cities";
 import { EMPTY_ATTRACTIONS, type AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
 import { type BareFigures, type ClusterFacts, type DemandNetwork, type FromDemand, type Heap, type MarketRows, type ToDemand } from "./demandProtocol";
-import { LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
+import { addInto, toF32 } from "./exactSum";
 import { cellBox, periodSigs, type Box, type Cluster, type PopView } from "./demandClusters";
 import { allocFailed } from "./deviceMemory";
 
@@ -32,14 +32,6 @@ export const state = {
   /** the market's open 6 km zones' world ids and boxes (`IntercityApi.zone_boxes`) */
   marketZones: null as Float64Array | null,
   mine: [] as number[],
-  /** T-1607: the periods whose market this worker solves in a solve with the barrier, when `share` */
-  mkt: [] as number[],
-  shareMarkets: false,
-  /** T-3373 B stage 2 (`init.exactSum`): sums across populations in whole steps; `reverseSums` (dev): reverse order */
-  exactSums: false,
-  reverseSums: false,
-  /** the periods the solve in hand has this worker solve anything of: `mine`, and with `share` `mkt` */
-  units: [] as number[],
   /** T-3373 B: each zone's everyday purposes in the solve in hand's plan (`SplitPlan.cities`), empty without one */
   planKinds: new Map<CityId, number>(),
   pending: null as SolveJob | null,
@@ -94,16 +86,12 @@ export const everyday = new Map<CityId, EverydayApi>();
 export const marketParts = new Map<string, IntercityApi>();
 /** T-1198: the market packs (places, in order) each composition and its parts were made of */
 export const composedOf = new WeakMap<IntercityApi, string>();
-/** T-1607: the other side's loads of a shared period, by `${version}:${cluster}:${period}:${round}` */
-/** another worker's partial sum: whole steps in an f64 under `exactSums` */
-export type PartSum = Float32Array | Float64Array;
+export type PartSum = Float64Array;
 export const inbox = new Map<string, PartSum>();
 /** T-3373 B: the market's zones its holder composed for a version (`zones`), for a worker holding no market */
 export const zonesIn = new Map<number, Float64Array>();
 /** T-3373 B stage 6: other holders' `facts`, by `version:key:from` */
 export const factsIn = new Map<string, (ClusterFacts | null)[] | number>();
-/** T-1607: market parts last solved sharing (their shared periods held by two workers) */
-export const sharedParts = new WeakSet<IntercityApi>();
 /** the round each of this worker's periods has reached; -1 before a result, -2 while a stage runs */
 export const roundsHeld: number[] = [];
 /**
@@ -158,11 +146,8 @@ export const cityGroup = (city: CityId) => { const c = state.jobClusters.find((c
 export type Population = DemandApi | EverydayApi | IntercityApi;
 export const isEveryday = (p: Population): p is EverydayApi => p instanceof EverydayApi;
 export const kindOf = (p: Population): "commute" | "everyday" | "market" => (p instanceof IntercityApi ? "market" : isEveryday(p) ? "everyday" : "commute");
-/** T-1607: which of a cluster's populations a worker solves a period of: all, the cities' alone
- * (the market's in another worker) or the market's alone */
 /** (T-3373 B "held": under `solve.split`, every population this worker holds, with the cluster's others elsewhere) */
-export type Side = "all" | "cities" | "market" | "held";
-export const onSide = (side: Side, a: Population) => side === "all" || side === "held" || (side === "market") === (kindOf(a) === "market");
+export type Side = "all" | "held";
 /** T-326: the network in hand's clusters, each with its populations (cities, their everyday
  * layers, the market: the order their loads are added in), and the whole network's route nodes */
 /** `pops` in the order their figures are added up; `solveOrder` the same populations in the order
@@ -195,7 +180,6 @@ export interface HeldLocal {
 export interface Agreed { dirty: boolean; noise: boolean; kept: number; holders: number[]; edit?: { zones: CityId[]; window: boolean; locals: number[]; touchedLocals: number[]; intercity: boolean; whole: boolean; en: number }; refine?: { zones: CityId[]; locals: number[] } }
 /** T-3373 B: this worker's sum and the other holders', each whole steps (exact sums), so in any order */
 export const heldSum = (own: PartSum, others: PartSum[]): Float32Array => {
-  if (!(own instanceof Float64Array)) { const t = own.slice(); for (const o of others) for (let k = 0; k < t.length; k++) t[k] += o[k]; return asF32(t); }
   const t = own.slice();
   for (const o of others) addInto(t, o);
   return toF32(t);
@@ -380,7 +364,7 @@ export function boxesOf(cityInfo: Record<CityId, number[]>): { boxes: Record<Cit
 /** T-392: the clusters of the last few networks, so a question about a shown result whose cluster
  * this worker still holds is answered at once, whatever else is being solved. `railed`: the network
  * has stations and lines (a population set on it then has subzones). */
-/** `markets` (T-1607): the periods whose market this worker solved for it; `split` (T-3373 B): solved under a
+/** `markets`: the periods whose market this worker solved for it; `split` (T-3373 B): solved under a
  * holding plan, `market` whether this worker held the market in it */
 export interface Version { clusters: JobCluster[]; stations: number; railed: boolean; nodes: number; rounds: number; markets: number[]; split?: { market: boolean } }
 export const maskOf = (qs: number[]) => qs.reduce((m, q) => m | (1 << q), 0);
@@ -412,12 +396,6 @@ export const squares = new Map<CityId, Squares>();
 /** A zone's place in the world market (T-377: every zone has one). */
 export const MARKET_OF: Record<CityId, number> = Object.fromEntries(CITIES.map(c => [c.id, c.place]));
 export const CITY_ORDER = new Map(CITIES.map((c, i) => [c.id, i]));
-
-export const newSum = (n: number): PartSum => (state.exactSums ? new Float64Array(n) : new Float32Array(n));
-export const termOf = (x: number, scale = LOAD_SCALE) => (state.exactSums ? stepOf(x, scale) : x);
-export const inOrder = <T>(xs: readonly T[]): readonly T[] => (state.reverseSums ? xs.slice().reverse() : xs);
-/** a sum as the kernel and the results take it: rounded to f32 once */
-export const asF32 = (a: PartSum): Float32Array => (a instanceof Float32Array ? a : toF32(a));
 
 /** a zone the job in hand solves: a close of it, or an open at another level, waits for the job to end */
 export const inHand = (id: CityId) => state.busy && state.jobCities.has(id);
@@ -452,8 +430,6 @@ export function died(err: unknown) {
 export const heap = (): Heap => [wasm_heap_bytes(), wasm_heap_peak(false)];
 export function deal() {
   state.mine = state.dealt!.periods;
-  state.mkt = state.dealt!.markets ?? state.mine;
-  state.shareMarkets = !!state.dealt!.share;
   state.groupMasks = (state.dealt!.groups ?? []).map((g) => g.reduce((m, q) => m | (1 << q), 0));
   state.dealt = null;
   held.clear();

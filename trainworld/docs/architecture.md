@@ -871,7 +871,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   hold the same data. A real out-of-memory failure still halves the pool and retries with fewer workers.
 - The pool grows back once it is quiet, as for a restart: up to its size at
   the start, to the most solving workers that fit 95% of both limits, counting the split pool's existing workers together and 0.2 GB extra per new worker
-  (`SPLIT_EXTRA`, including JS), or each at the most any holds or needs in the unsplit pool, and never within 2 minutes
+  (`SPLIT_EXTRA`, including JS), and never within 2 minutes
   of its last change (doubled by each cut after a growth, so zones opening
   and closing near the line cannot start and stop workers in turn). A new worker opens what the pool holds as a
   replacement does and the network is solved once more.
@@ -1297,7 +1297,7 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   when they were on show), not worker state; lines and stations by their place in the network, since a load
   renumbers ids. The storage hash is a SHA-256 of the network demand
   reads (`canonical`). A full match also checks the cache format, demand code's version, worker count,
-  split mode, perfOff flags and the packs and levels the solve covered, including the market.
+  perfOff flags and the packs and levels the solve covered, including the market.
 - **A stand-in** (`noStandIn`, `keptModes`): with that network, format and flags, a result can stand in
   even if the code, worker count, market, zones, city packs or levels differ. Only zones the new solve
   covers keep their figures, and bubbles need the same city pack and level because they follow cell order.

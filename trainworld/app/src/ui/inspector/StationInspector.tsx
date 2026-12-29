@@ -40,7 +40,7 @@ import { nodeUpkeepHere } from "../../game/regionMoney";
 import { upkeepScaleAt } from "../../game/regionRules";
 import { zoneCountry } from "../../game/cities";
 import { stationZone } from "../../game/zonePlace";
-import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
+import { BoardingsHeader, Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
 import { StationConnections } from "./BusConnections";
@@ -179,7 +179,7 @@ function ComplexStations({ id, members, byId, now }: { id: string; members: stri
         <span class="grow">{tr("stationInspector.stations")}</span>
         <span class="lines-col">{tr("stationInspector.lines")}</span>
         <span class="val">{tr("stationInspector.waiting")}</span>
-        <span class="val">{tr("stationInspector.today")}</span>
+        <BoardingsHeader compact />
         <span class="terminal-slot" />
       </li>
       {rows.map((r) => (
@@ -190,7 +190,7 @@ function ComplexStations({ id, members, byId, now }: { id: string; members: stri
             {r.lines.length > ROW_CHIPS && <span class="stop-more" data-tip={r.lines.slice(ROW_CHIPS).map((l) => l.name).join("\n")}>+</span>}
           </span>
           <span class={"val" + (r.full ? " bad" : "")} data-tip={r.waitTip || undefined}>{r.waiting !== null ? count(r.waiting) : ""}</span>
-          <span class="val" data-tip={r.today !== null ? tr("stationInspector.boardings24", { count: count(r.today) }) : undefined}>{r.today !== null ? count(r.today) : ""}</span>
+          <span class="val">{r.today !== null ? count(r.today) : ""}</span>
           <span class="terminal-slot" onClick={(e) => e.stopPropagation()}><TerminalButton s={r.station} /></span>
         </li>
       ))}
@@ -533,13 +533,13 @@ function StationDetails({ s, lines, props, pic }: {
           </Row>
         )}
       </ul>
-      {lines.length > 0 && <div class="h">{tr("stationInspector.lines")}<span class="right muted small">{tr("cityDetails.boardingsToday")}</span></div>}
+      {lines.length > 0 && <div class="h">{tr("stationInspector.lines")}<BoardingsHeader /></div>}
       <ul class="rows pick">
         {here.map(([l, b]) => (
           <li onClick={() => (selection.value = { kind: "line", line: l.id })}>
             <Chip line={l} />
             <span class="grow">{l.name}</span>
-            <span class="val" data-tip={t.has(l.id) ? tr("stationInspector.lineBoardings", { count: count(b), name: l.name }) : undefined}>{t.has(l.id) ? count(b) : ""}</span>
+            <span class="val">{t.has(l.id) ? count(b) : ""}</span>
           </li>
         ))}
       </ul>

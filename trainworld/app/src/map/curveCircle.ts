@@ -116,6 +116,8 @@ export function drawTangent(
   svg.setAttribute("class", "curve-circle" + (ok ? "" : " bad"));
   placeAt(svg, x0, y0, 0, 0, false);
   const line = svg.firstElementChild!;
-  line.setAttribute("x2", String(((x1 - x0) / l) * TANGENT_PX));
-  line.setAttribute("y2", String(((y1 - y0) / l) * TANGENT_PX));
+  const dx = ((x1 - x0) / l) * TANGENT_PX, dy = ((y1 - y0) / l) * TANGENT_PX;
+  line.setAttribute("x2", String(dx));
+  line.setAttribute("y2", String(dy));
+  return { dx, dy };
 }

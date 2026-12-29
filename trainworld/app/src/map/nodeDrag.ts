@@ -28,7 +28,7 @@ import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } 
 import { dragTrack, previewStrokes } from "./trackStrokes";
 import type { Overlay } from "./overlay";
 import { suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX } from "./touch";
-import { marksLayer, placeAt } from "./screenPlace";
+import { marksLayer, placeAt, placeDirectionTag } from "./screenPlace";
 import { nodeOff, stationOff } from "./visibility";
 import { curveLabels, CurveLabelPool, rampLabels, slowestFirst } from "./trackTagRows";
 
@@ -232,6 +232,7 @@ export class NodeDrag {
   place() {
     const d = this.drag;
     const pv = d ? this.preview : null;
+    const tangent = this.placeTangent(d, pv);
     if (d) {
       const [x, y] = this.overlay.toScreen(d.lx, d.ly);
       this.ring.style.display = "";
@@ -239,13 +240,12 @@ export class NodeDrag {
       if (pv && !pv.ok) {
         this.tag.style.display = "";
         this.tag.textContent = describeIssues(pv.issues) || t("nodeDrag.cannotMove");
-        placeAt(this.tag, x, y, 14, -30);
+        placeDirectionTag(this.tag, x, y, tangent);
       } else this.tag.style.display = "none";
     } else {
       this.ring.style.display = "none";
       this.tag.style.display = "none";
     }
-    this.placeTangent(d, pv);
     this.labels.place(pv && d ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts, d.track.vCapKmh)) : [],(x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
   }
 
@@ -268,6 +268,6 @@ export class NodeDrag {
         }
       }
     }
-    drawTangent(this.tangent, h, !!pv?.ok, (x, y) => this.overlay.toScreen(x, y));
+    return drawTangent(this.tangent, h, !!pv?.ok, (x, y) => this.overlay.toScreen(x, y));
   }
 }

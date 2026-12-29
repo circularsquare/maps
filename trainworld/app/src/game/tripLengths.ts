@@ -85,7 +85,7 @@ export function lengthLayers(local: TripLengths | null, far: FarTrips[]): Length
     for (let i = 0; i < local.n.trips.length; i++) {
       n.train[i] += local.n.rail[i];
       n.walk[i] += local.n.walk[i];
-      n.drive[i] += Math.max(0, local.n.drive[i]);
+      n.drive[i] += local.n.drive[i];
       n.none[i] += local.n.none[i];
     }
   }
@@ -94,10 +94,10 @@ export function lengthLayers(local: TripLengths | null, far: FarTrips[]): Length
     const b = binOf(edges, f.km);
     n.train[b] += f.rail;
     n.plane[b] += f.air;
-    n.drive[b] += Math.max(0, f.trips - f.rail - f.air);
+    n.drive[b] += f.trips - f.rail - f.air;
     farN[b] += f.trips;
   }
-  return L;
+  return nonnegativeLayers(L);
 }
 
 /** T-2790: the same trips by purpose: the local bins by purpose, each corridor at its places'
@@ -116,6 +116,14 @@ export function purposeLayers(local: TripLengths | null, far: FarTrips[]): Lengt
     L.n.holidays[b] += f.holidays;
     L.n.longer[b] += f.trips - f.holidays;
     L.far[b] += f.trips;
+  }
+  return nonnegativeLayers(L);
+}
+
+function nonnegativeLayers<K extends string>(L: LengthLayers<K>) {
+  for (const key of L.keys) {
+    const bins = L.n[key];
+    for (let i = 0; i < bins.length; i++) bins[i] = Math.max(0, bins[i]);
   }
   return L;
 }

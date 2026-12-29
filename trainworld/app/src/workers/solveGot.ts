@@ -3,7 +3,7 @@
 // 3 MB on a big save, may stay with it.
 
 import type { CityId } from "../game/cities";
-import type { BareFigures } from "./demandProtocol";
+import type { BareFigures, ResultPart } from "./demandProtocol";
 import { PERIODS } from "../game/periods";
 import type { Result, Step } from "./demandClientCores";
 
@@ -20,7 +20,7 @@ export interface SolveGot {
    * round was shown */
   clusterRes?: Map<string, { byRound: ByRound; published: number; at?: number; roundAt?: number[]; steps?: Step }>;
   /** T-1543: the parts of a period's result in so far, by cluster key, round and period */
-  partsIn?: Map<string, Result[]>;
+  partsIn?: Map<string, ResultPart[]>;
 }
 
 const noPeriods = (): (Result | null)[] => PERIODS.map(() => null);

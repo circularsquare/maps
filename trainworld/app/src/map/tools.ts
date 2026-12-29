@@ -555,7 +555,7 @@ export class Tools {
       const hit = !bus && this.stops?.hover(aim, e.point.x, e.point.y);
       if (bus || hit) clearXoHover(this);
       hoverPath(typeof hit === "object" ? hit : null);
-      if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap);
+      if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap, !!e.originalEvent?.shiftKey);
       else if (!hit) xoHover(this, e.point.x, e.point.y, aim);
     }
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };

@@ -13,7 +13,7 @@ import { lineBoardingsAt, today, useToday } from "../../game/today";
 import { busStopsById, edit, linesAtMap, stationNames, stationsById, world } from "../../game/world";
 import { locateStation } from "../locate";
 import { RENAME_KEY } from "../toolKeys";
-import { Built, Chip, Icon } from "../widgets";
+import { BoardingsHeader, Built, Chip, Icon } from "../widgets";
 import { BoardingsToday, Waiting } from "./StationInspector";
 import { NameEdit } from "./NameEdit";
 import { BusStopConnections, openPlace, placeLines, placeName } from "./BusConnections";
@@ -91,7 +91,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
         </div>
       )}
       <Built built={me.built} />
-      <div class="h">{t("stationInspector.lines")}{known && <span class="right muted small">{t("cityDetails.boardingsToday")}</span>}</div>
+      <div class="h">{t("stationInspector.lines")}{known && <BoardingsHeader />}</div>
       <ul class="rows pick">
         {sortByLine(lines.map((l) => ({ l, b: stopIds.reduce((n, id) => n + lineBoardingsAt(day.get(l.id), id), 0) })), (x) => x.l, (x) => x.b).map(({ l, b }) => {
           return (

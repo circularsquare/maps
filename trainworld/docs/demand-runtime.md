@@ -27,8 +27,8 @@ if aux failed. With one left, ordinary panic recovery applies. See [architecture
 **The holding plan** (`workers/demandPlan.ts`, `Holding`). A unit is a zone or the regional market.
 
 1. Reserve one copy of each. Deal costliest first to the least loaded worker with room. Each extra worker
-   adds 0.2 GB for JS and WASM before copies. Auto budgets 25% of `memBudget` (2 GB on a reported 8 GB),
-   17.5% for unsplit. The 3.5 GB refusal judges the largest worker.
+   adds 0.2 GB for JS and WASM before copies. Auto budgets 25% of `memBudget` (2 GB on a reported 8 GB).
+   The 3.5 GB refusal judges the largest worker.
 2. Split a guessed unit costing at least half an even worker's share over as many holders as fit, at most five.
    Balance its periods alone first, giving the largest share to the lightest worker. Drop this precaution if
    it costs the plan its fit. Guesses use city trips, 40% market share and period weights 126, 125, 120, 120, 67.
@@ -48,7 +48,7 @@ Between solves, `maybeRedeal` needs a peak over 25% above the mean and a saving 
 after paying the slowest worker's new openings once. Defer closes until a newer non-rough final is published
 so questions still reach the old holders.
 
-At each solve every solving worker receives the `SplitPlan` (zones in registry order with their boxes and holders, the
+With a holding plan each solving worker receives the `SplitPlan` (zones in registry order with their boxes and holders, the
 market's holder(s), and any per-period `solver` maps), solves only the `(population, period)` pairs assigned to it,
 exchanges per-round loads (`loads`) and local-edit facts (`facts`) through the page, and sends one `result` part per
 period (`addParts`). Questions go by the shown solve's plan (`demandQueries.ts` `splitRoute`): a zone's own questions
@@ -57,21 +57,12 @@ answers only when they cover every requested population and period once. The per
 dealt evenly over the workers that already hold the zone (`evenOut`), since the plan's deal balances them against a
 market the edit leaves frozen. A whole calculation uses the planner's deal.
 
-**Exact sums** (`workers/exactSum.ts`, on by default with the split pool; `?split=0` returns to f32 sums unless
-`?exactSum=1` is set). Every cross-population sum (round loads, capacity-fit inputs, riders coming, per-node result
+**Exact sums** (`workers/exactSum.ts`). Every cross-population sum (round loads, capacity-fit inputs, riders coming, per-node result
 arrays, purpose blocks, summaries, `fareRaw`, `addParts`, and transfer pairs) rounds each term to a whole number of
 power-of-two steps held in a `Float64Array` (`2^-20` of a rider for loads, boardings, transfers and summaries; `2^-24`
 of a dollar for fare extras; `2^-32` for `load_of_crush`), adding exactly in any order while totals stay under `2^53`
 steps and rounding once to f32. Figures are therefore identical to the bit across worker counts, holding plans and
 population orders.
-
-**The unsplit pool and a market set apart**. Only `?split=0` selects this mode, for comparison.
-The game never switches to it automatically. `?split=all` also puts all full packs on every solver.
-Without a holding plan every solving worker holds every full zone and the market. Workers divide the five
-periods. In a barrier solve outside a rough solve, `marketsOfWorkers` can deal the market separately
-(2–4 workers, assumed 80% market cost, at least 11% gain on the busiest worker). With three, the evening
-market can move to the worker with the evening peak alone. See [One period first](#one-period-first)
-for free flow in parts.
 
 ## The cells
 
@@ -837,8 +828,8 @@ cities, market key, rounds, fares and frame), the same population objects each h
 whole solve (none from a local refine), every run time within 0.5 s and trains an hour within 0.2% of the network the
 cluster was last solved on (not the network before, so drift cannot add up), and its span exactly that network's. The
 settle moves lines no edit touched by about that much; one train more on a line is past 0.2%. Such a cluster is
-re-keyed to the new network unsolved (`held`, `heldQ` and its capacity-fit ratios under the new `sig`); one last
-solved with its market apart is re-keyed and then kept apart. Every worker splits the same way from the same inputs.
+re-keyed to the new network unsolved (`held`, `heldQ` and its capacity-fit ratios under the new `sig`).
+Every worker splits the same way from the same inputs.
 
 ## Each population on its reach
 
@@ -924,11 +915,10 @@ For an intercity edit, skip local work if nothing local changed or the touched p
 35% of the changed periods' pass time in the cluster's last whole solve. A dominant city would only delay
 the final. Sum times across holders. Missing timings (e.g. after changing detail) disable the cost test.
 A city edit keeps its local solve because it can finish there. Split workers use the first dev `?localShare=a,b`
-override. Unsplit workers can disagree. If some have no local stage, the page sends `whole` immediately
-and remaining local work stops at the next pass because the result could no longer show.
+override.
 
 Each round crowds on the others' loads as that round of their last solve was priced on (kept per population, period
-and round, `trail`; a shared period's market loads per round as the other worker sent them), plus their own, so with
+and round, `trail`), plus their own, so with
 nothing changed it repeats the whole solve; the market's are read through its old route nodes, mapped from the network
 they were made on to the new one by line and station ids (`solve.ids`), never through the networks between (`Kept`,
 demandWorkerNet.ts). Each is sent as a cluster result marked `local`, its cities the touched zones, after those zones'
@@ -1167,8 +1157,10 @@ One worker solves all periods by default (`?focusWorkers=n` up to the main count
 aux questions between populations. Before the network arrives only a cached viewed zone can need it for
 questions. Under the hold it can also solve an edit held behind the load. Once the hold ends,
 a viewed or selected zone needing figures can get its own solve. It runs like a rough solve (no market, the free-flow
-round from one period, in parts where the pool has more than one worker, and estimates), but through every round and
-the capacity fit, kept as solved (`solve.keep`). The main pool goes on solving and opening meanwhile, so the zone
+round from one period, with estimates), but through every round and
+the capacity fit, kept as solved (`solve.keep`). With several focus workers, each solves a share of the morning peak's
+origins and estimates the other periods from its part. The page adds the parts (`set_part`, `addParts`). Each worker
+then drops its part and solves its own periods (`periodsOfWorker`). The main pool goes on solving and opening meanwhile, so the zone
 takes about its own time, however big the save (notes/T-2045.md). Each round shows as the zone's figures and its
 lines' (`onlyLines`): alone while nothing else is shown, else put in the shown result as a cluster solved ahead is,
 and the load's own estimates keep them wherever the focus solve is as far on or done (`withFocus`). Its last round
@@ -1209,10 +1201,7 @@ the worker's first. Each keeps its own network and graph but takes the first per
 scaling loads and places by trip shares for commutes and by purpose for everyday trips. Solve any
 market directly. Rough solves crowd on from estimates and leave nothing for whole solves to reuse.
 
-Without a holding plan, several workers can first divide morning origins (`set_part`) for a rough
-solve or edit preview if no period is being reused. Each estimates other periods from its share.
-Add the parts, then drop them and run the workers' own periods. If parts aren't possible an edit
-preview can also estimate from the first period. Always replace edit estimates before refining so
+An edit preview can estimate from the first period. Always replace edit estimates before refining so
 the rounds and final match to the bit (notes/T-1538.md, T-1543.md).
 
 While a solve steps through its rounds, the bubbles' sums for a day not sent with the round or for one purpose, which

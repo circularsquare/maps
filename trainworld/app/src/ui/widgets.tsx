@@ -7,7 +7,7 @@ import { iconInk, inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette"
 import { MODES, modeShown } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { Icon } from "../map/icons";
-import { BULLET_WRAP_W, bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw, type BulletSize } from "../game/bullet";
+import { BULLET_WRAP_W, chipClass, bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw, type BulletSize } from "../game/bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
@@ -41,7 +41,7 @@ export function Chip({ line, size = "", plain, pick, gone, tip, rim }: { line: L
   const wrap = !!b && b.w > BULLET_WRAP_W[size];
   const idle = isIdleLine(line.id);
   return (
-    <span ref={zoom.ref} class={"chip " + size + (plain ? "" : " link") + (shape === "square" ? " square" : "") + (shape === "outline" ? " ring" : "") + (idle ? " idle" : "") + (rim ? " rimmed" : "") + (wrap ? " wrap" : "")} style={{ "--c": line.colour, "--ct": inkOn(line.colour), "--chip-max": wrap ? BULLET_WRAP_W[size] + "px" : undefined, visibility: gone ? "hidden" : undefined }}
+    <span ref={zoom.ref} class={"chip " + size + (plain ? "" : " link") + chipClass(shape, wrap) + (idle ? " idle" : "") + (rim ? " rimmed" : "")} style={{ "--c": line.colour, "--ct": inkOn(line.colour), "--chip-max": wrap ? BULLET_WRAP_W[size] + "px" : undefined, visibility: gone ? "hidden" : undefined }}
       data-tip={plain ? undefined : (tip ?? line.name) + (idle ? "\n" + IDLE_TIP : "")} onClick={click}>
       {b && !wrap ? (
         <svg style={{ width: b.w + "px", height: b.h + "px" }}>
@@ -59,6 +59,12 @@ export function ShapeIcon({ shape }: { shape: LineShape }) {
   void bulletEpoch.value;
   const b = bulletDraw({ w: 12, h: 12, x: 0, y: 0, top: 0, iw: 0, ih: 0, stem: bulletText("I", "")?.stem ?? 2 }, shape);
   return <svg class="shape-icon" style={{ width: b.w + "px", height: b.h + "px" }} aria-hidden="true"><BulletOutline b={b} /></svg>;
+}
+
+export function BoardingsHeader({ compact = false }: { compact?: boolean }) {
+  return <span class={compact ? "val" : "right muted small"} data-tip={t("stationsTab.ridersWhat", { mode: "total", when: "" })}>
+    {compact ? t("stationInspector.today") : t("cityDetails.boardingsToday")}
+  </span>;
 }
 
 const SHAPE_NAME: Record<PickShape, MessageKey> = { circle: "widgets.circle", square: "widgets.square", diamond: "widgets.diamond", outline: "widgets.outline" };

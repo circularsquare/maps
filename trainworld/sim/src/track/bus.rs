@@ -20,6 +20,7 @@ pub mod lanes;
 use super::net::Network;
 use super::params::BUSWAY_STOP_EXTRA_S;
 use super::profile::{Phase, Profile};
+use std::f64::consts::PI;
 use super::streets::{brt_in_town, bus_kmh_at, bus_trunk_kmh, busway_kmh, car_main_kmh, lane_kmh, BUS_LANE_KMH, BUS_STOP_LOCAL_M, BUS_STOP_S, CAR_END_M,CAR_LOCAL_M, CAR_OPEN_KMH, CAR_TOWN_KMH};
 
 /// Road metres of a route that share one speed (`Pace`).
@@ -163,32 +164,77 @@ pub fn is_stop_id(id: u32) -> bool {
     id >= STOP_ID_BASE
 }
 
-/// T-4333: whether a stored street-stop point `pt` is within `ONLY_MATCH_M` ground metres of non-station `stop`.
-pub fn matches_street_stop(net: &Network, pt: [f64; 2], stop: &BusStop) -> bool {
-    if stop.station.is_some() {
-        return false;
-    }
+/// A boarding-only or disembarking-only mark of a stop at no station: the stop's point on the route, both runs' kinds
+/// (`pack_only`), and the one direction the stop served when it was marked (`Serves::way`), None for a stop both ways.
+pub type StreetMark = ([f64; 2], u8, Option<f64>);
+
+/// The stop of `plan` a street stop's `mark` is on (T-4333), by index, at every pass that serves what it serves: the nearest
+/// within `ONLY_MATCH_M` ground metres that is no station's and serves the mark's direction; of two as near, the first.
+pub fn marked(net: &Network, plan: &Plan, mark: &StreetMark) -> Vec<usize> {
+    let &(pt, _, way) = mark;
     let k = net.k_at(pt[1]);
-    crate::track::frame::wrap_dx(stop.x - pt[0]).hypot(stop.y - pt[1]) / k <= ONLY_MATCH_M
+    let off = |s: &BusStop| crate::track::frame::wrap_dx(s.x - pt[0]).hypot(s.y - pt[1]) / k;
+    let of = Serves { way, ..Serves::BOTH };
+    let near: Vec<usize> = (0..plan.stops.len()).filter(|&i| {
+        let s = &plan.stops[i];
+        s.station.is_none() && off(s) <= ONLY_MATCH_M && s.serves.meets(&of)
+    }).collect();
+    let nearest = near.iter().copied().min_by(|&i, &j| off(&plan.stops[i]).total_cmp(&off(&plan.stops[j])));
+    near.into_iter().filter(|&i| nearest.is_some_and(|n| plan.stops[n].serves.way == plan.stops[i].serves.way)).collect()
+}
+
+/// A mark's `kinds` once its stop is made by the runs `now` instead of `was`: where they are the other run (for a stop in both,
+/// where `turned` says each pass changes run), its setting goes with it. With none on the runs it was made by, the other keeps its own.
+pub(crate) fn moved_only(kinds: u8, was: u8, now: u8, turned: bool) -> u8 {
+    if !(matches!((was, now), (1, 2) | (2, 1)) || (was, now) == (3, 3) && turned) {
+        return kinds;
+    }
+    let (k0, k1) = crate::track::net::unpack_only(kinds);
+    let moved = crate::track::net::pack_only(if was & 2 != 0 { k1 } else { 0 }, if was & 1 != 0 { k0 } else { 0 });
+    if moved == 0 { kinds } else { moved }
+}
+
+/// The runs that make any of `plan`'s stops `ks`, as `Serves::runs`.
+pub(crate) fn runs_at(plan: &Plan, ks: impl IntoIterator<Item = usize>) -> u8 {
+    ks.into_iter().fold(0, |runs, k| runs | plan.stops[k].serves.runs)
+}
+
+/// The boarding-only and disembarking-only marks of a line, its stations' and its street stops', whose route `old` is drawn
+/// again as `new`: where a stop's buses are now the other run's, its setting is too. `street` are the marks on `old` and on `new`.
+pub(crate) fn redrawn_only(net: &Network, l: u32, [old, new]: [&BusRoute; 2], station: &mut [(u32, u8)], street: Vec<(StreetMark, StreetMark)>) -> Vec<StreetMark> {
+    if station.is_empty() && street.is_empty() {
+        return vec![];
+    }
+    let plans = [old, new].map(|r| plan_route(net, l, r, r.built));
+    let gap = |a: Option<&[f64; 2]>, b: Option<&[f64; 2]>| a.zip(b).map_or(0.0, |(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]));
+    let (a, b) = (&old.points, &new.points);
+    let from_other_end = !is_closed(a) && !is_closed(b) && gap(a.first(), b.last()) + gap(a.last(), b.first()) < gap(a.first(), b.first()) + gap(a.last(), b.last());
+    let after = |kinds: u8, was: u8, now: u8| moved_only(kinds, was, now, from_other_end);
+    for (n, kinds) in station {
+        let [was, now] = [0, 1].map(|i| runs_at(&plans[i], (0..plans[i].stops.len()).filter(|&k| plans[i].stops[k].station == Some(*n))));
+        *kinds = after(*kinds, was, now);
+    }
+    let runs = |i: usize, m: &StreetMark| runs_at(&plans[i], marked(net, &plans[i], m));
+    street.into_iter().map(|(was, now)| (now.0, after(now.1, runs(0, &was), runs(1, &now)), now.2)).collect()
 }
 
 /// T-4333: match a bus line's station restrictions (`station_only`, by node id) and street-stop restrictions
 /// (`street_only`, by route point `[x, y]`) onto `plan`'s current stop ids, one `(stop_id, packed_kind)` per stop.
-/// Applies a street-stop mark to every matching street stop so circles and looping-back routes restrict all visits alike.
-pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], street_only: &[([f64; 2], u8)]) -> Vec<(u32, u8)> {
+/// A street stop's mark is on all its passes, so circles and looping-back routes restrict all visits alike.
+pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], street_only: &[StreetMark]) -> Vec<(u32, u8)> {
     let mut out: Vec<(u32, u8)> = Vec::with_capacity(station_only.len() + street_only.len());
     for &(node, k) in station_only {
         if crate::track::net::only_valid(k) && !is_stop_id(node) && plan.stops.iter().any(|s| s.station == Some(node)) && !out.iter().any(|x| x.0 == node) {
             out.push((node, k));
         }
     }
-    for &(pt, k) in street_only {
-        if !crate::track::net::only_valid(k) {
-            continue;
-        }
-        for s in &plan.stops {
-            if matches_street_stop(net, pt, s) && !out.iter().any(|x| x.0 == s.id) {
-                out.push((s.id, k));
+    for mark in street_only.iter().filter(|m| crate::track::net::only_valid(m.1)) {
+        for i in marked(net, plan, mark) {
+            let id = plan.stops[i].id;
+            // (two one way stops' marks, where the two are joined: each run keeps its own)
+            match out.iter_mut().find(|x| x.0 == id) {
+                Some(x) => x.1 = [3, 12].into_iter().fold(x.1, |k, run| if k & run == 0 { k | (mark.1 & run) } else { k }),
+                None => out.push((id, mark.1)),
             }
         }
     }
@@ -200,6 +246,53 @@ pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], stre
 pub struct HandStop {
     pub p: [f64; 2],
     pub at: HandAt,
+    /// The one direction on the road it serves, as the plane heading a bus drives there (radians); None: both ways.
+    pub way: Option<f64>,
+}
+
+/// Which buses stop at a stop, whatever chose it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Serves {
+    /// A bit per run of the line: 1 out, 2 back.
+    pub runs: u8,
+    /// The direction the player chose, where a bus drives that way; None: every way a bus comes.
+    pub way: Option<f64>,
+}
+
+impl Serves {
+    pub const BOTH: Serves = Serves { runs: 3, way: None };
+    /// Whether one bus can stop at both going the same way, so that they are too close within `HAND_GAP_M`.
+    fn meets(&self, o: &Serves) -> bool {
+        self.runs & o.runs != 0 && !matches!((self.way, o.way), (Some(a), Some(b)) if along(a, b + PI))
+    }
+}
+
+/// Whether two headings run the same way along a road, within 90 degrees.
+pub fn along(a: f64, b: f64) -> bool {
+    (a - b).cos() > 1e-9
+}
+
+/// The direction of the road at road metre `s` of a route with road metres `cum`, radians in the plane: the stretch before
+/// the point and the one after it together, so a bus coming back over a corner drives exactly the opposite way. None
+/// where the route turns round (sharper than 150 degrees).
+pub fn heading_at(pts: &[[f64; 2]], cum: &[f64], s: f64) -> Option<f64> {
+    /// Road metres each side of the point.
+    const SIDE_M: f64 = 0.5;
+    let n = pts.len().min(cum.len());
+    if n < 2 {
+        return None;
+    }
+    let (len, closed) = (cum[n - 1], is_closed(pts));
+    let unit = |s: f64| {
+        let s = if closed { s.rem_euclid(len) } else { Some(s).filter(|s| (0.0..=len).contains(s))? };
+        let i = cum[..n].partition_point(|&c| c <= s).clamp(1, n - 1);
+        let (dx, dy) = (pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        let d = dx.hypot(dy);
+        (d > 0.0).then(|| (dx / d, dy / d))
+    };
+    let sides = [unit(s - SIDE_M), unit(s + SIDE_M)];
+    let (x, y) = sides.iter().flatten().fold((0.0, 0.0), |a, u| (a.0 + u.0, a.1 + u.1));
+    (x.hypot(y) > 0.5).then(|| y.atan2(x))
 }
 
 /// What a placed stop, or a route's end, is at.
@@ -242,7 +335,7 @@ pub struct BusRoute {
     /// T-4333: per-direction boarding-only / disembarking-only marks on non-station stops, keyed by the
     /// stop's route point `[x, y]` so they survive stop-list shifts (station edits, BRT toggles, route redraws,
     /// line copies). Station stops live in `LineData::only` by node id.
-    pub only: Vec<([f64; 2], u8)>,
+    pub only: Vec<StreetMark>,
     /// T-5565: its buses' size. Saved, in its own block.
     pub size: BusSize,
 }
@@ -333,6 +426,7 @@ pub struct BusStop {
     /// T-4080: the kept stop this stop is (`bus::keep`): the one it was held at, else the nearest within
     /// `keep::KEEP_M`; None at a station.
     pub keep: Option<u32>,
+    pub serves: Serves,
 }
 
 /// One pass of a bus route within `STATION_REACH_M` of a station.
@@ -449,14 +543,8 @@ impl<'a> Poly<'a> {
             out.push(r);
         };
         for i in 1..self.pts.len() {
-            let (a, b) = (self.pts[i - 1], self.pts[i]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-            let (px, py) = (a[0] + t * dx, a[1] + t * dy);
-            let d = (x - px).hypot(y - py) / net.k_at(py);
+            let (s, d) = self.nearest_on(net, x, y, i);
             if d <= within {
-                let s = self.road[i - 1] + t * (self.road[i] - self.road[i - 1]);
                 if run.map_or(true, |r| d < r.1) {
                     run = Some((s, d));
                 }
@@ -485,18 +573,49 @@ impl<'a> Poly<'a> {
         }
         self.passes_within(net, x, y, best + NEAR_PASS_M, 0.0).into_iter().map(|p| p.0).collect()
     }
+    /// The point nearest (x, y) of the stretch ending at point `i`: road metres and ground distance.
+    fn nearest_on(&self, net: &Network, x: f64, y: f64, i: usize) -> (f64, f64) {
+        let (a, b) = (self.pts[i - 1], self.pts[i]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        let (px, py) = (a[0] + t * dx, a[1] + t * dy);
+        (self.road[i - 1] + t * (self.road[i] - self.road[i - 1]), (x - px).hypot(y - py) / net.k_at(py))
+    }
+    /// The runs (as `Serves::runs`) that drive the way `way` heads at road metre `s`, 0 for none; `one_way`: a loop with a way
+    /// out only. None where the route turns round.
+    pub fn runs_driving(&self, s: f64, way: f64, one_way: bool) -> Option<u8> {
+        let g = heading_at(self.pts, &self.road, s)?;
+        Some(along(g, way) as u8 | (!one_way && along(g + PI, way)) as u8 * 2)
+    }
+    /// `project` onto the road the buses drive the way `way` heads, `one_way`: on the way out only. None where no road is.
+    pub fn project_driven(&self, net: &Network, x: f64, y: f64, way: f64, one_way: bool) -> Option<(f64, f64)> {
+        let driven = |s: &f64| self.runs_driving(*s, way, one_way).is_some_and(|runs| runs != 0);
+        let mut best: Option<(f64, f64)> = None;
+        for i in 1..self.pts.len() {
+            let (s, d) = self.nearest_on(net, x, y, i);
+            if best.is_some_and(|b| d >= b.1) {
+                continue;
+            }
+            // (a corner heads between its two stretches, so where that is another way, the point a metre along)
+            let (lo, hi) = (self.road[i - 1], self.road[i]);
+            let inside = if hi - lo > 2.0 { s.clamp(lo + 1.0, hi - 1.0) } else { 0.5 * (lo + hi) };
+            let Some(s) = [s, inside].into_iter().find(driven) else { continue };
+            let (px, py) = self.at_road(s);
+            let d = (x - px).hypot(y - py) / net.k_at(py);
+            if best.map_or(true, |b| d < b.1) {
+                best = Some((s, d));
+            }
+        }
+        best
+    }
     /// `project` over the stretches ending at points `lo..hi`.
     fn project_in(&self, net: &Network, x: f64, y: f64, lo: usize, hi: usize) -> (f64, f64) {
         let mut best = (0.0, f64::INFINITY);
         for i in lo.max(1)..hi.min(self.pts.len()) {
-            let (a, b) = (self.pts[i - 1], self.pts[i]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-            let (px, py) = (a[0] + t * dx, a[1] + t * dy);
-            let d = (x - px).hypot(y - py) / net.k_at(py);
-            if d < best.1 {
-                best = (self.road[i - 1] + t * (self.road[i] - self.road[i - 1]), d);
+            let at = self.nearest_on(net, x, y, i);
+            if at.1 < best.1 {
+                best = at;
             }
         }
         best
@@ -601,6 +720,18 @@ pub fn lines_touched(net: &Network, t: &super::net::Touch) -> Vec<u32> {
 type Pass = (f64, u32, f64, bool);
 /// A stop while planning: road m, `KIND_*`, station.
 pub(crate) type Place = (f64, u8, Option<u32>);
+/// A placed stop on one pass of the route.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct HandPlace {
+    pub(crate) at: Place,
+    pub(crate) serves: Serves,
+}
+
+impl HandPlace {
+    fn both(at: Place) -> HandPlace {
+        HandPlace { at, serves: Serves::BOTH }
+    }
+}
 
 /// Every pass of a route within `STATION_REACH_M` of a station, in road order.
 /// `built_only`: constructed stations only for stopping (unbuilt BRT stations remain for skip notes). `sep`: minimum road metres between two passes of one station (`REPASS_M` for Manual, infinity
@@ -904,21 +1035,90 @@ pub(crate) struct HandRoute<'a> {
     pub(crate) first: Place,
     last: Place,
     first_off: bool,
+    /// A loop whose buses all go the one way round.
+    pub(crate) one_way: bool,
 }
 
 impl<'a> HandRoute<'a> {
-    pub(crate) fn new(net: &'a Network, poly: &'a Poly<'a>, every: &'a [Pass], kept: &'a [Pass], fixed: &[Place], first_off: bool) -> HandRoute<'a> {
-        HandRoute { net, poly, every, kept, first: fixed[0], last: fixed[fixed.len() - 1], first_off }
+    /// `l`: the line, whose loop may run one way; `first_off`: a loop's is ignored.
+    pub(crate) fn new(net: &'a Network, l: u32, poly: &'a Poly<'a>, every: &'a [Pass], kept: &'a [Pass], fixed: &[Place], first_off: bool) -> HandRoute<'a> {
+        let closed = is_closed(poly.pts);
+        HandRoute { net, poly, every, kept, first: fixed[0], last: fixed[fixed.len() - 1], first_off: first_off && !closed, one_way: runs_one_way(net, l, closed) }
     }
 
     pub(crate) fn with_first_off(&self, first_off: bool) -> HandRoute<'a> {
         HandRoute { first_off, ..*self }
     }
 
-    /// Where a placed stop is along the route, once per pass over its point (T-3109). At a station, each takes the
+    /// The direction of the road at a place on the route.
+    pub(crate) fn heading(&self, p: &Place) -> Option<f64> {
+        heading_at(self.poly.pts, &self.poly.road, p.0)
+    }
+
+    /// The two directions buses drive over a placed stop, the way out first (as the route first comes by); None where
+    /// they come one way only, or it is where the route turns round.
+    pub(crate) fn two_ways(&self, h: &HandStop) -> Option<[f64; 2]> {
+        let on: Vec<f64> = self.passes_of(h).iter().filter_map(|p| self.heading(p)).collect();
+        let out = *on.first()?;
+        let back = on.iter().copied().find(|&g| along(g, out + PI)).or_else(|| (!self.one_way).then_some(out + PI))?;
+        Some([out, back])
+    }
+
+    /// Ground metres between two places on the route.
+    pub(crate) fn apart(&self, a: &Place, b: &Place) -> f64 {
+        let ((ax, ay), (bx, by)) = (self.poly.at_road(a.0), self.poly.at_road(b.0));
+        (ax - bx).hypot(ay - by) / self.net.k_at(ay)
+    }
+
+    /// The line's stops of `list`, in road order: opposite directions at one point are one stop for both ways.
+    fn joined(&self, list: Vec<HandPlace>) -> Vec<HandPlace> {
+        let facing = |a: &HandPlace, b: &HandPlace| matches!((a.serves.way, b.serves.way), (Some(v), Some(w)) if !along(v, w)) && self.apart(&a.at, &b.at) <= SAME_POINT_M;
+        let mut out: Vec<HandPlace> = vec![];
+        for p in &list {
+            if !list.iter().any(|q| facing(p, q)) {
+                out.push(*p);
+                continue;
+            }
+            match out.iter_mut().find(|o| o.serves == Serves::BOTH && same_point(&o.at, &p.at)) {
+                Some(o) if o.at.2.is_none() => o.at = p.at,
+                Some(_) => {}
+                None => out.push(HandPlace::both(p.at)),
+            }
+        }
+        out
+    }
+
+    /// `two_ways`, the one that the road clicked, heading `toward`, is driven first; the way out where both share the very
+    /// road.
+    pub(crate) fn ways_from(&self, h: &HandStop, toward: f64) -> Option<[f64; 2]> {
+        let [out, back] = self.two_ways(h)?;
+        let on = self.passes_of(h);
+        let pass = |way: f64| on.iter().find(|p| self.heading(p).is_some_and(|g| along(g, way)));
+        let own_road = matches!((pass(out), pass(back)), (Some(a), Some(b)) if self.apart(a, b) > SAME_POINT_M);
+        Some(if own_road && along(toward, back) { [back, out] } else { [out, back] })
+    }
+
+    /// Where a placed stop is along the route, once per pass over its point where a bus stops: all of them, or with a
+    /// direction chosen those a bus drives that way. Where none does any more it serves both ways.
+    pub(crate) fn places(&self, h: &HandStop) -> Vec<HandPlace> {
+        let at = self.passes_of(h);
+        if let Some(way) = h.way.filter(|_| self.two_ways(h).is_some()) {
+            let served = |&p: &Place| {
+                let Some(runs) = self.poly.runs_driving(p.0, way, self.one_way) else { return Some(HandPlace::both(p)) };
+                (runs != 0).then_some(HandPlace { at: p, serves: Serves { runs, way: Some(way) } })
+            };
+            let some: Vec<HandPlace> = at.iter().filter_map(served).collect();
+            if some.iter().any(|p| p.serves.way.is_some()) {
+                return some;
+            }
+        }
+        at.into_iter().map(HandPlace::both).collect()
+    }
+
+    /// Where a placed stop's point is along the route, once per pass over it (T-3109). At a station, each takes the
     /// station's pass within `HAND_STATION_REACH_M`; where none has one (the station or the route moved), the stop is at
-    /// the station's nearest pass.
-    pub(crate) fn places(&self, h: &HandStop) -> Vec<Place> {
+    /// the station's nearest pass, of those driven its way where there are any.
+    fn passes_of(&self, h: &HandStop) -> Vec<Place> {
         let points = on_route_at(self.poly, self.net, h.p[0], h.p[1]);
         let near = |st: &[Pass], s: f64| nearest_pass(st, s).filter(|k| (k.0 - s).abs() <= HAND_STATION_REACH_M);
         let stop = |k: Pass| (k.0, KIND_STATION, Some(k.1));
@@ -930,12 +1130,27 @@ impl<'a> HandRoute<'a> {
             HandAt::Near | HandAt::Exact => vec![],
         };
         if !own.is_empty() && !points.iter().any(|&s| near(&own, s).is_some()) {
+            let driven: Vec<Pass> = own.iter().copied().filter(|k| h.way.and_then(|w| self.poly.runs_driving(k.0, w, self.one_way)).is_some_and(|runs| runs != 0)).collect();
+            let own = if driven.is_empty() { own } else { driven };
             let off = |s: f64| nearest_pass(&own, s).map(|k| ((k.0 - s).abs(), k));
             return points.iter().filter_map(|&s| off(s)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| stop(x.1)).into_iter().collect();
         }
         let street = if h.at == HandAt::Exact { &[][..] } else { self.kept };
         points.into_iter().map(|s| near(&own, s).or_else(|| near(street, s)).map_or((s, KIND_MIDDLE, None), stop)).collect()
     }
+}
+
+/// Ground metres within which two places are one point of the road.
+pub(crate) const SAME_POINT_M: f64 = 1.0;
+
+/// Whether two places on a route are one point of the road on one pass over it, and not two stations.
+pub(crate) fn same_point(a: &Place, b: &Place) -> bool {
+    (a.0 - b.0).abs() <= SAME_POINT_M * ROAD_FACTOR && (a.2 == b.2 || a.2.is_none() || b.2.is_none())
+}
+
+/// Whether line `l`'s buses all go one way round its loop.
+pub(crate) fn runs_one_way(net: &Network, l: u32, closed: bool) -> bool {
+    closed && net.line_one_way.get(l as usize).copied().unwrap_or(false)
 }
 
 fn nearest_pass(st: &[Pass], s: f64) -> Option<Pass> {
@@ -948,20 +1163,30 @@ pub(crate) fn same_pass(a: &Place, b: &Place, len: f64, closed: bool) -> bool {
 }
 
 /// For each of a Manual line's placed stops, the stops of its `plan` it made, once per pass of the route.
-pub fn placed_as(net: &Network, r: &BusRoute, plan: &Plan) -> Vec<Vec<usize>> {
+pub fn placed_as(net: &Network, l: u32, r: &BusRoute, plan: &Plan) -> Vec<Vec<usize>> {
     let poly = Poly::new(net, &r.points, &r.kinds);
     let (len, closed) = (poly.road_len(), is_closed(&r.points));
     let at = served_stations(net, &poly, r.built, REPASS_M, &r.ends);
-    let on = HandRoute::new(net, &poly, &at.every, &at.kept, &at.fixed, r.first_off && !closed);
-    let made = |c: Place| {
+    let on = HandRoute::new(net, l, &poly, &at.every, &at.kept, &at.fixed, r.first_off);
+    let made = |p: HandPlace| {
+        let c = p.at;
         let nearest = |own: bool| {
             (0..plan.stops.len())
+                .filter(|&k| plan.stops[k].serves.meets(&p.serves))
                 .filter(|&k| !own || same_pass(&c, &(plan.stops[k].s, plan.stops[k].kind, plan.stops[k].station), len, closed))
                 .min_by(|&a, &b| (plan.stops[a].s - c.0).abs().total_cmp(&(plan.stops[b].s - c.0).abs()))
         };
         nearest(true).or_else(|| nearest(false))
     };
-    r.hand.iter().flatten().map(|h| on.places(h).into_iter().filter_map(made).collect()).collect()
+    // (one joined with the stop for the other direction made that one's passes at the point too, so both go and turn as one)
+    let at = |j: usize| (plan.stops[j].s, plan.stops[j].kind, plan.stops[j].station);
+    let both = |j: usize| plan.stops[j].serves.way.is_none();
+    let stops = |h: &HandStop| -> Vec<usize> {
+        let ks: Vec<usize> = on.places(h).into_iter().filter_map(made).collect();
+        let with = |j: usize| h.way.is_some() && both(j) && ks.iter().any(|&k| both(k) && on.apart(&at(j), &at(k)) <= SAME_POINT_M);
+        (0..plan.stops.len()).filter(|&j| ks.contains(&j) || with(j)).collect()
+    };
+    r.hand.iter().flatten().map(stops).collect()
 }
 
 /// Saves from before a placed stop's station was stored: each street stop that is at a station is stored as that
@@ -973,14 +1198,13 @@ pub fn store_hand_stations(net: &mut Network, before_brt: bool) {
         let Some(mut hand) = r.hand.clone() else { continue };
         let poly = Poly::new(net, &r.points, &r.kinds);
         let at = served_stations(net, &poly, r.built, REPASS_M, &r.ends);
-        let first_off = r.first_off && !is_closed(&r.points);
-        let on = HandRoute::new(net, &poly, &at.every, &at.kept, &at.fixed, first_off);
+        let on = HandRoute::new(net, l, &poly, &at.every, &at.kept, &at.fixed, r.first_off);
         let no_brt: Vec<Pass> = at.kept.iter().copied().filter(|k| !(before_brt && !r.brt && net.is_brt_station(k.1))).collect();
-        let then = HandRoute::new(net, &poly, &at.every, &no_brt, &at.fixed, first_off);
+        let then = HandRoute::new(net, l, &poly, &at.every, &no_brt, &at.fixed, r.first_off);
         for h in hand.iter_mut().filter(|h| h.at == HandAt::Near) {
             let was = then.places(h);
             // (its passes at two stations: it is neither's)
-            let mut stations = was.iter().filter_map(|c| c.2);
+            let mut stations = was.iter().filter_map(|c| c.at.2);
             let station = stations.next().filter(|&n| stations.all(|m| m == n)).map(HandAt::Station);
             h.at = station.into_iter().chain([HandAt::Near, HandAt::Exact]).find(|&at| on.places(&HandStop { at, ..*h }) == was).unwrap_or(HandAt::Near);
         }
@@ -990,35 +1214,41 @@ pub fn store_hand_stations(net: &mut Network, before_brt: bool) {
 
 /// Whether a closed route's stops still need its automatic half-way stop (T-3123): fewer than 3 stops means no stop
 /// survived between its closing start and end.
-pub(crate) fn loop_needs_half(closed: bool, stops: &[Place]) -> bool {
-    closed && stops.len() < 3
+pub(crate) fn loop_needs_half(closed: bool, stops: usize) -> bool {
+    closed && stops < 3
 }
 
-/// The route's ends and the stops the player placed between them (T-2891), in road order; a stop on top of an end or the
-/// stop before it is dropped.
-pub(crate) fn hand_stops(on: &HandRoute, placed: &[HandStop]) -> (Vec<Place>, bool) {
+/// The route's ends and the stops the player placed between them (T-2891), in road order; a stop on top of an end or a
+/// stop before it that serves the same direction is dropped, and opposite directions at one point are joined.
+pub(crate) fn hand_stops(on: &HandRoute, placed: &[HandStop]) -> (Vec<HandPlace>, bool) {
     let (first, last, first_off) = (on.first, on.last, on.first_off);
-    let mut inner: Vec<Place> = placed.iter().flat_map(|h| on.places(h)).collect();
-    inner.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut inner: Vec<HandPlace> = placed.iter().flat_map(|h| on.places(h)).collect();
+    inner.sort_by(|a, b| a.at.0.total_cmp(&b.at.0));
     // T-4380: with `first_off` the start is no stop, so nothing keeps a point off it
     let closed = is_closed(on.poly.pts);
     let len = on.poly.road_len();
-    let mut out = if first_off { vec![] } else { vec![first] };
-    for c in inner {
-        let prev = out.last().copied();
-        let same_station = [Some(last), (!first_off).then_some(first), prev].iter().flatten().any(|o| same_pass(&c, o, len, closed));
+    let mut out = if first_off { vec![] } else { vec![HandPlace::both(first)] };
+    for p in inner {
+        let c = p.at;
         // T-4382: two stations of their own are stops however close
-        let own = |o: &Place| c.2.is_some() && o.2.is_some() && c.2 != o.2;
-        if !same_station && prev.map_or(true, |p| c.0 - p.0 >= HAND_GAP_M || own(&p)) && (last.0 - c.0 >= HAND_GAP_M || own(&last)) {
-            out.push(c);
+        let clear = |o: &Place, gap: f64| gap >= HAND_GAP_M || (c.2.is_some() && o.2.is_some() && c.2 != o.2);
+        // (the last stop before it on each run: a stop between them may serve the other one)
+        let before = |run: u8| out.iter().rev().find(|o| o.serves.runs & p.serves.runs & run != 0 && o.serves.meets(&p.serves));
+        let before: Vec<Place> = [1, 2].into_iter().filter_map(before).map(|o| o.at).collect();
+        let same_station = before.iter().chain([&last]).chain((!first_off).then_some(&first)).any(|o| same_pass(&c, o, len, closed));
+        if !same_station && before.iter().all(|o| clear(o, c.0 - o.0)) && clear(&last, last.0 - c.0) {
+            out.push(p);
         }
     }
+    let mut out = on.joined(out);
     // a line keeps two stops: with no stop placed the start stays one, whatever took the rest away (a redraw, Auto and back)
     let dropped = first_off && !out.is_empty();
-    if out.is_empty() {
-        out.push(first);
+    match out.first_mut() {
+        // the buses turn round at the line's first stop, so both runs are there
+        Some(p) => p.serves.runs = Serves::BOTH.runs,
+        None => out.push(HandPlace::both(first)),
     }
-    out.push(last);
+    out.push(HandPlace::both(last));
     (out, dropped)
 }
 
@@ -1135,12 +1365,15 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
     // the middles, gap by gap
     let mut middles: Vec<f64> = vec![];
     let mut start_off = false;
+    // of each of `fixed`, on a Manual line
+    let mut serves: Vec<Serves> = vec![];
     let spaced = rule != StopRule::Auto;
     match rule {
         StopRule::Spaced(sp) => fixed = spaced_stops(&fixed, (sp as f64).max(len / SPACED_MAX_STOPS)),
         StopRule::Hand(placed, first_off) => {
-            let on = HandRoute::new(net, &poly, &every, &kept, &fixed, first_off && !closed);
-            (fixed, start_off) = hand_stops(&on, placed);
+            let on = HandRoute::new(net, l, &poly, &every, &kept, &fixed, first_off);
+            let (by_hand, off) = hand_stops(&on, placed);
+            (fixed, serves, start_off) = (by_hand.iter().map(|p| p.at).collect(), by_hand.iter().map(|p| p.serves).collect(), off);
         }
         StopRule::Auto => {}
     }
@@ -1162,8 +1395,9 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
     all.extend(middles.into_iter().map(|s| (s, KIND_MIDDLE, None)));
     all.sort_by(|a, b| a.0.total_cmp(&b.0));
     // a loop needs a stop between its first and its closing one
-    if loop_needs_half(closed, &all) {
+    if loop_needs_half(closed, all.len()) {
         all.insert(1, (0.5 * len, KIND_MIDDLE, None));
+        serves.clear();
     }
     // T-2982: every stop is on the route, a station's too (where the route passes nearest the station)
     // T-4080: a held stop is its kept stop's; any other plain stop the nearest kept stop's within KEEP_M
@@ -1179,7 +1413,7 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
                 _ => None,
             };
             let kind = if kind == KIND_KEPT { KIND_MIDDLE } else { kind };
-            BusStop { id: station.unwrap_or_else(|| stop_id(l, k)), s, x, y, kind, station, cover: None, keep }
+            BusStop { id: station.unwrap_or_else(|| stop_id(l, k)), s, x, y, kind, station, cover: None, keep, serves: serves.get(k).copied().unwrap_or(Serves::BOTH) }
         })
         .collect();
     if closed {
@@ -1191,13 +1425,21 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
     // In automatic mode, include rail-linked stops when finding neighboring stops.
     // Riders reach those stops through the station's walking access.
     let boundaries: Vec<usize> = (0..stops.len()).filter(|&k| !spaced || stops[k].station.is_none()).collect();
+    let live = if runs_one_way(net, l, closed) { 1 } else { Serves::BOTH.runs };
     for (j, &k) in boundaries.iter().enumerate() {
         if stops[k].station.is_some() {
             continue;
         }
         let g = stops[k].s;
-        let a = if j == 0 { 0.0 } else { 0.5 * (g + stops[boundaries[j - 1]].s) };
-        let b = if j + 1 == boundaries.len() { len } else { 0.5 * (g + stops[boundaries[j + 1]].s) };
+        // up to halfway to the next stop of a run that stops here, the farther where its two runs' differ: riders one way
+        // have no use for a stop the other way
+        let runs = [1, 2].into_iter().filter(|r| stops[k].serves.runs & live & r != 0);
+        let (mut a, mut b) = (len, 0.0f64);
+        for run in runs {
+            let half = |j: &usize| Some(&stops[*j]).filter(|o| o.serves.runs & run != 0).map(|o| 0.5 * (g + o.s));
+            a = a.min(boundaries[..j].iter().rev().find_map(half).unwrap_or(0.0));
+            b = b.max(boundaries[j + 1..].iter().find_map(half).unwrap_or(len));
+        }
         stops[k].cover = Some(if spaced { [a.max(g - SPACED_COVER_M), b.min(g + SPACED_COVER_M)] } else { [a, b] });
     }
     let reach = reach.iter().map(|&(s, node, _, unbuilt)| Reach { node, s, unbuilt }).collect();

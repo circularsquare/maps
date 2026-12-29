@@ -104,10 +104,15 @@ pub fn stand_at(net: &Network, stand: &Stand, entry: PathEntry) -> Option<(u32, 
     stand_on(net, stand, node, net.arrive_side(entry)?, net.entry_track(entry)?)
 }
 
+/// Each time a train running `path` passes `node` at a platform it can stop at (R24): its arrival side and platform there.
+pub(crate) fn path_passes<'a>(net: &'a Network, path: &'a [PathEntry], node: u32) -> impl Iterator<Item = (u8, Option<u8>)> + 'a {
+    let stand = RunStop::auto(node).stand();
+    path.iter().filter_map(move |&e| stand_at(net, &stand, e)).map(|(_, side, place)| (side, place)).filter(move |&(side, _)| net.one_side(node).is_none_or(|w| w == side))
+}
+
 /// Whether a train running `path` passes `node` at a platform it can stop at (R24).
 pub(crate) fn path_stands(net: &Network, path: &[PathEntry], node: u32) -> bool {
-    let stand = RunStop::auto(node).stand();
-    path.iter().any(|&e| stand_at(net, &stand, e).is_some_and(|(_, side, _)| net.one_side(node).is_none_or(|w| w == side)))
+    path_passes(net, path, node).next().is_some()
 }
 
 /// Turn a stored stand-in at `station` (`node == station && serves != station`) into its own stop in the same place

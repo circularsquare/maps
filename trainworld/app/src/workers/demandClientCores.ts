@@ -13,7 +13,6 @@ import { periodsOfWorker } from "./demandPack";
 import { addressLimited, deviceGB, memBudget, smallDevice } from "./deviceMemory";
 import { PERIODS } from "../game/periods";
 import type { FromDemand, QueryKind, SplitPlan } from "./demandProtocol";
-import { SPLIT } from "./exactSum";
 import { PERIOD_COST } from "./demandPlan";
 import type { NetworkSnapshot } from "./protocol";
 import { bordersJson } from "../game/borderTable";
@@ -28,15 +27,11 @@ let cityOrder: Map<CityId, number> | null = null;
 export const cityAt = () => (cityOrder ??= new Map(CITIES.map((c, i) => [c.id, i])));
 
 /**
- * T-1607: the periods whose market each of `n` solving workers solves in a solve with the barrier
- * (a load, a zone opened), the cities staying with `periodsOfWorker`. Periods differ in work and
- * five do not deal evenly, so a market may go to a worker with less to do; the two sides trade
- * loads every round. Chosen to make the busiest worker's round shortest, by each period's time a
- * round on all of Japan with its market 4/5 of it (notes/T-1607.md), then the fewest moved, and
- * only where that round is at least 11% shorter (in effect 3 workers: 2 measured no gain).
+ * Settings estimates the busiest worker with a model that can assign market periods separately.
+ * Its costs and minimum gain were fitted on Japan (notes/T-1607.md).
  */
 const MARKET_SHARE = 0.8, SHARE_GAIN = 0.11;
-export function marketsOfWorkers(n: number): number[][] {
+function marketsOfWorkers(n: number): number[][] {
   const cities = Array.from({ length: n }, (_, i) => periodsOfWorker(i, n));
   const ownerOf = PERIODS.map((_, q) => cities.findIndex((qs) => qs.includes(q)));
   let best = ownerOf.slice(), bestCost = Infinity, bestMoved = 0;
@@ -89,11 +84,11 @@ export function poolSize(picked = coresPicked()): number {
   return Math.min(picked ?? coresByRule(), lighter().cores ?? Infinity);
 }
 /** T-3373: the solving workers a game whose workers each need `perWorker` bytes (WASM and JS) runs here: the
- * pool, less any past `SOLVING_SHARE` of the budget (`capPool`'s rule) */
+ * pool, less any past `SPLIT_SHARE` of the budget (`capPool`'s rule) */
 export function workersFor(perWorker: number, picked = coresPicked()): number {
   const n = poolSize(picked);
   if (!shareCapped(picked)) return n;
-  return poolIn(perWorker, n, solvingShare() * memBudget());
+  return poolIn(perWorker, n, SPLIT_SHARE * memBudget());
 }
 /** the most solving workers, 1 to `max`, whose WASM and JS together (`poolBytes`) fit `room` */
 export function poolIn(perWorker: number, max: number, room: number): number {
@@ -101,12 +96,10 @@ export function poolIn(perWorker: number, max: number, room: number): number {
   while (n < max && poolBytes(perWorker, n + 1) <= room) n++;
   return n;
 }
-/** what `n` solving workers take together when one alone takes `perWorker` (WASM and JS): each holds everything, or
- * under `?split=1` (T-3373 B) each zone and the market have one holder, so a further worker adds only SPLIT_EXTRA */
+/** Each additional solver adds its WASM floor and JS to the cost of one holding the whole save. */
 export function poolBytes(perWorker: number, n: number): number {
-  return SPLIT === "plan" ? perWorker + (n - 1) * SPLIT_EXTRA : n * perWorker;
+  return perWorker + (n - 1) * SPLIT_EXTRA;
 }
-export const solvingShare = () => (SPLIT === "plan" ? SPLIT_SHARE : SOLVING_SHARE);
 
 /** stage A's share of the budget applies (T-3373): not once the player has picked a count (T-3932) */
 export const shareCapped = (picked: number | null) => workersAsked() === null && picked === null;
@@ -254,9 +247,9 @@ export interface Solve {
   holed?: boolean;
   /** a solving worker it was sent to has stopped, so it may never end: its network is solved again (`solveAgain`) */
   dead?: boolean;
-  /** T-3373 B: the solving worker whose `plan` names what is solved (a rough solve's holder under `?split=1`), else 0 */
+  /** T-3373 B: the solving worker whose `plan` names what is solved (a rough solve's holder), else 0 */
   lead?: number;
-  /** T-3373 B: the holding plan it was sent with (`?split=1`), which its questions go by */
+  /** T-3373 B: the holding plan it was sent with, which its questions go by */
   plan?: Omit<SplitPlan, "me">;
   /** T-3373 B stage 8: measured pass ms per period per unit merged across solving workers' `done` messages */
   unitMs?: Map<string, number[]>;
@@ -343,10 +336,6 @@ export const MEM_RETRY_MS = 5_000;
  * worker outside its WASM (its JS heap; about 0.7 GB a worker on the all-China save) */
 export const MEM_OTHER = 0.6 * 2 ** 30;
 export const MEM_WORKER = 0.15 * 2 ** 30; // (T-3472: 110-150 MB a solving worker on all-China)
-/** T-3373: the share of the game's budget (`memBudget`) the solving workers may take together. Each holds
- * every open zone and the market, so a big save runs fewer: on a reported 8 GB, New York 2, all of China 1.
- * Not once the player has picked a count on the Cores slider (`shareCapped`): the player chose speed */
-export const SOLVING_SHARE = 0.175;
 /** T-3932: the share of a wait more solving workers do not shorten, the rest going as the busiest worker's share of
  * the work (`busiestShare`), fitted on measured loads to the final (New York and all-China on 1 to 3 workers,
  * notes/T-3373.md) and on one edit's whole solve (North America, 296 s on 1 worker and 188 on 2, T-3868); notes/T-3932.md */
@@ -360,7 +349,7 @@ export function waitOn(ms: number, from: number, to: number, f: number, barrier:
 }
 /** T-4103: what a phone's one solving worker saves by being the aux worker too, which a second one ends */
 export const SHARED_AUX_BYTES = 80 * 2 ** 20;
-/** T-3373 B (`?split=1`): the solving workers' share once each zone and the market have one holder (Anita, 11-21: the
+/** T-3373 B: the solving workers' share once each zone and the market have one holder (Anita, 11-21: the
  * limit rises with B; 2 GB on a reported 8 GB), and what a further solving worker then adds: its WASM floor and room
  * grown ahead (all-China: 33 MB more WASM at 2 workers than at 1, notes/T-3373-B-plan.md stage 4), and its JS (`MEM_WORKER`) */
 export const SPLIT_SHARE = 0.25;

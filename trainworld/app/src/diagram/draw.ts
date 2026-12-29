@@ -594,6 +594,23 @@ function crossesAny(ribs: { r: Ribbon }[], x0: number, y0: number, x1: number, y
 interface Ribbon { pts: number[]; vi: number[] }
 const CURVE_SAMPLES = 8;
 
+/** Straight-through stations add ribbon samples without adding a path command. */
+export function* straightPieces(cmds: Float64Array, ribbon: Float64Array): Generator<[number, number]> {
+  let at = 0;
+  for (let k = 3; k < cmds.length;) {
+    if (cmds[k] === 2) {
+      at += CURVE_SAMPLES;
+      k += 5;
+    } else {
+      const start = at++;
+      k += 3;
+      while (2 * at < ribbon.length && (ribbon[2 * at] !== cmds[k - 2] || ribbon[2 * at + 1] !== cmds[k - 1])) at++;
+      if (2 * at >= ribbon.length) return;
+      yield [start, at];
+    }
+  }
+}
+
 /** a path through V with each corner rounded, its radius by offset so a bundle's bends are concentric;
  * `out` gets the same path sampled */
 function filleted(V: V[], R0: number, out: Ribbon, RS = R0): Float64Array | null {

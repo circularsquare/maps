@@ -190,7 +190,7 @@ function segBoxWithin(x0: number, y0: number, x1: number, y1: number, b: ArrayLi
 
 /** segments filed by grid cell: the lines' ribbons (kind 0), pills (1) and passages (2), each with a
  * half width and its station (-1 for a line) */
-class SegGrid {
+export class SegGrid {
   seg: number[] = [];
   r: number[] = [];
   kind: number[] = [];

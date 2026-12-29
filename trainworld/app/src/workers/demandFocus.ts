@@ -8,7 +8,6 @@
 import type { CityId } from "../game/cities";
 import { demandRecovered, figuresHole } from "../game/crashCount";
 import type { FromDemand, ToDemand } from "./demandProtocol";
-import { SUM_FLAGS } from "./exactSum";
 import { postAttractions } from "./demandAttractions";
 import { demandMaxMemory } from "./deviceMemory";
 
@@ -45,7 +44,7 @@ export class FocusPool {
       const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
       w.onmessage = (e: MessageEvent<FromDemand>) => this.receive(i, e.data);
       w.onerror = (e) => this.fail(`focus worker ${i}: ${e.message}`); // i18n-ignore
-      w.postMessage({ kind: "init", packs: [], periods: periodsOf[i], aux: false, warmEveryday: false, maxMemory: demandMaxMemory(false), attractionsFollow: true, markets: periodsOf[i], share: false, ...SUM_FLAGS } satisfies ToDemand);
+      w.postMessage({ kind: "init", packs: [], periods: periodsOf[i], aux: false, warmEveryday: false, maxMemory: demandMaxMemory(false), attractionsFollow: true } satisfies ToDemand);
       postAttractions(w);
       w.postMessage(view);
       this.workers.push(w);

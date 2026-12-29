@@ -2,6 +2,7 @@
 // nor its network (T-7423).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/solveGot.test.ts
 
+import type { ResultPart } from "./demandProtocol";
 import type { Result } from "./demandClientCores";
 import { newGot, replaceSolve, type SolveGot } from "./solveGot";
 
@@ -25,7 +26,7 @@ function full(): { got: SolveGot; svc: object } {
   got.byRound[0] = got.byRound[0].map(result);
   got.results = got.byRound[0];
   got.clusterRes = new Map([["a", { byRound: [[result()]], published: 0 }]]);
-  got.partsIn = new Map([["a:0:1", [result()]]]);
+  got.partsIn = new Map([["a:0:1", [result() as ResultPart]]]);
   return { got, svc: {} };
 }
 

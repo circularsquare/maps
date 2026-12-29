@@ -6,7 +6,7 @@
 //   node trainworld/tools/perf_bench.mjs build <commit | tree folder> [--label L]   a production build, printed path
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves typical,big] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
-//        [--baseline] [--cores 4] [--workers 3|auto] [--query split=0]
+//        [--baseline] [--cores 4] [--workers 3|auto] [--query key=value]
 //   --workers auto, --query and --no-core-ledger imply --no-ledger and rule out --baseline and --published.
 //   --no-core-ledger: a computer without cores.py (ops/laptop_bench.mjs)
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
@@ -68,7 +68,7 @@ const workers = opt('workers', 3);
 const WORKERS = workers === 'auto' ? workers : Number(workers);
 const WANT_CORES = Number(opt('cores', 4));
 const QUERY = opt('query', '');
-if (QUERY === true) throw new Error('--query needs page flags such as split=0');
+if (QUERY === true) throw new Error('--query needs page flags');
 /** --leaks: after the usual figures, the same few edits again and again, counting what they leave behind */
 const LEAKS = !!opt('leaks', false);
 const ONE_OFF = !!QUERY || WORKERS === 'auto' || LEAKS || !CORE_LEDGER;

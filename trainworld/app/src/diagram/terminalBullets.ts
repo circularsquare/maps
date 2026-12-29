@@ -6,9 +6,9 @@ import { bulletDraw, bulletText, type BulletDraw } from "../game/bullet";
 import { inkOn } from "../game/palette";
 import type { LineShape } from "../game/lineShape";
 import type { DiagramGraph } from "./graph";
-import { FADE_ALPHA, pillSize, type DiagramFocus, type Drawing } from "./draw";
+import { FADE_ALPHA, pillSize, straightPieces, type DiagramFocus, type Drawing } from "./draw";
 import { hyp } from "./fmath";
-import { levelAt, placedBox, type NamePlan } from "./names";
+import { levelAt, placedBox, SegGrid, type NamePlan } from "./names";
 
 /** minimum pitch in CSS px to draw terminal bullets (below this, zoomed too far out) */
 export const BULLET_MIN_PITCH_PX = 2.5;
@@ -31,6 +31,7 @@ const DIR8: readonly [number, number][] = Array.from({ length: 8 }, (_, k) => [
 ]);
 
 export interface TerminalLineInfo {
+  ring: boolean;
   letter: string;
   colour: string;
   shape: LineShape;
@@ -55,10 +56,7 @@ interface BulletEntry {
 }
 
 interface TerminalGroup {
-  /** graph node of the terminal station, or -1 for a cut-city stub end */
-  node: number;
-  stub: boolean;
-  /** average ribbon endpoint (layout units) */
+  node: number | "stub" | "ring";
   ex: number;
   ey: number;
   /** average outward direction (unit vector, y north) */
@@ -102,7 +100,63 @@ function addEntry(items: BulletEntry[], info: TerminalLineInfo, drawn: number, a
   else items.push({ letter: info.letter, colour: info.colour, shape: info.shape, order: info.order, drawnLines: [{ drawn, at }] });
 }
 
-/** collect terminal bullet groups for all visible non-loop rail/tram lines */
+function pillRadius(d: Drawing, i: number) {
+  const [r, outline] = pillSize(d, d.pillOf[i]);
+  return r + outline + d.pills[i][4];
+}
+
+function stationGrid(d: Drawing) {
+  const grid = new SegGrid(4 * d.pitch);
+  d.pills.forEach(([x, y, u, v], i) => {
+    const node = d.pillOf[i];
+    if (d.offNode?.[node]) return;
+    grid.add(x, y, u, v, pillRadius(d, i), 1, node);
+  });
+  return grid;
+}
+
+interface RingAnchor extends TerminalGroup {
+  length: number;
+  clear: boolean;
+}
+
+// Fixed rounding keeps near-ties transitive when the runs arrive in a different order.
+const RING_PRECISION = 1e-6;
+const ringRank = (value: number) => Math.round(value / RING_PRECISION);
+
+function ringAnchor(d: Drawing, i: number, info: TerminalLineInfo, grid: SegGrid, best?: RingAnchor) {
+  const r = d.ribbons[i];
+  // Close a cut run with its chord to estimate which side faces out.
+  let area = 0;
+  for (let j = 2; j < r.length; j += 2) {
+    area += (r[j - 2] - r[0]) * (r[j + 1] - r[1]) - (r[j - 1] - r[1]) * (r[j] - r[0]);
+  }
+  for (const [a, b] of straightPieces(d.lines[i].cmds, r)) {
+    const dx = r[2 * b] - r[2 * a], dy = r[2 * b + 1] - r[2 * a + 1];
+    const length = hyp(dx, dy);
+    if (length < RING_PRECISION) continue;
+    const ex = r[2 * a] + dx / 2, ey = r[2 * a + 1] + dy / 2;
+    const normal = (area < 0 ? -1 : 1) / length;
+    const ux = dy * normal, uy = -dx * normal;
+    const improvement = best ? ringRank(length) - ringRank(best.length)
+      || ringRank(ey) - ringRank(best.ey) || best.ex - ex
+      || ey - best.ey || length - best.length || uy - best.uy || ux - best.ux : 1;
+    if (best?.clear && improvement <= 0) continue;
+    const point = [ex, ey, ex, ey] as const;
+    const clear = !grid.some(point, 0, (k) => {
+      const j = 4 * k, p = grid.seg;
+      return segHitsBox(p[j], p[j + 1], p[j + 2], p[j + 3], point, grid.r[k]);
+    });
+    if (best && !clear && (best.clear || improvement <= 0)) continue;
+    let at = a;
+    while (at + 1 < b && hyp(r[2 * at + 2] - r[2 * a], r[2 * at + 3] - r[2 * a + 1]) <= length / 2) at++;
+    const items: BulletEntry[] = [];
+    addEntry(items, info, i, at);
+    best = { node: "ring", length, clear, ex, ey, ux, uy, items };
+  }
+  return best;
+}
+
 function collectTerminals(
   graph: DiagramGraph,
   d: Drawing,
@@ -111,6 +165,8 @@ function collectTerminals(
   const byNode = new Map<number, { sx: number; sy: number; sux: number; suy: number; n: number; items: BulletEntry[] }>();
   const stubs: { sx: number; sy: number; sux: number; suy: number; n: number; items: BulletEntry[] }[] = [];
   const stubDist2 = (STUB_GROUP_PITCHES * d.pitch) ** 2;
+  const rings = new Map<number, RingAnchor>();
+  let grid: SegGrid | undefined;
 
   for (let i = 0; i < d.lines.length; i++) {
     if (d.off?.[i]) continue;
@@ -120,8 +176,11 @@ function collectTerminals(
     if (!r || r.length < 4) continue;
     const info = lineInfo(gl.id);
     if (!info || !info.letter) continue;
-    // closed loops have no terminal station
-    if (gl.chain[0] === gl.chain[gl.chain.length - 1] && !gl.stubA && !gl.stubB) continue;
+    if (info.ring) {
+      const anchor = ringAnchor(d, i, info, grid ??= stationGrid(d), rings.get(gl.id));
+      if (anchor) rings.set(gl.id, anchor);
+      continue;
+    }
 
     for (const end of [0, 1] as const) {
       const stub = end === 0 ? !!gl.stubA : !!gl.stubB;
@@ -152,12 +211,11 @@ function collectTerminals(
   }
 
   const out: TerminalGroup[] = [];
-  const finish = (node: number, stub: boolean, g: { sx: number; sy: number; sux: number; suy: number; n: number; items: BulletEntry[] }) => {
+  const finish = (node: number | "stub", g: { sx: number; sy: number; sux: number; suy: number; n: number; items: BulletEntry[] }) => {
     const ul = hyp(g.sux, g.suy);
     g.items.sort((a, b) => a.order - b.order);
     out.push({
       node,
-      stub,
       ex: g.sx / g.n,
       ey: g.sy / g.n,
       ux: ul > 1e-6 ? g.sux / ul : 1,
@@ -165,8 +223,9 @@ function collectTerminals(
       items: g.items,
     });
   };
-  for (const [node, g] of byNode) finish(node, false, g);
-  for (const g of stubs) finish(-1, true, g);
+  for (const [node, g] of byNode) finish(node, g);
+  for (const g of stubs) finish("stub", g);
+  for (const ring of rings.values()) out.push(ring);
   return out;
 }
 
@@ -295,7 +354,9 @@ export function paintTerminalBullets(
   // group focus check: focused terminals are placed first so selection always gets its bullets
   const isEntryFocused = (e: BulletEntry) => !focus?.lines || e.drawnLines.some((dl) => focus.lines!.has(dl.drawn) || dl.drawn === focus.hot);
   const isGroupFocused = (g: TerminalGroup) => g.items.some(isEntryFocused);
-  visible.sort((a, b) => Number(isGroupFocused(b)) - Number(isGroupFocused(a)) || b.items.length - a.items.length || a.node - b.node);
+  const nodeOrder = (g: TerminalGroup) => typeof g.node === "number" ? g.node : -1;
+  visible.sort((a, b) => Number(a.node === "ring") - Number(b.node === "ring")
+    || Number(isGroupFocused(b)) - Number(isGroupFocused(a)) || b.items.length - a.items.length || nodeOrder(a) - nodeOrder(b));
 
   // index pills per node and visible pills for collision checking
   const pillsByNode = new Map<number, [number, number, number, number, number][]>();
@@ -304,8 +365,7 @@ export function paintTerminalBullets(
     const k = d.pillOf[pi];
     if (d.offNode?.[k]) continue;
     const p = d.pills[pi];
-    const [pr, po] = pillSize(d, k);
-    const rad = pr + po + p[4];
+    const rad = pillRadius(d, pi);
     const entry: [number, number, number, number, number] = [p[0], p[1], p[2], p[3], rad];
     let list = pillsByNode.get(k);
     if (!list) pillsByNode.set(k, (list = []));
@@ -364,9 +424,9 @@ export function paintTerminalBullets(
   for (const g of visible) {
     const layout = layoutGroup(g.items, ui * dpr);
     const bw = (layout.w * ui) / s, bh = (layout.h * ui) / s;
-    const anchors: [number, number, number, number, number][] = !g.stub && pillsByNode.has(g.node)
+    const anchors: [number, number, number, number, number][] = typeof g.node === "number" && pillsByNode.has(g.node)
       ? pillsByNode.get(g.node)!
-      : [[g.ex, g.ey, g.ex, g.ey, g.stub ? lineHalf : d.pitch]];
+      : [[g.ex, g.ey, g.ex, g.ey, typeof g.node === "number" ? d.pitch : lineHalf]];
 
     // sort the 8 octilinear directions by alignment with the terminal's outward direction
     const dirs = DIR8.map(([dx, dy]) => ({ dx, dy, dot: dx * g.ux + dy * g.uy })).sort((a, b) => b.dot - a.dot);
