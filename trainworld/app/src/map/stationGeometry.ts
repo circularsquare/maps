@@ -193,6 +193,7 @@ export interface PlatformLine {
   lineOffs?: Float32Array;
 }
 
+// Stored push ends can drift by 6.4 mm when a track is fitted again.
 export const LAYOUT_EPS_M = 0.01;
 const ROW = PLATFORM_POINTS + 1;
 

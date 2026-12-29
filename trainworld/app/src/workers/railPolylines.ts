@@ -11,6 +11,33 @@ import { edgeBox, kAtY, WORLD_ANCHOR } from "../map/geo";
 import { sameBytes, sameNumbers } from "../same";
 import { backStretches, run0Stretch } from "../game/lineRuns";
 import type { ClockLine, DrawnLineRow, LineRails } from "./protocol";
+import type { HeldBox, MovePlanAnchor, MovePlanNode } from "../game/types";
+
+export function stationRow(rows: Float64Array, k: number, anchor: true): { station: MovePlanAnchor; next: number };
+export function stationRow(rows: Float64Array, k: number, anchor: boolean): { station: MovePlanNode | MovePlanAnchor; next: number };
+export function stationRow(rows: Float64Array, k: number, anchor: boolean) {
+  const id = rows[k++], root = rows[k++], off = rows[k++] !== 0;
+  const piece = rows[k], mid = rows[k + 1];
+  if (anchor) k += 2;
+  const x = rows[k++], y = rows[k++], level = rows[k++], heading = rows[k++], platformLen = rows[k++], nOff = rows[k++];
+  const slotOffs = Array.from(rows.subarray(k, k + nOff));
+  k += nOff;
+  const node = { id, root, off, x, y, level, heading, platformLen, slotOffs };
+  if (!anchor) return { station: node, next: k };
+  const nWay = rows[k++] ?? 0;
+  return { station: { ...node, piece, mid, way: rows.slice(k, k + nWay) }, next: k + nWay };
+}
+
+export function heldBox(rows: Float64Array, k = 0): { station: HeldBox; next: number } {
+  const anchor = rows[k++] !== 0, count = rows[k++];
+  const faces = Array.from(rows.subarray(k, k + count));
+  k += count;
+  const left = rows[k++], right = rows[k++];
+  const { station, next } = stationRow(rows, k, anchor);
+  const beside: HeldBox["beside"] = Number.isFinite(left) || Number.isFinite(right)
+    ? [Number.isFinite(left) ? left : null, Number.isFinite(right) ? right : null] : undefined;
+  return { station: { ...station, faces, beside }, next };
+}
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
 export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 6;

@@ -29,7 +29,7 @@ import { removeThing } from "../../game/remove";
 import { constructPieces, sayConstructed } from "../../game/lineActions";
 import { heldPlatformVersion, refreshBlueprintQuote, useConstructQuote } from "../../game/quotes";
 import { ConstructTotal } from "../Blueprint";
-import { heldStationBox, shownStation } from "../../map/stationAhead";
+import { shownStation } from "../../map/stationAhead";
 import { CAR_M, nextLeavingAt, platformsAt, stepPlatform } from "../../game/boarding";
 import { carsText } from "./schedule";
 import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/today";
@@ -237,7 +237,6 @@ export function StationInspector({ id }: { id: string }) {
   // T-3964: a joined station's lines stop at any of its stop nodes
   const nodes = s0 ? stationNodes(id) : [];
   const hasFacePlan = !!(pic && pictureHeld(pic, nodes));
-  // T-5159: sync held platform-face edits with Build tab's Construct blueprints button and map preview boxes
   useEffect(() => {
     if (!w || !s || !pic) return;
     if (s.built && hasFacePlan) {
@@ -245,14 +244,6 @@ export function StationInspector({ id }: { id: string }) {
     } else if (heldPlatformVersion.peek() === w.version) {
       heldPlatformVersion.value = -1;
     }
-    const o = live.overlay;
-    if (!o) return;
-    for (const g of pic.groups) {
-      if (g.station < 0) continue;
-      const held = s.built && g.rows.some((r) => r.held);
-      o.renderer.setHeldStation(g.station, held ? heldStationBox(o.renderer.net, g.station, pic.right, g.rows[0]?.edges ?? 0, g.rows.length) : null);
-    }
-    o.invalidate();
   }, [pic, s?.built, hasFacePlan, w?.version]);
   if (!w || !s0 || !s) return null;
   // a station complex (T-146): the switch shows only when there is more than this station

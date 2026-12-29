@@ -8,6 +8,7 @@ export type RowIds = [Set<number>, Set<number>, Set<number>];
 
 interface Entry {
   all: boolean;
+  touched?: { edges: ReadonlySet<number>; nodes: ReadonlySet<number> };
   ids: [number[], number[], number[]];
   /** per kind: some id came or went, or the list's order moved */
   order: [boolean, boolean, boolean];
@@ -26,19 +27,23 @@ export class RowLog {
   }
 
   /** A read: per kind the ids whose row in the list is another object or is gone, or `all` for anything. */
-  add(all: boolean, ids?: readonly Iterable<number>[], order?: readonly boolean[]) {
-    this.ring.push({ all, ids: [[...(ids?.[0] ?? [])], [...(ids?.[1] ?? [])], [...(ids?.[2] ?? [])]], order: [!!order?.[0], !!order?.[1], !!order?.[2]] });
+  add(all: boolean, ids?: readonly Iterable<number>[], order?: readonly boolean[], touched?: Entry["touched"]) {
+    this.ring.push({ all, touched, ids: [[...(ids?.[0] ?? [])], [...(ids?.[1] ?? [])], [...(ids?.[2] ?? [])]], order: [!!order?.[0], !!order?.[1], !!order?.[2]] });
     if (this.ring.length > RowLog.SIZE) { this.ring.shift(); this.first++; }
   }
 
   /** The ids the reads from `from` on changed, by kind, and whether each kind's ids came, went or moved in order;
    * null when that is not known (a whole read among them, or `from` off the ring). */
-  since(from: number): { ids: RowIds; order: [boolean, boolean, boolean] } | null {
+  since(from: number, overlay = false): { ids: RowIds; order: [boolean, boolean, boolean] } | null {
     if (from < this.first || from > this.next) return null;
     const ids: RowIds = [new Set(), new Set(), new Set()], order: [boolean, boolean, boolean] = [false, false, false];
     for (let k = from - this.first; k < this.ring.length; k++) {
       const e = this.ring[k];
       if (e.all) return null;
+      if (overlay && e.touched) {
+        for (const id of e.touched.edges) ids[0].add(id);
+        for (const id of e.touched.nodes) ids[1].add(id);
+      }
       for (let j = 0; j < 3; j++) {
         for (const id of e.ids[j]) ids[j].add(id);
         if (e.order[j]) order[j] = true;

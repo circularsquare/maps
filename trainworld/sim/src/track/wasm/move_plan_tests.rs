@@ -817,8 +817,8 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     use std::collections::BTreeMap;
     use crate::track::net::{with_face_plan, PlatformAt, FACE_SIDES};
     use crate::track::wasm::tests::offset_tests::{assert_rails_kept, snapshot_rails};
-    use crate::track::wasm::polylines::{rail_polylines_in, PT_STRIDE, RAIL_STRIDE, RAIL_TRACK};
-    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_ISLAND, TEMPLATE_SIDE}};
+    use crate::track::wasm::polylines::{rail_polylines_in, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE, PT_STRIDE, RAIL_STRIDE, RAIL_TRACK, STAND_STRIDE};
+    use crate::track::wasm::test_util::{at_node, dist_to, edge_at, ends, free, node_near, scenes::{piece_near, station_named, straight, TEMPLATE_ISLAND, TEMPLATE_SIDE}};
 
     let s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
     let mut a = s.a;
@@ -835,6 +835,18 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     assert!(a.w.net.station_planned(av));
     assert!(a.w.net.stored_spread(av).is_empty());
 
+    fn table<'a>(buf: &'a [f64], k: &mut usize) -> BTreeMap<u32, &'a [f64]> {
+        let count = buf[*k] as usize;
+        *k += 1;
+        let mut rows = BTreeMap::new();
+        for _ in 0..count {
+            let (id, len) = (buf[*k] as u32, buf[*k + 1] as usize);
+            *k += 2;
+            assert!(rows.insert(id, &buf[*k..*k + len]).is_none(), "id {id} sent twice");
+            *k += len;
+        }
+        rows
+    }
     let parse = |buf: &[f64]| -> (bool, BTreeMap<u32, Vec<f64>>) {
         let mut out = BTreeMap::new();
         if buf.is_empty() {
@@ -842,12 +854,24 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         }
         let full = buf[0] != 0.0;
         let mut k = 1;
+        let pieces = table(buf, &mut k);
+        let boxes = table(buf, &mut k);
         while k + 1 < buf.len() {
             let id = buf[k] as u32;
             let len = buf[k + 1] as usize;
             k += 2;
-            out.insert(id, buf[k..k + len].to_vec());
+            let parts = buf[k..k + len].iter().map(|&e| pieces[&(e as u32)].to_vec()).collect();
+            // A full list of rails excludes box-only entries. Patches also carry drops.
+            if !full || len != 0 {
+                out.insert(id, if len == 0 { vec![] } else { super::polylines::join_packed(parts, RAIL_STRIDE, PT_STRIDE) });
+            }
             k += len;
+            let count = buf[k] as usize;
+            k += 1;
+            for &n in &buf[k..k + count] {
+                assert!(boxes.contains_key(&(n as u32)));
+            }
+            k += count;
         }
         assert_eq!(k, buf.len());
         (full, out)
@@ -940,8 +964,8 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     assert!(b.w.net.station_planned(av2));
     let before2 = snapshot_rails(&b.w.net, 2.0);
     let (_, by_node2) = parse(&b.held_rails_rows(&[], &[av2]));
-    let held_av2 = by_node2.get(&av2).expect("held station with non-empty before");
-    let held_tracks2 = extract_tracks(held_av2);
+    assert!(by_node2[&av2].is_empty(), "the whole four-track piece is still in the blueprint");
+    let held_tracks2 = extract_tracks(&b.rail_polylines_of(&[e2]));
     assert!(!held_tracks2.is_empty());
     let net_b = &b.w.net;
     let shift2_m = held_tracks2.iter().flat_map(|&(he, hk, ref hpts)| {
@@ -955,7 +979,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     let built_rails2 = rail_polylines_in(&b.w.net, &[e2]);
     let built_tracks2 = extract_tracks(&built_rails2);
     assert_eq!(held_tracks2.len(), built_tracks2.len());
-    assert_rails_kept("held_rails_rows with non-empty before must equal Construct's rails (1 mm)", &b.w.net, &held_tracks2, 1.0);
+    assert_rails_kept("planned rails with non-empty before must equal Construct's rails (1 mm)", &b.w.net, &held_tracks2, 1.0);
 
     // Unbuilt held station whose change moves nothing (2-track island with one side laid, other held in `face_plan`): no rows.
     {
@@ -1000,7 +1024,15 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     let assert_matches_construct = |label: &str, a: &mut TrackApi, st: u32, piece: u32| {
         assert!(a.w.net.station_built(st) && a.w.net.station_planned(st), "{label}: expected built held station");
         let before = snapshot_rails(&a.w.net, 2.0);
-        let (fn_, by_n) = parse(&a.held_rails_rows(&[], &[st]));
+        let rows = a.held_rails_rows(&[], &[st]);
+        let planned_box = a.planned_platform_box(st);
+        let mut k = 1;
+        table(&rows, &mut k);
+        let boxes = table(&rows, &mut k);
+        assert_eq!(boxes[&st].len(), planned_box.len());
+        assert!(boxes[&st].iter().zip(&planned_box).all(|(x, y)| x.to_bits() == y.to_bits()),
+            "{label}: the overlay and planned platforms use one box");
+        let (fn_, by_n) = parse(&rows);
         let (fe_, by_e) = parse(&a.held_rails_rows(&[piece], &[]));
         let (fa_, by_a) = parse(&a.held_rails_rows(&[], &[]));
         assert!(!fn_ && !fe_ && fa_, "{label}: full flags");
@@ -1020,6 +1052,11 @@ fn t7230_held_rails_rows_are_constructs_rails() {
 
         // Construct lays the spread; held rows equal Construct's rails (1 mm) and Construct drops the row.
         assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+        let built_box = a.planned_platform_box(st);
+        assert_eq!(planned_box.len(), built_box.len());
+        for (x, y) in planned_box.iter().zip(built_box) {
+            assert!((x - y).abs() < 0.001 || x.is_nan() && y.is_nan(), "{label}: box {x} became {y}");
+        }
         let held_tracks = extract_tracks(&held_buf);
         let built_tracks = extract_tracks(&rail_polylines_in(&a.w.net, &[piece]));
         assert_eq!(held_tracks.len(), built_tracks.len(), "{label}: track count");
@@ -1075,10 +1112,15 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         let (right, rows) = pic_rows(&c, st);
         assert_eq!(c.set_platform_edges(st, rows[0].1.unwrap(), right, 1, 1), 0, "{}", c.issues());
         assert!(c.w.net.station_built(st) && c.w.net.station_planned(st));
-        let (_, by_n) = parse(&c.held_rails_rows(&[], &[st]));
+        let patch = c.held_rails_rows(&[], &[st]);
+        assert_eq!(patch[4] as usize, c.planned_platform_box(st).len(), "waiting side needs its box");
+        let (_, by_n) = parse(&patch);
         assert_eq!(by_n.get(&st).map(Vec::as_slice), Some(&[][..]), "no-move held change must emit no rows");
         let (fa, by_a) = parse(&c.held_rails_rows(&[], &[]));
         assert!(fa && by_a.is_empty(), "no-move held change must not appear in full pass");
+        assert!(c.held_rails_rows(&[], &[])[4] > 0.0);
+        assert_eq!(c.undo(), 0);
+        assert_eq!(c.held_rails_rows(&[], &[st]), vec![0.0, 0.0, 0.0, st as f64, 0.0, 0.0]);
     }
 
     // 4. Built station whose stored spread was carried through a track cut inside its S-curve: a no-move outer edge still gives no rows.
@@ -1135,6 +1177,188 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert!(!c.w.net.station_built(st_b) && c.w.net.station_off(st_b));
         let held_tracks = extract_tracks(&held_a);
         assert_rails_kept("held_rails_rows must exclude switched-off neighbour (1 mm)", &c.w.net, &held_tracks, 1.0);
+    }
+
+    // 6. T-8179: what waits for Construct is drawn where Construct lays it, and what is built stays where it is. A planned
+    // double runs beside the built one and another on from its end, a planned track is added in the built piece, two held
+    // stations stand far apart, and a waiting line runs from the planned track onto the built one.
+    {
+        type Lines = BTreeMap<(u32, u32), Vec<[f64; 2]>>;
+        // what is built, then what is planned: rails, a line's rows and stands, a station's offsets, neighbours and way
+        let drawn = |c: &mut TrackApi, lines: [u32; 2], stations: &[u32]| -> [Lines; 2] {
+            c.settle_owed();
+            let mut out = [Lines::new(), Lines::new()];
+            for (piece, key, pts) in extract_tracks(&c.rail_polylines()) {
+                let built = c.w.net.is_laid(Shown::Track(piece, key));
+                out[!built as usize].insert((piece, key as u32), pts);
+            }
+            for (which, l) in lines.into_iter().enumerate() {
+                let rows = c.line_polylines_of(&[l]);
+                let p0 = 1 + rows[0] as usize * LINE_STRIDE;
+                assert!(rows[0] > 0.0, "line {l} is drawn");
+                for r in rows[1..p0].chunks_exact(LINE_STRIDE).filter(|r| r[8] as u32 & LINE_STROKE == 0) {
+                    let (first, count) = (r[LINE_STRIDE - 2] as usize, r[LINE_STRIDE - 1] as usize);
+                    let pts = rows[p0 + first * LINE_PT_STRIDE..].chunks_exact(LINE_PT_STRIDE).take(count).map(|p| [p[0], p[1]]);
+                    out[which].entry((10_000 + l, 0)).or_default().extend(pts);
+                }
+                let stands = c.stop_stand_points_of(&[l]);
+                assert!(!stands.is_empty(), "line {l} has stands");
+                out[which].insert((20_000 + l, 0), stands.chunks_exact(STAND_STRIDE).map(|s| [s[12], s[13]]).collect());
+            }
+            let besides = c.station_besides();
+            for &st in stations {
+                out[1].insert((30_000 + st, 0), c.station_slot_offs(st).into_iter().map(|o| [o, 0.0]).collect());
+                let beside = besides.chunks_exact(3).find(|b| b[0] == st as f64).expect("a track beside the held station");
+                out[1].insert((30_000 + st, 1), beside[1..].iter().filter(|o| o.is_finite()).map(|&o| [o, 0.0]).collect());
+                let way = c.station_platform_way(st);
+                let p0 = 1 + way[0] as usize * super::polylines::PLAT_STRIDE;
+                out[1].insert((30_000 + st, 2), way[p0..].chunks_exact(PT_STRIDE).map(|p| [p[0], p[1]]).collect());
+            }
+            out
+        };
+        let scene = straight(2, 3000.0, &[(300.0, "West"), (2700.0, "East")]);
+        let (mut c, [west, east]) = (scene.a, [scene.stations[0], scene.stations[1]]);
+        let k = c.w.net.k_at(0.0);
+        let gap_mm = |a: &Lines, b: &Lines| -> f64 {
+            assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>());
+            let mut worst = 0.0f64;
+            for (what, pts) in a {
+                // (a new station cuts a line's rows, so the same rails can have more points)
+                let same = pts.len() == b[what].len();
+                for (p, q) in pts.iter().enumerate() {
+                    let off = if same { (q[0] - b[what][p][0]).hypot(q[1] - b[what][p][1]) } else { dist_to(*q, &b[what]) };
+                    worst = worst.max(off / k * 1000.0);
+                }
+            }
+            worst
+        };
+        const SAME_MM: f64 = 0.01;
+        let line = |c: &mut TrackApi, name: &str, stops: &[u32]| {
+            let l = c.new_line_id();
+            assert_eq!(c.set_line_with_trains(l, stops, 4, 2, 1, 0, 0, name.into()), 0, "{}", c.issues());
+            l
+        };
+        let runs = line(&mut c, "Runs", &[west, east]);
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let main = edge_at(&c, 1500.0);
+        let beside_y = 2.0 * crate::track::params::TRACK_PITCH_M * k;
+        assert_eq!(c.add_route(&ends(free(0.0, beside_y), free(3000.0, beside_y)), &[], 2, false), 0, "{}", c.issues());
+        let joint = at_node(&c, node_near(&c, 3000.0, 0.0));
+        assert_eq!(c.add_route(&ends(joint, free(6000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+        assert_eq!(c.add_track(&[main], -1), 0, "{}", c.issues());
+        let on = piece_near(&c, 5500.0, 0.0);
+        assert_eq!(c.add_station_as(3, on, 5500.0, 0.0, 120, "Far".into(), TEMPLATE_SIDE, 2, 5500.0, 0.0), 0, "{}", c.issues());
+        let far = station_named(&c, "Far");
+        let waits = line(&mut c, "Waits", &[west, east, far]);
+        assert!(c.w.net.line_constructed(runs) && !c.w.net.line_constructed(waits));
+        let [built, _] = drawn(&mut c, [runs, waits], &[]);
+
+        let held = [("Near", 1000.0), ("Mid", 2000.0)].map(|(name, x)| {
+            assert_eq!(c.add_station_as(3, main, x, 0.0, 120, name.into(), TEMPLATE_ISLAND, 2, x, 0.0), 0, "{}", c.issues());
+            let st = station_named(&c, name);
+            assert!(c.w.net.station_planned(st) && !c.w.net.station_built(st));
+            st
+        });
+        c.join_edit(true);
+        assert_eq!(c.set_line_badge(waits, "Waits".into(), 0xff0000, "W".into()), 0, "{}", c.issues());
+        c.join_edit(false);
+        assert!(c.dirty_edges().contains(&main), "an edit joined to the last still names the track that one moved");
+        let planned = drawn(&mut c, [runs, waits], &held);
+        assert!(gap_mm(&planned[0], &built) < SAME_MM, "built track and the running line stay");
+        let (_, rows) = parse(&c.held_rails_rows(&[main], &[]));
+        assert_eq!(rows[&held[0]], rows[&held[1]], "one piece has one set of rails after Construct");
+        let overlay = extract_tracks(&rows[&held[0]]);
+        assert_eq!(overlay.iter().filter(|r| r.0 == main).count(), 2, "only the original double in the overlay");
+        assert!(overlay.iter().all(|&(e, key, _)| c.w.net.is_laid(Shown::Track(e, key))));
+
+        // Only drawing reads the kept layout.
+        let figures = |c: &mut TrackApi| (c.save(), c.blueprint_cost(), c.w.net.line_path(waits).to_vec());
+        let kept = figures(&mut c);
+        c.w.net.forget_held();
+        c.reset_kept();
+        assert!(kept == figures(&mut c), "money, saves and routes read nothing of it");
+        let today = drawn(&mut c, [runs, waits], &held);
+        assert!(gap_mm(&today[1], &planned[1]) > 1000.0, "Construct moves planned track here");
+        c.w.net.refresh_all_held();
+        c.reset_kept();
+        assert!(gap_mm(&drawn(&mut c, [runs, waits], &held)[1], &planned[1]) < SAME_MM, "worked out whole or by edits, one layout");
+
+        let constructs = |c: &mut TrackApi, label: &str| {
+            let [_, was] = drawn(c, [runs, waits], &held);
+            let mut twin = crate::track::wasm::test_util::api_rich();
+            assert!(twin.load(&c.save()));
+            assert!(gap_mm(&drawn(&mut twin, [runs, waits], &held)[1], &was) <= 1.0, "{label}: a loaded save draws the same");
+            assert_eq!(twin.construct_all(), 0, "{label}: {}", twin.issues());
+            let [a, b] = drawn(&mut twin, [runs, waits], &held);
+            let laid: Lines = a.into_iter().chain(b).filter(|(k, _)| was.contains_key(k)).collect();
+            let gap = gap_mm(&was, &laid);
+            assert!(gap <= 1.0, "{label}: {gap:.3} mm from where Construct lays it");
+        };
+        constructs(&mut c, "both stations");
+        assert_eq!(c.set_blueprint_off(&[], &[held[1]], true), 0, "{}", c.issues());
+        assert!(gap_mm(&drawn(&mut c, [runs, waits], &held)[1], &planned[1]) > 1000.0, "a station switched off moves nothing");
+        constructs(&mut c, "one station off");
+        assert_eq!(c.undo(), 0, "{}", c.issues());
+        assert!(gap_mm(&drawn(&mut c, [runs, waits], &held)[1], &planned[1]) < SAME_MM, "undo puts the kept layout back");
+    }
+
+    // 7. T-8179: after any edit, the kept layout is the one worked out whole, and Construct's.
+    {
+        type Rails = Vec<(u32, u8, Vec<[f64; 2]>)>;
+        let checked = |c: &mut TrackApi, what: &str| -> Rails {
+            let draw = |c: &TrackApi| {
+                let all: Vec<u32> = (0..c.w.net.edge_count() as u32).filter(|&e| c.w.net.edge_ok(e)).collect();
+                extract_tracks(&c.w.net.in_construct_layout(|net| rail_polylines_in(net, &all)))
+            };
+            let kept = draw(c);
+            c.w.net.refresh_all_held();
+            assert!(kept == draw(c), "{what}: an old layout was kept");
+            let mut twin = crate::track::wasm::test_util::api_rich();
+            assert!(twin.load(&c.save()));
+            assert_eq!(twin.construct_all(), 0, "{what}: {}", twin.issues());
+            assert_rails_kept(what, &twin.w.net, &kept, 1.0);
+            kept
+        };
+        let island = |c: &mut TrackApi, x: f64, y: f64, name: &str| {
+            let e = piece_near(c, x, y);
+            assert_eq!(c.add_station_as(3, e, x, y, 120, name.into(), TEMPLATE_ISLAND, 2, x, y), 0, "{name}: {}", c.issues());
+            let st = station_named(c, name);
+            assert!(c.w.net.fully_held(st), "{name}");
+            st
+        };
+
+        // two curves need 294 m and the platforms are 250 m apart; the far one is on a piece of its own, not near the first's
+        let mut c = straight(2, 3000.0, &[]).a;
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        for (x, s) in [(1500.0, 1190.0), (1500.0, 160.0)] {
+            let cut = Op::Split { edge: edge_at(&c, x), s, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+            assert_eq!(c.run(cut), 0, "{}", c.issues());
+        }
+        island(&mut c, 1060.0, 0.0, "Near");
+        let near = piece_near(&c, 1060.0, 0.0);
+        let at_near = |rails: Rails| -> Rails { rails.into_iter().filter(|r| r.0 == near).collect() };
+        let alone = at_near(checked(&mut c, "near alone"));
+        let far = island(&mut c, 1430.0, 0.0, "Far");
+        let both = at_near(checked(&mut c, "far placed"));
+        assert!(alone != both, "the far station changes the near one's curve");
+        assert_eq!(c.set_blueprint_off(&[], &[far], true), 0, "{}", c.issues());
+        assert!(at_near(checked(&mut c, "far off")) == alone);
+        assert_eq!(c.undo(), 0, "{}", c.issues());
+        assert!(at_near(checked(&mut c, "far on")) == both);
+        assert_eq!(c.remove_station(far), 0, "{}", c.issues());
+        assert!(at_near(checked(&mut c, "far deleted")) == alone);
+
+        // one station with two stop nodes
+        let mut c = straight(2, 3000.0, &[]).a;
+        let y = 40.0 * c.w.net.k_at(0.0);
+        assert_eq!(c.add_route(&ends(free(0.0, y), free(3000.0, y)), &[], 2, false), 0, "{}", c.issues());
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let [st, other] = [island(&mut c, 1500.0, 0.0, "One"), island(&mut c, 1500.0, y, "Other")];
+        assert_eq!(c.join_station(other, st), 0, "{}", c.issues());
+        assert_eq!(c.w.net.spread_node(other), c.w.net.spread_node(st));
+        checked(&mut c, "joined");
+        assert_eq!(c.set_station_props(st.max(other), 160, "Both".into()), 0, "{}", c.issues());
+        checked(&mut c, "two stop nodes");
     }
 }
 

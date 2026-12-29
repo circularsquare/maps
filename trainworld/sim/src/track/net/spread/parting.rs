@@ -104,7 +104,7 @@ impl Network {
     pub(super) fn seam_choice(&self, way: &Way, stop: Stop, dp: f64, fwd: bool, ask: SpreadAsk<'_>, full: f64, least: f64) -> (Ahead, bool) {
         match stop {
             Stop::Station { dist, node, piece, key, span } => {
-                let d = ask.beside.map_or_else(|| self.station_track_shift(node, piece, key, ask.planned),
+                let d = ask.beside.map_or_else(|| self.station_track_shift(node, piece, key, ask),
                     |batch| batch.shifts.get(&(self.spread_node(node), piece, key)).copied().unwrap_or_default());
                 let leg = way.legs.iter().find(|g| g.piece == piece).unwrap();
                 if (d - leg.signed(dp, fwd)).abs() < EVEN_M {

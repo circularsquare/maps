@@ -5,6 +5,9 @@ import init, { TrackApi } from "../wasm/track/sim";
 import { PlatformLines } from "./platformLines";
 import type { ClockEdge, ClockNode } from "./protocol";
 import { StateRows } from "./stateRows";
+import { boxChanges, parseHeldRails } from "./heldRails";
+import { oneBox } from "../map/trackStrokes";
+import type { HeldBox } from "../game/types";
 import { ALL, type RowEnv } from "./stateRowsParts";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -69,6 +72,76 @@ for (const got of [first, second]) {
 }
 
 console.log("stateRows: edits after a water mask keep their quick reply; ok");
+
+// A waiting side can change the overlay without moving a rail or changing the station's laid faces.
+{
+  const edge = state.edges[0].id;
+  assert(api.add_station_as(3, edge, 0, 0, 120, "Mid", 1, 2, 0, 0) === 0, "island");
+  const station = api.last_stations()[0];
+  // Without a line the worker always walks the full network.
+  const other = state.edges[1];
+  assert(api.add_station(1, other.a, 0, 0, 200, "P") === 0, "west");
+  const west = api.last_stations()[0];
+  assert(api.add_station(1, other.b, 0, 0, 200, "Q") === 0, "east");
+  const east = api.last_stations()[0];
+  assert(api.set_line_with_trains(api.new_line_id(), Uint32Array.of(west, east), 4, 2, 0, 0, 0, "L") === 0, "line");
+  assert(api.construct_all() === 0, "build island");
+  api.settle_owed();
+  read();
+  const pic = api.station_picture(station);
+  assert(api.set_platform_edges(station, pic[10], pic[0], 1, 1) === 0, "wait for outer side");
+  const overlay = () => {
+    const next = rows.log.next;
+    read();
+    const change = rows.log.since(next, true);
+    assert(change && change.ids[1].has(station), "overlay reads the station again");
+    return api.held_rails_rows(Uint32Array.from(change.ids[0]), Uint32Array.from(change.ids[1]));
+  };
+  const patch = overlay();
+  const waiting = parseHeldRails(patch, id => rows.nodeRow(id)!).entries.get(station);
+  assert(patch[1] === 0 && waiting?.boxes[0]?.id === station, "box without rails");
+  assert(api.undo() === 0, "undo waiting side");
+  const drop = overlay();
+  assert(parseHeldRails(drop, id => rows.nodeRow(id)!).entries.get(station) === null, "undo drops the box");
+
+  const single: ClockNode = { ...rows.nodeRow(station)!, slots: [0], slotOffs: [0], faces: [0, 3] };
+  const box: HeldBox = { id: station, root: station, off: false, x: single.x, y: single.y, level: 0,
+    heading: 0, platformLen: 120, slotOffs: [0], faces: [0, 3] };
+  assert(!boxChanges(single, { ...box, slotOffs: [0.006], x: box.x + 0.006 }), "6 mm drift keeps the built box");
+  assert(!boxChanges(single, { ...box, beside: [100, null] }), "distant neighbour leaves width alone");
+  assert(boxChanges(single, { ...box, beside: [4, null] }), "near neighbour limits the width");
+  const removed = { ...box, faces: [0, 1] };
+  assert(boxChanges(single, removed), "taking off one side changes the box");
+  assert(oneBox({ ...single, faces: removed.faces }, () => 0, false)?.side === -1, "remaining face sets the side");
+  const outer = { ...single, slotOffs: [2, -2], plannedSlots: [1] };
+  assert(!boxChanges(outer, { ...box, slotOffs: outer.slotOffs, faces: [0, 3, 1, 2] }), "new outer platform leaves the built box alone");
+}
+
+{
+  const piece = state.edges[2].id;
+  const island = (x: number) => {
+    assert(api.add_station_as(3, piece, x, 4000, 120, "Island", 1, 2, x, 4000) === 0, "plan island");
+    return api.last_stations()[0];
+  };
+  const left = island(-800), right = island(800);
+  read();
+  const node = (id: number) => rows.nodeRow(id)!;
+  const full = () => parseHeldRails(api.held_rails_rows(new Uint32Array(), new Uint32Array()), node);
+  const both = full();
+  const before = both.entries.get(right)?.rails.get(piece);
+  assert(before && before === both.entries.get(left)?.rails.get(piece), "stations share one set of rails");
+  const far = node(right), next = rows.log.next;
+  assert(api.remove_station(left) === 0, "delete first island");
+  read();
+  const change = rows.log.since(next, true);
+  assert(change && change.ids[1].has(right), "read the planned station again for its far curve");
+  assert(node(right) === far, "the surviving station's own row stayed put");
+  const patch = parseHeldRails(api.held_rails_rows(Uint32Array.from(change.ids[0]), Uint32Array.from(change.ids[1])), node);
+  assert(patch.entries.get(left) === null, "deleted station drops its entry");
+  const after = patch.entries.get(right)?.rails.get(piece);
+  assert(after && JSON.stringify(after) !== JSON.stringify(before), "the far curve changed");
+  assert(JSON.stringify(after) === JSON.stringify(full().entries.get(right)?.rails.get(piece)), "updated rails match a fresh read");
+}
 
 // docs/ui-inspectors.md "Stops" (The track chip): a nearby station on another track changes a stop's choices
 // (`line_stop_picks`), so the line's kept row stays equal to a fresh whole read without stamping the line.

@@ -270,6 +270,7 @@ export interface ClockNode {
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];
+  plannedFrame?: { slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
   /** T-5092, T-4998: a home-piece station's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit
    * 0 left and bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for
    * each laid edge's use (0 both, 1 board, 2 alight), for drawing platform strips, one-platform boxes and edge marks */
@@ -696,8 +697,8 @@ export interface ClockState {
   rows?: boolean;
   /** T-4864: pending geometry moves for built track and stations, with the rails they lay (`TrackApi.move_plan_rows`); absent when empty */
   movePlanRows?: Float64Array;
-  /** T-7230: held stations' planned rails (`TrackApi.held_rails_rows`); absent when nothing to update */
-  heldRailsRows?: Float64Array;
+  /** Built rails and boxes moved by held stations (`TrackApi.held_rails_rows`); absent when nothing to update */
+  heldPatch?: ReturnType<typeof import("./heldRails").parseHeldRails>;
   /** the draw anchor its local units are relative to (T-307, map/geo.ts) */
   anchor?: { lng: number; lat: number; version: number };
 }

@@ -7,7 +7,7 @@ import type { WorldView } from "../game/types";
 import { selection, tool } from "../game/ui";
 import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
-import { movePlanStationShapeOf } from "./movePlan";
+import { isNodeInMovePlan, movePlanStationShapeOf } from "./movePlan";
 import type { Overlay } from "./overlay";
 import { shapePoints, PLATFORM_POINTS } from "./stationGeometry";
 import { hidden } from "./visibility";
@@ -80,7 +80,7 @@ export function stationEnds(overlay: Overlay): { node: number; x: number; y: num
     if (r.stationHidden(i)) continue;
     const node = Number(n.stationIds[i]);
     if (!(ok.has(node) && handle(node, true)) && node !== selBuilt) continue;
-    const pj = planIdx.get(node);
+    const pj = isNodeInMovePlan(w.movePlan, node) ? planIdx.get(node) : undefined;
     const s = pj !== undefined && r.movePlanStSrc
       ? movePlanStationShapeOf(r.movePlanStSrc, pj, project, r.stationStyle)
       : r.stationShapeOf(i, project);
