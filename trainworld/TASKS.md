@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves (taking, 2026-12-29, agent t8310)
   - Context: T-8267 measured Anita's North America save (notes/T-8267.md, causes 4, 8 and 6): the simplified track copies are made in 30-80 ms steps, trains are placed by the moment of drawing, and the first pointer moves after loading freeze about 2 s in all.
   - Goal: None of the three shows in the same recording: steps near 8 ms, even train steps, no freeze at the first hover
-- T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves
+- T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves (taking, 2026-12-29, agent t8311)
   - Context: T-8267, cause 2: at 16x one freeze of 67-117 ms every 15 to 22 s, exactly at the five period turns. Likely the colour layers rebuilt at once (setLayers, putSlots); the quiet run with them left out proves it first.
   - Goal: A game day on the North America save has no frame over 33 ms at a period turn
 - T-8312 [P2] {L:edit-speed} {waits:a49ec25162a7b2866 writes the plan} No graphics wait after an edit on big saves
@@ -271,13 +271,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries
-  - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
-  - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8327 [P2] {L:map-look} {waits:after T-8323 is on master; plan checked, Anita's answers in} The small trips bar fills evenly and keeps one text
+- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text (taking, 2026-12-29, agent t8327)
   - Context: Anita 12-29, with a picture: 'often the bar looks like 95% full but it says like 6 min left', and it 'often flips between' trips here, after your change, and in 356 cities, which 'doesnt always really feel connected to actual player input'. T-7916 mended the loading card's estimate. Her recording logs the bar.
   - Goal: The bar's fill agrees with its time left, and its text changes only for something the player did or can see
 
@@ -449,7 +446,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
+- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
   - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
   - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
