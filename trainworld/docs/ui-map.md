@@ -275,7 +275,8 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   or the number sharing (`BAND_SHARE`, `bandWidth` in `map/bandConstants.ts`). A planned line at its
   place is drawn as wide as a built one, in its lighter colour.
   The gap takes 15% of a base slot, at most 1 CSS px (`bandGapPx`), leaving at least one device
-  pixel of colour. The casing (white in the light theme and dark in
+  pixel of colour. As the bundle opens, the slot's gap fades out with it, so lines on tracks
+  closer together than their width overlap. The casing (white in the light theme and dark in
   the dark one) shows between bands. The sides and round caps use the same sharp ramp
   (1.6 × the distance to the edge including the half-pixel margin, minus 0.5 px, `v_aa`).
   A 1 px gap falling between two pixel columns still leaves them 70% casing. The caps are no
@@ -300,8 +301,9 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   middle. Places are read by how many line widths the ground is (`placeScale` in `map/linePlace.ts`,
   keys 13, 14, 15 and 17.2), so every line size reads the same ones.
   In both views all bundles open together as 4 m on screen grows from √(4/7) (about 0.76) of
-  `min(7 px, LINE_K × TRAM_WIDTH × base line width)` to all of it (`bandFold`, `placesClosed`
-  in `map/rendererParts.ts`). Each line goes to its own tracks, so a line with a track on each
+  `min(7 px, LINE_K × TRAM_WIDTH × base line width) / 2` to all of it (`bandFold`, `placesClosed`
+  in `map/rendererParts.ts`). At normal width this is about 2.65 to 3.5 px. Each line goes to its own tracks,
+  so a line with a track on each
   side of another splits around it. Lines sharing one track lie on top of each other.
 - **Joins**. A run's pieces meet at one place however sharply it turns. Other ends of a line meet
   where they go on from each other and their middles are no further apart than half of each one's

@@ -1106,7 +1106,7 @@ fn places_warsaw_lone_line_stays_out_of_bundles() {
 /// How closed bundles are at `zoom` and plane `y` (`rendererParts.ts` `placesClosed`): 1 as they are stored, 0 with
 /// every line on its own track.
 fn closed(zoom: f64, y: f64) -> f64 {
-    let end = (1.24 * 0.75 * widths_for(zoom).line_px).min(7.0);
+    let end = (1.24 * 0.75 * widths_for(zoom).line_px).min(7.0) / 2.0;
     let start = end * (4.0_f64 / 7.0).sqrt();
     ((end - 4.0 * px_per_unit(zoom) * merc_k(y)) / (end - start)).clamp(0.0, 1.0)
 }
