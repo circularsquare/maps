@@ -15,7 +15,7 @@ Her yes to the design, the 100 m, off-street tram track and the rule, 12-29: "ok
 - Lakes and thin rivers alike: the water map holds only wet or dry, and a river near the map's least width is broken into short pieces that look like lakes. Telling them apart needs a new layer in every pack. Not done.
 - Price unchanged: ground 0.5 plus water 2.5, so 100 m of double costs US$22.5M, against 26M at +1 before its ramps. So a thin river still costs about a bridge, as she wanted.
 - **Why nothing simpler:** dropping small water from the mask would also drop its price and let stations stand in it.
-- **Rule rows: 1 added, 0 removed (109 to 110 in the page; the goal's own count, where "except" counts too, also goes up by one, and T-6334 has one more to find).** No row says anything about water today. R118, rule: "Track at ground level, other than street tram track, is refused over more than 100 m of unbroken water." (Hers, 12-29. Passes the row check.)
+- **Rule rows: 1 added, 0 removed (111 to 112 in the page after the T-8179 stack, which adds R118 and R119; the goal's own count, where "except" counts too, goes from 122 to 123).** No row says anything about water today. R120, rule: "Track at ground level, other than street tram track, is refused over more than 100 m of unbroken water." (Hers, 12-29. Passes the row check.)
 
 ## Changes
 
@@ -99,7 +99,7 @@ Done: `agent_cargo.py test --full` (bridges, heights and refusals), the typechec
 - `trainworld/sim/src/track/wasm/edit_table_tests.rs`, `trainworld/sim/src/track/wasm/flyover_tests.rs`: the setups named above
 - `trainworld/app/src/game/issues.ts#GroundOverWater`
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
-- `trainworld/docs/track-rules.md` (R118)
+- `trainworld/docs/track-rules.md` (R120)
 - `trainworld/docs/track-and-service.md` ("Water, bridges and ramps": the first bullet and "A bridge by itself")
 - `trainworld/wiki/water.md` (first paragraph, and the line on small creeks)
 
