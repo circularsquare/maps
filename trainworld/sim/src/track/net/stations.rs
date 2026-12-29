@@ -942,7 +942,7 @@ impl Network {
                     members.insert(k, node);
                 }
                 nodes.extend(members.iter().copied());
-                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road, spread, legacy });
+                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth.map(|b| [self.take(b[0]), b[1]]), day, fare: d.fare, own: d.own, road: d.road, spread, legacy });
                 self.node_station[i] = s;
                 *self.spread_index.borrow_mut() = None;
                 // (a middle to the mm, as the save holds it)

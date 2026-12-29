@@ -140,8 +140,10 @@ impl Network {
                 self.edge_time[i] = 0.0;
                 continue;
             }
-            let f = self.fit_line(&self.edge_line(e));
+            let (line, by) = self.folded_line(e);
+            let f = self.fit_line(&line);
             let (wet, ground, cross) = self.ground_along(&f, !self.edge_kind[i].spec().on_sight);
+            let f = Self::moved_fit(f, by);
             self.edge_len[i] = f.len;
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
             self.edge_terrain[i] = self.terrain_spans.replace(self.edge_terrain[i], &ground);
@@ -602,7 +604,7 @@ impl Network {
             let s1 = self.edge_len[ie] / 2.0;
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
             let (s2, _) = self.project(f, x, y);
-            let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
+            let x = self.home(x);
             changed.push([x, y, self.crossing_trams(e, f) as f64]);
             self.crossings.push(Crossing { e1: e, s1, e2: f, s2, x, y, kind: CrossKind::Overlap });
             return;
@@ -645,7 +647,7 @@ impl Network {
             } else {
                 CrossKind::Bad
             };
-            let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
+            let x = self.home(x);
             candidates.push((Crossing { e1: e, s1, e2: f, s2, x, y, kind }, false, own));
         }
         if candidates.is_empty() {

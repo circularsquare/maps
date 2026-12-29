@@ -38,73 +38,13 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         let (x, y) = into.from_lonlat(lon, lat);
         (quant(x), quant(y))
     };
-    let at_pt = |p: [f64; 2]| {
-        let (x, y) = at(p[0], p[1]);
-        [x, y]
-    };
     let was_len: Vec<f64> = (0..net.edge_count() as u32)
         .map(|e| if net.edge_ok(e) { net.fit_shape(&net.edge_vertices(e)).len } else { 0.0 })
         .collect();
     let planned_len = |net: &Network| -> Vec<f64> { net.move_plan.edges.keys().map(|&e| net.fit_shape(&net.planned_line(&net.move_plan, e).v).len).collect() };
     let was_planned = planned_len(&net);
 
-    for n in 0..net.node_count() {
-        if net.node_ok(n as u32) {
-            (net.node_x[n], net.node_y[n]) = at(net.node_x[n], net.node_y[n]);
-        }
-    }
-    for st in net.stations.iter_mut().flatten() {
-        if let Some(b) = st.berth.as_mut() {
-            *b = at_pt(*b);
-        }
-    }
-    for e in 0..net.edge_count() {
-        if !net.edge_ok(e as u32) {
-            continue;
-        }
-        let s = net.edge_pis[e];
-        for p in &mut net.pis.data[s.off as usize..(s.off + s.len) as usize] {
-            (p.x, p.y) = at(p.x, p.y);
-        }
-    }
-    for bus in net.line_bus.iter_mut().flatten() {
-        for p in &mut bus.points {
-            *p = at_pt(*p);
-        }
-        for h in bus.placed_mut() {
-            h.p = at_pt(h.p);
-        }
-        for (p, ..) in &mut bus.only {
-            *p = at_pt(*p);
-        }
-    }
-    for ferry in net.line_ferry.iter_mut().flatten() {
-        for p in &mut ferry.points {
-            *p = at_pt(*p);
-        }
-    }
-    for drops in &mut net.line_xo_drops {
-        for p in drops {
-            *p = at_pt(*p);
-        }
-    }
-    for k in net.keeps.iter_mut().flatten() {
-        (k.x, k.y) = at(k.x, k.y);
-    }
-    for b in net.buildings.iter_mut().flatten() {
-        for c in &mut b.corners {
-            *c = at_pt(*c);
-        }
-    }
-    for (x, y, _) in net.move_plan.nodes.values_mut() {
-        (*x, *y) = at(*x, *y);
-    }
-    for to in net.move_plan.edges.values_mut() {
-        for p in &mut to.pis {
-            (p.x, p.y) = at(p.x, p.y);
-        }
-    }
-
+    net.each_xy(|x, y| (*x, *y) = at(*x, *y));
     net.set_frame(to);
     // Per edge: `Some((was_len, now_len))` for live edges, `None` for dead edges.
     let edge_lens: Vec<Option<(f64, f64)>> = (0..net.edge_count() as u32)

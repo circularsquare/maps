@@ -3,6 +3,12 @@
 use super::*;
 use crate::track::lateral::LineOff;
 
+/// Whether a piece's box meets one of `boxes`.
+fn meets(p: &Piece, boxes: &[[f64; 4]]) -> bool {
+    let q = p.bbox();
+    boxes.iter().any(|b| q[0] <= b[2] && q[2] >= b[0] && q[1] <= b[3] && q[3] >= b[1])
+}
+
 impl EdgeData {
     pub(crate) fn built_view(self) -> Option<Self> {
         let Self { built: _, tracks: _, a: _, b: _, pis: _, ramps: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, shift: _ } = self;
@@ -338,8 +344,7 @@ impl Network {
                 }
                 self.claim_node(id);
                 let i = id as usize;
-                // T-4248: nodes are stored in the canonical copy of the plane
-                let d = NodeData { x: if self.frame.scaled() { frame::canon_x(d.x) } else { d.x }, ..d };
+                let d = NodeData { x: self.home(d.x), ..d };
                 // T-4249: a station moved (a blueprint's node) is seen by the bus lines near where it was and is
                 if old.is_some() && self.platform_len(id) > 0 && (self.node_x[i], self.node_y[i]) != (d.x, d.y) {
                     let built = self.station_built(id);
@@ -395,6 +400,9 @@ impl Network {
             }
             if d.a == d.b {
                 return Err(Issue::EdgeLoop { edge: id });
+            }
+            for p in &mut d.pis {
+                p.x = self.take(p.x);
             }
             // T-4033: partners by 01-model's rule, whatever laid the tracks
             d.tracks.repair(self.right_hand);
@@ -580,7 +588,10 @@ impl Network {
         self.write_line_with_service(id, data, old, running)
     }
 
-    fn write_line_with_service(&mut self, id: u32, data: Option<LineData>, old: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
+    fn write_line_with_service(&mut self, id: u32, mut data: Option<LineData>, old: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
+        if let Some(d) = &mut data {
+            self.home_line(d);
+        }
         let before = old.clone().and_then(|d| d.built_view(self, id, running));
         // T-4249: a bus route as other bus lines' stops read it (`bus::plan_by`'s crossings), as it was and as it is
         let (was, now) = (old.as_ref().and_then(|o| o.bus.as_ref()), data.as_ref().and_then(|d| d.bus.as_ref()));
@@ -815,9 +826,8 @@ impl Network {
     /// A terrain block taken out of those in use, unless an edge reaches into its bounds `b`: such a
     /// block's cells price that edge at its next re-derive (T-2901).
     pub fn drop_terrain(&mut self, key: i32, b: [f64; 4]) -> bool {
-        let reaches = (0..self.edge_count() as u32).any(|e| {
-            self.edge_ok(e) && self.pieces.get(self.edge_pieces[e as usize]).iter().any(|p| { let q = p.bbox(); q[0] <= b[2] && q[2] >= b[0] && q[1] <= b[3] && q[3] >= b[1] })
-        });
+        let boxes = self.home_boxes(b);
+        let reaches = (0..self.edge_count() as u32).any(|e| self.edge_ok(e) && self.pieces.get(self.edge_pieces[e as usize]).iter().any(|p| meets(p, &boxes)));
         if !reaches {
             self.terrain.remove(key);
         }
@@ -852,7 +862,16 @@ impl Network {
         self.roads.tiles.insert(key, tile.clone());
         let (tx, ty) = (key / roads::TILES, key % roads::TILES);
         let frame = self.frame;
-        let edges = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
+        let boxes = self.home_boxes(b);
+        let edges = boxes.iter().map(|&b| self.grid.in_box(b)).collect::<Option<Vec<_>>>().map_or_else(
+            || (0..self.edge_count() as u32).collect(),
+            |found| {
+                let mut edges = found.concat();
+                edges.sort_unstable();
+                edges.dedup();
+                edges
+            },
+        );
         let mut cross = vec![];
         for e in edges {
             let i = e as usize;
@@ -863,8 +882,7 @@ impl Network {
             let pieces = self.pieces.get(self.edge_pieces[i]);
             let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
             for p in pieces {
-                let q = p.bbox();
-                if q[0] <= b[2] && q[2] >= b[0] && q[1] <= b[3] && q[3] >= b[1] {
+                if meets(p, &boxes) {
                     lo = lo.min(p.s0);
                     hi = hi.max(p.s0 + p.len);
                 }
@@ -889,13 +907,14 @@ impl Network {
     /// Work out again the water or the terrain, and the price, of the edges reaching into `b`.
     pub(super) fn rework_ground(&mut self, b: [f64; 4], what: Ground) {
         let frame = self.frame;
+        let boxes = self.home_boxes(b);
         for e in 0..self.edge_count() as u32 {
             let i = e as usize;
             if !self.edge_ok(e) {
                 continue;
             }
             let pieces = self.pieces.get(self.edge_pieces[i]);
-            if !pieces.iter().any(|p| { let q = p.bbox(); q[0] <= b[2] && q[2] >= b[0] && q[1] <= b[3] && q[3] >= b[1] }) {
+            if !pieces.iter().any(|p| meets(p, &boxes)) {
                 continue;
             }
             let pieces = pieces.to_vec();

@@ -784,7 +784,8 @@ impl Network {
         }
         let (from, shape) = (self.node_level[self.edge_a[e as usize] as usize], (self.edge_pieces(e), self.edge_vert(e), self.edge_len[e as usize]));
         if cfg!(test) {
-            let f = self.fit_line(&self.edge_line(e));
+            let (line, by) = self.folded_line(e);
+            let f = Self::moved_fit(self.fit_line(&line), by);
             assert!(shape == (&f.pieces[..], &f.vert[..], f.len), "piece {e} cut at {s} before its shape was derived");
         }
         let vert = ramps.map(|r| heights::vert(from, r, shape.2));

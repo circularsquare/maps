@@ -713,7 +713,7 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
         let lat = off_m * net.k_at(cy);
         let x = cx - th.sin() * lat;
         let y = cy + th.cos() * lat;
-        let x = if net.frame().scaled() { super::frame::canon_x(x) } else { x };
+        let x = net.home(x);
         let level = super::cost::level_of(geom::height_at(net.edge_vert(e), s)).levels();
         (x, y, level)
     };

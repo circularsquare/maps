@@ -291,6 +291,9 @@ impl TrackApi {
     /// speed limit km/h, then the polyline as x, y, height (m) triples]. `issue_kinds()` holds
     /// the problems when not ok.
     pub fn preview_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Vec<f64> {
+        if let Some(r) = self.entered(&self.route_xs(ends, &xs_of(pis, 4, 0)), |a| a.preview_route(&a.home_rows(ends, 5, 2), &a.home_rows(pis, 4, 0), tracks, flying)) {
+            return r;
+        }
         if self.w.net.move_plan.is_empty() {
             return self.preview_drawn(ends, pis, tracks, flying, None);
         }
@@ -530,8 +533,7 @@ impl TrackApi {
     /// `trace_kind` fitted them to; empty for none. Where the track lies more than `STREET_HALF_M` from
     /// it, it is tram track.
     pub fn set_route_street(&mut self, lonlat: &[f64]) {
-        let f = self.w.net.frame();
-        self.route_street = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
+        self.route_street = self.plane_line(lonlat);
     }
 
     pub(super) fn route_kind_of(&self, _tracks: u8) -> TrackKind {
@@ -619,7 +621,7 @@ impl TrackApi {
     /// `trace_route` in steps (T-754): `step` until it says done, then `result`.
     pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
-        let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
+        let line = self.plane_line(lonlat);
         let r_min = min_centre_radius(TRACE_MIN_RADIUS, outer_offset_at(tracks as usize, self.route_pitch));
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap, Lv::of_levels(level)) }
     }
@@ -629,7 +631,7 @@ impl TrackApi {
     /// inner track's (T-3968, as `add_route` refuses otherwise).
     pub fn trace_kind(&self, lonlat: &[f64], tol: f64, kind: u8, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
-        let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
+        let line = self.plane_line(lonlat);
         let k = TrackKind::from_u8(kind).unwrap_or_default();
         let r_min = route_min_radius(k, tracks, self.route_pitch);
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, design_radius(k.spec().v_cap_kmh).max(r_min), Lv::of_levels(level)).tight() }
@@ -641,7 +643,7 @@ impl TrackApi {
     /// least radius (T-3968: any count, as `add_route` refuses otherwise).
     pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
-        let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
+        let line = self.plane_line(lonlat);
         let r_min = route_min_radius(TrackKind::from_hsr(hsr), tracks, self.route_pitch);
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap.max(r_min), Lv::of_levels(level)).tight_within(tol) }
     }
@@ -764,6 +766,9 @@ impl TrackApi {
 
     /// Draw a route as blueprint (one undoable edit). Same arguments as `preview_route`.
     pub fn add_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> u32 {
+        if let Some(r) = self.entered(&self.route_xs(ends, &xs_of(pis, 4, 0)), |a| a.add_route(&a.home_rows(ends, 5, 2), &a.home_rows(pis, 4, 0), tracks, flying)) {
+            return r;
+        }
         self.route_express_first = None;
         let planned = if self.w.net.move_plan.is_empty() {
             self.drawn_op(ends, pis, tracks, flying).map(|(op, nn, ne)| (Ok(op), nn, ne)).map_err(|i| vec![i])

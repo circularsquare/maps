@@ -240,6 +240,7 @@ impl TrackApi {
         let frame = self.w.net.frame();
         MaskSet {
             rasters: self.rasters.clone(),
+            round: frame.scaled(),
             world: self.world_water.as_ref().map(|m| Arc::new(WorldWater { mask: m.clone(), frame }) as Arc<dyn WaterMask>),
         }
     }
@@ -247,7 +248,7 @@ impl TrackApi {
     /// Reinstall the composed water mask and reload (for tests comparing incremental water updates
     /// against a full rebuild).
     #[cfg(test)]
-    pub(super) fn rebuild_water(&mut self) {
+    pub(crate) fn rebuild_water(&mut self) {
         let set = self.mask_set();
         self.w.net.set_water_mask(Box::new(set));
         self.reload_paid();

@@ -56,9 +56,9 @@ impl Network {
     }
 
     /// True if a node may be placed here: anywhere in the unscaled frames; in the Mercator frame
-    /// within 85 degrees of the equator and not across the antimeridian (docs/world.md).
+    /// within 85 degrees of the equator and not across the seam (docs/world.md).
     pub fn inside_world(&self, x: f64, y: f64) -> bool {
-        !self.frame.scaled() || super::frame::merc_inside(x, y)
+        !self.frame.scaled() || super::frame::merc_inside(y) && (self.seam..self.seam + super::frame::WORLD_W).contains(&x)
     }
 
     /// An empty network in the given frame kind.
@@ -81,6 +81,7 @@ impl Network {
             origin_lat,
             frame_kind: FrameKind::Merc,
             frame: Frame::new(FrameKind::Merc, origin_lon, origin_lat),
+            seam: super::frame::SEAM_180,
             right_hand,
             node_alive: vec![],
             node_x: vec![],
@@ -1021,12 +1022,14 @@ impl Network {
     /// The edge's vertices (`line_points`).
     pub fn edge_vertices(&self, e: u32) -> Vec<Corner> {
         let i = e as usize;
-        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], self.pis.get(self.edge_pis[i]), |_| None);
-        if self.frame.scaled() {
-            // T-4248: each vertex the short way round from the one before (frame::SEAM_OPEN)
-            for k in 1..v.len() {
-                v[k].x = super::frame::near_x(v[k].x, v[k - 1].x);
-            }
+        let v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], self.pis.get(self.edge_pis[i]), |_| None);
+        if self.frame.scaled() { Self::unwrapped(v) } else { v }
+    }
+    /// Each vertex the short way round from the one before, so a piece over the seam shows as one that leaves the
+    /// network's range (`check_edge`).
+    pub(super) fn unwrapped(mut v: Vec<Corner>) -> Vec<Corner> {
+        for k in 1..v.len() {
+            v[k].x = super::frame::near_x(v[k].x, v[k - 1].x);
         }
         v
     }

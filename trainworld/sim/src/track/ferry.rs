@@ -143,21 +143,21 @@ pub fn ground_cum(net: &Network, pts: &[[f64; 2]]) -> Vec<f64> {
     for (i, p) in pts.iter().enumerate() {
         if i > 0 {
             let q = pts[i - 1];
-            g += (p[0] - q[0]).hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
+            g += net.step_x(q[0], p[0]).hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
         }
         cum.push(g);
     }
     cum
 }
 
-/// Ground metres between two plane points.
+/// Ground metres between two plane points, the short way round.
 fn ground_m(net: &Network, a: [f64; 2], b: [f64; 2]) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1]) / net.k_at(0.5 * (a[1] + b[1]))
+    net.step_x(b[0], a[0]).hypot(a[1] - b[1]) / net.k_at(0.5 * (a[1] + b[1]))
 }
 
 /// Whether a port's berth fits its landing: finite, inside the world, within `BERTH_MAX_M`.
 pub fn berth_ok(net: &Network, landing: [f64; 2], berth: [f64; 2]) -> bool {
-    berth.iter().all(|v| v.is_finite()) && net.inside_world(berth[0], berth[1]) && ground_m(net, landing, berth) <= BERTH_MAX_M
+    berth.iter().all(|v| v.is_finite()) && net.inside_world(net.take(berth[0]), berth[1]) && !net.crosses(landing[0], berth[0]) && ground_m(net, landing, berth) <= BERTH_MAX_M
 }
 
 /// A loop (T-2899): four stops or more, the last port the first. Nothing else stores it.
@@ -183,7 +183,7 @@ pub fn check_drawn(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Resu
 /// port's berth, and the route starting and ending at one (no stops: no points).
 pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(), Issue> {
     let pts = &r.points;
-    if pts.len() > MAX_ROUTE_POINTS || !pts.iter().all(|p| p[0].is_finite() && p[1].is_finite() && net.inside_world(p[0], p[1])) {
+    if pts.len() > MAX_ROUTE_POINTS || !pts.iter().all(|p| p[0].is_finite() && p[1].is_finite() && net.inside_world(net.take(p[0]), p[1])) {
         return Err(Issue::LinePath { line: l });
     }
     // T-4374: each problem with the ports is its own issue, as a rail line's (`Network::check_route_with`)

@@ -868,7 +868,10 @@ impl TrackWorld {
                 }
                 Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
-            Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
+            Op::MovePlan(mut plan) => {
+                n.home_plan(&mut plan);
+                Op::MovePlan(std::mem::replace(&mut n.move_plan, plan))
+            }
             Op::Laid(l) => {
                 n.touch.laid.push(&l);
                 Op::Batch(vec![])

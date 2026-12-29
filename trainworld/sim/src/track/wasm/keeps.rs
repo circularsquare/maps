@@ -29,6 +29,7 @@ impl TrackApi {
     }
     /// The kept stop nearest (x, y) within `KEEP_M`; `u32::MAX` for none.
     pub fn keep_at(&self, x: f64, y: f64) -> u32 {
+        let x = self.home(x);
         self.w.net.keep_near(x, y).unwrap_or(u32::MAX)
     }
     /// The kept stop bus stop `stop` (an id `bus_stops` gives) is, as its line's service places it; `u32::MAX`
@@ -75,6 +76,9 @@ impl TrackApi {
     /// new one there). An empty name clears it, and a kept stop left with no name and no connection goes. 0 done,
     /// or nothing to change; else refused.
     pub fn name_keep(&mut self, id: u32, x: f64, y: f64, name: String) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.name_keep(id, a.home(x), y, name.clone())) {
+            return r;
+        }
         self.last_keep = u32::MAX;
         let net = &self.w.net;
         let name = if name.trim().is_empty() { String::new() } else { name };
@@ -106,6 +110,9 @@ impl TrackApi {
     /// to `LINK_MAX_M` apart. 0 done; refused where the target is no station or kept stop, the same kept stop (or one
     /// within `KEEP_M`), already connected or too far.
     pub fn connect_keep(&mut self, id: u32, x: f64, y: f64, kind: u8, target: u32, tx: f64, ty: f64) -> u32 {
+        if let Some(r) = self.entered(&[x, tx], |a| a.connect_keep(id, a.home(x), y, kind, target, a.home(tx), ty)) {
+            return r;
+        }
         self.last_keep = u32::MAX;
         let net = &self.w.net;
         let id = if id == u32::MAX { net.keep_near(x, y).unwrap_or(u32::MAX) } else { id };

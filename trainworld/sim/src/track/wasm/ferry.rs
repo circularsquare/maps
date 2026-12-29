@@ -19,6 +19,9 @@ impl TrackApi {
     /// Add a blueprint port: its landing at (x, y) on the shore, its berth at (bx, by) in the water,
     /// within `ferry::BERTH_MAX_M` of it. 0 when added; `last_port` is then its node.
     pub fn add_port(&mut self, x: f64, y: f64, bx: f64, by: f64, name: String) -> u32 {
+        if let Some(r) = self.entered(&[x, bx], |a| a.add_port(a.home(x), y, a.home(bx), by, name.clone())) {
+            return r;
+        }
         let (r, node) = self.road_station(x, y, ferry::PORT_PLATFORM, name, None, Some([quant(bx), quant(by)]), false);
         self.last_port = if r == 0 { node } else { u32::MAX };
         r
@@ -26,6 +29,9 @@ impl TrackApi {
     /// Whether `add_port` with these arguments would succeed, tried and rolled back (T-4989: the ghost); 0 when it would,
     /// otherwise `issue_kinds()` says why.
     pub fn preview_port(&mut self, x: f64, y: f64, bx: f64, by: f64) -> u32 {
+        if let Some(r) = self.entered(&[x, bx], |a| a.preview_port(a.home(x), y, a.home(bx), by)) {
+            return r;
+        }
         self.road_station(x, y, ferry::PORT_PLATFORM, String::new(), None, Some([quant(bx), quant(by)]), true).0
     }
     /// The node of the port the last `add_port` added (`u32::MAX` if it was refused).

@@ -160,6 +160,17 @@ pub fn tile_bounds(tx: u32, ty: u32) -> [f64; 4] {
     [tx as f64 / n * 360.0 - 180.0, lat(ty as f64 + 1.0), (tx as f64 + 1.0) / n * 360.0 - 180.0, lat(ty as f64)]
 }
 
+fn tile_of(v: f64) -> i64 {
+    (v / EXTENT).floor() as i64
+}
+
+/// `b` in tile units run on from `a`, over 180 where that is the short way.
+fn on_from(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
+    let w = TILES as f64 * EXTENT;
+    let d = b.0 - a.0;
+    (if d.abs() <= 0.5 * w { b.0 } else { b.0 - (d / w).round() * w }, b.1)
+}
+
 /// The chainages `[s, weight]` where an alignment of length `len` crosses an installed road, in
 /// order; `at` gives longitude and latitude at a chainage. Sampled every `ROAD_STEP` m.
 pub fn crossings(len: f64, at: impl Fn(f64) -> (f64, f64), roads: &Roads, out: &mut Vec<[f64; 2]>) {
@@ -170,15 +181,15 @@ pub fn crossings(len: f64, at: impl Fn(f64) -> (f64, f64), roads: &Roads, out: &
     let step = len / n as f64;
     let first = at(0.0);
     let mut a = merc(first.0, first.1);
+    let tiles = TILES as i64;
     let start = out.len();
     for j in 0..n {
         let s0 = j as f64 * step;
         let p = at((j + 1) as f64 * step);
-        let b = merc(p.0, p.1);
-        let tile = |v: f64| (v / EXTENT).floor().max(0.0) as u32;
-        for ty in tile(a.1.min(b.1))..=tile(a.1.max(b.1)) {
-            for tx in tile(a.0.min(b.0))..=tile(a.0.max(b.0)) {
-                let Some(t) = roads.tiles.get(&Roads::key(tx, ty)) else { continue };
+        let b = on_from(a, merc(p.0, p.1));
+        for ty in tile_of(a.1.min(b.1)).max(0)..=tile_of(a.1.max(b.1)).max(0) {
+            for tx in tile_of(a.0.min(b.0))..=tile_of(a.0.max(b.0)) {
+                let Some(t) = roads.tiles.get(&Roads::key(tx.rem_euclid(tiles) as u32, ty as u32)) else { continue };
                 let (ox, oy) = (tx as f64 * EXTENT, ty as f64 * EXTENT);
                 t.cross((a.0 - ox, a.1 - oy), (b.0 - ox, b.1 - oy), |t, w| out.push([s0 + t * step, w as f64]));
             }
@@ -202,14 +213,17 @@ pub fn crossings_in_tile(len: f64, lo: f64, hi: f64, at: impl Fn(f64) -> (f64, f
     let j1 = ((hi / step).ceil().max(0.0) as usize).clamp(j0 + 1, n);
     let p = at(j0 as f64 * step);
     let mut a = merc(p.0, p.1);
-    let (ox, oy) = (tx as f64 * EXTENT, ty as f64 * EXTENT);
-    let tile_of = |v: f64| (v / EXTENT).floor().max(0.0) as u32;
+    let (tiles, ty) = (TILES as i64, ty as i64);
     let start = out.len();
     for j in j0..j1 {
         let s0 = j as f64 * step;
         let p = at((j + 1) as f64 * step);
-        let b = merc(p.0, p.1);
-        if (tile_of(a.0.min(b.0))..=tile_of(a.0.max(b.0))).contains(&tx) && (tile_of(a.1.min(b.1))..=tile_of(a.1.max(b.1))).contains(&ty) {
+        let b = on_from(a, merc(p.0, p.1));
+        let (west, east) = (tile_of(a.0.min(b.0)), tile_of(a.0.max(b.0)));
+        // the tile's column as the chord meets it, past 180 a world on
+        let tx = west + (tx as i64 - west).rem_euclid(tiles);
+        if tx <= east && (tile_of(a.1.min(b.1)).max(0)..=tile_of(a.1.max(b.1)).max(0)).contains(&ty) {
+            let (ox, oy) = (tx as f64 * EXTENT, ty as f64 * EXTENT);
             tile.cross((a.0 - ox, a.1 - oy), (b.0 - ox, b.1 - oy), |t, w| out.push([s0 + t * step, w as f64]));
         }
         a = b;

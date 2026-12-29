@@ -167,7 +167,7 @@ impl StreetGrid {
 
     /// The car's street speed at a place, km/h, or None outside the zones.
     pub fn at(&self, lon: f64, lat: f64) -> Option<f64> {
-        let (x, y) = self.pack.from_lonlat(lon, lat);
+        let (x, y) = self.pack.from_lonlat_near(lon, lat);
         let (fx, fy) = ((x - self.x0) / self.zone_m, (y - self.y0) / self.zone_m);
         if fx < 0.0 || fy < 0.0 {
             return None;

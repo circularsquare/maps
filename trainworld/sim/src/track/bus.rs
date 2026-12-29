@@ -489,7 +489,7 @@ impl<'a> Poly<'a> {
         for (i, p) in pts.iter().enumerate() {
             if i > 0 {
                 let q = pts[i - 1];
-                let d = (p[0] - q[0]).hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
+                let d = net.step_x(q[0], p[0]).hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
                 g += d;
                 r += d * road_factor(kinds.get(i).copied().unwrap_or(0));
             }
@@ -872,6 +872,7 @@ pub fn route_ok(net: &Network, pts: &[[f64; 2]], kinds: &[u8]) -> bool {
     pts.len() >= 2
         && pts.len() <= MAX_ROUTE_POINTS
         && pts.iter().all(|p| p[0].is_finite() && p[1].is_finite() && net.inside_world(p[0], p[1]))
+        && !pts.windows(2).any(|w| net.crosses(w[0][0], w[1][0]))
         && Poly::new(net, pts, kinds).len() >= MIN_ROUTE_M
 }
 

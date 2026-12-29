@@ -1568,6 +1568,7 @@ impl TrackApi {
     /// and re-lay `line` as a single undoable removal edit. Refused when nothing matches (`NoSuchEdge`) or the line
     /// can't be re-laid (`LinePath`).
     pub fn drop_auto_crossover(&mut self, line: u32, x: f64, y: f64) -> u32 {
+        let x = self.home(x);
         self.issues.clear();
         self.money_short = None;
         let Some(xo) = self.droppable(line).into_iter().find(|&e| self.passes_through(e, [x, y])) else {

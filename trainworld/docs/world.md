@@ -70,6 +70,11 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   antimeridian (180 degrees): no railway does. A node or PI there is `Issue::OutsideWorld`
   ("Track cannot be built within 5 degrees of a pole or across the 180th meridian."). Decided,
   not open.
+- **The seam** [T-4248]. The plane is the round world cut open along one line, `Network::seam`: at 180, until the map can draw
+  a network cut elsewhere. Every stored x lies in the one world's width east of it, so a plain difference between two points is
+  right; only a ferry's points run on over it. A save, and everything that asks for longitude and latitude, gets -180 to 180
+  (`frame::fold`). The model can cut any network anywhere without changing it, and moves the cut out of the way of what is laid
+  over it (`net/seam.rs`, `wasm/seam.rs`): on in the Rust tests, off in the game (`frame::SEAM_OPEN`).
 - **Running side** [T-3297]. One side per save, for trains, trams and buses alike: `right_hand`, one flag per
   network, in every save's network bytes (every save before T-3297 is right-hand). An empty game takes the side
   the new game sheet works out without asking (`NewGameSpec.rightHand`; ui-windows.md "The new game sheet"; T-3367): the side its start country's railways keep to (`game/runningSide.ts`: where roads keep left, but
