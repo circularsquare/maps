@@ -12,3 +12,5 @@
 
 **Call made mid-build, 12-28 23:53 (orchestrator, answering t8223's question 2):** Not the timetable buttons: my 'wherever in a button' meant the buttons that pick a mode (build bar, stations, selection bar, phone pickers), those are 20 px. Timetable buttons and departure counts keep the size they have today, 13 px, with the thicker 1.9 line; she never asked for bigger ones there. Say which places stay small. Cable color from master for the preview only, palette.ts untouched: yes. Question: "Set C mentions 13 px timetable buttons, but you requested 20 px wherever svg.mode is in a button. My plan is 20 px on timetable buttons too and 13 px on inline departure counts, show both. Master cable is #b15994 but this tree is #2186a4. I propose reading master color only for the preview so landing keeps master palette.ts untouched. OK?"
 
+**Call made mid-build, 12-28 23:57 (orchestrator, to t8223):** Set C gets a few last changes from Anita (set D, icons-D.svg.txt in the same folder, in about ten minutes). Finish the size rule and the order now; I send you a line when D is there, and only the markup in icons.tsx changes then.
+
