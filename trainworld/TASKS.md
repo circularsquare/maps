@@ -390,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
-- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works
+- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works (taking, 2026-12-29, agent t8274)
   - Context: 12-29: tasks.py add refuses a task on a line without an open task unless --section is given, and the heading 'Track and trains' exists twice, so no value fits. Anita wants small tasks kept at P4, so filing one must be easy. Tooling only.
   - Goal: tasks.py add files a P4 task on any line of LINES.md without a section
 - T-8277 [P3] {L:track-rework} Older games' trains stop running past a last station needlessly
@@ -531,7 +531,7 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first (taking, 2026-12-29, agent t6033)
+- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
   - Context: Her 12-29: fix exclaves within one country generally, no confirmation; the whole world eventually ("we should do it eventually tho"). The rule is being built (t6033). The big data run does Malaysia, Kyrgyzstan and ten files' worth first, then each later batch's countries if that goes well (notes/big-data-run.md).
   - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md
