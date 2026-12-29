@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-29 08:35 (orchestrator, to t8255):** And yes to your last line: where a separate stroke is emitted, measure that stroke. The rule is: the check measures the stroke that is drawn, on the side its end point lies.
 
+**Call made mid-build, 12-29 08:41 (orchestrator, answering t8255's question 2):** Take the simplest that is right: ignore the separate stroke, host side for all rows, and recheck the same save. Its ends lie where the host's sides lie, so a real gap at the end shows there too. If that leaves only Washington's places (and the unit row with a real gap still fails), keep it and stop there. Only if it names places where the drawing is whole, or misses one the visibility rule finds, use your visibility rule with the shared fade constants. Question: "Atlantic City now clean but measuring a separate stroke whenever emitted adds false positives. Boston now has 78 places including line 50 piece 5861 at z16.3 where the separate stroke is fully transparent. I propose keeping host rowSegs, recording the emitted separate range per affected row only and using it when STROKE_VS fade is positive, else host side. This uses the shared fade constants and no new thresholds. Alternative ignore the separate stroke entirely. May I proceed with the visibility rule and recheck the same save?"
+
 Orchestrator, 12-29, from a look at the Boston save on 8800 (e255df950). Pictures: `artifacts/trainworld/scratch/look8800-1229b/8255_*.png`.
 
 **Seen.** 7 places are 2 spots.
