@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-28 22:32 (orchestrator, to t7697m):** Neon found every correction in your note right. Small points left (artifacts/trainworld/review/t7697-uimap-neon.md, sections 2 to 5): put back the one sentence on a bare track's parted width (still live in rendererDraw.ts, stated nowhere else); finalWorld is defined in demand.ts; say plainly that below zoom 13 a complex has one label, its complex name, at the station with the most lines; say that the tag on bare track has a row that no trains run and the daily upkeep; 'station complex' in track-and-service.md is prose, so name its section instead; and where the tag's words follow the mode since T-8117 (cabins on cable track), say vehicles or name the rule once. Gates, then report, Fate: done.
 
+**Call made mid-build, 12-28 23:03 (orchestrator, to t7697c):** A good, shorter map, with the evidence written down. Opus checked it against the old one and the scripts: artifacts/trainworld/review/t7697c-opus.md. Mend each numbered fault with its right text after checking it against the code yourself (where you think the reviewer is wrong, say so with the line), and bring back the old lines it quotes that a grep wouldn't give, in as few words as they need. Gates, then five lines, Fate: done.
+
 The cut plans are in notes/docs-review/ (12-24). Each row there is one agent and one sitting; this file says which go now and how.
 
 **Rule:** no rule, number that decides something, or reason a reader needs is lost. What goes: history, measurements, second copies, quoted
