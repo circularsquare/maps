@@ -103,7 +103,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves (taking, 2026-12-29, agent t8311)
   - Context: T-8267, cause 2: at 16x one freeze of 67-117 ms every 15 to 22 s, exactly at the five period turns. Likely the colour layers rebuilt at once (setLayers, putSlots); the quiet run with them left out proves it first.
   - Goal: A game day on the North America save has no frame over 33 ms at a period turn
-- T-8312 [P1] {L:edit-speed} No graphics wait after an edit on big saves
+- T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves
   - Context: T-8267, causes 1 and 3: 100-167 ms with the page idle after 5 of 6 placed pieces and each undo, rows of 50-150 ms after line edits. Whole network drawn while the copy is made, or the uploads: the quiet run tells.
   - Goal: An edit that moves no line rebuilds no line boxes and no whole search grid; about half the wait after a placed piece goes
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
@@ -455,16 +455,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves
   - Context: T-8323's game look, 12-29, typical save (v0.4): the card reached 24%, the conversion showed its own count for 8 s, then the percent began again at 0%. Older than T-8323; saves of the current version don't convert.
   - Goal: Opening an old save shows one bar that only goes forward, conversion included
-- T-8333 [P1] {L:edit-speed} Small changes no longer go through the whole network
+- T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
   - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
-- T-8334 [P1] {L:edit-speed} The blueprint's price never holds up the next click
+- T-8334 [P2] {L:edit-speed} The blueprint's price never holds up the next click
   - Context: T-8333, 12-29, Anita's recording on her big save: 39 of 164 clicks waited behind a blueprint price, 16.7 of 33.4 s of all edit waiting. The next click calls the price off with the stop signs hovers use.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8335 [P1] {L:edit-speed} Dragging the globe with a build tool stays smooth
+- T-8335 [P2] {L:edit-speed} Dragging the globe with a build tool stays smooth
   - Context: T-8267, 12-29, Anita's save: 83 ms a frame with the track tool on the globe, 200 with stations, 17 on the flat map; the pointer's place mixes two cameras, so every node and piece is searched.
   - Goal: A map drag with a tool on searches no whole network, globe as flat; counted in work
-- T-8336 [P1] {L:edit-speed} Handles and snapping look only near the pointer
+- T-8336 [P2] {L:edit-speed} Handles and snapping look only near the pointer
   - Context: T-8333 package B, 12-29: with a build tool out, pointer moves go through every station and track piece (stationEnds, NodeDrag.hit, snap's lists).
   - Goal: A pointer move's work stays the same with 2,000 more pieces far away; a unit test guards it
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
@@ -479,6 +479,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen
   - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
+- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
+  - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
+  - Goal: A Saturday's long trips against a weekday's fit real long distance rail, with the average day unchanged
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
