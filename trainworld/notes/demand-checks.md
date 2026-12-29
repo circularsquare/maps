@@ -3,7 +3,7 @@
 Use the [rule numbers](../docs/demand-rules.md) to find what could go wrong in another city.
 Keep the evidence and a way to check each change here. Real cities are loose checks. Aim for
 Anita's two ceiling tests. See [measurements](demand-measurements.md), [country inputs](../docs/country-data.md),
-the [data register](../docs/data-register.md) and [Intercity](../docs/demand-worldwide.md) for longer trips.
+the [data register](../docs/data-register.md) and [Between cities](#between-cities) for longer trips.
 
 ## Homes and commutes
 
@@ -153,3 +153,58 @@ T-2216). Check market ferry tags separately.
   Free, separate and integrated fares coexist, vessels vary enormously and the model keeps a water
   walk alongside the boat. Sightseeing can outweigh a direct train, a plain shuttle may attract few
   fans and a circular cruise may serve no destination.
+
+## Between cities
+
+- **M144–M164.** Domestic levels fit national surveys at 100–300 and over 300 km
+  (T-7600). Compare both bands again and check each direction against border counts in
+  the [data register](../docs/data-register.md). One factor per direction can leave
+  neighbouring large cities low. Differences between Kontur and pack census populations
+  shift nearby pairs even after jobs redistribute destinations within a pack.
+- **M9–M10, M170–M172.** Compare Basel, Geneva and Luxembourg with published cross-border
+  worker totals. Isolated cities 50–150 km apart can exchange no commuters without a chain
+  joining their packs. Check census flows between packs. Tiny units like French communes
+  and Japanese municipalities need coarser statistical groups.
+- **M173–M181.** OSM coverage varies. Japanese prefectures may count a person twice for
+  two visits. Compare station riders on a drawn line at Hakone-Yumoto and Atami.
+- **M186.** Anita chose the power on 2026-12-07 after comparing powers 3–10 on ten
+  published corridors (notes/T-5573-stage1.md). Lower powers gave flights too much of
+  New York–Washington. Each trial used a lone line. Even at 120 km/h no power took
+  New York–Philadelphia much past 40% between station areas given access, wait and fare.
+  Repeat on real networks and compare two lengths per country with MLIT's Inter-Regional
+  Travel Survey, Eurostat or NEC FUTURE to check both level and slope.
+- **M188.** See [Islands no road reaches](#islands-no-road-reaches). No car ferry links
+  separate landmasses. No flights within a place (Naha–Ishigaki needs a boat), coach,
+  induced travel or congestion on routed drives.
+- **M189–M191.** US DOT 2016 guidance valued an hour at $14.10 locally, $20.40 intercity by
+  road and $47.20 by air or high-speed rail. Examples recorded before 2026-12-29 (T-1431,
+  T-3239, not recalculated) put the poorest third at 0.35–0.49 of mean income and richest
+  at 1.6–1.9. A local curve dollar cost 51 perceived minutes in Indian units, 4.38 in a US
+  start and 6.96 in a Japan start after dividing by the start country's scale. The groups'
+  trip-weighted factor was about 0.40, the rationale for sharing route search. Check
+  choices between slow and high-speed lines, especially for cross-zone commuters.
+- **M192–M197.** Check pump prices (one day's snapshot) and national toll estimates
+  (sample routes). Speeds, occupancy and ownership differ. GRIP4's 2018 release misses
+  newer motorways and free flow runs 10–13% fast in dense corridors. Compare drives
+  between major places with OSRM. Øresund, Great Belt and Honshu–Shikoku have no separate
+  crossing fee. New rail tunnels carrying no cars need manual treatment like the Channel
+  and Tsugaru. Slow water across gaps up to 24 km can beat short ferries (roughly under
+  21 km), and the road around Kii Channel or Ise Bay can win.
+- **M198–M201.** One economy fare keeps prices predictable (Anita). Starting rail fares
+  undercut real long-distance trains, so raising fares brings aircraft into contention.
+  US fares can be twice Japan's or Europe's, India has low-cost flights and some routes
+  receive subsidies. US security can take longer than in Japan. Check the passenger
+  threshold and air versus rail shares on major corridors with MLIT, Eurostat air O-D
+  counts and DB1B.
+- **M202–M203.** Anita accepted a two-hour gap (T-1411). That gives 25 minutes at entry,
+  versus 15 hourly. Booking days ahead, daily trains and unreliable service can make
+  even the cap optimistic. Check published shares with gaps of two hours or more.
+- **M204–M206.** Compare walking into a zone against census commutes. Mixed lengths
+  collapse into one walk and straight paths can cross barriers and water in the Pearl
+  River delta. Where the factor is positive, even a strait can admit outings. Check
+  Guangzhou–Foshan, where about 25–30% of arrivals within 3 km came across the line
+  (T-1163).
+- **M207–M210.** Separate termini in London or Paris can crowd out a shorter ferry or
+  regional line. Compare the explorer's served share on major pairs with the share in
+  station reach. Sampling (T-780, T-2641) moved rural Japanese stations by about a
+  quarter of market riders and some lines of 1,000–3,000 daily riders by 2–5%.

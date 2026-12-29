@@ -330,11 +330,24 @@ Builds use the country's commute reach in `pipeline/borders.json` for both metro
 | Austria, Belgium, Greece, Poland, Hungary, Portugal, Sweden, Romania, Denmark, Switzerland, Norway, Bulgaria, Czechia, Ireland, Wales, Scotland, Northern Ireland, Slovakia, Slovenia, Croatia, Estonia, Latvia, Lithuania, Luxembourg | ? national flows not looked for (commute reach 10 km, UK 12 km) | ? not looked for | U Eurostat LFS lfsa_ehomp (the table), ONS OPN for the three UK nations (0.20 in the table), T-765, T-6307 | U in that share |
 | Iceland, Malta, Cyprus, Montenegro, Bahrain, Eswatini, Belize, Trinidad and Tobago, Bahamas, Barbados, Saint Lucia, Curacao, Grenada, Saint Vincent and the Grenadines, Aruba, Antigua and Barbuda, Dominica, Cayman Islands, Guyana, Suriname, US Virgin Islands, Saint Kitts and Nevis, Sint Maarten, Saint-Martin, Montserrat, Anguilla, British Virgin Islands, Turks and Caicos, Saint-Barthelemy | ? national flows not looked for (unsolved / one-zone countries, keep old curve until rebuilt) | ? not looked for | U 0 (Eurostat LFS lfsa_ehomp in the table for IS, MT, CY, ME on rebuild) | U 0 |
 
+### Commute borders
+
+For M9, `pipeline/borders.json` lists European open land pairs at 0.10 except Italy–Slovenia
+(default 0.05), India–Nepal 0.07, Mexico–US 0.08, Israel–Palestine 0.01, MF–SX and
+Malaysia–Singapore 0.50. Zero entries such as Finland–Russia are closed. See
+`border_pairs.json` for M10's named overrides. Overseas packs take their pack country's
+reach. The US–Canada judgement reflects Windsor–Detroit's few thousand workers compared
+with several times more under unrestricted gravity.
+
 ## Regional income
 
 `pipeline/place_income.csv` gives each place the average regional income of its residents relative
 to the country. The 51 countries without regional figures use 1. The domestic factor `makes` uses
-trip weights ([regional](regional.md)). The separate `makes_abroad` uses population weights for faraway trips abroad.
+trip weights ([Faraway trips](demand-market.md#faraway-trips)). The separate `makes_abroad` uses population weights for faraway trips abroad.
+The recorded preparation clamps relative income to 0.5–2.2, raises it to 0.7 and divides
+by the national weighted mean (domestic trips before adjustment for `makes`). The original
+fit has not been fully verified. Stored factors stay fixed as places join. Missing places
+take the nearest listed domestic value or one without a neighbour.
 
 - World Bank Subnational Poverty and Inequality Database, latest survey of mean income or spending per person in each country (CC BY 4.0).
 - EU Eurostat household disposable income per resident, NUTS 2, `nama_10r_2hhinc` (2022, reuse with credit).
@@ -399,9 +412,14 @@ countries); U India NSS report 597 statements 3.2 and 3.4; U IBGE PNAD Turismo 2
 Japan MLIT's 2015 brochure (shares by weekday and holiday only); G Japan by distance band and purpose (MLIT's
 trip data, on request; the published OD tables have modes, not purposes); G TurkStat's 2019 bulletin (needs JavaScript; only the 63.7% visiting relatives, second-hand).
 Trips abroad by border (`pipeline/border_fit.py` into `border_factors.json`, T-6845; research/trips-abroad-by-border.md):
-The game uses the fitted number for each direction, with a lift toward travel without a border
-and a final multiplier of 1.2. The lift covers 7.527% of the remaining gap times the square root
-of the origin's income relative to the US, capped at US income.
+For [M158–M164](demand-rules.md#between-cities) fit each direction in order of preference.
+Use manual target, closure, official visitors, overnight count converted to all trips
+(half overnight at 145.76 km, power 1.60, capped by visitors but never below overnight),
+GTMD (limited to borderless on land), comparable pairs off land (limited to borderless),
+then zero. Apply the non-land flight floor except to manual targets and closures. Fit
+against trips at factor one, redoing the small-pair cutoff five times. Survey pair floors
+are disabled. Domestic comparisons in `survey_targets.py`, `longtrip_fit.py` and
+`fit_board.py` remove M157. Never apply it to the shared far rate constant.
 U official counts of 35 pairs (statistics offices and tourism ministries, mostly 2019), each in `border_targets.json` with
 its year, link and whether it was read at the source (all but Iran to Iraq and Argentina to Paraguay); U StatCan
 24-10-0053-01 (Canadians to the US, less same-day car) and U INEGI's 2019 travellers' survey (Mexicans to the US, interior

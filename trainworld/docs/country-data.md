@@ -244,6 +244,60 @@ the pack. Share visits for the rest, 1,000 a bed, among cells by residents. This
 outings under the 500 m cutoff (M11), lowering the number counted. Only with no mapped visit
 weight and no such spread use jobs, or population if the jobs array is absent.
 
+### Holiday places
+
+For M173–M179, `pipeline/hotel_rooms.py` supplies OpenStreetMap rooms and country norms
+and guest shares to `holiday_places.py`. Without a country rate there is no room surplus.
+Use `holiday_places.csv` overrides and allocate by rooms, falling back to the listed point.
+The 83 Japanese 5 km entries represent 79 resort names (Nikko three times, Toyooka and
+Unzen twice each). Their `nearby` already includes the daily conversion from annual visits
+and M177's factor. Exclude their rooms from the surrounding place's nearby estimate only.
+In the market pack `hol` stores [square index, faraway extra, nearby extra, annual visits].
+`hol_sq` records rooms by 600 m site. After rooms or lists change run `market_zones.py --holidays`
+before rebuilding rows. See [The world market](demand-market.md#the-world-market) for the
+field corrections and [The holiday share](demand-market.md#the-holiday-share) for labels.
+
+### Road inputs
+
+For [Routed drives](demand-market.md#routed-drives), `pipeline/market_drives.py` finds
+least-cost paths between places on one landmass on a 1/60 degree grid. GRIP4 density
+in metres per km² sets speed in km/h. Take 110 from 25 of highway, otherwise 85 from 25
+of highway plus primary, 55 from 100 of any road, else 20. Except at highway speed divide
+by `1 + max(GEDTM30 slope in degrees − 3, 0)/6`. Wikidata fixed links count as land.
+Natural Earth corrects missing OSM ocean (at least three cells across, e.g. upper Plata).
+Water within 12 km of shore costs 6 km/h. Fit minutes as `24 + 1.252 × path minutes`
+and road km as `1.107 × path km`.
+
+Through 400 km test square deviations toward the partner centre. Require finite time and
+length, at least 5 km to that centre, the same ferry count and at least 5 km of water on
+either the square's or the place centre's straight line. Keep a correction when either
+time or length ratio relative to the centres has absolute rounded `64 ln(ratio)` at least
+3 by default (`zone_q`, clipped to ±127).
+
+For OSM `route=ferry` take the first set of `motorcar`, `motor_vehicle`, `vehicle`.
+Accept yes, designated, permissive, destination or customers. Without those tags require
+at least 50 km and absent or accepted `access`. Price M195 against going around and slow
+water crossings. M196 uses GB except west of 5.4°W and south of 55.4°N. Northern Ireland
+shares Ireland's landmass. Borders add no road toll and North Korea's roads remain open.
+
+`countryIncome.json` `car` is recorded from GlobalPetrolPrices gasoline on 2026-10-19
+(subregional median for gaps) at 8.5 litres/100 km plus distance
+tolls in Japan, China, Korea, Taiwan, France, Italy, Portugal, Greece, Croatia, Serbia,
+North Macedonia, Turkey, India, Mexico and Brazil. Exclude vignettes and isolated toll
+corridors elsewhere (US, Spain, Poland). The original national fuel assumptions have
+not all been verified. `carUsdPerKm` falls back to the US then $0.15, a missing row
+`cu` directly to $0.15. Upkeep is outside the traveller's immediate spending.
+
+### Competing flights
+
+Separate from [airport outings](#airports), `market_zones.py` selects scheduled large
+or medium OurAirports airports with IATA codes within 150 km of the place centre.
+Use offline FR24 routes, matching missing codes within 5 km (BER/SXF). Keep the eight
+largest with at least a million annual passengers, or large airports if passenger data
+is absent. A route carrying at least 50,000 annually marks direct service to the partner
+place. Flights in M198–M201 have no player construction, drawn service or capacity limit.
+Without flight frequencies, M199 uses the planned train wait for a departure every two hours.
+
 ## Australia
 
 World plan rows, `pipeline/australia.py`. Tier 0 with one national upgrade, for every row.

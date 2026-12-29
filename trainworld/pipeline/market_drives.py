@@ -1,4 +1,4 @@
-﻿"""T-279: routed drives between the market's places (docs/regional.md 5.1, research/routed-drives.md).
+﻿"""T-279: routed drives between the market's places (docs/country-data.md "Road inputs", research/routed-drives.md).
 
 A least-cost path on a world lattice of 1/60 degree cells, as the world water mask: each cell's speed
 from GRIP4 road density and GEDTM30 slope, open water at a swimmer's 6 km/h (bridges the mask misses)

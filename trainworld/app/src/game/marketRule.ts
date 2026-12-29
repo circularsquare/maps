@@ -1,5 +1,5 @@
 // T-1148: the regional market's rule for a pair of places, read from the market rows
-// (market-rows.json, docs/regional.md 5.1) on the main thread: the car's and the plane's costs part
+// (market-rows.json, docs/demand-market.md "Fares and choices") on the main thread: the car's and the plane's costs part
 // by part, the corridor's split between them, and the places' trips. A mirror of
 // sim/src/demand/intercity.rs (`car_min`, `crossing_min`, `air_min`, the per-place-pair rule in
 // `build_for`, `place_eachway`) and days.rs (`share_out` for longer trips), so the trip explorer

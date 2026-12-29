@@ -180,7 +180,7 @@ zone registered by hand needs too.
 
 ## 7. Regional market and zones
 
-Every registered zone is in the world market (docs/regional.md 5.1, T-377). Its pack header
+Every registered zone is in the world market ([The world market](demand-market.md#the-world-market), T-377). Its pack header
 should name its country (`"country"`, ISO 3166 alpha-2; absent means US), which the joint commute
 gravity reads for border factors. In `pipeline/borders.json`, every country uses its
 `commute_reach_km` entry (else `commute_reach_default_km` 10 km) and factor 1 within the country

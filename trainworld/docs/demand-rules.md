@@ -25,7 +25,11 @@ rows are listed in Part D.
   5 km farther. The code stores the distance over which it falls to 37%; the halving distance is 0.69 of that.
 - **Shop jobs**: retail and personal services. **Leisure jobs**: food, lodging, arts and recreation.
 - **Errands**: shopping, personal business and taking someone somewhere. **Social outings**: visits, meals out, leisure and worship.
-- **Longer trips**: trips between places from 25 km apart ([regional.md](regional.md)).
+- **Place**: a registered zone in the world market. A **market square** is 6 km across.
+- **Longer trips** are visits, business and leisure trips of 25 km or more, including within one place.
+  **Nearby** and **faraway** are the two overlapping parts of their distance curve.
+- **Visitor extra**: extra destination draw from surplus hotel rooms or listed visitor counts. Surplus means above the national norm for the population.
+- **Touristiness**: how strongly visits per resident affect the calendar in a market square.
 - **Superholiday**: a run of days off people travel home for, with a **going-out day**, **days away** and a **coming-back day**
   ([world.md](world.md) "Calendar").
 
@@ -100,7 +104,7 @@ comes from, or whose call it was and when. **Code** is the file and the name tha
 | M53 | A going-out day's trips start at a weekday's hours and a coming-back day's at a Sunday's, and trips other than longer ones are as many as on those days. | judgement | `days.rs` `day_rate`, `share_out`, `share_ret` | `days.rs` `rush_days_are_a_weekday_and_a_sunday_with_twice_a_weekdays_longer_trips` |
 | M54 | The average day is five weekdays, a Saturday and a Sunday over seven, with no superholiday in it. | definition | `days.rs` `AVERAGE` | `days.rs` `the_average_day_is_five_weekdays_a_saturday_and_a_sunday_over_seven` |
 
-A holiday's share of the longer trips themselves is in [demand-market.md](demand-market.md) "The holiday share".
+For holiday labels and the size and direction of the rush see [Between cities](#between-cities), M180–M185.
 
 #### Weekday shares by period
 
@@ -154,8 +158,8 @@ Saturday / Sunday. School, university, airport and medical trips keep their week
 ### Mode choice
 
 These are local commutes and outings. Times are perceived minutes unless marked real. Transit is the whole
-player network, ferries and cable cars included. For trips across zone lines see [regional.md](regional.md)
-"Mode choice" and "Park-and-ride". For the calculations see [demand-runtime.md](demand-runtime.md#gravity-between-zones).
+player network, ferries and cable cars included. For trips across zone lines see [Between cities](#between-cities).
+For the calculations see [demand-runtime.md](demand-runtime.md#gravity-between-zones).
 
 | # | Rule | Source | Code | Check |
 |---|---|---|---|---|
@@ -274,6 +278,83 @@ player network, ferries and cable cars included. For trips across zone lines see
 | M142 | Riders aboard keep their places and each vehicle takes waiting riders up to crush at the actual scheduled frequency. | T-5901 | `kernel/stalls.rs` `capacity_fit` | `kernel/tests.rs` `a_frequent_bus_is_held_to_its_own_room` |
 | M143 | Those turned away drive or walk in the usual proportions where possible, and rides before a refused change still count. | Anita T-1070 | `kernel/stalls.rs` `cap_loads` | `api/tests.rs` `riders_are_held_to_the_trains_room` |
 
+### Between cities
+
+The market covers longer trips and the commutes and outings that cross zones. For the latter, start with M8–M10,
+M23 and local mode choice, then apply M165–M172, M191 and M203–M210 where relevant. A closed
+border has a zero starting factor for local trips. For longer trips the directed factors
+apply before the two directions are averaged.
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M144 | The game counts longer trips by all modes before the network earns its share. | T-377 | `intercity/market.rs` `eachway_with`, `intercity/api.rs` `solved_pairs`, `intercity/pass.rs` `pass_window` | none yet |
+| M145 | Measure between market squares within a place or when place centres are under 250 km apart, otherwise between place centres. | T-377 | `intercity/market.rs` `both_ways`, `pipeline/market_zones.py` `registry_rule` | none yet |
+| M146 | Each way gets the average of the two directed trip counts before calendar changes. | T-377 | `intercity/market.rs` `eachway` | none yet |
+| M147 | Longer trips build up linearly from zero at 25 km to full strength at 50 km. | NHTS 2017 | `intercity.rs` `ground`, `pipeline/longhaul.json` `onset_km` | none yet |
+| M148 | For the income factor, take national output per person at purchasing power parity relative to the US, clamp to 2–100%, then raise to 0.7. | World Bank, T-376 | `pipeline/world_field.py` `floor_income`, `pipeline/market_zones.py` `far_rate`, `pipeline/longhaul.json` `eps` | none yet |
+| M149 | Nearby trips start at 0.107 per person each weekday times the income factor, with destination weight falling as distance to the power −2.37. | NHTS, T-7600 | `intercity.rs` `ground`, `intercity/build.rs` `build_for`, `pipeline/longhaul.json` `R` and `A` | none yet |
+| M150 | Residents plus twice the jobs divide each place’s income-weighted population among destinations before visitor extras. | T-377 | `intercity/build.rs` `build_for` | none yet |
+| M151 | From 300 to 700 km, nearby trips fade as faraway trips rise, without sending lost nearby trips elsewhere. | T-6732 | `intercity.rs` `tail_on`, `pipeline/longhaul.json` `tail_onset_km` | `pipeline/test_border_fit.py` `test_ground_trips_stop_where_the_far_part_takes_over` |
+| M152 | Domestic nearby trips take a factor of 0.9993 before final tuning. | T-7600 | `pipeline/market_zones.py` `registry_rule`, `pipeline/longhaul.json` `domestic` | none yet |
+| M153 | Faraway trips start at 0.00551 per weekday per person times income factor, the share living far away and the origin’s regional adjustment. | T-7600 | `pipeline/market_zones.py` `far_rate`, `pipeline/longhaul.json` `far_w` | `pipeline/test_border_fit.py` `test_a_person_makes_the_pot_times_the_share_who_live_far_away` |
+| M154 | Faraway resident draw grows with local population density to the power 0.75 and falls with distance to the power 1.4. | T-7600 | `intercity/build.rs` `build_for`, `pipeline/market_zones.py` `far_curve`, `pipeline/longhaul.json` `TH` | none yet |
+| M155 | Richer areas send more faraway travellers, with separate regional income adjustments for domestic and foreign trips. | Regional income surveys | `pipeline/market_zones.py` `income_factors` | none yet |
+| M156 | In China richer areas also attract more domestic faraway travellers without changing each origin’s total or boosting hotel demand. | T-7789 | `pipeline/market_zones.py` `income_draw`, `pipeline/longhaul.json` `rich_draw` | `pipeline/test_market_zones.py` `test_income_draw_preserves_departures_and_total_draw` |
+| M157 | Domestic longer trips get a final 20% increase at every distance. | Anita 12-23, 12-27 | `pipeline/market_zones.py` `domestic_rates`, `pipeline/market_zones.py` `registry_rule`, `pipeline/longhaul.json` `domestic_multiplier` | `pipeline/test_market_zones.py` `test_domestic_multiplier_is_on_domestic_trips_only` |
+| M158 | Each direction between two countries has its own longer-trip factor fitted to counts or estimates. | T-6845 | `pipeline/border_fit.py` `targets` and `table`, `pipeline/market_zones.py` `registry_rule`, `intercity.rs` `factors` | none yet |
+| M159 | Nearby trips abroad start at 30% of travel without borders before applying the directed factor. | Anita 12-25 | `intercity.rs` `factors`, `pipeline/longhaul.json` `near_abroad` | none yet |
+| M160 | Foreign neighbours count at reduced weight when sharing nearby trips, so changing the directed factors leaves domestic trips alone. | T-7797 | `pipeline/market_zones.py` `near_open`, `pipeline/market_zones.py` `border_weights` | none yet |
+| M161 | Faraway trips abroad use the world’s population and divide each country’s draw among its destinations. | T-6730 | `pipeline/market_zones.py` `abroad_rates` | `pipeline/test_market_zones.py` `test_abroad_draw_is_redistributed_and_missing_income_uses_nearest` |
+| M162 | A closed border starts with zero longer trips unless a hand-set count overrides it. | T-6845 | `pipeline/border_fit.py` `targets` | `pipeline/test_border_fit.py` `test_a_closed_border_is_0_whatever_the_figures_but_the_hand_tables` |
+| M163 | Trips abroad gain 7.527% of any shortfall from borderless travel times the square root of the origin’s capped US-relative income. | Anita 12-23 | `pipeline/border_fit.py` `lift_share` | none yet |
+| M164 | Trips abroad then get a separate 20% increase. | Anita 12-23 | `pipeline/border_fit.py` `at_level` | none yet |
+| M165 | Divide the sandbox setting by the mean directed factor weighted by trips at factor one to scale longer trips both ways, skipping nonpositive means. | T-4632 | `app/src/game/borderMults.ts` `ratioOf`, `app/src/game/marketRule.ts` `borderShare` | none yet |
+| M166 | Below a setting of 1, commutes and outings follow that ratio up to their borderless level. | T-4617 | `app/src/game/borderMults.ts` `ratioOf` | none yet |
+| M167 | From 1 up, commutes and outings created at a positive factor reach their borderless level. | T-4683 | `app/src/game/borderMults.ts` `ratioOf` | none yet |
+| M168 | Opening a border cannot create commutes or outings where the starting border factor was zero. | T-4632 | `app/src/game/borderMults.ts` `ratioOf`, `cross.rs` `border` | none yet |
+| M169 | Each specially listed pair of places uses its own starting factor for the limit. | T-4683 | `app/src/game/borderMults.ts` `ratioOf` | none yet |
+| M170 | Listed employment centres draw cross-border workers toward published targets from within 150 km without the usual border reduction. | T-4053, T-7559 | `border_slice.rs` `place_border_slices`, `joint_solve.rs` `solve` | `border_slice.rs` `synthetic_hub_inflow_hits_target_and_conserves_workers` |
+| M171 | Together these centres take at most half of any supplying square’s workers. | T-4053 | `border_slice.rs` `water_fill`, `pipeline/net_commuting.json` `max_feeder_share` | `border_slice.rs` `cumulative_half_cap_holds_across_two_hubs_sharing_feeder` |
+| M172 | By default 1% of workers seek jobs over 50 and up to 150 km away using their home area’s commute rule. | Anita 10-23 | `joint_solve.rs` `LONG_SHARE` | none yet |
+| M173 | Each surplus hotel room counts like 50 extra nearby residents and 100 faraway residents, weighted by the domestic guest share. | T-6846 | `pipeline/holiday_places.py` `extras` | `pipeline/test_holidays.py` `test_only_rooms_over_the_usual_number_count` |
+| M174 | For visitors from abroad, each surplus room counts like 100 residents times the foreign guest share. | T-6730 | `pipeline/holiday_places.py` `abroad` | none yet |
+| M175 | Listed domestic faraway draws and foreign destination shares move 70% from room estimates toward listed figures. | T-6846, T-6730 | `pipeline/market_zones.py` `abroad_rates`, `pipeline/holiday_places.py` `extras`, `pipeline/longhaul.json` `list_strength` | `pipeline/test_holidays.py` `test_a_listed_place_goes_70_percent_faraway_and_the_whole_way_nearby`, `pipeline/test_market_zones.py` `test_abroad_draw_is_redistributed_and_missing_income_uses_nearest` |
+| M176 | Nearby draws use the full listed figures of 6.3 million for Jeju and 900,000 for Dalmatia. | Visitor counts | `pipeline/holiday_places.py` `extras`, `pipeline/holiday_places.csv` `nearby` | none yet |
+| M177 | Japan’s 79 listed resort towns count 13 extra nearby residents per average daily visit. | Prefectural surveys, T-3280 | `pipeline/holiday_places.csv` `nearby` | none yet |
+| M178 | Resort visitors spread by rooms within 5 km of each listed point, falling back to the point itself. | T-6846 | `pipeline/holiday_places.py` `_part`, `pipeline/holiday_places.csv` `km` | none yet |
+| M179 | Within a market square with hotels, the nearby visitor fraction of all longer arrivals goes to rooms regardless of trip label. | T-7840 | `intercity/market.rs` `arriving`, `intercity/build.rs` `build_for` | `intercity/tests.rs` `holiday_visitors_arrive_at_the_hotels` |
+| M180 | Holidays include all visitor extras plus 25% of other domestic longer trips and 40% abroad, changing labels only. | T-7842 | `intercity/market.rs` `holiday_share`, `purpose.rs` `HOLIDAY_B` | `intercity/t7842.rs` `a_ways_holiday_share_runs_from_b_to_one` |
+| M181 | Touristiness rises logarithmically from zero at 3 annual visits per resident to full at 30, counting attractions and listed resort visits. | T-1374 | `intercity/costs.rs` `touristy`, `intercity/market.rs` `set_tourism` | `intercity/tests.rs` `rush_days_lean_towards_touristy_zones` |
+| M182 | Going out, trips toward the smaller place increase by 40% times the difference in sizes divided by their sum. | Anita, T-1373 | `intercity/market.rs` `lean` | none yet |
+| M183 | Size is population times the square root of residents per 6 km square. | Anita, T-1373 | `intercity/costs.rs` `lean_size` | none yet |
+| M184 | Going out adds 50% times the destination’s advantage in touristiness, with the combined shift capped at 80% either way. | T-1374 | `intercity/market.rs` `rush_lean` | none yet |
+| M185 | Coming back reverses the shift between directions, keeping the pair’s total for the rush day unchanged. | T-1373 | `days.rs` `lean_sign`, `intercity/market.rs` `day_weight` | `intercity/tests.rs` `rush_days_lean_towards_smaller_places` |
+| M186 | People on longer trips compare transit, driving and flying by inverse eighth powers of perceived costs, without whole-trip walking or the local price cutoff. | Anita 12-07, T-5573 | `intercity.rs` `LONG_POWER`, `intercity.rs` `rail_share` | none yet |
+| M187 | When both alternatives exist, flying competes against driving between places and transit against driving between market squares. | T-378 | `intercity.rs` `alt`, `intercity/market.rs` `corridor_mode_with` | none yet |
+| M188 | Between separate lands, travellers keep available flights and otherwise use M72–M73. | T-2216 | `intercity/market.rs` `zone_rule`, `intercity.rs` `bounded` | `intercity/t2216.rs` `island_pairs_ride_by_the_bound_and_every_other_pair_as_before` |
+| M189 | Three equal population groups make longer trips in proportion to their relative incomes raised to 0.7. | World Bank, T-1431 | `app/src/game/income.ts` `incomeGroups` | none yet |
+| M190 | Every mode’s dollars count at 40% of the departure country’s fare weight divided by the square root of the group’s relative income. | US DOT, T-1521 | `app/src/game/income.ts` `GROUP_E`, `app/src/game/income.ts` `LONG_TRIP_MONEY` | none yet |
+| M191 | All market trips search routes at 40% of the local fare weight, including commutes and outings. | Anita option A, T-3239 | `app/src/game/income.ts` `marketFareWeight` | none yet |
+| M192 | A longer drive starts with 15 minutes plus travel at 85 km/h over 1.25 times straight distance. | T-276 | `intercity/costs.rs` `drive_min` | none yet |
+| M193 | Mapped routes adjust time and road distance separately for places up to 1,500 km apart. | T-279 | `pipeline/market_drives.py` `MAX_KM`, `intercity/market.rs` `zone_ratios` | none yet |
+| M194 | Two occupants split destination parking, ferry and crossing fares, and running costs at the two countries’ average fuel and distance toll rate, with no ownership charge. | NHTS, T-1521 | `intercity/costs.rs` `LONG_OCCUPANCY`, `routed_car` and `crossing_cost`, `intercity/drives.rs` `ferry_cost`, `intercity.rs` `pair_ways` | none yet |
+| M195 | A mapped car ferry adds 90 minutes plus sailing at 30 km/h and costs $80 plus $0.50 per km per car. | Anita 11-04, T-2424 | `intercity/drives.rs` `ferry_cost` | `intercity/drives.rs` `a_ferry_is_a_base_and_per_km` |
+| M196 | Driving between Great Britain (excluding Northern Ireland) and elsewhere adds 60 minutes and $150 per car. | T-712 | `intercity/costs.rs` `CHANNEL` and `crossing_cost` | none yet |
+| M197 | Driving between Hokkaido (Japan north of 41.4°) and elsewhere adds 240 minutes and $170 per car. | T-712 | `intercity/costs.rs` `TSUGARU` and `crossing_cost` | none yet |
+| M198 | Flying requires airports at both ends and place centres at least 250 km apart. | T-378 | `intercity.rs` `pair_ways`, `intercity.rs` `pair_trip_rule` | `intercity/tests.rs` `air_flies_far_pairs_by_place_and_rail_takes_its_share_by_the_curve` |
+| M199 | The fastest airport combination adds both drives, 135 terminal minutes, 25 waiting and 30 minutes plus flying at 750 km/h. | T-378, T-1564, T-1430 | `intercity/costs.rs` `air_cost` | none yet |
+| M200 | An indirect flight adds 60 minutes. | T-378 | `intercity/costs.rs` `AIR_NO_DIRECT_MIN` | none yet |
+| M201 | Flying costs $100 plus $0.05 per kilometre between place centres worldwide. | T-1521 | `intercity/costs.rs` `AIR_FARE_USD` and `AIR_USD_PER_KM` | none yet |
+| M202 | On longer trips the first wait takes the least of half the departure gap, 5 minutes plus one sixth of it, and 30 minutes. | Anita, T-1430 | `kernel/search.rs` `planned_board_cost` | `kernel/tests.rs` `an_inter_city_start_waits_the_planned_wait` |
+| M203 | Only the first boarding of a longer trip uses the planned wait without a service tolerance penalty, while changes, commutes and outings use ordinary waits. | T-1430, T-4041 | `kernel/search.rs` `planned_board_cost`, `intercity/pass.rs` `pass_window` | none yet |
+| M204 | Across zones, commutes and outings use local walking and transit shares without rejecting slower station pairs or favouring ferries. | T-4721, T-918 | `intercity/costs.rs` `rail_share` | `intercity/tests.rs` `outings_across_a_line_choose_as_commutes_do` |
+| M205 | These drives use local street speeds over 1.25 times straight distance adjusted by routed road length, with average destination parking and crossing charges but no home parking (M81). | T-4721 | `intercity/costs.rs` `LineTrip::new` and `local_drive`, `intercity/build.rs` `zone_streets` | `intercity/tests.rs` `commutes_and_outings_across_a_zone_line_take_the_local_car` |
+| M206 | Commutes and outings allow station rides only at home from 5 km, while longer trips allow drop-offs at the far end too. | T-373 | `kernel.rs` `ride_min_km`, `intercity/costs.rs` `LineTrip`, `intercity/setup.rs` `set_access` | none yet |
+| M207 | Each end keeps up to eight stations, starting with the six strongest and reserving two for the longest uncovered train lines. | T-6875 | `intercity/api.rs` `access_list` | `intercity/tests.rs` `access_lists_keep_a_station_per_line` |
+| M208 | For station rides within 15 km, keep the four cheapest lines and reserve two more slots for the longest uncovered train lines. | T-6875 | `kernel/subzones.rs` `access_options`, `kernel.rs` `ride_max_m` | `intercity/tests.rs` `rides_keep_a_line_past_the_cheapest` |
+| M209 | Only lines running trains qualify for reserved places, and ordinary ranking fills unused places. | T-6875 | `kernel/subzones.rs` `LineSlots` | `intercity/tests.rs` `access_lists_keep_a_station_per_line` |
+| M210 | Beyond 60 perceived driving minutes, multiply the unsoftened station choice scale (0.33 per minute from 12 km) by the square root of 60 over driving minutes. | T-710, T-495 | `kernel.rs` `band_unsoftened`, `kernel.rs` `soften` | none yet |
+
 ## Part C: Keeping the table
 
 - **Rows change only with behaviour.** Bug fixes match an existing row and leave this page alone.
@@ -287,8 +368,7 @@ player network, ferries and cable cars included. For trips across zone lines see
 | [demand-market.md](demand-market.md) | Longer trips in the sim: the world market, a superholiday's lean, the holiday share |
 | [demand-views.md](demand-views.md) | Loads by purpose, transfers, the trip explorer |
 | [country-data.md](country-data.md) | How tier 0 and each country's own inputs become demand packs |
-| [Worldwide checks](../notes/demand-checks.md) | Evidence by rule, including [Intercity](demand-worldwide.md) |
-| [regional.md](regional.md) | Longer trips: how many, between which places, over which borders |
+| [Worldwide checks](../notes/demand-checks.md) | Evidence by rule, including [longer trips](../notes/demand-checks.md#between-cities) |
 | [zones.md](zones.md) | Commutes and outings across a zone line |
 | [data-register.md](data-register.md) | Which data each country uses |
 | [../notes/demand-measurements.md](../notes/demand-measurements.md) | Measured costs and accuracy, numbers only |

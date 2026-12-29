@@ -16,7 +16,7 @@ questions in `notes/asks.json`. Everything here is decided unless Anita changes 
 | One world: frames, coordinates, local time (3) | [docs/world.md](docs/world.md) |
 | Zones and how demand is split between them (3, 5) | [docs/zones.md](docs/zones.md) |
 | Local demand (4) | [docs/demand-rules.md](docs/demand-rules.md), [worldwide checks](notes/demand-checks.md) |
-| The regional layer (5) | [docs/regional.md](docs/regional.md) |
+| The regional layer (5) | [Between cities](docs/demand-rules.md#between-cities), [the world market](docs/demand-market.md) |
 | Track, trains, capacity, money, boarding (6) | [docs/track-and-service.md](docs/track-and-service.md) |
 | Interface (8) | [panels](docs/ui-panels.md), [inspectors](docs/ui-inspectors.md), [trip explorer](docs/ui-trip-explorer.md), [network on the map](docs/ui-map.md), [demand views](docs/ui-demand-views.md), [building](docs/ui-building.md) |
 | Adding a country | [docs/adding-a-country.md](docs/adding-a-country.md); the runner [docs/world-run.md](docs/world-run.md); by hand [docs/adding-a-city-by-hand.md](docs/adding-a-city-by-hand.md) |
@@ -125,11 +125,12 @@ line** is counted inside a pack, commute or outing [T-5980].
   header until re-solved. On their next solve or build, every country's packs take its commute reach
   (`pipeline/borders.json` `commute_reach_km`, else `commute_reach_default_km` 10 km) with power 1,
   no flat near end, and factor 1 between any two domestic regions, inside one pack or across packs.
-  National borders default to 0.05, with 0.10 on open European land borders except Italy–Slovenia.
+  For national borders see [demand rules](docs/demand-rules.md) M9–M10 and M165–M171.
 - **Everyday outings cross zone lines** [T-1163, T-1175]: errands, social, school, university and
-  medical are drawn offline over the neighbouring packs' zones too; each zone keeps its own pack's
+  medical are drawn offline over the neighbouring packs' zones too. Airport outings also cross
+  zones (M23). For the other outings, each zone keeps its own pack's
   share of them (`everyday_kept_<purpose>`, its budget times it) and the rest travel in the regional
-  layer (section 5.1). Packs built before carry none and keep everything.
+  layer (section 5). Packs built before carry none and keep everything.
 - **Mode choice** changes with service and fares. People compare walking the whole way with driving and
   taking the network. They weigh time and money from door to door, including getting to a station,
   waiting for useful lines and changing between platforms. Crowding and waits for room can send them
@@ -158,33 +159,11 @@ Detail: [docs/demand-rules.md](docs/demand-rules.md).
 
 ## 5. Demand: the regional layer
 
-The regional layer carries what crosses zones or goes far [T-117, T-276]. Detail:
-[docs/regional.md](docs/regional.md).
-
-- **5.1 The market**: total all-mode trips first, then the network earns rail's share. One
-  **world market** with every zone in it [T-362, T-377]. **Inter-city trips** (visits, business
-  and leisure of 25 km and more): a ground curve fitted to NHTS 2017 and a long-haul tail (T-376),
-  both scaled by GDP per head and shared over the world field (Kontur people with country,
-  income and landmass), so only the share for mapped places becomes trips; a border factor between
-  countries; zones under 250 km apart pair 6 km zone to 6 km zone, farther ones place to place.
-  Rail competes with a car that pays for time, running cost and parking (only within a landmass)
-  and, between places 250 km or more apart that both have airports, a plane (T-378); other pairs
-  stay fixed. **Commutes between zones**: the joint gravity's cross-pack
-  part, at commute timing and mode choice. Each zone's own pack holds its part; a registry row per
-  zone gives every pair of zones its trips with nothing opened; the game builds pairs only between
-  zones a station serves on one track network [T-174, T-409]. **Everyday outings across a zone
-  line** [T-1175, T-1176]: a third list in each zone's market pack, by 6 km pair and purpose with its
-  walking share with no rail, built as the commutes are and chosen as the everyday layer chooses
-  (walking, then rail against the car on the ratio curve), at each purpose's timing; their loads are
-  their purposes' (docs/zones.md 4a).
-- **5.2 Access**: the same walks and rides to stations as local demand, so feeder lines and
-  transfers carry real loads; nothing bypasses the player's local network.
-- **5.3 Park-and-ride** follows the [local access rules](docs/demand-rules.md#mode-choice) at home
-  for commutes and outings. Longer trips allow rides at both ends, with only a drop-off at the far end.
-  [Regional demand](docs/regional.md) gives the station choices and the different treatment of money.
-  The station inspector separates walks from rides for local commuters.
-- **5.4 Size**: a zone's market pack opens and closes with the zone, in the same worker pool as
-  the zone packs.
+The world market counts longer trips within and between places, plus commutes and outings
+that cross zones. The player's network competes for those trips, with local feeders and
+long-distance services sharing capacity. See [Between cities](docs/demand-rules.md#between-cities)
+for behaviour, [the market](docs/demand-market.md) for calculations and [zones](docs/zones.md)
+for how the packs are built.
 
 ## 6. Building and running
 

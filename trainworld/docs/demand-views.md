@@ -49,6 +49,26 @@ only; loads with and without counting are bit-identical
 
 ## Selections
 
+**Market trips** (T-3509, Anita 2026-11-18). Trips within includes the place's own longer
+trips and long commutes in its train share and goals. Before the first line only local trips
+count. Bubbles count the end in view, both ends within the place. A selection or station
+lists places and draws far squares, within its own zone from 50 km out. For selected fractions
+of 600 m sites and station totals matching entries and exits see
+[Distances and the regional API](demand-market.md#distances-and-the-regional-api).
+Unopened places count by place only, exactly for far places and by the selection's departure
+and attraction shares for near ones. Spread a selection's sampled rail over reachable destination
+squares by trips. Station rows keep the samples.
+
+Far totals retain even pairs below the [rail cutoff](demand-market.md#access-and-sampling).
+The explorer prices them together per square and far place at centre costs (`Market::lumped`).
+Place bubbles retain them too. Far squares with only these trips need at least 0.5 legs to show.
+Even at zero rail share the explorer can show the best route. For "Not traveling",
+`Market::apart` weights island pairs by departure and attraction shares, including unopened
+places. Remove their share from car, assigning it to available flights. After rail, `corridorAt`
+counts the stranded remainder including carless commutes. Use `apart().own` within a place
+and `everyday_place_legs` for outings. Far-zoom bubbles use this correction for Trips within
+only, leaving trips to other places uncorrected.
+
 The workers answer on request from station pairs and the riders at each end by subzone and station.
 `cellModes` and `stationRiders` spread a subzone's riders over all its cells by weight. The station's
 catchment and far end are approximate within that group. Only commuters at home split into people

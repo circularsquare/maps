@@ -21,5 +21,5 @@ Riding gets heavier as the train fills up: see [[full-trains]].
 
 Some things are a fixed price in minutes wherever they happen, like [[parking]] and changing trains ([[waiting-and-changing]]).
 
-Exact rule: `docs/demand-rules.md` "Mode choice". Between cities a dollar counts less, and differently for each income group: `docs/regional.md` "Mode choice".
+Exact rule: `docs/demand-rules.md` "Mode choice". Between cities a dollar counts less, and differently for each income group: `docs/demand-rules.md` "Between cities".
 In the code: **main** `sim/src/demand/kernel.rs` `Params`, where every weight is a field, used by `access_cost_min`, `car_drive` `sim/src/demand/kernel/search.rs` `board_cost` `sim/src/demand/api.rs` `FARE_MIN_PER_USD` `app/src/game/income.ts` `fareWeight`, written out by country in `app/src/game/fareBits.json`

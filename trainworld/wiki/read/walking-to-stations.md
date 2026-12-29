@@ -16,5 +16,5 @@ Stations more than about 3 km away don't count as walkable. A train isn't offere
 
 **Driving to the station** is another way. It starts at 15 minutes for the hassle, the drive counts extra, and it's for trips of 5 km or more. A park and ride takes 10 minutes off that. Then there's [parking](parking.md) at the station, or a drop-off counted as 10 minutes if that's cheaper.
 
-Exact rule: `docs/demand-rules.md` "Mode choice". Driving to the station happens at the home end. The far end of a trip is a drop-off only. Trips between cities have their own version: `docs/regional.md` "Park-and-ride".
+Exact rule: `docs/demand-rules.md` "Mode choice". Driving to the station happens at the home end. The far end of a trip is a drop-off only. Trips between cities have their own version: `docs/demand-rules.md` "Between cities".
 In the code: **main** `sim/src/demand/kernel.rs` `access_cost_min`, also `walk_min`, `rel_gamma` `sim/src/demand/kernel/access.rs` `build_access` `sim/src/demand/kernel/subzones.rs` `access_options`, `ride_fixed`

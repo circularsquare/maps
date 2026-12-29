@@ -427,17 +427,9 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   its country's reach as a curve with no flat near end and ships it in its gravity block; a fixed neighbour keeps its own.
 - **Across packs** a pair uses the great-circle distance between the two gravity zones' centres,
   cut at 150 km (beyond it the decay is under a thousandth of a 10 km pair's, and LODES's long
-  links are mostly head-office addresses, notes/T-268.md), and a **border factor per region pair**:
-  a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984: Gaza and the West Bank
-  packs 0, the Jerusalem halves 0.2), else the factor of the pack that holds both regions (for solved packs
-  this is now 1, written into the header; fixed packs keep their header's). Otherwise every country takes
-  1 between its packs (every country has a commute reach in `commute_reach_km` or `commute_reach_default_km` 10 km).
-  National borders take a factor per country pair
-  (US-Canada 0.05 for now, judgement from Windsor-Detroit's few thousand cross-border commuters
-  against a gravity that would send several times more; fitted when a zone pair across the border
-  is built). A sandbox's border multiplier scales a pair's commutes by the ratio it scales the long trips by, held
-  where the factor reaches 1, over a hand-listed pair of packs' own factor where it has one (T-4617, T-4683;
-  docs/regional.md 5.1 "A border table").
+  links are mostly head-office addresses, notes/T-268.md). Apply the first matching factor
+  in [Gravity between zones](demand-runtime.md#gravity-between-zones), M8–M10. See the
+  [border inputs](data-register.md#commute-borders) for exceptions and M165–M169 for sandbox changes.
 - The solve gives each pack new balancing factors (`row`, `col` in its gravity block) and the
   within-pack trip totals of each gravity zone (`home_trips`, `work_trips`), so the pack's runtime
   rebuilds exactly the within-zone part. A pack's cells count commuters from those totals rather
@@ -450,14 +442,26 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   guarded to `[0.5, 2]`, else left unscaled and flagged stale) so `h`'s total out-commuters stay
   consistent with its own balanced within-pack trips; `pair_files.stale_units()` flags any solve
   unit whose latest joint file disagrees with `intercity.solve_units()`.
-- **Long commutes are set, not emergent** (T-1000, Anita 2026-10-23). 1% of every gravity zone's
-  workers (`joint_gravity` `LONG_SHARE`) commute to jobs 50-150 km from home (`LONG_KM`; 50 km is
-  about where a daily commute becomes a trip between towns, 150 km the cut), shared over the jobs
-  in that ring by jobs times the home pack's curve and border factors, in its own pack or another,
-  and not balanced, so no job-rich oasis draws more of them. They join the list above, a pair whose
-  work zone is in the home's own pack included, kept apart from the balanced pairs when pairs under
-  1 a day are dropped. The balance takes the rest: each such zone keeps 99% of its workers and each
-  pack's jobs are scaled to its homes' total, so the balanced shares by pair do not move. The
+- **Cross-border workers** (M170–M171). Process `net_commuting.json` `rows` in order (the
+  `pairs` are comparisons only). Luxembourg, Switzerland, Hong Kong and Macau receive fixed
+  flows. Austria's row into St. Gallen includes workers bound for Liechtenstein, while Monaco stays in Nice
+  without a row. Hungary and Slovakia into Austria, Sweden into Denmark, Czechia and Poland
+  into Germany supply supplemental rows per receiving zone. Subtract the ordinary border
+  contribution from their targets again whenever its factor changes.
+  `border_slice.rs` weights eligible home squares by workers × home decay × destination jobs.
+  Water-fill each target subject to remaining workers and the cumulative cap. Return workers
+  from 6 km home squares with no surviving pair before computing `kappa` and balancing with
+  Furness. `joint_solve.rs` records blended factors in `slice_named`. `market_zones.py` calls
+  `borders.named_pairs_with_slices` to merge
+  these into `registry.market.national.named` so opening a border scales the combined flow
+  from its effective starting factor.
+  **Solve only until rebuild.** A receiving zone's city panel and parking keep proxy counts
+  until its pack is rebuilt (check `built` after 2026-12-06 in `data/packs/<id>.json`).
+- **Long commutes** (M172). Share the reserved workers by jobs times the home pack's curve
+  and border factors within the ring, in the same pack or another. They are unbalanced.
+  Keep them separate when dropping market pairs below one commuter a day, redistributing
+  dropped commuters over the home's surviving pairs. Balance the remaining workforce with
+  each pack's jobs scaled to its homes. The
   balance itself has the pull cap (docs/demand-runtime.md "Gravity between zones"): a zone's jobs pull at most 20 times
   harder or more weakly than its pack's mean, its pack's other zones filled at one ratio so the
   pack's net exchange stays nil.
@@ -497,9 +501,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   packs, picked from `data/built/pairs/pair_files.index.json` (each file's solved packs, packs, time and
   home packs, kept while its size and modified time hold; T-1976). A country's
   join so costs its own solve only, however long the chain of covered countries; a neighbour's
-  own commutes and factors stay as its last solve left them until it is solved again. National
-  borders use the pair's factor in `borders.json`, including 0.10 on open European land borders
-  except Italy–Slovenia, which keeps the default 0.05.
+  own commutes and factors stay as its last solve left them until it is solved again.
   A fixed neighbour's rows are not rebalanced, so one whose factors predate the pull cap (no
   `gravity.pull` block) can pour workers into capped zones across the line that its own solve had
   held near zero; solving that neighbour again with the cap takes the flow back (notes/T-1000.md).
@@ -514,17 +516,7 @@ notes/T-268.md: Baltimore - Washington 414k, Boston - Providence 222k, New Haven
 Hartford - New Haven 129k ...), aiming for the right order, not a fit. Every country's
 figures are read on the fit board (docs/world-run.md "Commute fit board").
 
-**At runtime** (the regional layer, `intercity.rs`). Commute pairs are built only between zones a
-station serves, as the market's pairs are. Each period carries C(h, w) x the share of trips to work
-leaving then, from h to w, and C(h, w) x the share of trips home, on the same station pairs
-reversed: the local layer's 70/12/6/4/8 and 2/18/58/16/6. Mode choice is the local commute's: walking within 10 km
-of the zones' centres (T-4721), then a logit at 0.10 per perceived minute, the local car's drive (each end's street speeds from its
-sites' density, regional.md 5.1, T-4721) weighted 1.33 plus parking at the work end (5 minutes
-plus the work zone's parking, the local rule's mean over drivers, `site_park` job-weighted over the 6 km zone), against
-the best rail strategy with its walks, waits, transfers and fares, with the local commute's rail
-constant (`asc_rail`, 0; demand-rules.md "Mode choice"), as the longer trips' is. A Saturday has 0.37 of a
-weekday's commutes and a Sunday 0.24, with the weekend's work timing (purpose.rs `WORK_ROW`). Their loads join the
-work purpose's (T-158), so the purpose filter's "Work" shows them.
+For the runtime assignment see [Cross-zone loads](demand-market.md#cross-zone-loads).
 
 ## 4a. Everyday outings across a zone line (T-1163)
 
@@ -536,10 +528,9 @@ from both sides, so the everyday draw does not stop at the line.
   unit's members draws its errands, social outings and medical visits (and each school's and
   university's site its students' homes) by the everyday layer's own rule (attraction x
   exp(-d / scale), a fifth of errands and social to dense centres at 6 km), over its own pack's zones
-  and every other loaded pack's (the unit's fixed neighbours included) whose centres are within 80 km
-  (where `local_share` reaches nothing). Social's three parts are each scaled to their pack's people,
-  so packs compare. Inside a country a line takes no factor; a national border takes the commutes'
-  national factor (`borders.json`), which a sandbox's border multiplier scales as it scales the commutes (T-4617).
+  and every other loaded pack's (including fixed neighbours) within M22's reach.
+  Scale each of social's three parts to its pack's people so packs compare. Apply M8–M10
+  and M165–M169 at borders.
   Attractions keep each site's own total and do not cross.
 - **Airports** (T-2896) keep their pack share in the pack (`airport_trips`, unchanged by this step).
   The rest, each airport's outings of the people outside its pack (the header's `airport.sites`:
@@ -565,15 +556,10 @@ from both sides, so the everyday draw does not stop at the line.
   The unit's file is `data/built/pairs/<unit>.cross_everyday.json`; `market_zones.py` puts each pack's pairs
   (from the newest file that drew from it) into the home end's market pack (`everyday_home`,
   `_place`, `_zone`, `_kind`, `_trips`, `_walk`).
-- **At runtime** (the regional layer) the pairs are built as the commutes are, only between zones a
-  station serves on one track network. Each period carries each pair's outings x its purpose's
-  outward share home to activity and x its return share back (`purpose::OUTWARD`, `RETURN`). The
-  home end walks, or rides from 5 km (the commutes' access); the activity end walks, by attraction.
-  The choice is the commutes' (section 4), with the commutes' car to the activity zone at the
-  purpose's weight. The pair's walk is the one walk whose share with no rail, less the tenth who
-  never walk far (demand-rules.md "Mode choice"), is the pack's share. Their
-  loads join each purpose's in the purpose filter; their legs, rail and walking join the market's
-  summary, by purpose.
+- **At runtime** use [Between cities](demand-rules.md#between-cities) M191 and M203–M210.
+  Recover one walk reproducing the sampled share without rail, accounting for those who
+  never walk far. Carry the outward and return legs at each purpose's timing and day rate.
+  Loads join each purpose's filter and legs, rail and walking enter the market summary.
 - **In selections and the trip explorer** (T-1229). A bubble selection's blocks (`selection_all_day` / `selection_rail_day`, after
   the commutes') hold them by purpose (errands, social, school, university, airport, medical) and
   far zone: legs a day, rail legs and walking legs, a residents' end by people and an activity end by
@@ -587,19 +573,9 @@ from both sides, so the everyday draw does not stop at the line.
 
 ## 5. The world market (longer trips)
 
-Every zone is a place of one world market (T-377; the rule in [regional.md](regional.md) 5.1):
-
-- **Ground sums over the world field** (T-375). Each pack carries its 6 km zones' ground sums.
-  Each row pass updates the faraway rates for all places ([regional.md](regional.md) 5.1).
-- **The trip rate, the onset and the curve** for ground trips come from NHTS 2017.
-  Country-pair numbers come from `pipeline/border_fit.py`.
-- **Near and far**: places under 250 km apart (centre to centre) pair 6 km zone to 6 km zone; farther
-  ones place to place, spread inside each end.
-- **The car pays more than time.** Running cost per km and the local layer's parking at the
-  destination, each split over the car's occupants (two on a long trip, NHTS), at the game's value
-  of time (3 perceived minutes a dollar). No tolls (T-270); no car between landmasses.
-- Everyday outings still taper by the complement of the market's onset, so the two layers meet
-  without a gap or a double count.
+See [Between cities](demand-rules.md#between-cities) for behaviour and
+[The world market](demand-market.md#the-world-market) for field sums, rows and assignment.
+The local taper (M22) and longer onset (M147) overlap.
 
 ## 6. On the map
 
@@ -783,10 +759,9 @@ packs change; `--tiers` re-cuts in seconds.
 ## 7. Other countries and borders
 
 Every rule above is per country: the unit (US county, Canadian census division, NUTS-3), the data
-adapters, the border factors. The joint commute gravity spans countries: a pair across the US-Canada border takes the national border factor, and
-the market's longer trips use each country pair's directed numbers (regional.md 5.1). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
-needs nothing special: the commute gravity has no pairs between them, the market's longer trips
-between them are place to place, and clusters merge only through track (T-362 decision 6).
+adapters and border factors. See M9–M10 for local flows and M158–M164 for longer trips.
+Separate groups can exchange longer trips without a joint commute solve. Their networks
+merge only through track.
 
 ## 8. Performance
 

@@ -189,7 +189,7 @@ multiplied by 1 / (1 + D / 5,000) and added to the dense speed.
 
 Both windows store factors as exp(byte / 64), ordered by x offset, y offset then existing region.
 The sim expands to fixed region slots. Far supercells follow first occurrence. See `routes.rs`
-for layout and [regional.md](regional.md) for the separate world road lattice.
+for layout and [Road inputs](country-data.md#road-inputs) for the separate world road lattice.
 
 ## Access and walking samples
 
@@ -249,8 +249,8 @@ cache keys. The shared `stop_span` decodes −1 for passing the wrong side of a 
 conflicting restrictions, −2 for disembarking only and 2 plus share for boarding only.
 Respect each run's line setting and restrictions common to all usable platform edges, including
 alternate end platforms. No disembarking also bars walking off. No boarding removes the departure.
-Neither restriction by itself removes dwell. Planned first waits and span exceptions for longer
-trips are in [regional.md](regional.md) "Mode choice".
+Neither restriction by itself removes dwell. Planned first waits and the tolerance exception for longer
+trips are in [Between cities](demand-rules.md#between-cities) M202–M203.
 
 **Independent departures.** Offer lines in increasing cost from boarding, including extra waits
 for room. Take the earliest of their worst arrivals (cost plus weighted headway) as cutoff.
@@ -363,7 +363,7 @@ undoing it on first boarding. Complex changes count, through running does not. S
 every change. For M69 subtract expected exempt changes from the station pair and reverse their
 charge on the boarding node in assignment. Count other transfers on the line boarded. The
 regional market changes free. It normalizes the search curve by the most common stop multiple
-and converts charged amounts by origin and income group for mode choice (regional.md "Mode choice").
+and converts charged amounts by origin and income group for mode choice ([Fares and choices](demand-market.md#fares-and-choices)).
 
 ## Mode choice per subzone pair
 
@@ -864,7 +864,7 @@ at the first read, is kept to then within 192 MB (`WINDOW_STRATEGY_BYTES`, the s
 searched again. No station x station table is held (measured on all of Japan: notes/T-1169.md). A station's loads are
 its column's, added in the window's order (rounding apart, the figures of one table of every pair). Each destination
 is searched as the window first needs it (`pass_searched`), the cities' cached tables dropped first (the market solves
-last in its cluster). The longer trips' zone pairs are dealt in chunks ([regional.md](regional.md) 5.1), so the
+last in its cluster). The longer trips' zone pairs are dealt in chunks ([Access and sampling](demand-market.md#access-and-sampling)), so the
 logsums and the far-zone table shrink with the pairs; the far-zone table a station click reads (`station_flows_day`)
 holds only the entries a station's zones can fill (`StPattern`), and the zone pairs are counted before their table is
 made, so it is never grown by doubling. While a pass runs, the table's start half (trips starting at a station, by

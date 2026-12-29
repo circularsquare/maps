@@ -416,7 +416,7 @@ inspector lists no commuters or inter-city riders [T-1812].
 
 ## Inter-city trips
 
-[T-118, T-120, T-135, T-136, T-139, T-222; the market in [regional.md](regional.md)]
+[T-118, T-120, T-135, T-136, T-139, T-222; the market in [Selections](demand-views.md#selections)]
 
 - Neither a station's inspector [T-1812] nor a local bubble's [T-1668] has an "Inter-city trips"
   section.

@@ -16,5 +16,5 @@ Stations more than about {{sim/src/demand/kernel.rs:Params.walk_cutoff_m/1000|0}
 
 **Driving to the station** is another way. It starts at {{sim/src/demand/kernel.rs:Params.p_ride|0}} minutes for the hassle, the drive counts extra, and it's for trips of {{sim/src/demand/kernel.rs:Params.ride_min_km|0}} km or more. A park and ride takes {{sim/src/shared/mod.rs:PARK_RIDE_MIN|0}} minutes off that. Then there's [[parking]] at the station, or a drop-off counted as {{sim/src/demand/kernel.rs:Params.d_drop|0}} minutes if that's cheaper.
 
-Exact rule: `docs/demand-rules.md` "Mode choice". Driving to the station happens at the home end. The far end of a trip is a drop-off only. Trips between cities have their own version: `docs/regional.md` "Park-and-ride".
+Exact rule: `docs/demand-rules.md` "Mode choice". Driving to the station happens at the home end. The far end of a trip is a drop-off only. Trips between cities have their own version: `docs/demand-rules.md` "Between cities".
 In the code: **main** `sim/src/demand/kernel.rs` `access_cost_min`, also `walk_min`, `rel_gamma` `sim/src/demand/kernel/access.rs` `build_access` `sim/src/demand/kernel/subzones.rs` `access_options`, `ride_fixed`

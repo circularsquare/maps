@@ -170,7 +170,7 @@ class MedicalMultipolygons(unittest.TestCase):
         medical.assert_called_once_with("nyc", None)
 
 
-# docs/demand-worldwide.md, School, airport, medical and attractions (M30).
+# docs/demand-rules.md M30.
 class MedicalDraw(unittest.TestCase):
     def setUp(self):
         self.table = med.load_table()

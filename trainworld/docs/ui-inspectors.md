@@ -76,13 +76,13 @@ shows its title and border multipliers only.
 the gap between their coarse outlines (`game/countryNear.ts`, in a worker, once per country; a strait under about
 10 km touches), ten rows and then a grey "Show more +", which lists every other country with zones, those with no
 gap found by trips. A row: the country's name (a click opens its view); the trips a day between the two, both ways
-on the day shown, long trips and commutes as the market rows hold them; and the long-trip factor, the mean of the two
-countries' directed numbers weighted by long trips at number one. Closed borders show their number too. It is shown as
+on the day shown, long trips and commutes as the market rows hold them; and the long-trip factor (M165 in
+[Between cities](demand-rules.md#between-cities)). Closed borders show their number too. It is shown as
 fare multiples are, two significant figures under 0.1. In a normal game it can't be changed. In a sandbox the factor is a
 stepper (`BORDER_STEPS`, 0 to 100, plus the pair's own); click the value to type a number from 0 to 100. Even an original
 number above 100 can be restored with the back icon on a changed pair. A change is a setting, as a fare change is: one
 Ctrl+Z (`game/fareUndo.ts`), saved with the game (`SaveHeader.borders`), and trips are calculated again in every network
-(docs/regional.md 5.1 "A border table"); a change while they are calculated starts them again at once.
+(M165–M169); a change while they are calculated starts them again at once.
 
 ## The past 24 hours, shown as today
 
