@@ -374,7 +374,10 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     stops by distance), the hover's chip likewise.
   - **Profit** [T-2420, T-2440, design notes/T-2411.md; hover "Show track profit colors"]: built track coloured by
     how much of its costs its fares cover on the day shown (fares over costs, a ratio, not their difference),
-    worked out only while the view is on (`game/stretchMoney.ts`). A stretch is the track between two stations
+    worked out only while the view is on (`game/stretchMoney.ts`). Colours and hover figures take the latest
+    trip results after 0.5 s without another result or 3 s from the first waiting result, whichever comes first.
+    Clearing results, getting the first result and switching days take effect immediately.
+    A stretch is the track between two stations
     (a station inside a piece too [T-6169], which cuts the piece there), junctions or track ends. Each running
     rail line's money goes onto its path, each amount spread evenly by length over its span: its fares, per-km
     and base alike, by the paid passenger-km on each stretch between its stops, both directions (the line's form

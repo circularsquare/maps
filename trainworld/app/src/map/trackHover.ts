@@ -551,7 +551,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
     world.value;
     demandView.value;
     linesCalculating.value;
-    display.value;
+    if (display.value.trackColour === "profit") stretchMoney.value;
     mapShade.value;
     purposeFilter.value;
     selection.value;

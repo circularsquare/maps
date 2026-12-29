@@ -22,7 +22,7 @@
 // between the adjacent stretches. Buses pay no share of a station's flat upkeep, only for their riders at bus stations.
 
 import { run0Stop, runsFit, runsOf, stretchIndex } from "./lineRuns";
-import { computed } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
 import { faresOf, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
@@ -69,11 +69,28 @@ const FREE_RATIO = 1000;
 
 const zero = (): Money3 => ({ fares: 0, running: 0, upkeep: 0 });
 
+// Each new view costs a whole network count in Profit. Keep the first deadline even
+// when results arrive too often for the quiet timer to fire.
+export const profitDemand = signal<DemandView | null>(null);
+let quiet: number | undefined, deadline: number | undefined;
+function publishProfitDemand() {
+  clearTimeout(quiet);
+  clearTimeout(deadline);
+  deadline = undefined;
+  profitDemand.value = demandView.peek();
+}
+demandView.subscribe(view => {
+  if (!view || view.day !== profitDemand.peek()?.day) return publishProfitDemand();
+  clearTimeout(quiet);
+  quiet = setTimeout(publishProfitDemand, 500);
+  deadline ??= setTimeout(publishProfitDemand, 3000);
+});
+
 let memo: { shape: WorldView; t: MoneyTerms; dv: WeakRef<DemandView>; run: string; out: StretchMoney } | null = null;
 /** Money by edge and stretch on the day shown; null until demand has an answer. Redone when the
  * network (`moneyWorld`), the fares, the day's demand or a line's trains change, not on every state. */
 export const stretchMoney = computed<StretchMoney | null>(() => {
-  const shape = moneyWorld.value, w = world.value, t = moneyTerms.value, dv = demandView.value;
+  const shape = moneyWorld.value, w = world.value, t = moneyTerms.value, dv = profitDemand.value;
   if (!shape || !w || !t || !dv) return null;
   let run = String(zonesLoaded.value); // boundaries arriving re-place the edges and stations
   for (const l of w.save.lines) run += `|${l.tphP.join()},${l.runCost.join()},${lineRunFactor(l.num)},${lineUpkeepFactor(l.num)}`;
