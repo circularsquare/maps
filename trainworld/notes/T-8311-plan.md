@@ -1,5 +1,11 @@
 # The turn of a period: do only the work that changed
 
+**Calls after the check (12-29, T-8311-check.md); where the text below differs, these hold.**
+- Done is counted, not timed: at a period turn `fillWork.whole` doesn't grow and a cached mark makes no new pass over the stations; both asserted in unit tests. No fixed 33 ms rule and no edit-work run. The timed look on Anita's save, against master in the same run, is ours.
+- `checkPatches()` is in `map/demandLayers.ts`; switch it on in `demandLayers.test.ts` for the new case. Its comment cites ui-map.md "How full".
+- The trouble list's test is `ui/troubleList.test.ts` (new; export `itemsOf`), citing ui-panels.md "Trouble list", with a small made-up set of stations and marks. The cached lookup reads `w.save.stations`, so the key and the scanned list are the same object.
+
+
 T-8267's third order: after the map moving in a view that colours the track, and the pointer. Measured 12-29 on Anita's North America save (268 lines, 3,304 stations, 16x), with a profile lined up to the page's clock.
 
 ## Cause
@@ -45,6 +51,6 @@ T-8312 needs its own plan: the two share no code.
 
 ## Production files
 
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\demandLayers.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\ui\TroubleList.tsx`
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\capacityMarkers.ts`
+- `trainworld/app/src/map/demandLayers.ts`
+- `trainworld/app/src/ui/TroubleList.tsx`
+- `trainworld/app/src/map/capacityMarkers.ts`
