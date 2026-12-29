@@ -15,7 +15,7 @@ Proof that it can work: `artifacts/trainworld/scratch/orchestrator/t8110/prep/g_
 
 **The airports step, and only it, may run on a merged pack when the zone has no res-9 copy.** It writes one array and places a handful of points. Every other
 per-cell step matches schools, parks or census cells to res-9 cells and would drop or misplace them on a merged pack, so it stays refused (the first plan opened
-all of them; notes/T-8110-check.md item 6 shows why that is wrong).
+all of them; notes/T-8110-check-1.md item 6 shows why that is wrong).
 
 ## What to build
 
