@@ -1454,6 +1454,22 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         built_as_clicked(&mut c, &new, &xs, &format!("{len} m, stations {stations:?}, branches {branches:?}"));
     }
 
+    // Track off a planned branch that is both pushed and laid again at its far end, 8 m from there: the preview cuts it
+    // between the two. (Construct has no room for this second branch, so only the click is compared.)
+    for to in [1125.0, 325.0] {
+        let mut c = islands(1700.0, &[500.0, 950.0]);
+        assert_eq!(c.add_route(&[0.0, 0.0, to, 120.0, 0.0, 2.0, on(&c, 725.0), 725.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+        let b = c.route_pieces[0];
+        let (x, y, _) = crate::track::geom::pos_at(c.w.net.edge_pieces(b), c.w.net.edge_len[b as usize] - 8.0);
+        let ends = ends([2.0, b as f64, x, y, 0.0], free(2.0 * 725.0 - to, y + 150.0));
+        let out = c.preview_route(&ends, &[], 1, false);
+        assert_eq!(out[0], 1.0, "{}", c.issues());
+        assert_eq!(c.add_route(&ends, &[], 1, false), 0, "{}", c.issues());
+        let new = c.route_pieces.clone();
+        let clicked = c.w.net.in_construct_layout(|net| rails(net, &new, &[])).1;
+        assert!(far(&out[5 + 4 * out[3] as usize..], &clicked) < 0.001, "branch to {to}: previewed and clicked apart");
+    }
+
     // What each edit touched is enough to read the push it changed, so the page has it with the edit's word (T-8183).
     let mut c = islands(1500.0, &[]);
     let word = |c: &mut TrackApi, edit: &dyn Fn(&mut TrackApi) -> u32| {

@@ -4,7 +4,7 @@
   "items": [
     {
       "id": "t8183-2",
-      "text": "fixed track moved by a blueprint station disappearing when you draw a branch partway along it",
+      "text": "fixed the planned position of track beside a blueprint station disappearing when you draw a branch partway along it",
       "edited": null,
       "hidden": false,
       "task": "T-8179",
@@ -16,7 +16,7 @@
     },
     {
       "id": "t8183-1",
-      "text": "fixed track drawn beside a blueprint station joining where the track is now, not where it will be",
+      "text": "fixed the track tool previewing from the old place of track that a blueprint station will move, and sometimes picking the wrong track",
       "edited": null,
       "hidden": false,
       "task": "T-8183",
