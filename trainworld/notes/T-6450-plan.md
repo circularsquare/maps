@@ -1,5 +1,7 @@
 # Type platform and track counts when placing (T-6450, 12-28)
 
+**Call made mid-build, 12-28 21:49 (orchestrator, answering t6450's question 1):** Yes: use play.mjs with its own --cores 2 option for the reload and every run (it sets TW_CORES_WANT for you), and your probe with TW_CORES_WANT=2 and SAVE=0 for t3556-play.mjs. Master's baseline from the source is enough: both buttons are missing there, no run needed. The computer is full until about 22:15, so a claim may wait 10 minutes: let it wait (wait.mjs), do the code, typecheck and docs meanwhile. If it hasn't started by 22:20, report with the code done and the game run named as left. Question: "The hosted play.mjs do baseline timed out waiting for 3 free cores, but this brief caps me at 2. For the planned SAVE=0 t3556-play.mjs once I propose using t6450-probe.mjs setting TW_CORES_WANT=2 and SAVE=0 and importing the check on :6120. How should I refresh the hosted Vite first given play.mjs reload would claim 3? Can you set its claim to 2 or allow reload alone with the existing claim? Master baseline for missing buttons by source only."
+
 Anita's request, 12-13, `TASKS.md:318–320`. Read `docs/text-style.md:23–37,81–82` and `docs/ui-building.md:151–164,196–207,214–224`.
 
 ## Now [R]
