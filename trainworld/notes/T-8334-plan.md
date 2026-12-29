@@ -60,12 +60,29 @@ takes any question with a sign), `Hover::called_off` in the sim.
   since a newer world drops the answer. Construct itself is charged what the worker works out then.
 - The quote must still equal the charge (T-5441, T-6788): those tests stay as they are.
 
+## Corrections from the plan check (they win over the steps above)
+
+- **Put the sign aside, don't end the question.** `underSign` ends the question itself and skips the answer only when that says the sign was
+  down. If the sim ended it first, a called off price would arrive as a real one ($0 or empty). So: one small helper in the sim that sets the
+  sign aside, runs a piece of work, and puts it back (down stays down). Use it round the restore.
+- **`pay_owed` under a sign** can loop for ever or lose the sign. The four price questions that call it (`blueprint_quote`, `construct_cost`,
+  `line_costs`, `move_plan_group_cost`) run it with the sign aside, then look at the sign once.
+- **`blueprint_quote`** takes no answer from `construct_quote` for a refusal and prices the blueprint a second way. Called off: return at once.
+- **The price on screen stays.** `useConstructQuote` clears it on an empty answer; a skipped question (`SKIPPED_QUERY`) must not.
+- **Asked again on every skip.** Saving calls a price off too, and changes no version. So ask again when the answer is `SKIPPED_QUERY`, whatever
+  caused it, in place of step 4's "after a refused edit". Not in a loop: once the message that called it off has been answered.
+- **Tests:** extend existing tests in the two Rust files, or name the row of docs/track-rules.md (gate `checks/track-rules.mjs`).
+  `stopSign.test.ts` cites docs/architecture.md "Workers".
+- Before `edit-work.mjs`: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`; before the report once more with `--saves big`.
+
 ## Production files
 
 - `trainworld/app/src/workers/stopSign.ts`
 - `trainworld/app/src/game/quotes.ts`
 - `trainworld/sim/src/track/world/history.rs`
 - `trainworld/sim/src/track/wasm/money.rs`
+- `trainworld/sim/src/track/wasm/hover.rs`
+- `trainworld/app/src/workers/clockClient.ts`
 
 Tests: `app/src/workers/stopSign.test.ts` (new), `sim/src/track/wasm/tests/blueprint_tests.rs`, `sim/src/track/world_tests.rs`.
 Docs: one sentence in docs/architecture.md "Workers" (T-8310 holds that file now: add it after that lands).
@@ -73,9 +90,9 @@ No builder's tree changes these four files (checked 12-29). T-8326 changes impac
 
 ## Commands
 
-- `npm run typecheck --prefix trainworld/app`
+- `npm run check --prefix trainworld/app`
 - `npm run test:ts --prefix trainworld/app src/workers/stopSign.test.ts`
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test blueprint_quote`, then `... test --full`
 - `node trainworld/checks/edit-work.mjs <tree> --saves typical`
 
-About 3 hours. Opus: a wrong restore survives quietly.
+About 3 hours. Astra builds, an Opus agent reviews: a wrong restore survives quietly.
