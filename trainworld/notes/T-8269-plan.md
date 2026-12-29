@@ -1,0 +1,37 @@
+# T-8269: the diagnostics recorder logs slow frames
+
+Anita, 12-29: "idk when it feels choppy. but its jst on big saves. maybe i could just play normally and we could record everything?"
+
+**Rule.** While the freeze recorder is on (`?diagnostics=1`), every slow frame is kept with what ran in it and what the player was doing, and every minute of play has a count of its frames. With the recorder off nothing runs: no observer, no frame loop. Exceptions: none.
+
+**Simplest model.** The recorder that exists (`game/freezeTrace.ts` on the page, `workers/freezeTrace.worker.ts` for the log) gets one more source. No second log, no upload, no new button: she plays, then Download diagnostics as today.
+
+## Do
+
+1. **Slow frames.** When recording, a `PerformanceObserver` for `long-animation-frame` (Chrome 123 and later; feature-checked, others skip it). For each entry of 50 ms or more: duration, blocking time, time in script, in style and layout, and the five longest scripts, each with its duration, invoker, invoker type, file name, function name and character position. The position is what a source map needs, so keep it exactly; file name only, no address or query.
+2. **Uneven frames.** One `requestAnimationFrame` loop, only while recording and the page is visible, comparing frame times. It keeps counts for the running minute, no event per frame: frames, over 25 ms, over 33, over 50, over 100, the worst, and the display's usual interval (the median). A minute is posted as one event. Frames after the page was hidden don't count.
+3. **What the player was doing.** Each slow frame and each minute carries: game speed and paused or not, zoom to one decimal, map moving or still, the armed tool, the open panel or tab, the demand view, calculating or not, loading card up or not, lines and trains drawn. Read from the signals that exist, with `peek()`, at the moment the event is written, never per frame. No names, no places.
+4. **Train steps.** Per minute: how often the clock re-based or jumped, from the "Steady" counters the recorder already gets (`trains:steady:*`).
+5. **Its own share of the log** in the worker's `CAPS`: `frame: 3000`, oldest out first. Nothing else is pushed out, and `PREVIOUS_EVENTS` keeps its size for the others with 1,500 frames of its own, so a reload doesn't lose the evening.
+6. **Reader.** `tools/diag_report.mjs` gets a section "FRAMES": minutes ranked by slow frames with what was going on, then the script positions ranked by total ms and by count, split by doing (moving, still, calculating, tool armed). With `--dist <folder>` it names positions through the hidden source maps with `createSourceMapper` of `tools/bench_gate.mjs`; without it, it prints file and position.
+7. **Source maps for 8800.** `tools/ops/snap8800.py` keeps each build's hidden source maps beside the build, out of what 8800 serves, for the last three builds. If the build makes none today, find how `perfbench/dist` builds do and use the same option.
+
+**Cost while recording:** the frame loop adds a subtraction and three comparisons a frame. State the measured time per frame in the report.
+
+**Not here:** sending anything, a recorder for all players, a graph in the game, GPU timings.
+
+**Tests.** One unit test on the pure parts: a list of frame times gives the right counts, hidden time left out; the log's share drops the oldest. A save's or the game's figures don't change.
+
+**Player text:** none. The recorder's own strip keeps its words.
+
+**Done when:** typecheck, app tests, gates; one game run with `?diagnostics=1` on the typical save with a deliberate 120 ms block from the console, which shows in the export with its script and in `diag_report.mjs`; a run without the flag shows no observer and no loop; docs (architecture.md "Freeze diagnostics", code-map.md) say it. Changelog: none.
+
+## Production files
+
+- `trainworld/app/src/game/freezeTrace.ts`
+- `trainworld/app/src/game/frameTrace.ts` (new)
+- `trainworld/app/src/workers/freezeTrace.worker.ts`
+- `trainworld/tools/diag_report.mjs`
+- `trainworld/tools/ops/snap8800.py`
+- `trainworld/docs/architecture.md`
+- `trainworld/docs/code-map.md`

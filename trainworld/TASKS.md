@@ -86,6 +86,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8267 [P2] {L:edit-speed} Find what still makes the game feel choppy
   - Context: Anita 12-29: earlier smoothness work helped a lot, but it still feels a little choppy sometimes. Earlier profiles covered panning only (notes/T-6946.md, T-6976-bench.md). Profile ordinary play: trains running, building, panels open, trips calculating.
   - Goal: A ranked list of what causes slow or uneven frames in ordinary play, each with its cost and a fix
+- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
+  - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
+  - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -204,7 +207,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8224 [P3] {L:other-modes} {waits:Anita picks the sounds herself, reminder 12-29} Arrival sounds per mode, and a sound for settings clicks
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
-- T-8263 [P3] {L:other-modes} The bus loop hint says the loop runs one way (taking, 2026-12-29, agent t8263)
+- T-8263 [P3] {L:other-modes} The bus loop hint says the loop runs one way
   - Context: Players ask how to make a one way bus route and don't know a closed loop is one. Anita 12-29: no separate road back, too much work; the clearer hint was offered in the same answer. review/one-way-buses.md, Loops: the hint is Right click to close loop.
   - Goal: Someone drawing a bus loop learns that it runs one way
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -411,6 +414,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Her yes 12-28; deleting is on since 12-28 19:52 (setting before it: /root/shonei.env.before-expire). The count: 35,573 backups of 17,505 games, 2.65 GB, about three days of growth, so the bigger disk is needed too (T-3821-plan.md): bring Anita the exact price and steps before about January 5.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
+- T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit
+  - Context: Found 12-29 (notes/T-5520.md): one player's game is at 3.81 of 4 MiB, up 0.24 in two days. Past the limit the account save stops. The game's cap (cloud.ts) and the server's (MaxTwSaveBytes) must move together, or old region money days be trimmed.
+  - Goal: Long games keep saving to the account
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
