@@ -35,7 +35,7 @@ import { linesCalculating } from "../game/lineFigures";
 import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
-import { hoverPick, lineSlop2, SLOP_PX, topSeg } from "./pick";
+import { hoverOnly, hoverPick, lineSlop2, SLOP_PX, topSeg } from "./pick";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
@@ -499,12 +499,12 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
     placeMapTag(tag, box, px, py, isBuildTool(tool.peek()), rect ?? undefined);
     shown = true;
   };
-  const update = () => {
+  const update = () => hoverOnly(() => {
     if (!at) return hide();
     const t = timed("hover.track", () => tipAt(at![0], at![1]));
     if (t) show(t, at[0], at[1]);
     else hide();
-  };
+  });
 
   // On the container, not MapLibre's events: capacity tags and handles are DOM targets above the
   // canvas that MapLibre does not hear, and they must hide the tag too.

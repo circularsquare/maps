@@ -74,7 +74,7 @@ import { cityOverview } from "./map/intercityView";
 import { msaaHere, Overlay } from "./map/overlay";
 import { slotLines } from "./map/trackStrokes";
 import { pointAlong } from "./map/stationSnap";
-import { badgeAt, carryGrids, pick, SLOP_PX, trackAt } from "./map/pick";
+import { badgeAt, cacheableHover, carryGrids, hoverOnly, pick, SLOP_PX, trackAt } from "./map/pick";
 import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
@@ -341,10 +341,10 @@ setTrackHider({
 /** A click on the commuter bubbles (T-097; set below once the demand views start). */
 let demandClick: ((x: number, y: number, add: boolean, under?: boolean) => Selection | undefined) | null = null;
 let demandHover: ((x: number, y: number) => string[] | null) | null = null;
-const overlay = new Overlay(map, renderer, () => {
+const overlay = new Overlay(map, renderer, (time) => {
   let sel = selection.peek();
   // a selected train that has turned at its terminal is followed onto its next trip (T-245)
-  const followed = followTrain(renderer, sel, clock.now());
+  const followed = followTrain(renderer, sel, time);
   if (followed !== sel) { rebaseFollow(followed); selection.value = sel = followed; }
   const d = display.peek();
   const n = renderer.net;
@@ -570,9 +570,9 @@ const netFirst = (x: number, y: number) => {
   if (cityOverview.peek()) return false;
   // a pointer move asks this several times (the tag, the cursor, the track tag): one pick serves them
   const t = performance.now();
-  if (netFirstAt.x === x && netFirstAt.y === y && t - netFirstAt.t < 8) return netFirstAt.hit;
+  if (cacheableHover() && netFirstAt.x === x && netFirstAt.y === y && t - netFirstAt.t < 8) return netFirstAt.hit;
   const hit = NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "") || !!badgeAt(overlay, x, y);
-  netFirstAt = { x, y, t, hit };
+  if (cacheableHover()) netFirstAt = { x, y, t, hit };
   return hit;
 };
 hoverAbove.at = (x, y) => onMark(x, y) || !!routeMarks.hoverAt(x, y) || buildAbove(x, y) || netFirst(x, y) || !!prevAbove?.(x, y);
@@ -848,8 +848,7 @@ for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) =>
 }, true);
 window.addEventListener("blur", () => modifierMove());
 document.addEventListener("mouseleave", () => modifierMove());
-map.on("mousemove", hoverMap);
-function hoverMap(e: MapMouseEvent) {
+const hoverMap = (e: MapMouseEvent) => hoverOnly(() => {
   if (e.originalEvent.buttons) return; // dragging the map: no hover
   if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
   tools.hoverMouse = e.originalEvent;
@@ -886,7 +885,8 @@ function hoverMap(e: MapMouseEvent) {
   const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y) ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
   // (written only when it changes: a style write each mouse move costs a restyle)
   if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
-}
+});
+map.on("mousemove", hoverMap);
 // The focused control's own keys stay with it: all of them in a text field, the arrows, Enter and
 // Space in a select (game/keys.ts, T-183, the same rule as the search box's "/").
 releaseSelectsAfterMousePick();

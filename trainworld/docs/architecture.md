@@ -91,9 +91,9 @@ Web first, so it can be shared as a link.
   eight), so a carry costs the runs and that edit's segments, never a pass over every segment.
   A level is carried when a pick first asks for it. One not asked for before the next edit is built anew, since
   the older network's arrays are rewritten by then. Whole pick levels build in timer slices sharing about 4 ms per task.
-  After a load or re-anchor the previous
-  levels warm first, or the coarsest on a fresh load. Until the requested level is ready, picks use the nearest
-  completed coarser level or scan the segments. Snap grids build synchronously because some readers need
+  The search radius sets the first level to build, defaulting to the coarsest. Picks can also use a completed
+  level one step finer or any coarser level. While a suitable grid builds, hovers skip that network stroke set
+  and clicks scan it. Searches beyond the grid's range still scan. Snap grids build synchronously because some readers need
   immediate candidates for every mark.
 - The snap grids (`map/snapIndex.ts`) are the last ones with the edges and nodes an edit changed laid over them, found from the network's changed edges
   (`mergeNet`'s `edgeStep`, a patch's edges) and the worlds' diffs; past 4096 laid over, built whole.
@@ -456,7 +456,8 @@ Web first, so it can be shared as a link.
 - **Staying in step with the basemap** [notes/T-015.md, notes/T-075.md]: an empty MapLibre
   custom layer hands over the camera matrix on every frame MapLibre draws, and the overlay is drawn
   right there with the same matrix; our own frame loop drives the overlay only for the clock and
-  skips duplicate draws when MapLibre has a frame queued.
+  skips duplicate draws when MapLibre has a frame queued. The map and station snapshot share the display
+  frame's game time. Train picks and tags use the last picture, while timers, sound and money use live time.
 - **Flat map or globe** ([Globe](ui-map.md#globe)): the camera handed over is
   `map/gl.ts` `Camera`, from the custom layer's `defaultProjectionData`: the flat map's matrix
   (Mercator 0..1 to clip space) and, while MapLibre draws its globe (out to zoom 12), the globe's
@@ -514,8 +515,8 @@ Web first, so it can be shared as a link.
   and speed (within 10 km/h) is cut to the Douglas-Peucker points at 0.25 device px of the band's
   top zoom, each merged segment carrying its first segment's values (the demand widths and traffic
   marks gathered by that index). A copy is made after the first draw that needs it, in 8 ms slices
-  between frames once the runs' significance is worked out (likewise in slices), one band at a time;
-  the full set supplies the strokes until then. For edits see `carryLod` above.
+  between frames once the runs' significance is worked out (checking the deadline every eight runs), one band at a time.
+  The full set supplies the strokes until then. For edits see `carryLod` above.
   From zoom 7, even the first draw uses only chunks whose box may show (48 CSS px out, the visibility test
   below), in order, so which line is drawn over which stays the same. A copy has
   its own boxes. The first draw that needs the full set's boxes builds them, reusing unchanged chunks

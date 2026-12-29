@@ -5,6 +5,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { DISC } from "../workers/commutersProtocol";
 import { toLocal, unitPerPxAt, type Anchor } from "./geo";
 import { hoverHeld } from "../game/blurHold";
+import { hoverOnly } from "./pick";
 import { restHolds } from "./hoverRest";
 import { bubblePad, setPointerDisc, type DiscHit } from "./hovered";
 import { placeMapTag } from "./labelLayout";
@@ -124,7 +125,7 @@ export function startHover(map: MlMap) {
     last = "";
     setPointerDisc(null);
   };
-  const show = (e: MouseEvent, px: number, py: number) => {
+  const show = (e: MouseEvent, px: number, py: number) => hoverOnly(() => {
     at = { e, px, py };
     if (restHolds(px, py)) return; // on the way to the resting hover's list (T-732)
     if (e.buttons) return hide();
@@ -138,7 +139,7 @@ export function startHover(map: MlMap) {
     }
     tag.style.display = "";
     placeMapTag(tag, map.getContainer(), px, py);
-  };
+  });
   redoHover = () => { if (at && tag.style.display !== "none") show(at.e, at.px, at.py); };
   // after the move's other handlers, so a build tool's tag is up to date (main.ts, T-526)
   map.on("mousemove", (e) => queueMicrotask(() => show(e.originalEvent, e.point.x, e.point.y)));

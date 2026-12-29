@@ -87,6 +87,13 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 10));
   CellLevels.after(lv, () => box, 0);
 }
 
+// docs/architecture.md "Drawing and picking"
+{
+  const max = CELL_SIDES[CELL_SIDES.length - 1] / 2;
+  assert(CellLevels.levelFor(max) >= 0 && CellLevels.levelFor(max + 1) < 0, "only supported reaches can wait");
+  assert(CellLevels.levelFor(-1) < 0 && CellLevels.levelFor(NaN) < 0, "invalid reaches never wait");
+}
+
 // 3. CellLevels.after queues all levels (nearest reach first, coarsest first without reach) and finishes them all.
 {
   const a = CellLevels.after(undefined, () => box, count, CELL_SIDES[1] / 2);

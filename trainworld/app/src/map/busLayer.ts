@@ -569,6 +569,7 @@ export class BusLayer {
   private linkSrc: LinkSource[] = [];
   private byId = new Map<number, BusSource>();
   private built: Built | null = null;
+  get pickSegments() { return this.built?.seg; }
   /** the build the GPU holds */
   private onGpu: Built | null = null;
   private last: Drawn | null = null;

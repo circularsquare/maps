@@ -209,3 +209,25 @@ for (const back of [false, true]) {
     assert(r.seg === rows[q][3] && Math.abs(r.metres) < 0.01, `sample ${q} past a sharp S ${back ? "b to a" : "a to b"}: segment ${r.seg}, ${r.metres} m off`));
 }
 console.log(`ok: ${kinds.length} track kinds' slots touch; ${traffic} Traffic view bands fill their slots; trains read their stroke either way`);
+
+// docs/architecture.md "Frame loop and the draw caches"
+{
+  const count = 80, band = newBand(count), places = new Int16Array((count + 1) * PLACE_STRIDE);
+  const s = { count, band, places, seg: new Float32Array(count * 4), colour: new Uint32Array(count),
+    edge: new Uint32Array(count), stretch: new Float32Array(count), level: new Float32Array(count),
+    flags: new Float32Array(count), dist: new Float32Array(count) };
+  const speed = new Float32Array(count), whole = new Float32Array(count), sliced = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    s.seg.set([i, 0, i + 1, 0], i * 4);
+    for (const side of [0, 1]) writePlace(band, i, side, i + side);
+    places[i * PLACE_STRIDE] = (i % 2) * PLACE_SCALE;
+    speed[i] = 20 * (Math.floor(i / 2) % 2);
+  }
+  significance(s, speed, whole);
+  for (let a = 0; a < count;) {
+    const b = significance(s, speed, sliced, a, -Infinity);
+    assert(b > a && b - a <= 8 * 2, "expired budget yields within eight two-segment runs");
+    a = b;
+  }
+  assert(whole.some(Number.isFinite) && whole.every((v, i) => v === sliced[i]), "resuming preserves placed line errors and speed breaks");
+}

@@ -336,11 +336,15 @@ export class CellLevels {
     return dropped;
   }
 
+  static levelFor(reach: number) {
+    return reach >= 0 ? CELL_SIDES.findIndex((side) => 2 * reach <= side) : -1;
+  }
+
   static after(old: CellLevels | undefined, box: Boxes, count: number, reach?: number): CellLevels {
     const out = new CellLevels(box, count);
     old?.retire();
     if (!count) return out;
-    const found = reach !== undefined && reach >= 0 ? CELL_SIDES.findIndex((side) => 2 * reach <= side) : -1;
+    const found = reach === undefined ? -1 : CellLevels.levelFor(reach);
     const start = found >= 0 ? found : CELL_SIDES.length - 1;
     let rank = 0;
     out.queue(start, rank++);
@@ -353,8 +357,8 @@ export class CellLevels {
 
   /** Nearest built level: exact, one step coarser or finer (8x sides -> at most 9x9 cells), else any coarser. */
   for(reach: number): Grid | null {
-    const L = CELL_SIDES.findIndex((side) => 2 * reach <= side);
-    if (L < 0 || !(reach >= 0)) return null;
+    const L = CellLevels.levelFor(reach);
+    if (L < 0) return null;
     const had = this.level(L);
     if (had) return had;
     if (this.now) return (this.levels[L] = CellIndex.whole(this.boxes, this.count, CELL_SIDES[L]));
