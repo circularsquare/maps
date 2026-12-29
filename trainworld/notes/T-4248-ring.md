@@ -81,3 +81,9 @@ real joint has one place, however far away or complicated. The only joint with t
 
 First step of the later task: recount with this rule. Before it ships: a line all the way round the Earth, run with the cut in two different places,
 has the same riders (Anita asked on 12-29 whether passengers can cross the cut).
+
+## Settled with Anita (12-29, through the track lead)
+
+A network can go all the way round the Earth; one line doesn't have to ("i just want peoples *networks* to be able to go around the entire world").
+So nothing crosses the cut, and the gap may be as short as a walk between two stations: track ends at a station on each side, riders change on foot.
+The full ring for one line and the hidden joint above are dropped. The count for the short gap: notes/T-4248-walk-gap.md.
