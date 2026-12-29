@@ -1373,11 +1373,13 @@ impl TrackApi {
         // a leg's station is a platform of its own: no pick on the other leg (T-4749)
         let one_side = side < 2 || self.w.net.leg_stop(station);
         if !d.exact && !on_line {
-            let pinned = |net: &Network, base: &Runs| -> Vec<LineData> {
+            // (on the line `base`, whose waypoints lie among these stops already)
+            let pinned = |net: &Network, base: &LineData| -> Vec<LineData> {
                 (0..2)
                     .filter_map(|r| {
-                        let idx = base[r].iter().position(|s| s.node == station)?;
-                        let mut c = base.clone();
+                        let runs = base.circuit.runs();
+                        let idx = runs[r].iter().position(|s| s.node == station)?;
+                        let mut c = runs.clone();
                         let closing = lap_start(&c[r], idx);
                         c[r][idx].pin_to(station, side, place_opt);
                         if closing {
@@ -1390,14 +1392,14 @@ impl TrackApi {
                                 c[r][idx].one = true;
                             }
                         }
-                        Some(with_runs(net, &d, c))
+                        Some(with_runs(net, base, c))
                     })
                     .collect()
             };
             let everywhere = |a: &Self, station_cut_off: bool| -> Result<Vec<LineData>, PlatReach> {
                 let places = super::stop_places::StopPlaces::new(&a.w.net, id, &d, station, &cx);
                 places.cut_off.set(station_cut_off);
-                Ok(places.all().ok_or(PlatReach::NoRoute)?.iter().flat_map(|line| pinned(&a.w.net, line.circuit.runs())).collect())
+                Ok(places.all().ok_or(PlatReach::NoRoute)?.iter().flat_map(|line| pinned(&a.w.net, line)).collect())
             };
             if cut_off {
                 // (trains may still get to another platform of the station)
@@ -1407,7 +1409,7 @@ impl TrackApi {
             let net = &self.w.net;
             for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
                 let runs = p.runs(net, id, &d, station, &cx).ok_or(PlatReach::NoRoute)?;
-                if let Some(best) = self.pick_best_runs(id, &d, pinned(net, &runs), left_out) {
+                if let Some(best) = self.pick_best_runs(id, &d, pinned(net, &with_runs(net, &d, runs)), left_out) {
                     return Ok((best, EditKind::Add, true));
                 }
                 if net.hover.paused() {
@@ -1420,8 +1422,11 @@ impl TrackApi {
             let cands = match self.stop_pick(id, &d, station, &cx, &[], true).ok_or(PlatReach::NoRoute)? {
                 Ok(pick) => {
                     let at = match pick.routed {
-                        Some(routed) => super::stop_places::filled_in(&self.w.net, id, &d, &routed.stops, &cx).ok_or(PlatReach::NoRoute)?,
-                        None => pick.line.circuit.runs().clone(),
+                        Some(routed) => {
+                            let runs = super::stop_places::filled_in(&self.w.net, id, &d, &routed.stops, &cx).ok_or(PlatReach::NoRoute)?;
+                            LineData { circuit: routed.circuit.with_runs(&self.w.net, runs), ..d.clone() }
+                        }
+                        None => pick.line,
                     };
                     if let Some(best) = self.pick_best_runs(id, &d, pinned(&self.w.net, &at), left_out) {
                         return Ok((best, EditKind::Add, true));
@@ -1431,7 +1436,7 @@ impl TrackApi {
                     }
                     everywhere(self, false)?
                 }
-                Err(all) => all.iter().flat_map(|line| pinned(&self.w.net, line.circuit.runs())).collect(),
+                Err(all) => all.iter().flat_map(|line| pinned(&self.w.net, line)).collect(),
             };
             return quickest(self, &cands);
         }
