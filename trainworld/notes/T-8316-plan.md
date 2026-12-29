@@ -33,9 +33,9 @@ For deterministic proof, hold the fake `inSums` promise at line 144 for the firs
 
 ## Production files
 
-None.
+No game code; the test only:
 
-Test file — `trainworld/app/src/workers/demandKept.test.ts`
+- `trainworld/app/src/workers/demandKept.test.ts`
 
 Read-only review. No files changed or tests run.
 
