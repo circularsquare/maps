@@ -365,6 +365,7 @@ fn bus_stop_ids(a: &TrackApi, l: u32, x: f64) -> Vec<u32> {
 /// T-8198: shift click puts a stop on for one direction, then on that stop goes the way out, the way back, both.
 #[test]
 fn shift_click_makes_a_bus_stop_serve_one_direction() {
+    use crate::track::net::{pack_only, ALIGHT_ONLY, BOARD_ONLY};
     const NO: u32 = u32::MAX;
     let turn = |a: &mut TrackApi, b: u32, x: f64, y: f64, as_shown: u8| {
         assert_eq!(a.bus_stop_turn(b, x, y), as_shown, "at {x}, {y}");
@@ -579,14 +580,9 @@ fn shift_click_makes_a_bus_stop_serve_one_direction() {
     assert_eq!(a.set_bus_stop(b, 4000.0, 0.0, false), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 2000.0, 0.0, false), 0, "{}", a.issues());
     assert_eq!((a.bus_stop_turn(b, 1000.0, 0.0), degrees_at(&a, b, 1000.0, 0.0)), (0, vec![None]));
-}
 
-/// T-8198: two stops for opposite directions that come to be at one point of the road are one stop for both ways.
-#[test]
-fn opposite_bus_stops_at_one_point_are_one_stop_both_ways() {
-    const NO: u32 = u32::MAX;
-    let west = std::f64::consts::PI;
-    // facing each other on roads 20 m apart, and the route drawn again out and back over one street
+    // two stops for opposite directions that come to be at one point of the road are one stop for both ways: facing each
+    // other on roads 20 m apart, and the route drawn again out and back over one street
     let mut a = api();
     let loop_of = |apart: f64| { let mut r = out_round_and_back(apart); r[19] = 0.0; r };
     let b = by_hand(&mut a, &loop_of(20.0));
@@ -614,7 +610,7 @@ fn opposite_bus_stops_at_one_point_are_one_stop_both_ways() {
     assert_eq!(degrees_at(&a, b, 1025.0, 0.0), vec![Some(0), Some(180)]);
     let out_back = ways(&a, b);
     assert_eq!(out_back.len(), 2, "{out_back:?}");
-    for (id, run, kind) in [(out_back[0].0, 0, crate::track::net::BOARD_ONLY), (out_back[1].0, 1, crate::track::net::ALIGHT_ONLY)] {
+    for (id, run, kind) in [(out_back[0].0, 0, BOARD_ONLY), (out_back[1].0, 1, ALIGHT_ONLY)] {
         assert_eq!(a.set_stop_only(b, id, run, kind), 0, "{}", a.issues());
     }
     assert_eq!(a.add_route(&[0.0, 0.0, 500.0, 60.0, 0.0, 0.0, 0.0, 1500.0, 60.0, 0.0], &[], 2, false), 0, "{}", a.issues());
@@ -624,14 +620,9 @@ fn opposite_bus_stops_at_one_point_are_one_stop_both_ways() {
     assert_eq!(stops(&a, b).iter().filter(|c| c[0] as u32 == st).count(), 1);
     assert_eq!(a.line_stop_runs(b), Vec::<u32>::new(), "buses both ways stop at the station");
     assert!(ways(&a, b).is_empty());
-}
 
-/// T-8198: a boarding-only setting is kept per run, so a stop that turns takes it to the run that now stops there, and so does
-/// a line drawn again from its other end.
-#[test]
-fn a_boarding_mark_goes_with_its_bus_stop_to_the_other_run() {
-    use crate::track::net::{pack_only, ALIGHT_ONLY, BOARD_ONLY};
-    const NO: u32 = u32::MAX;
+    // a boarding-only setting is kept per run, so a stop that turns takes it to the run that now stops there, and so does a line
+    // drawn again from its other end
     let (ahead, reversed) = ([0.0, 0.0, 1.0, 4000.0, 0.0, 1.0], [4000.0, 0.0, 1.0, 0.0, 0.0, 1.0]);
     for station in [false, true] {
         let mut a = api();
