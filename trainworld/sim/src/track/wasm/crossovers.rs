@@ -303,16 +303,28 @@ impl TrackApi {
         let old_xos = if enabled && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let from = self.w.net.edit_from(id);
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
+        let before = self.w.net.line_ok(id).then(|| self.w.net.line_runs(id).clone()).unwrap_or_default();
         let Some(base_inv) = base_inv else {
+            let sent = base_ops.last().cloned();
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
+            if let (true, true, Some(Op::Line { data: Some(data), .. })) = (is_rail && !enabled, !removal, sent) {
+                if let Some(why) = self.offer_way_to_platform(id, &base_op, PendingLineEdit::Line { id, data, allow_dup }, from, &before) {
+                    return Err(why);
+                }
+            }
             return self.commit_turnback_op(id, base_op, kind);
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], from, ..Laid::default() };
         let no_room = self.lay_edit(id, refuse_room, &mut laid, seed).err();
         let still_empty = self.w.net.line_path(id).is_empty();
+        let no_way = if removal { None } else { self.lit_without_way(id, &before) };
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
+        if let Some(station) = no_way {
+            self.release(&laid.nodes, &laid.edges);
+            return Err(Issue::NoRoomForCrossovers { line: id, from: station, to: station });
+        }
         let short_room = match no_room {
             Some(LayErr::Refused(from, to)) => {
                 self.release(&laid.nodes, &laid.edges);
@@ -358,6 +370,25 @@ impl TrackApi {
                 res
             }
         }
+    }
+
+    /// With turnbacks off, a platform added at a line's end that trains have no way in or out of gets an offer of the
+    /// crossovers it needs: `NeedCrossovers`, or `NoRoomForCrossovers` where they don't fit. None where it needs none.
+    fn offer_way_to_platform(&mut self, id: u32, base_op: &Op, edit: PendingLineEdit, from: EditFrom, before: &crate::track::runs::Runs) -> Option<Issue> {
+        let inv = self.w.sketch(base_op.clone(), false).ok()?;
+        let Some(station) = self.lit_without_way(id, before) else {
+            self.w.unsketch(inv);
+            return None;
+        };
+        let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
+        self.ensure_terminal_scissors(id, false, View::Planned, &mut laid);
+        let fits = self.lit_without_way(id, before).is_none() && laid.specs.len() == laid.singles.len();
+        let price = self.price_laid(&mut laid, fits);
+        if !fits {
+            return Some(Issue::NoRoomForCrossovers { line: id, from: station, to: station });
+        }
+        self.set_offer(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None });
+        Some(Issue::NeedCrossovers { line: id })
     }
 
     /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one

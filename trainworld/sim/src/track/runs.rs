@@ -248,6 +248,12 @@ impl RunStop {
             self.side = EXACT_ONLY;
         }
     }
+    /// The player's choice of the platforms `keys`, at least one, for a line's end.
+    pub(crate) fn pick(&mut self, keys: u16) {
+        let place = self.place.filter(|&p| keys & bit(p) != 0).unwrap_or(keys.trailing_zeros() as u8);
+        self.pin_to(self.node, self.side, Some(place));
+        self.light(keys);
+    }
     /// Whether platform `p` is in the stop's list.
     pub(crate) fn lights(&self, p: u8) -> bool { self.lit & bit(p) != 0 }
     /// Its platforms, a bit per key: its list, else the one it has.
@@ -256,8 +262,6 @@ impl RunStop {
     pub(crate) fn any_place(&self, ok: impl Fn(u8) -> bool) -> bool {
         self.keys() == 0 || (0..u16::BITS as u8).any(|p| self.keys() & bit(p) != 0 && ok(p))
     }
-    /// How the app reads who chose the platform: 0 the game, 1 the player, 2 a list.
-    pub(crate) fn pin_code(&self) -> u8 { if self.lit != 0 { 2 } else { self.pin as u8 } }
     #[cfg(test)]
     pub(crate) fn check_list(&self) {
         let fits = self.place.map_or(self.side == EXACT_ONLY, |p| self.lights(p));
