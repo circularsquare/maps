@@ -1001,11 +1001,7 @@ impl TrackApi {
         if !CycleInput::on_track_with(&self.w.net, l, &mut d, out.with_laid(view), first) {
             return false;
         }
-        let op = Op::Line { id: l, data: Some(d) };
-        let Ok(inv) = self.w.sketch(op.clone(), false) else { return false };
-        out.sketched.push(inv);
-        out.ops.push(op);
-        true
+        self.sketch_line(l, d, out)
     }
 
     /// Whether existing cycle `cy` of line `l` already has what each of its turns at a Terminal needs (`need_met`), so
@@ -1074,7 +1070,10 @@ impl TrackApi {
             // A broken line leaves no part of a set of crossovers behind.
             self.unlay_to(out, before);
         }
-        if !had_path && !self.w.net.line_path(l).is_empty() {
+        // (a crossover laid above can also take a new end off the platforms it was given)
+        let routed = !self.w.net.line_path(l).is_empty();
+        let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, out);
+        if routed && (picked || !had_path) {
             let before_sc = out.singles.len();
             self.terminal_scissors(l, built, false, view, out, &mut known);
             if out.singles.len() > before_sc {
@@ -1099,7 +1098,7 @@ impl TrackApi {
     }
 
     /// The seconds of line `l`'s stored round trip, where it runs.
-    fn round_trip_s(&self, l: u32, laid: &Laid) -> Option<f64> {
+    pub(in crate::track::wasm) fn round_trip_s(&self, l: u32, laid: &Laid) -> Option<f64> {
         let net = &self.w.net;
         let d = net.line_data(l).filter(|_| self.runs_join(l))?;
         let inp = CycleInput::of(net, l, &d, laid.see(net, &d))?;
@@ -1137,6 +1136,9 @@ impl TrackApi {
     /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
     /// turn while it runs, and gets the crossover it will need once the station is constructed.
     pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
+        if !self.w.net.line_path(l).is_empty() {
+            self.pick_free_platforms(l, laid);
+        }
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
         let (mut seed, mut res) = (seed, Ok(()));
@@ -1408,7 +1410,7 @@ impl TrackApi {
     }
 
     /// The runs of line `l` that arrive at and leave its end at `station`.
-    fn end_runs(&self, l: u32, station: u32) -> [Vec<PathEntry>; 2] {
+    pub(in crate::track::wasm) fn end_runs(&self, l: u32, station: u32) -> [Vec<PathEntry>; 2] {
         let net = &self.w.net;
         let runs = [net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default()];
         let r = usize::from(!runs[0].last().is_some_and(|&p| net.path_nodes(p).1 == station));

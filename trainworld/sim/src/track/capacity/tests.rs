@@ -1421,13 +1421,21 @@ fn overlapping_platform_sets_share_their_union() {
     let mut s = crate::track::wasm::test_util::scenes::four_track();
     assert_eq!(s.a.remove_line(s.express), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
+    // (with the crossovers between the outer tracks there, the other line's trains get to the platforms this one leaves free)
+    crate::track::wasm::test_util::set_end(&mut s.a, s.local);
+    for _ in 0..2 {
+        assert_eq!(s.a.platform_stop(s.local, s.st_c, 0, 0), 0, "{}", s.a.issue_text());
+    }
     let other = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(other, &[s.st_a, s.st_c], 4, 2, 1, 0, 0, "Other".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     s.a.w.settle_owed();
     let net = &s.a.w.net;
     let mut lines = s.a.w.svc.lines.clone();
     let own = [s.local, other].map(|l| lines[l as usize].ends[0].arrival_key);
     assert_ne!(own[0], own[1], "each comes in on a platform of its own");
+    let end = |l: u32| net.line_runs(l)[0].last().unwrap().keys();
+    assert_eq!((end(s.local), end(other)), (0b1000, 0b11), "the later line has the two free ones side by side");
     let track = net.piece_tracks(net.home_of(s.st_c).unwrap().0).find(|&t| !own.contains(&Some(net.track(t).key))).unwrap();
     let way = AltWay { entries: vec![], join_idx: 0, join_off: None };
     for l in [s.local, other] {
@@ -1568,8 +1576,10 @@ fn t7000_quad_end_counts_its_own_platforms() {
     crate::track::wasm::test_util::light_all_ends(&mut s.a);
     let local_arr_key = s.a.w.svc.lines[s.local as usize].ends[0].arrival_key.expect("Local arrival key at C");
     let end_p = *s.a.w.net.line_runs(picked)[0].last().unwrap();
-    if end_p.place != Some(local_arr_key) {
-        assert_eq!(s.a.platform_stop(picked, s.st_c, end_p.side as u32, local_arr_key as u32), 0, "{}", s.a.issue_text());
+    // (a click on it where it isn't lit, then one on each other platform that is)
+    let others = (0..4).filter(|&p| p != local_arr_key && end_p.lights(p));
+    for p in Some(local_arr_key).filter(|&p| !end_p.lights(p)).into_iter().chain(others) {
+        assert_eq!(s.a.platform_stop(picked, s.st_c, end_p.side as u32, p as u32), 0, "{}", s.a.issue_text());
     }
     assert_eq!(s.a.set_line_exact(picked, true), 0, "{}", s.a.issue_text());
     s.a.w.settle_owed();

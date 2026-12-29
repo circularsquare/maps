@@ -2,7 +2,7 @@
 //! Every stop edit builds `Runs` and commits through `commit_runs` (or `plan_removal_ops` for atomic delete batches).
 
 use super::click_path::{put_tail, Adds, DryClick};
-use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
+use super::crossovers::{CycleInput, EditKind, Laid, PendingLineEdit, PlacerOutcome};
 use super::slot_price::{choose_runs, choose_runs_where, Price};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
@@ -734,6 +734,139 @@ pub(in crate::track) struct CommitKey {
 pub(in crate::track) enum CommitOutcome {
     Refused { res: Result<u32, PlatReach>, issues: Vec<Issue> },
     Accepted { op: Op, placed: Vec<(u32, u32)> },
+}
+
+/// The most seconds free platforms at a line's new end may add to its round trip.
+const FREE_PLATFORMS_S: f64 = 60.0;
+/// The most routes searched to put one new end on free platforms.
+const FREE_PLATFORM_TRIES: usize = 3;
+
+impl TrackApi {
+    /// Put each end that line `l`'s edit gave it (`EditFrom::turned`) on the platforms fewest other lines use, two side by
+    /// side at a Terminal. A platform the player picked stays. Called once the line has a route, before crossovers are laid for
+    /// its platforms. Whether any end was given a list.
+    pub(super) fn pick_free_platforms(&mut self, l: u32, laid: &mut Laid) -> bool {
+        let from = laid.from.clone();
+        let new = |net: &Network, r: usize| net.line_runs(l)[r].last().is_some_and(|s| from.gave_end(s));
+        if !(0..2).any(|r| new(&self.w.net, r)) {
+            return false;
+        }
+        let was = laid.ops.len();
+        let limit = self.round_trip_s(l, laid).map(|s| s + FREE_PLATFORMS_S);
+        for r in 0..2 {
+            let Some((limit, choices)) = limit.filter(|_| new(&self.w.net, r)).and_then(|s| Some((s, self.free_platforms(l, r)?))) else { continue };
+            let mut tries = 0;
+            for (keys, has_own) in choices {
+                if has_own {
+                    self.light_end(l, r, keys, laid);
+                    break;
+                }
+                tries += 1;
+                if tries <= FREE_PLATFORM_TRIES && self.move_end(l, r, keys, limit, laid) {
+                    break;
+                }
+            }
+        }
+        laid.ops.len() > was
+    }
+
+    /// A second platform for each end of the rail lines at `stations`, whose Terminal is sketched, that the player picked
+    /// none for: the one beside its own that fewest other lines use. No line leaves the platform it has.
+    pub(super) fn second_platforms(&mut self, stations: &[u32]) -> Vec<Op> {
+        let mut laid = Laid::default();
+        for l in self.rail_lines().collect::<Vec<_>>() {
+            for r in 0..2 {
+                let auto = |s: &RunStop| !s.is_pinned() && s.lit.count_ones() < 2 && stations.contains(&s.node);
+                if !self.w.net.line_runs(l)[r].last().is_some_and(auto) {
+                    continue;
+                }
+                if let Some((keys, _)) = self.free_platforms(l, r).and_then(|all| all.into_iter().find(|x| x.1)) {
+                    self.light_end(l, r, keys, &mut laid);
+                }
+            }
+        }
+        self.unsketch_laid(&mut laid);
+        laid.ops
+    }
+
+    /// The platforms the end of line `l`'s run `r` can have, best first, and whether its own is among them: each two side by
+    /// side at a Terminal, else each one. Fewest other lines, then fewest ways in or out lacking, then two of one island,
+    /// then nearest its own. Where the game lays no crossovers, only those with a way in and out.
+    fn free_platforms(&self, l: u32, r: usize) -> Option<Vec<(u16, bool)>> {
+        let net = &self.w.net;
+        if net.line_loop(l) == crate::track::net::LoopKind::Circle {
+            return None;
+        }
+        let station = net.line_runs(l)[r].last()?.node;
+        let line = self.end_runs(l, station);
+        let arrive = *line[0].last().filter(|&&p| net.path_nodes(p).1 == station)?;
+        let (need, side) = (net.turn_need(arrive)?, net.arrive_side(arrive)?);
+        let recs = &net.edge_recs[need.edge as usize];
+        let mut plats: Vec<(usize, u8, _)> = net
+            .piece_tracks(need.edge)
+            .filter_map(|t| Some((recs.slot_of(net.track(t).key)? as usize, net.arrive_place(station, side, t)?, t)))
+            .collect();
+        plats.sort_unstable_by_key(|x| x.0);
+        let own = plats.iter().find(|x| x.0 == need.slot_in)?.1;
+        let users = net.place_users(station, l);
+        let tracks: Vec<_> = plats.iter().map(|x| x.2).collect();
+        let ways = net.turn_ways(station, &tracks, [&line[0], &line[1]], crate::track::net::View::Planned);
+        let lacks: Vec<usize> = plats.iter().zip(ways).map(|(x, w)| if x.1 == own { 0 } else { w.iter().filter(|w| w.is_none()).count() }).collect();
+        let faces = super::across::wedge::island_slots(net, need.edge, net.node_platforms(station).filter_map(|x| x.1.at()), true);
+        let faces = |slot: usize, side: u16| faces.iter().any(|x| x.0 == slot && x.1 & side != 0);
+        let one_island = |i: usize, j: usize| i + 1 == j && faces(i, crate::track::net::FACE_RIGHT) && faces(j, crate::track::net::FACE_LEFT);
+        let choices = |n: usize| {
+            let mut out: Vec<_> = (0..(plats.len() + 1).saturating_sub(n))
+                .filter(|&i| self.turnbacks_enabled() || lacks[i..i + n].iter().all(|&k| k == 0))
+                .map(|i| {
+                    let set = &plats[i..i + n];
+                    let sum = |of: &dyn Fn(usize) -> usize| (i..i + n).map(of).sum::<usize>();
+                    let near = set.iter().map(|x| x.0.abs_diff(need.slot_in)).min();
+                    let rank = (sum(&|k| users[plats[k].1 as usize]), sum(&|k| lacks[k]), !one_island(set[0].0, set[n - 1].0), near);
+                    (rank, set.iter().fold(0, |keys, x| keys | 1u16 << x.1), set.iter().any(|x| x.1 == own))
+                })
+                .collect();
+            out.sort_by_key(|x| x.0);
+            out.into_iter().map(|x| (x.1, x.2)).collect::<Vec<_>>()
+        };
+        let pairs = if need.is_terminal { choices(2) } else { vec![] };
+        Some(if pairs.is_empty() { choices(1) } else { pairs })
+    }
+
+    /// List the platforms `keys`, its own among them, for the end of line `l`'s run `r`, whose trains keep their way.
+    fn light_end(&mut self, l: u32, r: usize, keys: u16, laid: &mut Laid) {
+        if keys.count_ones() < 2 {
+            return;
+        }
+        let Some(mut d) = self.w.net.line_data(l) else { return };
+        d.circuit.change_stop(r, d.circuit.runs()[r].len() - 1, |s| s.light(keys));
+        self.sketch_line(l, d, laid);
+    }
+
+    /// Route line `l` to the platforms `keys` at the end of its run `r`, in under `limit` seconds. Whether it could.
+    fn move_end(&mut self, l: u32, r: usize, keys: u16, limit: f64, laid: &mut Laid) -> bool {
+        let net = &self.w.net;
+        let Some(mut d) = net.line_data(l) else { return false };
+        let last = d.circuit.runs()[r].len() - 1;
+        d.circuit.change_stop(r, last, |s| {
+            s.put(s.node, ONLY, None);
+            s.light(keys);
+        });
+        // (as the player's list for the search, which looks for no way without it then)
+        let mut asked = d.clone();
+        asked.circuit.change_stop(r, last, |s| s.pin = crate::track::runs::Pin::Pinned);
+        let Some(cy) = CycleInput::route_under(net, l, &asked, laid.see(net, &asked), limit).0 else { return false };
+        let there = CycleInput::put_on(net, &mut d, cy.runs) && d.circuit.runs()[r].last().is_some_and(|s| s.lit == keys);
+        there && self.sketch_line(l, d, laid)
+    }
+
+    pub(super) fn sketch_line(&mut self, id: u32, d: LineData, laid: &mut Laid) -> bool {
+        let op = Op::Line { id, data: Some(d) };
+        let Ok(inv) = self.w.sketch(op.clone(), false) else { return false };
+        laid.sketched.push(inv);
+        laid.ops.push(op);
+        true
+    }
 }
 
 /// The same post-split line is returned unrouted when no cycle closes on existing track, or with `near` no near one

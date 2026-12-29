@@ -297,15 +297,20 @@ impl Network {
     /// lays those in blueprint while the player edits stops and builds them after.
     pub fn edit_from(&self, l: u32) -> EditFrom {
         // (a one-way loop with no path would count as constructed)
-        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_broken[l as usize] || self.line_path(l).is_empty() {
-            return EditFrom::default();
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
+            return EditFrom { turned: Some(vec![]), ..EditFrom::default() };
+        }
+        let turns = self.line_loop(l) != LoopKind::Circle;
+        let turned = Some(self.line_runs(l).iter().filter(|run| turns && run.len() > 1).filter_map(|run| Some(run.last()?.serves)).collect());
+        if self.line_broken[l as usize] || self.line_path(l).is_empty() {
+            return EditFrom { turned, ..EditFrom::default() };
         }
         let back = self.line_back[l as usize].iter().flat_map(|b| &b.path);
         let mut own: Vec<u32> = self.line_path(l).iter().chain(back).filter(|&&p| !self.entry_built(p)).map(|&p| path_edge(p)).collect();
         own.sort_unstable();
         own.dedup();
         own.retain(|&e| self.is_crossover_single(e));
-        EditFrom { running: self.runs_built(l, &own), own }
+        EditFrom { running: self.runs_built(l, &own), own, turned }
     }
 
     /// Whether piece `e` may be used by a built rail or tram trip (saving the line's own unbuilt crossovers `own`).

@@ -295,6 +295,7 @@ fn a_click_adds_a_platform_at_a_terminal() {
         let w = anchor_on_every_track(&mut a, e, 200.0);
         let l = line(&mut a, &[w, t]);
         assert_eq!(a.set_station_upgrade(&[t], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        set_end(&mut a, l);
         a.w.settle_owed();
         (a, l, t)
     };
@@ -736,7 +737,9 @@ fn t6543_only_turning_ends_with_extra_room() {
     assert_eq!(click(&mut a), 1, "without a Terminal the stop moves");
     assert_eq!(a.undo(), 0);
     assert_eq!(a.set_station_upgrade(&[w, b, d], crate::track::upgrades::TERMINAL, true), 0);
+    assert_eq!(click(&mut a), 1, "buying one lit both, and the click takes one off");
     assert_eq!(click(&mut a), 2, "with one the click adds");
+    assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
     assert_eq!(ends(&a), [true, false, false]);
     assert_eq!(a.set_stops(l, &[w, b, c, d, w]), 0);

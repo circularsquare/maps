@@ -259,6 +259,19 @@ impl TrackApi {
         }
     }
 
+    /// `cycle_on_track`, with the line's new ends on free platforms (`pick_free_platforms`) there is a way to.
+    fn free_ends_on_track(&mut self, id: u32, base_op: Op, from: &EditFrom) -> Op {
+        let base_op = self.cycle_on_track(id, base_op);
+        if matches!(&base_op, Op::Line { data: Some(d), .. } if !d.circuit.runs().iter().filter_map(|run| run.last()).any(|s| from.gave_end(s))) {
+            return base_op;
+        }
+        let Ok(inv) = self.w.sketch(base_op.clone(), false) else { return base_op };
+        let mut laid = Laid { sketched: vec![inv], from: from.clone(), ..Laid::default() };
+        self.pick_free_platforms(id, &mut laid);
+        self.unsketch_laid(&mut laid);
+        if laid.ops.is_empty() { base_op } else { Op::Batch(std::iter::once(base_op).chain(laid.ops).collect()) }
+    }
+
     pub(super) fn note_placed_turnbacks(&mut self, placed: Vec<(u32, u32)>) {
         if placed.is_empty() { return; }
         self.note_dry_placed(&placed);
@@ -306,7 +319,7 @@ impl TrackApi {
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let sent = base_ops.last().cloned();
-            let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
+            let base_op = if is_rail && !enabled { self.free_ends_on_track(id, base_op, &from) } else { base_op };
             if let (true, true, Some(Op::Line { data: Some(data), .. })) = (is_rail && !enabled, !removal, sent) {
                 if let Some(why) = self.offer_way_to_platform(id, &base_op, PendingLineEdit::Line { id, data, allow_dup }, from, &before) {
                     return Err(why);
@@ -983,6 +996,8 @@ impl TrackApi {
         laid.ops.push(line_op);
         if self.turnbacks_enabled() {
             let _ = self.lay_edit(id, false, &mut laid, None);
+        } else {
+            self.pick_free_platforms(id, &mut laid);
         }
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
