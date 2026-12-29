@@ -55,9 +55,7 @@ import {
 } from "./networkStations";
 import type { DrawnEdge, LineStrokes, NetPatch, NetworkBuffers, Strokes } from "./networkTypes";
 import { backPathOf } from "./runRows";
-import { fault } from "./selfTest";
 import { strokesOfPieces } from "./strokePost";
-import { patchSplits, splitsWhole, type SplitState } from "./terminalBays";
 
 export {
   cutEdgeLinks,
@@ -214,36 +212,20 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   /** no edge's row or points changed */
   const edgesSame = side === prevSide;
   netWork.side = !diff ? "whole" : edgesSame ? "kept" : "patched";
-  const { at: nodeEnds, edgeEnds } = side;
   // (T-4153: the nodes whose rows changed, came or went since the last finished build; null with none)
   const nodesNow = nodeChanges(cache.nodes?.rows, cache.nodes?.idx, s.nodes, cache.nodeSlots), nodeDiff = nodesNow.changed;
   const nodesSame = !!nodeDiff && !nodeDiff.size;
-  // T-3212: single track splits into two through a station; where it does, double track meets two
-  // (T-4153: worked out again only for the stations whose walks read a node or edge that changed)
-  const endsAtRows = (node: number) => nodeEnds.get(node)?.ids.map((id) => edgeEnds.get(id)!) ?? [];
-  const nodeAt = (id: number) => { const k = nodesNow.slots.get(id); return k === undefined || k >= nodesNow.idx.length ? -1 : nodesNow.idx[k]; };
-  let splitState: SplitState;
-  if (edgesSame && nodesSame && kept0?.split) splitState = kept0.split;
-  else if (kept0?.split && diff && nodeDiff) {
-    const redo = new Set<number>(nodeDiff), tch = side !== prevSide ? side.touched : undefined;
-    const rowMoved = new Set<number>(diff.rows);
-    for (const e of diff.removed) rowMoved.add(e.id);
-    const nodeMoved = (n: number) => nodeDiff.has(n) || !!tch?.has(n), edgeMoved = (e: number) => rowMoved.has(e);
-    if (fault !== "splits") for (const [id, sp] of kept0.split.by) if (!redo.has(id) && (sp.nodes.some(nodeMoved) || sp.edges.some(edgeMoved))) redo.add(id);
-    splitState = patchSplits(kept0.split, redo, (id) => { const i = nodeAt(id); return i >= 0 ? s.nodes[i] : undefined; }, endsAtRows, nodeAt);
-  } else splitState = splitsWhole(s.edges, s.nodes, { get: endsAtRows });
-  const splits = splitState.res;
-  lap("pre.counts+splits"); // i18n-ignore: diagnostics, not shown to players
+  lap("pre.counts"); // i18n-ignore: diagnostics, not shown to players
   yield;
   lapT = performance.now();
 
-  const eb = buildEdges(s, parts, speedParts, cache.edges, kept0, diff, side, splits);
+  const eb = buildEdges(s, parts, speedParts, cache.edges, kept0, diff, side);
   lap("edges.loop");
   yield;
   lapT = performance.now();
 
   const counts = { countsWas: cache.counts?.counts, counted: countsOf(cache.counts, s.lines) };
-  const sb = buildStations(s, cache, side, prevSide, kept0, diff, nodeDiff, nodesSame, splits, eb, counts, lap);
+  const sb = buildStations(s, cache, side, prevSide, kept0, diff, nodeDiff, nodesSame, eb, counts, lap);
   lap("stations.loop");
   if (ahead?.wants()) ahead.post(trackAheadOf(s, cache, eb, sb));
   yield;
@@ -275,10 +257,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   side.input = { rows: s.edges, parts, speedParts, rails: r.edgeRails, idx: diff?.idx ?? edgeIndex(s.edges) };
   cache.nodes = { rows: s.nodes, idx: nodesNow.idx, st: sb.st, jn: mb.jn, stationIds: sb.stationIds };
   cache.nodeSlots = nodesNow.slots;
-  // (a patched split state is kept even when no piece changed: its read lists are of the walks as just made)
   cache.loop = {
-    side, splits, split: splitState, rightHand: s.rightHand !== false,
-    splitEdge: eb.splitEdge, trackOrder: eb.trackOrder,
+    side, rightHand: s.rightHand !== false,
+    trackOrder: eb.trackOrder,
     edgePts: eb.edgePts, edgeDraw: eb.edgeDraw, ramps: eb.ramps,
   };
   cache.counts = { rows: lb.allLines, counts: lb.counted.counts, served: lb.counted.served };
@@ -362,7 +343,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     sampleLane: lb.sampleLane.t,
     sampleBand: lb.sampleBand.t,
     sampleCurve: lb.sampleCurve.t,
-    sampleSide: lb.sampleSide,
+    sampleSide: r.sampleSide,
     sampleStretch: lb.sampleStretch.t,
     pathTable: mb.pathTable,
     pathEntry: mb.pathEntry,

@@ -447,9 +447,8 @@ void main() {
   lfm = max(lane0, lane1);
   G = u_lanes.x;
   t = u_lanes.y;
-  // (a station's split on single track, T-3212, is drawn as a double where it has parted, \`a_lane\`)
   bpShape = bpTrack || bpLine || ghost;
-  // T-6112 (track-rules R38): every stroke of rails, built or blueprint track, a split and the ghost, is drawn by one
+  // T-6112 (track-rules R38): every stroke of rails, built or blueprint track and the ghost, is drawn by one
   // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) keeps the lines' shapes
   bareOpen = (u_kind == 0 || ghost) && !road;
   trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth

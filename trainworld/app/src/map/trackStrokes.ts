@@ -399,7 +399,7 @@ export function strokesFromDrawnPiece(
 
 /** Pending edits and the move plan draw their pieces with the look network.ts lays an edge with (built or blueprint, switched off,
  * track kind and count); `pts` are local units, x, y, z each, and `drawn` its sim rails (`addDrawn`). Its
- * junction tapers and single-track splits wait for the network. */
+ * junction tapers wait for the network. */
 export function strokesFromRows(
   pieces: readonly {
     pts: Float32Array;
@@ -705,8 +705,7 @@ export interface OneBox { span: PlatformSpan; side: 1 | -1; trackOff: number; us
 export interface OneRow extends Partial<Pick<BoxRoom, "lat" | "beside">> { lineOffs?: Float32Array; slotOffs?: readonly number[]; slots?: readonly number[]; faces?: readonly number[] }
 
 /** T-5891: the one track a station's platforms are on (`OneRow.slots`) and its laid faces there (`OneRow.faces`); null
- * with platforms on more than one track or edges laid both sides of it (an island: a plain box). A track whose way
- * splits round a loop at the station (T-3564) is the caller's to rule out. */
+ * with platforms on more than one track or edges laid both sides of it (an island: a plain box). */
 export function oneTrack(n: OneRow): { slot: number; face: number } | null {
   const slot = n.slots?.length === 1 ? n.slots[0] : -1;
   if (slot < 0 || n.slotOffs?.[slot] === undefined) return null;
