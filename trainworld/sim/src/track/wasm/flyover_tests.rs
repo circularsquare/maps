@@ -232,6 +232,117 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     };
     let levels = |l: &Laid| l.iter().map(|r| r.2).collect::<Vec<_>>();
 
+    let curve = |a: &mut TrackApi, line: &[f64], pis: &[f64], reverse: bool| -> Laid {
+        let before = a.blueprint_cost();
+        let preview = a.preview_route(line, pis, 2, false);
+        assert_eq!(preview[0], 1.0, "{}", a.issues());
+        assert_eq!(a.add_route(line, pis, 2, false), 0, "{}", a.issues());
+        assert!((a.blueprint_cost() - before - preview[1]).abs() < 1e-6);
+        let net = &a.w.net;
+        let drawn = super::draw::preview_route_pieces(net, &a.route_pieces).0;
+        assert_eq!(&preview[5 + 4 * preview[3] as usize..], drawn.as_slice());
+        let mut pieces = a.route_pieces.clone();
+        if reverse {
+            pieces.reverse();
+        }
+        let mut ramps = vec![];
+        let mut off = 0.0;
+        for e in pieces {
+            let start = if reverse { net.edge_b[e as usize] } else { net.edge_a[e as usize] };
+            ramps.extend(from_main(a, e, start).into_iter().map(|(s, t, l)| (s + off, t + off, l)));
+            off += net.edge_len[e as usize];
+        }
+        ramps
+    };
+    for (level, between, both) in [(-1.0, false, false), (-1.0, true, false), (1.0, false, false), (1.0, true, false), (-1.0, true, true)] {
+        let [forward, backward] = [false, true].map(|reverse| {
+            let mut a = world(true);
+            let main = double(&mut a, to(-3000.0, 0.0, level), to(5000.0, 0.0, level));
+            let near = [2.0, main as f64, 1000.0, 0.0, level];
+            let far = if between {
+                let other = double(&mut a, free(0.0, 1500.0), free(6000.0, 1500.0));
+                [2.0, other as f64, 3500.0, 1500.0, 0.0]
+            } else {
+                free(3500.0, 1500.0)
+            };
+            if both {
+                double(&mut a, to(0.0, 400.0, level), to(6000.0, 400.0, level));
+            }
+            double(&mut a, free(0.0, 1100.0), free(6000.0, 1100.0));
+            let line = if reverse { ends(far, near) } else { ends(near, far) };
+            a.set_route_ramp(true);
+            let ramps = curve(&mut a, &line, &[], reverse);
+            let expected = if both { vec![0, -1, 0] } else { vec![0] };
+            assert_eq!((levels(&ramps), flat_crossings(&a)), (expected, 0), "level {level}, between {between}, both {both}, reverse {reverse}");
+            ramps
+        });
+        for (f, b) in forward.iter().zip(&backward) {
+            assert!((f.0 - b.0).abs() < 0.1 && (f.1 - b.1).abs() < 0.1, "{forward:?} vs {backward:?}");
+        }
+    }
+
+    for reverse in [false, true] {
+        for (enabled, bend) in [(false, -1.0), (true, -1.0), (true, 0.0)] {
+            let mut a = world(true);
+            double(&mut a, free(3500.0, -600.0), free(3500.0, 1200.0));
+            let (near, far) = (to(0.0, 0.0, -1.0), free(4200.0, 600.0));
+            let line = if reverse { ends(far, near) } else { ends(near, far) };
+            a.set_route_ramp(enabled);
+            let ramps = curve(&mut a, &line, &[1400.0, 0.0, 0.0, bend], reverse);
+            assert_eq!((levels(&ramps), flat_crossings(&a)), (vec![0], usize::from(!enabled)));
+            assert!(a.route_pieces.iter().any(|&e| a.w.net.edge_line(e).v.iter().any(|p| (p.x, p.y) == (1400.0, 0.0))));
+            if enabled {
+                assert!(ramps[0].0 > 3500.0);
+            }
+        }
+
+        // The last crossing leaves room for a shorter ramp or none, but the open end must reach ground.
+        for curved in [false, true] {
+            for short in [false, true] {
+                let mut a = world(true);
+                let (near, far) = if curved {
+                    let main = double(&mut a, to(-3000.0, 0.0, -1.0), to(5000.0, 0.0, -1.0));
+                    let y = if short { 1400.0 } else { 1450.0 };
+                    double(&mut a, free(0.0, y), free(6000.0, y));
+                    ([2.0, main as f64, 1000.0, 0.0, -1.0], free(3500.0, 1500.0))
+                } else {
+                    let x = if short { 4040.0 } else { 4100.0 };
+                    double(&mut a, free(x, -600.0), free(x, 600.0));
+                    (to(0.0, 0.0, -1.0), free(4200.0, 0.0))
+                };
+                let line = if reverse { ends(far, near) } else { ends(near, far) };
+                a.set_route_ramp(true);
+                let ramps = curve(&mut a, &line, &[], reverse);
+                assert_eq!((levels(&ramps), flat_crossings(&a)), (vec![0], usize::from(!short)), "curved {curved}, short {short}, reverse {reverse}");
+                if short {
+                    assert!(ramps[0].1 - ramps[0].0 < RAMP_PER_LEVEL, "{ramps:?}");
+                }
+            }
+        }
+
+        // Staying down hits the middle double. Going up early instead would move the flat crossing to the first.
+        let mut a = world(true);
+        let main = double(&mut a, to(-3000.0, 0.0, -1.0), to(5000.0, 0.0, -1.0));
+        for (y, level) in [(400.0, 0.0), (900.0, -1.0), (1100.0, 0.0)] {
+            double(&mut a, to(0.0, y, level), to(6000.0, y, level));
+        }
+        let (near, far) = ([2.0, main as f64, 1000.0, 0.0, -1.0], free(3500.0, 1500.0));
+        let line = if reverse { ends(far, near) } else { ends(near, far) };
+        a.set_route_ramp(true);
+        let ramps = curve(&mut a, &line, &[], reverse);
+        assert_eq!((levels(&ramps), flat_crossings(&a)), (vec![0], 1));
+    }
+    let mut a = world(true);
+    a.set_route_ramp(true);
+    let ramps = curve(&mut a, &ends(free(0.0, 0.0), to(4200.0, 600.0, -1.0)), &[1800.0, 0.0, 0.0, 1.0], false);
+    assert_eq!(levels(&ramps), [1, -1]);
+
+    let mut a = world(true);
+    double(&mut a, free(3500.0, -600.0), free(3500.0, 1200.0));
+    a.set_route_ramp(true);
+    let ramps = curve(&mut a, &ends(free(0.0, 0.0), free(4200.0, 600.0)), &[1400.0, 0.0, 0.0, 0.0], false);
+    assert_eq!((levels(&ramps), flat_crossings(&a)), (vec![1, 0], 0));
+
     for gap in [40.0, 900.0] {
         for end in [-1.0, 1.0] {
             for reverse in [false, true] {
@@ -266,6 +377,8 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     double(&mut a, free(420.0, -600.0), free(420.0, 900.0));
     let station = double(&mut a, free(500.0, -600.0), free(500.0, 900.0));
     assert_eq!(a.add_station(0, station, 500.0, 395.0, 200, "A".into()), 0, "{}", a.issues());
+    assert!(a.w.net.stops_cut_on(station).next().is_some());
+    assert!(a.w.net.grid.in_box([100.0, -400.0, 900.0, 400.0]).is_some());
     a.set_route_ramp(true);
     let e = double(&mut a, to(0.0, 0.0, 1.0), free(2400.0, 0.0));
     let ramps = a.w.net.ramp_spans(e);
@@ -356,10 +469,9 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     let ramp = from_main(&a, rest, j3)[0];
     assert!((ramp.0 + a.w.net.edge_len[plain as usize] - drawn.0).abs() < 0.1, "{ramp:?}, drawn {drawn:?}");
 
-    // Other track on the branch's own level: past the drawn ramp the branch crosses it on one level, as drawn, and its ramp
-    // still comes early. Between the main and the drawn ramp there is no place for a ramp past it that isn't later than
-    // drawn: over and back, and the ramp as drawn.
-    for (x, end, leg_levels, rest_levels, crossed) in [(2800.0, -1i8, vec![-1i8], vec![], 1), (2800.0, -2, vec![-1], vec![-2], 1), (2380.0, -1, vec![1, 0], vec![-1], 0)] {
+    // To -1 the branch stays on the ground over the double, so only the crossing leg goes over and back.
+    // To -2 the early ramp still leaves a flat crossing beyond the second ramp.
+    for (x, end, leg_levels, rest_levels, crossed) in [(2800.0, -1i8, vec![1, 0], vec![-1], 0), (2800.0, -2, vec![-1], vec![-2], 1), (2380.0, -1, vec![1, 0], vec![-1], 0)] {
         for into in [false, true] {
             let mut a = world(true);
             let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));

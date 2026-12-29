@@ -138,7 +138,7 @@ fn ramp_leg(net: &Network, v: &[Pi], [level, meet]: [Lv; 2], s_x: f64, shore: f6
     // level all the way, whatever its last corner's, so that all it crosses at the main's level is found
     let mut f = net.fit(v);
     let inside = SHARED_NODE_CLEAR + 5.0;
-    let mut crossed = super::draw::flat_spans(net, &f, level, on, false);
+    let [mut crossed] = super::draw::flat_spans(net, &f, [level], on, false);
     crossed.retain(|w| w[0] > inside && w[1] < f.len - inside);
     let pad = shore - bridge::SHORE;
     crossed.push([s_x - pad, s_x + pad]);
@@ -159,7 +159,7 @@ fn ramp_leg(net: &Network, v: &[Pi], [level, meet]: [Lv; 2], s_x: f64, shore: f6
         }
         if let Ok(Some(line)) = bridge::over(&f, &v, &spans, [level, to], [false; 2], geom::ramps().per_level) {
             f.vert = heights::vert(line.from, &line.ramps, f.len);
-            if super::draw::flat_spans(net, &f, to, on, false).is_empty() {
+            if super::draw::flat_spans(net, &f, [to], on, false)[0].is_empty() {
                 return Some(line);
             }
         }

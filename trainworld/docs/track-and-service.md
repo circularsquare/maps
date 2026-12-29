@@ -256,7 +256,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
   a bridge laid again). A drawing has a level per PI, the one selected when it was clicked, and its ramps are centred
-  between vertices of different levels. Where a ramp there would cross other track less than a full level apart, each ramp
+  between vertices of different levels. With the ramp switch on, a single change of one level can move along
+  the route, even past a bend, to clear track and water. Where a ramp there would cross other track less than a full level apart, each ramp
   goes where the piece has the fewest flat crossings first (a junction's own doesn't count), then where it is longest, then
   the nearest such place (`heights::clear_of`). A level or type change, a moved junction and a bridge over water do the same, only
   where they would be refused otherwise (`clear_ramps`): ramps that were there before stay, none goes onto a platform, a planned
@@ -829,16 +830,17 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   crossings as the stretches to clear (each a point, 14.5 m clear on either side), seen with the
   route's level as 0 and the way taken as up: the same ramps
   and sharing of one rise between crossings closer than two ramps and their shores.
-  On a straight route with ends one level apart, or a route with lead-in corners where the middle corner
-  is at the level of the crossings to clear, the track stays on the other level from those crossings to
-  the end already on it wherever one ramp clears the track and water.
+  When the ends are one level apart, straight and curved routes change level once wherever one ramp
+  clears the track and water, whichever way you draw them. Extra level changes you select while drawing stay.
   A crossing with a station
   within 400 m of it (any track's) is a stretch half that station's platform plus 10 m each way
   instead, so the bridge keeps a level stretch for a station of the new track there; `ramped` tries
   full length with that stretch, full length at the point, shorter ramps down to 200 m with that
   stretch, then down to the floor at the point (T-1708, T-8158). At level 0 going up the water
-  is bridged in the same pass. A new end with no room for the ramp back stays on the other level,
-  as over water, except on street tram track. The route tries the preferred way, then the other, then a flat
+  is bridged in the same pass. With both ends on the same level, a new end with no room for the ramp back
+  stays on the other level, as over water, except on street tram track. With ends one level apart on land,
+  a straight or curved route keeps both levels, shortening the ramp or crossing flat if necessary.
+  The route tries the preferred way, then the other, then a flat
   crossing as with the switch off: a way is skipped where the ramps have no room, where it would
   go away from the ground past +3 or -3 (+5 or -5 with the setting above on; track already further out may still
   ramp toward the ground), where it would make a flat crossing at the new level, or where the edit's checks
