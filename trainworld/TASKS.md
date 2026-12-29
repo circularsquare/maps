@@ -34,6 +34,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
+- T-8238 [P3] {L:world-tooling} An 8800 build survives a page open on 8800
+  - Context: 12-29 03:31: snapbuild.cmd failed at 'move dist dist-old' with Access is denied, since serve.py was sending files to an agent's page on 8800; ten minutes of building were thrown away. The swap should try again for a minute, and a second run should reuse a finished dist-new of the same commit and freeze.
+  - Goal: A finished build always gets served, without a second build
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -328,7 +331,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way (taking, 2026-12-29, agent t7125)
+- T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: T-8170 ended a train waiting for itself at a dead end stop. Left: heldReturn in trainGuard.ts ends 5 s after arrival, so a second train can drive in while the first still stands there. The test's train stands 50 m short of the end, the game's a little past it: service/build.rs:269-276, profile.rs:882-886. Add that row.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
 - T-7549 [P2] {L:track-rework} {goal:S1} {waits:city rebuilds (world data)} Every line runs on the premade real networks

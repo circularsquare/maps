@@ -173,3 +173,10 @@ Separate landings remain for the US rebuild and pack-gate comparison, French ins
 **Review qualification.** The US model is ready to build once the worker command permissions are verified. The European source assessments and their player-visible benefit remain unresolved. No repository files were changed.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-29)
+
+Neon's check (`T-315-check.md`): PASS WITH FIXES. All three go into the build:
+- Spread each site's official count over the OSM campus outline that holds its address, with the existing `campus_spread`; the largest outline wins, and a site in no outline stays at its point.
+- `docs/adding-a-city-by-hand.md` still says universities come from tier 0 until T-1019: correct it.
+- `location_match_share` with no eligible institutions in a zone must not divide by zero.
