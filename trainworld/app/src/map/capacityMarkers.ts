@@ -163,7 +163,7 @@ export class CapacityMarkers {
       el.className = "cap-mark";
       el.innerHTML = capacityDot(m.rho, !!m.held);
       const node = nearestNode(w, m.x, m.y, "track");
-      const tip = capacityTip(m, level, node && isTram(node) ? "tram" : "train");
+      const vehicle = node && isTram(node) ? "tram" : "train";
       const junction = m.kind === 4 ? junctions[i] : null;
       if (junction !== null) el.classList.add("link");
       const point = (e: MouseEvent) => {
@@ -189,7 +189,7 @@ export class CapacityMarkers {
       const hover = (e: MouseEvent) => {
         const [x, y] = point(e);
         if (hoverAt(this.map, x, y)) this.tip.style.display = "none";
-        else tipBeside(this.tip, el, this.container, tip, "below");
+        else tipBeside(this.tip, el, this.container, capacityTip(m, level, vehicle), "below");
       };
       el.onmouseenter = hover;
       el.onmousemove = hover;

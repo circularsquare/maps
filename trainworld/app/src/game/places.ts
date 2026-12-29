@@ -25,9 +25,9 @@ export function compass(dx: number, dy: number): string {
 export const compassWord = (dx: number, dy: number): string => t("places.compass", { way: compass(dx, dy) });
 
 /** The station nearest a point, or null. */
-export function nearestStation(x: number, y: number): { id: string; name: string; d: number; lng: number; lat: number } | null {
+export function nearestStation(x: number, y: number, stations = world.value?.save.stations ?? []) {
   let best: { id: string; name: string; d: number; lng: number; lat: number } | null = null;
-  for (const s of world.value?.save.stations ?? []) {
+  for (const s of stations) {
     const d = groundDist(s.x, s.y, x, y);
     if (!best || d < best.d) best = { id: s.id, name: s.name, d, lng: s.lng, lat: s.lat };
   }
@@ -35,10 +35,8 @@ export function nearestStation(x: number, y: number): { id: string; name: string
 }
 
 /** T-865: the name of the station nearest a point within `within` metres, else "". */
-export const stationNameNear = (x: number, y: number, within = 3000): string => {
-  const s = nearestStation(x, y);
-  return s && s.d <= within ? s.name : "";
-};
+export const nameWithin = (s: ReturnType<typeof nearestStation>, within = 3000) => s && s.d <= within ? s.name : "";
+export const stationNameNear = (x: number, y: number, within?: number) => nameWithin(nearestStation(x, y), within);
 
 /** The first station along track leaving a node by edge `edge` (from its end `end`, 0 = a),
  * carrying on through plain nodes; null if the track ends or splits first. */

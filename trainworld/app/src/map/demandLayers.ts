@@ -151,8 +151,8 @@ export const fillWork = { calls: 0, patched: 0, whole: 0, lastRows: 0, lastSampl
 /** T-4153: work counters for the Traffic view's widths */
 export const trafficWork = { calls: 0, kept: 0, patched: 0, whole: 0 };
 
-/** the last layers built: their network, line numbers, per-row fill and pending lines, and the period (T-4284, T-4314) */
-let lastLayers: { net: NetworkBuffers; nums: Map<number, LineNums>; fill: Map<number, Float32Array>; period: number; pending: Set<number> } | null = null;
+/** The period can change which lines have figures, but only that coverage affects the gauges. */
+let lastLayers: { net: NetworkBuffers; nums: Map<number, LineNums>; fill: Map<number, Float32Array>; pending: Set<number> } | null = null;
 /** T-4153: the last Traffic view's widths and per-line segment spans */
 let lastTraffic: { net: NetworkBuffers; busiest: number; widths: Map<number, Float32Array>; lineWidth: Float32Array; lineSpans: Map<number, number[]> } | null = null;
 let plainArr: Float32Array | null = null;
@@ -305,7 +305,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   };
   // T-4284, T-4314: each line table row keeps its own `Float32Array` while its stretches (`patch.stretches`), gauges and
   // pending mark stay; unchanged rows are neither allocated nor copied (edits: their lines; trips landing: lines whose gauges moved)
-  const was = !fresh && lastLayers && lastLayers.period === period && (lastLayers.net === net || (!!net.patch && lastLayers.net.serial === net.patch.base)) ? lastLayers : null;
+  const was = !fresh && lastLayers && (lastLayers.net === net || (!!net.patch && lastLayers.net.serial === net.patch.base)) ? lastLayers : null;
   let fill = new Map<number, Float32Array>();
   let fillChanged: NetworkLayers["fillChanged"];
   let rowsTouched = 0, samplesTouched = 0;
@@ -363,7 +363,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
     }
     if (bad) console.error(`T-4153 check: ${bad} train samples' strokes are another line's segments`);
   });
-  if (!fresh) lastLayers = { net, nums, fill, period, pending };
+  if (!fresh) lastLayers = { net, nums, fill, pending };
   stepSince("layers.fill", t);
 
   return { lineWidth, fill, traffic: !!riders, plain: !riders, fillChanged };
